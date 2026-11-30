@@ -12,6 +12,8 @@ export interface CreateInvoiceInput {
   referenceCode: string;
   description: string;
   amountIdr: number;
+  includePpn?: boolean;
+  buyerNpwp?: string;
   aicAmount?: number;
   unitCode?: string;
   customerName?: string;
@@ -38,17 +40,23 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
   readonly providerName = 'SANDBOX_DUMMY_PG';
 
   async createInvoice(input: CreateInvoiceInput): Promise<Record<string, any>> {
-    const cleanAmount = Math.max(1000, Math.round(input.amountIdr));
+    const subtotalIdr = Math.max(1000, Math.round(input.amountIdr));
+    const applyPpn = input.includePpn ?? (input.invoiceType === 'PLAN_SUBSCRIPTION' || input.invoiceType === 'AIC_TOPUP');
+    const taxPpnIdr = applyPpn ? Math.round(subtotalIdr * 0.11) : 0;
+    const cleanAmount = subtotalIdr + taxPpnIdr;
     const invoiceNo = `INV-SIM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
     const checkoutUrl = `/api/payments/sandbox-checkout/${encodeURIComponent(invoiceNo)}`;
     const rows = await sql`
       INSERT INTO sales_os.payment_invoices (
         tenant_id, project_id, invoice_no, provider, invoice_type, reference_code,
-        description, amount_idr, aic_amount, unit_code, customer_name, customer_phone,
+        description, subtotal_idr, tax_ppn_idr, amount_idr, buyer_npwp, due_at,
+        aic_amount, unit_code, customer_name, customer_phone,
         status, checkout_url, created_by
       ) VALUES (
         ${input.tenantId}, ${input.projectId}, ${invoiceNo}, ${this.providerName}, ${input.invoiceType},
-        ${input.referenceCode}, ${input.description}, ${cleanAmount}, ${Math.max(0, Math.round(input.aicAmount || 0))},
+        ${input.referenceCode}, ${input.description}, ${subtotalIdr}, ${taxPpnIdr}, ${cleanAmount},
+        ${input.buyerNpwp || null}, NOW() + INTERVAL '24 hours',
+        ${Math.max(0, Math.round(input.aicAmount || 0))},
         ${input.unitCode || null}, ${input.customerName || null}, ${input.customerPhone || null},
         'PENDING', ${checkoutUrl}, ${input.createdBy}
       )
@@ -118,6 +126,7 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
           UPDATE sales_os.tenants
           SET plan_code = ${planCode},
               status = 'ACTIVE',
+              plan_expires_at = NOW() + INTERVAL '90 days',
               updated_at = NOW()
           WHERE tenant_id = ${params.tenantId}
         `;
@@ -193,4 +202,100 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
   }
 }
 
-export const paymentGateway: PaymentGatewayAdapter = new SandboxDummyPaymentAdapter();
+export function verifyMidtransNotificationSignature(params: {
+  orderId: string;
+  statusCode: string;
+  grossAmount: string;
+  serverKey: string;
+  signatureKey: string;
+}): boolean {
+  if (!params.serverKey || !params.signatureKey) return false;
+  const payload = `${params.orderId}${params.statusCode}${params.grossAmount}${params.serverKey}`;
+  const expected = crypto.createHash('sha512').update(payload).digest('hex');
+  if (params.signatureKey.length !== expected.length) return false;
+  return crypto.timingSafeEqual(
+    Buffer.from(params.signatureKey.toLowerCase()),
+    Buffer.from(expected.toLowerCase())
+  );
+}
+
+export class MidtransSnapPaymentAdapter extends SandboxDummyPaymentAdapter {
+  override readonly providerName = 'MIDTRANS_SNAP';
+
+  override async createInvoice(input: CreateInvoiceInput): Promise<Record<string, any>> {
+    const serverKey = (process.env.MIDTRANS_SERVER_KEY || '').trim();
+    if (!serverKey) {
+      throw new Error('MIDTRANS_SERVER_KEY belum dikonfigurasi pada environment server.');
+    }
+
+    const subtotalIdr = Math.max(1000, Math.round(input.amountIdr));
+    const applyPpn = input.includePpn ?? (input.invoiceType === 'PLAN_SUBSCRIPTION' || input.invoiceType === 'AIC_TOPUP');
+    const taxPpnIdr = applyPpn ? Math.round(subtotalIdr * 0.11) : 0;
+    const cleanAmount = subtotalIdr + taxPpnIdr;
+    const invoiceNo = `INV-MT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+
+    const isProd = String(process.env.MIDTRANS_IS_PRODUCTION || 'false').toLowerCase() === 'true';
+    const snapUrl = isProd
+      ? 'https://app.midtrans.com/snap/v1/transactions'
+      : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
+
+    const authHeader = `Basic ${Buffer.from(`${serverKey}:`).toString('base64')}`;
+    const snapRes = await fetch(snapUrl, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Authorization: authHeader,
+      },
+      body: JSON.stringify({
+        transaction_details: {
+          order_id: invoiceNo,
+          gross_amount: cleanAmount,
+        },
+        item_details: [
+          {
+            id: input.referenceCode.slice(0, 50),
+            price: cleanAmount,
+            quantity: 1,
+            name: input.description.slice(0, 50) || input.referenceCode.slice(0, 50),
+          },
+        ],
+        customer_details: {
+          first_name: (input.customerName || 'Developer').slice(0, 60),
+          phone: (input.customerPhone || '').slice(0, 20),
+        },
+      }),
+    });
+
+    const snapJson = (await snapRes.json().catch(() => ({}))) as Record<string, any>;
+    if (!snapRes.ok || !snapJson.redirect_url) {
+      throw new Error(
+        `Midtrans Snap error (${snapRes.status}): ${JSON.stringify(snapJson.error_messages || snapJson.status_message || 'Gagal membuat transaksi')}`
+      );
+    }
+
+    const checkoutUrl = String(snapJson.redirect_url);
+    const rows = await sql`
+      INSERT INTO sales_os.payment_invoices (
+        tenant_id, project_id, invoice_no, provider, invoice_type, reference_code,
+        description, subtotal_idr, tax_ppn_idr, amount_idr, buyer_npwp, due_at,
+        aic_amount, unit_code, customer_name, customer_phone,
+        status, checkout_url, created_by
+      ) VALUES (
+        ${input.tenantId}, ${input.projectId}, ${invoiceNo}, ${this.providerName}, ${input.invoiceType},
+        ${input.referenceCode}, ${input.description}, ${subtotalIdr}, ${taxPpnIdr}, ${cleanAmount},
+        ${input.buyerNpwp || null}, NOW() + INTERVAL '24 hours',
+        ${Math.max(0, Math.round(input.aicAmount || 0))},
+        ${input.unitCode || null}, ${input.customerName || null}, ${input.customerPhone || null},
+        'PENDING', ${checkoutUrl}, ${input.createdBy}
+      )
+      RETURNING *
+    `;
+    return rows[0];
+  }
+}
+
+export const paymentGateway: PaymentGatewayAdapter =
+  (process.env.PAYMENT_GATEWAY_MODE || 'sandbox').toLowerCase() === 'midtrans' && process.env.MIDTRANS_SERVER_KEY
+    ? new MidtransSnapPaymentAdapter()
+    : new SandboxDummyPaymentAdapter();

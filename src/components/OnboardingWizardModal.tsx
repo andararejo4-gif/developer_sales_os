@@ -278,6 +278,45 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
     }
   };
 
+  const handleActivateFreeTrial = async () => {
+    setErrorMsg(null);
+    if (!formData.ownerEmail.trim() || !formData.developerName.trim() || !formData.projectName.trim()) {
+      setErrorMsg('Nama Developer, Nama Proyek, dan Email Admin/IT wajib diisi untuk Free Trial 14 Hari.');
+      return;
+    }
+    setIsProcessing(true);
+    try {
+      const res = await fetch('/api/onboarding/activate-trial', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          companyName: formData.developerName.trim(),
+          projectName: formData.projectName.trim(),
+          city: formData.city.trim(),
+          province: formData.province.trim(),
+          ownerEmail: formData.ownerEmail.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setActivationResult({
+          tenantId: String(json.tenantId),
+          slug: String(json.slug),
+          invoiceNo: 'TRIAL-14-HARI',
+          initialAic: Number(json.initialAic || 250),
+          planLabel: 'Free Trial 14 Hari',
+          amountIdr: 0,
+        });
+      } else {
+        setErrorMsg(json.error || 'Aktivasi Free Trial gagal.');
+      }
+    } catch {
+      setErrorMsg('Gagal menghubungi server aktivasi trial.');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
   const handleDownloadDocx = async () => {
     try {
       const blob = await generateLoveLetterDocx(
@@ -794,14 +833,24 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
                     </div>
                   </div>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={isProcessing}
-                    onClick={handleActivateWithDummyPg}
-                    className="w-full h-10 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
-                  >
-                    {isProcessing ? 'Memproses Aktivasi & Tenant...' : 'Buat Invoice & Simulasi Bayar Lunas (Aktifkan Tim)'}
-                  </button>
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={handleActivateWithDummyPg}
+                      className="w-full h-10 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      {isProcessing ? 'Memproses Aktivasi & Tenant...' : 'Buat Invoice & Simulasi Bayar Lunas (Aktifkan Tim)'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isProcessing}
+                      onClick={handleActivateFreeTrial}
+                      className="w-full h-9 rounded-xl bg-white hover:bg-sandstone text-espresso border border-warmborder text-xs font-bold cursor-pointer disabled:opacity-60"
+                    >
+                      Mulai Free Trial 14 Hari (Tanpa Bayar · 250 AIC)
+                    </button>
+                  </div>
                 )}
               </div>
             </div>

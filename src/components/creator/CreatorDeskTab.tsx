@@ -1027,6 +1027,86 @@ export const CreatorDeskTab: React.FC<CreatorDeskTabProps> = ({
           </div>
         )}
       </div>
+      {/* Alat Lanjutan Kreator: F107 Live Co-pilot, F118 Originality Guard & F123 Slot Sponsorship */}
+      <div className="bg-white border border-warmborder rounded-2xl p-5 space-y-4">
+        <div>
+          <h4 className="text-sm font-extrabold text-espresso">
+            Alat Lanjutan Kreator: Live Co-pilot (F107) · Originality Guard (F118) · Slot Sponsor (F123)
+          </h4>
+          <p className="text-[11px] text-warmmuted mt-0.5">
+            Terhubung langsung ke data unit proyek &amp; database sponsorship per tenant.
+          </p>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          <div className="p-3.5 rounded-xl border border-warmborder bg-sandstone/30 space-y-2">
+            <div className="text-xs font-bold text-espresso">F107 · Live Host Co-pilot</div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await fetch('/api/creators/f107/live-copilot', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ projectId, viewerQuestion: 'Berapa harga cash & KPR unit terbaru?' }),
+                  });
+                  const json = await res.json();
+                  if (res.ok && json.ok) showToast(json.spokenScript || 'Cue F107 siap!');
+                } catch {
+                  showToast('Gagal memuat Live Co-pilot.');
+                }
+              }}
+              className="w-full h-8 rounded-lg bg-espresso text-white text-xs font-bold cursor-pointer"
+            >
+              Generate Cue Jawaban Live
+            </button>
+          </div>
+          <div className="p-3.5 rounded-xl border border-warmborder bg-sandstone/30 space-y-2">
+            <div className="text-xs font-bold text-espresso">F118 · Originality Guard</div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await fetch('/api/creators/f118/originality-check', {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({
+                      projectId,
+                      contentUrl: submissions[0]?.contentUrl || 'https://tiktok.com/@sample/video/1',
+                    }),
+                  });
+                  const json = await res.json();
+                  if (res.ok && json.ok) showToast(json.reason || 'Cek orisinalitas selesai.');
+                } catch {
+                  showToast('Gagal menjalankan Originality Guard.');
+                }
+              }}
+              className="w-full h-8 rounded-lg bg-olive text-white text-xs font-bold cursor-pointer"
+            >
+              Cek Orisinalitas URL Karya
+            </button>
+          </div>
+          <div className="p-3.5 rounded-xl border border-warmborder bg-sandstone/30 space-y-2">
+            <div className="text-xs font-bold text-espresso">F123 · Slot Sponsorship</div>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const res = await fetch(`/api/creators/f123/sponsorship-slots?projectId=${encodeURIComponent(projectId)}`, {
+                    headers: getAuthHeaders(),
+                  });
+                  const json = await res.json();
+                  if (res.ok && json.ok) showToast(`Tercatat ${(json.slots || []).length} slot sponsorship aktif.`);
+                } catch {
+                  showToast('Gagal memuat slot sponsorship.');
+                }
+              }}
+              className="w-full h-8 rounded-lg bg-terracotta text-white text-xs font-bold cursor-pointer"
+            >
+              Cek Slot Sponsorship
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

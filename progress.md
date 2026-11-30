@@ -3,6 +3,34 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-149 | 2026-11-30 | UI Kuota Metering, White-Label Branding & Tombol Free Trial 14 Hari
+- Status: selesai
+- Ubah: `server/index.ts` (`usage` & `branding` di `GET /api/billing/summary`), `src/components/billing/TransactionsInvoicesPage.tsx` (progress bar pemakaian kuota user/proyek + form `PATCH /api/tenant/projects/branding`), `src/components/OnboardingWizardModal.tsx` (tombol **Mulai Free Trial 14 Hari** -> `POST /api/onboarding/activate-trial`)
+- Alasan/keputusan: Melengkapi UI pendukung konversi SaaS sebelum restart server & push branch `IT-kantor`.
+- Verifikasi: `rtk bun run build`, `rtk bun test tests/security-penetration-suite.test.ts tests/transactions-invoices.test.ts`
+- Berikutnya: -
+
+## P-148 | 2026-11-30 | Midtrans Snap + Webhook, CRUD Proyek/Kuota/Trial/White-Label & Kreator F107/F118/F123
+- Status: selesai
+- Ubah: `db/migrations/0041_saas_whitelabel_trial_and_creators.sql` (baru), `server/payment-gateway.ts` (`MidtransSnapPaymentAdapter` + `verifyMidtransNotificationSignature` SHA-512), `server/tenant-guard.ts` (`checkTenantProjectQuota`), `server/creator-advanced-engine.ts` (baru; `F107` & `F118`), `server/index.ts` (`POST /api/payments/webhook/midtrans`, `POST /api/tenant/projects`, `PATCH /api/tenant/projects/branding`, `POST /api/onboarding/activate-trial`, `GET /api/public/site/:slug` branding, `H-7/H-1` reminder di `/api/billing/summary`, & `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx` (banner reminder H-7/H-1 & tombol Bayar Midtrans), `src/components/creator/CreatorDeskTab.tsx` (panel `F107`/`F118`/`F123`), `tests/transactions-invoices.test.ts`
+- Alasan/keputusan: Melengkapi kesiapan SaaS komersial Midtrans, white-label/trial, serta 3 fitur blueprint kreator lanjutan.
+- Verifikasi: `rtk bun run build`, `rtk bun test tests/security-penetration-suite.test.ts tests/transactions-invoices.test.ts`
+- Berikutnya: Set `PAYMENT_GATEWAY_MODE=midtrans` + `MIDTRANS_SERVER_KEY` di `.env` produksi saat cutover.
+
+## P-147 | 2026-11-30 | Enforcement Kuota Paket/Suspend/Expiry & Export CSV Pajak SaaS
+- Status: selesai
+- Ubah: `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `resolveEffectiveTenantPlan`, `checkTenantBillingAccess`, `checkTenantUserQuota`), `server/index.ts` (blokir HTTP `402` untuk tenant `SUSPENDED`/expired kecuali rute auth/billing, cek kuota user `403` pada `POST /api/org/users`, & guard `PAYMENT_GATEWAY_MODE=sandbox` untuk `autoSettle`/`dummy-settle`), `src/components/billing/TransactionsInvoicesPage.tsx` (`sanitizeCsvCell` anti CSV formula injection + `exportInvoicesCsv`), `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `tests/transactions-invoices.test.ts`
+- Alasan/keputusan: Mengamankan batas kuota paket berlangganan dan menyediakan ekspor rekap PPN 11% untuk finance vendor maupun platform owner.
+- Verifikasi: `rtk bun run build` & `rtk bun test tests/transactions-invoices.test.ts`
+- Berikutnya: -
+
+## P-146 | 2026-11-30 | Billing Lintas Vendor Superadmin, Top-up AIC, PPN 11%, NPWP & Masa Aktif Paket
+- Status: selesai
+- Ubah: `db/migrations/0040_saas_billing_tax_expiry.sql` (baru), `server/payment-gateway.ts` (hitung subtotal + PPN 11%, NPWP pembeli, `due_at`, update `plan_expires_at` 90 hari), `server/index.ts` (`POST /api/billing/topup-aic`, `PATCH /api/billing/tax-profile`, `GET /api/superadmin/billing`, `PATCH /api/superadmin/tenants/status`, `targetTenantId` di `dummy-settle`), `src/components/billing/TransactionsInvoicesPage.tsx` (top-up AIC, profil NPWP, rincian PPN 11% & jatuh tempo di modal invoice, masa aktif paket), `src/components/superadmin/PlatformExecutiveDashboard.tsx` (panel Billing & Transaksi Lintas Vendor DB + Suspend/Aktifkan tenant + settle invoice)
+- Alasan/keputusan: Melengkapi kebutuhan komersialisasi SaaS multi-vendor untuk monitoring tagihan seluruh developer dan kelengkapan faktur B2B.
+- Verifikasi: `rtk bun run build` & `rtk bun test tests/transactions-invoices.test.ts`
+- Berikutnya: Integrasi adapter Payment Gateway live (Midtrans/Xendit) saat cutover produksi.
+
 ## P-145 | 2026-11-28 | Penutupan Kebocoran Lintas Tenant pada Field Ops, Live Location & Laporan Harian
 - Status: selesai
 - Ubah: `server/index.ts` (tambah isolasi `tenantId` pada `liveSeLocationsMap` di `/api/se/live-location`, filter `EXISTS app_users.tenant_id = user.tenantId` pada `GET /api/se/field-logs`, `GET /api/dashboard/summary`, dan `GET /api/sm/daily-report`, tambah `tenant_id` pada `isPhoneSuppressed`/`addPhoneToSuppression`/`removePhoneFromSuppression`, serta hapus dead helper `getAuthenticatedUser`)

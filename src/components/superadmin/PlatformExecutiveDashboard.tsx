@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import {
   TrendingUp,
   Building2,
@@ -8,7 +8,16 @@ import {
   Search,
   PieChart,
   BarChart3,
+  CreditCard,
+  Download,
+  FileText,
+  RefreshCw,
 } from 'lucide-react';
+import {
+  exportInvoicesCsv,
+  InvoiceDetailModal,
+  type PaymentInvoiceRecord,
+} from '../billing/TransactionsInvoicesPage';
 
 interface DeveloperPortfolioItem {
   id: string;
@@ -137,6 +146,82 @@ export function PlatformExecutiveDashboard({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPlan, setFilterPlan] = useState<'all' | 'Diamond' | 'Platinum' | 'Gold'>('all');
   const [filterStatus, setFilterStatus] = useState<'all' | 'AKTIF' | 'DEMO' | 'PERPANJANGAN'>('all');
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [billingSummary, setBillingSummary] = useState<{
+    totalVendors: number;
+    activeVendors: number;
+    suspendedVendors: number;
+    totalPaidRevenueIdr: number;
+    pendingInvoicesCount: number;
+    pendingAmountIdr: number;
+  } | null>(null);
+  const [platformTenants, setPlatformTenants] = useState<Array<Record<string, any>>>([]);
+  const [platformInvoices, setPlatformInvoices] = useState<PaymentInvoiceRecord[]>([]);
+  const [selectedPlatformInvoice, setSelectedPlatformInvoice] = useState<PaymentInvoiceRecord | null>(null);
+  const [billingFeedback, setBillingFeedback] = useState<string | null>(null);
+
+  const fetchPlatformBilling = useCallback(async () => {
+    setBillingLoading(true);
+    try {
+      const res = await fetch('/api/superadmin/billing');
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setBillingSummary(json.summary || null);
+        setPlatformTenants(Array.isArray(json.tenants) ? json.tenants : []);
+        setPlatformInvoices(Array.isArray(json.invoices) ? json.invoices : []);
+      }
+    } catch {
+      /* abaikan bila mode offline */
+    } finally {
+      setBillingLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void fetchPlatformBilling();
+  }, [fetchPlatformBilling]);
+
+  const handleToggleTenantStatus = async (tenantId: string, currentStatus: string) => {
+    const nextStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
+    setBillingFeedback(null);
+    try {
+      const res = await fetch('/api/superadmin/tenants/status', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tenantId, status: nextStatus }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setPlatformTenants((prev) =>
+          prev.map((t) => (t.tenant_id === tenantId ? { ...t, status: nextStatus } : t))
+        );
+        setBillingFeedback(`Status vendor ${tenantId} diperbarui menjadi ${nextStatus}.`);
+      }
+    } catch {
+      setBillingFeedback('Gagal memperbarui status vendor.');
+    }
+  };
+
+  const handleSettlePlatformInvoice = async (inv: PaymentInvoiceRecord) => {
+    try {
+      const res = await fetch('/api/payments/dummy-settle', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invoiceNo: inv.invoice_no,
+          targetTenantId: inv.tenant_id,
+          targetStatus: 'PAID',
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setBillingFeedback(`Invoice ${inv.invoice_no} ditandai PAID.`);
+        void fetchPlatformBilling();
+      }
+    } catch {
+      setBillingFeedback('Gagal memproses settlement invoice.');
+    }
+  };
 
   const filteredDevelopers = SAMPLE_DEVELOPERS_PORTFOLIO.filter((dev) => {
     const matchSearch =
@@ -549,6 +634,229 @@ export function PlatformExecutiveDashboard({
           </table>
         </div>
       </div>
+
+      {/* Billing & Transaksi Lintas Vendor (Live PostgreSQL) */}
+      <div className="bg-white rounded-3xl border border-warmborder overflow-hidden shadow-sm">
+        <div className="p-6 border-b border-warmborder flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h3 className="font-extrabold text-espresso text-base flex items-center gap-2">
+              <CreditCard className="size-4 text-terracotta" />
+              <span>Billing &amp; Transaksi Lintas Vendor (Database Realtime)</span>
+            </h3>
+            <p className="text-xs text-warmmuted mt-0.5">
+              Pantau seluruh tenant terdaftar, masa aktif langganan 90 hari, status akun, serta invoice PPN 11% dari semua vendor.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+            <button
+              type="button"
+              disabled={platformInvoices.length === 0}
+              onClick={() => exportInvoicesCsv(platformInvoices, 'rekap-billing-lintas-vendor.csv')}
+              className="px-3.5 py-2 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="size-3.5" />
+              <span>Export CSV Pajak</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void fetchPlatformBilling()}
+              className="px-3.5 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`size-3.5 ${billingLoading ? 'animate-spin' : ''}`} />
+              <span>Sinkronkan Billing DB</span>
+            </button>
+          </div>
+        </div>
+
+        {billingFeedback && (
+          <div className="mx-6 mt-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-900">
+            {billingFeedback}
+          </div>
+        )}
+
+        <div className="p-6 grid grid-cols-1 sm:grid-cols-4 gap-3 border-b border-warmborder">
+          <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder">
+            <span className="text-[10px] font-bold uppercase text-warmmuted block">Vendor Terdaftar</span>
+            <span className="text-lg font-extrabold text-espresso">
+              {billingSummary?.totalVendors ?? platformTenants.length} Vendor
+            </span>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder">
+            <span className="text-[10px] font-bold uppercase text-warmmuted block">Aktif / Suspended</span>
+            <span className="text-lg font-extrabold text-olive">
+              {billingSummary?.activeVendors ?? 0} Aktif
+            </span>{' '}
+            <span className="text-xs font-bold text-rose-700">
+              / {billingSummary?.suspendedVendors ?? 0} Suspend
+            </span>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder">
+            <span className="text-[10px] font-bold uppercase text-warmmuted block">Omzet Lunas (PAID)</span>
+            <span className="text-lg font-extrabold text-terracotta">
+              {formatRupiah(billingSummary?.totalPaidRevenueIdr ?? 0)}
+            </span>
+          </div>
+          <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder">
+            <span className="text-[10px] font-bold uppercase text-warmmuted block">Tagihan Pending</span>
+            <span className="text-lg font-extrabold text-espresso">
+              {billingSummary?.pendingInvoicesCount ?? 0} Invoice ({formatRupiah(billingSummary?.pendingAmountIdr ?? 0)})
+            </span>
+          </div>
+        </div>
+
+        {/* Daftar Vendor DB & Kontrol Status */}
+        <div className="p-6 space-y-5">
+          <div>
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-warmmuted mb-2.5">
+              Daftar Vendor / Tenant PostgreSQL ({platformTenants.length})
+            </h4>
+            <div className="overflow-x-auto border border-warmborder rounded-2xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-sandstone/60 border-b border-warmborder text-[11px] font-bold uppercase text-warmmuted">
+                    <th className="py-2.5 px-3">Vendor</th>
+                    <th className="py-2.5 px-3">Paket</th>
+                    <th className="py-2.5 px-3">Proyek / User / AIC</th>
+                    <th className="py-2.5 px-3">NPWP</th>
+                    <th className="py-2.5 px-3">Masa Aktif</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-warmborder">
+                  {platformTenants.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-5 text-center text-warmmuted">
+                        Belum ada data tenant dari server.
+                      </td>
+                    </tr>
+                  ) : (
+                    platformTenants.map((t) => (
+                      <tr key={t.tenant_id} className="hover:bg-sandstone/30">
+                        <td className="py-2.5 px-3">
+                          <div className="font-bold text-espresso">{t.company_name}</div>
+                          <div className="font-mono text-[10px] text-warmmuted">{t.tenant_id}</div>
+                        </td>
+                        <td className="py-2.5 px-3 font-extrabold uppercase text-terracotta">{t.plan_code}</td>
+                        <td className="py-2.5 px-3 text-espresso">
+                          {t.projects_count ?? 0} Proyek · {t.users_count ?? 0} User · {Number(t.balance_aic ?? 0).toLocaleString('id-ID')} AIC
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-warmmuted">{t.tax_npwp || '-'}</td>
+                        <td className="py-2.5 px-3 text-espresso">
+                          {t.plan_expires_at ? new Date(t.plan_expires_at).toLocaleDateString('id-ID') : '90 Hari'}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                              t.status === 'ACTIVE'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {t.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => void handleToggleTenantStatus(String(t.tenant_id), String(t.status))}
+                            className={`px-2.5 py-1 rounded-lg font-bold text-[11px] cursor-pointer ${
+                              t.status === 'ACTIVE'
+                                ? 'bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200'
+                                : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200'
+                            }`}
+                          >
+                            {t.status === 'ACTIVE' ? 'Suspend' : 'Aktifkan'}
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Daftar Invoice Lintas Vendor */}
+          <div>
+            <h4 className="text-xs font-extrabold uppercase tracking-wider text-warmmuted mb-2.5">
+              Riwayat Invoice Seluruh Vendor ({platformInvoices.length})
+            </h4>
+            <div className="overflow-x-auto border border-warmborder rounded-2xl">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="bg-sandstone/60 border-b border-warmborder text-[11px] font-bold uppercase text-warmmuted">
+                    <th className="py-2.5 px-3">No. Invoice</th>
+                    <th className="py-2.5 px-3">Vendor</th>
+                    <th className="py-2.5 px-3">Keterangan</th>
+                    <th className="py-2.5 px-3">Total (inc. PPN)</th>
+                    <th className="py-2.5 px-3">Status</th>
+                    <th className="py-2.5 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-warmborder">
+                  {platformInvoices.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-5 text-center text-warmmuted">
+                        Belum ada transaksi invoice lintas vendor.
+                      </td>
+                    </tr>
+                  ) : (
+                    platformInvoices.map((inv) => (
+                      <tr key={inv.invoice_no} className="hover:bg-sandstone/30">
+                        <td className="py-2.5 px-3 font-mono font-bold text-espresso">{inv.invoice_no}</td>
+                        <td className="py-2.5 px-3 font-semibold text-espresso">
+                          {inv.company_name || inv.tenant_id || '-'}
+                        </td>
+                        <td className="py-2.5 px-3 text-espresso">{inv.description || inv.reference_code}</td>
+                        <td className="py-2.5 px-3 font-bold text-espresso">
+                          {formatRupiah(Number(inv.amount_idr || 0))}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full font-bold text-[10px] ${
+                              inv.status === 'PAID'
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {inv.status}
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
+                          {inv.status === 'PENDING' && (
+                            <button
+                              type="button"
+                              onClick={() => void handleSettlePlatformInvoice(inv)}
+                              className="px-2.5 py-1 rounded-lg bg-olive hover:bg-olive/90 text-white font-bold cursor-pointer"
+                            >
+                              Tandai Lunas
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setSelectedPlatformInvoice(inv)}
+                            className="px-2.5 py-1 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-bold inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <FileText className="size-3" />
+                            <span>Invoice</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <InvoiceDetailModal
+        invoice={selectedPlatformInvoice}
+        companyName={String(selectedPlatformInvoice?.company_name || 'Vendor Developer')}
+        onClose={() => setSelectedPlatformInvoice(null)}
+      />
     </div>
   );
 }

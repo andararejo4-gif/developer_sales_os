@@ -3380,7 +3380,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3512,7 +3512,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3928,7 +3928,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4202,7 +4202,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4315,7 +4315,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
