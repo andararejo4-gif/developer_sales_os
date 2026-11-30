@@ -3,18 +3,25 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-156 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Migrasi `0041`–`0042` Lokal & VPS
+## P-157 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Guard `.replace()` + Migrasi `0041`–`0042`
 - Status: selesai
-- Ubah: `db/migrations/0041_saas_billing_tax_expiry.sql`, `db/migrations/0042_saas_whitelabel_trial_and_creators.sql`, `server/creator-advanced-engine.ts`, `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `checkTenantUserQuota`, `checkTenantProjectQuota`), `server/payment-gateway.ts` (`subtotal_idr`/`tax_ppn_idr`/PPN 11% + `plan_expires_at`), `server/index.ts` (`/api/billing/topup-aic`, `/api/billing/tax-profile`, `/api/tenant/projects` POST/branding, `/api/onboarding/activate-trial`, `/api/superadmin/billing`, `/api/superadmin/tenants/status`, `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx` (Free Trial 14 Hari), `src/components/creator/CreatorDeskTab.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`.
+- Ubah: `db/migrations/0041_saas_billing_tax_expiry.sql`, `db/migrations/0042_saas_whitelabel_trial_and_creators.sql`, `server/creator-advanced-engine.ts`, `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `checkTenantUserQuota`, `checkTenantProjectQuota`), `server/payment-gateway.ts` (`subtotal_idr`/`tax_ppn_idr`/PPN 11% + `plan_expires_at`), `server/index.ts` (`/api/billing/topup-aic`, `/api/billing/tax-profile`, `/api/tenant/projects` POST/branding, `/api/onboarding/activate-trial`, `/api/superadmin/billing`, `/api/superadmin/tenants/status`, `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx` (Free Trial 14 Hari), `src/components/creator/CreatorDeskTab.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/App.tsx`, `src/components/mobile/SeMobileViews.tsx` (guard `.replace()` pada nilai `undefined`).
 - Alasan/keputusan: Menyatukan seluruh pembenaran lokal ke acuan `main` tanpa menimpa APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans `main`, maupun integrasi Hermes di VPS.
-- Verifikasi: `rtk bun run build` (`✓ built in 1.38s`), `rtk bun test tests/transactions-invoices.test.ts tests/creator-desk.test.ts` (`8 pass, 0 fail`), migrasi `0041`–`0042` sukses di lokal & VPS, `POST /api/billing/topup-aic` merespons `401` di lokal & `developerproperti.giivepro.com`, user konfirmasi `"sudah bisa"`.
-- Berikutnya: Push branch `main` hanya jika diminta user.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.25s`), `rtk bun test tests/transactions-invoices.test.ts tests/creator-desk.test.ts` (`8 pass, 0 fail`), migrasi `0041`–`0042` sukses di lokal & VPS, `POST /api/billing/topup-aic` merespons `401` di lokal & `developerproperti.giivepro.com`.
+- Berikutnya: -
 
-## P-155 | 2026-11-30 | Terapkan Pool DB (max 40 / PgBouncer) & Receipt 1 Halaman A4 ke `main` + Deploy VPS
+## P-156 | 2026-11-30 | Terapkan Pool DB (max 40 / PgBouncer) & Receipt 1 Halaman A4 ke `main` + Deploy VPS
 - Status: selesai
 - Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` & `DB_PGBOUNCER=true`), `src/index.css` (`@media print` 1 halaman A4 `html, body` & `#printable-invoice-sheet`), `src/components/billing/TransactionsInvoicesPage.tsx` (`InvoiceDetailModal` gaya Receipt/Invoice bersih 1 halaman, header `Developer Sales OS`, penerbit dinamis `PT Andara Rejo Makmur` vs `companyName` tenant untuk `BOOKING_FEE`).
 - Alasan/keputusan: Menerapkan pembenaran lokal ke acuan `main` tanpa mengubah fitur `main` (APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans, & integrasi Hermes).
 - Verifikasi: `rtk bun run build` (`✓ built in 1.05s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, deploy ke `/var/www/developer-sales-os` & `/home/Hades01/developer-sales-os-api`, `pm2 restart developer-sales-os-api` -> `http://127.0.0.1:3040/api/health` (`{"ok":true,"dbConnected":true,"aiConfigured":true}`), `flow-api`, `hermes-dashboard`, `nginx`, `postgrest` semua `active`.
+- Berikutnya: -
+
+## P-155 | 2026-11-30 | Fix Crash `waypoints.reduce is not a function` di Halaman `/rute-harian`
+- Status: selesai
+- Ubah: `src/components/DailyRouteViewer.tsx` (tambah helper `normalizeWaypoints` untuk unwrap string JSON ter-escape/nilai non-array dari `localStorage`/`/api/state` serta guard `safeWaypoints` sebelum `.reduce`, `.map`, dan `.filter`).
+- Alasan/keputusan: Mencegah `TypeError: C.reduce is not a function` saat `/rute-harian` memuat nilai `devos_route_wp_*` yang bukan array dari cache lokal atau state lama.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), push ke `origin/main`, & deploy `dist/*` ke `hades`.
 - Berikutnya: -
 
 ## P-154 | 2026-11-30 | Sinkronisasi 5 Commit `origin/IT-kantor` (`74ac5f6..e79e3f4`) ke `main` + Fix Bug Sintaks & Isolasi Tenant

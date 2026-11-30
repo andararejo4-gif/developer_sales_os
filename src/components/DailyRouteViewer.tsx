@@ -63,6 +63,18 @@ interface DailyRouteViewerProps {
   onClose?: () => void;
 }
 
+function normalizeWaypoints(val: unknown, fallback: CustomWaypoint[]): CustomWaypoint[] {
+  let cur = val;
+  for (let i = 0; i < 4 && typeof cur === 'string'; i += 1) {
+    try {
+      cur = JSON.parse(cur);
+    } catch {
+      break;
+    }
+  }
+  return Array.isArray(cur) ? (cur as CustomWaypoint[]) : fallback;
+}
+
 export function DailyRouteViewer({
   projectId = 'proj-the-park-01',
   projectName = 'The Park Townhouse Sukoharjo',
@@ -79,8 +91,11 @@ export function DailyRouteViewer({
 
   const baseRoute: DailyRoutePlan = generateDailyRoutePlan(selectedDay);
   const [waypoints, setWaypoints] = useState<CustomWaypoint[]>(() =>
-    loadPersistedState<CustomWaypoint[]>(
-      `devos_route_wp_${projectId}_${selectedDay}`,
+    normalizeWaypoints(
+      loadPersistedState<unknown>(
+        `devos_route_wp_${projectId}_${selectedDay}`,
+        baseRoute.waypoints
+      ),
       baseRoute.waypoints
     )
   );
@@ -134,14 +149,18 @@ export function DailyRouteViewer({
     'CFD Jl. Veteran Sukoharjo': 'Bank BSI KC Solo Baru (Customer Lounge)',
   };
 
+  const safeWaypoints: CustomWaypoint[] = Array.isArray(waypoints)
+    ? waypoints
+    : baseRoute.waypoints;
+
   const effectiveWaypoints: CustomWaypoint[] = isRainMode
-    ? waypoints.map((w) => ({
+    ? safeWaypoints.map((w) => ({
         ...w,
         name: indoorSubstitutes[w.name] || `${w.name} (Zona Indoor / Beratap)`,
         category: (indoorSubstitutes[w.name] ? 'Pusat Belanja & Mal' : w.category) as DailyRouteWaypoint['category'],
         canvassingObjective: `Replan Hujan: Sapa pengunjung di area beratap/indoor tanpa basah kuyup. ${w.canvassingObjective}`,
       }))
-    : waypoints;
+    : safeWaypoints;
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -153,11 +172,11 @@ export function DailyRouteViewer({
     if (variant === 'page') {
       setQueryParam('tab', selectedDay);
     }
-    const localSaved = loadPersistedState<CustomWaypoint[] | null>(
+    const localSaved = loadPersistedState<unknown>(
       `devos_route_wp_${projectId}_${selectedDay}`,
       null
     );
-    setWaypoints(localSaved || generateDailyRoutePlan(selectedDay).waypoints);
+    setWaypoints(normalizeWaypoints(localSaved, generateDailyRoutePlan(selectedDay).waypoints));
 
     fetch(`/api/se/routes?day=${encodeURIComponent(selectedDay)}`, {
       headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
@@ -268,8 +287,8 @@ export function DailyRouteViewer({
   };
 
   const route = baseRoute;
-  const totalLeadTarget = waypoints.reduce((acc, w) => acc + Number(w.leadTarget || 0), 0);
-  const visitedCount = waypoints.filter((w) => w.visited).length;
+  const totalLeadTarget = safeWaypoints.reduce((acc, w) => acc + Number(w.leadTarget || 0), 0);
+  const visitedCount = safeWaypoints.filter((w) => w.visited).length;
 
   const days = VALID_DAYS;
 
