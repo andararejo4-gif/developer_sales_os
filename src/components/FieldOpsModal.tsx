@@ -1278,7 +1278,7 @@ export function FieldOpsModal({
               {/* JIKA MANAGER (SM / ADMIN): TAMPILKAN QUICK RADAR SE + REKAP ABSENSI TIM SE */}
               {isManager && (
                 <>
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-espresso to-[#3F2B20] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
+                  <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-[#1c1917] to-[#3F2B20] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
                     <div className="flex items-center gap-3">
                       <div className="size-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
                         <Radio className="size-5 text-amber-300 animate-pulse" />
@@ -1300,7 +1300,7 @@ export function FieldOpsModal({
                     <button
                       type="button"
                       onClick={() => setActiveTab('gps')}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-espresso text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
+                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1c1917] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
                     >
                       <MapPin className="size-3.5" />
                       <span>Buka Peta Radar Live SE</span>

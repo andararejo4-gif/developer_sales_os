@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-165 | 2026-11-30 | Fix Kontras Banner Radar Lapangan Live Tim SE di Dark Mode
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/FieldOpsModal.tsx` (ubah `from-espresso` -> `from-[#1c1917]` pada banner `Radar Lapangan Live Tim SE` dan `text-espresso` -> `text-[#1c1917]` pada tombol `Buka Peta Radar Live SE` agar tidak berubah jadi putih di Dark Mode).
+- Alasan/keputusan: Token `--color-espresso` berubah menjadi `#f5f2eb` di `html.dark`, menyebabkan gradien kiri banner dan teks tombol kuning menjadi putih-di-atas-putih/kuning.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.50s`).
+- Berikutnya: -
+
 ## P-164 | 2026-11-30 | Logo Resmi Developer Sales OS, Notifikasi Tunggal Gradien Ala Spotify + Geocoder Jalan Real-Time (APK v1.3.0)
 - Oleh: Saya (IT-kantor)
 - Status: selesai & live di `hades`
