@@ -193,6 +193,32 @@ html.dark [class*="border-rose-300"] {
   border-color: rgba(244, 63, 94, 0.35) !important;
 }
 
+html.dark .bg-\[\#F3ECE0\] {
+  background-color: #161412 !important;
+  background-image: radial-gradient(#2e2a25 1px, transparent 1px) !important;
+}
+
+html.dark .bg-\[\#FFF8E7\],
+html.dark .bg-\[\#FFF9E8\],
+html.dark .bg-\[\#FDF6EA\] {
+  background-color: #231e16 !important;
+}
+
+html.dark .bg-\[\#EEF8F0\],
+html.dark .bg-\[\#EEF8F1\],
+html.dark .bg-\[\#EAF8EE\] {
+  background-color: #16231c !important;
+}
+
+html.dark .bg-\[\#FFF0E8\],
+html.dark .bg-\[\#FFF1EB\] {
+  background-color: #251a15 !important;
+}
+
+html.dark .bg-\[\#F4F1FD\] {
+  background-color: #1e1b29 !important;
+}
+
 html.dark [class*="border-emerald-200"],
 html.dark [class*="border-emerald-300"] {
   border-color: rgba(16, 185, 129, 0.35) !important;

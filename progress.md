@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-161 | 2026-11-30 | Fix Kontras Kartu Kalender Konten (TOFU/MOFU/BOFU) di Dark Mode
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/index.css` (tambah override `html.dark` untuk background papan `#F3ECE0` dan kartu pastel `#FFF8E7`/`#FFF9E8`/`#FDF6EA`, `#EEF8F0`/`#EEF8F1`/`#EAF8EE`, `#FFF0E8`/`#FFF1EB`, `#F4F1FD` di `ContentCalendarViewer.tsx`).
+- Alasan/keputusan: Kartu kalender konten sebelumnya memakai warna hex pastel terang yang tidak ikut gelap di `html.dark`, sehingga teks `text-espresso` (`#f5f2eb`) menjadi tidak terbaca.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: -
+
 ## P-160 | 2026-11-30 | Fix `devos_theme` Tertimpa `JSON.stringify` oleh `hydrateRemoteState` Saat Reload Berulang
 - Oleh: Saya (IT-kantor)
 - Status: selesai
