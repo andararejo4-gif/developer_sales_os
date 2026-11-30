@@ -49,6 +49,9 @@ export interface TeamMemberLiveMarker {
   zone: string;
   lat: number;
   lng: number;
+  heading?: number;
+  speedMps?: number;
+  source?: string;
   distanceFromProjectKm: number;
   locationLabel: string;
   lastUpdated: string;
@@ -56,6 +59,38 @@ export interface TeamMemberLiveMarker {
   statusLabel: string;
   avatarText?: string;
   photoUrl?: string | null;
+}
+
+export interface StravaTrailPoint {
+  lat: number;
+  lng: number;
+  recorded_at: string;
+  speed_mps?: number | null;
+  heading?: number | null;
+  source?: string;
+}
+
+export interface StravaTrailEvent {
+  id: string;
+  log_type: string;
+  title: string;
+  location_label: string;
+  lat: number | null;
+  lng: number | null;
+  outcome?: string | null;
+  duration_seconds?: number | null;
+  notes?: string;
+  created_at: string;
+  photo_data_url?: string | null;
+}
+
+export interface StravaTrailData {
+  seName?: string;
+  seEmail?: string;
+  date?: string;
+  points: StravaTrailPoint[];
+  events: StravaTrailEvent[];
+  replayIndex?: number | null;
 }
 
 interface GpsLiveRadarMapProps {
@@ -66,6 +101,7 @@ interface GpsLiveRadarMapProps {
   onToggleTracking?: (active: boolean) => void;
   liveGpsState?: LiveGpsState | null;
   teamLiveMarkers?: TeamMemberLiveMarker[];
+  stravaTrail?: StravaTrailData | null;
   focusedCoordinates?: { lat: number; lng: number } | null;
   currentUserRole?: string;
   currentUserName?: string;
@@ -84,6 +120,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   onToggleTracking,
   liveGpsState,
   teamLiveMarkers = [],
+  stravaTrail = null,
   focusedCoordinates,
   currentUserRole = 'SE',
   currentUserName,
@@ -93,7 +130,9 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   const seMarkerRef = useRef<L.Marker | null>(null);
   const accuracyCircleRef = useRef<L.Circle | null>(null);
   const routeLayerRef = useRef<L.LayerGroup | null>(null);
+  const stravaLayerRef = useRef<L.LayerGroup | null>(null);
   const teamLayerRef = useRef<L.LayerGroup | null>(null);
+  const teamMarkerObjectsRef = useRef<Map<string, { marker: L.Marker; animFrame?: number }>>(new Map());
   const lastGeocodeCoordsRef = useRef<{ lat: number; lng: number } | null>(null);
 
   const [internalIsTracking, setInternalIsTracking] = useState(false);
@@ -169,15 +208,21 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       .bindPopup(`<b>${PROJECT_BASE_COORDS.label}</b><br/>Titik Pusat Proyek`);
 
     routeLayerRef.current = L.layerGroup().addTo(map);
+    stravaLayerRef.current = L.layerGroup().addTo(map);
     teamLayerRef.current = L.layerGroup().addTo(map);
     mapRef.current = map;
 
     return () => {
+      for (const obj of teamMarkerObjectsRef.current.values()) {
+        if (obj.animFrame) cancelAnimationFrame(obj.animFrame);
+      }
+      teamMarkerObjectsRef.current.clear();
       map.remove();
       mapRef.current = null;
       seMarkerRef.current = null;
       accuracyCircleRef.current = null;
       routeLayerRef.current = null;
+      stravaLayerRef.current = null;
       teamLayerRef.current = null;
     };
   }, []);
@@ -196,18 +241,20 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     mapRef.current.setView([focusedCoordinates.lat, focusedCoordinates.lng], 16, { animate: true });
   }, [focusedCoordinates]);
 
-  // Render multi-marker live SE untuk Manager (SM / Admin)
+  // Render & animasi halus multi-marker live SE untuk Manager (ala ShopeeFood)
   useEffect(() => {
     const layer = teamLayerRef.current;
     if (!layer) return;
-    layer.clearLayers();
 
-    if (!teamLiveMarkers || teamLiveMarkers.length === 0) return;
+    const activeKeys = new Set<string>();
 
-    teamLiveMarkers.forEach((member) => {
+    for (const member of teamLiveMarkers || []) {
+      const key = (member.email || member.id).toLowerCase();
+      activeKeys.add(key);
+
       const isOnline = member.isOnline;
       const dotColor = isOnline ? '#16A34A' : '#64748B';
-      const haloColor = isOnline ? 'rgba(22,163,74,0.3)' : 'transparent';
+      const haloColor = isOnline ? 'rgba(22,163,74,0.32)' : 'transparent';
       const initials =
         member.avatarText ||
         member.name
@@ -216,51 +263,243 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
           .map((n) => n[0])
           .join('')
           .toUpperCase();
+      const speedKmh =
+        typeof member.speedMps === 'number' && member.speedMps > 0.4
+          ? Math.round(member.speedMps * 3.6)
+          : null;
+      const headingDeg =
+        typeof member.heading === 'number' && Number.isFinite(member.heading) ? member.heading : null;
 
       const memberIcon = L.divIcon({
         className: 'team-live-marker',
         html: `
           <div style="position:relative;display:flex;flex-direction:column;align-items:center;cursor:pointer;">
-            <div style="position:relative;width:38px;height:38px;display:flex;align-items:center;justify-content:center;">
+            <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
               ${
                 isOnline
-                  ? `<span style="position:absolute;width:38px;height:38px;border-radius:9999px;background:${haloColor};animation:ping 2s cubic-bezier(0,0,0.2,1) infinite;"></span>`
+                  ? `<span style="position:absolute;width:42px;height:42px;border-radius:9999px;background:${haloColor};animation:ping 2s cubic-bezier(0,0,0.2,1) infinite;"></span>`
+                  : ''
+              }
+              ${
+                headingDeg !== null && isOnline
+                  ? `<div style="position:absolute;inset:-4px;transform:rotate(${headingDeg}deg);pointer-events:none;display:flex;justify-content:center;align-items:flex-start;">
+                       <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #FC4C02;"></div>
+                     </div>`
                   : ''
               }
               <div style="position:relative;width:32px;height:32px;border-radius:9999px;background:#2C1E16;color:#FFFFFF;border:2.5px solid ${dotColor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,0.35);">
                 ${initials}
               </div>
-              <span style="position:absolute;bottom:0;right:0;width:10px;height:10px;border-radius:9999px;background:${dotColor};border:2px solid #fff;"></span>
+              <span style="position:absolute;bottom:2px;right:2px;width:10px;height:10px;border-radius:9999px;background:${dotColor};border:2px solid #fff;"></span>
             </div>
-            <div style="background:rgba(44,30,22,0.92);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:6px;margin-top:2px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.2);">
-              ${member.name.split(' ')[0]} (${member.role || 'SE'})
+            <div style="background:rgba(44,30,22,0.92);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:6px;margin-top:1px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.2);">
+              ${member.name.split(' ')[0]}${speedKmh ? ` · ${speedKmh} km/j` : ''}
             </div>
           </div>
         `,
-        iconSize: [60, 56],
-        iconAnchor: [30, 24],
+        iconSize: [72, 60],
+        iconAnchor: [36, 26],
       });
 
-      L.marker([member.lat, member.lng], { icon: memberIcon, zIndexOffset: isOnline ? 900 : 500 })
+      const popupHtml = `
+        <div style="font-family:sans-serif;padding:4px 2px;min-width:190px;">
+          <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
+            <span style="font-size:12px;font-weight:800;color:#2C1E16;">${member.name}</span>
+            <span style="background:${isOnline ? '#DCFCE7' : '#F1F5F9'};color:${
+              isOnline ? '#15803D' : '#475569'
+            };font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;">${member.statusLabel}</span>
+          </div>
+          <div style="font-size:11px;color:#64748B;line-height:1.45;">
+            <b>Zona:</b> ${member.zone}<br/>
+            <b>Lokasi:</b> ${member.locationLabel}<br/>
+            <b>Jarak ke Proyek:</b> ${member.distanceFromProjectKm.toFixed(2)} km<br/>
+            ${speedKmh ? `<b>Kecepatan:</b> ${speedKmh} km/jam<br/>` : ''}
+            ${member.source ? `<b>Sinyal:</b> ${member.source}<br/>` : ''}
+            <b>Update Terakhir:</b> ${member.lastUpdated}
+          </div>
+        </div>
+      `;
+
+      const existing = teamMarkerObjectsRef.current.get(key);
+      if (existing) {
+        existing.marker.setIcon(memberIcon);
+        existing.marker.setZIndexOffset(isOnline ? 900 : 500);
+        existing.marker.setPopupContent(popupHtml);
+
+        const from = existing.marker.getLatLng();
+        const toLat = member.lat;
+        const toLng = member.lng;
+        if (Math.abs(from.lat - toLat) > 1e-6 || Math.abs(from.lng - toLng) > 1e-6) {
+          if (existing.animFrame) cancelAnimationFrame(existing.animFrame);
+          const startTime = performance.now();
+          const durationMs = 1100;
+          const animateMove = (now: number) => {
+            const t = Math.min(1, (now - startTime) / durationMs);
+            const eased = 1 - Math.pow(1 - t, 3);
+            const nextLat = from.lat + (toLat - from.lat) * eased;
+            const nextLng = from.lng + (toLng - from.lng) * eased;
+            existing.marker.setLatLng([nextLat, nextLng]);
+            if (t < 1) {
+              existing.animFrame = requestAnimationFrame(animateMove);
+            } else {
+              existing.animFrame = undefined;
+            }
+          };
+          existing.animFrame = requestAnimationFrame(animateMove);
+        }
+      } else {
+        const marker = L.marker([member.lat, member.lng], {
+          icon: memberIcon,
+          zIndexOffset: isOnline ? 900 : 500,
+        })
+          .addTo(layer)
+          .bindPopup(popupHtml);
+        teamMarkerObjectsRef.current.set(key, { marker });
+      }
+    }
+
+    for (const [key, obj] of teamMarkerObjectsRef.current.entries()) {
+      if (!activeKeys.has(key)) {
+        if (obj.animFrame) cancelAnimationFrame(obj.animFrame);
+        layer.removeLayer(obj.marker);
+        teamMarkerObjectsRef.current.delete(key);
+      }
+    }
+  }, [teamLiveMarkers]);
+
+  // Render Strava-style Route Polyline + Pin Absen / Call / GPS + Replay Cursor
+  useEffect(() => {
+    const layer = stravaLayerRef.current;
+    const map = mapRef.current;
+    if (!layer || !map) return;
+    layer.clearLayers();
+
+    if (!stravaTrail) return;
+    const pts = (stravaTrail.points || []).filter(
+      (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)
+    );
+    const events = (stravaTrail.events || []).filter(
+      (e) => Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))
+    );
+
+    if (pts.length > 0) {
+      const latLngs = pts.map((p) => [p.lat, p.lng] as [number, number]);
+      // Outer white casing agar garis rute kontras di atas peta OSM
+      L.polyline(latLngs, {
+        color: '#FFFFFF',
+        weight: 8,
+        opacity: 0.9,
+        lineJoin: 'round',
+        lineCap: 'round',
+      }).addTo(layer);
+
+      // Core Strava orange/terracotta line
+      const mainLine = L.polyline(latLngs, {
+        color: '#FC4C02',
+        weight: 4.5,
+        opacity: 0.96,
+        lineJoin: 'round',
+        lineCap: 'round',
+      }).addTo(layer);
+
+      // Start marker (Hijau)
+      const startPt = pts[0];
+      const startIcon = L.divIcon({
+        className: 'strava-start-pin',
+        html: `<div style="background:#16A34A;color:#fff;border:2px solid #fff;border-radius:9999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">START</div>`,
+        iconSize: [48, 20],
+        iconAnchor: [24, 10],
+      });
+      L.marker([startPt.lat, startPt.lng], { icon: startIcon, zIndexOffset: 600 })
+        .addTo(layer)
+        .bindPopup(
+          `<b>Titik Mulai Rute</b><br/>${new Date(startPt.recorded_at).toLocaleTimeString('id-ID', {
+            timeZone: 'Asia/Jakarta',
+            hour: '2-digit',
+            minute: '2-digit',
+          })} WIB`
+        );
+
+      // End / Latest marker (Hitam/Oranye)
+      if (pts.length > 1) {
+        const endPt = pts[pts.length - 1];
+        const endIcon = L.divIcon({
+          className: 'strava-end-pin',
+          html: `<div style="background:#1E293B;color:#fff;border:2px solid #FC4C02;border-radius:9999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">FINISH</div>`,
+          iconSize: [52, 20],
+          iconAnchor: [26, 10],
+        });
+        L.marker([endPt.lat, endPt.lng], { icon: endIcon, zIndexOffset: 610 })
+          .addTo(layer)
+          .bindPopup(
+            `<b>Titik Terakhir Rute</b><br/>${new Date(endPt.recorded_at).toLocaleTimeString('id-ID', {
+              timeZone: 'Asia/Jakarta',
+              hour: '2-digit',
+              minute: '2-digit',
+            })} WIB`
+          );
+      }
+
+      // Replay cursor jika mode replay aktif
+      if (
+        typeof stravaTrail.replayIndex === 'number' &&
+        stravaTrail.replayIndex >= 0 &&
+        stravaTrail.replayIndex < pts.length
+      ) {
+        const rp = pts[stravaTrail.replayIndex];
+        const replayIcon = L.divIcon({
+          className: 'strava-replay-cursor',
+          html: `<div style="width:18px;height:18px;border-radius:9999px;background:#FC4C02;border:3px solid #fff;box-shadow:0 0 0 4px rgba(252,76,2,0.35);"></div>`,
+          iconSize: [18, 18],
+          iconAnchor: [9, 9],
+        });
+        L.marker([rp.lat, rp.lng], { icon: replayIcon, zIndexOffset: 1100 }).addTo(layer);
+      }
+
+      if (stravaTrail.replayIndex === null || stravaTrail.replayIndex === undefined) {
+        map.fitBounds(mainLine.getBounds().pad(0.18), { animate: true, maxZoom: 16 });
+      }
+    }
+
+    // Event Pins sepanjang rute (ABSEN / CALL / GPS)
+    for (const ev of events) {
+      const lat = Number(ev.lat);
+      const lng = Number(ev.lng);
+      const type = String(ev.log_type || 'GPS').toUpperCase();
+      const badgeMap: Record<string, { bg: string; label: string }> = {
+        CHECK_IN: { bg: '#059669', label: 'IN' },
+        CHECK_OUT: { bg: '#475569', label: 'OUT' },
+        CALL: { bg: '#2563EB', label: 'CALL' },
+        GPS: { bg: '#D97706', label: 'GPS' },
+      };
+      const cfg = badgeMap[type] || { bg: '#D97706', label: type };
+      const timeStr = new Date(ev.created_at).toLocaleTimeString('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+
+      const evIcon = L.divIcon({
+        className: 'strava-event-pin',
+        html: `<div style="background:${cfg.bg};color:#fff;border:2px solid #fff;border-radius:8px;padding:2px 6px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${cfg.label}</div>`,
+        iconSize: [40, 20],
+        iconAnchor: [20, 10],
+      });
+
+      L.marker([lat, lng], { icon: evIcon, zIndexOffset: 750 })
         .addTo(layer)
         .bindPopup(`
-          <div style="font-family:sans-serif;padding:4px 2px;min-width:180px;">
-            <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-              <span style="font-size:12px;font-weight:800;color:#2C1E16;">${member.name}</span>
-              <span style="background:${isOnline ? '#DCFCE7' : '#F1F5F9'};color:${
-                isOnline ? '#15803D' : '#475569'
-              };font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;">${member.statusLabel}</span>
-            </div>
-            <div style="font-size:11px;color:#64748B;line-height:1.4;">
-              <b>Zona:</b> ${member.zone}<br/>
-              <b>Lokasi:</b> ${member.locationLabel}<br/>
-              <b>Jarak ke Proyek:</b> ${member.distanceFromProjectKm.toFixed(2)} km<br/>
-              <b>Update Terakhir:</b> ${member.lastUpdated}
-            </div>
+          <div style="font-family:sans-serif;min-width:180px;font-size:11px;line-height:1.45;">
+            <div style="font-weight:800;color:#2C1E16;margin-bottom:2px;">${ev.title || type}</div>
+            <div style="color:#64748B;"><b>Waktu:</b> ${timeStr} WIB</div>
+            <div style="color:#64748B;"><b>Lokasi:</b> ${ev.location_label || '-'}</div>
+            ${ev.outcome ? `<div style="color:#2563EB;"><b>Hasil:</b> ${ev.outcome}</div>` : ''}
+            ${ev.duration_seconds ? `<div style="color:#64748B;"><b>Durasi:</b> ${ev.duration_seconds} dtk</div>` : ''}
+            ${ev.notes ? `<div style="color:#475569;margin-top:3px;">${ev.notes}</div>` : ''}
           </div>
         `);
-    });
-  }, [teamLiveMarkers]);
+    }
+  }, [stravaTrail]);
 
   // Render pin titik rute canvassing hari ini di peta radar
   useEffect(() => {
