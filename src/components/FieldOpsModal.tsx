@@ -264,13 +264,26 @@ export function FieldOpsModal({
       };
       setLiveGpsInfo(nextGps);
 
-      // Update notifikasi persisten ala VPN di HP Android SE dengan koordinat + nama jalan
+      // Update notifikasi persisten tunggal ala Spotify di HP Android SE dengan Geocoder jalan asli + koordinat real-time
       if (!isManager && isNativeCapacitor()) {
-        const speedKmh = typeof speedMps === 'number' && speedMps > 0.4 ? ` · ${Math.round(speedMps * 3.6)} km/j` : '';
+        const speedText =
+          typeof speedMps === 'number' && speedMps > 0.4
+            ? ` · ${Math.round(speedMps * 3.6)} km/j`
+            : '';
         updateLiveTrackingNotification({
           title: 'Live Tracking Developer Sales OS Aktif',
-          summary: `${streetLabel} (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`,
-          detail: `Lokasi: ${streetLabel}\nKoordinat: ${latitude.toFixed(5)}, ${longitude.toFixed(5)} (±${Math.round(accuracy ?? 15)}m)${speedKmh}\nJarak ke Proyek: ${distKm.toFixed(2)} km · Update ${timeWib} WIB`,
+          lat: latitude,
+          lng: longitude,
+          accuracy: Math.round(accuracy ?? 15),
+          speedText,
+          timeWib: `${timeWib} WIB`,
+          streetHint: streetLabel,
+        }).then((nativeStreet) => {
+          if (nativeStreet && !cancelled && nativeStreet !== streetLabel) {
+            setLiveGpsInfo((prev) =>
+              prev ? { ...prev, streetAddress: nativeStreet } : prev
+            );
+          }
         });
       }
 

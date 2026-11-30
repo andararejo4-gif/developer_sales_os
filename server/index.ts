@@ -1267,11 +1267,11 @@ const STRAVA_SE_PALETTE = [
 ];
 
 const ANDROID_APP_LATEST = {
-  versionCode: 3,
-  versionName: '1.2.0',
+  versionCode: 4,
+  versionName: '1.3.0',
   apkUrl: '/download/DeveloperSalesOS.apk',
   releaseNotes:
-    'Notifikasi Live Tracking persisten ala VPN (koordinat + nama jalan), auto-checkpoint 5 menit diam & 30 menit berkala, serta jalur Strava multi-SE berwarna.',
+    'Logo resmi Developer Sales OS, notifikasi tunggal gradien biru-teal ala Spotify dengan nama jalan asli real-time + koordinat.',
 };
 
 function broadcastLiveLocationSse(tenantId: string, eventName: string, data: unknown): void {

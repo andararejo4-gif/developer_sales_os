@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-164 | 2026-11-30 | Logo Resmi Developer Sales OS, Notifikasi Tunggal Gradien Ala Spotify + Geocoder Jalan Real-Time (APK v1.3.0)
+- Oleh: Saya (IT-kantor)
+- Status: selesai & live di `hades`
+- Ubah: `android/app/src/main/res/mipmap-*` + `splash.png` (ikon aplikasi & splash resmi Developer Sales OS), `android/app/src/main/res/drawable/ic_stat_devos.xml` + `notif_gradient_bg.xml` + `notif_logo_color.png`, `android/app/src/main/res/layout/notif_live_tracking_*.xml` (layout custom `RemoteViews` gradien biru-teal `#0A2E52→#0E6B8A→#0D9488`), `LiveTrackingNotificationPlugin.java` (`NOTIFICATION_ID = 28351` menimpa notifikasi `BackgroundGeolocationService` agar hanya tampil **1 notifikasi** + `android.location.Geocoder` untuk nama jalan asli real-time + koordinat tanpa jarak proyek), `android/app/build.gradle` (`versionCode 4`, `versionName "1.3.0"`), `src/lib/field-ops/native-geolocation.ts`, `src/components/FieldOpsModal.tsx`, `src/components/mobile/PwaInstallBanner.tsx`, `server/index.ts` (`ANDROID_APP_LATEST` v1.3.0), & `tests/se-live-tracking.test.ts`.
+- Alasan/keputusan: Mengganti ikon putih polos dan 2 notifikasi flat menjadi 1 notifikasi gradien menarik dengan logo resmi, nama jalan asli dari Geocoder native, dan koordinat real-time.
+- Verifikasi: `rtk bun run build` (`✓ built in 4.92s`), `bun build server/index.ts` (`8.70 MB`), `rtk bun test` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (`BUILD SUCCESSFUL`), push `main`, & deploy `hades`.
+- Berikutnya: -
+
 ## P-163 | 2026-11-30 | Notifikasi Live Tracking VPN-style, Auto-Checkpoint 5m/30m, & Jalur Strava Multi-SE Warna Berbeda (v1.2.0)
 - Oleh: Saya (IT-kantor)
 - Status: selesai & live di `hades`

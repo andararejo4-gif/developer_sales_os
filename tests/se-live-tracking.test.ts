@@ -47,14 +47,22 @@ describe('Live GPS Tracking (ShopeeFood & Strava) + APK Background Update', () =
     expect(manifest).toContain('POST_NOTIFICATIONS');
 
     const gradle = fs.readFileSync(path.join(ROOT, 'android/app/build.gradle'), 'utf8');
-    expect(gradle).toContain('versionCode 3');
-    expect(gradle).toContain('versionName "1.2.0"');
+    expect(gradle).toContain('versionCode 4');
+    expect(gradle).toContain('versionName "1.3.0"');
 
     const notifPlugin = path.join(
       ROOT,
       'android/app/src/main/java/com/andararejomakmur/devsalesos/LiveTrackingNotificationPlugin.java'
     );
     expect(fs.existsSync(notifPlugin)).toBe(true);
+    expect(
+      fs.existsSync(path.join(ROOT, 'android/app/src/main/res/drawable/ic_stat_devos.xml'))
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(ROOT, 'android/app/src/main/res/layout/notif_live_tracking_expanded.xml')
+      )
+    ).toBe(true);
   });
 
   it('resolveCurrentCoords mengembalikan fallback koordinat proyek bila navigator.geolocation tidak tersedia', async () => {

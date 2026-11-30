@@ -6,7 +6,15 @@ const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('Backg
 
 interface LiveTrackingNotificationPlugin {
   ensurePermission(): Promise<{ granted: boolean }>;
-  showOrUpdate(options: { title: string; summary: string; detail: string }): Promise<{ shown: boolean }>;
+  showOrUpdate(options: {
+    title: string;
+    lat: number;
+    lng: number;
+    accuracy: number;
+    speedText: string;
+    timeWib: string;
+    streetHint: string;
+  }): Promise<{ shown: boolean; streetAddress?: string }>;
   clear(): Promise<void>;
 }
 
@@ -24,18 +32,27 @@ export async function ensureLiveNotificationPermission(): Promise<boolean> {
 
 export async function updateLiveTrackingNotification(payload: {
   title?: string;
-  summary: string;
-  detail: string;
-}): Promise<void> {
-  if (!isNativeCapacitor()) return;
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  speedText?: string;
+  timeWib?: string;
+  streetHint?: string;
+}): Promise<string | null> {
+  if (!isNativeCapacitor()) return null;
   try {
-    await LiveTrackingNotification.showOrUpdate({
+    const res = await LiveTrackingNotification.showOrUpdate({
       title: payload.title || 'Live Tracking Developer Sales OS Aktif',
-      summary: payload.summary,
-      detail: payload.detail,
+      lat: payload.lat,
+      lng: payload.lng,
+      accuracy: Math.round(payload.accuracy ?? 15),
+      speedText: payload.speedText || '',
+      timeWib: payload.timeWib || '',
+      streetHint: payload.streetHint || '',
     });
+    return res?.streetAddress || null;
   } catch {
-    /* ignore on older APK */
+    return null;
   }
 }
 
