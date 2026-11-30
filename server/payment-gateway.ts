@@ -12,6 +12,8 @@ export interface CreateInvoiceInput {
   referenceCode: string;
   description: string;
   amountIdr: number;
+  includePpn?: boolean;
+  buyerNpwp?: string;
   aicAmount?: number;
   unitCode?: string;
   customerName?: string;
@@ -39,17 +41,23 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
   readonly providerName = 'SANDBOX_DUMMY_PG';
 
   async createInvoice(input: CreateInvoiceInput): Promise<Record<string, any>> {
-    const cleanAmount = Math.max(1000, Math.round(input.amountIdr));
+    const subtotalIdr = Math.max(1000, Math.round(input.amountIdr));
+    const applyPpn = input.includePpn ?? (input.invoiceType === 'PLAN_SUBSCRIPTION' || input.invoiceType === 'AIC_TOPUP');
+    const taxPpnIdr = applyPpn ? Math.round(subtotalIdr * 0.11) : 0;
+    const cleanAmount = subtotalIdr + taxPpnIdr;
     const invoiceNo = `INV-SIM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
     const checkoutUrl = `/api/payments/sandbox-checkout/${encodeURIComponent(invoiceNo)}`;
     const rows = await sql`
       INSERT INTO sales_os.payment_invoices (
         tenant_id, project_id, invoice_no, provider, invoice_type, reference_code,
-        description, amount_idr, aic_amount, unit_code, customer_name, customer_phone,
+        description, subtotal_idr, tax_ppn_idr, amount_idr, buyer_npwp, due_at,
+        aic_amount, unit_code, customer_name, customer_phone,
         status, checkout_url, created_by
       ) VALUES (
         ${input.tenantId}, ${input.projectId}, ${invoiceNo}, ${this.providerName}, ${input.invoiceType},
-        ${input.referenceCode}, ${input.description}, ${cleanAmount}, ${Math.max(0, Math.round(input.aicAmount || 0))},
+        ${input.referenceCode}, ${input.description}, ${subtotalIdr}, ${taxPpnIdr}, ${cleanAmount},
+        ${input.buyerNpwp || null}, NOW() + INTERVAL '24 hours',
+        ${Math.max(0, Math.round(input.aicAmount || 0))},
         ${input.unitCode || null}, ${input.customerName || null}, ${input.customerPhone || null},
         'PENDING', ${checkoutUrl}, ${input.createdBy}
       )
@@ -119,6 +127,7 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
           UPDATE sales_os.tenants
           SET plan_code = ${planCode},
               status = 'ACTIVE',
+              plan_expires_at = NOW() + INTERVAL '90 days',
               updated_at = NOW()
           WHERE tenant_id = ${params.tenantId}
         `;

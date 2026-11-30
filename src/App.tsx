@@ -1242,7 +1242,7 @@ export default function App() {
       if (chosenRole && chosenRole in USERS_BY_ROLE) {
         setRole(chosenRole as RoleKey);
       } else {
-        setRole(session.role);
+        setRole((session.role || 'SE') as RoleKey);
       }
       setViewMode('dashboard');
       setShowAssistantGreeting(true);
@@ -2366,7 +2366,7 @@ export default function App() {
                 {isPlatformSuperadmin ? 'Developer Sales OS Platform' : activeProject.nama}
               </p>
               <h1 className="text-sm font-extrabold text-espresso leading-tight truncate">
-                Dashboard {role.replace(/_/g, ' ')}
+                Dashboard {String(role || 'SE').replace(/_/g, ' ')}
               </h1>
             </div>
           </div>

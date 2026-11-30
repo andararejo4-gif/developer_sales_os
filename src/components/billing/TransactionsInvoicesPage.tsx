@@ -3,6 +3,7 @@ import {
   CheckCircle2,
   Clock,
   CreditCard,
+  Download,
   FileText,
   Printer,
   RefreshCw,
@@ -21,7 +22,12 @@ export interface PaymentInvoiceRecord {
   invoice_type: 'PLAN_SUBSCRIPTION' | 'AIC_TOPUP' | 'BOOKING_FEE' | string;
   reference_code: string;
   description: string;
+  subtotal_idr?: number | string | null;
+  tax_ppn_idr?: number | string | null;
   amount_idr: number | string;
+  buyer_npwp?: string | null;
+  due_at?: string | null;
+  company_name?: string | null;
   aic_amount?: number | string;
   unit_code?: string | null;
   customer_name?: string | null;
@@ -100,6 +106,57 @@ function getAuthHeaders(): HeadersInit {
   };
 }
 
+export function sanitizeCsvCell(val: unknown): string {
+  const raw = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function exportInvoicesCsv(invoices: PaymentInvoiceRecord[], filename = 'rekap-invoice-pajak.csv'): void {
+  if (typeof window === 'undefined' || invoices.length === 0) return;
+  const headers = [
+    'No Invoice',
+    'Tanggal',
+    'Vendor / Customer',
+    'Jenis',
+    'Referensi',
+    'Keterangan',
+    'NPWP Pembeli',
+    'Subtotal DPP (IDR)',
+    'PPN 11% (IDR)',
+    'Total (IDR)',
+    'Status',
+  ];
+  const rows = invoices.map((inv) => {
+    const total = Number(inv.amount_idr || 0);
+    const ppn = Number(inv.tax_ppn_idr || 0);
+    const dpp = Number(inv.subtotal_idr ?? total - ppn);
+    return [
+      inv.invoice_no,
+      inv.paid_at || inv.created_at || '',
+      inv.company_name || inv.customer_name || inv.tenant_id || '-',
+      getInvoiceTypeLabel(inv),
+      inv.reference_code,
+      inv.description,
+      inv.buyer_npwp || '-',
+      dpp,
+      ppn,
+      total,
+      inv.status,
+    ]
+      .map(sanitizeCsvCell)
+      .join(',');
+  });
+  const csv = [headers.map(sanitizeCsvCell).join(','), ...rows].join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
 export const InvoiceDetailModal: React.FC<{
   invoice: PaymentInvoiceRecord | null;
   companyName?: string;
@@ -108,85 +165,35 @@ export const InvoiceDetailModal: React.FC<{
   if (!invoice) return null;
 
   const isPaid = invoice.status === 'PAID';
+  const isBookingFee = invoice.invoice_type === 'BOOKING_FEE';
+  const issuerName = isBookingFee ? (invoice.company_name || companyName) : 'PT Andara Rejo Makmur';
+  const issuerSubtitle = isBookingFee ? 'Official Developer Receipt' : 'Developer Sales OS Platform';
+  const billToName = invoice.customer_name || (isBookingFee ? 'Pembeli Unit' : companyName);
+  const billToOrg = isBookingFee
+    ? (invoice.unit_code ? `Unit ${invoice.unit_code}` : 'Konsumen Proyek')
+    : (invoice.company_name || companyName);
   const aicAmount = Number(invoice.aic_amount || 0);
+  const totalIdr = Number(invoice.amount_idr || 0);
+  const ppnIdr = Number(invoice.tax_ppn_idr || 0);
+  const subtotalIdr = Number(invoice.subtotal_idr ?? totalIdr - ppnIdr);
+  const receiptNo = String(invoice.reference_code || invoice.invoice_no);
+  const paidDateLabel = formatDateTime(invoice.paid_at || invoice.created_at);
+  const paymentMethodLabel =
+    String(invoice.provider || '').includes('MIDTRANS')
+      ? 'Midtrans Snap (QRIS / VA)'
+      : 'Payment Gateway (Sandbox)';
 
   return (
-    <div className="fixed inset-0 z-70 bg-espresso/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-warmborder rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">
-        <div className="p-5 bg-espresso text-white flex items-center justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-amber-200 font-bold">Invoice Resmi Transaksi</p>
-            <h3 className="text-lg font-extrabold font-mono mt-0.5">{invoice.invoice_no}</h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup invoice"
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4 text-xs">
-          <div className="flex items-center justify-between border-b border-warmborder pb-3">
-            <div>
-              <p className="text-warmmuted">Ditagihkan Kepada</p>
-              <p className="font-bold text-espresso text-sm">{invoice.customer_name || companyName}</p>
-              <p className="text-[11px] text-warmmuted">{invoice.created_by || '-'}</p>
-            </div>
-            <span
-              className={`px-2.5 py-1 rounded-full font-extrabold text-[11px] ${
-                isPaid
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                  : 'bg-amber-100 text-amber-800 border border-amber-200'
-              }`}
-            >
-              {invoice.status}
-            </span>
-          </div>
-
-          <div className="rounded-xl bg-sandstone/60 border border-warmborder p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-warmmuted">Jenis Transaksi</span>
-              <span className="font-bold text-espresso">{getInvoiceTypeLabel(invoice)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-warmmuted">Kode Referensi</span>
-              <span className="font-mono font-semibold text-espresso">{invoice.reference_code}</span>
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <span className="text-warmmuted shrink-0">Keterangan</span>
-              <span className="font-semibold text-espresso text-right">{invoice.description}</span>
-            </div>
-            {aicAmount > 0 && (
-              <div className="flex items-center justify-between">
-                <span className="text-warmmuted">Kuota AIC Didapat</span>
-                <span className="font-bold text-olive">{aicAmount.toLocaleString('id-ID')} AIC</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between">
-              <span className="text-warmmuted">Tanggal Dibuat</span>
-              <span className="text-espresso">{formatDateTime(invoice.created_at)}</span>
-            </div>
-            {invoice.paid_at && (
-              <div className="flex items-center justify-between">
-                <span className="text-warmmuted">Tanggal Lunas</span>
-                <span className="text-espresso">{formatDateTime(invoice.paid_at)}</span>
-              </div>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
-            <span className="font-bold text-espresso">Total Pembayaran</span>
-            <span className="text-lg font-extrabold text-terracotta">{formatIdr(invoice.amount_idr)}</span>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
+    <div className="fixed inset-0 z-70 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white text-stone-900 border border-stone-200 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto">
+        {/* Toolbar non-cetak */}
+        <div className="no-print px-6 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+          <span className="text-xs font-bold text-stone-600">Pratinjau Dokumen Resmi (1 Halaman A4)</span>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-espresso font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="size-3.5" />
               <span>Cetak / Simpan PDF</span>
@@ -194,10 +201,164 @@ export const InvoiceDetailModal: React.FC<{
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-espresso hover:bg-espresso/90 text-white font-bold cursor-pointer"
+              aria-label="Tutup invoice"
+              className="p-1.5 rounded-lg hover:bg-stone-200 text-stone-600 cursor-pointer"
             >
-              Tutup
+              <X className="size-4" />
             </button>
+          </div>
+        </div>
+
+        {/* Lembar Receipt/Invoice Bersih Ala Stripe / Cline */}
+        <div id="printable-invoice-sheet" className="bg-white text-stone-900 p-8 sm:p-10 space-y-7 text-xs">
+          {/* Header */}
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-stone-900">
+                {isPaid ? 'Receipt' : 'Invoice'}
+              </h2>
+              <div className="mt-4 space-y-1 text-[11px]">
+                <div className="flex gap-4">
+                  <span className="w-28 text-stone-500">Invoice number</span>
+                  <span className="font-mono font-semibold text-stone-900">{invoice.invoice_no}</span>
+                </div>
+                <div className="flex gap-4">
+                  <span className="w-28 text-stone-500">Reference code</span>
+                  <span className="font-mono font-semibold text-stone-900">{receiptNo}</span>
+                </div>
+                <div className="flex gap-4">
+                  <span className="w-28 text-stone-500">{isPaid ? 'Date paid' : 'Due date'}</span>
+                  <span className="font-medium text-stone-900">
+                    {isPaid ? paidDateLabel : formatDateTime(invoice.due_at || invoice.created_at)}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-base font-bold text-stone-400">Developer Sales OS</p>
+              <span
+                className={`inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                  isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {invoice.status}
+              </span>
+            </div>
+          </div>
+
+          {/* Issuer & Bill To */}
+          <div className="grid grid-cols-2 gap-8 text-[11px] leading-relaxed">
+            <div>
+              <p className="font-bold text-stone-900 mb-1">{issuerName}</p>
+              <p className="text-stone-600">{issuerSubtitle}</p>
+              <p className="text-stone-600">Indonesia</p>
+              {!isBookingFee && <p className="text-stone-600">support@andararejomakmur.co.id</p>}
+            </div>
+            <div>
+              <p className="font-bold text-stone-900 mb-1">Bill to</p>
+              <p className="font-semibold text-stone-900">{billToName}</p>
+              <p className="text-stone-600">{billToOrg}</p>
+              {invoice.buyer_npwp && <p className="text-stone-600 font-mono">NPWP: {invoice.buyer_npwp}</p>}
+              <p className="text-stone-600">{invoice.customer_phone || invoice.created_by || '-'}</p>
+            </div>
+          </div>
+
+          {/* Headline Nominal */}
+          <div className="pt-1">
+            <p className="text-lg font-bold text-stone-900">
+              {formatIdr(totalIdr)} {isPaid ? `paid on ${paidDateLabel}` : `due by ${formatDateTime(invoice.due_at || invoice.created_at)}`}
+            </p>
+          </div>
+
+          {/* Tabel Itemized */}
+          <div>
+            <table className="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500">
+                  <th className="py-2 font-medium">Description</th>
+                  <th className="py-2 font-medium text-right w-14">Qty</th>
+                  <th className="py-2 font-medium text-right w-28">Unit price</th>
+                  <th className="py-2 font-medium text-right w-28">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                <tr>
+                  <td className="py-3 text-stone-900">
+                    <div className="font-medium">{invoice.description || getInvoiceTypeLabel(invoice)}</div>
+                    {aicAmount > 0 && (
+                      <div className="text-[10px] text-stone-500 mt-0.5">
+                        Termasuk kuota {aicAmount.toLocaleString('id-ID')} AIC
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-3 text-right tabular-nums text-stone-700">1</td>
+                  <td className="py-3 text-right tabular-nums text-stone-700">{formatIdr(subtotalIdr)}</td>
+                  <td className="py-3 text-right tabular-nums font-medium text-stone-900">{formatIdr(subtotalIdr)}</td>
+                </tr>
+                {ppnIdr > 0 && (
+                  <tr>
+                    <td className="py-3 text-stone-900 font-medium">PPN 11% (Pajak Pertambahan Nilai)</td>
+                    <td className="py-3 text-right tabular-nums text-stone-700">1</td>
+                    <td className="py-3 text-right tabular-nums text-stone-700">{formatIdr(ppnIdr)}</td>
+                    <td className="py-3 text-right tabular-nums font-medium text-stone-900">{formatIdr(ppnIdr)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            {/* Ringkasan Subtotal / Total */}
+            <div className="mt-3 flex justify-end">
+              <div className="w-64 space-y-1.5 text-[11px] border-t border-stone-200 pt-2.5">
+                <div className="flex justify-between text-stone-600">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">{formatIdr(subtotalIdr)}</span>
+                </div>
+                {ppnIdr > 0 && (
+                  <div className="flex justify-between text-stone-600">
+                    <span>PPN 11%</span>
+                    <span className="tabular-nums">{formatIdr(ppnIdr)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-stone-800 border-t border-stone-100 pt-1.5">
+                  <span>Total</span>
+                  <span className="tabular-nums font-semibold">{formatIdr(totalIdr)}</span>
+                </div>
+                <div className="flex justify-between text-stone-900 font-bold border-t border-stone-200 pt-1.5">
+                  <span>{isPaid ? 'Amount paid' : 'Amount due'}</span>
+                  <span className="tabular-nums">{formatIdr(totalIdr)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Payment History */}
+          <div className="pt-2 space-y-2">
+            <h3 className="text-sm font-bold text-stone-900">Payment history</h3>
+            <table className="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500">
+                  <th className="py-2 font-medium">Payment method</th>
+                  <th className="py-2 font-medium">Date</th>
+                  <th className="py-2 font-medium text-right">Amount paid</th>
+                  <th className="py-2 font-medium text-right">Receipt number</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b border-stone-100">
+                  <td className="py-2.5 text-stone-800">{paymentMethodLabel}</td>
+                  <td className="py-2.5 text-stone-600">{paidDateLabel}</td>
+                  <td className="py-2.5 text-right tabular-nums text-stone-900">
+                    {isPaid ? formatIdr(totalIdr) : 'Rp 0'}
+                  </td>
+                  <td className="py-2.5 text-right font-mono text-stone-700">{receiptNo}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="pt-6 border-t border-stone-200 flex items-center justify-between text-[10px] text-stone-400">
+            <span>Dokumen sah diterbitkan oleh {issuerName} · Developer Sales OS</span>
+            <span>Page 1 of 1</span>
           </div>
         </div>
       </div>
@@ -218,9 +379,26 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
 }) => {
   const [loading, setLoading] = useState(true);
   const [submittingPlan, setSubmittingPlan] = useState<string | null>(null);
+  const [submittingAic, setSubmittingAic] = useState<string | null>(null);
+  const [savingNpwp, setSavingNpwp] = useState(false);
   const [settlingNo, setSettlingNo] = useState<string | null>(null);
   const [companyName, setCompanyName] = useState('Developer Sales OS');
   const [activePlanCode, setActivePlanCode] = useState<string>('platinum');
+  const [planExpiresAt, setPlanExpiresAt] = useState<string | null>(null);
+  const [daysRemaining, setDaysRemaining] = useState<number>(90);
+  const [renewalReminder, setRenewalReminder] = useState<'CRITICAL_H1' | 'WARNING_H7' | 'NONE'>('NONE');
+  const [isTrial, setIsTrial] = useState<boolean>(false);
+  const [taxNpwp, setTaxNpwp] = useState('');
+  const [usage, setUsage] = useState<{ currentUsers: number; maxUsers: number; currentProjects: number; maxProjects: number } | null>(null);
+  const [customDomain, setCustomDomain] = useState('');
+  const [brandLogoUrl, setBrandLogoUrl] = useState('');
+  const [brandPrimaryColor, setBrandPrimaryColor] = useState('#B45309');
+  const [savingBranding, setSavingBranding] = useState(false);
+  const [aicPackages, setAicPackages] = useState<Array<{ code: string; label: string; aicAmount: number; priceIdr: number }>>([
+    { code: 'AIC-1000', label: '1.000 AIC', aicAmount: 1000, priceIdr: 250_000 },
+    { code: 'AIC-5000', label: '5.000 AIC', aicAmount: 5000, priceIdr: 1_000_000 },
+    { code: 'AIC-12000', label: '12.000 AIC', aicAmount: 12000, priceIdr: 2_000_000 },
+  ]);
   const [invoices, setInvoices] = useState<PaymentInvoiceRecord[]>([]);
   const [filterType, setFilterType] = useState<'ALL' | 'PLAN' | 'AIC' | 'BOOKING'>('ALL');
   const [selectedInvoice, setSelectedInvoice] = useState<PaymentInvoiceRecord | null>(null);
@@ -236,6 +414,18 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
       if (res.ok && json.ok) {
         setCompanyName(String(json.tenant?.companyName || 'Developer Sales OS'));
         setActivePlanCode(String(json.tenant?.planCode || 'platinum').toLowerCase());
+        setPlanExpiresAt(json.tenant?.planExpiresAt || null);
+        setDaysRemaining(Number(json.tenant?.daysRemaining ?? 90));
+        setRenewalReminder((json.tenant?.renewalReminderLevel || 'NONE') as 'CRITICAL_H1' | 'WARNING_H7' | 'NONE');
+        setIsTrial(Boolean(json.tenant?.isTrial));
+        setTaxNpwp(String(json.tenant?.taxNpwp || ''));
+        if (json.usage) setUsage(json.usage);
+        if (json.branding) {
+          setCustomDomain(String(json.branding.customDomain || ''));
+          setBrandLogoUrl(String(json.branding.brandLogoUrl || ''));
+          setBrandPrimaryColor(String(json.branding.brandPrimaryColor || '#B45309'));
+        }
+        if (Array.isArray(json.aicPackages)) setAicPackages(json.aicPackages);
         setInvoices(Array.isArray(json.invoices) ? json.invoices : []);
       } else {
         setFeedback({ type: 'err', text: json.error || 'Gagal memuat riwayat transaksi.' });
@@ -246,6 +436,82 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
       setLoading(false);
     }
   }, []);
+
+  const handleSaveNpwp = async () => {
+    setSavingNpwp(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/billing/tax-profile', {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ taxNpwp }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setFeedback({ type: 'ok', text: 'NPWP perusahaan disimpan untuk faktur PPN 11% berikutnya.' });
+      } else {
+        setFeedback({ type: 'err', text: json.error || 'Gagal menyimpan NPWP.' });
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi server.' });
+    } finally {
+      setSavingNpwp(false);
+    }
+  };
+
+  const handleSaveBranding = async () => {
+    setSavingBranding(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/tenant/projects/branding', {
+        method: 'PATCH',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          projectId,
+          customDomain,
+          brandLogoUrl,
+          brandPrimaryColor,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setFeedback({ type: 'ok', text: 'Pengaturan White-Label & Custom Domain berhasil disimpan.' });
+      } else {
+        setFeedback({ type: 'err', text: json.error || 'Gagal menyimpan branding proyek.' });
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi server.' });
+    } finally {
+      setSavingBranding(false);
+    }
+  };
+
+  const handleTopupAic = async (packageCode: string) => {
+    setSubmittingAic(packageCode);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/billing/topup-aic', {
+        method: 'POST',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ packageCode, projectId, autoSettle: true }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok && json.invoice) {
+        setInvoices((prev) => [json.invoice, ...prev.filter((i) => i.invoice_no !== json.invoice.invoice_no)]);
+        setSelectedInvoice(json.invoice);
+        setFeedback({
+          type: 'ok',
+          text: `Top-up ${json.package?.label || packageCode} berhasil. Invoice ${json.invoice.invoice_no} diterbitkan (PAID).`,
+        });
+      } else {
+        setFeedback({ type: 'err', text: json.error || 'Gagal memproses top-up AIC.' });
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi server billing.' });
+    } finally {
+      setSubmittingAic(null);
+    }
+  };
 
   useEffect(() => {
     void fetchSummary();
@@ -348,6 +614,22 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         </button>
       </div>
 
+      {renewalReminder !== 'NONE' && (
+        <div
+          className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+            renewalReminder === 'CRITICAL_H1'
+              ? 'bg-rose-50 border-rose-200 text-rose-900'
+              : 'bg-amber-50 border-amber-200 text-amber-900'
+          }`}
+        >
+          <span>
+            {daysRemaining <= 0
+              ? 'Masa aktif paket Anda telah berakhir. Segera perpanjang paket di bawah agar operasional tim tidak terblokir.'
+              : `Pengingat Perpanjangan: Paket ${isTrial ? 'Free Trial ' : ''}tersisa ${daysRemaining} hari lagi.`}
+          </span>
+        </div>
+      )}
+
       {feedback && (
         <div
           className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center justify-between ${
@@ -370,7 +652,11 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           <p className="text-2xl font-extrabold text-espresso mt-1 uppercase">{activePlanCode}</p>
           <p className="text-[11px] text-olive font-semibold mt-1 flex items-center gap-1">
             <ShieldCheck className="size-3.5" />
-            <span>Langganan 3 Bulan · Terisolasi per Tenant</span>
+            <span>
+              {planExpiresAt
+                ? `Aktif s.d. ${new Date(planExpiresAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                : 'Langganan 3 Bulan · Terisolasi per Tenant'}
+            </span>
           </p>
         </div>
         <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
@@ -447,6 +733,151 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         </section>
       )}
 
+      {/* Top-up Saldo AIC & Pengaturan NPWP B2B */}
+      {canBuyPlan && (
+        <section className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-white border border-warmborder rounded-2xl p-5 shadow-sm space-y-3">
+            <div>
+              <h3 className="text-sm font-bold text-espresso">Top-up Saldo AIC Mandiri (+ PPN 11%)</h3>
+              <p className="text-xs text-warmmuted mt-0.5">
+                Tambah kuota AI Credits kapan saja; invoice resmi terbit otomatis dan saldo langsung bertambah.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {aicPackages.map((pkg) => (
+                <div key={pkg.code} className="rounded-xl border border-warmborder bg-sandstone/30 p-3.5 flex flex-col justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-extrabold text-espresso">{pkg.label}</p>
+                    <p className="text-base font-extrabold text-terracotta mt-1">{formatIdr(pkg.priceIdr)}</p>
+                    <p className="text-[10px] text-warmmuted">+ PPN 11% ({formatIdr(Math.round(pkg.priceIdr * 0.11))})</p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={submittingAic === pkg.code}
+                    onClick={() => void handleTopupAic(pkg.code)}
+                    className="w-full h-8 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+                  >
+                    {submittingAic === pkg.code ? 'Memproses...' : `Beli ${pkg.label}`}
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-espresso">Profil Pajak / NPWP Pembeli</h3>
+              <p className="text-xs text-warmmuted mt-0.5">
+                Dicantumkan pada setiap invoice B2B &amp; faktur PPN 11%.
+              </p>
+              <input
+                type="text"
+                value={taxNpwp}
+                onChange={(e) => setTaxNpwp(e.target.value)}
+                placeholder="Contoh: 01.234.567.8-901.000"
+                className="mt-3 w-full h-9 px-3 rounded-xl border border-warmborder bg-sandstone/40 text-xs text-espresso font-mono"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={savingNpwp}
+              onClick={() => void handleSaveNpwp()}
+              className="w-full h-9 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+            >
+              {savingNpwp ? 'Menyimpan...' : 'Simpan NPWP Perusahaan'}
+            </button>
+          </div>
+        </section>
+      )}
+
+      {/* Metering Kuota Paket & White-Label Branding */}
+      {canBuyPlan && (
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm space-y-3">
+            <h3 className="text-sm font-bold text-espresso">Pemakaian Kuota Paket ({activePlanCode.toUpperCase()})</h3>
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <div className="flex justify-between font-semibold text-espresso mb-1">
+                  <span>Pengguna Aktif</span>
+                  <span>
+                    {usage ? `${usage.currentUsers} / ${usage.maxUsers >= 9999 ? 'Unlimited' : usage.maxUsers}` : '-'}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-sandstone overflow-hidden">
+                  <div
+                    className="h-full bg-terracotta rounded-full"
+                    style={{
+                      width: `${
+                        usage && usage.maxUsers < 9999
+                          ? Math.min(100, Math.round((usage.currentUsers / Math.max(1, usage.maxUsers)) * 100))
+                          : 15
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+              <div>
+                <div className="flex justify-between font-semibold text-espresso mb-1">
+                  <span>Proyek Terdaftar</span>
+                  <span>
+                    {usage ? `${usage.currentProjects} / ${usage.maxProjects >= 999 ? 'Unlimited' : usage.maxProjects}` : '-'}
+                  </span>
+                </div>
+                <div className="h-2 rounded-full bg-sandstone overflow-hidden">
+                  <div
+                    className="h-full bg-olive rounded-full"
+                    style={{
+                      width: `${
+                        usage && usage.maxProjects < 999
+                          ? Math.min(100, Math.round((usage.currentProjects / Math.max(1, usage.maxProjects)) * 100))
+                          : 15
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm space-y-3">
+            <h3 className="text-sm font-bold text-espresso">White-Label Website &amp; Custom Domain</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <input
+                type="text"
+                value={customDomain}
+                onChange={(e) => setCustomDomain(e.target.value)}
+                placeholder="properti.namavendor.com"
+                className="sm:col-span-2 h-9 px-3 rounded-xl border border-warmborder bg-sandstone/40 text-xs text-espresso font-mono"
+              />
+              <input
+                type="text"
+                value={brandPrimaryColor}
+                onChange={(e) => setBrandPrimaryColor(e.target.value)}
+                placeholder="#B45309"
+                className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone/40 text-xs text-espresso font-mono"
+              />
+            </div>
+            <div className="flex flex-col sm:flex-row gap-2">
+              <input
+                type="text"
+                value={brandLogoUrl}
+                onChange={(e) => setBrandLogoUrl(e.target.value)}
+                placeholder="https://.../logo-vendor.png"
+                className="flex-1 h-9 px-3 rounded-xl border border-warmborder bg-sandstone/40 text-xs text-espresso"
+              />
+              <button
+                type="button"
+                disabled={savingBranding}
+                onClick={() => void handleSaveBranding()}
+                className="px-4 h-9 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
+              >
+                {savingBranding ? 'Menyimpan...' : 'Simpan Branding'}
+              </button>
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Tabel Riwayat Invoice */}
       <section className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
         <div className="p-5 border-b border-warmborder flex flex-col md:flex-row md:items-center justify-between gap-3">
@@ -456,7 +887,16 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
               Klik "Lihat Invoice" untuk melihat rincian resmi atau mencetak PDF.
             </p>
           </div>
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              disabled={filteredInvoices.length === 0}
+              onClick={() => exportInvoicesCsv(filteredInvoices, `rekap-transaksi-${projectId}.csv`)}
+              className="px-3 py-1.5 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+            >
+              <Download className="size-3.5" />
+              <span>Export CSV Pajak</span>
+            </button>
             {(
               [
                 { id: 'ALL', label: 'Semua' },
@@ -541,6 +981,16 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                     </td>
                     <td className="py-3 px-4 text-warmmuted">{formatDateTime(inv.paid_at || inv.created_at)}</td>
                     <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                      {inv.status === 'PENDING' && String(inv.checkout_url || '').startsWith('http') && (
+                        <a
+                          href={String(inv.checkout_url)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="px-2.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white font-bold inline-flex items-center gap-1"
+                        >
+                          Bayar Midtrans
+                        </a>
+                      )}
                       {inv.status === 'PENDING' && canBuyPlan && (
                         <button
                           type="button"

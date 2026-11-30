@@ -24,6 +24,120 @@ export const PLAN_CATALOG_CONFIG = {
 
 export type OnboardingPlanCode = keyof typeof PLAN_CATALOG_CONFIG;
 
+export const PLAN_QUOTA_LIMITS: Record<
+  keyof typeof PLAN_CATALOG_CONFIG,
+  { maxProjects: number; maxUsers: number }
+> = {
+  gold: { maxProjects: 1, maxUsers: 5 },
+  platinum: { maxProjects: 3, maxUsers: 20 },
+  diamond: { maxProjects: 999, maxUsers: 9999 },
+};
+
+export async function resolveEffectiveTenantPlan(tenantId: string): Promise<{
+  planCode: OnboardingPlanCode;
+  status: string;
+  expiresAt: string | null;
+}> {
+  const [tenantRows, overrideRows] = await Promise.all([
+    sql`
+      SELECT plan_code, status, plan_expires_at
+      FROM sales_os.tenants
+      WHERE tenant_id = ${tenantId}
+      LIMIT 1
+    `.catch(() => []),
+    sql`
+      SELECT overridden_plan
+      FROM sales_os.developer_plan_overrides
+      WHERE developer_id = ${tenantId}
+      LIMIT 1
+    `.catch(() => []),
+  ]);
+  const rawPlan = String(overrideRows[0]?.overridden_plan || tenantRows[0]?.plan_code || 'platinum').toLowerCase();
+  const planCode = (['gold', 'platinum', 'diamond'].includes(rawPlan) ? rawPlan : 'platinum') as OnboardingPlanCode;
+  const status = String(tenantRows[0]?.status || 'ACTIVE').toUpperCase();
+  const expiresAt = tenantRows[0]?.plan_expires_at ? String(tenantRows[0]?.plan_expires_at) : null;
+  return { planCode, status, expiresAt };
+}
+
+export async function checkTenantBillingAccess(tenantId: string): Promise<{
+  allowed: boolean;
+  reason?: string;
+  planCode: OnboardingPlanCode;
+  status: string;
+  expiresAt: string | null;
+}> {
+  const info = await resolveEffectiveTenantPlan(tenantId);
+  if (info.status !== 'ACTIVE') {
+    return {
+      allowed: false,
+      reason: 'Akun vendor sedang disuspend. Hubungi Superadmin atau selesaikan tagihan di halaman Transaksi & Invoice.',
+      ...info,
+    };
+  }
+  if (info.expiresAt && new Date(info.expiresAt).getTime() < Date.now()) {
+    return {
+      allowed: false,
+      reason: 'Masa aktif paket langganan telah berakhir. Silakan perpanjang paket di halaman Transaksi & Invoice.',
+      ...info,
+    };
+  }
+  return { allowed: true, ...info };
+}
+
+export async function checkTenantUserQuota(tenantId: string): Promise<{
+  allowed: boolean;
+  currentUsers: number;
+  maxUsers: number;
+  planCode: OnboardingPlanCode;
+  error?: string;
+}> {
+  const { planCode } = await resolveEffectiveTenantPlan(tenantId);
+  const maxUsers = PLAN_QUOTA_LIMITS[planCode].maxUsers;
+  const rows = await sql`
+    SELECT COUNT(*)::int AS cnt
+    FROM sales_os.app_users
+    WHERE tenant_id = ${tenantId} AND is_active = true
+  `;
+  const currentUsers = Number(rows[0]?.cnt || 0);
+  if (currentUsers >= maxUsers) {
+    return {
+      allowed: false,
+      currentUsers,
+      maxUsers,
+      planCode,
+      error: `Kuota pengguna aktif paket ${PLAN_CATALOG_CONFIG[planCode].label} (${maxUsers} user) sudah penuh. Upgrade paket di /transaksi.`,
+    };
+  }
+  return { allowed: true, currentUsers, maxUsers, planCode };
+}
+
+export async function checkTenantProjectQuota(tenantId: string): Promise<{
+  allowed: boolean;
+  currentProjects: number;
+  maxProjects: number;
+  planCode: OnboardingPlanCode;
+  error?: string;
+}> {
+  const { planCode } = await resolveEffectiveTenantPlan(tenantId);
+  const maxProjects = PLAN_QUOTA_LIMITS[planCode].maxProjects;
+  const rows = await sql`
+    SELECT COUNT(*)::int AS cnt
+    FROM sales_os.projects_registry
+    WHERE tenant_id = ${tenantId}
+  `;
+  const currentProjects = Number(rows[0]?.cnt || 0);
+  if (currentProjects >= maxProjects) {
+    return {
+      allowed: false,
+      currentProjects,
+      maxProjects,
+      planCode,
+      error: `Kuota proyek paket ${PLAN_CATALOG_CONFIG[planCode].label} (${maxProjects} proyek) sudah penuh. Upgrade paket di /transaksi.`,
+    };
+  }
+  return { allowed: true, currentProjects, maxProjects, planCode };
+}
+
 /**
  * Mengunci tenant_id murni dari sesi server yang terautentikasi.
  * Role operasional tidak pernah diizinkan menimpa tenantId via header/query/body.

@@ -178,7 +178,7 @@ export const SeMobileScorecardList: React.FC<SeMobileScorecardListProps> = ({ ro
                         +{s.poin}
                       </span>
                       <span className="text-[9px] font-bold uppercase text-warmmuted">
-                        / {s.bobot.replace('%', '')} pt
+                        / {String(s.bobot || '').replace('%', '')} pt
                       </span>
                     </div>
                     <ChevronDown

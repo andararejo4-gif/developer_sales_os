@@ -29,9 +29,17 @@ import {
 } from './payment-gateway';
 import { generateGroundedLoveLetter } from './love-letter-generator';
 import {
+  checkCreatorOriginality,
+  generateLiveCopilotCue,
+} from './creator-advanced-engine';
+import {
   activateOnboardingWithDummyPayment,
+  checkTenantProjectQuota,
+  checkTenantUserQuota,
   createOnboardingCheckout,
   finalizeOnboardingAfterPayment,
+  generateUniqueSlug,
+  generateUniqueTenantId,
   CrossTenantViolationError,
   PLAN_CATALOG_CONFIG,
   resolveStrictTenantId,
@@ -1466,7 +1474,8 @@ const server = http.createServer(async (req, res) => {
       pathname.startsWith('/api/se/media/') ||
       pathname === '/api/se/social/callback' ||
       pathname.startsWith('/api/payments/checkout/') ||
-      (pathname === '/api/payments/midtrans/webhook' && req.method === 'POST');
+      (pathname === '/api/payments/midtrans/webhook' && req.method === 'POST') ||
+      pathname === '/api/creators/f104/metrics-webhook';
 
     let user: {
       userId?: string;
@@ -1509,6 +1518,65 @@ const server = http.createServer(async (req, res) => {
         ORDER BY p.created_at DESC
       `;
       sendJson(res, 200, { ok: true, tenantId: user.tenantId, projects: rows });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan membuat proyek baru.' });
+        return;
+      }
+      const quota = await checkTenantProjectQuota(user.tenantId);
+      if (!quota.allowed) {
+        sendJson(res, 403, { ok: false, error: quota.error, quotaExceeded: true });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectName = String(body.projectName || body.nama || '').trim();
+      const developerName = String(body.developerName || 'Developer Properti').trim();
+      if (!projectName) {
+        sendJson(res, 400, { ok: false, error: 'Nama proyek wajib diisi.' });
+        return;
+      }
+      const slug = generateUniqueSlug(projectName);
+      const inserted = await sql`
+        INSERT INTO sales_os.projects_registry (
+          tenant_id, project_id, slug, project_name, developer_name, city, province, location_label
+        ) VALUES (
+          ${user.tenantId}, ${slug}, ${slug}, ${projectName}, ${developerName},
+          ${String(body.city || '')}, ${String(body.province || '')},
+          ${String(body.locationLabel || `${body.city || 'Indonesia'}`)}
+        )
+        RETURNING *
+      `;
+      sendJson(res, 201, { ok: true, project: inserted[0] });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/branding' && req.method === 'PATCH') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/Direksi/IT yang dapat mengubah branding proyek.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
+      const customDomain = String(body.customDomain || '').trim().toLowerCase().replace(/[^a-z0-9.-]/g, '').slice(0, 120);
+      const brandLogoUrl = String(body.brandLogoUrl || '').trim().slice(0, 300);
+      if (brandLogoUrl && !/^(\/|https?:\/\/)/i.test(brandLogoUrl)) {
+        sendJson(res, 400, { ok: false, error: 'URL logo harus diawali / atau https://' });
+        return;
+      }
+      const rawColor = String(body.brandPrimaryColor || '#B45309').trim();
+      const brandPrimaryColor = /^#[0-9a-fA-F]{6}$/.test(rawColor) ? rawColor : '#B45309';
+      const updated = await sql`
+        UPDATE sales_os.projects_registry
+        SET custom_domain = ${customDomain},
+            brand_logo_url = ${brandLogoUrl},
+            brand_primary_color = ${brandPrimaryColor}
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        RETURNING *
+      `;
+      sendJson(res, 200, { ok: true, project: updated[0] || null });
       return;
     }
 
@@ -4122,6 +4190,45 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/onboarding/activate-trial' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const companyName = String(body.companyName || '').trim();
+      const projectName = String(body.projectName || '').trim();
+      const ownerEmail = String(body.ownerEmail || '').trim().toLowerCase();
+      if (!companyName || !projectName || !ownerEmail) {
+        sendJson(res, 400, { ok: false, error: 'companyName, projectName, dan ownerEmail wajib diisi untuk Trial 14 Hari.' });
+        return;
+      }
+      const tenantId = generateUniqueTenantId(companyName);
+      const slug = generateUniqueSlug(projectName);
+      await sql`
+        INSERT INTO sales_os.tenants (tenant_id, company_name, plan_code, status, is_trial, plan_expires_at, owner_email)
+        VALUES (${tenantId}, ${companyName}, 'gold', 'ACTIVE', true, NOW() + INTERVAL '14 days', ${ownerEmail})
+      `;
+      await sql`
+        INSERT INTO sales_os.projects_registry (
+          tenant_id, project_id, slug, project_name, developer_name, city, province, location_label
+        ) VALUES (
+          ${tenantId}, ${slug}, ${slug}, ${projectName}, ${companyName},
+          ${String(body.city || 'Indonesia')}, ${String(body.province || '')}, ${String(body.city || 'Indonesia')}
+        )
+      `;
+      await sql`
+        INSERT INTO sales_os.tenant_aic_wallets (tenant_id, balance_aic, total_aic_granted)
+        VALUES (${tenantId}, 250, 250)
+        ON CONFLICT (tenant_id) DO NOTHING
+      `;
+      sendJson(res, 201, {
+        ok: true,
+        isTrial: true,
+        trialDays: 14,
+        tenantId,
+        slug,
+        initialAic: 250,
+      });
+      return;
+    }
+
     if (pathname === '/api/onboarding/generate-love-letter' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const result = await generateGroundedLoveLetter({
@@ -6451,6 +6558,103 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // F107 (Live Co-pilot), F118 (Originality Guard), F123 (Sponsorship Slot) & Webhook F104 Views
+    if (pathname === '/api/creators/f107/live-copilot' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo');
+      const viewerQuestion = String(body.viewerQuestion || '').trim();
+      if (!viewerQuestion) {
+        sendJson(res, 400, { ok: false, error: 'viewerQuestion wajib diisi.' });
+        return;
+      }
+      const cue = await generateLiveCopilotCue({
+        tenantId: user.tenantId,
+        projectId,
+        viewerQuestion,
+        unitCode: body.unitCode ? String(body.unitCode) : undefined,
+      });
+      sendJson(res, 200, { ok: true, ...cue });
+      return;
+    }
+
+    if (pathname === '/api/creators/f118/originality-check' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo');
+      const contentUrl = String(body.contentUrl || '').trim();
+      if (!contentUrl) {
+        sendJson(res, 400, { ok: false, error: 'contentUrl wajib diisi.' });
+        return;
+      }
+      const result = await checkCreatorOriginality({
+        tenantId: user.tenantId,
+        projectId,
+        contentUrl,
+        captionOrTitle: body.captionOrTitle ? String(body.captionOrTitle) : undefined,
+      });
+      sendJson(res, 200, { ok: true, ...result });
+      return;
+    }
+
+    if (pathname === '/api/creators/f123/sponsorship-slots' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || 'the-park-sukoharjo');
+      const rows = await sql`
+        SELECT * FROM sales_os.creator_sponsorship_slots
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        ORDER BY created_at DESC
+        LIMIT 50
+      `;
+      sendJson(res, 200, { ok: true, slots: rows });
+      return;
+    }
+
+    if (pathname === '/api/creators/f123/sponsorship-slots' && req.method === 'POST') {
+      if (!['SM', 'ADMIN', 'DIREKSI', 'IT', 'DIGITAL_MARKETING', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan membuat slot sponsorship.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo');
+      const slotTitle = String(body.slotTitle || '').trim();
+      const sponsorName = String(body.sponsorName || '').trim();
+      if (!slotTitle || !sponsorName) {
+        sendJson(res, 400, { ok: false, error: 'slotTitle dan sponsorName wajib diisi.' });
+        return;
+      }
+      const inserted = await sql`
+        INSERT INTO sales_os.creator_sponsorship_slots (
+          tenant_id, project_id, slot_title, sponsor_name, creator_code, fee_idr, status, created_by
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${slotTitle}, ${sponsorName},
+          ${String(body.creatorCode || '').trim().toUpperCase()},
+          ${Math.max(0, Number(body.feeIdr || 0))}, 'BOOKED', ${user.email}
+        )
+        RETURNING *
+      `;
+      sendJson(res, 201, { ok: true, slot: inserted[0] });
+      return;
+    }
+
+    if (pathname === '/api/creators/f104/metrics-webhook' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const secret = process.env.CREATOR_WEBHOOK_SECRET || 'devos-creator-metrics-2026';
+      const sig = String(req.headers['x-creator-signature'] || '').trim();
+      const contentCode = String(body.contentCode || '').trim();
+      const rawViews = Math.max(0, Math.round(Number(body.rawViews || 0)));
+      const expected = crypto.createHmac('sha256', secret).update(`${contentCode}:${rawViews}`).digest('hex');
+      if (!sig || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+        sendJson(res, 403, { ok: false, error: 'Signature webhook F104 tidak valid.' });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.creator_content_metrics
+        SET raw_views = ${rawViews}, updated_at = NOW()
+        WHERE content_code = ${contentCode}
+        RETURNING id, content_code, raw_views
+      `;
+      sendJson(res, 200, { ok: true, updated: updated[0] || null });
+      return;
+    }
+
     // SMART LINKS (/c/:code) & TOUCH ATTRIBUTION (Tabel 20, 21, E8)
     if (pathname === '/api/smart-links' && req.method === 'GET') {
       const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || 'the-park-sukoharjo');
@@ -6594,9 +6798,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     // TRANSAKSI & PEMBELIAN PAKET DEVELOPER (GOLD / PLATINUM / DIAMOND) UNTUK ADMIN & DIREKSI
+    const AIC_TOPUP_PACKAGES = [
+      { code: 'AIC-1000', label: '1.000 AIC', aicAmount: 1000, priceIdr: 250_000 },
+      { code: 'AIC-5000', label: '5.000 AIC', aicAmount: 5000, priceIdr: 1_000_000 },
+      { code: 'AIC-12000', label: '12.000 AIC', aicAmount: 12000, priceIdr: 2_000_000 },
+    ] as const;
+
     if (pathname === '/api/billing/summary' && req.method === 'GET') {
       const tenantRows = await sql`
-        SELECT tenant_id, company_name, plan_code, status, updated_at
+        SELECT tenant_id, company_name, plan_code, status, is_trial, plan_expires_at, tax_npwp, updated_at
         FROM sales_os.tenants
         WHERE tenant_id = ${user.tenantId}
         LIMIT 1
@@ -6611,12 +6821,26 @@ const server = http.createServer(async (req, res) => {
       const activePlan = overrideRows[0]?.overridden_plan
         ? String(overrideRows[0].overridden_plan).toLowerCase()
         : basePlan;
-      const invoiceRows = await sql`
-        SELECT * FROM sales_os.payment_invoices
-        WHERE tenant_id = ${user.tenantId}
-        ORDER BY created_at DESC
-        LIMIT 100
-      `;
+      const expiresAt = tenantRows[0]?.plan_expires_at ? new Date(tenantRows[0].plan_expires_at) : null;
+      const daysRemaining = expiresAt ? Math.ceil((expiresAt.getTime() - Date.now()) / 86_400_000) : 90;
+      const renewalReminderLevel = daysRemaining <= 1 ? 'CRITICAL_H1' : daysRemaining <= 7 ? 'WARNING_H7' : 'NONE';
+      const projectIdParam = String(parsedUrl.searchParams.get('projectId') || user.projectId || 'the-park-sukoharjo');
+      const [invoiceRows, userQuota, projectQuota, brandRows] = await Promise.all([
+        sql`
+          SELECT * FROM sales_os.payment_invoices
+          WHERE tenant_id = ${user.tenantId}
+          ORDER BY created_at DESC
+          LIMIT 100
+        `,
+        checkTenantUserQuota(user.tenantId),
+        checkTenantProjectQuota(user.tenantId),
+        sql`
+          SELECT custom_domain, brand_logo_url, brand_primary_color
+          FROM sales_os.projects_registry
+          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectIdParam}
+          LIMIT 1
+        `.catch(() => []),
+      ]);
       sendJson(res, 200, {
         ok: true,
         tenant: {
@@ -6624,6 +6848,22 @@ const server = http.createServer(async (req, res) => {
           companyName: String(tenantRows[0]?.company_name || 'Developer Sales OS'),
           planCode: activePlan,
           status: String(tenantRows[0]?.status || 'ACTIVE'),
+          isTrial: Boolean(tenantRows[0]?.is_trial),
+          planExpiresAt: tenantRows[0]?.plan_expires_at || null,
+          daysRemaining,
+          renewalReminderLevel,
+          taxNpwp: String(tenantRows[0]?.tax_npwp || ''),
+        },
+        usage: {
+          currentUsers: userQuota.currentUsers,
+          maxUsers: userQuota.maxUsers,
+          currentProjects: projectQuota.currentProjects,
+          maxProjects: projectQuota.maxProjects,
+        },
+        branding: {
+          customDomain: String(brandRows[0]?.custom_domain || ''),
+          brandLogoUrl: String(brandRows[0]?.brand_logo_url || ''),
+          brandPrimaryColor: String(brandRows[0]?.brand_primary_color || '#B45309'),
         },
         plans: Object.entries(PLAN_CATALOG_CONFIG).map(([code, meta]) => ({
           code,
@@ -6631,8 +6871,72 @@ const server = http.createServer(async (req, res) => {
           priceIdr: meta.priceIdr,
           initialAic: meta.initialAic,
         })),
+        aicPackages: AIC_TOPUP_PACKAGES,
         invoices: invoiceRows,
       });
+      return;
+    }
+
+    if (pathname === '/api/billing/tax-profile' && req.method === 'PATCH') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan mengubah NPWP perusahaan.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const taxNpwp = String(body.taxNpwp || '').trim().slice(0, 32);
+      await sql`
+        UPDATE sales_os.tenants
+        SET tax_npwp = ${taxNpwp}, updated_at = NOW()
+        WHERE tenant_id = ${user.tenantId}
+      `;
+      sendJson(res, 200, { ok: true, taxNpwp });
+      return;
+    }
+
+    if (pathname === '/api/billing/topup-aic' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Direksi, atau IT yang dapat membeli saldo AIC.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const pkgCode = String(body.packageCode || '').trim().toUpperCase();
+      const pkg = AIC_TOPUP_PACKAGES.find((p) => p.code === pkgCode);
+      if (!pkg) {
+        sendJson(res, 400, { ok: false, error: 'Pilih paket AIC valid: AIC-1000, AIC-5000, atau AIC-12000.' });
+        return;
+      }
+      const tenantRows = await sql`
+        SELECT company_name, tax_npwp FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1
+      `;
+      const companyName = String(tenantRows[0]?.company_name || 'Developer Properti');
+      const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
+      const gateway = getActivePaymentGateway();
+      const created = await gateway.createInvoice({
+        tenantId: user.tenantId,
+        projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
+        invoiceType: 'AIC_TOPUP',
+        referenceCode: pkg.code,
+        description: `Top-up Saldo ${pkg.label} (${companyName})`,
+        amountIdr: pkg.priceIdr,
+        includePpn: true,
+        buyerNpwp,
+        aicAmount: pkg.aicAmount,
+        customerName: String(body.customerName || user.name || companyName),
+        createdBy: user.email,
+      });
+
+      const isSandboxPg = gateway.providerName === 'SANDBOX_DUMMY_PG';
+      let finalInvoice = created;
+      if (isSandboxPg && body.autoSettle !== false) {
+        const settled = await gateway.settleInvoice({
+          tenantId: user.tenantId,
+          invoiceNo: String(created.invoice_no),
+          targetStatus: 'PAID',
+          actorEmail: user.email,
+        });
+        if (settled.ok && settled.invoice) finalInvoice = settled.invoice;
+      }
+      sendJson(res, 201, { ok: true, package: pkg, invoice: finalInvoice });
       return;
     }
 
@@ -6650,25 +6954,30 @@ const server = http.createServer(async (req, res) => {
       const planCode = rawPlan as OnboardingPlanCode;
       const planMeta = PLAN_CATALOG_CONFIG[planCode];
       const tenantRows = await sql`
-        SELECT company_name FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1
+        SELECT company_name, tax_npwp FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1
       `;
       const companyName = String(tenantRows[0]?.company_name || body.companyName || 'Developer Properti');
-      const created = await paymentGateway.createInvoice({
+      const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
+      const gateway = getActivePaymentGateway();
+      const created = await gateway.createInvoice({
         tenantId: user.tenantId,
         projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
         invoiceType: 'PLAN_SUBSCRIPTION',
         referenceCode: `PLAN-${planCode.toUpperCase()}`,
         description: `Pembelian Paket ${planMeta.label} · 3 Bulan (${companyName})`,
         amountIdr: planMeta.priceIdr,
+        includePpn: true,
+        buyerNpwp,
         aicAmount: planMeta.initialAic,
         customerName: String(body.customerName || user.name || companyName),
         createdBy: user.email,
       });
 
-      const autoSettle = body.autoSettle !== false;
+      const isSandboxPg = gateway.providerName === 'SANDBOX_DUMMY_PG';
+      const autoSettle = isSandboxPg && body.autoSettle !== false;
       let finalInvoice = created;
       if (autoSettle) {
-        const settled = await paymentGateway.settleInvoice({
+        const settled = await gateway.settleInvoice({
           tenantId: user.tenantId,
           invoiceNo: String(created.invoice_no),
           targetStatus: 'PAID',
@@ -6687,6 +6996,87 @@ const server = http.createServer(async (req, res) => {
         initialAic: planMeta.initialAic,
         invoice: finalInvoice,
       });
+      return;
+    }
+
+    // SUPERADMIN CROSS-VENDOR BILLING & TENANT LIFECYCLE
+    if (pathname === '/api/superadmin/billing' && req.method === 'GET') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Khusus Platform Superadmin.' });
+        return;
+      }
+      const [tenantsRows, invoicesRows] = await Promise.all([
+        sql`
+          SELECT t.tenant_id, t.company_name, t.plan_code, t.status, t.owner_email, t.plan_expires_at, t.tax_npwp, t.created_at,
+            (SELECT COUNT(*)::int FROM sales_os.projects_registry p WHERE p.tenant_id = t.tenant_id) AS projects_count,
+            (SELECT COUNT(*)::int FROM sales_os.app_users u WHERE u.tenant_id = t.tenant_id AND u.is_active = true) AS users_count,
+            (SELECT COALESCE(balance_aic, 0)::int FROM sales_os.tenant_aic_wallets w WHERE w.tenant_id = t.tenant_id LIMIT 1) AS balance_aic
+          FROM sales_os.tenants t
+          ORDER BY t.created_at DESC
+        `,
+        sql`
+          SELECT i.*, t.company_name
+          FROM sales_os.payment_invoices i
+          LEFT JOIN sales_os.tenants t ON t.tenant_id = i.tenant_id
+          ORDER BY i.created_at DESC
+          LIMIT 200
+        `,
+      ]);
+      const paidRev = invoicesRows
+        .filter((r: any) => r.status === 'PAID')
+        .reduce((sum: number, r: any) => sum + Number(r.amount_idr || 0), 0);
+      const pendingRows = invoicesRows.filter((r: any) => r.status === 'PENDING');
+      const pendingAmt = pendingRows.reduce((sum: number, r: any) => sum + Number(r.amount_idr || 0), 0);
+
+      sendJson(res, 200, {
+        ok: true,
+        summary: {
+          totalVendors: tenantsRows.length,
+          activeVendors: tenantsRows.filter((t: any) => t.status === 'ACTIVE').length,
+          suspendedVendors: tenantsRows.filter((t: any) => t.status !== 'ACTIVE').length,
+          totalPaidRevenueIdr: paidRev,
+          pendingInvoicesCount: pendingRows.length,
+          pendingAmountIdr: pendingAmt,
+        },
+        tenants: tenantsRows,
+        invoices: invoicesRows,
+      });
+      return;
+    }
+
+    if (pathname === '/api/superadmin/tenants/status' && req.method === 'PATCH') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Khusus Platform Superadmin.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const targetTenantId = String(body.tenantId || '').trim();
+      const nextStatus = String(body.status || '').trim().toUpperCase();
+      if (!targetTenantId || !['ACTIVE', 'SUSPENDED'].includes(nextStatus)) {
+        sendJson(res, 400, { ok: false, error: 'tenantId dan status (ACTIVE/SUSPENDED) wajib valid.' });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.tenants
+        SET status = ${nextStatus}, updated_at = NOW()
+        WHERE tenant_id = ${targetTenantId}
+        RETURNING tenant_id, company_name, plan_code, status, plan_expires_at
+      `;
+      if (updated.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Vendor/tenant tidak ditemukan.' });
+        return;
+      }
+      await recordAuditLog({
+        tenantId: targetTenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'TENANT',
+        targetId: targetTenantId,
+        afterData: { status: nextStatus },
+      });
+      sendJson(res, 200, { ok: true, tenant: updated[0] });
       return;
     }
 
