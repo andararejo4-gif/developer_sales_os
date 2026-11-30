@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-150 | 2026-11-30 | Konfigurasi Pool DB (max: 40) & Dukungan PgBouncer
+- Status: selesai (kode repo; eksekusi server produksi dilakukan tim IT di VPS)
+- Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` + `DB_PGBOUNCER=true` menonaktifkan prepared statements untuk transaction pooling)
+- Alasan/keputusan: Meningkatkan kapasitas koneksi PostgreSQL dari 10 ke 40 dan menyiapkan kompatibilitas PgBouncer untuk beban > 1.000 user.
+- Verifikasi: `rtk bun run typecheck`
+- Berikutnya: Pull & set `DB_POOL_MAX=40` (atau `DB_PGBOUNCER=true`) di `.env` server produksi, lalu restart service.
+
 ## P-149 | 2026-11-30 | UI Kuota Metering, White-Label Branding & Tombol Free Trial 14 Hari
 - Status: selesai
 - Ubah: `server/index.ts` (`usage` & `branding` di `GET /api/billing/summary`), `src/components/billing/TransactionsInvoicesPage.tsx` (progress bar pemakaian kuota user/proyek + form `PATCH /api/tenant/projects/branding`), `src/components/OnboardingWizardModal.tsx` (tombol **Mulai Free Trial 14 Hari** -> `POST /api/onboarding/activate-trial`)
