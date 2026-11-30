@@ -570,7 +570,7 @@ export function PlatformExecutiveDashboard({
                   <td className="py-3.5 px-3">
                     <span className="font-semibold text-espresso block">{dev.ownerName}</span>
                     <a
-                      href={`https://wa.me/${dev.phone.replace(/[^0-9]/g, '')}`}
+                      href={`https://wa.me/${String(dev.phone || '').replace(/[^0-9]/g, '')}`}
                       target="_blank"
                       rel="noreferrer"
                       className="text-[11px] text-emerald-700 hover:underline flex items-center gap-1 font-mono"
@@ -617,7 +617,7 @@ export function PlatformExecutiveDashboard({
                   </td>
                   <td className="py-3.5 px-4 text-center">
                     <a
-                      href={`https://wa.me/${dev.phone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
+                      href={`https://wa.me/${String(dev.phone || '').replace(/[^0-9]/g, '')}?text=${encodeURIComponent(
                         `Halo ${dev.ownerName}, kami dari Manajemen Developer Sales OS. Ingin menanyakan perkembangan operasional ${dev.companyName}. Apakah ada kebutuhan ekspansi proyek baru?`
                       )}`}
                       target="_blank"

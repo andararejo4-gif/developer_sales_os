@@ -3,89 +3,135 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-151 | 2026-11-30 | Desain Receipt/Invoice 1 Halaman A4 Bersih (Gaya Stripe/Cline)
+## P-157 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Guard `.replace()` + Migrasi `0041`–`0042`
 - Status: selesai
-- Ubah: `src/index.css` (`@media print` khusus `#printable-invoice-sheet` A4 tepat 1 halaman `1/1`), `src/components/billing/TransactionsInvoicesPage.tsx` (`InvoiceDetailModal` menjadi lembar Receipt/Invoice bersih dengan penerbit dinamis per jenis transaksi: `PT Andara Rejo Makmur` untuk SaaS/AIC vs `companyName` tenant untuk `BOOKING_FEE`, tabel itemized, Subtotal/PPN 11%/Amount paid, & Payment history)
-- Alasan/keputusan: Menghilangkan tampilan 3 halaman modal saat cetak PDF dan menyelaraskan tampilan invoice dengan standar receipt profesional.
-- Verifikasi: `rtk bun run build`
+- Ubah: `db/migrations/0041_saas_billing_tax_expiry.sql`, `db/migrations/0042_saas_whitelabel_trial_and_creators.sql`, `server/creator-advanced-engine.ts`, `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `checkTenantUserQuota`, `checkTenantProjectQuota`), `server/payment-gateway.ts` (`subtotal_idr`/`tax_ppn_idr`/PPN 11% + `plan_expires_at`), `server/index.ts` (`/api/billing/topup-aic`, `/api/billing/tax-profile`, `/api/tenant/projects` POST/branding, `/api/onboarding/activate-trial`, `/api/superadmin/billing`, `/api/superadmin/tenants/status`, `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx` (Free Trial 14 Hari), `src/components/creator/CreatorDeskTab.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/App.tsx`, `src/components/mobile/SeMobileViews.tsx` (guard `.replace()` pada nilai `undefined`).
+- Alasan/keputusan: Menyatukan seluruh pembenaran lokal ke acuan `main` tanpa menimpa APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans `main`, maupun integrasi Hermes di VPS.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.25s`), `rtk bun test tests/transactions-invoices.test.ts tests/creator-desk.test.ts` (`8 pass, 0 fail`), migrasi `0041`–`0042` sukses di lokal & VPS, `POST /api/billing/topup-aic` merespons `401` di lokal & `developerproperti.giivepro.com`.
 - Berikutnya: -
 
-## P-150 | 2026-11-30 | Konfigurasi Pool DB (max: 40) & Dukungan PgBouncer
-- Status: selesai (kode repo; eksekusi server produksi dilakukan tim IT di VPS)
-- Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` + `DB_PGBOUNCER=true` menonaktifkan prepared statements untuk transaction pooling)
-- Alasan/keputusan: Meningkatkan kapasitas koneksi PostgreSQL dari 10 ke 40 dan menyiapkan kompatibilitas PgBouncer untuk beban > 1.000 user.
-- Verifikasi: `rtk bun run typecheck`
-- Berikutnya: Pull & set `DB_POOL_MAX=40` (atau `DB_PGBOUNCER=true`) di `.env` server produksi, lalu restart service.
-
-## P-149 | 2026-11-30 | UI Kuota Metering, White-Label Branding & Tombol Free Trial 14 Hari
+## P-156 | 2026-11-30 | Terapkan Pool DB (max 40 / PgBouncer) & Receipt 1 Halaman A4 ke `main` + Deploy VPS
 - Status: selesai
-- Ubah: `server/index.ts` (`usage` & `branding` di `GET /api/billing/summary`), `src/components/billing/TransactionsInvoicesPage.tsx` (progress bar pemakaian kuota user/proyek + form `PATCH /api/tenant/projects/branding`), `src/components/OnboardingWizardModal.tsx` (tombol **Mulai Free Trial 14 Hari** -> `POST /api/onboarding/activate-trial`)
-- Alasan/keputusan: Melengkapi UI pendukung konversi SaaS sebelum restart server & push branch `IT-kantor`.
-- Verifikasi: `rtk bun run build`, `rtk bun test tests/security-penetration-suite.test.ts tests/transactions-invoices.test.ts`
+- Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` & `DB_PGBOUNCER=true`), `src/index.css` (`@media print` 1 halaman A4 `html, body` & `#printable-invoice-sheet`), `src/components/billing/TransactionsInvoicesPage.tsx` (`InvoiceDetailModal` gaya Receipt/Invoice bersih 1 halaman, header `Developer Sales OS`, penerbit dinamis `PT Andara Rejo Makmur` vs `companyName` tenant untuk `BOOKING_FEE`).
+- Alasan/keputusan: Menerapkan pembenaran lokal ke acuan `main` tanpa mengubah fitur `main` (APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans, & integrasi Hermes).
+- Verifikasi: `rtk bun run build` (`✓ built in 1.05s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, deploy ke `/var/www/developer-sales-os` & `/home/Hades01/developer-sales-os-api`, `pm2 restart developer-sales-os-api` -> `http://127.0.0.1:3040/api/health` (`{"ok":true,"dbConnected":true,"aiConfigured":true}`), `flow-api`, `hermes-dashboard`, `nginx`, `postgrest` semua `active`.
 - Berikutnya: -
 
-## P-148 | 2026-11-30 | Midtrans Snap + Webhook, CRUD Proyek/Kuota/Trial/White-Label & Kreator F107/F118/F123
+## P-155 | 2026-11-30 | Fix Crash `waypoints.reduce is not a function` di Halaman `/rute-harian`
 - Status: selesai
-- Ubah: `db/migrations/0041_saas_whitelabel_trial_and_creators.sql` (baru), `server/payment-gateway.ts` (`MidtransSnapPaymentAdapter` + `verifyMidtransNotificationSignature` SHA-512), `server/tenant-guard.ts` (`checkTenantProjectQuota`), `server/creator-advanced-engine.ts` (baru; `F107` & `F118`), `server/index.ts` (`POST /api/payments/webhook/midtrans`, `POST /api/tenant/projects`, `PATCH /api/tenant/projects/branding`, `POST /api/onboarding/activate-trial`, `GET /api/public/site/:slug` branding, `H-7/H-1` reminder di `/api/billing/summary`, & `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx` (banner reminder H-7/H-1 & tombol Bayar Midtrans), `src/components/creator/CreatorDeskTab.tsx` (panel `F107`/`F118`/`F123`), `tests/transactions-invoices.test.ts`
-- Alasan/keputusan: Melengkapi kesiapan SaaS komersial Midtrans, white-label/trial, serta 3 fitur blueprint kreator lanjutan.
-- Verifikasi: `rtk bun run build`, `rtk bun test tests/security-penetration-suite.test.ts tests/transactions-invoices.test.ts`
-- Berikutnya: Set `PAYMENT_GATEWAY_MODE=midtrans` + `MIDTRANS_SERVER_KEY` di `.env` produksi saat cutover.
-
-## P-147 | 2026-11-30 | Enforcement Kuota Paket/Suspend/Expiry & Export CSV Pajak SaaS
-- Status: selesai
-- Ubah: `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `resolveEffectiveTenantPlan`, `checkTenantBillingAccess`, `checkTenantUserQuota`), `server/index.ts` (blokir HTTP `402` untuk tenant `SUSPENDED`/expired kecuali rute auth/billing, cek kuota user `403` pada `POST /api/org/users`, & guard `PAYMENT_GATEWAY_MODE=sandbox` untuk `autoSettle`/`dummy-settle`), `src/components/billing/TransactionsInvoicesPage.tsx` (`sanitizeCsvCell` anti CSV formula injection + `exportInvoicesCsv`), `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `tests/transactions-invoices.test.ts`
-- Alasan/keputusan: Mengamankan batas kuota paket berlangganan dan menyediakan ekspor rekap PPN 11% untuk finance vendor maupun platform owner.
-- Verifikasi: `rtk bun run build` & `rtk bun test tests/transactions-invoices.test.ts`
+- Ubah: `src/components/DailyRouteViewer.tsx` (tambah helper `normalizeWaypoints` untuk unwrap string JSON ter-escape/nilai non-array dari `localStorage`/`/api/state` serta guard `safeWaypoints` sebelum `.reduce`, `.map`, dan `.filter`).
+- Alasan/keputusan: Mencegah `TypeError: C.reduce is not a function` saat `/rute-harian` memuat nilai `devos_route_wp_*` yang bukan array dari cache lokal atau state lama.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), push ke `origin/main`, & deploy `dist/*` ke `hades`.
 - Berikutnya: -
 
-## P-146 | 2026-11-30 | Billing Lintas Vendor Superadmin, Top-up AIC, PPN 11%, NPWP & Masa Aktif Paket
+## P-154 | 2026-11-30 | Sinkronisasi 5 Commit `origin/IT-kantor` (`74ac5f6..e79e3f4`) ke `main` + Fix Bug Sintaks & Isolasi Tenant
 - Status: selesai
-- Ubah: `db/migrations/0040_saas_billing_tax_expiry.sql` (baru), `server/payment-gateway.ts` (hitung subtotal + PPN 11%, NPWP pembeli, `due_at`, update `plan_expires_at` 90 hari), `server/index.ts` (`POST /api/billing/topup-aic`, `PATCH /api/billing/tax-profile`, `GET /api/superadmin/billing`, `PATCH /api/superadmin/tenants/status`, `targetTenantId` di `dummy-settle`), `src/components/billing/TransactionsInvoicesPage.tsx` (top-up AIC, profil NPWP, rincian PPN 11% & jatuh tempo di modal invoice, masa aktif paket), `src/components/superadmin/PlatformExecutiveDashboard.tsx` (panel Billing & Transaksi Lintas Vendor DB + Suspend/Aktifkan tenant + settle invoice)
-- Alasan/keputusan: Melengkapi kebutuhan komersialisasi SaaS multi-vendor untuk monitoring tagihan seluruh developer dan kelengkapan faktur B2B.
-- Verifikasi: `rtk bun run build` & `rtk bun test tests/transactions-invoices.test.ts`
-- Berikutnya: Integrasi adapter Payment Gateway live (Midtrans/Xendit) saat cutover produksi.
-
-## P-145 | 2026-11-28 | Penutupan Kebocoran Lintas Tenant pada Field Ops, Live Location & Laporan Harian
-- Status: selesai
-- Ubah: `server/index.ts` (tambah isolasi `tenantId` pada `liveSeLocationsMap` di `/api/se/live-location`, filter `EXISTS app_users.tenant_id = user.tenantId` pada `GET /api/se/field-logs`, `GET /api/dashboard/summary`, dan `GET /api/sm/daily-report`, tambah `tenant_id` pada `isPhoneSuppressed`/`addPhoneToSuppression`/`removePhoneFromSuppression`, serta hapus dead helper `getAuthenticatedUser`)
-- Alasan/keputusan: Mencegah data GPS live, absensi/foto lapangan, dan catatan harian SE bocor ke manager/admin tenant lain.
-- Verifikasi: `rtk bun run build` & `rtk bun test tests/security-penetration-suite.test.ts`
+- Ubah: `db/migrations/0040_plan_subscription_invoices.sql` (geser dari `0039` agar tidak bentrok dengan `0039_onboarding_pending_payload.sql`), `server/payment-gateway.ts` & `server/tenant-guard.ts` (`PLAN_SUBSCRIPTION`), `server/index.ts` (`/api/billing/summary`, `/api/billing/subscribe-plan`, isolasi `tenantId` pada `liveSeLocationsMap`, `/api/dashboard/summary`, `/api/sm/daily-report`, & `wa_suppression_list` dengan unique index `(tenant_id, phone_number)`, serta hapus `getAuthenticatedUser` tanpa `}` yatim), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/App.tsx` (lazy `/transaksi`, dark theme toggle + riak air, scorecard/campaigns real DB), `src/index.css`, `index.html`, `src/lib/navigation/router.ts`, `scripts/load-test.ts`, `scripts/dr-drill.ts`, `scripts/seed-local-db.ts`, `docs/LOAD_TEST_AND_DR_DRILL_CHECKLIST.md`, `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx`, `tests/transactions-invoices.test.ts`.
+- Alasan/keputusan: Menggabungkan seluruh fitur billing, dark theme, QA/DR scripts, dan penutupan celah lintas-tenant dari `origin/IT-kantor` tanpa menimpa alur Midtrans `/checkout/:invoiceNo`, `/daftar/:plan`, dan PWA/APK `main`, sambil memperbaiki bug sintaks `}` di `e79e3f4` dan bentrokan migrasi `0039`.
+- Verifikasi: `bun test tests/transactions-invoices.test.ts tests/security-penetration-suite.test.ts tests/payment-gateway.test.ts` (12 pass, 0 fail) & `npm run build` (`tsc --noEmit && vite build`).
 - Berikutnya: -
 
-## P-144 | 2026-11-28 | Sinkronisasi Data DB Lintas Role & Seed Database Lokal
-- Status: selesai
-- Ubah: `src/App.tsx` (sambungkan `SeMobileScorecardList` ke `realScorecardRows`/`realSummary.seTeamPerformance`, `DIGITAL_MARKETING` ke `realSummary.campaigns`, & hapus fallback dummy `BOOKING_TRANSACTIONS`), `scripts/seed-local-db.ts` (baru; seed idempotent `ad_campaigns`, `appointments`, `bank_applications`, `vault_documents`, `complaint_tickets`, `creator_profiles`, `creator_content_metrics`, `creator_ledger_entries`, `smart_links`, `payment_invoices`, `escalation_requests`, & `se_field_logs`)
-- Alasan/keputusan: Menghilangkan data statis/dummy pada dashboard lintas role dan memastikan DB lokal terisi data awal realistis untuk semua role.
-- Verifikasi: `bun run scripts/seed-local-db.ts` & `rtk bun run build`
+## P-153 | 2026-11-28 | Dokumentasi Lengkap README.md, Sinkronisasi Proyek Android & Push Final ke GitHub
+- Status: selesai & pushed ke `origin/main`
+- Ubah: `README.md` (dokumentasi lengkap arsitektur, `.env` template tanpa secret, alur Midtrans & `/daftar/:plan` + `/checkout/:invoiceNo`, konsep & panduan langkah demi langkah build APK Android Capacitor ~5,32 MB, optimasi performa, & deploy `hades`), `.gitignore` (abaikan `dist-server.mjs`, `*.apk`, `android/local.properties`, `android/app/build`, `android/app/src/main/assets/public`), serta commit sumber proyek native `android/` ke GitHub.
+- Alasan/keputusan: Memastikan seluruh dokumentasi teknis, konsep build APK Android, dan sumber proyek native tersimpan aman dan terukur di GitHub tanpa membocorkan secret atau biner build besar.
+- Verifikasi: `rtk git status`, verifikasi tidak ada `.env`/`.apk`/secret ter-stage, & `git push origin main` sukses.
 - Berikutnya: -
 
-## P-143 | 2026-11-28 | Dark Theme & Toggle Light/Dark
-- Status: selesai
-- Ubah: `index.html` (inisialisasi class `dark` dari `localStorage.devos_theme`), `src/index.css` (override token `html.dark`, permukaan kartu/modal/input/Leaflet, serta animasi riak air 3D smooth `theme-radial-reveal` + 3 cincin konsentris `theme-teardrop-wave`), `src/App.tsx` (state `isDarkTheme`, `toggleTheme` dari pusat koordinat tombol, & tombol toggle `Sun`/`Moon`)
-- Alasan/keputusan: Memberikan dukungan Dark Theme menyeluruh dengan override token CSS tanpa mengubah puluhan komponen satu per satu.
-- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`)
+## P-152 | 2026-11-28 | Optimasi Kecepatan Absensi/GPS SM (Pisah Stream Foto dari JSON + Cache Instan + Skeleton Per Card)
+- Status: selesai & live di `hades`
+- Ubah: `server/index.ts` (tambah endpoint `GET /api/se/field-logs/:id/photo` dengan `Cache-Control: private, max-age=86400`; optimasi `GET /api/se/field-logs` pakai `Promise.all` & kirim URL foto ringan alih-alih blob base64 di JSON list), `src/components/FieldOpsModal.tsx` (cache instan `sessionStorage` + state `isLoadingFieldLogs`), `src/components/field/SmFieldMonitoringView.tsx` (animasi skeleton per card `animate-pulse` untuk tab Absensi & GPS + `loading="lazy"` pada thumbnail foto).
+- Alasan/keputusan: Sebelumnya `GET /api/se/field-logs` menarik 400 baris lengkap dengan base64 `photo_data_url` (puluhan MB JSON) sehingga halaman Absensi sangat lambat dan terlihat kosong; dengan pemisahan stream foto + cache + skeleton per card, render awal jauh lebih cepat dan responsif.
+- Verifikasi: `npm run build`, `bun build server/index.ts --outfile dist-server.mjs --target node`, deploy ke `hades` + restart PM2 & `/api/health` OK.
 - Berikutnya: -
 
-## P-142 | 2026-11-28 | Skrip & Checklist Eksekusi Load Test (QA-05) & DR Drill (INF-12 / REL-02)
-- Status: selesai
-- Ubah: `scripts/load-test.ts` (baru; runner konkurensi + p50/p95/p99 + error rate), `scripts/dr-drill.ts` (baru; snapshot tabel inti + `pg_dump` + uji restore non-destruktif ke `dr_drill_verify`), `docs/LOAD_TEST_AND_DR_DRILL_CHECKLIST.md` (baru; panduan & form bukti eksekusi), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (perbarui bukti & catatan `QA-05`, `INF-12`, `REL-02`; status tetap `Siap review`)
-- Alasan/keputusan: Memfasilitasi tim IT/QA mengeksekusi load test dan DR drill nyata sebelum menutup item `QA-05`, `INF-12`, dan `REL-02` di checklist V2.
-- Verifikasi: `rtk bun run scripts/load-test.ts --base-url=http://127.0.0.1:3040 --concurrency=5 --duration=3` (smoke test lokal)
-- Berikutnya: Jalankan di lingkungan staging/produksi dengan `pg_dump`/`psql` terpasang dan catat hasilnya ke `docs/LOAD_TEST_AND_DR_DRILL_CHECKLIST.md`.
-
-## P-141 | 2026-11-28 | Penyesuaian Status Checklist V2: 61 Item Gate/UAT/DR/Load/Mobile ke Siap Review
-- Status: selesai
-- Ubah: `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (61 item: `GATE-00..05`, `UT-01..40`, `REL-01..10`, `MOB-09`, `INF-12`, `QA-05`, `QA-06`, `QA-08` disesuaikan dari `Selesai`/`Disetujui` menjadi `Status=Siap review`, `Hasil uji=Perlu ulang`, `Persetujuan reviewer=Belum ditinjau`, `Bukti lengkap?=Tidak`; total `02_Backlog`: **721 Selesai, 61 Siap review**)
-- Alasan/keputusan: Menyelaraskan klaim checklist dengan kondisi nyata bahwa gate komersial, pengesahan pejabat, UAT bertanda tangan, uji perangkat fisik, load test, DR, dan review DoD independen belum dieksekusi.
-- Verifikasi: Readback Python `openpyxl` (`Adjusted: 61`, `{'Selesai': 721, 'Siap review': 61}`)
-- Berikutnya: Tunggu eksekusi UAT bertanda tangan, uji perangkat fisik, load test, DR, dan tanda tangan `13_Pengesahan` sebelum mengubah 61 item tersebut ke `Selesai`.
-
-## P-140 | 2026-11-28 | Halaman Transaksi & Invoice Paket Developer (Admin & Direksi)
-- Status: selesai
-- Ubah: `db/migrations/0039_plan_subscription_invoices.sql` (baru; tipe `PLAN_SUBSCRIPTION`), `server/payment-gateway.ts` (settlement paket + kuota AIC), `server/tenant-guard.ts`, `server/index.ts` (`GET /api/billing/summary`, `POST /api/billing/subscribe-plan`, update constraint `payment_invoices`), `src/lib/navigation/router.ts` (rute `/transaksi`), `src/components/billing/TransactionsInvoicesPage.tsx` (baru; halaman transaksi + beli paket + `InvoiceDetailModal`), `src/components/OnboardingWizardModal.tsx` (popup invoice resmi sesaat setelah aktivasi paket), `src/App.tsx` (menu & akses halaman transaksi di role `ADMIN` & `DIREKSI`), `tests/transactions-invoices.test.ts` (baru)
-- Alasan/keputusan: Memastikan pembelian paket Gold/Platinum/Diamond langsung menerbitkan invoice resmi dan tersedia halaman riwayat transaksi & invoice di role `ADMIN` dan `DIREKSI`.
-- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`), `rtk bun test tests/transactions-invoices.test.ts`
+## P-151 | 2026-11-28 | Halaman Pendaftaran Terpisah `/daftar/:plan` (Gold/Platinum/Diamond) — Antislop UI & Mobile-First
+- Status: selesai & live di `hades`
+- Ubah: `src/components/OnboardingRegistrationPage.tsx` (baru; halaman penuh 2-kolom editorial di desktop + reflow kartu & sticky action bar di HP/tablet, plan switcher Gold/Platinum/Diamond, 5 langkah OCR/GPS/Unit/Bayar Midtrans, draft persistence `dsos_onboarding_draft_v1`), `src/App.tsx` (rute lazy `/daftar` & `/daftar/:plan`), `src/components/v3/PublicHomepageV3.tsx` (arahkan seluruh tombol Beli Paket & Buat Surat Cinta ke `/daftar/:plan`).
+- Alasan/keputusan: Mengganti modal pendaftaran yang sempit menjadi halaman terpisah yang rapi, responsif penuh di HP/tablet/desktop (`antislop-ui` & `antislop-layoutmobile`), dan terhubung langsung ke checkout Midtrans `/checkout/:invoiceNo`.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun test` (269 pass, 0 fail), deploy `dist/*` ke `hades`, & smoke `GET /daftar/platinum` (`200`).
 - Berikutnya: -
+
+## P-150 | 2026-11-28 | Fix Double-Stringify Backslash Explosion pada State Input Log Panggilan & `/api/state`
+- Status: selesai & live di `hades`
+- Ubah: `server/index.ts` (unwrap string JSON ter-escape ganda di `GET /api/state` & `PUT /api/state`), `src/lib/db/remote-state.ts` (`unwrapRemoteValue` saat hidrasi ke `localStorage`), `src/lib/navigation/router.ts` (`unwrapDoubleEncodedString` di `loadPersistedState`).
+- Alasan/keputusan: Mencegah nilai string kosong/teks pada form (seperti Nama Prospek, No. WA, Ringkasan Pembicaraan di Log Panggilan) berubah menjadi `"\"\\\"\\\\\\\"..."` akibat siklus `JSON.stringify` berulang antara `app_state_kv` dan `localStorage`, sekaligus memulihkan data yang sudah terlanjur ter-escape.
+- Verifikasi: `npm run build`, `bun build server/index.ts --outfile dist-server.mjs --target node`, deploy frontend + backend ke `hades` + restart PM2.
+- Berikutnya: -
+
+## P-149 | 2026-11-28 | Build APK Android Asli (Capacitor) & Tombol Unduh Langsung `/download/DeveloperSalesOS.apk`
+- Status: selesai & live di `hades`
+- Ubah: `capacitor.config.ts` (baru; `com.andararejomakmur.devsalesos` terhubung live ke `https://developerproperti.giivepro.com`), `android/` (proyek native Capacitor Android dengan izin `INTERNET`, `CAMERA`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` & ikon brand), `src/components/mobile/PwaInstallBanner.tsx` (Android langsung unduh `/download/DeveloperSalesOS.apk`, iOS Safari panduan *Add to Home Screen*, sembunyikan otomatis di dalam APK native), `package.json`, dan upload `DeveloperSalesOS.apk` ringan ke `hades:/var/www/developer-sales-os/download/DeveloperSalesOS.apk`.
+- Alasan/keputusan: Memenuhi kebutuhan instalasi file `.apk` asli di Android (lebih profesional dibanding shortcut browser) sambil menjaga pembaruan web otomatis tersinkron ke dalam APK.
+- Verifikasi: Kompilasi lokal `gradlew.bat assembleDebug` (JDK 21 + Android SDK 36), pangkas aset `generated-media` dari bundle APK agar ukuran ringan (~5–8 MB), upload & verifikasi `HTTP 200` pada `https://developerproperti.giivepro.com/download/DeveloperSalesOS.apk`.
+- Berikutnya: -
+
+## P-148 | 2026-11-28 | Fix Crash Dashboard `monthsToSoldOut` (Fallback Skenario Tidak Valid di Calculator)
+- Status: selesai & live di `hades`
+- Ubah: `src/lib/sales-target/calculator.ts` (tambah guard `safeScenario`: fallback otomatis ke `'realistis'` bila `chosenScenario` dari `localStorage`/state tidak ada di `scenarios`).
+- Alasan/keputusan: Mencegah crash `TypeError: Cannot read properties of undefined (reading 'monthsToSoldOut')` saat `/dashboard` memuat nilai skenario lama/kosong dari cache lokal browser.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun test tests/sales-target.test.ts`, deploy `dist/*` ke `hades`.
+- Berikutnya: -
+
+## P-147 | 2026-11-28 | Optimasi Build Web App / PWA Android & iOS (Code-Splitting 89% Lebih Ringan + Workbox Aktif)
+- Status: selesai & live di `hades`
+- Ubah: `vite.config.ts` (hapus `selfDestroying: true`, aktifkan Workbox PWA caching + runtime image cache, tambah `manualChunks` pisah `vendor-react`, `vendor-lucide`, `vendor-docx`, `vendor-leaflet`, `vendor-motion`, `vendor-qrcode`), `src/App.tsx` (lazy-load 32 halaman/modal berat via `React.lazy`), `src/main.tsx` (bungkus `<Suspense>` + pasang `PwaInstallBanner`), `src/components/mobile/PwaInstallBanner.tsx` (baru; prompt install Android & panduan iOS Safari), `index.html` (meta PWA iOS/Android `apple-mobile-web-app-capable`, `black-translucent`, hapus script SW-unregister lama), dan Nginx `hades` (`Permissions-Policy` izinkan `camera=(self)` untuk foto lapangan HP).
+- Alasan/keputusan: Menjadikan 1 build Web App / PWA super ringan dan cepat di Android maupun iOS (entry bundle turun dari 615 KB gzip → 68 KB gzip, ~9x lebih kecil).
+- Verifikasi: `npm run build` (`index-*.js` 68,19 KB gzip), `bun test` (269 pass, 0 fail di 53 file), deploy `dist/*` ke `hades`, & verifikasi live `/`, `/sw.js`, `/manifest.webmanifest`.
+- Berikutnya: -
+
+## P-146 | 2026-11-28 | Halaman Checkout Khusus 2-Kolom (/checkout/:invoiceNo), Kunci Surat Cinta/Login Sebelum Lunas & Draft Persistence
+- Status: selesai & siap deploy ke `hades`
+- Ubah: `db/migrations/0039_onboarding_pending_payload.sql` (kolom `pending_owner_payload`), `server/payment-gateway.ts` (`finishUrl` ke `/checkout/:invoiceNo`), `server/tenant-guard.ts` (`createOnboardingCheckout` & `finalizeOnboardingAfterPayment` — akun & Surat Cinta hanya aktif setelah `PAID`), `server/index.ts` (`POST /api/onboarding/create-checkout`, `GET /api/payments/checkout/:invoiceNo`, `POST /api/payments/checkout/:invoiceNo/sync`, hook webhook Midtrans), `src/components/PaymentCheckoutPage.tsx` (baru; desain split 2-kolom gelap/terang), `src/App.tsx` (rute `/checkout/:invoiceNo`), `src/components/OnboardingWizardModal.tsx` (simpan draft `dsos_onboarding_draft_v1` anti-refresh, kunci Surat Cinta & login sebelum `PAID`, arahkan ke `/checkout/:invoiceNo`), `src/components/operations/R2OperationsWorkbench.tsx` (tautan `/checkout/:invoiceNo`).
+- Alasan/keputusan: Mengganti tombol simulasi dummy di onboarding menjadi checkout Midtrans Sandbox resmi, mengunci Surat Cinta & login sebelum pembayaran lunas, serta menjaga data form wizard tetap aman bila halaman di-refresh.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts --outfile dist-server.mjs --target node`, `bun test` (53 files), dan deploy + smoke live di `hades`.
+- Berikutnya: -
+
+## P-145 | 2026-11-28 | Integrasi Payment Gateway Midtrans Sandbox (Snap API, Webhook SHA-512 & Status Sync)
+- Status: selesai di lokal (kredensial Sandbox terpasang di `.env` lokal; perlu disalin ke `.env` `hades` saat deploy)
+- Ubah: `.env` (`PAYMENT_PROVIDER=midtrans`, `MIDTRANS_IS_PRODUCTION=false`, `MIDTRANS_MERCHANT_ID`, `MIDTRANS_SERVER_KEY`, `MIDTRANS_CLIENT_KEY`), `server/payment-gateway.ts` (`MidtransPaymentAdapter`, `getActivePaymentGateway`, `verifyMidtransSignature` SHA-512, `mapMidtransStatus`, `handleMidtransWebhook`, `checkMidtransTransactionStatus`), `server/index.ts` (webhook publik `POST /api/payments/midtrans/webhook`, `GET /api/payments/config`, `POST /api/payments/check-status`, `/api/payments/invoices` & `/api/payments/dummy-settle` pakai `getActivePaymentGateway()`), `src/components/operations/R2OperationsWorkbench.tsx` (tombol `Bayar via Midtrans` & `Cek Status`), `tests/payment-gateway.test.ts` (3 test Midtrans).
+- Alasan/keputusan: Mengganti jalur transaksi pembayaran ke Midtrans Sandbox Snap API resmi sambil menjaga `SandboxDummyPaymentAdapter` sebagai fallback saat key belum diisi.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build` exit 0), `bun build server/index.ts --outfile dist-server.mjs --target node` exit 0, `bun test` (269 pass, 0 fail di 53 file), & smoke test live Snap API Sandbox.
+- Berikutnya: Commit perubahan, push ke `origin/main`, pasang env Midtrans Sandbox ke `hades`, & set Notification URL di dashboard Midtrans ke `https://developerproperti.giivepro.com/api/payments/midtrans/webhook`.
+
+## P-144 | 2026-11-28 | Sinkronisasi Terarah origin/IT-kantor (bbc404d) ke main + Pertahankan Fitur Lokal P-140..P-143
+- Status: selesai di lokal (siap commit/push; migrasi `0037`–`0038` perlu ikut dijalankan saat deploy ke `hades`)
+- Ubah: merge `origin/IT-kantor` (`bbc404d`) ke `main`, renumber entri lokal `P-117..P-120` → `P-140..P-143` di `progress.md`, selesaikan konflik `src/components/field/SmFieldMonitoringView.tsx` (tetap tanpa dummy `SE_TEAM_DATA`, pakai `seMembers` nyata DB), pertahankan `HERMES_MEDIA_PAUSED` (`server/content-media-worker.ts`), `FieldOpsModal.tsx`, dan `/api/se/field-logs` (`server/index.ts`), serta terapkan migrasi `0037` & `0038` ke PostgreSQL lokal.
+- Alasan/keputusan: Menyatukan 4 commit IT kantor (`f625604`..`bbc404d`: daily report SE/SM, RLS, pentest/UAT, panel R1–R4) tanpa menimpa perbaikan produksi/lokal kita, dan memastikan seluruh test lulus 100%.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build` exit 0), `bun build server/index.ts --outfile dist-server.mjs --target node` exit 0, `bun test` (**266 pass, 0 fail** di 53 file, 3970 assertions).
+- Berikutnya: Commit perubahan lokal (`progress.md`, `server/content-media-worker.ts`, `server/index.ts`, `src/components/FieldOpsModal.tsx`, `src/components/field/SmFieldMonitoringView.tsx`), push ke `origin/main`, lalu deploy ke `hades` (termasuk migrasi `0037` & `0038`).
+
+## P-143 | 2026-11-27 | Hapus Data Dummy Absensi & GPS Monitoring SM (Ganti ke Data Nyata DB Tenant)
+- Status: selesai & live di `hades`
+- Ubah: `server/index.ts` (`GET /api/se/field-logs` kembalikan `seMembers` nyata dari `sales_os.app_users` & isolasi log per `tenant_id`), `src/components/field/SmFieldMonitoringView.tsx` (hapus `SE_TEAM_DATA` dummy `raka.pratama@...` serta `fallbackAttendance`/`fallbackGpsLogs`), `src/components/FieldOpsModal.tsx` (gunakan `seMembers` nyata untuk absensi & marker radar SM).
+- Alasan/keputusan: Mencegah akun dan absensi dummy tampil di halaman Absensi/GPS Sales Manager.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts --outfile dist-server.mjs --target node`, deploy frontend & backend ke `hades`, `/api/health` OK.
+- Berikutnya: -
+- Catatan: -
+
+## P-142 | 2026-11-27 | Jeda Sementara Generate Media Hermes (`HERMES_MEDIA_PAUSED=true`)
+- Status: selesai & aktif di `hades`
+- Ubah: `server/content-media-worker.ts` (tambah guard `HERMES_MEDIA_PAUSED` di `enqueueSlotMediaViaHermes`, `pollActiveHermesJobs`, dan `startContentMediaScheduler`), `dist-server.mjs`, dan `.env` di `hades` (`HERMES_MEDIA_PAUSED=true`).
+- Alasan/keputusan: Menghentikan sementara pengiriman job gambar/video ke Hermes Google Flow (kredit turun 700 -> 130 akibat video Reels gagal ekstraksi MP4 + retry & semua gambar masuk ke Flow).
+- Verifikasi: `bun build server/index.ts --outfile dist-server.mjs --target node`, `pm2 restart developer-sales-os-api --update-env`, `/api/health` OK, log `[content-scheduler] Dijeda sementara`.
+- Berikutnya: Aktifkan kembali dengan `HERMES_MEDIA_PAUSED=false` setelah jalur render gambar dipindah ke `9router`/Recraft dan ekstraksi video MP4 diperbaiki.
+- Catatan: Tombol Aktif/Non-aktif di `hermes.giivepro.com/#/agents` hanya label dashboard, tidak menghentikan proses.
+
+## P-141 | 2026-11-27 | Registrasi 7 Agent AI Developer Sales OS ke Hermes Control Center (`hermes.giivepro.com`)
+- Status: selesai & live di `https://hermes.giivepro.com/#/agents` (`hades`)
+- Ubah: `hades:/opt/hermes-dashboard/agents.py` (tambah 7 agent: `dsos-onboarding`, `dsos-lead-ai`, `dsos-wa-copilot`, `dsos-content-poster`, `dsos-doc-truth`, `dsos-knowledge-it`, `dsos-finops-aic`, lengkap dengan workflow, live health `:3040` & `9router` `:20128`, statistik & riwayat `sales_os` DB) dan `hades:/opt/hermes-dashboard/static/js/pages/agents.js` (renderer tabel riwayat `kind === 'dsos'`).
+- Alasan/keputusan: Memusatkan pemantauan dan dokumentasi seluruh proses AI (pendaftaran/OCR, SE, TL/SM, Admin, IT, Direksi/Owner) di Hermes Control Center.
+- Verifikasi: `py_compile`, `systemctl restart hermes-dashboard` (`active`), uji `agents.overview()`, `WORKFLOWS`, dan `history()` untuk semua 9 agent di `hades` (`running`, 0 error).
+- Berikutnya: -
+- Catatan: Backup di `hades`: `/opt/hermes-dashboard/agents.py.bak-20261127` dan `/opt/hermes-dashboard/static/js/pages/agents.js.bak-20261127`.
+
+## P-140 | 2026-11-26 | Lanjutan & Penyelesaian Deploy P-110–P-116 ke Server Produksi (hades) + Proxy Nginx /c/
+- Status: selesai & live di `https://developerproperti.giivepro.com` (`hades`, commit `26c579a` di `origin/main`)
+- Ubah: `hades` (`pm2 restart developer-sales-os-api` dengan `dist-server.mjs` baru 749.991 B + `server/doc-extractor.py` + `.venv-doc` OCR aktif; `/etc/nginx/sites-available/developerproperti.giivepro.com` tambah `location /c/` proxy ke `:3040` untuk shortlink referral P-111); `Laporan_Harian_Divisi_IT_27_November_2026_Komprehensif.pdf` (16 halaman, cakupan P-098–P-117 & DEV-27–DEV-47 pasca-deploy).
+- Alasan/keputusan: Push `26c579a`, backup DB (`sales_os-20261126-2245.dump`), migrasi `0025`–`0036`, upload frontend (`index-Bv8W3DCC.js`), dan upload backend sudah masuk namun proses sempat mandek sebelum restart PM2 & verifikasi live; Nginx juga belum mem-proxy `/c/` ke backend.
+- Verifikasi: `pm2` online stabil (Baileys WA connected), `nginx -t` & reload OK, smoke live `https://developerproperti.giivepro.com` — `/` (`200`, `index-Bv8W3DCC.js`), `/api/health` (`200`, `dbConnected:true, aiConfigured:true`), `/api/public/site/the-park-sukoharjo` (`200`), `/api/public/live/the-park-townhouse` (`200`), `/c/test-smoke-404` (`302` redirect), endpoint terproteksi (`/api/tenant/projects`, `/api/company/bank-accounts`, `/api/smart-links`, `/api/workspace-items`, `/api/pipeline/leads`) `401` (nol 5xx).
+- Berikutnya: UAT multi-tenant di live (`PT Andara` + 1 developer uji) lintas peran; ganti `SandboxDummyPaymentAdapter` ke PG produksi saat kredensial siap.
+- Catatan: Rollback tersedia di `hades`: `~/db-backup/sales_os-20261126-2245.dump`, `dist-server.mjs.pre-20261126-2246`, `~/db-backup/index.html.20261126-2246`, dan `~/db-backup/nginx-developerproperti.20261126-2255.bak`.
 
 ## P-139 | 2026-11-27 | Penutupan 85 Item Non-Fitur (INT-I05..I15, MOB-01..09, OPS-01..07, S01..S18, REL & GATE)
 - Status: selesai (fokus lokal; tidak di-push ke repo sesuai arahan user)

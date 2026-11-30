@@ -1,4 +1,4 @@
--- 0039_plan_subscription_invoices.sql
+﻿-- 0039_plan_subscription_invoices.sql
 -- Menambahkan tipe invoice PLAN_SUBSCRIPTION untuk pembelian/upgrade paket Gold, Platinum, Diamond
 
 ALTER TABLE sales_os.payment_invoices

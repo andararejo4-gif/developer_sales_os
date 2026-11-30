@@ -21,28 +21,32 @@ import {
 } from './aic-ledger';
 import {
   paymentGateway,
-  verifyMidtransNotificationSignature,
+  getActivePaymentGateway,
+  getMidtransPublicConfig,
+  handleMidtransWebhook,
+  checkMidtransTransactionStatus,
   type PaymentInvoiceType,
 } from './payment-gateway';
 import { generateGroundedLoveLetter } from './love-letter-generator';
 import {
+  checkCreatorOriginality,
+  generateLiveCopilotCue,
+} from './creator-advanced-engine';
+import {
   activateOnboardingWithDummyPayment,
-  checkTenantBillingAccess,
   checkTenantProjectQuota,
   checkTenantUserQuota,
-  CrossTenantViolationError,
+  createOnboardingCheckout,
+  finalizeOnboardingAfterPayment,
   generateUniqueSlug,
   generateUniqueTenantId,
+  CrossTenantViolationError,
   PLAN_CATALOG_CONFIG,
   resolveStrictTenantId,
   resolveTenantByProjectSlug,
   runOnboardingExtraction,
   type OnboardingPlanCode,
 } from './tenant-guard';
-import {
-  checkCreatorOriginality,
-  generateLiveCopilotCue,
-} from './creator-advanced-engine';
 import {
   createDisputeAndHoldCommission,
   createWorkspaceItem,
@@ -345,7 +349,7 @@ async function addPhoneToSuppression(params: {
         ${params.tenantId}, ${cleaned}, ${params.leadId || null}, ${params.leadName || null},
         ${params.reason || 'USER_OPT_OUT'}, ${params.notes || 'Dicatat otomatis oleh sistem'}, NOW()
       )
-      ON CONFLICT (phone_number) DO UPDATE SET
+      ON CONFLICT (tenant_id, phone_number) DO UPDATE SET
         reason = EXCLUDED.reason,
         notes = EXCLUDED.notes,
         opted_out_at = NOW()
@@ -1469,7 +1473,8 @@ const server = http.createServer(async (req, res) => {
       pathname.startsWith('/c/') ||
       pathname.startsWith('/api/se/media/') ||
       pathname === '/api/se/social/callback' ||
-      pathname === '/api/payments/webhook/midtrans' ||
+      pathname.startsWith('/api/payments/checkout/') ||
+      (pathname === '/api/payments/midtrans/webhook' && req.method === 'POST') ||
       pathname === '/api/creators/f104/metrics-webhook';
 
     let user: {
@@ -1499,19 +1504,6 @@ const server = http.createServer(async (req, res) => {
       if (!isPartnerRequestAllowed(user.role, pathname, req.method)) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak untuk akun mitra eksternal.' });
         return;
-      }
-      const isPlatformSuper = user.role === 'SUPERADMIN' || user.role === 'SUPERADMIN_IT';
-      const isBillingSafeRoute =
-        pathname.startsWith('/api/auth/') ||
-        pathname.startsWith('/api/billing/') ||
-        pathname.startsWith('/api/payments/') ||
-        pathname === '/api/ui-state';
-      if (!isPlatformSuper && !isBillingSafeRoute && req.method !== 'GET') {
-        const billingCheck = await checkTenantBillingAccess(user.tenantId);
-        if (!billingCheck.allowed) {
-          sendJson(res, 402, { ok: false, error: billingCheck.reason, billingBlocked: true });
-          return;
-        }
       }
     }
 
@@ -2971,37 +2963,99 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname.startsWith('/api/se/field-logs/') && pathname.endsWith('/photo') && req.method === 'GET') {
+      const logId = decodeURIComponent(
+        pathname.replace('/api/se/field-logs/', '').replace(/\/photo$/, '')
+      ).trim();
+      const rows = await sql`
+        SELECT l.photo_data_url
+        FROM sales_os.se_field_logs l
+        WHERE l.id = ${logId}
+          AND LOWER(l.se_email) IN (
+            SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+          )
+        LIMIT 1
+      `;
+      const dataUrl = String(rows[0]?.photo_data_url || '');
+      if (!dataUrl) {
+        sendJson(res, 404, { ok: false, error: 'Foto tidak ditemukan.' });
+        return;
+      }
+      const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      if (match) {
+        const mime = match[1] || 'image/jpeg';
+        const buf = Buffer.from(match[2], 'base64');
+        res.writeHead(200, {
+          'Content-Type': mime,
+          'Content-Length': buf.length,
+          'Cache-Control': 'private, max-age=86400',
+        });
+        res.end(buf);
+        return;
+      }
+      res.writeHead(302, { Location: dataUrl });
+      res.end();
+      return;
+    }
+
     if (pathname === '/api/se/field-logs' && req.method === 'GET') {
       const isManagerRole = user.role !== 'SE';
       const filterEmail = String(parsedUrl.searchParams.get('seEmail') || '').trim().toLowerCase();
-      const rows = isManagerRole
-        ? filterEmail
-          ? await sql`
-              SELECT l.* FROM sales_os.se_field_logs l
-              WHERE LOWER(l.se_email) = ${filterEmail}
-                AND EXISTS (
-                  SELECT 1 FROM sales_os.app_users u
-                  WHERE LOWER(u.email) = LOWER(l.se_email) AND u.tenant_id = ${user.tenantId}
+      const [seMemberRows, rows] = await Promise.all([
+        sql`
+          SELECT email, name
+          FROM sales_os.app_users
+          WHERE tenant_id = ${user.tenantId}
+            AND role = 'SE'
+            AND is_active = TRUE
+          ORDER BY name ASC
+        `,
+        isManagerRole
+          ? filterEmail
+            ? sql`
+                SELECT id, se_email, se_name, log_type, title, location_label,
+                       lat, lng, duration_seconds, outcome, notes, created_at,
+                       CASE WHEN photo_data_url IS NOT NULL AND photo_data_url <> ''
+                            THEN '/api/se/field-logs/' || id::text || '/photo'
+                            ELSE NULL END AS photo_data_url
+                FROM sales_os.se_field_logs
+                WHERE LOWER(se_email) = ${filterEmail}
+                  AND LOWER(se_email) IN (
+                    SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+                  )
+                ORDER BY created_at DESC
+                LIMIT 200
+              `
+            : sql`
+                SELECT id, se_email, se_name, log_type, title, location_label,
+                       lat, lng, duration_seconds, outcome, notes, created_at,
+                       CASE WHEN photo_data_url IS NOT NULL AND photo_data_url <> ''
+                            THEN '/api/se/field-logs/' || id::text || '/photo'
+                            ELSE NULL END AS photo_data_url
+                FROM sales_os.se_field_logs
+                WHERE LOWER(se_email) IN (
+                  SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
                 )
-              ORDER BY l.created_at DESC
-              LIMIT 400
-            `
-          : await sql`
-              SELECT l.* FROM sales_os.se_field_logs l
-              WHERE EXISTS (
-                SELECT 1 FROM sales_os.app_users u
-                WHERE LOWER(u.email) = LOWER(l.se_email) AND u.tenant_id = ${user.tenantId}
-              )
-              ORDER BY l.created_at DESC
-              LIMIT 400
-            `
-        : await sql`
-            SELECT * FROM sales_os.se_field_logs
-            WHERE LOWER(se_email) = LOWER(${user.email})
-            ORDER BY created_at DESC
-            LIMIT 100
-          `;
-      sendJson(res, 200, { ok: true, logs: rows });
+                ORDER BY created_at DESC
+                LIMIT 200
+              `
+          : sql`
+              SELECT id, se_email, se_name, log_type, title, location_label,
+                     lat, lng, duration_seconds, outcome, notes, created_at,
+                     CASE WHEN photo_data_url IS NOT NULL AND photo_data_url <> ''
+                          THEN '/api/se/field-logs/' || id::text || '/photo'
+                          ELSE NULL END AS photo_data_url
+              FROM sales_os.se_field_logs
+              WHERE LOWER(se_email) = ${user.email.toLowerCase()}
+              ORDER BY created_at DESC
+              LIMIT 80
+            `,
+      ]);
+      const seMembers = seMemberRows.map((u: any) => ({
+        email: String(u.email).toLowerCase(),
+        name: String(u.name),
+      }));
+      sendJson(res, 200, { ok: true, logs: rows, seMembers });
       return;
     }
 
@@ -3922,6 +3976,105 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // 14B. MIDTRANS SANDBOX/PROD WEBHOOK NOTIFICATION (PUBLIC, VERIFIED BY SHA-512 SIGNATURE)
+    if (pathname === '/api/payments/midtrans/webhook' && req.method === 'POST') {
+      try {
+        const body = await readJsonBody(req);
+        const result = await handleMidtransWebhook(body);
+        if (result.ok && result.invoice?.invoice_no && result.invoice?.status === 'PAID') {
+          await finalizeOnboardingAfterPayment(String(result.invoice.invoice_no)).catch((e) =>
+            console.warn('[Midtrans Webhook] finalizeOnboardingAfterPayment error:', e)
+          );
+        }
+        sendJson(res, result.status || 200, result);
+      } catch (err: any) {
+        sendJson(res, 400, { ok: false, error: err?.message || 'Webhook Midtrans gagal diproses.' });
+      }
+      return;
+    }
+
+    // 14C. PUBLIC DEDICATED CHECKOUT PAGE DATA & STATUS SYNC (/checkout/:invoiceNo)
+    if (pathname.startsWith('/api/payments/checkout/') && req.method === 'GET') {
+      const invoiceNo = decodeURIComponent(pathname.replace('/api/payments/checkout/', '')).trim();
+      const invRows = await sql`
+        SELECT invoice_no, provider, invoice_type, reference_code, description,
+               amount_idr, aic_amount, unit_code, customer_name, created_by,
+               status, checkout_url, paid_at, created_at, project_id
+        FROM sales_os.payment_invoices
+        WHERE invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      if (invRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Invoice pembayaran tidak ditemukan.' });
+        return;
+      }
+      const inv = invRows[0];
+      const sessRows = await sql`
+        SELECT id, selected_plan, company_name, project_name, slug, city, province,
+               status, activated_tenant_id, love_letter_points
+        FROM sales_os.onboarding_sessions
+        WHERE invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      const sess = sessRows[0] || null;
+      const isPaid = inv.status === 'PAID';
+      sendJson(res, 200, {
+        ok: true,
+        invoice: inv,
+        onboarding: sess
+          ? {
+              sessionId: sess.id,
+              selectedPlan: sess.selected_plan,
+              companyName: sess.company_name,
+              projectName: sess.project_name,
+              slug: sess.slug,
+              city: sess.city,
+              province: sess.province,
+              status: sess.status,
+              activatedTenantId: isPaid ? sess.activated_tenant_id : null,
+              pointsCount: Array.isArray(sess.love_letter_points) ? sess.love_letter_points.length : 0,
+              loveLetterPoints: isPaid ? sess.love_letter_points : [],
+            }
+          : null,
+      });
+      return;
+    }
+
+    if (pathname.startsWith('/api/payments/checkout/') && pathname.endsWith('/sync') && req.method === 'POST') {
+      const invoiceNo = decodeURIComponent(
+        pathname.replace('/api/payments/checkout/', '').replace(/\/sync$/, '')
+      ).trim();
+      const invRows = await sql`
+        SELECT tenant_id, invoice_no, status FROM sales_os.payment_invoices WHERE invoice_no = ${invoiceNo} LIMIT 1
+      `;
+      if (invRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Invoice tidak ditemukan.' });
+        return;
+      }
+      const inv = invRows[0];
+      let syncRes: any = { ok: true, pending: inv.status === 'PENDING' };
+      if (inv.status !== 'PAID') {
+        syncRes = await checkMidtransTransactionStatus(String(inv.tenant_id), invoiceNo);
+      }
+      const activation = await finalizeOnboardingAfterPayment(invoiceNo);
+      const updatedInvRows = await sql`
+        SELECT invoice_no, provider, invoice_type, reference_code, description,
+               amount_idr, aic_amount, unit_code, customer_name, created_by,
+               status, checkout_url, paid_at, created_at, project_id
+        FROM sales_os.payment_invoices
+        WHERE invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        invoice: updatedInvRows[0] || null,
+        pending: updatedInvRows[0]?.status !== 'PAID',
+        midtransStatus: syncRes?.midtransStatus || updatedInvRows[0]?.status,
+        activation: activation.paid ? activation : null,
+      });
+      return;
+    }
+
     // 15. PUBLIC WEBSITE LIVE FEED & LEAD CAPTURE (F31, F32, F33) + SHORTLINK REDIRECTOR (/c/:code)
     if (pathname.startsWith('/c/') && req.method === 'GET') {
       const shortCode = decodeURIComponent(pathname.replace('/c/', '')).trim();
@@ -3988,6 +4141,31 @@ const server = http.createServer(async (req, res) => {
         files: Array.isArray(body.files) ? body.files : [],
       });
       sendJson(res, 200, { ok: true, ...result });
+      return;
+    }
+
+    if (pathname === '/api/onboarding/create-checkout' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const sessionId = String(body.sessionId || '').trim();
+      const ownerEmail = String(body.ownerEmail || '').trim();
+      if (!sessionId || !ownerEmail) {
+        sendJson(res, 400, { ok: false, error: 'sessionId dan ownerEmail wajib diisi.' });
+        return;
+      }
+      try {
+        const result = await createOnboardingCheckout({
+          sessionId,
+          ownerEmail,
+          ownerName: String(body.ownerName || 'Admin IT Tim'),
+          ownerPassword: String(body.ownerPassword || ''),
+          clusterCoords: Array.isArray(body.clusterCoords) ? body.clusterCoords : [],
+          verifiedUnits: Array.isArray(body.verifiedUnits) ? body.verifiedUnits : [],
+          loveLetterPoints: Array.isArray(body.loveLetterPoints) ? body.loveLetterPoints : [],
+        });
+        sendJson(res, result.ok ? 200 : 400, result);
+      } catch (err: any) {
+        sendJson(res, 502, { ok: false, error: err?.message || 'Gagal membuat checkout Midtrans.' });
+      }
       return;
     }
 
@@ -4098,12 +4276,6 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { ok: false, error: 'Proyek publik tidak ditemukan.' });
         return;
       }
-      const brandRows = await sql`
-        SELECT custom_domain, brand_logo_url, brand_primary_color
-        FROM sales_os.projects_registry
-        WHERE tenant_id = ${resolved.tenantId} AND project_id = ${resolved.projectId}
-        LIMIT 1
-      `.catch(() => []);
       const units = await listUnits(resolved.tenantId, resolved.projectId);
       const visibleUnits = units.filter((u: Record<string, any>) => u.status !== 'sold');
       sendJson(res, 200, {
@@ -4114,9 +4286,6 @@ const server = http.createServer(async (req, res) => {
           projectName: resolved.projectName,
           developer: resolved.developerName,
           location: resolved.locationLabel || 'Indonesia',
-          customDomain: String(brandRows[0]?.custom_domain || ''),
-          brandLogoUrl: String(brandRows[0]?.brand_logo_url || ''),
-          brandPrimaryColor: String(brandRows[0]?.brand_primary_color || '#B45309'),
           updatedAt: new Date().toISOString(),
           feedHealthy: true,
         },
@@ -4540,11 +4709,6 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/org/users' && req.method === 'POST') {
-      const quota = await checkTenantUserQuota(user.tenantId);
-      if (!quota.allowed) {
-        sendJson(res, 403, { ok: false, error: quota.error, quotaExceeded: true });
-        return;
-      }
       const body = await readJsonBody(req);
       const result = await createTenantUser(user, {
         name: String(body.name || ''),
@@ -6078,6 +6242,25 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/state' && req.method === 'GET') {
+      const unwrapJsonPayload = (val: unknown): unknown => {
+        let cur = val;
+        for (let i = 0; i < 20; i++) {
+          if (typeof cur !== 'string') break;
+          const t = cur.trim();
+          if (!(t.startsWith('"') && t.endsWith('"'))) break;
+          try {
+            const next = JSON.parse(t);
+            if (typeof next === 'string') {
+              cur = next;
+              continue;
+            }
+            return next;
+          } catch {
+            break;
+          }
+        }
+        return cur;
+      };
       const requestedTenant = String(parsedUrl.searchParams.get('tenantId') || '').trim();
       const tenantId =
         (user.role === 'SUPERADMIN' || user.role === 'SUPERADMIN_IT') && requestedTenant
@@ -6096,7 +6279,7 @@ const server = http.createServer(async (req, res) => {
           ok: true,
           key: stateKey,
           projectId,
-          payload: rows[0]?.payload ?? null,
+          payload: unwrapJsonPayload(rows[0]?.payload ?? null),
           updatedAt: rows[0]?.updated_at ?? null,
         });
         return;
@@ -6109,7 +6292,7 @@ const server = http.createServer(async (req, res) => {
       `;
       const items: Record<string, unknown> = {};
       for (const row of rows) {
-        items[String(row.state_key)] = row.payload;
+        items[String(row.state_key)] = unwrapJsonPayload(row.payload);
       }
       sendJson(res, 200, { ok: true, projectId, items });
       return;
@@ -6128,7 +6311,24 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'key wajib diisi.' });
         return;
       }
-      const payloadJson = JSON.stringify(body.payload ?? null);
+      let cleanPayload: unknown = body.payload ?? null;
+      for (let i = 0; i < 20; i++) {
+        if (typeof cleanPayload !== 'string') break;
+        const t = cleanPayload.trim();
+        if (!(t.startsWith('"') && t.endsWith('"'))) break;
+        try {
+          const next = JSON.parse(t);
+          if (typeof next === 'string') {
+            cleanPayload = next;
+            continue;
+          }
+          cleanPayload = next;
+          break;
+        } catch {
+          break;
+        }
+      }
+      const payloadJson = JSON.stringify(cleanPayload ?? null);
       await sql`
         INSERT INTO sales_os.app_state_kv (tenant_id, project_id, state_key, payload, updated_by, updated_at)
         VALUES (${tenantId}, ${projectId}, ${stateKey}, ${payloadJson}::jsonb, ${user.email}, NOW())
@@ -6502,7 +6702,12 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // DUMMY PAYMENT GATEWAY (INT-I12, F65, F67, F77)
+    // PAYMENT GATEWAY (MIDTRANS SANDBOX / DUMMY FALLBACK — INT-I12, F65, F67, F77)
+    if (pathname === '/api/payments/config' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, ...getMidtransPublicConfig() });
+      return;
+    }
+
     if (pathname === '/api/payments/invoices' && req.method === 'GET') {
       const invoiceType = String(parsedUrl.searchParams.get('type') || '').trim().toUpperCase();
       const rows = invoiceType
@@ -6518,7 +6723,7 @@ const server = http.createServer(async (req, res) => {
             ORDER BY created_at DESC
             LIMIT 50
           `;
-      sendJson(res, 200, { ok: true, invoices: rows });
+      sendJson(res, 200, { ok: true, invoices: rows, ...getMidtransPublicConfig() });
       return;
     }
 
@@ -6528,90 +6733,45 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const body = await readJsonBody(req);
-      const rawType = String(body.invoiceType || 'AIC_TOPUP').toUpperCase();
-      const invoiceType = (
-        rawType === 'BOOKING_FEE'
-          ? 'BOOKING_FEE'
-          : rawType === 'PLAN_SUBSCRIPTION'
-          ? 'PLAN_SUBSCRIPTION'
-          : 'AIC_TOPUP'
-      ) as PaymentInvoiceType;
+      const invoiceType = (String(body.invoiceType || 'AIC_TOPUP').toUpperCase() === 'BOOKING_FEE'
+        ? 'BOOKING_FEE'
+        : 'AIC_TOPUP') as PaymentInvoiceType;
       const amountIdr = Number(body.amountIdr || 0);
       if (!Number.isFinite(amountIdr) || amountIdr < 1000) {
         sendJson(res, 400, { ok: false, error: 'Nominal invoice minimal Rp 1.000.' });
         return;
       }
-      const inv = await paymentGateway.createInvoice({
-        tenantId: user.tenantId,
-        projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
-        invoiceType,
-        referenceCode: String(body.referenceCode || (invoiceType === 'AIC_TOPUP' ? 'AIC-TOPUP' : 'BOOKING-UNIT')),
-        description: String(body.description || (invoiceType === 'AIC_TOPUP' ? 'Top-up Saldo AIC' : 'Booking Fee Unit')),
-        amountIdr,
-        aicAmount: Number(body.aicAmount || 0),
-        unitCode: body.unitCode ? String(body.unitCode) : undefined,
-        customerName: body.customerName ? String(body.customerName) : undefined,
-        customerPhone: body.customerPhone ? String(body.customerPhone) : undefined,
-        createdBy: user.email,
-      });
-      sendJson(res, 201, { ok: true, invoice: inv });
+      try {
+        const activeGateway = getActivePaymentGateway();
+        const inv = await activeGateway.createInvoice({
+          tenantId: user.tenantId,
+          projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
+          invoiceType,
+          referenceCode: String(body.referenceCode || (invoiceType === 'AIC_TOPUP' ? 'AIC-TOPUP' : 'BOOKING-UNIT')),
+          description: String(body.description || (invoiceType === 'AIC_TOPUP' ? 'Top-up Saldo AIC' : 'Booking Fee Unit')),
+          amountIdr,
+          aicAmount: Number(body.aicAmount || 0),
+          unitCode: body.unitCode ? String(body.unitCode) : undefined,
+          customerName: body.customerName ? String(body.customerName) : undefined,
+          customerPhone: body.customerPhone ? String(body.customerPhone) : undefined,
+          createdBy: user.email,
+        });
+        sendJson(res, 201, { ok: true, invoice: inv });
+      } catch (err: any) {
+        sendJson(res, 502, { ok: false, error: err?.message || 'Gagal membuat transaksi ke Payment Gateway.' });
+      }
       return;
     }
 
-    // MIDTRANS WEBHOOK PUBLIK (VERIFIKASI SHA-512 SIGNATURE_KEY)
-    if (pathname === '/api/payments/webhook/midtrans' && req.method === 'POST') {
+    if (pathname === '/api/payments/check-status' && req.method === 'POST') {
       const body = await readJsonBody(req);
-      const orderId = String(body.order_id || '').trim();
-      const statusCode = String(body.status_code || '').trim();
-      const grossAmount = String(body.gross_amount || '').trim();
-      const signatureKey = String(body.signature_key || '').trim();
-      const serverKey = String(process.env.MIDTRANS_SERVER_KEY || '').trim();
-
-      if (!serverKey) {
-        sendJson(res, 503, { ok: false, error: 'MIDTRANS_SERVER_KEY belum dikonfigurasi.' });
+      const invoiceNo = String(body.invoiceNo || '').trim();
+      if (!invoiceNo) {
+        sendJson(res, 400, { ok: false, error: 'invoiceNo wajib diisi.' });
         return;
       }
-      const sigValid = verifyMidtransNotificationSignature({
-        orderId,
-        statusCode,
-        grossAmount,
-        serverKey,
-        signatureKey,
-      });
-      if (!sigValid) {
-        sendJson(res, 403, { ok: false, error: 'Signature Midtrans tidak valid.' });
-        return;
-      }
-      const invRows = await sql`
-        SELECT tenant_id, invoice_no FROM sales_os.payment_invoices
-        WHERE invoice_no = ${orderId}
-        LIMIT 1
-      `;
-      if (invRows.length === 0) {
-        sendJson(res, 404, { ok: false, error: 'Order invoice tidak ditemukan.' });
-        return;
-      }
-      const txStatus = String(body.transaction_status || '').toLowerCase();
-      const fraudStatus = String(body.fraud_status || 'accept').toLowerCase();
-      let targetStatus: 'PAID' | 'EXPIRED' | 'REFUNDED' | null = null;
-      if ((txStatus === 'capture' && fraudStatus === 'accept') || txStatus === 'settlement') {
-        targetStatus = 'PAID';
-      } else if (txStatus === 'expire') {
-        targetStatus = 'EXPIRED';
-      } else if (['cancel', 'deny', 'refund'].includes(txStatus)) {
-        targetStatus = 'REFUNDED';
-      }
-      if (!targetStatus) {
-        sendJson(res, 200, { ok: true, ignoredStatus: txStatus });
-        return;
-      }
-      const settled = await paymentGateway.settleInvoice({
-        tenantId: String(invRows[0].tenant_id),
-        invoiceNo: orderId,
-        targetStatus,
-        actorEmail: 'midtrans-webhook@system',
-      });
-      sendJson(res, settled.ok ? 200 : 400, settled);
+      const result = await checkMidtransTransactionStatus(user.tenantId, invoiceNo);
+      sendJson(res, result.ok ? 200 : 400, result);
       return;
     }
 
@@ -6620,22 +6780,15 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Hanya IT/Admin/SM/Direksi yang dapat mensimulasikan settlement.' });
         return;
       }
-      const isSandboxPg = (process.env.PAYMENT_GATEWAY_MODE || 'sandbox').toLowerCase() === 'sandbox';
-      const isSuper = user.role === 'SUPERADMIN' || user.role === 'SUPERADMIN_IT';
-      if (!isSandboxPg && !isSuper) {
-        sendJson(res, 403, { ok: false, error: 'Simulasi settlement dinonaktifkan pada mode pembayaran live.' });
-        return;
-      }
       const body = await readJsonBody(req);
       const invoiceNo = String(body.invoiceNo || '').trim();
       const targetStatus = String(body.targetStatus || 'PAID').toUpperCase() as 'PAID' | 'EXPIRED' | 'REFUNDED';
-      const targetTenantId = isSuper && body.targetTenantId ? String(body.targetTenantId).trim() : user.tenantId;
       if (!invoiceNo || !['PAID', 'EXPIRED', 'REFUNDED'].includes(targetStatus)) {
         sendJson(res, 400, { ok: false, error: 'invoiceNo dan targetStatus (PAID/EXPIRED/REFUNDED) wajib valid.' });
         return;
       }
-      const settled = await paymentGateway.settleInvoice({
-        tenantId: targetTenantId,
+      const settled = await getActivePaymentGateway().settleInvoice({
+        tenantId: user.tenantId,
         invoiceNo,
         targetStatus,
         actorEmail: user.email,
@@ -6649,7 +6802,7 @@ const server = http.createServer(async (req, res) => {
       { code: 'AIC-1000', label: '1.000 AIC', aicAmount: 1000, priceIdr: 250_000 },
       { code: 'AIC-5000', label: '5.000 AIC', aicAmount: 5000, priceIdr: 1_000_000 },
       { code: 'AIC-12000', label: '12.000 AIC', aicAmount: 12000, priceIdr: 2_000_000 },
-    ];
+    ] as const;
 
     if (pathname === '/api/billing/summary' && req.method === 'GET') {
       const tenantRows = await sql`
@@ -6757,7 +6910,8 @@ const server = http.createServer(async (req, res) => {
       `;
       const companyName = String(tenantRows[0]?.company_name || 'Developer Properti');
       const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
-      const created = await paymentGateway.createInvoice({
+      const gateway = getActivePaymentGateway();
+      const created = await gateway.createInvoice({
         tenantId: user.tenantId,
         projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
         invoiceType: 'AIC_TOPUP',
@@ -6771,10 +6925,10 @@ const server = http.createServer(async (req, res) => {
         createdBy: user.email,
       });
 
-      const isSandboxPg = (process.env.PAYMENT_GATEWAY_MODE || 'sandbox').toLowerCase() === 'sandbox';
+      const isSandboxPg = gateway.providerName === 'SANDBOX_DUMMY_PG';
       let finalInvoice = created;
       if (isSandboxPg && body.autoSettle !== false) {
-        const settled = await paymentGateway.settleInvoice({
+        const settled = await gateway.settleInvoice({
           tenantId: user.tenantId,
           invoiceNo: String(created.invoice_no),
           targetStatus: 'PAID',
@@ -6804,7 +6958,8 @@ const server = http.createServer(async (req, res) => {
       `;
       const companyName = String(tenantRows[0]?.company_name || body.companyName || 'Developer Properti');
       const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
-      const created = await paymentGateway.createInvoice({
+      const gateway = getActivePaymentGateway();
+      const created = await gateway.createInvoice({
         tenantId: user.tenantId,
         projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
         invoiceType: 'PLAN_SUBSCRIPTION',
@@ -6818,11 +6973,11 @@ const server = http.createServer(async (req, res) => {
         createdBy: user.email,
       });
 
-      const isSandboxPg = (process.env.PAYMENT_GATEWAY_MODE || 'sandbox').toLowerCase() === 'sandbox';
+      const isSandboxPg = gateway.providerName === 'SANDBOX_DUMMY_PG';
       const autoSettle = isSandboxPg && body.autoSettle !== false;
       let finalInvoice = created;
       if (autoSettle) {
-        const settled = await paymentGateway.settleInvoice({
+        const settled = await gateway.settleInvoice({
           tenantId: user.tenantId,
           invoiceNo: String(created.invoice_no),
           targetStatus: 'PAID',
@@ -6837,7 +6992,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         planCode,
         planLabel: planMeta.label,
-        amountIdr: Number(finalInvoice.amount_idr || planMeta.priceIdr),
+        amountIdr: planMeta.priceIdr,
         initialAic: planMeta.initialAic,
         invoice: finalInvoice,
       });
@@ -6919,7 +7074,7 @@ const server = http.createServer(async (req, res) => {
         action: 'UPDATE',
         targetEntity: 'TENANT',
         targetId: targetTenantId,
-        summary: `${user.name} mengubah status tenant ${targetTenantId} menjadi ${nextStatus}`,
+        afterData: { status: nextStatus },
       });
       sendJson(res, 200, { ok: true, tenant: updated[0] });
       return;
@@ -9089,6 +9244,14 @@ async function ensureSeOpsTables(): Promise<void> {
     ALTER TABLE sales_os.wa_suppression_list
       ADD COLUMN IF NOT EXISTS tenant_id TEXT NOT NULL DEFAULT 'andara_rejo_makmur'
   `;
+  await sql`
+    ALTER TABLE sales_os.wa_suppression_list
+      DROP CONSTRAINT IF EXISTS wa_suppression_list_phone_number_key
+  `;
+  await sql`
+    CREATE UNIQUE INDEX IF NOT EXISTS wa_suppression_list_tenant_phone_uidx
+      ON sales_os.wa_suppression_list (tenant_id, phone_number)
+  `;
   await ensureAuthTablesAndSeeds();
   await ensureUnitInventoryTablesAndSeeds();
   await ensureTruthTables();
@@ -9136,44 +9299,6 @@ async function ensureSeOpsTables(): Promise<void> {
     ALTER TABLE sales_os.payment_invoices
       ADD CONSTRAINT payment_invoices_invoice_type_check
       CHECK (invoice_type IN ('AIC_TOPUP', 'BOOKING_FEE', 'PLAN_SUBSCRIPTION'))
-  `;
-  await sql`
-    ALTER TABLE sales_os.tenants
-      ADD COLUMN IF NOT EXISTS plan_expires_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '90 days'),
-      ADD COLUMN IF NOT EXISTS tax_npwp TEXT NOT NULL DEFAULT ''
-  `;
-  await sql`
-    ALTER TABLE sales_os.payment_invoices
-      ADD COLUMN IF NOT EXISTS subtotal_idr BIGINT,
-      ADD COLUMN IF NOT EXISTS tax_ppn_idr BIGINT NOT NULL DEFAULT 0,
-      ADD COLUMN IF NOT EXISTS due_at TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '24 hours'),
-      ADD COLUMN IF NOT EXISTS buyer_npwp TEXT
-  `;
-  await sql`
-    ALTER TABLE sales_os.tenants
-      ADD COLUMN IF NOT EXISTS is_trial BOOLEAN NOT NULL DEFAULT false
-  `;
-  await sql`
-    ALTER TABLE sales_os.projects_registry
-      ADD COLUMN IF NOT EXISTS custom_domain TEXT NOT NULL DEFAULT '',
-      ADD COLUMN IF NOT EXISTS brand_logo_url TEXT NOT NULL DEFAULT '',
-      ADD COLUMN IF NOT EXISTS brand_primary_color TEXT NOT NULL DEFAULT '#B45309'
-  `;
-  await sql`
-    CREATE TABLE IF NOT EXISTS sales_os.creator_sponsorship_slots (
-      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-      tenant_id TEXT NOT NULL,
-      project_id TEXT NOT NULL,
-      slot_title TEXT NOT NULL,
-      sponsor_name TEXT NOT NULL,
-      creator_code TEXT NOT NULL DEFAULT '',
-      fee_idr BIGINT NOT NULL DEFAULT 0,
-      start_date DATE,
-      end_date DATE,
-      status TEXT NOT NULL DEFAULT 'OPEN' CHECK (status IN ('OPEN', 'BOOKED', 'COMPLETED', 'CANCELLED')),
-      created_by TEXT NOT NULL DEFAULT '',
-      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-    )
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.smart_links (

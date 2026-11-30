@@ -300,44 +300,6 @@ html.dark .leaflet-popup-tip {
   }
 }
 
-@media print {
-  @page {
-    size: A4 portrait;
-    margin: 14mm;
-  }
-  html,
-  body {
-    height: 100% !important;
-    max-height: 100% !important;
-    overflow: hidden !important;
-    background: #ffffff !important;
-  }
-  body * {
-    visibility: hidden !important;
-  }
-  #printable-invoice-sheet,
-  #printable-invoice-sheet * {
-    visibility: visible !important;
-    color: #111827 !important;
-    border-color: #e5e7eb !important;
-  }
-  #printable-invoice-sheet {
-    position: fixed !important;
-    inset: 0 !important;
-    width: 100% !important;
-    max-width: none !important;
-    background: #ffffff !important;
-    box-shadow: none !important;
-    border: none !important;
-    border-radius: 0 !important;
-    padding: 0 !important;
-    margin: 0 !important;
-  }
-  .no-print {
-    display: none !important;
-  }
-}
-
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -742,5 +704,46 @@ html.dark .leaflet-popup-tip {
   .v3-ticker-track,
   .pinned-paper-sway {
     animation: none !important;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 14mm;
+  }
+
+  html,
+  body {
+    height: 100% !important;
+    max-height: 100% !important;
+    overflow: hidden !important;
+    background: #ffffff !important;
+  }
+
+  body * {
+    visibility: hidden !important;
+  }
+
+  #printable-invoice-sheet,
+  #printable-invoice-sheet * {
+    visibility: visible !important;
+  }
+
+  #printable-invoice-sheet {
+    position: fixed !important;
+    inset: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #1c1917 !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+
+  .no-print {
+    display: none !important;
   }
 }

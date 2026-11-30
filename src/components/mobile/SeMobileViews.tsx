@@ -120,20 +120,19 @@ export const SeMobileScorecardList: React.FC<SeMobileScorecardListProps> = ({ ro
       {/* Compact Visual KPI Cards */}
       <div className="p-3 space-y-2.5 bg-sandstone/25">
         {rows.map((s, idx) => {
-          const bobotMax = parseFloat(String(s.bobot ?? '10').replace(/[^0-9.]/g, '')) || 10;
-          const poinVal = parseFloat(String(s.poin ?? '0').replace(/[^0-9.]/g, '')) || 0;
+          const bobotMax = parseFloat(String(s.bobot).replace(/[^0-9.]/g, '')) || 10;
+          const poinVal = parseFloat(String(s.poin).replace(/[^0-9.]/g, '')) || 0;
           const kpiPct = Math.min(100, Math.round((poinVal / Math.max(1, bobotMax)) * 100));
-          const rowKey = String(s.komponen || `kpi-${idx}`);
-          const isOpen = expandedKey === rowKey;
+          const isOpen = expandedKey === s.komponen;
 
           return (
             <div
-              key={rowKey}
+              key={s.komponen}
               className="rounded-2xl bg-white border border-warmborder overflow-hidden shadow-2xs"
             >
               <button
                 type="button"
-                onClick={() => setExpandedKey(isOpen ? null : rowKey)}
+                onClick={() => setExpandedKey(isOpen ? null : s.komponen)}
                 aria-expanded={isOpen}
                 className="w-full p-3.5 text-left space-y-2.5 cursor-pointer active:bg-sandstone/40 transition-colors"
               >
@@ -179,7 +178,7 @@ export const SeMobileScorecardList: React.FC<SeMobileScorecardListProps> = ({ ro
                         +{s.poin}
                       </span>
                       <span className="text-[9px] font-bold uppercase text-warmmuted">
-                        / {String(s.bobot ?? '10').replace('%', '')} pt
+                        / {String(s.bobot || '').replace('%', '')} pt
                       </span>
                     </div>
                     <ChevronDown
