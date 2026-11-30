@@ -95,7 +95,7 @@ export async function hydrateAllRemoteState(
     if (window.localStorage) {
       // 1. Hydrate from PostgreSQL DB -> localStorage cache
       for (const [k, rawV] of Object.entries(data.items)) {
-        if (!k || k === AUTH_STORAGE_KEY || rawV === undefined) continue;
+        if (!k || k === AUTH_STORAGE_KEY || k === 'devos_theme' || rawV === undefined) continue;
         const v = unwrapRemoteValue(rawV);
         try {
           window.localStorage.setItem(k, typeof v === 'string' && k.startsWith('devos_hook_cooldown_') ? v : JSON.stringify(v));
@@ -111,6 +111,7 @@ export async function hydrateAllRemoteState(
           !localKey ||
           !localKey.startsWith('devos_') ||
           localKey === AUTH_STORAGE_KEY ||
+          localKey === 'devos_theme' ||
           localKey === 'devos_registration_draft_v1' ||
           Object.prototype.hasOwnProperty.call(data.items, localKey)
         ) {

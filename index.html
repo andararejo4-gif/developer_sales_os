@@ -16,7 +16,8 @@
     <script>
       (function () {
         try {
-          if (localStorage.getItem('devos_theme') === 'dark') {
+          var t = localStorage.getItem('devos_theme');
+          if (t === 'dark' || t === '"dark"') {
             document.documentElement.classList.add('dark');
           }
         } catch (e) {}

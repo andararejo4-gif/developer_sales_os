@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-160 | 2026-11-30 | Fix `devos_theme` Tertimpa `JSON.stringify` oleh `hydrateRemoteState` Saat Reload Berulang
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/db/remote-state.ts` (kecualikan `devos_theme` dari hidrasi & backfill DB `/api/state`), `index.html` & `src/App.tsx` (terima juga nilai ter-quote `'"dark"'` jika terlanjur tersimpan di `localStorage`).
+- Alasan/keputusan: `hydrateRemoteState` sebelumnya mem-backfill `devos_theme` ke DB lalu menimpanya dengan `JSON.stringify("dark")` -> `'"dark"'`, sehingga cek `=== 'dark'` pada reload berikutnya gagal dan tema kembali terang.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: -
+
 ## P-159 | 2026-11-30 | Tambah Modal Konfirmasi Persetujuan Sebelum Perpanjang/Beli Paket & Top-up AIC
 - Oleh: Saya (IT-kantor)
 - Status: selesai

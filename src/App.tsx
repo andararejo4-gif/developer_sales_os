@@ -250,8 +250,8 @@ export default function App() {
     if (typeof window === 'undefined') return false;
     try {
       const saved = window.localStorage.getItem('devos_theme');
-      if (saved === 'dark') return true;
-      if (saved === 'light') return false;
+      if (saved === 'dark' || saved === '"dark"') return true;
+      if (saved === 'light' || saved === '"light"') return false;
     } catch {
       /* abaikan bila storage diblokir */
     }
