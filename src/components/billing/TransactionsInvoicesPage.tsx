@@ -165,111 +165,35 @@ export const InvoiceDetailModal: React.FC<{
   if (!invoice) return null;
 
   const isPaid = invoice.status === 'PAID';
+  const isBookingFee = invoice.invoice_type === 'BOOKING_FEE';
+  const issuerName = isBookingFee ? (invoice.company_name || companyName) : 'PT Andara Rejo Makmur';
+  const issuerSubtitle = isBookingFee ? 'Official Developer Receipt' : 'Developer Sales OS Platform';
+  const billToName = invoice.customer_name || (isBookingFee ? 'Pembeli Unit' : companyName);
+  const billToOrg = isBookingFee
+    ? (invoice.unit_code ? `Unit ${invoice.unit_code}` : 'Konsumen Proyek')
+    : (invoice.company_name || companyName);
   const aicAmount = Number(invoice.aic_amount || 0);
+  const totalIdr = Number(invoice.amount_idr || 0);
+  const ppnIdr = Number(invoice.tax_ppn_idr || 0);
+  const subtotalIdr = Number(invoice.subtotal_idr ?? totalIdr - ppnIdr);
+  const receiptNo = String(invoice.reference_code || invoice.invoice_no);
+  const paidDateLabel = formatDateTime(invoice.paid_at || invoice.created_at);
+  const paymentMethodLabel =
+    String(invoice.provider || '').includes('MIDTRANS')
+      ? 'Midtrans Snap (QRIS / VA)'
+      : 'Payment Gateway (Sandbox)';
 
   return (
-    <div className="fixed inset-0 z-70 bg-espresso/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-      <div className="bg-white border border-warmborder rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">
-        <div className="p-5 bg-espresso text-white flex items-center justify-between">
-          <div>
-            <p className="text-[11px] uppercase tracking-wider text-amber-200 font-bold">Invoice Resmi Transaksi</p>
-            <h3 className="text-lg font-extrabold font-mono mt-0.5">{invoice.invoice_no}</h3>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Tutup invoice"
-            className="p-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-white cursor-pointer"
-          >
-            <X className="size-4" />
-          </button>
-        </div>
-
-        <div className="p-5 space-y-4 text-xs">
-          <div className="flex items-center justify-between border-b border-warmborder pb-3">
-            <div>
-              <p className="text-warmmuted">Ditagihkan Kepada</p>
-              <p className="font-bold text-espresso text-sm">{invoice.customer_name || companyName}</p>
-              <p className="text-[11px] text-warmmuted">{invoice.created_by || '-'}</p>
-            </div>
-            <span
-              className={`px-2.5 py-1 rounded-full font-extrabold text-[11px] ${
-                isPaid
-                  ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
-                  : 'bg-amber-100 text-amber-800 border border-amber-200'
-              }`}
-            >
-              {invoice.status}
-            </span>
-          </div>
-
-          <div className="rounded-xl bg-sandstone/60 border border-warmborder p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-warmmuted">Jenis Transaksi</span>
-              <span className="font-bold text-espresso">{getInvoiceTypeLabel(invoice)}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-warmmuted">Kode Referensi</span>
-              <span className="font-mono font-semibold text-espresso">{invoice.reference_code}</span>
-            </div>
-            <div className="flex items-start justify-between gap-4">
-              <span className="text-warmmuted shrink-0">Keterangan</span>
-              <span className="font-semibold text-espresso text-right">{invoice.description}</span>
-            </div>
-            {aicAmount > 0 && (
-              <div className="flex items-center justify-between">
-                <span className="text-warmmuted">Kuota AIC Didapat</span>
-                <span className="font-bold text-olive">{aicAmount.toLocaleString('id-ID')} AIC</span>
-              </div>
-            )}
-            <div className="flex items-center justify-between">
-              <span className="text-warmmuted">Tanggal Dibuat</span>
-              <span className="text-espresso">{formatDateTime(invoice.created_at)}</span>
-            </div>
-            {invoice.due_at && !isPaid && (
-              <div className="flex items-center justify-between">
-                <span className="text-warmmuted">Jatuh Tempo</span>
-                <span className="font-semibold text-terracotta">{formatDateTime(invoice.due_at)}</span>
-              </div>
-            )}
-            {invoice.paid_at && (
-              <div className="flex items-center justify-between">
-                <span className="text-warmmuted">Tanggal Lunas</span>
-                <span className="text-espresso">{formatDateTime(invoice.paid_at)}</span>
-              </div>
-            )}
-            {invoice.buyer_npwp && (
-              <div className="flex items-center justify-between">
-                <span className="text-warmmuted">NPWP Pembeli</span>
-                <span className="font-mono font-semibold text-espresso">{invoice.buyer_npwp}</span>
-              </div>
-            )}
-            {Number(invoice.tax_ppn_idr || 0) > 0 && (
-              <>
-                <div className="flex items-center justify-between pt-1 border-t border-warmborder/70">
-                  <span className="text-warmmuted">Subtotal (DPP)</span>
-                  <span className="font-semibold text-espresso">
-                    {formatIdr(Number(invoice.subtotal_idr ?? Number(invoice.amount_idr) - Number(invoice.tax_ppn_idr)))}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-warmmuted">PPN 11%</span>
-                  <span className="font-semibold text-espresso">{formatIdr(invoice.tax_ppn_idr || 0)}</span>
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
-            <span className="font-bold text-espresso">Total Pembayaran</span>
-            <span className="text-lg font-extrabold text-terracotta">{formatIdr(invoice.amount_idr)}</span>
-          </div>
-
-          <div className="flex items-center justify-end gap-2 pt-1">
+    <div className="fixed inset-0 z-70 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+      <div className="bg-white text-stone-900 border border-stone-200 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto">
+        {/* Toolbar non-cetak */}
+        <div className="no-print px-6 py-3 bg-stone-50 border-b border-stone-200 flex items-center justify-between">
+          <span className="text-xs font-bold text-stone-600">Pratinjau Dokumen Resmi (1 Halaman A4)</span>
+          <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => window.print()}
-              className="px-4 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-espresso font-bold flex items-center gap-1.5 cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
             >
               <Printer className="size-3.5" />
               <span>Cetak / Simpan PDF</span>
@@ -277,10 +201,164 @@ export const InvoiceDetailModal: React.FC<{
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-espresso hover:bg-espresso/90 text-white font-bold cursor-pointer"
+              aria-label="Tutup invoice"
+              className="p-1.5 rounded-lg hover:bg-stone-200 text-stone-600 cursor-pointer"
             >
-              Tutup
+              <X className="size-4" />
             </button>
+          </div>
+        </div>
+
+        {/* Lembar Receipt/Invoice Bersih Ala Stripe / Cline */}
+        <div id="printable-invoice-sheet" className="bg-white text-stone-900 p-8 sm:p-10 space-y-7 text-xs">
+          {/* Header */}
+          <div className="flex items-start justify-between">
+            <div>
+              <h2 className="text-2xl font-bold tracking-tight text-stone-900">
+                {isPaid ? 'Receipt' : 'Invoice'}
+              </h2>
+              <div className="mt-4 space-y-1 text-[11px]">
+                <div className="flex gap-4">
+                  <span className="w-28 text-stone-500">Invoice number</span>
+                  <span className="font-mono font-semibold text-stone-900">{invoice.invoice_no}</span>
+                </div>
+                <div className="flex gap-4">
+                  <span className="w-28 text-stone-500">Reference code</span>
+                  <span className="font-mono font-semibold text-stone-900">{receiptNo}</span>
+                </div>
+                <div className="flex gap-4">
+                  <span className="w-28 text-stone-500">{isPaid ? 'Date paid' : 'Due date'}</span>
+                  <span className="font-medium text-stone-900">
+                    {isPaid ? paidDateLabel : formatDateTime(invoice.due_at || invoice.created_at)}
+                  </span>
+                </div>
+              </div>
+            </div>
+            <div className="text-right">
+              <p className="text-base font-bold text-stone-400">Developer Sales OS</p>
+              <span
+                className={`inline-block mt-2 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                  isPaid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {invoice.status}
+              </span>
+            </div>
+          </div>
+
+          {/* Issuer & Bill To */}
+          <div className="grid grid-cols-2 gap-8 text-[11px] leading-relaxed">
+            <div>
+              <p className="font-bold text-stone-900 mb-1">{issuerName}</p>
+              <p className="text-stone-600">{issuerSubtitle}</p>
+              <p className="text-stone-600">Indonesia</p>
+              {!isBookingFee && <p className="text-stone-600">support@andararejomakmur.co.id</p>}
+            </div>
+            <div>
+              <p className="font-bold text-stone-900 mb-1">Bill to</p>
+              <p className="font-semibold text-stone-900">{billToName}</p>
+              <p className="text-stone-600">{billToOrg}</p>
+              {invoice.buyer_npwp && <p className="text-stone-600 font-mono">NPWP: {invoice.buyer_npwp}</p>}
+              <p className="text-stone-600">{invoice.customer_phone || invoice.created_by || '-'}</p>
+            </div>
+          </div>
+
+          {/* Headline Nominal */}
+          <div className="pt-1">
+            <p className="text-lg font-bold text-stone-900">
+              {formatIdr(totalIdr)} {isPaid ? `paid on ${paidDateLabel}` : `due by ${formatDateTime(invoice.due_at || invoice.created_at)}`}
+            </p>
+          </div>
+
+          {/* Tabel Itemized */}
+          <div>
+            <table className="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500">
+                  <th className="py-2 font-medium">Description</th>
+                  <th className="py-2 font-medium text-right w-14">Qty</th>
+                  <th className="py-2 font-medium text-right w-28">Unit price</th>
+                  <th className="py-2 font-medium text-right w-28">Amount</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100">
+                <tr>
+                  <td className="py-3 text-stone-900">
+                    <div className="font-medium">{invoice.description || getInvoiceTypeLabel(invoice)}</div>
+                    {aicAmount > 0 && (
+                      <div className="text-[10px] text-stone-500 mt-0.5">
+                        Termasuk kuota {aicAmount.toLocaleString('id-ID')} AIC
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-3 text-right tabular-nums text-stone-700">1</td>
+                  <td className="py-3 text-right tabular-nums text-stone-700">{formatIdr(subtotalIdr)}</td>
+                  <td className="py-3 text-right tabular-nums font-medium text-stone-900">{formatIdr(subtotalIdr)}</td>
+                </tr>
+                {ppnIdr > 0 && (
+                  <tr>
+                    <td className="py-3 text-stone-900 font-medium">PPN 11% (Pajak Pertambahan Nilai)</td>
+                    <td className="py-3 text-right tabular-nums text-stone-700">1</td>
+                    <td className="py-3 text-right tabular-nums text-stone-700">{formatIdr(ppnIdr)}</td>
+                    <td className="py-3 text-right tabular-nums font-medium text-stone-900">{formatIdr(ppnIdr)}</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            {/* Ringkasan Subtotal / Total */}
+            <div className="mt-3 flex justify-end">
+              <div className="w-64 space-y-1.5 text-[11px] border-t border-stone-200 pt-2.5">
+                <div className="flex justify-between text-stone-600">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">{formatIdr(subtotalIdr)}</span>
+                </div>
+                {ppnIdr > 0 && (
+                  <div className="flex justify-between text-stone-600">
+                    <span>PPN 11%</span>
+                    <span className="tabular-nums">{formatIdr(ppnIdr)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between text-stone-800 border-t border-stone-100 pt-1.5">
+                  <span>Total</span>
+                  <span className="tabular-nums font-semibold">{formatIdr(totalIdr)}</span>
+                </div>
+                <div className="flex justify-between text-stone-900 font-bold border-t border-stone-200 pt-1.5">
+                  <span>{isPaid ? 'Amount paid' : 'Amount due'}</span>
+                  <span className="tabular-nums">{formatIdr(totalIdr)}</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Payment History */}
+          <div className="pt-2 space-y-2">
+            <h3 className="text-sm font-bold text-stone-900">Payment history</h3>
+            <table className="w-full text-left border-collapse text-[11px]">
+              <thead>
+                <tr className="border-b border-stone-200 text-stone-500">
+                  <th className="py-2 font-medium">Payment method</th>
+                  <th className="py-2 font-medium">Date</th>
+                  <th className="py-2 font-medium text-right">Amount paid</th>
+                  <th className="py-2 font-medium text-right">Receipt number</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="border-b border-stone-100">
+                  <td className="py-2.5 text-stone-800">{paymentMethodLabel}</td>
+                  <td className="py-2.5 text-stone-600">{paidDateLabel}</td>
+                  <td className="py-2.5 text-right tabular-nums text-stone-900">
+                    {isPaid ? formatIdr(totalIdr) : 'Rp 0'}
+                  </td>
+                  <td className="py-2.5 text-right font-mono text-stone-700">{receiptNo}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div className="pt-6 border-t border-stone-200 flex items-center justify-between text-[10px] text-stone-400">
+            <span>Dokumen sah diterbitkan oleh {issuerName} · Developer Sales OS</span>
+            <span>Page 1 of 1</span>
           </div>
         </div>
       </div>

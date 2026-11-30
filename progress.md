@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-151 | 2026-11-30 | Desain Receipt/Invoice 1 Halaman A4 Bersih (Gaya Stripe/Cline)
+- Status: selesai
+- Ubah: `src/index.css` (`@media print` khusus `#printable-invoice-sheet` A4 tepat 1 halaman `1/1`), `src/components/billing/TransactionsInvoicesPage.tsx` (`InvoiceDetailModal` menjadi lembar Receipt/Invoice bersih dengan penerbit dinamis per jenis transaksi: `PT Andara Rejo Makmur` untuk SaaS/AIC vs `companyName` tenant untuk `BOOKING_FEE`, tabel itemized, Subtotal/PPN 11%/Amount paid, & Payment history)
+- Alasan/keputusan: Menghilangkan tampilan 3 halaman modal saat cetak PDF dan menyelaraskan tampilan invoice dengan standar receipt profesional.
+- Verifikasi: `rtk bun run build`
+- Berikutnya: -
+
 ## P-150 | 2026-11-30 | Konfigurasi Pool DB (max: 40) & Dukungan PgBouncer
 - Status: selesai (kode repo; eksekusi server produksi dilakukan tim IT di VPS)
 - Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` + `DB_PGBOUNCER=true` menonaktifkan prepared statements untuk transaction pooling)
