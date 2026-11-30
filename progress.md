@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-158 | 2026-11-30 | Fix Persistensi Dark Theme Saat Refresh di `App.tsx` + Deploy VPS
+- Status: selesai
+- Ubah: `src/App.tsx` (inisialisasi `isDarkTheme` langsung dari `localStorage.getItem('devos_theme')`, tambah `useEffect` sinkronisasi `html.dark` + `localStorage`, dan terapkan kelas + storage secara sinkron di `toggleTheme` sebelum `startViewTransition`).
+- Alasan/keputusan: Mencegah tema gelap ter-reset kembali ke terang setiap kali halaman di-refresh.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.02s`), push ke `origin/IT-kantor`, & deploy `dist/` ke `/var/www/developer-sales-os/`.
+- Berikutnya: -
+
 ## P-157 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Guard `.replace()` + Migrasi `0041`–`0042`
 - Status: selesai
 - Ubah: `db/migrations/0041_saas_billing_tax_expiry.sql`, `db/migrations/0042_saas_whitelabel_trial_and_creators.sql`, `server/creator-advanced-engine.ts`, `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `checkTenantUserQuota`, `checkTenantProjectQuota`), `server/payment-gateway.ts` (`subtotal_idr`/`tax_ppn_idr`/PPN 11% + `plan_expires_at`), `server/index.ts` (`/api/billing/topup-aic`, `/api/billing/tax-profile`, `/api/tenant/projects` POST/branding, `/api/onboarding/activate-trial`, `/api/superadmin/billing`, `/api/superadmin/tenants/status`, `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx` (Free Trial 14 Hari), `src/components/creator/CreatorDeskTab.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/App.tsx`, `src/components/mobile/SeMobileViews.tsx` (guard `.replace()` pada nilai `undefined`).

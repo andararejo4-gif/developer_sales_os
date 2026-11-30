@@ -246,9 +246,27 @@ export default function App() {
     loadPersistedState<ScenarioType>(`devos_target_scenario_${loadSavedProjectId()}`, 'realistis')
   );
 
-  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(
-    () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
-  );
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const saved = window.localStorage.getItem('devos_theme');
+      if (saved === 'dark') return true;
+      if (saved === 'light') return false;
+    } catch {
+      /* abaikan bila storage diblokir */
+    }
+    return document.documentElement.classList.contains('dark');
+  });
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', isDarkTheme);
+    try {
+      window.localStorage.setItem('devos_theme', isDarkTheme ? 'dark' : 'light');
+    } catch {
+      /* abaikan bila storage diblokir */
+    }
+  }, [isDarkTheme]);
+
   const [themeWave, setThemeWave] = useState<{ x: number; y: number; key: number } | null>(null);
   const toggleTheme = (e?: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e?.currentTarget?.getBoundingClientRect();
@@ -270,17 +288,15 @@ export default function App() {
       setThemeWave((cur) => (cur?.key === waveKey ? null : cur));
     }, 2200);
 
+    const next = !isDarkTheme;
     const applyNext = () => {
-      setIsDarkTheme((prev) => {
-        const next = !prev;
-        document.documentElement.classList.toggle('dark', next);
-        try {
-          localStorage.setItem('devos_theme', next ? 'dark' : 'light');
-        } catch {
-          /* abaikan bila storage diblokir */
-        }
-        return next;
-      });
+      document.documentElement.classList.toggle('dark', next);
+      try {
+        window.localStorage.setItem('devos_theme', next ? 'dark' : 'light');
+      } catch {
+        /* abaikan bila storage diblokir */
+      }
+      setIsDarkTheme(next);
     };
 
     const prefersReduced =
