@@ -4,6 +4,50 @@ import type { BackgroundGeolocationPlugin } from '@capacitor-community/backgroun
 
 const BackgroundGeolocation = registerPlugin<BackgroundGeolocationPlugin>('BackgroundGeolocation');
 
+interface LiveTrackingNotificationPlugin {
+  ensurePermission(): Promise<{ granted: boolean }>;
+  showOrUpdate(options: { title: string; summary: string; detail: string }): Promise<{ shown: boolean }>;
+  clear(): Promise<void>;
+}
+
+const LiveTrackingNotification = registerPlugin<LiveTrackingNotificationPlugin>('LiveTrackingNotification');
+
+export async function ensureLiveNotificationPermission(): Promise<boolean> {
+  if (!isNativeCapacitor()) return false;
+  try {
+    const res = await LiveTrackingNotification.ensurePermission();
+    return Boolean(res?.granted);
+  } catch {
+    return false;
+  }
+}
+
+export async function updateLiveTrackingNotification(payload: {
+  title?: string;
+  summary: string;
+  detail: string;
+}): Promise<void> {
+  if (!isNativeCapacitor()) return;
+  try {
+    await LiveTrackingNotification.showOrUpdate({
+      title: payload.title || 'Live Tracking Developer Sales OS Aktif',
+      summary: payload.summary,
+      detail: payload.detail,
+    });
+  } catch {
+    /* ignore on older APK */
+  }
+}
+
+export async function clearLiveTrackingNotification(): Promise<void> {
+  if (!isNativeCapacitor()) return;
+  try {
+    await LiveTrackingNotification.clear();
+  } catch {
+    /* ignore */
+  }
+}
+
 export interface GeoFixPayload {
   lat: number;
   lng: number;
@@ -72,6 +116,7 @@ export async function startNativeBackgroundGps(
 
   let watcherId: string | null = null;
   try {
+    await ensureLiveNotificationPermission();
     watcherId = await BackgroundGeolocation.addWatcher(
       {
         backgroundTitle: 'Developer Sales OS • Tugas Lapangan',

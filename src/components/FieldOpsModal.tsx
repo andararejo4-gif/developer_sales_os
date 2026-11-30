@@ -52,12 +52,15 @@ import {
   type LiveGpsState,
   type RadarWaypoint,
   type StravaTrailData,
+  type StravaTrailGroup,
   type TeamMemberLiveMarker,
 } from './field/GpsLiveRadarMap';
 import {
+  clearLiveTrackingNotification,
   isNativeCapacitor,
   resolveCurrentCoords,
   startNativeBackgroundGps,
+  updateLiveTrackingNotification,
 } from '../lib/field-ops/native-geolocation';
 import { SmFieldMonitoringView } from './field/SmFieldMonitoringView';
 import { generateDailyRoutePlan } from '../lib/playbook/route-generator';
@@ -218,9 +221,14 @@ export function FieldOpsModal({
     savePersistedState(`devos_radar_tracking_${userScope}`, isRadarTracking);
   }, [isRadarTracking, userScope]);
 
-  // Persistent Geolocation Watcher (Web + Native Capacitor Background GPS)
+  // Persistent Geolocation Watcher (Web + Native Capacitor Background GPS + Notifikasi ala VPN)
   useEffect(() => {
-    if (!isRadarTracking) return;
+    if (!isRadarTracking) {
+      if (!isManager) {
+        clearLiveTrackingNotification();
+      }
+      return;
+    }
 
     let lastSyncTime = 0;
     let lastSyncLat = 0;
@@ -238,21 +246,33 @@ export function FieldOpsModal({
     ) => {
       if (cancelled) return;
       const distKm = calculateDistanceKm(latitude, longitude, effectiveCoords.lat, effectiveCoords.lng);
+      const timeWib = new Date().toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+      });
+      const streetLabel = liveGpsInfo?.streetAddress || `Koordinat ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
       const nextGps: LiveGpsState = {
         lat: latitude,
         lng: longitude,
         accuracy: Math.round(accuracy ?? 15),
-        streetAddress: liveGpsInfo?.streetAddress || `Koordinat ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+        streetAddress: streetLabel,
         areaSummary: liveGpsInfo?.areaSummary || effectiveProjectName,
         nearestPoiLabel: liveGpsInfo?.nearestPoiLabel || `${distKm.toFixed(2)} km dari Proyek`,
         distanceToProjectKm: distKm,
-        updatedAt: new Date().toLocaleTimeString('id-ID', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-        }),
+        updatedAt: timeWib,
       };
       setLiveGpsInfo(nextGps);
+
+      // Update notifikasi persisten ala VPN di HP Android SE dengan koordinat + nama jalan
+      if (!isManager && isNativeCapacitor()) {
+        const speedKmh = typeof speedMps === 'number' && speedMps > 0.4 ? ` · ${Math.round(speedMps * 3.6)} km/j` : '';
+        updateLiveTrackingNotification({
+          title: 'Live Tracking Developer Sales OS Aktif',
+          summary: `${streetLabel} (${latitude.toFixed(5)}, ${longitude.toFixed(5)})`,
+          detail: `Lokasi: ${streetLabel}\nKoordinat: ${latitude.toFixed(5)}, ${longitude.toFixed(5)} (±${Math.round(accuracy ?? 15)}m)${speedKmh}\nJarak ke Proyek: ${distKm.toFixed(2)} km · Update ${timeWib} WIB`,
+        });
+      }
 
       // Auto-sync live location ala ShopeeFood (per 4 detik atau jika berpindah >= 10 meter)
       const now = Date.now();
@@ -351,12 +371,13 @@ export function FieldOpsModal({
     loadPersistedState<any[]>(offlineLogsStorageKey, [])
   );
 
-  // Strava-style Route History & Replay state (untuk SM)
-  const [stravaSeEmail, setStravaSeEmail] = useState<string>('');
+  // Strava-style Route History & Replay state (untuk SM — default ALL agar semua SE tampil multi-warna)
+  const [stravaSeEmail, setStravaSeEmail] = useState<string>('ALL');
   const [stravaDate, setStravaDate] = useState<string>(() =>
     new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
   );
   const [stravaTrailData, setStravaTrailData] = useState<{
+    trails: StravaTrailGroup[];
     points: StravaTrailData['points'];
     events: StravaTrailData['events'];
     stats: {
@@ -558,20 +579,13 @@ export function FieldOpsModal({
     };
   }, [userEmail, userRole, isManager, liveRadarStorageKey, offlineLogsStorageKey]);
 
-  // Auto-pilih SE pertama untuk Strava Route Viewer jika belum dipilih
-  useEffect(() => {
-    if (!isManager || stravaSeEmail) return;
-    const firstEmail = seMembers[0]?.email?.toLowerCase();
-    if (firstEmail) setStravaSeEmail(firstEmail);
-  }, [isManager, seMembers, stravaSeEmail]);
-
-  // Fetch Strava-style Route History per SE & Tanggal
+  // Fetch Strava-style Route History per SE (atau ALL) & Tanggal
   const fetchStravaRouteHistory = async (targetEmail: string, targetDate: string) => {
-    if (!targetEmail) return;
+    const querySe = targetEmail || 'ALL';
     setIsLoadingStrava(true);
     try {
       const res = await fetch(
-        `/api/se/route-history?seEmail=${encodeURIComponent(targetEmail)}&date=${encodeURIComponent(targetDate)}`,
+        `/api/se/route-history?seEmail=${encodeURIComponent(querySe)}&date=${encodeURIComponent(targetDate)}`,
         {
           headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
           credentials: 'include',
@@ -581,6 +595,7 @@ export function FieldOpsModal({
         const json = await res.json();
         if (json.ok) {
           setStravaTrailData({
+            trails: Array.isArray(json.trails) ? json.trails : [],
             points: Array.isArray(json.points) ? json.points : [],
             events: Array.isArray(json.events) ? json.events : [],
             stats: json.stats || {
@@ -606,8 +621,8 @@ export function FieldOpsModal({
   };
 
   useEffect(() => {
-    if (!isManager || !stravaSeEmail) return;
-    fetchStravaRouteHistory(stravaSeEmail, stravaDate);
+    if (!isManager) return;
+    fetchStravaRouteHistory(stravaSeEmail || 'ALL', stravaDate);
   }, [isManager, stravaSeEmail, stravaDate]);
 
   // Timer animasi Replay Rute ala Strava
@@ -1471,7 +1486,9 @@ export function FieldOpsModal({
                       onChange={(e) => setStravaSeEmail(e.target.value)}
                       className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-white outline-none"
                     >
-                      {seMembers.length === 0 && <option value="">Belum ada SE</option>}
+                      <option value="ALL" className="text-espresso">
+                        Semua SE (Multi-Warna)
+                      </option>
                       {seMembers.map((m) => (
                         <option key={m.email} value={m.email.toLowerCase()} className="text-espresso">
                           {m.name}
@@ -1552,7 +1569,30 @@ export function FieldOpsModal({
                   </div>
                 </div>
 
-                {stravaTrailData && stravaTrailData.points.length > 1 && (
+                {stravaTrailData && stravaTrailData.trails.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-2 pt-1">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-stone-300">
+                      Warna Jalur SE:
+                    </span>
+                    {stravaTrailData.trails.map((tr) => (
+                      <button
+                        key={tr.seEmail}
+                        type="button"
+                        onClick={() => setStravaSeEmail(tr.seEmail)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-semibold text-white cursor-pointer"
+                      >
+                        <span
+                          className="size-2.5 rounded-full shrink-0 border border-white/70"
+                          style={{ backgroundColor: tr.color }}
+                        />
+                        <span>{tr.seName}</span>
+                        <span className="text-stone-300 font-normal">({tr.points.length} titik)</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                {stravaTrailData && stravaTrailData.points.length > 1 && stravaSeEmail !== 'ALL' && (
                   <div className="flex items-center gap-3 pt-1">
                     <input
                       type="range"
@@ -1593,6 +1633,7 @@ export function FieldOpsModal({
                     ? {
                         seEmail: stravaSeEmail,
                         date: stravaDate,
+                        trails: stravaTrailData.trails,
                         points: stravaTrailData.points,
                         events: stravaTrailData.events,
                         replayIndex,

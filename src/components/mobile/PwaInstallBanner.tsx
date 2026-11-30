@@ -22,8 +22,8 @@ export const PwaInstallBanner: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [platformMode, setPlatformMode] = useState<'android' | 'android-update' | 'ios' | 'desktop' | null>(null);
   const [latestApkMeta, setLatestApkMeta] = useState<AndroidVersionMeta>({
-    versionCode: 2,
-    versionName: '1.1.0',
+    versionCode: 3,
+    versionName: '1.2.0',
     apkUrl: ANDROID_APK_URL,
   });
   const [dismissed, setDismissed] = useState(true);

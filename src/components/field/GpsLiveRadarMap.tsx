@@ -84,10 +84,19 @@ export interface StravaTrailEvent {
   photo_data_url?: string | null;
 }
 
+export interface StravaTrailGroup {
+  seEmail: string;
+  seName: string;
+  color: string;
+  points: StravaTrailPoint[];
+  events: StravaTrailEvent[];
+}
+
 export interface StravaTrailData {
   seName?: string;
   seEmail?: string;
   date?: string;
+  trails?: StravaTrailGroup[];
   points: StravaTrailPoint[];
   events: StravaTrailEvent[];
   replayIndex?: number | null;
@@ -367,7 +376,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     }
   }, [teamLiveMarkers]);
 
-  // Render Strava-style Route Polyline + Pin Absen / Call / GPS + Replay Cursor
+  // Render Strava-style Route Polyline (single atau multi-SE warna berbeda) + Pin Absen / Call / GPS + Replay Cursor
   useEffect(() => {
     const layer = stravaLayerRef.current;
     const map = mapRef.current;
@@ -375,129 +384,161 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     layer.clearLayers();
 
     if (!stravaTrail) return;
-    const pts = (stravaTrail.points || []).filter(
-      (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)
-    );
-    const events = (stravaTrail.events || []).filter(
-      (e) => Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))
-    );
 
-    if (pts.length > 0) {
-      const latLngs = pts.map((p) => [p.lat, p.lng] as [number, number]);
-      // Outer white casing agar garis rute kontras di atas peta OSM
-      L.polyline(latLngs, {
-        color: '#FFFFFF',
-        weight: 8,
-        opacity: 0.9,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }).addTo(layer);
+    const trailGroups: StravaTrailGroup[] =
+      Array.isArray(stravaTrail.trails) && stravaTrail.trails.length > 0
+        ? stravaTrail.trails
+        : [
+            {
+              seEmail: stravaTrail.seEmail || '',
+              seName: stravaTrail.seName || 'SE',
+              color: '#FC4C02',
+              points: stravaTrail.points || [],
+              events: stravaTrail.events || [],
+            },
+          ];
 
-      // Core Strava orange/terracotta line
-      const mainLine = L.polyline(latLngs, {
-        color: '#FC4C02',
-        weight: 4.5,
-        opacity: 0.96,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }).addTo(layer);
+    const allBoundsPoints: L.LatLngExpression[] = [];
+    const isMultiSe = trailGroups.length > 1;
 
-      // Start marker (Hijau)
-      const startPt = pts[0];
-      const startIcon = L.divIcon({
-        className: 'strava-start-pin',
-        html: `<div style="background:#16A34A;color:#fff;border:2px solid #fff;border-radius:9999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">START</div>`,
-        iconSize: [48, 20],
-        iconAnchor: [24, 10],
-      });
-      L.marker([startPt.lat, startPt.lng], { icon: startIcon, zIndexOffset: 600 })
-        .addTo(layer)
-        .bindPopup(
-          `<b>Titik Mulai Rute</b><br/>${new Date(startPt.recorded_at).toLocaleTimeString('id-ID', {
-            timeZone: 'Asia/Jakarta',
-            hour: '2-digit',
-            minute: '2-digit',
-          })} WIB`
-        );
+    trailGroups.forEach((group, groupIdx) => {
+      const color = group.color || '#FC4C02';
+      const pts = (group.points || []).filter(
+        (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)
+      );
+      const events = (group.events || []).filter(
+        (e) => Number.isFinite(Number(e.lat)) && Number.isFinite(Number(e.lng))
+      );
 
-      // End / Latest marker (Hitam/Oranye)
-      if (pts.length > 1) {
-        const endPt = pts[pts.length - 1];
-        const endIcon = L.divIcon({
-          className: 'strava-end-pin',
-          html: `<div style="background:#1E293B;color:#fff;border:2px solid #FC4C02;border-radius:9999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">FINISH</div>`,
-          iconSize: [52, 20],
-          iconAnchor: [26, 10],
+      if (pts.length > 0) {
+        const latLngs = pts.map((p) => [p.lat, p.lng] as [number, number]);
+        allBoundsPoints.push(...latLngs);
+
+        // Outer white casing agar jalur tetap kontras & tidak menyatu saat 2 SE lewat jalan sama
+        L.polyline(latLngs, {
+          color: '#FFFFFF',
+          weight: isMultiSe ? 7 : 8,
+          opacity: 0.92,
+          lineJoin: 'round',
+          lineCap: 'round',
+        }).addTo(layer);
+
+        // Core polyline warna unik per SE (jika multi-SE, gunakan pola dash halus selang-seling pada SE kedua+ bila berimpit)
+        L.polyline(latLngs, {
+          color,
+          weight: isMultiSe ? 4 : 4.5,
+          opacity: 0.96,
+          dashArray: groupIdx % 2 === 1 ? '10 6' : undefined,
+          lineJoin: 'round',
+          lineCap: 'round',
+        })
+          .addTo(layer)
+          .bindPopup(`<b>Jalur ${group.seName}</b><br/>${pts.length} titik GPS terekam`);
+
+        const shortName = group.seName.split(' ')[0] || 'SE';
+        const startPt = pts[0];
+        const startIcon = L.divIcon({
+          className: 'strava-start-pin',
+          html: `<div style="background:#16A34A;color:#fff;border:2px solid ${color};border-radius:9999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">START${isMultiSe ? ` · ${shortName}` : ''}</div>`,
+          iconSize: [74, 20],
+          iconAnchor: [37, 10],
         });
-        L.marker([endPt.lat, endPt.lng], { icon: endIcon, zIndexOffset: 610 })
+        L.marker([startPt.lat, startPt.lng], { icon: startIcon, zIndexOffset: 600 })
           .addTo(layer)
           .bindPopup(
-            `<b>Titik Terakhir Rute</b><br/>${new Date(endPt.recorded_at).toLocaleTimeString('id-ID', {
+            `<b>Titik Mulai · ${group.seName}</b><br/>${new Date(startPt.recorded_at).toLocaleTimeString('id-ID', {
               timeZone: 'Asia/Jakarta',
               hour: '2-digit',
               minute: '2-digit',
             })} WIB`
           );
+
+        if (pts.length > 1) {
+          const endPt = pts[pts.length - 1];
+          const endIcon = L.divIcon({
+            className: 'strava-end-pin',
+            html: `<div style="background:#1E293B;color:#fff;border:2px solid ${color};border-radius:9999px;padding:2px 7px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">FINISH${isMultiSe ? ` · ${shortName}` : ''}</div>`,
+            iconSize: [78, 20],
+            iconAnchor: [39, 10],
+          });
+          L.marker([endPt.lat, endPt.lng], { icon: endIcon, zIndexOffset: 610 })
+            .addTo(layer)
+            .bindPopup(
+              `<b>Titik Terakhir · ${group.seName}</b><br/>${new Date(endPt.recorded_at).toLocaleTimeString('id-ID', {
+                timeZone: 'Asia/Jakarta',
+                hour: '2-digit',
+                minute: '2-digit',
+              })} WIB`
+            );
+        }
       }
 
-      // Replay cursor jika mode replay aktif
-      if (
-        typeof stravaTrail.replayIndex === 'number' &&
-        stravaTrail.replayIndex >= 0 &&
-        stravaTrail.replayIndex < pts.length
-      ) {
-        const rp = pts[stravaTrail.replayIndex];
-        const replayIcon = L.divIcon({
-          className: 'strava-replay-cursor',
-          html: `<div style="width:18px;height:18px;border-radius:9999px;background:#FC4C02;border:3px solid #fff;box-shadow:0 0 0 4px rgba(252,76,2,0.35);"></div>`,
-          iconSize: [18, 18],
-          iconAnchor: [9, 9],
+      // Event Pins sepanjang rute (ABSEN / CALL / GPS) dengan border warna SE
+      for (const ev of events) {
+        const lat = Number(ev.lat);
+        const lng = Number(ev.lng);
+        allBoundsPoints.push([lat, lng]);
+        const type = String(ev.log_type || 'GPS').toUpperCase();
+        const badgeMap: Record<string, { bg: string; label: string }> = {
+          CHECK_IN: { bg: '#059669', label: 'IN' },
+          CHECK_OUT: { bg: '#475569', label: 'OUT' },
+          CALL: { bg: '#2563EB', label: 'CALL' },
+          GPS: { bg: '#D97706', label: 'GPS' },
+        };
+        const cfg = badgeMap[type] || { bg: '#D97706', label: type };
+        const timeStr = new Date(ev.created_at).toLocaleTimeString('id-ID', {
+          timeZone: 'Asia/Jakarta',
+          hour: '2-digit',
+          minute: '2-digit',
         });
-        L.marker([rp.lat, rp.lng], { icon: replayIcon, zIndexOffset: 1100 }).addTo(layer);
-      }
 
-      if (stravaTrail.replayIndex === null || stravaTrail.replayIndex === undefined) {
-        map.fitBounds(mainLine.getBounds().pad(0.18), { animate: true, maxZoom: 16 });
+        const evIcon = L.divIcon({
+          className: 'strava-event-pin',
+          html: `<div style="background:${cfg.bg};color:#fff;border:2px solid ${color};border-radius:8px;padding:2px 6px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${cfg.label}</div>`,
+          iconSize: [44, 20],
+          iconAnchor: [22, 10],
+        });
+
+        L.marker([lat, lng], { icon: evIcon, zIndexOffset: 750 })
+          .addTo(layer)
+          .bindPopup(`
+            <div style="font-family:sans-serif;min-width:190px;font-size:11px;line-height:1.45;">
+              <div style="font-weight:800;color:#2C1E16;margin-bottom:2px;">${ev.title || type}</div>
+              <div style="color:${color};font-weight:700;margin-bottom:2px;">SE: ${group.seName}</div>
+              <div style="color:#64748B;"><b>Waktu:</b> ${timeStr} WIB</div>
+              <div style="color:#64748B;"><b>Lokasi:</b> ${ev.location_label || '-'}</div>
+              ${ev.outcome ? `<div style="color:#2563EB;"><b>Hasil:</b> ${ev.outcome}</div>` : ''}
+              ${ev.duration_seconds ? `<div style="color:#64748B;"><b>Durasi:</b> ${ev.duration_seconds} dtk</div>` : ''}
+              ${ev.notes ? `<div style="color:#475569;margin-top:3px;">${ev.notes}</div>` : ''}
+            </div>
+          `);
       }
+    });
+
+    // Replay cursor jika mode replay aktif (untuk single SE)
+    const primaryPts = (stravaTrail.points || []).filter(
+      (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)
+    );
+    if (
+      typeof stravaTrail.replayIndex === 'number' &&
+      stravaTrail.replayIndex >= 0 &&
+      stravaTrail.replayIndex < primaryPts.length
+    ) {
+      const rp = primaryPts[stravaTrail.replayIndex];
+      const replayIcon = L.divIcon({
+        className: 'strava-replay-cursor',
+        html: `<div style="width:18px;height:18px;border-radius:9999px;background:#FC4C02;border:3px solid #fff;box-shadow:0 0 0 4px rgba(252,76,2,0.35);"></div>`,
+        iconSize: [18, 18],
+        iconAnchor: [9, 9],
+      });
+      L.marker([rp.lat, rp.lng], { icon: replayIcon, zIndexOffset: 1100 }).addTo(layer);
     }
 
-    // Event Pins sepanjang rute (ABSEN / CALL / GPS)
-    for (const ev of events) {
-      const lat = Number(ev.lat);
-      const lng = Number(ev.lng);
-      const type = String(ev.log_type || 'GPS').toUpperCase();
-      const badgeMap: Record<string, { bg: string; label: string }> = {
-        CHECK_IN: { bg: '#059669', label: 'IN' },
-        CHECK_OUT: { bg: '#475569', label: 'OUT' },
-        CALL: { bg: '#2563EB', label: 'CALL' },
-        GPS: { bg: '#D97706', label: 'GPS' },
-      };
-      const cfg = badgeMap[type] || { bg: '#D97706', label: type };
-      const timeStr = new Date(ev.created_at).toLocaleTimeString('id-ID', {
-        timeZone: 'Asia/Jakarta',
-        hour: '2-digit',
-        minute: '2-digit',
-      });
-
-      const evIcon = L.divIcon({
-        className: 'strava-event-pin',
-        html: `<div style="background:${cfg.bg};color:#fff;border:2px solid #fff;border-radius:8px;padding:2px 6px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${cfg.label}</div>`,
-        iconSize: [40, 20],
-        iconAnchor: [20, 10],
-      });
-
-      L.marker([lat, lng], { icon: evIcon, zIndexOffset: 750 })
-        .addTo(layer)
-        .bindPopup(`
-          <div style="font-family:sans-serif;min-width:180px;font-size:11px;line-height:1.45;">
-            <div style="font-weight:800;color:#2C1E16;margin-bottom:2px;">${ev.title || type}</div>
-            <div style="color:#64748B;"><b>Waktu:</b> ${timeStr} WIB</div>
-            <div style="color:#64748B;"><b>Lokasi:</b> ${ev.location_label || '-'}</div>
-            ${ev.outcome ? `<div style="color:#2563EB;"><b>Hasil:</b> ${ev.outcome}</div>` : ''}
-            ${ev.duration_seconds ? `<div style="color:#64748B;"><b>Durasi:</b> ${ev.duration_seconds} dtk</div>` : ''}
-            ${ev.notes ? `<div style="color:#475569;margin-top:3px;">${ev.notes}</div>` : ''}
-          </div>
-        `);
+    if (
+      allBoundsPoints.length > 0 &&
+      (stravaTrail.replayIndex === null || stravaTrail.replayIndex === undefined)
+    ) {
+      map.fitBounds(L.latLngBounds(allBoundsPoints).pad(0.18), { animate: true, maxZoom: 16 });
     }
   }, [stravaTrail]);
 

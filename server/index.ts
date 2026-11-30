@@ -1244,13 +1244,34 @@ type LiveSeLocationEntry = {
 const liveSeLocationsMap = new Map<string, LiveSeLocationEntry>();
 const liveLocationSseClients = new Map<string, Set<http.ServerResponse>>();
 const lastPersistedTrailPointMap = new Map<string, { lat: number; lng: number; timestamp: number }>();
+const seAutoCheckpointStateMap = new Map<
+  string,
+  {
+    anchorLat: number;
+    anchorLng: number;
+    anchorAt: number;
+    stationaryLoggedAt?: number;
+    lastPeriodicAt: number;
+    lastAutoRecordedAt: number;
+  }
+>();
+
+const STRAVA_SE_PALETTE = [
+  '#FC4C02', // Oranye Strava
+  '#2563EB', // Biru Elektrik
+  '#9333EA', // Ungu
+  '#059669', // Hijau Emerald
+  '#DB2777', // Magenta
+  '#0891B2', // Cyan
+  '#CA8A04', // Amber Emas
+];
 
 const ANDROID_APP_LATEST = {
-  versionCode: 2,
-  versionName: '1.1.0',
+  versionCode: 3,
+  versionName: '1.2.0',
   apkUrl: '/download/DeveloperSalesOS.apk',
   releaseNotes:
-    'Live GPS Background Tracking (tetap aktif saat layar mati/pindah aplikasi) + Jejak Rute Harian ala Strava.',
+    'Notifikasi Live Tracking persisten ala VPN (koordinat + nama jalan), auto-checkpoint 5 menit diam & 30 menit berkala, serta jalur Strava multi-SE berwarna.',
 };
 
 function broadcastLiveLocationSse(tenantId: string, eventName: string, data: unknown): void {
@@ -3075,13 +3096,95 @@ const server = http.createServer(async (req, res) => {
             /* non-blocking trail persistence */
           });
         }
+
+        // Auto-checkpoint ke se_field_logs (TANPA mengotori counter canvassing manual):
+        // 1) SE diam >= 5 menit di titik yang sama (radius <= 35m)
+        // 2) Setiap 30 menit setelah SE melakukan Check-In
+        const cpKey = `${user.tenantId}:${entry.seEmail}`;
+        const cp = seAutoCheckpointStateMap.get(cpKey);
+        if (!cp) {
+          seAutoCheckpointStateMap.set(cpKey, {
+            anchorLat: lat,
+            anchorLng: lng,
+            anchorAt: nowMs,
+            lastPeriodicAt: nowMs,
+            lastAutoRecordedAt: 0,
+          });
+        } else {
+          const distFromAnchorKm = haversineDistanceKm(cp.anchorLat, cp.anchorLng, lat, lng);
+          if (distFromAnchorKm > 0.035) {
+            cp.anchorLat = lat;
+            cp.anchorLng = lng;
+            cp.anchorAt = nowMs;
+            cp.stationaryLoggedAt = undefined;
+          } else if (
+            nowMs - cp.anchorAt >= 5 * 60 * 1000 &&
+            (!cp.stationaryLoggedAt || nowMs - cp.stationaryLoggedAt >= 30 * 60 * 1000)
+          ) {
+            cp.stationaryLoggedAt = nowMs;
+            cp.lastAutoRecordedAt = nowMs;
+            const stayLabel = entry.locationLabel || `Koordinat ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            sql`
+              INSERT INTO sales_os.se_field_logs (
+                se_email, se_name, log_type, title, location_label, lat, lng, notes, payload
+              ) VALUES (
+                ${entry.seEmail},
+                ${user.name},
+                'GPS',
+                'Berhenti ≥5 Menit di Lokasi',
+                ${stayLabel},
+                ${lat},
+                ${lng},
+                'Pencatatan otomatis: SE berada di titik ini selama ≥5 menit.',
+                ${sql.json({ autoRecorded: true, reason: 'STATIONARY_5M' })}
+              )
+            `.catch(() => {});
+          }
+
+          if (
+            nowMs - cp.lastPeriodicAt >= 30 * 60 * 1000 &&
+            nowMs - cp.lastAutoRecordedAt >= 25 * 60 * 1000
+          ) {
+            cp.lastPeriodicAt = nowMs;
+            cp.lastAutoRecordedAt = nowMs;
+            const todayWibCp = toWibDateStr(new Date(nowMs));
+            const periodicLabel = entry.locationLabel || `Koordinat ${lat.toFixed(5)}, ${lng.toFixed(5)}`;
+            (async () => {
+              const attRows = await sql`
+                SELECT log_type FROM sales_os.se_field_logs
+                WHERE LOWER(se_email) = ${entry.seEmail}
+                  AND (created_at AT TIME ZONE 'Asia/Jakarta')::date = ${todayWibCp}::date
+                  AND log_type IN ('CHECK_IN', 'CHECK_OUT')
+                ORDER BY created_at DESC
+                LIMIT 1
+              `;
+              if (attRows[0]?.log_type === 'CHECK_IN') {
+                await sql`
+                  INSERT INTO sales_os.se_field_logs (
+                    se_email, se_name, log_type, title, location_label, lat, lng, notes, payload
+                  ) VALUES (
+                    ${entry.seEmail},
+                    ${user.name},
+                    'GPS',
+                    'Checkpoint Berkala 30 Menit',
+                    ${periodicLabel},
+                    ${lat},
+                    ${lng},
+                    'Pencatatan otomatis berkala setiap 30 menit setelah absen.',
+                    ${sql.json({ autoRecorded: true, reason: 'PERIODIC_30M' })}
+                  )
+                `;
+              }
+            })().catch(() => {});
+          }
+        }
       }
 
       sendJson(res, 200, { ok: true, location: entry });
       return;
     }
 
-    // Riwayat Jejak Rute Strava-style & Pin Absen/Call/GPS per SE & Tanggal
+    // Riwayat Jejak Rute Strava-style & Pin Absen/Call/GPS (mendukung 1 SE atau SEMUA SE multi-warna)
     if (pathname === '/api/se/route-history' && req.method === 'GET') {
       const targetDate = String(
         urlObj.searchParams.get('date') || toWibDateStr(new Date())
@@ -3089,11 +3192,55 @@ const server = http.createServer(async (req, res) => {
       const requestedSe = String(urlObj.searchParams.get('seEmail') || '')
         .trim()
         .toLowerCase();
+      const isAllMode =
+        user.role !== 'SE' && (!requestedSe || requestedSe === 'all' || requestedSe === 'semua');
       const targetSe = user.role === 'SE' ? user.email.toLowerCase() : requestedSe;
 
-      const points = targetSe
+      const computeStats = (pts: any[], evs: any[]) => {
+        let dist = 0;
+        for (let i = 1; i < pts.length; i += 1) {
+          const d = haversineDistanceKm(
+            Number(pts[i - 1].lat),
+            Number(pts[i - 1].lng),
+            Number(pts[i].lat),
+            Number(pts[i].lng)
+          );
+          if (d < 5) dist += d;
+        }
+        const firstTs = pts[0]?.recorded_at ? new Date(pts[0].recorded_at).getTime() : 0;
+        const lastTs = pts[pts.length - 1]?.recorded_at
+          ? new Date(pts[pts.length - 1].recorded_at).getTime()
+          : 0;
+        const activeDurationMinutes =
+          firstTs && lastTs && lastTs > firstTs ? Math.round((lastTs - firstTs) / 60000) : 0;
+        const avgSpeedKmh =
+          activeDurationMinutes > 0
+            ? Math.round((dist / (activeDurationMinutes / 60)) * 10) / 10
+            : 0;
+        return {
+          totalDistanceKm: Math.round(dist * 100) / 100,
+          activeDurationMinutes,
+          avgSpeedKmh,
+          pointCount: pts.length,
+          callCount: evs.filter((e: any) => e.log_type === 'CALL').length,
+          gpsCount: evs.filter((e: any) => e.log_type === 'GPS').length,
+          checkInCount: evs.filter((e: any) => e.log_type === 'CHECK_IN').length,
+          checkOutCount: evs.filter((e: any) => e.log_type === 'CHECK_OUT').length,
+        };
+      };
+
+      const allPoints = isAllMode
         ? await sql`
-            SELECT lat, lng, accuracy, speed_mps, heading, location_label, source, recorded_at
+            SELECT LOWER(se_email) AS se_email, se_name, lat, lng, accuracy, speed_mps, heading, location_label, source, recorded_at
+            FROM sales_os.se_route_points
+            WHERE tenant_id = ${user.tenantId}::uuid
+              AND track_date = ${targetDate}::date
+            ORDER BY recorded_at ASC
+            LIMIT 5000
+          `
+        : targetSe
+        ? await sql`
+            SELECT LOWER(se_email) AS se_email, se_name, lat, lng, accuracy, speed_mps, heading, location_label, source, recorded_at
             FROM sales_os.se_route_points
             WHERE tenant_id = ${user.tenantId}::uuid
               AND LOWER(se_email) = ${targetSe}
@@ -3103,9 +3250,25 @@ const server = http.createServer(async (req, res) => {
           `
         : [];
 
-      const events = targetSe
+      const allEvents = isAllMode
         ? await sql`
-            SELECT id, se_email, se_name, log_type, title, location_label, lat, lng,
+            SELECT id, LOWER(se_email) AS se_email, se_name, log_type, title, location_label, lat, lng,
+                   duration_seconds, outcome, notes, created_at,
+                   CASE
+                     WHEN photo_data_url IS NOT NULL AND photo_data_url <> ''
+                     THEN '/api/se/field-logs/' || id::text || '/photo'
+                     ELSE NULL
+                   END AS photo_data_url
+            FROM sales_os.se_field_logs
+            WHERE LOWER(se_email) IN (
+                SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+              )
+              AND (created_at AT TIME ZONE 'Asia/Jakarta')::date = ${targetDate}::date
+            ORDER BY created_at ASC
+          `
+        : targetSe
+        ? await sql`
+            SELECT id, LOWER(se_email) AS se_email, se_name, log_type, title, location_label, lat, lng,
                    duration_seconds, outcome, notes, created_at,
                    CASE
                      WHEN photo_data_url IS NOT NULL AND photo_data_url <> ''
@@ -3122,44 +3285,54 @@ const server = http.createServer(async (req, res) => {
           `
         : [];
 
-      let totalDistanceKm = 0;
-      for (let i = 1; i < points.length; i += 1) {
-        const d = haversineDistanceKm(
-          Number(points[i - 1].lat),
-          Number(points[i - 1].lng),
-          Number(points[i].lat),
-          Number(points[i].lng)
-        );
-        if (d < 5) totalDistanceKm += d; // abaikan outlier lonjakan GPS > 5km dalam 1 segmen
+      const seEmailsOrder: string[] = [];
+      const seNamesMap = new Map<string, string>();
+      for (const p of allPoints) {
+        const em = String(p.se_email || '').toLowerCase();
+        if (em && !seNamesMap.has(em)) {
+          seEmailsOrder.push(em);
+          seNamesMap.set(em, String(p.se_name || em.split('@')[0]));
+        }
+      }
+      for (const ev of allEvents) {
+        const em = String(ev.se_email || '').toLowerCase();
+        if (em && !seNamesMap.has(em)) {
+          seEmailsOrder.push(em);
+          seNamesMap.set(em, String(ev.se_name || em.split('@')[0]));
+        }
       }
 
-      const firstTs = points[0]?.recorded_at ? new Date(points[0].recorded_at).getTime() : 0;
-      const lastTs = points[points.length - 1]?.recorded_at
-        ? new Date(points[points.length - 1].recorded_at).getTime()
-        : 0;
-      const activeDurationMinutes =
-        firstTs && lastTs && lastTs > firstTs ? Math.round((lastTs - firstTs) / 60000) : 0;
-      const avgSpeedKmh =
-        activeDurationMinutes > 0
-          ? Math.round((totalDistanceKm / (activeDurationMinutes / 60)) * 10) / 10
-          : 0;
+      const trails = seEmailsOrder.map((em, idx) => {
+        const pts = allPoints.filter((p: any) => String(p.se_email || '').toLowerCase() === em);
+        const evs = allEvents.filter((e: any) => String(e.se_email || '').toLowerCase() === em);
+        return {
+          seEmail: em,
+          seName: seNamesMap.get(em) || em,
+          color: STRAVA_SE_PALETTE[idx % STRAVA_SE_PALETTE.length],
+          points: pts,
+          events: evs,
+          stats: computeStats(pts, evs),
+        };
+      });
+
+      const combinedStats = computeStats(allPoints, allEvents);
+      if (isAllMode) {
+        combinedStats.totalDistanceKm =
+          Math.round(trails.reduce((acc, t) => acc + t.stats.totalDistanceKm, 0) * 100) / 100;
+        combinedStats.activeDurationMinutes = trails.reduce(
+          (max, t) => Math.max(max, t.stats.activeDurationMinutes),
+          0
+        );
+      }
 
       sendJson(res, 200, {
         ok: true,
         date: targetDate,
-        seEmail: targetSe,
-        points,
-        events,
-        stats: {
-          totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
-          activeDurationMinutes,
-          avgSpeedKmh,
-          pointCount: points.length,
-          callCount: events.filter((e: any) => e.log_type === 'CALL').length,
-          gpsCount: events.filter((e: any) => e.log_type === 'GPS').length,
-          checkInCount: events.filter((e: any) => e.log_type === 'CHECK_IN').length,
-          checkOutCount: events.filter((e: any) => e.log_type === 'CHECK_OUT').length,
-        },
+        seEmail: isAllMode ? 'ALL' : targetSe,
+        trails,
+        points: allPoints,
+        events: allEvents,
+        stats: combinedStats,
       });
       return;
     }
@@ -3287,8 +3460,9 @@ const server = http.createServer(async (req, res) => {
         RETURNING *
       `;
 
-      // Sinkronkan otomatis ke counter Laporan Harian SE (Item 2 Telepon / Item 4 Canvassing)
-      if (logType === 'CALL' || logType === 'GPS') {
+      // Sinkronkan otomatis ke counter Laporan Harian SE (Item 2 Telepon / Item 4 Canvassing manual saja)
+      const isAutoRecorded = Boolean(payload?.autoRecorded);
+      if (logType === 'CALL' || (logType === 'GPS' && !isAutoRecorded)) {
         const existing = await sql`
           SELECT * FROM sales_os.se_daily_notes
           WHERE se_email = ${user.email} AND report_date = ${todayStr}::date

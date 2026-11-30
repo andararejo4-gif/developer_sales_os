@@ -21,6 +21,9 @@ describe('Live GPS Tracking (ShopeeFood & Strava) + APK Background Update', () =
     expect(serverSrc).toContain('/api/app/android-version');
     expect(serverSrc).toContain('broadcastLiveLocationSse');
     expect(serverSrc).toContain('sales_os.se_route_points');
+    expect(serverSrc).toContain('STATIONARY_5M');
+    expect(serverSrc).toContain('PERIODIC_30M');
+    expect(serverSrc).toContain('STRAVA_SE_PALETTE');
   });
 
   it('FieldOpsModal.tsx wajib mengirim koordinat lat/lng pada CHECK_IN, CHECK_OUT, dan CALL', () => {
@@ -44,8 +47,14 @@ describe('Live GPS Tracking (ShopeeFood & Strava) + APK Background Update', () =
     expect(manifest).toContain('POST_NOTIFICATIONS');
 
     const gradle = fs.readFileSync(path.join(ROOT, 'android/app/build.gradle'), 'utf8');
-    expect(gradle).toContain('versionCode 2');
-    expect(gradle).toContain('versionName "1.1.0"');
+    expect(gradle).toContain('versionCode 3');
+    expect(gradle).toContain('versionName "1.2.0"');
+
+    const notifPlugin = path.join(
+      ROOT,
+      'android/app/src/main/java/com/andararejomakmur/devsalesos/LiveTrackingNotificationPlugin.java'
+    );
+    expect(fs.existsSync(notifPlugin)).toBe(true);
   });
 
   it('resolveCurrentCoords mengembalikan fallback koordinat proyek bila navigator.geolocation tidak tersedia', async () => {

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-163 | 2026-11-30 | Notifikasi Live Tracking VPN-style, Auto-Checkpoint 5m/30m, & Jalur Strava Multi-SE Warna Berbeda (v1.2.0)
+- Oleh: Saya (IT-kantor)
+- Status: selesai & live di `hades`
+- Ubah: `android/app/src/main/java/com/andararejomakmur/devsalesos/LiveTrackingNotificationPlugin.java` + `MainActivity.java` (notifikasi persisten ala VPN dengan `POST_NOTIFICATIONS`, koordinat + nama jalan live), `android/app/build.gradle` (`versionCode 3`, `versionName "1.2.0"`), `src/lib/field-ops/native-geolocation.ts`, `server/index.ts` (auto-checkpoint `STATIONARY_5M` saat diam >= 5 menit & `PERIODIC_30M` tiap 30 menit pasca absen tanpa mengotori counter canvassing manual; `GET /api/se/route-history` dukung `ALL` dengan `STRAVA_SE_PALETTE` berbeda per SE; `ANDROID_APP_LATEST` v1.2.0), `src/components/field/GpsLiveRadarMap.tsx` & `src/components/FieldOpsModal.tsx` (tampilan multi-jalur Strava berwarna berbeda per SE + legenda + update notifikasi live).
+- Alasan/keputusan: Memastikan notifikasi live tracking tampil informatif seperti VPN di HP SE, pencatatan otomatis hanya mencatat diam 5 menit & interval 30 menit pasca absen, serta jalur banyak SE tetap terbaca jelas dengan warna berbeda.
+- Verifikasi: `rtk bun run build` (`✓ built in 18.07s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, `rtk bun test tests/se-live-tracking.test.ts tests/field-ops-and-labyrinth.test.ts` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (ramping ~5,8 MB), & deploy `hades`.
+- Berikutnya: -
+
 ## P-162 | 2026-11-30 | Fix Kontras Kartu Kalender Konten (TOFU/MOFU/BOFU) di Dark Mode
 - Oleh: Saya (IT-kantor)
 - Status: selesai
