@@ -37,19 +37,19 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-155 | 2026-11-30 | Fix Crash `waypoints.reduce is not a function` di Halaman `/rute-harian`
 - Oleh: Tim (repo main)
-- Status: selesai
+- Status: selesai & live di `hades` (commit `901c1a0` di `origin/main`)
 - Ubah: `src/components/DailyRouteViewer.tsx` (tambah helper `normalizeWaypoints` untuk unwrap string JSON ter-escape/nilai non-array dari `localStorage`/`/api/state` serta guard `safeWaypoints` sebelum `.reduce`, `.map`, dan `.filter`).
 - Alasan/keputusan: Mencegah `TypeError: C.reduce is not a function` saat `/rute-harian` memuat nilai `devos_route_wp_*` yang bukan array dari cache lokal atau state lama.
-- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), push ke `origin/main`, & deploy `dist/*` ke `hades`.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), push `901c1a0` ke `origin/main`, deploy `dist/*` ke `hades`, & `curl.exe -sI https://developerproperti.giivepro.com/rute-harian?tab=Senin` (`HTTP/1.1 200 OK`).
 - Berikutnya: -
 
 ## P-154 | 2026-11-30 | Sinkronisasi 5 Commit `origin/IT-kantor` (`74ac5f6..e79e3f4`) ke `main` + Fix Bug Sintaks & Isolasi Tenant
 - Oleh: Tim (repo main)
-- Status: selesai
+- Status: selesai & live di `hades` (commit `28d7c20` di `origin/main`)
 - Ubah: `db/migrations/0040_plan_subscription_invoices.sql` (geser dari `0039` agar tidak bentrok dengan `0039_onboarding_pending_payload.sql`), `server/payment-gateway.ts` & `server/tenant-guard.ts` (`PLAN_SUBSCRIPTION`), `server/index.ts` (`/api/billing/summary`, `/api/billing/subscribe-plan`, isolasi `tenantId` pada `liveSeLocationsMap`, `/api/dashboard/summary`, `/api/sm/daily-report`, & `wa_suppression_list` dengan unique index `(tenant_id, phone_number)`, serta hapus `getAuthenticatedUser` tanpa `}` yatim), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/App.tsx` (lazy `/transaksi`, dark theme toggle + riak air, scorecard/campaigns real DB), `src/index.css`, `index.html`, `src/lib/navigation/router.ts`, `scripts/load-test.ts`, `scripts/dr-drill.ts`, `scripts/seed-local-db.ts`, `docs/LOAD_TEST_AND_DR_DRILL_CHECKLIST.md`, `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx`, `tests/transactions-invoices.test.ts`.
 - Alasan/keputusan: Menggabungkan seluruh fitur billing, dark theme, QA/DR scripts, dan penutupan celah lintas-tenant dari `origin/IT-kantor` tanpa menimpa alur Midtrans `/checkout/:invoiceNo`, `/daftar/:plan`, dan PWA/APK `main`, sambil memperbaiki bug sintaks `}` di `e79e3f4` dan bentrokan migrasi `0039`.
-- Verifikasi: `bun test tests/transactions-invoices.test.ts tests/security-penetration-suite.test.ts tests/payment-gateway.test.ts` (12 pass, 0 fail) & `npm run build` (`tsc --noEmit && vite build`).
-- Berikutnya: -
+- Verifikasi: `npm run build`, `bun build server/index.ts --outfile dist-server.mjs --target node`, `bun test` (266 pass, 6 fail hanya di `multi-tenant-isolation-e2e.test.ts` karena DB lokal belum jalankan `0040`), backup DB `hades`, jalankan `0040` di `hades`, restart PM2 `developer-sales-os-api`, `/api/health` OK, `/transaksi` HTTP 200.
+- Berikutnya: Jalankan `db/migrations/0040_plan_subscription_invoices.sql` di PostgreSQL lokal bila ingin `multi-tenant-isolation-e2e.test.ts` lulus lokal.
 
 ## P-153 | 2026-11-28 | Dokumentasi Lengkap README.md, Sinkronisasi Proyek Android & Push Final ke GitHub
 - Oleh: Tim (repo main)
