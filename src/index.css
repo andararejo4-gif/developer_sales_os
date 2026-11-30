@@ -34,6 +34,272 @@
   }
 }
 
+/* ============================================================================
+   Dark Theme Override (html.dark)
+   ============================================================================ */
+html.dark {
+  color-scheme: dark;
+  --color-sandstone: #121110;
+  --color-surface: #1c1a17;
+  --color-espresso: #f5f2eb;
+  --color-warmmuted: #a8a29e;
+  --color-terracotta: #d97706;
+  --color-olive: #84cc16;
+  --color-warmborder: #2e2a25;
+}
+
+html.dark body {
+  background-color: #121110;
+  color: #f5f2eb;
+}
+
+html.dark .bg-white,
+html.dark [class*="bg-white/"],
+html.dark [class*="bg-stone-50"],
+html.dark [class*="bg-slate-50"],
+html.dark [class*="bg-gray-50"],
+html.dark [class*="bg-neutral-50"] {
+  background-color: #1c1a17 !important;
+}
+
+html.dark [class*="bg-stone-100"],
+html.dark [class*="bg-slate-100"],
+html.dark [class*="bg-gray-100"],
+html.dark [class*="bg-neutral-100"] {
+  background-color: #25221e !important;
+}
+
+html.dark .bg-espresso {
+  background-color: #292524 !important;
+  color: #f5f2eb !important;
+}
+
+html.dark [class*="bg-amber-50"],
+html.dark [class*="bg-amber-100"],
+html.dark [class*="bg-yellow-50"],
+html.dark [class*="bg-yellow-100"] {
+  background-color: rgba(217, 119, 6, 0.18) !important;
+}
+
+html.dark [class*="bg-orange-50"],
+html.dark [class*="bg-orange-100"] {
+  background-color: rgba(234, 88, 12, 0.18) !important;
+}
+
+html.dark [class*="bg-emerald-50"],
+html.dark [class*="bg-emerald-100"],
+html.dark [class*="bg-green-50"],
+html.dark [class*="bg-green-100"],
+html.dark [class*="bg-lime-50"],
+html.dark [class*="bg-lime-100"] {
+  background-color: rgba(16, 185, 129, 0.16) !important;
+}
+
+html.dark [class*="bg-rose-50"],
+html.dark [class*="bg-rose-100"],
+html.dark [class*="bg-red-50"],
+html.dark [class*="bg-red-100"] {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+}
+
+html.dark [class*="bg-sky-50"],
+html.dark [class*="bg-sky-100"],
+html.dark [class*="bg-blue-50"],
+html.dark [class*="bg-blue-100"],
+html.dark [class*="bg-indigo-50"],
+html.dark [class*="bg-indigo-100"] {
+  background-color: rgba(56, 189, 248, 0.16) !important;
+}
+
+html.dark .text-emerald-950,
+html.dark .text-emerald-900,
+html.dark .text-emerald-800,
+html.dark .text-emerald-700,
+html.dark .text-green-900,
+html.dark .text-green-800,
+html.dark .text-green-700 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-950,
+html.dark .text-amber-900,
+html.dark .text-amber-800,
+html.dark .text-amber-700,
+html.dark .text-yellow-900,
+html.dark .text-yellow-800,
+html.dark .text-yellow-700,
+html.dark .text-orange-900,
+html.dark .text-orange-800,
+html.dark .text-orange-700 {
+  color: #fcd34d !important;
+}
+
+html.dark .text-rose-950,
+html.dark .text-rose-900,
+html.dark .text-rose-800,
+html.dark .text-rose-700,
+html.dark .text-red-900,
+html.dark .text-red-800,
+html.dark .text-red-700 {
+  color: #fda4af !important;
+}
+
+html.dark .text-sky-900,
+html.dark .text-sky-800,
+html.dark .text-sky-700,
+html.dark .text-blue-900,
+html.dark .text-blue-800,
+html.dark .text-blue-700,
+html.dark .text-indigo-900,
+html.dark .text-indigo-800,
+html.dark .text-indigo-700 {
+  color: #7dd3fc !important;
+}
+
+html.dark .text-stone-900,
+html.dark .text-stone-800,
+html.dark .text-stone-700,
+html.dark .text-slate-900,
+html.dark .text-slate-800,
+html.dark .text-slate-700,
+html.dark .text-gray-900,
+html.dark .text-gray-800,
+html.dark .text-gray-700 {
+  color: #e7e5e4 !important;
+}
+
+html.dark .text-stone-600,
+html.dark .text-stone-500,
+html.dark .text-slate-600,
+html.dark .text-slate-500,
+html.dark .text-gray-600,
+html.dark .text-gray-500 {
+  color: #a8a29e !important;
+}
+
+html.dark [class*="border-stone-200"],
+html.dark [class*="border-slate-200"],
+html.dark [class*="border-gray-200"] {
+  border-color: #2e2a25 !important;
+}
+
+html.dark [class*="border-amber-200"],
+html.dark [class*="border-amber-300"] {
+  border-color: rgba(217, 119, 6, 0.35) !important;
+}
+
+html.dark [class*="border-rose-200"],
+html.dark [class*="border-rose-300"] {
+  border-color: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.dark [class*="border-emerald-200"],
+html.dark [class*="border-emerald-300"] {
+  border-color: rgba(16, 185, 129, 0.35) !important;
+}
+
+html.dark input:not([type='checkbox']):not([type='radio']),
+html.dark select,
+html.dark textarea {
+  background-color: #161412;
+  color: #f5f2eb;
+  border-color: #3a342d;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background-color: #1c1a17;
+  color: #f5f2eb;
+  border-color: #2e2a25;
+}
+
+/* ============================================================================
+   Animasi Riak Air 3D Smooth dari Pusat Tombol Tema (View Transitions)
+   ============================================================================ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
+  animation: theme-radial-reveal 1350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes theme-radial-reveal {
+  0% {
+    clip-path: circle(0px at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+  100% {
+    clip-path: circle(var(--theme-tr, 150vmax) at var(--theme-tx, 50%) var(--theme-ty, 50%));
+  }
+}
+
+.theme-teardrop-wave {
+  position: fixed;
+  pointer-events: none;
+  z-index: 10000;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%) scale(0.08);
+  background: radial-gradient(
+    circle,
+    transparent 56%,
+    rgba(255, 255, 255, 0.28) 67%,
+    rgba(217, 119, 6, 0.22) 76%,
+    rgba(28, 25, 23, 0.18) 86%,
+    transparent 96%
+  );
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.18),
+    inset 0 4px 12px rgba(255, 255, 255, 0.45),
+    inset 0 -6px 14px rgba(0, 0, 0, 0.2);
+  backdrop-filter: brightness(1.04) contrast(1.03);
+  will-change: transform, opacity;
+  animation: theme-teardrop-ripple 1550ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.theme-teardrop-wave--2 {
+  width: 150px;
+  height: 150px;
+  animation-delay: 180ms;
+  animation-duration: 1650ms;
+}
+
+.theme-teardrop-wave--3 {
+  width: 120px;
+  height: 120px;
+  animation-delay: 360ms;
+  animation-duration: 1750ms;
+}
+
+@keyframes theme-teardrop-ripple {
+  0% {
+    opacity: 0.92;
+    transform: translate(-50%, -50%) scale(0.08);
+  }
+  50% {
+    opacity: 0.58;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(11.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-new(root),
+  .theme-teardrop-wave {
+    animation: none !important;
+  }
+}
+
 .pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }

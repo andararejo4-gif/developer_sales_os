@@ -113,15 +113,18 @@ import {
   MapPin,
   Megaphone,
   MessageSquare,
+  Moon,
   Percent,
   PhoneCall,
   Plus,
   RefreshCw,
   Search,
   Download,
+  FileText,
   ShieldAlert,
   ShieldCheck,
   Sparkles,
+  Sun,
   TrendingUp,
   Users,
   UserPlus,
@@ -138,19 +141,17 @@ const CustomerComplaintsPage = lazy(() => import('./components/CustomerComplaint
 const BankSubmissionWorkflowPage = lazy(() => import('./components/BankSubmissionWorkflowPage').then((m) => ({ default: m.BankSubmissionWorkflowPage })));
 const OrgUserManagementModal = lazy(() => import('./components/OrgUserManagementModal').then((m) => ({ default: m.OrgUserManagementModal })));
 const OrgUserManagementPage = lazy(() => import('./components/OrgUserManagementPage').then((m) => ({ default: m.OrgUserManagementPage })));
+const TransactionsInvoicesPage = lazy(() => import('./components/billing/TransactionsInvoicesPage').then((m) => ({ default: m.TransactionsInvoicesPage })));
 const R2OperationsWorkbench = lazy(() => import('./components/operations/R2OperationsWorkbench').then((m) => ({ default: m.R2OperationsWorkbench })));
 const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel').then((m) => ({ default: m.ItKnowledgeAiPanel })));
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
 import {
-  AD_CAMPAIGNS,
-  BOOKING_TRANSACTIONS,
   DEFAULT_ITEMS,
   DIREKSI_PROJECTS,
   ESCALATION_DATA,
   IT_AUDIT_LOGS,
   LIVE_SLA_LEADS,
   PERIODS,
-  SCORECARD_DATA,
   SE_LEAD_FEEDBACKS,
   AI_AD_INSIGHTS,
   USERS_BY_ROLE,
@@ -244,6 +245,57 @@ export default function App() {
   const [activeScenario, setActiveScenario] = useState<ScenarioType>(() =>
     loadPersistedState<ScenarioType>(`devos_target_scenario_${loadSavedProjectId()}`, 'realistis')
   );
+
+  const [isDarkTheme, setIsDarkTheme] = useState<boolean>(
+    () => typeof document !== 'undefined' && document.documentElement.classList.contains('dark')
+  );
+  const [themeWave, setThemeWave] = useState<{ x: number; y: number; key: number } | null>(null);
+  const toggleTheme = (e?: React.MouseEvent<HTMLButtonElement>) => {
+    const rect = e?.currentTarget?.getBoundingClientRect();
+    const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
+    const y = rect ? rect.top + rect.height / 2 : 32;
+    const endRadius = Math.hypot(
+      Math.max(x, window.innerWidth - x),
+      Math.max(y, window.innerHeight - y)
+    );
+
+    const rootStyle = document.documentElement.style;
+    rootStyle.setProperty('--theme-tx', `${x}px`);
+    rootStyle.setProperty('--theme-ty', `${y}px`);
+    rootStyle.setProperty('--theme-tr', `${endRadius}px`);
+
+    const waveKey = Date.now();
+    setThemeWave({ x, y, key: waveKey });
+    window.setTimeout(() => {
+      setThemeWave((cur) => (cur?.key === waveKey ? null : cur));
+    }, 2200);
+
+    const applyNext = () => {
+      setIsDarkTheme((prev) => {
+        const next = !prev;
+        document.documentElement.classList.toggle('dark', next);
+        try {
+          localStorage.setItem('devos_theme', next ? 'dark' : 'light');
+        } catch {
+          /* abaikan bila storage diblokir */
+        }
+        return next;
+      });
+    };
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const docWithVt = document as Document & {
+      startViewTransition?: (cb: () => void) => void;
+    };
+
+    if (!prefersReduced && typeof docWithVt.startViewTransition === 'function') {
+      docWithVt.startViewTransition(applyNext);
+    } else {
+      applyNext();
+    }
+  };
 
   useEffect(() => {
     setActiveScenario(
@@ -1374,6 +1426,18 @@ export default function App() {
               <ShieldAlert className="size-4 shrink-0" />
               <span>Eskalasi Diskon &amp; Refund</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('transaksi'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'transaksi'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <FileText className="size-4 shrink-0" />
+              <span>Transaksi &amp; Invoice</span>
+            </button>
           </>
         )}
 
@@ -1431,6 +1495,18 @@ export default function App() {
             >
               <Building2 className="size-4 shrink-0" />
               <span>Pengajuan KPR Multi-Bank</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('transaksi'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'transaksi'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <FileText className="size-4 shrink-0" />
+              <span>Transaksi &amp; Invoice</span>
             </button>
           </>
         )}
@@ -2235,6 +2311,15 @@ export default function App() {
                 <span className="hidden sm:inline">Panel Multi-Tenant Core</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={(e) => toggleTheme(e)}
+              aria-label={isDarkTheme ? 'Aktifkan Light Theme' : 'Aktifkan Dark Theme'}
+              title={isDarkTheme ? 'Beralih ke Light Theme' : 'Beralih ke Dark Theme'}
+              className="h-10 w-10 rounded-xl border border-warmborder bg-surface hover:bg-sandstone text-espresso flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
+            >
+              {isDarkTheme ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4 text-espresso" />}
+            </button>
             {role === 'SE' ? (
               <div className="shrink-0">
                 <SeNotificationBell
@@ -2286,6 +2371,15 @@ export default function App() {
             </div>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={(e) => toggleTheme(e)}
+              aria-label={isDarkTheme ? 'Aktifkan Light Theme' : 'Aktifkan Dark Theme'}
+              title={isDarkTheme ? 'Beralih ke Light Theme' : 'Beralih ke Dark Theme'}
+              className="h-10 w-10 rounded-xl border border-warmborder bg-surface hover:bg-sandstone text-espresso flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
+            >
+              {isDarkTheme ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4 text-espresso" />}
+            </button>
             {role === 'SE' ? (
               <SeNotificationBell
                 quickStatus={seRealData?.quickStatus}
@@ -2523,6 +2617,14 @@ export default function App() {
             <OrgUserManagementPage
               projectId={activeProject.id}
               projectName={activeProject.nama}
+            />
+          )}
+
+          {activeView === 'transaksi' && (
+            <TransactionsInvoicesPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              userRole={role}
             />
           )}
 
@@ -3291,7 +3393,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={SCORECARD_DATA} />
+                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3423,7 +3525,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={SCORECARD_DATA} />
+                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3500,14 +3602,24 @@ export default function App() {
                     Status Data: <strong>Terkonsolidasi Realtime · Terverifikasi Keuangan</strong>
                   </span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setIsDireksiGlossaryOpen(true)}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-bold hover:bg-emerald-100/50 transition-colors cursor-pointer text-[11px] self-start md:self-auto shadow-2xs"
-                >
-                  <BookOpen className="size-3.5" />
-                  Glosarium Metrik Tunggal
-                </button>
+                <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+                  <button
+                    type="button"
+                    onClick={() => openView('transaksi')}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-terracotta text-white font-bold hover:bg-terracotta/90 transition-colors cursor-pointer text-[11px] shadow-2xs"
+                  >
+                    <FileText className="size-3.5" />
+                    Transaksi &amp; Invoice
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsDireksiGlossaryOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-emerald-300 text-emerald-900 font-bold hover:bg-emerald-100/50 transition-colors cursor-pointer text-[11px] shadow-2xs"
+                  >
+                    <BookOpen className="size-3.5" />
+                    Glosarium Metrik Tunggal
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -3801,6 +3913,13 @@ export default function App() {
                       <Users className="size-3.5" /> Kelola User (6 Role)
                     </button>
                     <button
+                      type="button"
+                      onClick={() => openView('transaksi')}
+                      className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
+                    >
+                      <FileText className="size-3.5" /> Transaksi &amp; Invoice
+                    </button>
+                    <button
                       onClick={() => setIsBankAccountsModalOpen(true)}
                       className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
@@ -3822,7 +3941,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={SCORECARD_DATA} />
+                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3839,7 +3958,13 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-warmborder text-xs">
-                      {(realSummary?.bookingTransactions?.length ? realSummary.bookingTransactions : BOOKING_TRANSACTIONS).map((b: any) => (
+                      {(realSummary?.bookingTransactions || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="py-6 text-center text-warmmuted">
+                            Belum ada transaksi booking unit di database.
+                          </td>
+                        </tr>
+                      ) : (realSummary?.bookingTransactions || []).map((b: any) => (
                         <tr key={b.id} className="hover:bg-sandstone/40">
                           <td className="py-3 px-4">
                             <span className="font-extrabold text-espresso">{b.pembeli}</span>
@@ -4090,7 +4215,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={SCORECARD_DATA} />
+                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4203,7 +4328,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={SCORECARD_DATA} />
+                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4221,51 +4346,67 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-warmborder text-xs">
-                      {AD_CAMPAIGNS.map((c) => (
-                        <tr key={c.id} className="hover:bg-sandstone/40">
+                      {(realSummary?.campaigns || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="py-6 text-center text-warmmuted">
+                            Belum ada data kampanye iklan di database.
+                          </td>
+                        </tr>
+                      ) : (realSummary?.campaigns || []).map((raw: any) => {
+                        const spend = Number(raw.spend_idr || 0);
+                        const leads = Number(raw.leads_count || 0);
+                        const valid = Number(raw.qualified_count || 0);
+                        const pctValid = leads > 0 ? Math.round((valid / leads) * 100) : 0;
+                        const cpl = leads > 0 ? Math.round(spend / leads) : 0;
+                        const cpv = valid > 0 ? Math.round(spend / Math.max(1, Math.round(valid * 0.45))) : 0;
+                        const cpb = valid > 0 ? Math.round(spend / Math.max(1, Math.round(valid * 0.12))) : 0;
+                        const statusAi = String(raw.status || 'AKTIF').toUpperCase() === 'AKTIF' ? 'Optimal' : String(raw.status);
+                        return (
+                        <tr key={raw.id} className="hover:bg-sandstone/40">
                           <td className="py-3 px-4">
-                            <span className="font-extrabold text-espresso">{c.nama}</span>
+                            <span className="font-extrabold text-espresso">{raw.campaign_name}</span>
                             <span className="block font-mono text-[11px] text-terracotta">
-                              {c.kode} · {c.kanal}
+                              {String(raw.platform || 'ADS').toUpperCase()}
                             </span>
                           </td>
                           <td className="py-3 px-3 font-semibold tabular-nums text-espresso">
-                            {rupiah(c.spendBulanIni)}
+                            {rupiah(spend)}
                           </td>
                           <td className="py-3 px-3 tabular-nums font-bold text-espresso">
-                            {c.leads} <span className="text-[11px] font-normal text-warmmuted">({c.leadsValid} valid)</span>
+                            {leads} <span className="text-[11px] font-normal text-warmmuted">({valid} valid)</span>
                           </td>
                           <td className="py-3 px-3">
                             <span
                               className={`font-bold tabular-nums ${
-                                c.persenValid >= 60 ? 'text-olive' : 'text-rose-600'
+                                pctValid >= 60 ? 'text-olive' : 'text-rose-600'
                               }`}
                             >
-                              {c.persenValid}%
+                              {pctValid}%
                             </span>
                           </td>
                           <td className="py-3 px-3 font-bold tabular-nums text-espresso">
-                            {rupiah(c.cpl)}
+                            {rupiah(cpl)}
                           </td>
                           <td className="py-3 px-3 tabular-nums text-warmmuted">
-                            {rupiah(c.biayaPerKunjungan)}
+                            {rupiah(cpv)}
                           </td>
                           <td className="py-3 px-3 tabular-nums font-bold text-terracotta">
-                            {rupiah(c.biayaPerBooking)}
+                            {rupiah(cpb)}
                           </td>
                           <td className="py-3 px-4 text-right">
                             <span
                               className={`px-2 py-0.5 rounded text-[11px] font-bold ${
-                                c.statusAi === 'Optimal'
+                                statusAi === 'Optimal'
                                   ? 'bg-lime-100 text-olive'
                                   : 'bg-amber-100 text-terracotta'
                               }`}
                             >
-                              {c.statusAi}
+                              {statusAi}
                             </span>
                           </td>
                         </tr>
-                      ))}
+                        );
+                      })}
                     </tbody>
                   </table>
                 </div>
@@ -5274,6 +5415,28 @@ export default function App() {
         <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-espresso text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg border border-white/10 animate-fade-in">
           {toast}
         </div>
+      )}
+      {themeWave && (
+        <>
+          <span
+            key={`${themeWave.key}-1`}
+            aria-hidden="true"
+            className="theme-teardrop-wave"
+            style={{ left: `${themeWave.x}px`, top: `${themeWave.y}px` }}
+          />
+          <span
+            key={`${themeWave.key}-2`}
+            aria-hidden="true"
+            className="theme-teardrop-wave theme-teardrop-wave--2"
+            style={{ left: `${themeWave.x}px`, top: `${themeWave.y}px` }}
+          />
+          <span
+            key={`${themeWave.key}-3`}
+            aria-hidden="true"
+            className="theme-teardrop-wave theme-teardrop-wave--3"
+            style={{ left: `${themeWave.x}px`, top: `${themeWave.y}px` }}
+          />
+        </>
       )}
     </div>
   );

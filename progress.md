@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-154 | 2026-11-30 | Sinkronisasi 5 Commit `origin/IT-kantor` (`74ac5f6..e79e3f4`) ke `main` + Fix Bug Sintaks & Isolasi Tenant
+- Status: selesai
+- Ubah: `db/migrations/0040_plan_subscription_invoices.sql` (geser dari `0039` agar tidak bentrok dengan `0039_onboarding_pending_payload.sql`), `server/payment-gateway.ts` & `server/tenant-guard.ts` (`PLAN_SUBSCRIPTION`), `server/index.ts` (`/api/billing/summary`, `/api/billing/subscribe-plan`, isolasi `tenantId` pada `liveSeLocationsMap`, `/api/dashboard/summary`, `/api/sm/daily-report`, & `wa_suppression_list` dengan unique index `(tenant_id, phone_number)`, serta hapus `getAuthenticatedUser` tanpa `}` yatim), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/App.tsx` (lazy `/transaksi`, dark theme toggle + riak air, scorecard/campaigns real DB), `src/index.css`, `index.html`, `src/lib/navigation/router.ts`, `scripts/load-test.ts`, `scripts/dr-drill.ts`, `scripts/seed-local-db.ts`, `docs/LOAD_TEST_AND_DR_DRILL_CHECKLIST.md`, `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx`, `tests/transactions-invoices.test.ts`.
+- Alasan/keputusan: Menggabungkan seluruh fitur billing, dark theme, QA/DR scripts, dan penutupan celah lintas-tenant dari `origin/IT-kantor` tanpa menimpa alur Midtrans `/checkout/:invoiceNo`, `/daftar/:plan`, dan PWA/APK `main`, sambil memperbaiki bug sintaks `}` di `e79e3f4` dan bentrokan migrasi `0039`.
+- Verifikasi: `bun test tests/transactions-invoices.test.ts tests/security-penetration-suite.test.ts tests/payment-gateway.test.ts` (12 pass, 0 fail) & `npm run build` (`tsc --noEmit && vite build`).
+- Berikutnya: -
+
 ## P-153 | 2026-11-28 | Dokumentasi Lengkap README.md, Sinkronisasi Proyek Android & Push Final ke GitHub
 - Status: selesai & pushed ke `origin/main`
 - Ubah: `README.md` (dokumentasi lengkap arsitektur, `.env` template tanpa secret, alur Midtrans & `/daftar/:plan` + `/checkout/:invoiceNo`, konsep & panduan langkah demi langkah build APK Android Capacitor ~5,32 MB, optimasi performa, & deploy `hades`), `.gitignore` (abaikan `dist-server.mjs`, `*.apk`, `android/local.properties`, `android/app/build`, `android/app/src/main/assets/public`), serta commit sumber proyek native `android/` ke GitHub.

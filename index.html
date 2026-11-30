@@ -13,6 +13,15 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Developer Sales OS</title>
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('devos_theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body class="bg-sandstone text-espresso font-sans antialiased">
     <div id="root"></div>
