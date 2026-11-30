@@ -20,6 +20,10 @@ import {
   Radio,
   Crosshair,
   Copy,
+  Play,
+  Pause,
+  RotateCcw,
+  Calendar,
 } from 'lucide-react';
 import {
   getAttendanceRecords,
@@ -47,8 +51,14 @@ import {
   GpsLiveRadarMap,
   type LiveGpsState,
   type RadarWaypoint,
+  type StravaTrailData,
   type TeamMemberLiveMarker,
 } from './field/GpsLiveRadarMap';
+import {
+  isNativeCapacitor,
+  resolveCurrentCoords,
+  startNativeBackgroundGps,
+} from '../lib/field-ops/native-geolocation';
 import { SmFieldMonitoringView } from './field/SmFieldMonitoringView';
 import { generateDailyRoutePlan } from '../lib/playbook/route-generator';
 
@@ -208,53 +218,94 @@ export function FieldOpsModal({
     savePersistedState(`devos_radar_tracking_${userScope}`, isRadarTracking);
   }, [isRadarTracking, userScope]);
 
-  // Persistent Geolocation Watcher di level modal/halaman
+  // Persistent Geolocation Watcher (Web + Native Capacitor Background GPS)
   useEffect(() => {
     if (!isRadarTracking) return;
-    if (!navigator.geolocation) return;
 
     let lastSyncTime = 0;
     let lastSyncLat = 0;
     let lastSyncLng = 0;
+    let stopNativeBg: (() => Promise<void>) | null = null;
+    let cancelled = false;
 
-    const watchId = navigator.geolocation.watchPosition(
-      (pos) => {
-        const { latitude, longitude, accuracy } = pos.coords;
-        const distKm = calculateDistanceKm(latitude, longitude, effectiveCoords.lat, effectiveCoords.lng);
-        const nextGps: LiveGpsState = {
-          lat: latitude,
-          lng: longitude,
-          accuracy: Math.round(accuracy),
-          streetAddress: liveGpsInfo?.streetAddress || `Koordinat ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
-          areaSummary: liveGpsInfo?.areaSummary || effectiveProjectName,
-          nearestPoiLabel: liveGpsInfo?.nearestPoiLabel || `${distKm.toFixed(2)} km dari Proyek`,
-          distanceToProjectKm: distKm,
-          updatedAt: new Date().toLocaleTimeString('id-ID', {
-            hour: '2-digit',
-            minute: '2-digit',
-            second: '2-digit',
-          }),
-        };
-        setLiveGpsInfo(nextGps);
+    const handleCoordsFix = (
+      latitude: number,
+      longitude: number,
+      accuracy: number | undefined,
+      heading?: number,
+      speedMps?: number,
+      source: 'APK_BG' | 'APK_FG' | 'WEB' = isNativeCapacitor() ? 'APK_FG' : 'WEB'
+    ) => {
+      if (cancelled) return;
+      const distKm = calculateDistanceKm(latitude, longitude, effectiveCoords.lat, effectiveCoords.lng);
+      const nextGps: LiveGpsState = {
+        lat: latitude,
+        lng: longitude,
+        accuracy: Math.round(accuracy ?? 15),
+        streetAddress: liveGpsInfo?.streetAddress || `Koordinat ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`,
+        areaSummary: liveGpsInfo?.areaSummary || effectiveProjectName,
+        nearestPoiLabel: liveGpsInfo?.nearestPoiLabel || `${distKm.toFixed(2)} km dari Proyek`,
+        distanceToProjectKm: distKm,
+        updatedAt: new Date().toLocaleTimeString('id-ID', {
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+        }),
+      };
+      setLiveGpsInfo(nextGps);
 
-        // Auto-sync live location ala WA Live Location (per 5 detik atau jika berpindah >= 10 meter)
-        const now = Date.now();
-        const movedDist = lastSyncLat ? calculateDistanceKm(lastSyncLat, lastSyncLng, latitude, longitude) : 999;
-        if (!isManager && (now - lastSyncTime >= 5000 || movedDist >= 0.01)) {
-          lastSyncTime = now;
-          lastSyncLat = latitude;
-          lastSyncLng = longitude;
-          publishSeLiveRadar(nextGps);
+      // Auto-sync live location ala ShopeeFood (per 4 detik atau jika berpindah >= 10 meter)
+      const now = Date.now();
+      const movedDist = lastSyncLat ? calculateDistanceKm(lastSyncLat, lastSyncLng, latitude, longitude) : 999;
+      if (!isManager && (now - lastSyncTime >= 4000 || movedDist >= 0.01)) {
+        lastSyncTime = now;
+        lastSyncLat = latitude;
+        lastSyncLng = longitude;
+        publishSeLiveRadar(nextGps, { heading, speedMps, source });
+      }
+    };
+
+    if (isNativeCapacitor() && !isManager) {
+      startNativeBackgroundGps(
+        (fix) => handleCoordsFix(fix.lat, fix.lng, fix.accuracy, fix.heading, fix.speedMps, fix.source),
+        (err) => console.warn('Native background GPS error:', err)
+      ).then((stopFn) => {
+        if (cancelled) {
+          stopFn();
+        } else {
+          stopNativeBg = stopFn;
         }
-      },
-      (err) => {
-        console.warn('FieldOpsModal geolocation watch error:', err);
-      },
-      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
-    );
+      });
+    }
+
+    let watchId: number | null = null;
+    if (navigator.geolocation) {
+      watchId = navigator.geolocation.watchPosition(
+        (pos) => {
+          handleCoordsFix(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            pos.coords.accuracy,
+            pos.coords.heading ?? undefined,
+            pos.coords.speed ?? undefined,
+            isNativeCapacitor() ? 'APK_FG' : 'WEB'
+          );
+        },
+        (err) => {
+          console.warn('FieldOpsModal geolocation watch error:', err);
+        },
+        { enableHighAccuracy: true, maximumAge: 4000, timeout: 15000 }
+      );
+    }
 
     return () => {
-      navigator.geolocation.clearWatch(watchId);
+      cancelled = true;
+      if (watchId !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchId);
+      }
+      if (stopNativeBg) {
+        stopNativeBg();
+      }
     };
   }, [isRadarTracking, userRole, activeUserName, effectiveCoords.lat, effectiveCoords.lng, effectiveProjectName]);
 
@@ -286,6 +337,9 @@ export function FieldOpsModal({
     lng: number;
     locationLabel: string;
     accuracy?: number;
+    heading?: number;
+    speedMps?: number;
+    source?: string;
     updatedAt: string;
     timestamp: number;
   }
@@ -297,7 +351,33 @@ export function FieldOpsModal({
     loadPersistedState<any[]>(offlineLogsStorageKey, [])
   );
 
-  const publishSeLiveRadar = (info: LiveGpsState) => {
+  // Strava-style Route History & Replay state (untuk SM)
+  const [stravaSeEmail, setStravaSeEmail] = useState<string>('');
+  const [stravaDate, setStravaDate] = useState<string>(() =>
+    new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' })
+  );
+  const [stravaTrailData, setStravaTrailData] = useState<{
+    points: StravaTrailData['points'];
+    events: StravaTrailData['events'];
+    stats: {
+      totalDistanceKm: number;
+      activeDurationMinutes: number;
+      avgSpeedKmh: number;
+      pointCount: number;
+      callCount: number;
+      gpsCount: number;
+      checkInCount: number;
+      checkOutCount: number;
+    };
+  } | null>(null);
+  const [isLoadingStrava, setIsLoadingStrava] = useState(false);
+  const [replayIndex, setReplayIndex] = useState<number | null>(null);
+  const [isReplaying, setIsReplaying] = useState(false);
+
+  const publishSeLiveRadar = (
+    info: LiveGpsState,
+    extra?: { heading?: number; speedMps?: number; source?: string }
+  ) => {
     const emailKey = userEmail.trim().toLowerCase();
     const entry: SharedLiveRadarEntry = {
       seName: activeUserName,
@@ -306,6 +386,9 @@ export function FieldOpsModal({
       lng: info.lng,
       locationLabel: info.streetAddress || `Area ${effectiveProjectName}`,
       accuracy: info.accuracy,
+      heading: extra?.heading,
+      speedMps: extra?.speedMps,
+      source: extra?.source,
       updatedAt: info.updatedAt,
       timestamp: Date.now(),
     };
@@ -327,6 +410,9 @@ export function FieldOpsModal({
         lat: info.lat,
         lng: info.lng,
         accuracy: info.accuracy,
+        heading: extra?.heading,
+        speedMps: extra?.speedMps,
+        source: extra?.source,
         locationLabel: entry.locationLabel,
       }),
     }).catch(() => {
@@ -413,23 +499,133 @@ export function FieldOpsModal({
     };
     window.addEventListener('storage', onStorage);
 
-    // Polling cepat 4 detik untuk Live Location SE (ala WA Live Location) + sync DB log tiap 30 detik
+    // SSE Real-time stream untuk pergerakan live SE (ala ShopeeFood) + fallback polling 12s
+    let eventSource: EventSource | null = null;
+    if (typeof EventSource !== 'undefined') {
+      try {
+        eventSource = new EventSource('/api/se/live-location/stream', { withCredentials: true });
+        eventSource.addEventListener('snapshot', (ev) => {
+          try {
+            const parsed = JSON.parse((ev as MessageEvent).data || '{}');
+            if (Array.isArray(parsed.locations)) {
+              setSharedLiveRadar((prev) => {
+                const next = { ...prev };
+                for (const loc of parsed.locations as SharedLiveRadarEntry[]) {
+                  const key = String(loc.seEmail || '').toLowerCase();
+                  if (!key) continue;
+                  if (!next[key] || Number(loc.timestamp || 0) >= Number(next[key].timestamp || 0)) {
+                    next[key] = loc;
+                  }
+                }
+                return next;
+              });
+            }
+          } catch {
+            /* ignore */
+          }
+        });
+        eventSource.addEventListener('location', (ev) => {
+          try {
+            const loc = JSON.parse((ev as MessageEvent).data || '{}') as SharedLiveRadarEntry;
+            const key = String(loc.seEmail || '').toLowerCase();
+            if (!key) return;
+            setSharedLiveRadar((prev) => ({ ...prev, [key]: loc }));
+          } catch {
+            /* ignore */
+          }
+        });
+      } catch {
+        /* fallback ke polling */
+      }
+    }
+
     let tick = 0;
     const timer = window.setInterval(() => {
       tick += 1;
       fetchServerLiveLocations();
-      setSharedLiveRadar(loadPersistedState<Record<string, SharedLiveRadarEntry>>(liveRadarStorageKey, {}));
       setOfflineFieldLogs(loadPersistedState<any[]>(offlineLogsStorageKey, []));
-      if (tick % 7 === 0) {
+      if (tick % 3 === 0) {
         fetchDbFieldLogs();
       }
-    }, 4000);
+    }, 12000);
 
     return () => {
       window.removeEventListener('storage', onStorage);
       window.clearInterval(timer);
+      if (eventSource) {
+        eventSource.close();
+      }
     };
   }, [userEmail, userRole, isManager, liveRadarStorageKey, offlineLogsStorageKey]);
+
+  // Auto-pilih SE pertama untuk Strava Route Viewer jika belum dipilih
+  useEffect(() => {
+    if (!isManager || stravaSeEmail) return;
+    const firstEmail = seMembers[0]?.email?.toLowerCase();
+    if (firstEmail) setStravaSeEmail(firstEmail);
+  }, [isManager, seMembers, stravaSeEmail]);
+
+  // Fetch Strava-style Route History per SE & Tanggal
+  const fetchStravaRouteHistory = async (targetEmail: string, targetDate: string) => {
+    if (!targetEmail) return;
+    setIsLoadingStrava(true);
+    try {
+      const res = await fetch(
+        `/api/se/route-history?seEmail=${encodeURIComponent(targetEmail)}&date=${encodeURIComponent(targetDate)}`,
+        {
+          headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
+          credentials: 'include',
+        }
+      );
+      if (res.ok) {
+        const json = await res.json();
+        if (json.ok) {
+          setStravaTrailData({
+            points: Array.isArray(json.points) ? json.points : [],
+            events: Array.isArray(json.events) ? json.events : [],
+            stats: json.stats || {
+              totalDistanceKm: 0,
+              activeDurationMinutes: 0,
+              avgSpeedKmh: 0,
+              pointCount: 0,
+              callCount: 0,
+              gpsCount: 0,
+              checkInCount: 0,
+              checkOutCount: 0,
+            },
+          });
+          setReplayIndex(null);
+          setIsReplaying(false);
+        }
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setIsLoadingStrava(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!isManager || !stravaSeEmail) return;
+    fetchStravaRouteHistory(stravaSeEmail, stravaDate);
+  }, [isManager, stravaSeEmail, stravaDate]);
+
+  // Timer animasi Replay Rute ala Strava
+  useEffect(() => {
+    if (!isReplaying || !stravaTrailData || stravaTrailData.points.length === 0) return;
+    const total = stravaTrailData.points.length;
+    const timer = window.setInterval(() => {
+      setReplayIndex((prev) => {
+        const next = prev === null ? 0 : prev + 1;
+        if (next >= total) {
+          setIsReplaying(false);
+          return total - 1;
+        }
+        return next;
+      });
+    }, 350);
+    return () => window.clearInterval(timer);
+  }, [isReplaying, stravaTrailData]);
 
   // Daftar Live Marker SE untuk role Manager (SM / Admin) — hanya akun SE nyata dari DB tenant
   const teamLiveMarkers: TeamMemberLiveMarker[] = useMemo(() => {
@@ -482,6 +678,9 @@ export function FieldOpsModal({
         zone: 'Lapangan',
         lat: Number(lat),
         lng: Number(lng),
+        heading: useLiveRadar ? liveRadarEntry.heading : undefined,
+        speedMps: useLiveRadar ? liveRadarEntry.speedMps : undefined,
+        source: useLiveRadar ? liveRadarEntry.source : undefined,
         distanceFromProjectKm: distKm,
         locationLabel:
           (useLiveRadar ? liveRadarEntry.locationLabel : undefined) ||
@@ -692,12 +891,15 @@ export function FieldOpsModal({
     setTimeout(() => setToast(null), 2800);
   };
 
-  const handleCheckIn = () => {
+  const handleCheckIn = async () => {
+    const coords = liveGpsInfo
+      ? { lat: liveGpsInfo.lat, lng: liveGpsInfo.lng, isLiveGps: true }
+      : await resolveCurrentCoords(effectiveCoords);
     checkInAttendance({
       projectId: activeProjectId,
       seName: activeUserName,
-      lat: liveGpsInfo?.lat ?? effectiveCoords.lat,
-      lng: liveGpsInfo?.lng ?? effectiveCoords.lng,
+      lat: coords.lat,
+      lng: coords.lng,
       notes: photoProofUrl
         ? 'Check-in harian terverifikasi GPS + Bukti Foto'
         : isManager
@@ -711,18 +913,31 @@ export function FieldOpsModal({
     persistFieldLogToDb({
       logType: 'CHECK_IN',
       title: `Check-In Harian (${activeUserName})`,
-      locationLabel: `Gerbang ${effectiveProjectName} / Lapangan`,
-      lat: liveGpsInfo?.lat ?? effectiveCoords.lat,
-      lng: liveGpsInfo?.lng ?? effectiveCoords.lng,
+      locationLabel:
+        liveGpsInfo?.streetAddress ||
+        (coords.isLiveGps
+          ? `GPS ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
+          : `Gerbang ${effectiveProjectName} / Lapangan`),
+      lat: coords.lat,
+      lng: coords.lng,
       photoDataUrl: photoProofUrl,
-      notes: 'Check-in harian terverifikasi GPS',
+      notes: coords.isLiveGps
+        ? 'Check-in harian terverifikasi GPS langsung'
+        : 'Check-in harian (koordinat fallback proyek)',
     });
+    // Auto-aktifkan Live Radar & Background GPS APK saat SE Check-In
+    if (!isManager) {
+      setIsRadarTracking(true);
+    }
     setPhotoProofUrl(null);
-    showToast(`${activeUserName} berhasil Check-In GPS & tersimpan ke database!`);
+    showToast(`${activeUserName} berhasil Check-In GPS & live tracking aktif!`);
   };
 
-  const handleCheckOut = () => {
-    checkOutAttendance(activeProjectId, activeUserName, effectiveCoords.lat, effectiveCoords.lng);
+  const handleCheckOut = async () => {
+    const coords = liveGpsInfo
+      ? { lat: liveGpsInfo.lat, lng: liveGpsInfo.lng, isLiveGps: true }
+      : await resolveCurrentCoords(effectiveCoords);
+    checkOutAttendance(activeProjectId, activeUserName, coords.lat, coords.lng);
     const nextAtt = getAttendanceRecords(activeProjectId, effectiveCoords, effectiveProjectName);
     setAttendanceList(
       userRole === 'SE' ? nextAtt.filter((a) => a.seName === activeUserName) : [...nextAtt]
@@ -730,12 +945,19 @@ export function FieldOpsModal({
     persistFieldLogToDb({
       logType: 'CHECK_OUT',
       title: `Check-Out Harian (${activeUserName})`,
-      locationLabel: `Gerbang ${effectiveProjectName}`,
-      lat: effectiveCoords.lat,
-      lng: effectiveCoords.lng,
+      locationLabel:
+        liveGpsInfo?.streetAddress ||
+        (coords.isLiveGps
+          ? `GPS ${coords.lat.toFixed(5)}, ${coords.lng.toFixed(5)}`
+          : `Gerbang ${effectiveProjectName}`),
+      lat: coords.lat,
+      lng: coords.lng,
       notes: 'Check-out harian selesai tugas',
     });
-    showToast(`${activeUserName} berhasil Check-Out hari ini.`);
+    if (!isManager) {
+      setIsRadarTracking(false);
+    }
+    showToast(`${activeUserName} berhasil Check-Out & live tracking dihentikan.`);
   };
 
   const handleRecordGps = async () => {
@@ -792,9 +1014,12 @@ export function FieldOpsModal({
     showToast('Titik koordinat GPS, bukti kunjungan & status rute tersimpan ke database!');
   };
 
-  const handleSaveCall = (e: React.FormEvent) => {
+  const handleSaveCall = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!callLeadName || !callPhone) return;
+    const coords = liveGpsInfo
+      ? { lat: liveGpsInfo.lat, lng: liveGpsInfo.lng, isLiveGps: true }
+      : await resolveCurrentCoords(effectiveCoords);
     addCallLog({
       projectId: activeProjectId,
       seName: activeUserName,
@@ -812,7 +1037,11 @@ export function FieldOpsModal({
     persistFieldLogToDb({
       logType: 'CALL',
       title: `${callLeadName} (${callPhone})`,
-      locationLabel: callPhone,
+      locationLabel: liveGpsInfo?.streetAddress
+        ? `${callPhone} · ${liveGpsInfo.streetAddress}`
+        : `${callPhone} (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
+      lat: coords.lat,
+      lng: coords.lng,
       durationSeconds: Number(callDuration),
       outcome: callOutcome,
       notes: callNotes || 'Catatan panggilan tersimpan ke log CRM.',
@@ -821,7 +1050,7 @@ export function FieldOpsModal({
     setCallLeadName('');
     setCallPhone('');
     setCallNotes('');
-    showToast('Log panggilan tersimpan ke database & otomatis menambah Laporan Harian!');
+    showToast('Log panggilan + titik GPS tersimpan ke database & Laporan Harian!');
   };
 
   const aiGuideResult = getAiActivityGuide(selectedActivity, simulatedPlan, effectiveProjectName);
@@ -1217,13 +1446,159 @@ export function FieldOpsModal({
           {/* TAB 2: TRACKING GPS SE & LIVE RADAR SM */}
           {activeTab === 'gps' && isManager && (
             <div className="space-y-5">
-              {/* Live Radar Multi-Marker Tim SE untuk SM / Admin */}
+              {/* Strava-Style Route Control Bar & Stats untuk SM */}
+              <div className="p-4 rounded-2xl bg-gradient-to-r from-[#2C1E16] via-[#3A271D] to-[#1E140F] text-white border border-white/10 shadow-sm space-y-3">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2.5">
+                    <div className="size-9 rounded-xl bg-[#FC4C02] text-white grid place-items-center font-extrabold shadow-xs shrink-0">
+                      <Navigation className="size-4" />
+                    </div>
+                    <div>
+                      <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
+                        Jejak Rute Harian SE (Strava View)
+                        {isLoadingStrava && (
+                          <span className="text-[10px] font-semibold text-amber-300 animate-pulse">Memuat rute...</span>
+                        )}
+                      </h4>
+                      <p className="text-[11px] text-stone-300">
+                        Garis lintasan perjalanan real-time + pin lokasi Absen, Call, &amp; Foto GPS.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <select
+                      value={stravaSeEmail}
+                      onChange={(e) => setStravaSeEmail(e.target.value)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-white outline-none"
+                    >
+                      {seMembers.length === 0 && <option value="">Belum ada SE</option>}
+                      {seMembers.map((m) => (
+                        <option key={m.email} value={m.email.toLowerCase()} className="text-espresso">
+                          {m.name}
+                        </option>
+                      ))}
+                    </select>
+                    <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">
+                      <Calendar className="size-3.5 text-amber-300" />
+                      <input
+                        type="date"
+                        value={stravaDate}
+                        onChange={(e) => setStravaDate(e.target.value)}
+                        className="bg-transparent text-xs font-semibold text-white outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => fetchStravaRouteHistory(stravaSeEmail, stravaDate)}
+                      className="px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <RotateCcw className="size-3.5" />
+                      Refresh
+                    </button>
+                  </div>
+                </div>
+
+                {/* Strava Metrics Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 pt-1">
+                  <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
+                    <div className="text-[10px] uppercase tracking-wider text-stone-300 font-semibold">Jarak Tempuh</div>
+                    <div className="text-base font-extrabold text-[#FC4C02]">
+                      {(stravaTrailData?.stats.totalDistanceKm ?? 0).toFixed(2)} km
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
+                    <div className="text-[10px] uppercase tracking-wider text-stone-300 font-semibold">Durasi Aktif</div>
+                    <div className="text-base font-extrabold text-white">
+                      {stravaTrailData?.stats.activeDurationMinutes ?? 0} mnt
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
+                    <div className="text-[10px] uppercase tracking-wider text-stone-300 font-semibold">Rata Kecepatan</div>
+                    <div className="text-base font-extrabold text-emerald-300">
+                      {stravaTrailData?.stats.avgSpeedKmh ?? 0} km/j
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-white/10 border border-white/10">
+                    <div className="text-[10px] uppercase tracking-wider text-stone-300 font-semibold">Pin Call / GPS</div>
+                    <div className="text-base font-extrabold text-sky-300">
+                      {stravaTrailData?.stats.callCount ?? 0} Call · {stravaTrailData?.stats.gpsCount ?? 0} GPS
+                    </div>
+                  </div>
+                  <div className="p-2.5 rounded-xl bg-white/10 border border-white/10 col-span-2 sm:col-span-1 flex items-center justify-between gap-2">
+                    <div>
+                      <div className="text-[10px] uppercase tracking-wider text-stone-300 font-semibold">Replay Rute</div>
+                      <div className="text-xs font-bold text-stone-200">
+                        {stravaTrailData?.points.length ?? 0} titik
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={!stravaTrailData || stravaTrailData.points.length < 2}
+                      onClick={() => {
+                        if (isReplaying) {
+                          setIsReplaying(false);
+                        } else {
+                          if (replayIndex === null || replayIndex >= (stravaTrailData?.points.length || 1) - 1) {
+                            setReplayIndex(0);
+                          }
+                          setIsReplaying(true);
+                        }
+                      }}
+                      className="size-8 rounded-lg bg-[#FC4C02] hover:bg-[#e04402] disabled:opacity-40 text-white grid place-items-center cursor-pointer shrink-0"
+                      title="Putar ulang pergerakan SE"
+                    >
+                      {isReplaying ? <Pause className="size-4" /> : <Play className="size-4" />}
+                    </button>
+                  </div>
+                </div>
+
+                {stravaTrailData && stravaTrailData.points.length > 1 && (
+                  <div className="flex items-center gap-3 pt-1">
+                    <input
+                      type="range"
+                      min={0}
+                      max={stravaTrailData.points.length - 1}
+                      value={replayIndex ?? stravaTrailData.points.length - 1}
+                      onChange={(e) => {
+                        setIsReplaying(false);
+                        setReplayIndex(Number(e.target.value));
+                      }}
+                      className="flex-1 accent-[#FC4C02] cursor-pointer"
+                    />
+                    {replayIndex !== null && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsReplaying(false);
+                          setReplayIndex(null);
+                        }}
+                        className="text-[11px] font-bold text-amber-300 hover:underline cursor-pointer"
+                      >
+                        Reset
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Live Radar Multi-Marker Tim SE untuk SM / Admin + Strava Trail Overlay */}
               <GpsLiveRadarMap
                 routeWaypoints={todayWaypoints}
                 isTracking={isRadarTracking}
                 onToggleTracking={(val) => setIsRadarTracking(val)}
                 liveGpsState={liveGpsInfo}
                 teamLiveMarkers={teamLiveMarkers}
+                stravaTrail={
+                  stravaTrailData
+                    ? {
+                        seEmail: stravaSeEmail,
+                        date: stravaDate,
+                        points: stravaTrailData.points,
+                        events: stravaTrailData.events,
+                        replayIndex,
+                      }
+                    : null
+                }
                 focusedCoordinates={focusedMapCoords}
                 currentUserRole={userRole}
                 currentUserName={activeUserName}

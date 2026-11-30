@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-161 | 2026-11-30 | Live GPS Tracking SE (ShopeeFood + Strava Route) & APK Background v1.1.0 + Deploy VPS
+- Oleh: Saya (IT-kantor)
+- Status: selesai & live di `hades`
+- Ubah: `db/migrations/0043_se_live_route_trail.sql` (tabel `sales_os.se_route_points`), `server/index.ts` (`/api/se/live-location/stream` SSE, `/api/se/route-history`, `/api/app/android-version`, persistensi trail terfilter), `src/lib/field-ops/native-geolocation.ts` (Capacitor Background Geolocation + `resolveCurrentCoords`), `src/components/field/GpsLiveRadarMap.tsx` (interpolasi marker halus ala ShopeeFood + polyline rute & replay ala Strava + pin Absen/Call/GPS), `src/components/FieldOpsModal.tsx` (wajib koordinat GPS pada `CHECK_IN`/`CHECK_OUT`/`CALL` + Strava panel SM), `src/components/mobile/PwaInstallBanner.tsx` (auto-prompt update APK v1.0 -> v1.1.0), `android/` (`versionCode 2`, `versionName "1.1.0"`, izin background GPS).
+- Alasan/keputusan: Memastikan posisi live SE berjalan mulus di background APK, titik Absen & Call terekam di peta rute harian ala Strava, dan pengguna APK awal bisa update langsung.
+- Verifikasi: `rtk bun run build` (`✓ built in 16.68s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, `rtk bun test tests/se-live-tracking.test.ts tests/field-ops-and-labyrinth.test.ts` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (`BUILD SUCCESSFUL`), migrasi `0043`, & deploy `hades`.
+- Berikutnya: -
+
 ## P-160 | 2026-11-30 | Fix `devos_theme` Tertimpa `JSON.stringify` oleh `hydrateRemoteState` Saat Reload Berulang
 - Oleh: Saya (IT-kantor)
 - Status: selesai

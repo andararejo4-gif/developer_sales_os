@@ -28,6 +28,7 @@ import {
   type PaymentInvoiceType,
 } from './payment-gateway';
 import { generateGroundedLoveLetter } from './love-letter-generator';
+import { haversineDistanceKm } from './poi-lookup';
 import {
   checkCreatorOriginality,
   generateLiveCopilotCue,
@@ -1223,22 +1224,47 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
   };
 }
 
-// In-memory store ringan untuk Live Location SE (ala WA Live Location)
-const liveSeLocationsMap = new Map<
-  string,
-  {
-    tenantId: string;
-    seEmail: string;
-    seName: string;
-    role: string;
-    lat: number;
-    lng: number;
-    accuracy?: number;
-    locationLabel: string;
-    updatedAt: string;
-    timestamp: number;
+// In-memory store ringan untuk Live Location SE (ala ShopeeFood / WA Live Location)
+type LiveSeLocationEntry = {
+  tenantId: string;
+  seEmail: string;
+  seName: string;
+  role: string;
+  lat: number;
+  lng: number;
+  accuracy?: number;
+  heading?: number;
+  speedMps?: number;
+  source?: string;
+  locationLabel: string;
+  updatedAt: string;
+  timestamp: number;
+};
+
+const liveSeLocationsMap = new Map<string, LiveSeLocationEntry>();
+const liveLocationSseClients = new Map<string, Set<http.ServerResponse>>();
+const lastPersistedTrailPointMap = new Map<string, { lat: number; lng: number; timestamp: number }>();
+
+const ANDROID_APP_LATEST = {
+  versionCode: 2,
+  versionName: '1.1.0',
+  apkUrl: '/download/DeveloperSalesOS.apk',
+  releaseNotes:
+    'Live GPS Background Tracking (tetap aktif saat layar mati/pindah aplikasi) + Jejak Rute Harian ala Strava.',
+};
+
+function broadcastLiveLocationSse(tenantId: string, eventName: string, data: unknown): void {
+  const clients = liveLocationSseClients.get(tenantId);
+  if (!clients || clients.size === 0) return;
+  const payload = `event: ${eventName}\ndata: ${JSON.stringify(data)}\n\n`;
+  for (const clientRes of clients) {
+    try {
+      clientRes.write(payload);
+    } catch {
+      clients.delete(clientRes);
+    }
   }
->();
+}
 
 const server = http.createServer(async (req, res) => {
   const reqOrigin = String(req.headers.origin || '').trim();
@@ -1463,6 +1489,12 @@ const server = http.createServer(async (req, res) => {
         aiConfigured: Boolean(process.env.AI_ROUTER_API_KEY),
         model: process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis',
       });
+      return;
+    }
+
+    // 1b. ANDROID APK VERSION CHECK (untuk auto-prompt update di APK v1.0+)
+    if (pathname === '/api/app/android-version' && req.method === 'GET') {
+      sendJson(res, 200, { ok: true, ...ANDROID_APP_LATEST });
       return;
     }
 
@@ -2923,7 +2955,44 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // 9. FIELD OPS (ABSEN, GPS + FOTO, LOG PANGGILAN) -> REAL POSTGRESQL sales_os
+    // 9. FIELD OPS (ABSEN, GPS + FOTO, LOG PANGGILAN, LIVE TRACKING & RUTE STRAVA) -> REAL POSTGRESQL sales_os
+    // Endpoint SSE real-time untuk SM memantau pergerakan SE (ala ShopeeFood)
+    if (pathname === '/api/se/live-location/stream' && req.method === 'GET') {
+      res.writeHead(200, {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      });
+
+      const snapshot = Array.from(liveSeLocationsMap.values()).filter(
+        (loc) => loc.tenantId === user.tenantId
+      );
+      res.write(`event: snapshot\ndata: ${JSON.stringify({ locations: snapshot })}\n\n`);
+
+      let clients = liveLocationSseClients.get(user.tenantId);
+      if (!clients) {
+        clients = new Set();
+        liveLocationSseClients.set(user.tenantId, clients);
+      }
+      clients.add(res);
+
+      const heartbeat = setInterval(() => {
+        try {
+          res.write(': ping\n\n');
+        } catch {
+          clearInterval(heartbeat);
+          clients?.delete(res);
+        }
+      }, 25000);
+
+      req.on('close', () => {
+        clearInterval(heartbeat);
+        clients?.delete(res);
+      });
+      return;
+    }
+
     // Endpoint ringan in-memory untuk Live Location SE (ala WA Live Location, tanpa mengotori counter canvassing)
     if (pathname === '/api/se/live-location' && req.method === 'GET') {
       const locations = Array.from(liveSeLocationsMap.values()).filter(
@@ -2941,25 +3010,157 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'Koordinat lat/lng tidak valid.' });
         return;
       }
-      const entry = {
+      const accuracy = body.accuracy !== undefined ? Number(body.accuracy) : undefined;
+      const heading =
+        body.heading !== undefined && Number.isFinite(Number(body.heading))
+          ? Number(body.heading)
+          : undefined;
+      const speedMps =
+        body.speedMps !== undefined && Number.isFinite(Number(body.speedMps))
+          ? Number(body.speedMps)
+          : undefined;
+      const source = String(body.source || 'WEB').slice(0, 24);
+      const nowMs = Date.now();
+
+      const entry: LiveSeLocationEntry = {
         tenantId: user.tenantId,
         seEmail: user.email.toLowerCase(),
         seName: user.name,
         role: user.role,
         lat,
         lng,
-        accuracy: body.accuracy !== undefined ? Number(body.accuracy) : undefined,
+        accuracy,
+        heading,
+        speedMps,
+        source,
         locationLabel: String(body.locationLabel || ''),
-        updatedAt: new Date().toLocaleTimeString('id-ID', {
+        updatedAt: new Date(nowMs).toLocaleTimeString('id-ID', {
           timeZone: 'Asia/Jakarta',
           hour: '2-digit',
           minute: '2-digit',
           second: '2-digit',
         }),
-        timestamp: Date.now(),
+        timestamp: nowMs,
       };
       liveSeLocationsMap.set(entry.seEmail, entry);
+      broadcastLiveLocationSse(user.tenantId, 'location', entry);
+
+      // Rekam jejak garis rute harian ala Strava ke PostgreSQL (filter akurasi buruk & throttle >= 15m atau >= 30s)
+      const isGoodAccuracy = accuracy === undefined || !Number.isFinite(accuracy) || accuracy <= 80;
+      if (isGoodAccuracy) {
+        const trailKey = `${user.tenantId}:${entry.seEmail}`;
+        const prev = lastPersistedTrailPointMap.get(trailKey);
+        const movedKm = prev ? haversineDistanceKm(prev.lat, prev.lng, lat, lng) : 999;
+        const elapsedMs = prev ? nowMs - prev.timestamp : 999_999;
+        if (movedKm >= 0.015 || elapsedMs >= 30_000) {
+          lastPersistedTrailPointMap.set(trailKey, { lat, lng, timestamp: nowMs });
+          const todayWib = toWibDateStr(new Date(nowMs));
+          sql`
+            INSERT INTO sales_os.se_route_points (
+              tenant_id, se_email, se_name, track_date, lat, lng, accuracy, speed_mps, heading, location_label, source
+            ) VALUES (
+              ${user.tenantId}::uuid,
+              ${entry.seEmail},
+              ${user.name},
+              ${todayWib}::date,
+              ${lat},
+              ${lng},
+              ${accuracy ?? null},
+              ${speedMps ?? null},
+              ${heading ?? null},
+              ${entry.locationLabel},
+              ${source}
+            )
+          `.catch(() => {
+            /* non-blocking trail persistence */
+          });
+        }
+      }
+
       sendJson(res, 200, { ok: true, location: entry });
+      return;
+    }
+
+    // Riwayat Jejak Rute Strava-style & Pin Absen/Call/GPS per SE & Tanggal
+    if (pathname === '/api/se/route-history' && req.method === 'GET') {
+      const targetDate = String(
+        urlObj.searchParams.get('date') || toWibDateStr(new Date())
+      ).slice(0, 10);
+      const requestedSe = String(urlObj.searchParams.get('seEmail') || '')
+        .trim()
+        .toLowerCase();
+      const targetSe = user.role === 'SE' ? user.email.toLowerCase() : requestedSe;
+
+      const points = targetSe
+        ? await sql`
+            SELECT lat, lng, accuracy, speed_mps, heading, location_label, source, recorded_at
+            FROM sales_os.se_route_points
+            WHERE tenant_id = ${user.tenantId}::uuid
+              AND LOWER(se_email) = ${targetSe}
+              AND track_date = ${targetDate}::date
+            ORDER BY recorded_at ASC
+            LIMIT 2500
+          `
+        : [];
+
+      const events = targetSe
+        ? await sql`
+            SELECT id, se_email, se_name, log_type, title, location_label, lat, lng,
+                   duration_seconds, outcome, notes, created_at,
+                   CASE
+                     WHEN photo_data_url IS NOT NULL AND photo_data_url <> ''
+                     THEN '/api/se/field-logs/' || id::text || '/photo'
+                     ELSE NULL
+                   END AS photo_data_url
+            FROM sales_os.se_field_logs
+            WHERE LOWER(se_email) = ${targetSe}
+              AND LOWER(se_email) IN (
+                SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+              )
+              AND (created_at AT TIME ZONE 'Asia/Jakarta')::date = ${targetDate}::date
+            ORDER BY created_at ASC
+          `
+        : [];
+
+      let totalDistanceKm = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        const d = haversineDistanceKm(
+          Number(points[i - 1].lat),
+          Number(points[i - 1].lng),
+          Number(points[i].lat),
+          Number(points[i].lng)
+        );
+        if (d < 5) totalDistanceKm += d; // abaikan outlier lonjakan GPS > 5km dalam 1 segmen
+      }
+
+      const firstTs = points[0]?.recorded_at ? new Date(points[0].recorded_at).getTime() : 0;
+      const lastTs = points[points.length - 1]?.recorded_at
+        ? new Date(points[points.length - 1].recorded_at).getTime()
+        : 0;
+      const activeDurationMinutes =
+        firstTs && lastTs && lastTs > firstTs ? Math.round((lastTs - firstTs) / 60000) : 0;
+      const avgSpeedKmh =
+        activeDurationMinutes > 0
+          ? Math.round((totalDistanceKm / (activeDurationMinutes / 60)) * 10) / 10
+          : 0;
+
+      sendJson(res, 200, {
+        ok: true,
+        date: targetDate,
+        seEmail: targetSe,
+        points,
+        events,
+        stats: {
+          totalDistanceKm: Math.round(totalDistanceKm * 100) / 100,
+          activeDurationMinutes,
+          avgSpeedKmh,
+          pointCount: points.length,
+          callCount: events.filter((e: any) => e.log_type === 'CALL').length,
+          gpsCount: events.filter((e: any) => e.log_type === 'GPS').length,
+          checkInCount: events.filter((e: any) => e.log_type === 'CHECK_IN').length,
+          checkOutCount: events.filter((e: any) => e.log_type === 'CHECK_OUT').length,
+        },
+      });
       return;
     }
 
@@ -9060,6 +9261,27 @@ async function ensureSeOpsTables(): Promise<void> {
       payload JSONB NOT NULL DEFAULT '{}'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.se_route_points (
+      id BIGSERIAL PRIMARY KEY,
+      tenant_id UUID NOT NULL,
+      se_email TEXT NOT NULL,
+      se_name TEXT NOT NULL DEFAULT '',
+      track_date DATE NOT NULL DEFAULT (NOW() AT TIME ZONE 'Asia/Jakarta')::date,
+      lat DOUBLE PRECISION NOT NULL,
+      lng DOUBLE PRECISION NOT NULL,
+      accuracy DOUBLE PRECISION,
+      speed_mps DOUBLE PRECISION,
+      heading DOUBLE PRECISION,
+      location_label TEXT NOT NULL DEFAULT '',
+      source TEXT NOT NULL DEFAULT 'WEB',
+      recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_se_route_points_tenant_email_date
+      ON sales_os.se_route_points (tenant_id, LOWER(se_email), track_date, recorded_at)
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.se_custom_routes (
