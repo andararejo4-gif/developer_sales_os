@@ -402,6 +402,11 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   const [invoices, setInvoices] = useState<PaymentInvoiceRecord[]>([]);
   const [filterType, setFilterType] = useState<'ALL' | 'PLAN' | 'AIC' | 'BOOKING'>('ALL');
   const [selectedInvoice, setSelectedInvoice] = useState<PaymentInvoiceRecord | null>(null);
+  const [pendingConfirm, setPendingConfirm] = useState<
+    | { kind: 'PLAN'; plan: PlanOption; isCurrent: boolean }
+    | { kind: 'AIC'; pkg: { code: string; label: string; aicAmount: number; priceIdr: number } }
+    | null
+  >(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const canBuyPlan = ['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(userRole);
@@ -713,7 +718,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   <button
                     type="button"
                     disabled={isBusy}
-                    onClick={() => void handleSubscribePlan(plan.code)}
+                    onClick={() => setPendingConfirm({ kind: 'PLAN', plan, isCurrent })}
                     className={`w-full h-9 rounded-xl text-xs font-bold cursor-pointer transition-colors disabled:opacity-60 ${
                       isCurrent
                         ? 'bg-espresso hover:bg-espresso/90 text-white'
@@ -754,7 +759,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   <button
                     type="button"
                     disabled={submittingAic === pkg.code}
-                    onClick={() => void handleTopupAic(pkg.code)}
+                    onClick={() => setPendingConfirm({ kind: 'AIC', pkg })}
                     className="w-full h-8 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-bold cursor-pointer disabled:opacity-60"
                   >
                     {submittingAic === pkg.code ? 'Memproses...' : `Beli ${pkg.label}`}
@@ -1017,6 +1022,92 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           </table>
         </div>
       </section>
+
+      {pendingConfirm && (() => {
+        const subtotal = pendingConfirm.kind === 'PLAN' ? pendingConfirm.plan.priceIdr : pendingConfirm.pkg.priceIdr;
+        const ppn = Math.round(subtotal * 0.11);
+        const total = subtotal + ppn;
+        const aicBonus = pendingConfirm.kind === 'PLAN' ? pendingConfirm.plan.initialAic : pendingConfirm.pkg.aicAmount;
+        const title =
+          pendingConfirm.kind === 'PLAN'
+            ? pendingConfirm.isCurrent
+              ? `Konfirmasi Perpanjangan Paket ${pendingConfirm.plan.label}`
+              : `Konfirmasi Pembelian Paket ${pendingConfirm.plan.label}`
+            : `Konfirmasi Top-up ${pendingConfirm.pkg.label}`;
+
+        return (
+          <div className="fixed inset-0 z-70 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+            <div className="bg-white border border-warmborder rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-terracotta">Persetujuan Transaksi</p>
+                  <h3 className="text-base font-extrabold text-espresso mt-0.5">{title}</h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPendingConfirm(null)}
+                  aria-label="Batal konfirmasi"
+                  className="p-1.5 rounded-lg hover:bg-sandstone text-warmmuted cursor-pointer"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+
+              <div className="rounded-xl bg-sandstone/50 border border-warmborder p-3.5 space-y-2 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-warmmuted">Tenant / Perusahaan</span>
+                  <span className="font-bold text-espresso">{companyName}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-warmmuted">Kuota AIC Didapat</span>
+                  <span className="font-bold text-olive">+{aicBonus.toLocaleString('id-ID')} AIC</span>
+                </div>
+                <div className="flex justify-between border-t border-warmborder pt-2">
+                  <span className="text-warmmuted">Subtotal</span>
+                  <span className="tabular-nums text-espresso">{formatIdr(subtotal)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-warmmuted">PPN 11%</span>
+                  <span className="tabular-nums text-espresso">{formatIdr(ppn)}</span>
+                </div>
+                <div className="flex justify-between border-t border-warmborder pt-2 text-sm font-extrabold">
+                  <span className="text-espresso">Total Tagihan</span>
+                  <span className="tabular-nums text-terracotta">{formatIdr(total)}</span>
+                </div>
+              </div>
+
+              <p className="text-[11px] text-warmmuted">
+                Pastikan pilihan sudah sesuai. Setelah disetujui, invoice resmi akan diterbitkan dan transaksi langsung diproses.
+              </p>
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPendingConfirm(null)}
+                  className="px-4 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = pendingConfirm;
+                    setPendingConfirm(null);
+                    if (target.kind === 'PLAN') {
+                      void handleSubscribePlan(target.plan.code);
+                    } else {
+                      void handleTopupAic(target.pkg.code);
+                    }
+                  }}
+                  className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-xs font-bold text-white cursor-pointer"
+                >
+                  Ya, Lanjutkan
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       <InvoiceDetailModal
         invoice={selectedInvoice}

@@ -23,6 +23,7 @@ Tujuan: AI lain bisa melanjutkan hanya dengan membaca file ini.
 **Format entri (maks ±8 baris, poin pendek):**
 ```
 ## P-012 | 2026-11-21 | Judul singkat
+- Oleh: Saya (IT-kantor) | Tim (repo main) | <sumber/branch lain>
 - Status: selesai | sebagian | terblokir
 - Ubah: `path/file1`, `path/file2` (apa yang diubah, 1 frasa)
 - Alasan/keputusan: 1 baris
@@ -30,6 +31,7 @@ Tujuan: AI lain bisa melanjutkan hanya dengan membaca file ini.
 - Berikutnya: langkah lanjut atau "-"
 - Catatan: jebakan, hal yang jangan disentuh (opsional)
 ```
+- Wajib isi `- Oleh:` di setiap entri baru agar jelas mana pekerjaan sendiri (`Saya (IT-kantor)`) dan mana dari tim (`Tim (repo main)` / branch lain).
 - ID naik berurutan (P-001, P-002, ...). Tanggal format YYYY-MM-DD.
 - Tulis fakta, bukan narasi. Tanpa kode panjang; cukup nama file dan inti perubahan.
 - Jangan hapus entri lama. Jangan tulis secret/kunci.
