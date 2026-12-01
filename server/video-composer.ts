@@ -12,7 +12,9 @@ const execFileAsync = promisify(execFile);
 
 const FFMPEG_BIN =
   process.env.FFMPEG_PATH ||
-  'C:\\Users\\user\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1.2-full_build\\bin\\ffmpeg.exe';
+  (process.platform === 'win32'
+    ? 'C:\\Users\\user\\AppData\\Local\\Microsoft\\WinGet\\Packages\\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\\ffmpeg-8.1.2-full_build\\bin\\ffmpeg.exe'
+    : 'ffmpeg');
 
 const LOGO_PARK_PATH = path.resolve(process.cwd(), 'public', 'brand', 'logo-the-park.png');
 const LOGO_ANDARA_PATH = path.resolve(process.cwd(), 'public', 'brand', 'logo-andara-rejo-makmur.png');

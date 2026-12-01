@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-181 | 2026-12-01 | Perbaikan Pipeline Generate Video (`flow_engine.py` Direct DOM MP4 Fetch + `ffmpeg` Linux) & Uji 1 Klip Pilot
+- Oleh: Saya (IT-kantor)
+- Status: selesai, teruji lokal (`pilot_1.mp4` 4.44 MB), prod tetap dijeda (`HERMES_MEDIA_PAUSED=true`)
+- Ubah: `/opt/flow-service/flow_engine.py` di `hades` (tambah `fetch_video_from_dom()` untuk langsung `fetch` `<video src>` dari halaman `/edit/` + perbaiki selector tombol `Unduh`/`Download` berbahasa Indonesia), instal `ffmpeg 6.1.1` di `hades`, `server/video-composer.ts` (fallback `FFMPEG_BIN` ke `'ffmpeg'` di Linux), `server/content-media-worker.ts` (matikan auto-retry saat gagal ekstraksi pasca-render agar kredit Flow tidak terbakar 2x), & `scripts/video_pilot.ts`.
+- Alasan/keputusan: Sebelumnya 100% job video gagal (`Video rendered but MP4 download/cache extraction failed`) dan `ffmpeg` tidak ada di Linux.
+- Verifikasi: Uji 1 klip (`bun scripts/video_pilot.ts`) sukses 102 detik (`b69f7dc6debb_1.mp4`, 4.44 MB) ditarik ke `docs/poster-engine/video-pilot/pilot_1.mp4`, diverifikasi `ffprobe`, & `HERMES_MEDIA_PAUSED=true` tetap aktif.
+- Berikutnya: Aktifkan `HERMES_MEDIA_PAUSED=false` saat user siap menyalakan auto-generate di produksi.
+
 ## P-180 | 2026-12-01 | Flow Carousel Flat 5 Lembar (4 Carousel + 1 Poster) dengan POV Unik, Interior Furnitur, & Card/Logo Adaptif
 - Oleh: Saya (IT-kantor)
 - Status: selesai, teruji 5 gambar pilot lokal, live di `hades`, & push `main`

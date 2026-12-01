@@ -1676,8 +1676,11 @@ async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void>
 async function retryOrFail(item: Record<string, any>, reason: string): Promise<void> {
   const meta = (item.render_meta || {}) as Partial<RenderMeta>;
   const attempt = Number(meta.attempt || 0);
+  // Jangan retry otomatis bila video sudah dirender di Flow tapi gagal download/ekstrak (mencegah bakar kredit 2x).
+  const isPostRenderVideoFail =
+    item.media_type === 'video' && /download|extraction|exhausted|rate_limited/i.test(reason);
   // Poster marketing wajib ada, jadi diberi satu kesempatan lebih.
-  const retry = attempt < (meta.layout === 'banner' ? 2 : 1);
+  const retry = !isPostRenderVideoFail && attempt < (meta.layout === 'banner' ? 2 : 1);
   await sql`
     UPDATE sales_os.media_render_queue
     SET status = ${retry ? 'PENDING' : 'FAILED'},
