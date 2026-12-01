@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-173 | 2026-12-01 | Buka Akses Input Referral/Lead untuk `SALES_PARTNER` & `REFERRAL_PARTNER`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (tambah `GET /api/referrals`, `POST /api/referrals`, `GET /api/partner-config`, `POST /api/smart-links` ke `PARTNER_COMMON_ROUTES`) & `tests/totp-2fa-guardrails.test.ts` (tambah assertion whitelist referral/partner-config dan blokir `PUT`/`DELETE`).
+- Alasan/keputusan: `SALES_PARTNER` & `REFERRAL_PARTNER` sebelumnya ditolak `403 Akses ditolak untuk akun mitra eksternal` saat submit form di `ReferralProgramPage` karena `/api/referrals` belum masuk whitelist `partner-access.ts`.
+- Verifikasi: `rtk bun test tests/totp-2fa-guardrails.test.ts` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
 ## P-172 | 2026-12-01 | Format Pemisah Titik Ribuan Input Nominal Rupiah (`ReferralProgramPage`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

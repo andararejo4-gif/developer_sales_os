@@ -44,6 +44,11 @@ describe('Pembatasan akun mitra eksternal', () => {
 
   it('hanya SALES_PARTNER yang dapat membuka pipeline; role internal tidak terpengaruh', () => {
     expect(isPartnerRequestAllowed('SALES_PARTNER', '/api/pipeline/leads', 'GET')).toBe(true);
+    expect(isPartnerRequestAllowed('SALES_PARTNER', '/api/referrals', 'POST')).toBe(true);
+    expect(isPartnerRequestAllowed('SALES_PARTNER', '/api/partner-config', 'GET')).toBe(true);
+    expect(isPartnerRequestAllowed('SALES_PARTNER', '/api/partner-config', 'PUT')).toBe(false);
+    expect(isPartnerRequestAllowed('SALES_PARTNER', '/api/referrals', 'DELETE')).toBe(false);
+    expect(isPartnerRequestAllowed('REFERRAL_PARTNER', '/api/referrals', 'POST')).toBe(true);
     expect(isPartnerRequestAllowed('REFERRAL_PARTNER', '/api/pipeline/leads', 'GET')).toBe(false);
     expect(isPartnerRequestAllowed('SE', '/api/se/field-logs', 'GET')).toBe(true);
   });
