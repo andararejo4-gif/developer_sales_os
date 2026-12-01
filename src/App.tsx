@@ -207,7 +207,15 @@ export default function App() {
     loadAuthSession() ? 'dashboard' : 'homepage'
   );
   const [role, setRole] = useState<RoleKey>(() => loadAuthSession()?.role ?? 'SE');
-  const user = USERS_BY_ROLE[role];
+  const baseRoleUser = USERS_BY_ROLE[role];
+  const user = useMemo(
+    () => ({
+      ...baseRoleUser,
+      name: authSession?.name?.trim() || baseRoleUser.name,
+      email: authSession?.email?.trim() || baseRoleUser.email,
+    }),
+    [baseRoleUser, authSession?.name, authSession?.email]
+  );
   const [effectivePlanCode, setEffectivePlanCode] = useState<'gold' | 'platinum' | 'diamond'>(
     () => getDeveloperPlan('dev-001', 'Platinum').toLowerCase() as 'gold' | 'platinum' | 'diamond'
   );
@@ -4852,7 +4860,7 @@ export default function App() {
                     {(() => {
                       const h = new Date(Date.now() + 7 * 60 * 60 * 1000).getUTCHours();
                       const sapa = h < 11 ? 'Selamat Pagi' : h < 15 ? 'Selamat Siang' : h < 18 ? 'Selamat Sore' : 'Selamat Malam';
-                      return `${sapa}, ${user.name.split(' ')[0]}!`;
+                      return `${sapa}, ${displayName.split(' ')[0]}!`;
                     })()}
                   </h3>
                 </div>

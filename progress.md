@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-167 | 2026-12-01 | Gunakan Nama & Email Akun Login Asli (`authSession`) di Semua Akun (Tanpa Hardcoded `USERS_BY_ROLE`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (override `user.name` & `user.email` dari `authSession` via `useMemo` di atas `USERS_BY_ROLE[role]` serta ganti `user.name.split(' ')[0]` di popup Developer Assistant AI menjadi `displayName.split(' ')[0]`).
+- Alasan/keputusan: Mencegah nama/email dummy role (`Ferry`, dll.) muncul di sapaan, header, breadcrumb, maupun prop komponen anak untuk semua akun yang dibuat manual.
+- Verifikasi: `rtk bun run build`, push ke `origin/main` & `origin/IT-kantor`, deploy `dist/` ke VPS.
+- Berikutnya: -
+
 ## P-166 | 2026-12-01 | Hubungkan Modal `+ Tambah Akun Personel` (IT) & `Tambah SE` (SM) ke `POST /api/org/users` PostgreSQL
 - Oleh: Saya (IT-kantor)
 - Status: selesai
