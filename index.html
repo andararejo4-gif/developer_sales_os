@@ -17,7 +17,9 @@
       (function () {
         try {
           var t = localStorage.getItem('devos_theme');
-          if (t === 'dark' || t === '"dark"') {
+          var hasAuth = !!localStorage.getItem('devos_auth_session_v1');
+          var isPublic = /^\/(daftar|checkout|p)(\/|$)/.test(window.location.pathname);
+          if ((t === 'dark' || t === '"dark"') && hasAuth && !isPublic) {
             document.documentElement.classList.add('dark');
           }
         } catch (e) {}

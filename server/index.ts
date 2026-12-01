@@ -149,7 +149,9 @@ import {
   disableUserTotp,
   enableUserTotp,
   ensureAuthTablesAndSeeds,
+  getOrCreateTeamCode,
   getUserProfile,
+  linkSmSeByCode,
   listTenantUsers,
   registerUserAccount,
   revokeSession,
@@ -5164,6 +5166,39 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, result);
         return;
       }
+      sendJson(res, 200, result);
+      return;
+    }
+
+    // KODE UNIK TIM SM <-> SE (JOIN & INVITE ANTAR-AKUN)
+    if (pathname === '/api/org/team-code' && req.method === 'GET') {
+      const info = await getOrCreateTeamCode(user);
+      sendJson(res, 200, { ok: true, role: user.role, ...info });
+      return;
+    }
+
+    if ((pathname === '/api/org/join-sm' || pathname === '/api/org/invite-se') && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const mode = pathname === '/api/org/join-sm' ? 'SE_JOIN_SM' : 'SM_INVITE_SE';
+      const result = await linkSmSeByCode({
+        actor: user,
+        targetCode: String(body.code || body.teamCode || ''),
+        mode,
+      });
+      if (!result.ok) {
+        sendJson(res, 400, result);
+        return;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'TEAM_HIERARCHY',
+        targetId: result.seEmail,
+        afterData: { seEmail: result.seEmail, smEmail: result.smEmail, code: result.targetCode },
+      });
       sendJson(res, 200, result);
       return;
     }

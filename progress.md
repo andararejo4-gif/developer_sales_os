@@ -3,6 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-171 | 2026-12-01 | Perbaiki Responsivitas Mobile Dashboard Sales Partner (`ReferralProgramPage`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (header & tombol aksi `flex-1 sm:flex-initial`, tab navigator horizontal scroll `overflow-x-auto no-scrollbar` + `whitespace-nowrap`, Landing Link bar responsif, serta kartu mobile `md:hidden` untuk daftar referral & komisi tanpa mengubah tampilan desktop `hidden md:block`).
+- Alasan/keputusan: Tab 4 item dan tabel 5 kolom di Dashboard Sales Partner sebelumnya meluber/terpotong di layar HP sempit.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-170 | 2026-12-01 | Pastikan Beranda Publik & Rute Publik Tetap Light Mode Default (Dark Mode Khusus Dashboard)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `index.html` & `src/App.tsx` (hanya terapkan kelas `html.dark` bila sedang di dashboard terautentikasi `viewMode === 'dashboard' && authSession` dan bukan rute publik `/daftar`, `/checkout`, `/p/`).
+- Alasan/keputusan: Mencegah `html.dark` ikut menggelapkan `PublicHomepageV3` (beranda publik) saat user logout atau membuka halaman publik.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: -
+
+## P-169 | 2026-12-01 | Kode Unik Tim SM & SE + Fitur Join SM / Invite SE Antar-Akun
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0045_sm_se_invite_codes.sql` (kolom `team_code` + unique index + backfill `SM-XXXXXX`/`SE-XXXXXX`), `server/auth.ts` (`generateTeamCode`, `getOrCreateTeamCode`, `linkSmSeByCode`, `createTenantUser` auto-generate `team_code`), `server/index.ts` (`GET /api/org/team-code`, `POST /api/org/join-sm`, `POST /api/org/invite-se` + audit log), & `src/components/OrgTeamCodeCard.tsx` (baru, tampil di Dashboard SE & `/kinerja-se` SM).
+- Alasan/keputusan: Memungkinkan SM mengundang SE yang sudah punya akun lewat kode unik SE, dan SE bergabung ke SM lewat kode unik SM dalam satu tenant.
+- Verifikasi: `MIGRATION_0045_OK` (lokal), `rtk bun run build`, & `rtk bun test tests/developer-user-management.test.ts tests/multi-tenant-isolation-e2e.test.ts`.
+- Berikutnya: Push & deploy jika diminta user.
+
 ## P-168 | 2026-12-01 | Isolasi Hierarki Sales Manager (SM) -> Sales Executive (SE) per Akun SM
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -359,7 +359,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   return (
     <div className="space-y-6 pb-20 md:pb-8">
       {/* Quiet Chrome Header */}
-      <div className="bg-white border border-warmborder rounded-2xl p-5 sm:p-6 space-y-4">
+      <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
             <div className="size-10 sm:size-11 rounded-xl bg-sandstone border border-warmborder text-espresso flex items-center justify-center shrink-0">
@@ -380,21 +380,21 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
             <button
               type="button"
               onClick={() => setShowConfigModal(true)}
-              className="h-9 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer flex-1 sm:flex-initial"
             >
-              <Settings2 className="size-3.5 text-terracotta" />
+              <Settings2 className="size-3.5 text-terracotta shrink-0" />
               <span>Kustomisasi Skema</span>
             </button>
             <button
               type="button"
               onClick={handleCopyLink}
-              className="h-9 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer flex-1 sm:flex-initial"
             >
-              {isCopied ? <Check className="size-3.5 text-olive" /> : <Copy className="size-3.5 text-warmmuted" />}
+              {isCopied ? <Check className="size-3.5 text-olive shrink-0" /> : <Copy className="size-3.5 text-warmmuted shrink-0" />}
               <span>{isCopied ? 'Tersalin' : 'Salin Link'}</span>
             </button>
             <button
@@ -407,7 +407,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   setShowAddForm(!showAddForm);
                 }
               }}
-              className="h-9 px-3.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors cursor-pointer"
+              className="h-9 px-3.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
             >
               <Plus className="size-3.5 shrink-0" />
               <span>{showAddForm ? 'Tutup Form' : 'Input Lead Mitra'}</span>
@@ -417,11 +417,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
         {/* Dual Tab Navigator (Referral vs Sales Partner vs All) */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warmborder/60">
-          <div className="flex items-center gap-1.5 p-1 bg-sandstone/60 border border-warmborder rounded-xl">
+          <div className="flex items-center gap-1.5 p-1 bg-sandstone/60 border border-warmborder rounded-xl overflow-x-auto no-scrollbar max-w-full w-full lg:w-auto">
             <button
               type="button"
               onClick={() => setActivePartnerTab('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activePartnerTab === 'ALL'
                   ? 'bg-white text-espresso shadow-xs'
                   : 'text-warmmuted hover:text-espresso'
@@ -432,13 +432,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             <button
               type="button"
               onClick={() => setActivePartnerTab('REFERRAL_PARTNER')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activePartnerTab === 'REFERRAL_PARTNER'
                   ? 'bg-white text-espresso shadow-xs'
                   : 'text-warmmuted hover:text-espresso'
               }`}
             >
-              <Share2 className="size-3 text-terracotta" />
+              <Share2 className="size-3 text-terracotta shrink-0" />
               <span>Referral Partner</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sandstone text-espresso">
                 {referrals.filter((r) => r.partnerRole !== 'SALES_PARTNER').length}
@@ -447,13 +447,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             <button
               type="button"
               onClick={() => setActivePartnerTab('SALES_PARTNER')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activePartnerTab === 'SALES_PARTNER'
                   ? 'bg-white text-espresso shadow-xs'
                   : 'text-warmmuted hover:text-espresso'
               }`}
             >
-              <Briefcase className="size-3 text-olive" />
+              <Briefcase className="size-3 text-olive shrink-0" />
               <span>Sales Partner / Agen</span>
               <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sandstone text-espresso">
                 {referrals.filter((r) => r.partnerRole === 'SALES_PARTNER').length}
@@ -462,19 +462,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             <button
               type="button"
               onClick={() => setActivePartnerTab('CREATOR_DESK')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all cursor-pointer ${
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activePartnerTab === 'CREATOR_DESK'
                   ? 'bg-white text-espresso shadow-xs'
                   : 'text-warmmuted hover:text-espresso'
               }`}
             >
-              <Video className="size-3 text-terracotta" />
+              <Video className="size-3 text-terracotta shrink-0" />
               <span>Creator Desk (Clipper/Live/KOL)</span>
             </button>
           </div>
 
           <div className="flex items-center gap-2 text-xs text-warmmuted">
-            <ShieldCheck className="size-3.5 text-olive" />
+            <ShieldCheck className="size-3.5 text-olive shrink-0" />
             <span>Anti-Konflik: Inhouse Protected ({partnerConfig.antiConflictGuard.inhouseProtectionWindowDays} hari)</span>
           </div>
         </div>
@@ -483,23 +483,23 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         <div className="pt-3 border-t border-warmborder/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <span className="text-warmmuted text-[11px] shrink-0">Landing Link:</span>
-            <div className="px-2.5 py-1.5 rounded-lg bg-sandstone/70 border border-warmborder font-mono text-[11px] text-espresso truncate max-w-xl">
+            <div className="px-2.5 py-1.5 rounded-lg bg-sandstone/70 border border-warmborder font-mono text-[11px] text-espresso truncate w-full sm:max-w-xl">
               {referralUrl}
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
             <button
               type="button"
               disabled={creatingShortLink}
               onClick={handleCreatePartnerShortLink}
-              className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60"
+              className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 flex-1 sm:flex-initial"
             >
               <span>{creatingShortLink ? 'Membuat...' : 'Buat Shortlink /c/'}</span>
             </button>
             <button
               type="button"
               onClick={handleShareWa}
-              className="h-8 px-3 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+              className="h-8 px-3 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors flex-1 sm:flex-initial"
             >
               <span>Bagikan via WhatsApp</span>
             </button>
@@ -669,11 +669,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
           <select
             value={filterStatus}
             onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-9 px-3 rounded-lg border border-warmborder bg-sandstone/40 text-xs font-medium text-espresso focus:outline-none focus:border-terracotta"
+            className="w-full md:w-auto h-9 px-3 rounded-lg border border-warmborder bg-sandstone/40 text-xs font-medium text-espresso focus:outline-none focus:border-terracotta"
           >
             <option value="ALL">Semua Status</option>
             <option value="TERDAFTAR">Terdaftar</option>
@@ -684,9 +684,98 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         </div>
       </div>
 
-      {/* Tabel Riwayat Program Referral */}
+      {/* Daftar Mobile (< md) & Tabel Desktop (>= md) */}
       <div className="bg-white border border-warmborder rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
+        <div className="md:hidden divide-y divide-warmborder text-xs">
+          {filteredReferrals.length === 0 ? (
+            <div className="py-8 px-4 text-center text-warmmuted">
+              Tidak ada catatan referral yang cocok.
+            </div>
+          ) : (
+            filteredReferrals.map((item) => {
+              const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
+              const display = isExternalPartner
+                ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
+                : { maskedName: item.referredFriendName, maskedPhone: item.referredFriendPhone };
+              return (
+                <div key={item.id} className="p-4 space-y-2.5">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="font-bold text-espresso">{item.advocateName}</span>
+                        <span
+                          className={`px-1.5 py-0.2 rounded text-[10px] font-semibold border ${
+                            item.partnerRole === 'SALES_PARTNER'
+                              ? 'bg-olive/10 text-olive border-olive/30'
+                              : 'bg-sandstone text-espresso/80 border-warmborder'
+                          }`}
+                        >
+                          {item.partnerRole === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-warmmuted mt-0.5">{item.advocatePhone}</p>
+                    </div>
+                    <span
+                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-semibold shrink-0 ${
+                        item.status === 'AKAD_SELESAI'
+                          ? 'bg-olive/10 text-olive'
+                          : item.status === 'BOOKING'
+                          ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                          : 'bg-sandstone text-espresso/80'
+                      }`}
+                    >
+                      {item.status.replace('_', ' ')}
+                    </span>
+                  </div>
+
+                  <div className="rounded-lg bg-sandstone/40 border border-warmborder/60 p-2.5 space-y-1">
+                    <div className="font-semibold text-espresso">
+                      Lead: {display.maskedName} · <span className="font-normal text-warmmuted">{display.maskedPhone}</span>
+                    </div>
+                    <div className="text-[11px] text-espresso/80 flex items-center gap-1">
+                      <Building2 className="size-3 text-warmmuted shrink-0" /> {item.unitInterest}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 pt-1">
+                    <div>
+                      <span className="font-bold text-espresso tabular-nums block">
+                        Rp {item.rewardAmount.toLocaleString('id-ID')}
+                      </span>
+                      <span className="text-[10px] text-warmmuted">
+                        {item.rewardStatus === 'SUDAH_DITRANSFER'
+                          ? 'Sudah Ditransfer'
+                          : item.rewardStatus === 'SIAP_CAIR'
+                          ? 'Siap Dicairkan'
+                          : 'Menunggu Akad'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => (editingId === item.id ? setEditingId(null) : startEditReferral(item))}
+                        className="h-8 px-2.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-medium text-xs flex items-center gap-1 cursor-pointer"
+                      >
+                        <Edit3 className="size-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteReferral(item)}
+                        className="h-8 px-2.5 rounded-lg bg-sandstone hover:bg-rose-100 text-warmmuted hover:text-rose-700 cursor-pointer"
+                        title="Hapus Referral"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
+
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead className="bg-sandstone/60 border-b border-warmborder text-[11px] font-semibold text-warmmuted">
               <tr>

@@ -681,6 +681,105 @@ export async function listTenantUsers(
   }));
 }
 
+export function generateTeamCode(role: string): string {
+  const cleanRole = String(role || '').trim().toUpperCase();
+  if (cleanRole !== 'SM' && cleanRole !== 'SE') return '';
+  return `${cleanRole}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
+}
+
+export async function getOrCreateTeamCode(actor: AuthenticatedUser): Promise<{
+  teamCode: string;
+  supervisorEmail: string;
+  supervisorName: string | null;
+}> {
+  const rows = await sql`
+    SELECT u.id, u.role, u.team_code, u.supervisor_email,
+           m.name AS supervisor_name
+    FROM sales_os.app_users u
+    LEFT JOIN sales_os.app_users m
+      ON m.tenant_id = u.tenant_id
+     AND LOWER(m.email) = LOWER(COALESCE(u.supervisor_email, ''))
+    WHERE u.tenant_id = ${actor.tenantId}
+      AND LOWER(u.email) = LOWER(${actor.email})
+    LIMIT 1
+  `;
+  const row = rows[0];
+  let teamCode = String(row?.team_code || '').trim().toUpperCase();
+  if (!teamCode && (actor.role === 'SM' || actor.role === 'SE')) {
+    teamCode = generateTeamCode(actor.role);
+    await sql`
+      UPDATE sales_os.app_users
+      SET team_code = ${teamCode}
+      WHERE tenant_id = ${actor.tenantId}
+        AND LOWER(email) = LOWER(${actor.email})
+        AND COALESCE(team_code, '') = ''
+    `;
+  }
+  return {
+    teamCode,
+    supervisorEmail: String(row?.supervisor_email || ''),
+    supervisorName: row?.supervisor_name ? String(row.supervisor_name) : null,
+  };
+}
+
+export async function linkSmSeByCode(params: {
+  actor: AuthenticatedUser;
+  targetCode: string;
+  mode: 'SE_JOIN_SM' | 'SM_INVITE_SE';
+}) {
+  const code = String(params.targetCode || '').trim().toUpperCase();
+  if (!code) {
+    return { ok: false as const, error: 'Kode unik wajib diisi.' };
+  }
+  if (params.mode === 'SE_JOIN_SM' && params.actor.role !== 'SE') {
+    return { ok: false as const, error: 'Hanya akun SE yang dapat bergabung ke kode SM.' };
+  }
+  if (params.mode === 'SM_INVITE_SE' && params.actor.role !== 'SM') {
+    return { ok: false as const, error: 'Hanya akun SM yang dapat mengundang SE dengan kode.' };
+  }
+
+  const expectedRole = params.mode === 'SE_JOIN_SM' ? 'SM' : 'SE';
+  const targetRows = await sql`
+    SELECT id, email, name, role, tenant_id, is_active, team_code
+    FROM sales_os.app_users
+    WHERE tenant_id = ${params.actor.tenantId}
+      AND UPPER(COALESCE(team_code, '')) = ${code}
+    LIMIT 1
+  `;
+  if (targetRows.length === 0) {
+    return { ok: false as const, error: `Kode ${code} tidak ditemukan di perusahaan Anda.` };
+  }
+  const target = targetRows[0];
+  if (!target.is_active) {
+    return { ok: false as const, error: 'Akun target sedang nonaktif.' };
+  }
+  if (String(target.role) !== expectedRole) {
+    return {
+      ok: false as const,
+      error: `Kode ${code} milik role ${target.role}, bukan ${expectedRole}.`,
+    };
+  }
+
+  const seEmail = params.mode === 'SE_JOIN_SM' ? params.actor.email.toLowerCase() : String(target.email).toLowerCase();
+  const smEmail = params.mode === 'SE_JOIN_SM' ? String(target.email).toLowerCase() : params.actor.email.toLowerCase();
+
+  await sql`
+    UPDATE sales_os.app_users
+    SET supervisor_email = ${smEmail}, updated_at = NOW()
+    WHERE tenant_id = ${params.actor.tenantId}
+      AND LOWER(email) = ${seEmail}
+      AND role = 'SE'
+  `;
+
+  return {
+    ok: true as const,
+    seEmail,
+    smEmail,
+    targetName: String(target.name),
+    targetCode: String(target.team_code),
+  };
+}
+
 export async function createTenantUser(
   actor: AuthenticatedUser,
   params: {
@@ -724,14 +823,15 @@ export async function createTenantUser(
     actor.role === 'SM'
       ? actor.email.toLowerCase()
       : String(params.supervisorEmail || '').trim().toLowerCase();
+  const teamCode = generateTeamCode(role);
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
-      email, name, role, tenant_id, project_id, phone, supervisor_email, password_hash, is_active
+      email, name, role, tenant_id, project_id, phone, supervisor_email, team_code, password_hash, is_active
     ) VALUES (
       ${email}, ${name}, ${role}, ${actor.tenantId}, ${projectId},
-      ${params.phone?.trim() || null}, ${supervisorEmail}, ${passwordHash}, TRUE
+      ${params.phone?.trim() || null}, ${supervisorEmail}, ${teamCode}, ${passwordHash}, TRUE
     )
-    RETURNING id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at
+    RETURNING id, email, name, role, tenant_id, project_id, phone, supervisor_email, team_code, is_active, totp_enabled, created_at
   `;
   const row = inserted[0];
   return {
@@ -744,6 +844,7 @@ export async function createTenantUser(
       tenantId: String(row.tenant_id),
       projectId: String(row.project_id),
       phone: row.phone ? String(row.phone) : null,
+      teamCode: String(row.team_code || ''),
       isActive: Boolean(row.is_active),
       totpEnabled: Boolean(row.totp_enabled),
       createdAt: row.created_at,

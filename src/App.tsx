@@ -63,6 +63,7 @@ import {
 } from './lib/exporters/daily-report-exporter';
 const SmDailyReportPanel = lazy(() => import('./components/SmDailyReportPanel').then((m) => ({ default: m.SmDailyReportPanel })));
 const SeDailyReportDetailPanel = lazy(() => import('./components/SeDailyReportDetailPanel').then((m) => ({ default: m.SeDailyReportDetailPanel })));
+import { OrgTeamCodeCard } from './components/OrgTeamCodeCard';
 import {
   loadAuthSession,
   logoutFromServer,
@@ -267,13 +268,18 @@ export default function App() {
   });
 
   useEffect(() => {
-    document.documentElement.classList.toggle('dark', isDarkTheme);
+    const isPublicPath =
+      typeof window !== 'undefined' &&
+      /^\/(daftar|checkout|p)(\/|$)/.test(window.location.pathname);
+    const shouldApplyDark =
+      isDarkTheme && viewMode === 'dashboard' && Boolean(authSession) && !isPublicPath;
+    document.documentElement.classList.toggle('dark', shouldApplyDark);
     try {
       window.localStorage.setItem('devos_theme', isDarkTheme ? 'dark' : 'light');
     } catch {
       /* abaikan bila storage diblokir */
     }
-  }, [isDarkTheme]);
+  }, [isDarkTheme, viewMode, authSession]);
 
   const [themeWave, setThemeWave] = useState<{ x: number; y: number; key: number } | null>(null);
   const toggleTheme = (e?: React.MouseEvent<HTMLButtonElement>) => {
@@ -2887,6 +2893,8 @@ export default function App() {
                 </div>
               </section>
 
+              {role === 'SE' && <OrgTeamCodeCard role="SE" />}
+
               {/* Scorecard Bulanan */}
               <section
                 id="scorecard-bulanan"
@@ -3523,6 +3531,8 @@ export default function App() {
                 </div>
               </div>
 
+              {role === 'SM' && <OrgTeamCodeCard role="SM" />}
+
               {/* SM Pantau Tim SE Table Section */}
               <section id="tim-se" className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
                 <div className="p-5 border-b border-warmborder flex flex-wrap items-center justify-between gap-3">
@@ -3534,7 +3544,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-sandstone text-espresso">
-                      Tim {seTeamState.length} SE Aktif
+                      Tim {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : seTeamState).length} SE Aktif
                     </span>
                     {(role === 'SM' || role === 'ADMIN') && (
                       <button
