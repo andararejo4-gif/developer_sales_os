@@ -3016,9 +3016,21 @@ const server = http.createServer(async (req, res) => {
 
     // Endpoint ringan in-memory untuk Live Location SE (ala WA Live Location, tanpa mengotori counter canvassing)
     if (pathname === '/api/se/live-location' && req.method === 'GET') {
-      const locations = Array.from(liveSeLocationsMap.values()).filter(
+      let locations = Array.from(liveSeLocationsMap.values()).filter(
         (loc) => loc.tenantId === user.tenantId
       );
+      if (user.role === 'SM') {
+        const supervisedRows = await sql`
+          SELECT LOWER(email) AS email
+          FROM sales_os.app_users
+          WHERE tenant_id = ${user.tenantId}
+            AND role = 'SE'
+            AND is_active = TRUE
+            AND LOWER(COALESCE(supervisor_email, '')) = LOWER(${user.email})
+        `;
+        const allowedSet = new Set(supervisedRows.map((r: any) => String(r.email)));
+        locations = locations.filter((loc) => allowedSet.has(String(loc.seEmail || '').toLowerCase()));
+      }
       sendJson(res, 200, { ok: true, locations });
       return;
     }
@@ -3374,16 +3386,27 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/se/field-logs' && req.method === 'GET') {
       const isManagerRole = user.role !== 'SE';
+      const isSmScoped = user.role === 'SM';
       const filterEmail = String(parsedUrl.searchParams.get('seEmail') || '').trim().toLowerCase();
       const [seMemberRows, rows] = await Promise.all([
-        sql`
-          SELECT email, name
-          FROM sales_os.app_users
-          WHERE tenant_id = ${user.tenantId}
-            AND role = 'SE'
-            AND is_active = TRUE
-          ORDER BY name ASC
-        `,
+        isSmScoped
+          ? sql`
+              SELECT email, name
+              FROM sales_os.app_users
+              WHERE tenant_id = ${user.tenantId}
+                AND role = 'SE'
+                AND is_active = TRUE
+                AND LOWER(COALESCE(supervisor_email, '')) = LOWER(${user.email})
+              ORDER BY name ASC
+            `
+          : sql`
+              SELECT email, name
+              FROM sales_os.app_users
+              WHERE tenant_id = ${user.tenantId}
+                AND role = 'SE'
+                AND is_active = TRUE
+              ORDER BY name ASC
+            `,
         isManagerRole
           ? filterEmail
             ? sql`
@@ -3395,7 +3418,9 @@ const server = http.createServer(async (req, res) => {
                 FROM sales_os.se_field_logs
                 WHERE LOWER(se_email) = ${filterEmail}
                   AND LOWER(se_email) IN (
-                    SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+                    SELECT LOWER(email) FROM sales_os.app_users
+                    WHERE tenant_id = ${user.tenantId}
+                      ${isSmScoped ? sql`AND LOWER(COALESCE(supervisor_email, '')) = LOWER(${user.email})` : sql``}
                   )
                 ORDER BY created_at DESC
                 LIMIT 200
@@ -3408,7 +3433,9 @@ const server = http.createServer(async (req, res) => {
                             ELSE NULL END AS photo_data_url
                 FROM sales_os.se_field_logs
                 WHERE LOWER(se_email) IN (
-                  SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+                  SELECT LOWER(email) FROM sales_os.app_users
+                  WHERE tenant_id = ${user.tenantId}
+                    ${isSmScoped ? sql`AND LOWER(COALESCE(supervisor_email, '')) = LOWER(${user.email})` : sql``}
                 )
                 ORDER BY created_at DESC
                 LIMIT 200
@@ -5078,7 +5105,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Hanya Admin, Sales Manager, Direksi, dan IT yang dapat melihat daftar user tim.' });
         return;
       }
-      const users = await listTenantUsers(user.tenantId);
+      const users = await listTenantUsers(user.tenantId, user);
       sendJson(res, 200, { ok: true, users, allowedRoles: BASIC_ORG_ROLES });
       return;
     }
@@ -5092,6 +5119,7 @@ const server = http.createServer(async (req, res) => {
         role: String(body.role || ''),
         password: String(body.password || ''),
         projectId: body.projectId ? String(body.projectId) : undefined,
+        supervisorEmail: body.supervisorEmail ? String(body.supervisorEmail) : undefined,
       });
       if (!result.ok) {
         sendJson(res, 400, result);
@@ -5612,7 +5640,7 @@ const server = http.createServer(async (req, res) => {
       const projectIdParam = String(parsedUrl.searchParams.get('projectId') || '').trim();
       const [usersRows, leadsRows, unitsRows, kprRows, vaultRows, fieldRows, escRows, auditRows, campaignRows] =
         await Promise.all([
-          sql`SELECT id, name, email, role, is_active FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}`,
+          sql`SELECT id, name, email, role, supervisor_email, is_active FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}`,
           sql`SELECT id, owner_se_email, owner_se_name, full_name, phone_wa, stage, grade, unit_interest, unit_price_idr, payment_scheme, lead_quality, spam_reason, is_in_pool, response_time_seconds, created_at, updated_at FROM sales_os.pipeline_leads WHERE tenant_id = ${user.tenantId} ORDER BY created_at DESC`,
           sql`SELECT id, unit_code, cluster, status, price_cash AS price_idr FROM sales_os.project_units WHERE tenant_id = ${user.tenantId} ${projectIdParam ? sql`AND project_id = ${projectIdParam}` : sql``}`,
           sql`SELECT id, applicant_name, unit_code, target_bank, plafond_amount, status, created_at FROM sales_os.bank_applications WHERE tenant_id = ${user.tenantId}`,
@@ -5623,7 +5651,14 @@ const server = http.createServer(async (req, res) => {
           sql`SELECT * FROM sales_os.ad_campaigns WHERE tenant_id = ${user.tenantId} ORDER BY created_at DESC`,
         ]);
 
-      const seUsers = usersRows.filter((u: any) => u.role === 'SE' && u.is_active);
+      const isSmScoped = user.role === 'SM';
+      const smEmailLower = user.email.toLowerCase();
+      const seUsers = usersRows.filter(
+        (u: any) =>
+          u.role === 'SE' &&
+          u.is_active &&
+          (!isSmScoped || String(u.supervisor_email || '').toLowerCase() === smEmailLower)
+      );
       const seTeamPerformance = seUsers.map((se: any) => {
         const email = String(se.email).toLowerCase();
         const myLeads = leadsRows.filter((l: any) => String(l.owner_se_email).toLowerCase() === email);
@@ -6346,6 +6381,16 @@ const server = http.createServer(async (req, res) => {
               WHERE tenant_id = ${user.tenantId}
                 AND LOWER(email) = LOWER(${user.email})
                 AND is_active = TRUE
+              ORDER BY name ASC
+            `
+          : user.role === 'SM'
+          ? sql`
+              SELECT email, name, project_id, phone
+              FROM sales_os.app_users
+              WHERE tenant_id = ${user.tenantId}
+                AND role = 'SE'
+                AND is_active = TRUE
+                AND LOWER(COALESCE(supervisor_email, '')) = LOWER(${user.email})
               ORDER BY name ASC
             `
           : sql`

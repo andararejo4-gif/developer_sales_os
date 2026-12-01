@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-168 | 2026-12-01 | Isolasi Hierarki Sales Manager (SM) -> Sales Executive (SE) per Akun SM
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0044_sm_se_hierarchy_isolation.sql` (kolom `supervisor_email` + index di `sales_os.app_users` & backfill `raka@andararejomakmur.co.id` ke `sm@andararejomakmur.co.id`), `server/auth.ts` (`listTenantUsers` & `createTenantUser` set/filter `supervisor_email` untuk `SM`), `server/index.ts` (scope `/api/dashboard/summary`, `/api/sm/daily-report`, `/api/se/field-logs`, `/api/se/live-location`, `/api/org/users` per `supervisor_email` bila `user.role === 'SM'`), & `src/App.tsx` (tidak fallback ke dummy `seTeamState` saat `realSummary.seTeamPerformance` kosong).
+- Alasan/keputusan: Mencegah SM baru (mis. `agung.baskoro53@gmail.com`) melihat SE milik SM lain dalam satu tenant.
+- Verifikasi: `rtk bun run build`, `rtk bun test tests/developer-user-management.test.ts tests/multi-tenant-isolation-e2e.test.ts`, & migrasi `0044` lokal.
+- Berikutnya: Push & deploy jika diminta user.
+
 ## P-167 | 2026-12-01 | Gunakan Nama & Email Akun Login Asli (`authSession`) di Semua Akun (Tanpa Hardcoded `USERS_BY_ROLE`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

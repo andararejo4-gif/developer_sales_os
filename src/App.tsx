@@ -3417,7 +3417,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3549,7 +3549,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -3566,7 +3566,20 @@ export default function App() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-warmborder text-sm">
-                      {(realSummary?.seTeamPerformance?.length ? realSummary.seTeamPerformance : seTeamState).map((se: any) => (
+                      {(() => {
+                        const rows = Array.isArray(realSummary?.seTeamPerformance)
+                          ? realSummary.seTeamPerformance
+                          : seTeamState;
+                        if (rows.length === 0) {
+                          return (
+                            <tr>
+                              <td colSpan={7} className="py-8 px-5 text-center text-xs text-warmmuted">
+                                Belum ada SE binaan di bawah akun SM ini. Klik <strong>+ Tambah SE Baru</strong> untuk menambahkan.
+                              </td>
+                            </tr>
+                          );
+                        }
+                        return rows.map((se: any) => (
                         <tr key={se.seId} className="hover:bg-sandstone/40">
                           <td className="py-3 px-5">
                             <span className="font-bold text-espresso">{se.nama}</span>
@@ -3605,7 +3618,8 @@ export default function App() {
                             <span className="text-[11px] font-normal text-warmmuted">({se.scorecardKategori})</span>
                           </td>
                         </tr>
-                      ))}
+                        ));
+                      })()}
                     </tbody>
                   </table>
                 </div>
@@ -3965,7 +3979,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4239,7 +4253,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4352,7 +4366,7 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows.length ? realScorecardRows : (realSummary?.seTeamPerformance || [])} />
+                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">

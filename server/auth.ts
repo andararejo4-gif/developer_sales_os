@@ -640,15 +640,32 @@ export const BASIC_ORG_ROLES = [
 
 export type BasicOrgRole = (typeof BASIC_ORG_ROLES)[number];
 
-export async function listTenantUsers(tenantId: string) {
-  const rows = await sql`
-    SELECT id, email, name, role, tenant_id, project_id, phone, is_active, totp_enabled, created_at
-    FROM sales_os.app_users
-    WHERE tenant_id = ${tenantId}
-      AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
-      AND LOWER(email) NOT LIKE '%@developersalesos.com'
-    ORDER BY created_at DESC
-  `;
+export async function listTenantUsers(
+  tenantId: string,
+  actor?: { role: string; email: string }
+) {
+  const isSmScoped = actor?.role === 'SM';
+  const rows = isSmScoped
+    ? await sql`
+        SELECT id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at
+        FROM sales_os.app_users
+        WHERE tenant_id = ${tenantId}
+          AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+          AND LOWER(email) NOT LIKE '%@developersalesos.com'
+          AND (
+            LOWER(COALESCE(supervisor_email, '')) = LOWER(${actor.email})
+            OR LOWER(email) = LOWER(${actor.email})
+          )
+        ORDER BY created_at DESC
+      `
+    : await sql`
+        SELECT id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at
+        FROM sales_os.app_users
+        WHERE tenant_id = ${tenantId}
+          AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+          AND LOWER(email) NOT LIKE '%@developersalesos.com'
+        ORDER BY created_at DESC
+      `;
   return rows.map((r: any) => ({
     id: String(r.id),
     email: String(r.email),
@@ -657,6 +674,7 @@ export async function listTenantUsers(tenantId: string) {
     tenantId: String(r.tenant_id),
     projectId: String(r.project_id),
     phone: r.phone ? String(r.phone) : null,
+    supervisorEmail: r.supervisor_email ? String(r.supervisor_email) : '',
     isActive: Boolean(r.is_active),
     totpEnabled: Boolean(r.totp_enabled),
     createdAt: r.created_at,
@@ -672,6 +690,7 @@ export async function createTenantUser(
     role: string;
     password: string;
     projectId?: string;
+    supervisorEmail?: string;
   }
 ) {
   if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
@@ -701,14 +720,18 @@ export async function createTenantUser(
 
   const passwordHash = hashPassword(password);
   const projectId = String(params.projectId || actor.projectId || 'the-park-sukoharjo').trim();
+  const supervisorEmail =
+    actor.role === 'SM'
+      ? actor.email.toLowerCase()
+      : String(params.supervisorEmail || '').trim().toLowerCase();
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
-      email, name, role, tenant_id, project_id, phone, password_hash, is_active
+      email, name, role, tenant_id, project_id, phone, supervisor_email, password_hash, is_active
     ) VALUES (
       ${email}, ${name}, ${role}, ${actor.tenantId}, ${projectId},
-      ${params.phone?.trim() || null}, ${passwordHash}, TRUE
+      ${params.phone?.trim() || null}, ${supervisorEmail}, ${passwordHash}, TRUE
     )
-    RETURNING id, email, name, role, tenant_id, project_id, phone, is_active, totp_enabled, created_at
+    RETURNING id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at
   `;
   const row = inserted[0];
   return {
