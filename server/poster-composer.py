@@ -4,7 +4,7 @@ import json
 import os
 import sys
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+from PIL import Image, ImageDraw, ImageFilter, ImageFont, ImageStat
 
 EMERALD = (11, 56, 42)
 EMERALD_DEEP = (6, 34, 26)
@@ -107,8 +107,17 @@ def add_sky(base, need):
     return tall.resize((W, H), Image.Resampling.LANCZOS)
 
 
-def place_logo(base, logo_path):
-    """Plakat emerald berbingkai emas menggantung dari tepi atas; logo putih+emas selalu kontras."""
+def is_top_sky_clean(base, x0, x1, y1):
+    """Deteksi apakah zona langit atas cukup bersih & terang untuk logo langsung tanpa kotak/card."""
+    zone = base.crop((max(0, x0), 0, min(base.width, x1), max(16, y1))).convert("L")
+    stat = ImageStat.Stat(zone)
+    mean_lum = stat.mean[0]
+    std_lum = stat.stddev[0]
+    return mean_lum >= 105 and std_lum <= 32
+
+
+def place_logo(base, logo_path, force_mode="auto"):
+    """Adaptive logo: langsung tanpa kotak bila langit atas bersih & terang; pakai plakat emerald-emas bila padat/gelap."""
     if not os.path.exists(logo_path):
         raise FileNotFoundError(f"Logo wajib tidak ditemukan: {logo_path}")
     W, H = base.size
@@ -130,6 +139,18 @@ def place_logo(base, logo_path):
     scale = min((pw - pad_x * 2) / logo.width, (ph - pad_y * 2) / logo.height)
     lw, lh = int(logo.width * scale), int(logo.height * scale)
     x0, r = (W - pw) // 2, int(W * 0.035)
+
+    use_cardless = force_mode == "cardless" or (
+        force_mode == "auto" and is_top_sky_clean(base, x0, x0 + pw, ph)
+    )
+    if use_cardless:
+        resized = logo.resize((lw, lh), Image.Resampling.LANCZOS)
+        lx, ly = (W - lw) // 2, int(H * 0.018)
+        shadow = Image.new("RGBA", base.size, (0, 0, 0, 0))
+        shadow.paste((8, 22, 18, 120), (lx, ly + max(2, H // 420)), resized.getchannel("A"))
+        base.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(W * 0.008)))
+        base.alpha_composite(resized, (lx, ly))
+        return
 
     def plaque_mask(inset):
         m = Image.new("L", (pw * k, (ph + r) * k), 0)

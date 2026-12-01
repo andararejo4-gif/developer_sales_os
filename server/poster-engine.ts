@@ -38,7 +38,11 @@ export interface PosterBrief {
   reason?: string;
 }
 
-export type CardSignature = Pick<PosterBrief, 'theme' | 'panel' | 'icon' | 'material' | 'ornament' | 'layout'> & { hook: string };
+export type CardSignature = Pick<PosterBrief, 'theme' | 'panel' | 'icon' | 'material' | 'ornament' | 'layout'> & {
+  hook: string;
+  pov?: string;
+  cardStyle?: string;
+};
 
 interface Theme {
   label: string;
@@ -441,7 +445,7 @@ export function expectedTexts(b: PosterBrief, concept: PosterConcept): string[] 
 }
 
 export const EXACT_HOUSES =
-  'Place the EXACT houses of the attached picture into this new scene: keep their geometry, roofs, windows, louvers, panels and ground floor unchanged; only relight them and extend the row. Also keep its layout: empty sky above, houses in the middle, paving below. Do not redesign, simplify or mirror anything. Ignore its blurred paving and the vertical join at the left.';
+  'Rebuild the EXACT architecture of the attached picture in this new camera angle and lighting: keep the roof slope (low left, high right), trapezoid window, narrow vertical window, vertical teak louvers, ivory stucco panels and charcoal ground floor unchanged; only change the camera POV, relight them, and extend the continuous row edge-to-edge with zero empty gap on the right. Do not redesign, simplify or mirror any roof. Ignore the reference framing, sky, blurred paving and vertical join.';
 export const LUXURY_LIGHT =
   'LUXURY LIGHTING (five-star resort feeling): golden rim light along every roof edge; radiant warm amber light from every window with elegant interiors and sheer curtains visible; grazing wall-washers on the ivory walls; glowing teak soffits with hidden LED strips; bright carport downlights on polished cars; lit garden uplights and bollards; mirror-wet paving reflecting all the light. High dynamic range, bright facades, luxurious contrast. Immaculate tropical planting that never hides the facades.';
 export const TYPO_RULE =

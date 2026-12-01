@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-180 | 2026-12-01 | Flow Carousel Flat 5 Lembar (4 Carousel + 1 Poster) dengan POV Unik, Interior Furnitur, & Card/Logo Adaptif
+- Oleh: Saya (IT-kantor)
+- Status: selesai, teruji 5 gambar pilot lokal, live di `hades`, & push `main`
+- Ubah: `server/pov-library.ts` (8 POV unik termasuk `DIAGONAL_STREET`, `INTERIOR_LIVING_TRAPEZOID`, `FRONTAL_3UNIT_BRIGHT`, `FRONTAL_2UNIT_HERO`, `TELE_RHYTHM_ROW`, `ARCHITECTURE_LOCK`, `ROW_CONTINUITY_RULE`, & `shouldIncludePeople`), `server/card-library.ts` (5 gaya adaptif: cardless `EDITORIAL_OPEN`/`HERO_METRIC_OPEN`, ringan `FLOATING_PILLS`, & card `SIDE_GLASS_STACK`/`BOTTOM_EMERALD_CARD`), `server/poster-engine.ts` (hapus kunci layout frontal di `EXACT_HOUSES`, tambah `pov`/`cardStyle` di `CardSignature`), `server/poster-planner.ts` (`CAROUSEL_SLIDES = 5`: 4 carousel + 1 poster penutup, 5 POV wajib beda per carousel), `server/poster-composer.py` (adaptive logo: transparan langsung pada langit bersih/terang vs plakat emerald-emas pada latar gelap/ramai), `server/content-media-worker.ts` (sinkron `CAROUSEL_SLIDES = 5`), `tests/poster-variety.test.ts`, & `scripts/poster_pov_pilot.ts`.
+- Alasan/keputusan: Mengatasi slide carousel yang sebelumnya 100% identik (POV frontal & card sama), menyelaraskan carousel flat 5 lembar, dan memverifikasi pilot 5 gambar berurutan 1-per-1 ke `docs/poster-engine/pov-pilot/`.
+- Verifikasi: `rtk bun test tests/poster-variety.test.ts tests/totp-2fa-guardrails.test.ts` (`12 pass, 0 fail`), `bun build server/index.ts` (`8.74 MB`), pilot 5/5 DONE (`slide_1.png`–`slide_5.png` ditarik lokal), deploy `dist-server.mjs` + `poster-composer.py` ke `hades` -> `/api/health` ok, & push `main`.
+- Berikutnya: Jika ingin atap frontal 100% single-pitch tanpa gable pada slide frontal, upload `ref-fasad-potret.jpg` & `ref-fasad-baris.jpg` ke project Flow aktif lalu aktifkan `FLOW_USE_REFERENCE=true`.
+
 ## P-179 | 2026-12-01 | Pool 5 API Key Zernio (2 Koneksi/Key = 10 Slot Global + Auto-Failover)
 - Oleh: Saya (IT-kantor)
 - Status: selesai & live di `hades`

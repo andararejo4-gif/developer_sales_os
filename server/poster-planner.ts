@@ -6,8 +6,21 @@
 
 import { DENAH_FACTS, isHarshHook, type UnitType } from './visual-bible';
 import {
+  ARCHITECTURE_LOCK,
+  NO_PEOPLE_CLAUSE,
+  OPTIONAL_PEOPLE_CLAUSE,
+  POVS,
+  pickCarouselPovs,
+  shouldIncludePeople,
+  type PovId,
+} from './pov-library';
+import {
+  buildCardPromptBlock,
+  pickCardStyleForSlide,
+  type CardStyleId,
+} from './card-library';
+import {
   EXAMPLE_HEADS,
-  FIT_HEADS,
   MOFU_COVERS,
   POSTER_HOOKS,
   PROOFS,
@@ -33,8 +46,8 @@ import {
   SKY_SUFFIX,
   THEMES,
   TYPO_RULE,
-  BUILDING_BIBLE,
   askWriter,
+  barText,
   checkBrief,
   compileBannerPrompt,
   expectedTexts,
@@ -48,14 +61,16 @@ import {
 export const POSTER_MODEL = 'Nano Banana Pro';
 /** Aset yang sudah ada di project Google Flow (akun acc1). */
 export const POSTER_REFERENCE = 'ref-fasad-potret.jpg';
-/** 5 foto konten + 1 poster marketing di akhir. */
-export const CAROUSEL_SLIDES = 6;
+/** Flat 5 lembar: 4 slide carousel + 1 poster penutup di akhir. */
+export const CAROUSEL_SLIDES = 5;
 
 export interface RenderMeta {
   model: string;
   reference?: string;
   layout: 'banner' | 'cover' | 'content' | 'denah';
   unitType?: UnitType;
+  pov?: PovId;
+  cardStyle?: CardStyleId;
   expected: string[];
   signature?: CardSignature;
   /** Judul slide, dicatat agar tidak terulang. */
@@ -163,18 +178,57 @@ async function briefFor(concept: PosterConcept, recent: CardSignature[], used: s
   }
 }
 
-function bannerImage(brief: PosterBrief, concept: PosterConcept): PlannedImage {
+function bannerImage(brief: PosterBrief, concept: PosterConcept, povId?: PovId, cardStyleOverride?: CardStyleId): PlannedImage {
+  const pov = povId ? POVS[povId] : POVS.FRONTAL_2UNIT_HERO;
+  const cardId: CardStyleId = cardStyleOverride || (pov.allowCardless ? 'HERO_METRIC_OPEN' : 'BOTTOM_EMERALD_CARD');
+  const useRef = process.env.FLOW_USE_REFERENCE === 'true' && Boolean(pov.reference);
+  const prompt = povId
+    ? finish([
+        MASTER_HEAD,
+        'Format: Instagram closing marketing poster, vertical 3:4.',
+        useRef ? EXACT_HOUSES : '',
+        pov.skyZone !== 'interior-top' ? ARCHITECTURE_LOCK : '',
+        pov.camera,
+        pov.rowRule,
+        NO_PEOPLE_CLAUSE,
+        THEMES[brief.theme].scene + SKY_SUFFIX,
+        LUXURY_LIGHT,
+        MASTER_TAIL,
+        TYPO_RULE,
+        ...buildCardPromptBlock({
+          cardId,
+          pov,
+          headline1: brief.hook1,
+          headline2: brief.hook2,
+          subline: RIBBONS[brief.ribbon].text,
+          inkRule: THEMES[brief.theme].ink,
+          materialDesc: MATERIALS[brief.material],
+          panelShapeDesc: PANELS[brief.panel],
+          iconStyleDesc: ICONS[brief.icon],
+          ornamentDesc: ORNAMENTS[brief.ornament],
+          points: brief.factIds.map((id) => ({
+            icon: FACTS[id].icon,
+            title: FACTS[id].title,
+            sub: FACTS[id].sub,
+          })),
+          goldBar: barText(brief.bar, concept.cluster),
+          footerText: FOOTERS[brief.footer],
+        }),
+      ].filter(Boolean))
+    : compileBannerPrompt(brief, concept);
   return {
-    prompt: compileBannerPrompt(brief, concept),
+    prompt,
     kicker: '',
     headline: `${brief.hook1} ${brief.hook2}`,
     subheadline: RIBBONS[brief.ribbon].text,
     meta: {
       model: POSTER_MODEL,
-      reference: POSTER_REFERENCE,
+      reference: useRef ? pov.reference : undefined,
       layout: 'banner',
+      pov: pov.id as PovId,
+      cardStyle: cardId,
       expected: expectedTexts(brief, concept),
-      signature: signatureOf(brief),
+      signature: { ...signatureOf(brief), pov: pov.id, cardStyle: cardId },
       headline: `${brief.hook1} ${brief.hook2}`,
       attempt: 0,
     },
@@ -195,48 +249,42 @@ export async function planBanner(p: PlanInput): Promise<PlannedImage[]> {
   return [bannerImage(await briefFor(p.concept, p.recent, p.used, p.seed, p.budgetMs), p.concept)];
 }
 
-// --------------------------------------------------------------------- carousel
-
-const CLOSE_ROW =
-  'The neighbouring identical houses are cropped at both edges of the frame, attached without a gap; the row never looks finished. All roofs rise to the right. Straight verticals.';
-
-/** Semua sudut memakai gambar referensi fasad; interior/clubhouse menunggu foto asli. */
-const SHOTS = {
-  ROW: `SHOT: frontal street view very close to the row, low eye level, two complete houses. ${CLOSE_ROW}`,
-  FACADE: `SHOT: majestic close view of ONE house filling most of the frame, glowing trapezoid window, teak louvers and soffit in rich detail. ${CLOSE_ROW}`,
-  CARPORT: `SHOT: low close view of ONE house centred on its carport and garage with a polished car, timber door and warm downlights, upper floor and roof visible above. ${CLOSE_ROW}`,
-  ENTRANCE: `SHOT: elegant close view of ONE house entrance: timber door, warm wall lights, garden path and bollards, upper floor and roof visible above. ${CLOSE_ROW}`,
-};
-type ShotId = keyof typeof SHOTS;
+// --------------------------------------------------------------------- carousel (Flat 5 slides: 4 carousel + 1 poster)
 
 const SWIPE = 'GESER UNTUK SELENGKAPNYA';
+const PANEL_KEYS = Object.keys(PANELS);
+const MATERIAL_KEYS = Object.keys(MATERIALS);
+const ICON_KEYS = Object.keys(ICONS);
+const ORNAMENT_KEYS = Object.keys(ORNAMENTS);
 
-function scene(brief: PosterBrief, shot: ShotId): string[] {
-  return [
+function rotateBriefForSlide(brief: PosterBrief, slideIndex: number): PosterBrief {
+  if (slideIndex === 0) return brief;
+  return {
+    ...brief,
+    panel: PANEL_KEYS[(PANEL_KEYS.indexOf(brief.panel) + slideIndex) % PANEL_KEYS.length],
+    material: MATERIAL_KEYS[(MATERIAL_KEYS.indexOf(brief.material) + slideIndex) % MATERIAL_KEYS.length],
+    icon: ICON_KEYS[(ICON_KEYS.indexOf(brief.icon) + slideIndex) % ICON_KEYS.length],
+    ornament: ORNAMENT_KEYS[(ORNAMENT_KEYS.indexOf(brief.ornament) + slideIndex) % ORNAMENT_KEYS.length],
+  };
+}
+
+function sceneForPov(brief: PosterBrief, povId: PovId, includePeople: boolean): string[] {
+  const pov = POVS[povId];
+  const isExterior = pov.skyZone !== 'interior-top';
+  const useRef = process.env.FLOW_USE_REFERENCE === 'true' && Boolean(pov.reference);
+  const lines = [
     MASTER_HEAD,
     'Format: Instagram carousel slide, vertical 3:4.',
-    EXACT_HOUSES,
-    BUILDING_BIBLE,
-    SHOTS[shot],
+    useRef ? EXACT_HOUSES : '',
+    isExterior ? ARCHITECTURE_LOCK : '',
+    pov.camera,
+    pov.rowRule,
+    includePeople ? OPTIONAL_PEOPLE_CLAUSE : NO_PEOPLE_CLAUSE,
     THEMES[brief.theme].scene + SKY_SUFFIX,
     LUXURY_LIGHT,
     MASTER_TAIL,
   ];
-}
-
-function headlineLines(brief: PosterBrief, l1: string, l2: string): string[] {
-  return [
-    TYPO_RULE,
-    `- HEADLINE, two stacked centred lines, by far the strongest element, large bold high-contrast display serif (Playfair Display style, title case), about 78% of the image width: line 1 "${l1}", line 2 slightly larger "${l2}"; ${THEMES[brief.theme].ink}. Under line 2 a fine hand-brushed gold stroke.`,
-  ];
-}
-
-function panelLine(brief: PosterBrief): string {
-  return `- PANEL: floating, inset 6% from left and right, shape: ${PANELS[brief.panel]}. Surface: ${MATERIALS[brief.material]}. Double champagne-gold bevelled metallic frame with glints at the corners, golden halo along the top edge, deep soft shadow behind.`;
-}
-
-function foliage(brief: PosterBrief): string {
-  return `- FRESH FOLIAGE IN FRONT: ${ORNAMENTS[brief.ornament]}, golden backlight, softly out of focus, sweeping in from both bottom corners, with two satin champagne-gold ribbon curves. Never covering text or icons.`;
+  return lines.filter(Boolean);
 }
 
 function finish(lines: string[]): string {
@@ -245,88 +293,168 @@ function finish(lines: string[]): string {
   return prompt;
 }
 
-function slide(prompt: string[], head: Lines, sub: string, meta: Pick<RenderMeta, 'layout' | 'expected' | 'unitType'>): PlannedImage {
+function slide(
+  prompt: string[],
+  head: Lines,
+  sub: string,
+  meta: Pick<RenderMeta, 'layout' | 'expected' | 'unitType' | 'pov' | 'cardStyle' | 'signature'>
+): PlannedImage {
   const headline = `${head[0]} ${head[1]}`;
+  const pov = meta.pov ? POVS[meta.pov] : undefined;
+  const useRef = process.env.FLOW_USE_REFERENCE === 'true';
   return {
     prompt: finish(prompt),
     kicker: '',
     headline,
     subheadline: sub,
-    meta: { model: POSTER_MODEL, reference: POSTER_REFERENCE, headline, attempt: 0, ...meta },
+    meta: {
+      model: POSTER_MODEL,
+      reference: useRef ? (pov ? pov.reference : POSTER_REFERENCE) : undefined,
+      headline,
+      attempt: 0,
+      ...meta,
+    },
   };
 }
 
-function coverImage(brief: PosterBrief, head: Lines): PlannedImage {
+function coverImage(brief: PosterBrief, head: Lines, povId: PovId, cardId: CardStyleId, includePeople: boolean): PlannedImage {
   const ribbon = RIBBONS[brief.ribbon].text;
+  const pov = POVS[povId];
   return slide(
     [
-      ...scene(brief, 'ROW'),
-      'COMPOSITION, from top to bottom: 0-17% ABSOLUTELY EMPTY open sky (no text, no logo, no plaque); 19-38% headline and ribbon; 38-88% the two large majestic houses and the mirror-wet lane; 90-97% one slim footer.',
-      ...headlineLines(brief, head[0], head[1]),
-      `- RIBBON under the headline: a slim glossy dark-emerald capsule with gold border and one fresh leaf on its end, italic ivory serif: "${ribbon}"`,
-      `- FOOTER near the bottom, centred: a slim floating capsule, surface ${MATERIALS[brief.material]}, gold frame, small wide-spaced gold capitals "${SWIPE}" between two tiny gold leaves.`,
-      foliage(brief),
+      ...sceneForPov(brief, povId, includePeople),
+      TYPO_RULE,
+      ...buildCardPromptBlock({
+        cardId,
+        pov,
+        headline1: head[0],
+        headline2: head[1],
+        subline: ribbon,
+        inkRule: THEMES[brief.theme].ink,
+        materialDesc: MATERIALS[brief.material],
+        panelShapeDesc: PANELS[brief.panel],
+        iconStyleDesc: ICONS[brief.icon],
+        ornamentDesc: ORNAMENTS[brief.ornament],
+        footerText: SWIPE,
+      }),
     ],
     head,
     ribbon,
-    { layout: 'cover', expected: [head[0], head[1], ribbon, SWIPE] }
+    {
+      layout: 'cover',
+      pov: povId,
+      cardStyle: cardId,
+      signature: { ...signatureOf(brief), pov: povId, cardStyle: cardId },
+      expected: [head[0], head[1], ribbon, SWIPE],
+    }
   );
 }
 
-/** Slide isi: satu judul + satu card ringkas 2-3 poin. */
-function pointsImage(brief: PosterBrief, head: Lines, points: Point[], shot: ShotId): PlannedImage {
-  const features = points.map(([icon, title, sub], i) => `${i + 1}) icon: ${icon}, title "${title}", sub-line "${sub}"`).join('; ');
+/** Slide isi: POV unik + card adaptif (tanpa card bila background bersih, pakai card bila padat). */
+function pointsImage(
+  brief: PosterBrief,
+  head: Lines,
+  points: Point[],
+  povId: PovId,
+  cardId: CardStyleId,
+  includePeople: boolean
+): PlannedImage {
+  const pov = POVS[povId];
   return slide(
     [
-      ...scene(brief, shot),
-      'COMPOSITION, from top to bottom: 0-17% ABSOLUTELY EMPTY calm sky (no text, no logo, no plaque); 19-35% the headline; 35-79% the house; 79-98% one compact card.',
-      ...headlineLines(brief, head[0], head[1]),
-      'COMPACT CARD (luxurious like a five-star hotel invitation, real depth, never flat):',
-      panelLine(brief),
-      `- FEATURES: ${points.length} equal columns in one row separated by thin fading vertical gold lines. Every feature uses ${ICONS[brief.icon]}; bold title, thinner sub-line. ${features}. Nothing else on the card.`,
-      foliage(brief),
-      '- All card text sharp, level, inside the panel with even margins.',
+      ...sceneForPov(brief, povId, includePeople),
+      TYPO_RULE,
+      ...buildCardPromptBlock({
+        cardId,
+        pov,
+        headline1: head[0],
+        headline2: head[1],
+        inkRule: THEMES[brief.theme].ink,
+        materialDesc: MATERIALS[brief.material],
+        panelShapeDesc: PANELS[brief.panel],
+        iconStyleDesc: ICONS[brief.icon],
+        ornamentDesc: ORNAMENTS[brief.ornament],
+        points: points.map(([icon, title, sub]) => ({ icon, title, sub })),
+      }),
     ],
     head,
     points.map((x) => `${x[1]}: ${x[2]}`).join(' · '),
-    { layout: 'content', expected: [head[0], head[1], ...points.flatMap((x) => [x[1], x[2]])] }
+    {
+      layout: 'content',
+      pov: povId,
+      cardStyle: cardId,
+      signature: { ...signatureOf(brief), pov: povId, cardStyle: cardId },
+      expected: [head[0], head[1], ...points.flatMap((x) => [x[1], x[2]])],
+    }
   );
 }
 
 const factPoints = (ids: string[]): Point[] => ids.map((id) => [FACTS[id].icon, FACTS[id].title, FACTS[id].sub]);
 
-/** Slide denah: AI hanya menggambar suasana & judul; denah ASLI ditempel poster-composer. */
-function denahImage(brief: PosterBrief, unitType: UnitType): PlannedImage {
+/** Slide denah: AI menggambar suasana & judul dengan POV unik; denah ASLI ditempel poster-composer. */
+function denahImage(brief: PosterBrief, unitType: UnitType, povId: PovId): PlannedImage {
   const head: Lines = ['Denah Asli', `Tipe ${unitType}`];
   return slide(
     [
-      ...scene(brief, 'FACADE'),
-      'COMPOSITION, from top to bottom: 0-17% ABSOLUTELY EMPTY open sky (no text, no logo, no plaque); 19-35% the headline; the house below, its lower part simple and darker because a floor-plan panel will cover the lower 60%. No card, no panel, no other text.',
-      ...headlineLines(brief, head[0], head[1]),
+      ...sceneForPov(brief, povId, false),
+      'COMPOSITION, from top to bottom: 0-16% ABSOLUTELY EMPTY open sky (no text, no logo, no plaque); 18-35% the headline; the house below, its lower part calm and slightly darker because a real floor-plan panel will cover the lower 60%. No card, no panel, no other text.',
+      TYPO_RULE,
+      `- HEADLINE, two stacked centred lines, bold high-contrast Playfair Display serif: line 1 "${head[0]}", line 2 slightly larger "${head[1]}"; ${THEMES[brief.theme].ink}. Under line 2 a fine gold stroke.`,
     ],
     head,
     DENAH_FACTS[unitType].title,
-    { layout: 'denah', unitType, expected: head }
+    {
+      layout: 'denah',
+      unitType,
+      pov: povId,
+      cardStyle: 'EDITORIAL_OPEN',
+      signature: { ...signatureOf(brief), pov: povId, cardStyle: 'EDITORIAL_OPEN' },
+      expected: head,
+    }
   );
 }
 
-/** TOFU: sampul, 3 tips, contoh nyata. Memberi manfaat dulu, tanpa harga. */
-function tofuSlides(p: PlanInput, brief: PosterBrief): PlannedImage[] {
+/** TOFU (4 slide cerita + 1 poster penutup = 5 lembar): sampul, 2 tips, contoh nyata. */
+function tofuSlides(p: PlanInput, brief: PosterBrief, povs: PovId[], usedCards: Set<CardStyleId>): PlannedImage[] {
   const story = storyFor(p.concept);
   const cover = chooseLines(story.covers, p.used, `${p.seed}:c`);
   const used = [...p.used, keyOf(cover)];
-  const tips = shuffled(story.tips, `${p.seed}:t`).sort((a, b) => used.lastIndexOf(keyOf(a.head)) - used.lastIndexOf(keyOf(b.head))).slice(0, 3);
+  const tips = shuffled(story.tips, `${p.seed}:t`)
+    .sort((a, b) => used.lastIndexOf(keyOf(a.head)) - used.lastIndexOf(keyOf(b.head)))
+    .slice(0, 2);
   const facts = story.facts.filter((id) => inScope(FACTS[id].scope, p.concept)).slice(0, 3);
-  const shots: ShotId[] = ['ENTRANCE', 'FACADE', 'CARPORT'];
-  return [
-    coverImage(brief, cover),
-    ...tips.map((tip, i) => pointsImage(brief, tip.head, tip.points, shots[i])),
-    pointsImage(brief, chooseLines(EXAMPLE_HEADS, used, `${p.seed}:x`), factPoints(facts), 'ROW'),
+
+  const coverCard = pickCardStyleForSlide({ pov: POVS[povs[0]], role: 'cover', usedCardsInCarousel: usedCards, seedIndex: hash(`${p.seed}:c0`) });
+  usedCards.add(coverCard);
+
+  const slides: PlannedImage[] = [
+    coverImage(rotateBriefForSlide(brief, 0), cover, povs[0], coverCard, shouldIncludePeople(povs[0], 0, p.seed)),
   ];
+
+  tips.forEach((tip, i) => {
+    const idx = i + 1;
+    const card = pickCardStyleForSlide({ pov: POVS[povs[idx]], role: 'content', usedCardsInCarousel: usedCards, seedIndex: hash(`${p.seed}:c${idx}`) });
+    usedCards.add(card);
+    slides.push(pointsImage(rotateBriefForSlide(brief, idx), tip.head, tip.points, povs[idx], card, shouldIncludePeople(povs[idx], idx, p.seed)));
+  });
+
+  const exCard = pickCardStyleForSlide({ pov: POVS[povs[3]], role: 'content', usedCardsInCarousel: usedCards, seedIndex: hash(`${p.seed}:c3`) });
+  usedCards.add(exCard);
+  slides.push(
+    pointsImage(
+      rotateBriefForSlide(brief, 3),
+      chooseLines(EXAMPLE_HEADS, used, `${p.seed}:x`),
+      factPoints(facts),
+      povs[3],
+      exCard,
+      shouldIncludePeople(povs[3], 3, p.seed)
+    )
+  );
+  return slides;
 }
 
-/** MOFU: sampul, 2 bukti, denah asli, cocok untuk siapa. */
-function mofuSlides(p: PlanInput, brief: PosterBrief, unitType: UnitType): PlannedImage[] {
+/** MOFU (4 slide cerita + 1 poster penutup = 5 lembar): sampul, 2 bukti, denah asli. */
+function mofuSlides(p: PlanInput, brief: PosterBrief, unitType: UnitType, povs: PovId[], usedCards: Set<CardStyleId>): PlannedImage[] {
   const about = `${p.concept.pillarLabel} ${p.concept.pillarFocus}`;
   const usable = Object.entries(PROOFS).filter(([, x]) => inScope(x.scope, p.concept));
   const fresh = ([, x]: (typeof usable)[number]) => x.heads.filter((h) => p.used.includes(keyOf(h))).length;
@@ -335,24 +463,62 @@ function mofuSlides(p: PlanInput, brief: PosterBrief, unitType: UnitType): Plann
     ...shuffled(usable.filter(([, x]) => !x.match.test(about)), `${p.seed}:p`).sort((a, b) => fresh(a) - fresh(b)),
   ];
   const proofs = ranked.slice(0, 2);
-  const taken = new Set(proofs.flatMap(([, x]) => x.facts));
-  const fitFacts = ['KAMAR', 'GARASI', 'KELUARGA', 'TAMAN'].filter((id) => !taken.has(id)).slice(0, 2);
-  return [
-    coverImage(brief, chooseLines(MOFU_COVERS, p.used, `${p.seed}:c`)),
-    ...proofs.map(([id, x], i) => pointsImage(brief, chooseLines(x.heads, p.used, `${p.seed}:${id}`), factPoints(x.facts), i === 1 && x.shot === proofs[0][1].shot ? 'ENTRANCE' : x.shot)),
-    denahImage(brief, unitType),
-    pointsImage(brief, chooseLines(FIT_HEADS, p.used, `${p.seed}:f`), factPoints(fitFacts), 'CARPORT'),
+
+  const coverCard = pickCardStyleForSlide({ pov: POVS[povs[0]], role: 'cover', usedCardsInCarousel: usedCards, seedIndex: hash(`${p.seed}:mc0`) });
+  usedCards.add(coverCard);
+
+  const slides: PlannedImage[] = [
+    coverImage(rotateBriefForSlide(brief, 0), chooseLines(MOFU_COVERS, p.used, `${p.seed}:c`), povs[0], coverCard, shouldIncludePeople(povs[0], 0, p.seed)),
   ];
+
+  proofs.forEach(([id, x], i) => {
+    const idx = i + 1;
+    const card = pickCardStyleForSlide({ pov: POVS[povs[idx]], role: 'content', usedCardsInCarousel: usedCards, seedIndex: hash(`${p.seed}:mc${idx}`) });
+    usedCards.add(card);
+    slides.push(
+      pointsImage(
+        rotateBriefForSlide(brief, idx),
+        chooseLines(x.heads, p.used, `${p.seed}:${id}`),
+        factPoints(x.facts),
+        povs[idx],
+        card,
+        shouldIncludePeople(povs[idx], idx, p.seed)
+      )
+    );
+  });
+
+  slides.push(denahImage(rotateBriefForSlide(brief, 3), unitType, povs[3]));
+  return slides;
 }
 
-/** 5 foto konten (cerita TOFU/MOFU) + foto ke-6 WAJIB poster marketing bergaya banner. */
+/** Flat 5 lembar: 4 foto carousel unik + 1 poster penutup di akhir. */
 export async function planCarousel(p: PlanInput, unitType: UnitType): Promise<PlannedImage[]> {
   const brief = await briefFor(p.concept, p.recent, p.used, p.seed, p.budgetMs);
-  const story = p.concept.stage === 'TOFU' ? tofuSlides(p, brief) : mofuSlides(p, brief, unitType);
+  const recentCoverPovs = p.recent.map((r) => r.pov).filter((x): x is string => Boolean(x));
+  const povs = pickCarouselPovs({
+    count: CAROUSEL_SLIDES,
+    seed: p.seed,
+    recentCoverPovs,
+    includeInterior: true,
+  });
+  const usedCards = new Set<CardStyleId>();
+  const story =
+    p.concept.stage === 'TOFU'
+      ? tofuSlides(p, brief, povs, usedCards)
+      : mofuSlides(p, brief, unitType, povs, usedCards);
+
   const used = [...p.used, ...story.map((x) => x.headline.toLowerCase())];
-  const [hook1, hook2] = used.includes(keyOf([brief.hook1, brief.hook2])) ? chooseLines(POSTER_HOOKS, used, `${p.seed}:z`) : [brief.hook1, brief.hook2];
-  const poster: PosterBrief = { ...brief, hook1, hook2, bar: 'PRICE' };
-  return [...story, bannerImage(poster, p.concept)];
+  const [hook1, hook2] = used.includes(keyOf([brief.hook1, brief.hook2]))
+    ? chooseLines(POSTER_HOOKS, used, `${p.seed}:z`)
+    : [brief.hook1, brief.hook2];
+  const poster: PosterBrief = { ...rotateBriefForSlide(brief, 4), hook1, hook2, bar: 'PRICE' };
+  const closingCard = pickCardStyleForSlide({
+    pov: POVS[povs[4]],
+    role: 'banner',
+    usedCardsInCarousel: usedCards,
+    seedIndex: hash(`${p.seed}:close`),
+  });
+  return [...story, bannerImage(poster, p.concept, povs[4], closingCard)];
 }
 
 /** Caption mengikuti isi slide. LLM dulu, gagal/melanggar = susunan baku dari judul slide. */

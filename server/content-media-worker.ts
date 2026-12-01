@@ -605,7 +605,7 @@ Balas HANYA JSON array valid berisi 3 objek (tanpa markdown fence).`;
               const isDeckFormat =
                 expectedFormat === 'Carousel Edukasi' ||
                 expectedFormat === 'Single Image + Visual Quote';
-              const maxSlides = expectedFormat === 'Single Image + Visual Quote' ? 1 : 6;
+              const maxSlides = expectedFormat === 'Single Image + Visual Quote' ? 1 : CAROUSEL_SLIDES;
               const cleanedDeck =
                 isDeckFormat && Array.isArray(item.slideDeck) && item.slideDeck.length > 0
                   ? item.slideDeck.slice(0, maxSlides).map((sl, sIdx) => ({
@@ -617,7 +617,7 @@ Balas HANYA JSON array valid berisi 3 objek (tanpa markdown fence).`;
                       bullets: Array.isArray(sl.bullets)
                         ? sl.bullets.slice(0, 3).map((b) => enforcePlaybookCompliance(String(b || '').trim())).filter(Boolean)
                         : undefined,
-                      isClosingPoster: Boolean(sl.isClosingPoster) || (maxSlides === 6 && sIdx === 5),
+                      isClosingPoster: Boolean(sl.isClosingPoster) || (maxSlides === CAROUSEL_SLIDES && sIdx === CAROUSEL_SLIDES - 1),
                       visualPrompt: sanitizeVisualPrompt(String(sl.visualPrompt || item.visualPrompt || ''), seName),
                       shotId: String(sl.shotId || ''),
                       unitType: Number(sl.unitType) || undefined,
@@ -1149,7 +1149,7 @@ export async function enqueueSlotMediaViaHermes(params: {
   const isSinglePoster =
     !isVideo && (fmtLower.includes('single') || fmtLower.includes('poster') || fmtLower.includes('quote'));
 
-  // Video = 3 klip Omni @8 detik + outro 2 logo; Single Poster = 1 poster megah; Carousel = 6 slide (5 cerita + 1 poster closing)
+  // Video = 3 klip Omni @8 detik + outro 2 logo; Single Poster = 1 poster megah; Carousel = flat 5 lembar (4 slide carousel + 1 poster closing)
   const targetCount = isVideo ? 3 : isSinglePoster ? 1 : CAROUSEL_SLIDES;
   const basePrompt = sanitizeVisualPrompt(params.visualPrompt || params.brief || params.title);
 
