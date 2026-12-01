@@ -2062,14 +2062,6 @@ export default function App() {
       >
         {/* Top Fixed Section */}
         <div className="shrink-0 px-5 pt-5 pb-3 border-b border-warmborder/60 min-h-0">
-          {/* Back to Public Homepage */}
-          <button
-            onClick={() => setViewMode('homepage')}
-            className="w-full mb-3 py-1.5 px-3 rounded-xl bg-sandstone hover:bg-warmborder text-[11px] font-bold text-espresso flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-warmborder"
-          >
-            <span>&larr; Beranda Publik</span>
-          </button>
-
           {/* Logo & OS Header */}
           <div className="flex items-center gap-3 pb-3 border-b border-warmborder">
             <div className="size-9 rounded-xl bg-terracotta text-white grid place-items-center font-extrabold text-sm shadow-sm shrink-0">

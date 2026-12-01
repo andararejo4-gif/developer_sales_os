@@ -1,7 +1,15 @@
-﻿# Progress Handover Log
+# Progress Handover Log
 
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
+
+## P-180 | 2026-12-01 | Hapus Tombol `Beranda Publik` dari Sidebar Dashboard
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (hapus tombol `← Beranda Publik` di bagian atas sidebar dashboard).
+- Alasan/keputusan: Permintaan user untuk menyederhanakan sidebar dashboard.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push & deploy jika diminta user.
 
 ## P-179 | 2026-12-01 | Pool 5 API Key Zernio (2 Koneksi/Key = 10 Slot Global + Auto-Failover)
 - Oleh: Saya (IT-kantor)
