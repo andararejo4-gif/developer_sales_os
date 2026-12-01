@@ -57,6 +57,14 @@ interface ReferralProgramPageProps {
   userRole?: string;
 }
 
+const formatNominalId = (val: number): string =>
+  Number.isFinite(val) ? Math.max(0, Math.round(val)).toLocaleString('id-ID') : '0';
+
+const parseNominalId = (raw: string): number => {
+  const digits = raw.replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+};
+
 export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   projectName = 'The Park Townhouse Sukoharjo',
   projectId = 'the-park-sukoharjo',
@@ -998,9 +1006,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                           <div>
                             <label className="font-semibold text-espresso block mb-1">Nominal Reward (Rp)</label>
                             <input
-                              type="number"
-                              value={editRewardAmount}
-                              onChange={(e) => setEditRewardAmount(Number(e.target.value))}
+                              type="text"
+                              inputMode="numeric"
+                              value={formatNominalId(editRewardAmount)}
+                              onChange={(e) => setEditRewardAmount(parseNominalId(e.target.value))}
                               className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-mono"
                             />
                           </div>
@@ -1086,19 +1095,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   <div>
                     <label className="font-medium text-espresso block mb-1">Fee Tetap per Akad (Rp)</label>
                     <input
-                      type="number"
-                      step={500000}
-                      value={partnerConfig.referralPartner.defaultAmount}
+                      type="text"
+                      inputMode="numeric"
+                      value={formatNominalId(partnerConfig.referralPartner.defaultAmount)}
                       onChange={(e) =>
                         setPartnerConfig({
                           ...partnerConfig,
                           referralPartner: {
                             ...partnerConfig.referralPartner,
-                            defaultAmount: Number(e.target.value) || 0,
+                            defaultAmount: parseNominalId(e.target.value),
                           },
                         })
                       }
-                      className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
+                      className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold font-mono"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
                       Rekomendasi blueprint: Rp 2.500.000 – Rp 5.000.000
@@ -1107,19 +1116,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   <div>
                     <label className="font-medium text-espresso block mb-1">Ambang Auto-Approve Payout (Rp)</label>
                     <input
-                      type="number"
-                      step={500000}
-                      value={partnerConfig.referralPartner.autoApprovePayoutThreshold}
+                      type="text"
+                      inputMode="numeric"
+                      value={formatNominalId(partnerConfig.referralPartner.autoApprovePayoutThreshold)}
                       onChange={(e) =>
                         setPartnerConfig({
                           ...partnerConfig,
                           referralPartner: {
                             ...partnerConfig.referralPartner,
-                            autoApprovePayoutThreshold: Number(e.target.value) || 0,
+                            autoApprovePayoutThreshold: parseNominalId(e.target.value),
                           },
                         })
                       }
-                      className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso"
+                      className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-mono"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
                       Verifikasi fraud otomatis oleh AI Guard

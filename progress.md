@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-172 | 2026-12-01 | Format Pemisah Titik Ribuan Input Nominal Rupiah (`ReferralProgramPage`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (tambah helper `formatNominalId`/`parseNominalId` untuk input `Fee Tetap per Akad (Rp)`, `Ambang Auto-Approve Payout (Rp)`, dan `Nominal Reward (Rp)` agar tampil dengan pemisah titik ribuan `id-ID` seperti `5.000.000`).
+- Alasan/keputusan: Memudahkan pembacaan nominal Rupiah jutaan pada modal Kustomisasi Skema Kemitraan dan form edit reward referral.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push & deploy jika diminta user.
+
 ## P-171 | 2026-12-01 | Perbaiki Responsivitas Mobile Dashboard Sales Partner (`ReferralProgramPage`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
