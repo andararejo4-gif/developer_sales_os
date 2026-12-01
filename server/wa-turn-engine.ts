@@ -39,7 +39,7 @@ export const INTENT_MODE = {
   OPT_OUT: 'DIAM',
   NEGO: 'SERAHKAN',
   KOMPLAIN: 'SERAHKAN',
-  TRANSAKSI: 'SERAHKAN',
+  TRANSAKSI: 'JAWAB',
   AGEN: 'SERAHKAN',
   TIDAK_JELAS: 'TANYA_BALIK',
 } as const satisfies Record<string, ReplyMode>;
@@ -81,8 +81,8 @@ export interface TurnReply {
 const ROUTER_URL = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
 const ROUTER_KEY = process.env.AI_ROUTER_API_KEY || '';
 const ROUTER_MODEL = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
-const READER_MODELS = [process.env.WA_READER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL];
-const WRITER_MODELS = [process.env.WA_WRITER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL];
+const READER_MODELS = [process.env.WA_READER_MODEL || 'cbai/glm-5.3-flash', 'cbai/glm-5.2', ROUTER_MODEL];
+const WRITER_MODELS = [process.env.WA_WRITER_MODEL || 'cbai/glm-5.3-flash', 'cbai/glm-5.2', ROUTER_MODEL];
 
 async function askJson(models: string[], content: string, temperature: number): Promise<Record<string, any>> {
   const errors: string[] = [];
@@ -92,7 +92,7 @@ async function askJson(models: string[], content: string, temperature: number): 
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${ROUTER_KEY}` },
         body: JSON.stringify({ model, stream: false, temperature, tools: [], tool_choice: 'none', messages: [{ role: 'user', content }] }),
-        signal: AbortSignal.timeout(25000),
+        signal: AbortSignal.timeout(15000),
       });
       if (!res.ok) throw new Error(`${model} (${res.status})`);
       const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
@@ -198,9 +198,9 @@ export function decideMode(r: TurnReading, turns: ChatTurn[]): { mode: ReplyMode
     SALAH_SASARAN: 'Mencari produk lain: luruskan dengan sopan.',
     PENUTUP: 'Obrolan sudah selesai, balasan tidak menambah apa pun.',
     OPT_OUT: 'Meminta tidak dihubungi lagi (UU PDP).',
-    NEGO: 'Permintaan di luar kewenangan AI: SE ajukan ke SM (§7.8).',
+    NEGO: 'Permintaan diskon/khusus di luar pricelist: jaga momentum, konfirmasi unit & skema lalu SE ajukan ke SM (§7.8).',
     KOMPLAIN: 'Keluhan: SE perlu menangani langsung.',
-    TRANSAKSI: 'Menyangkut pembayaran/dokumen resmi: SE menangani langsung.',
+    TRANSAKSI: 'Siap transaksi/booking: pandu langkah booking resmi (Booking Fee Rp5 Juta ke rekening PT Andara Rejo Makmur) & konfirmasi unit/skema.',
     AGEN: 'Kemungkinan agen/pesaing: SE yang memutuskan.',
     TIDAK_JELAS: 'Maksud belum jelas: tanyakan satu hal.',
   };
@@ -271,6 +271,13 @@ function writerPrompt(ctx: TurnContext, mode: Exclude<ReplyMode, 'DIAM'>, person
   const limit = maxChars(mode, persona);
   const first = !ctx.turns.some((t) => t.from === 'sales');
   const today = (ctx.now || new Date()).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  const closingStage = ['VISITED', 'HOT_NEGOTIATION'].includes(ctx.stage.toUpperCase());
+  const closingGuidance =
+    reading?.intent === 'TRANSAKSI'
+      ? 'PANDUAN CLOSING AKTIF: customer menanyakan proses booking/transaksi. Langsung pandu langkah resmi dengan hangat & tegas: Booking Fee Rp5.000.000 ke rekening resmi PT Andara Rejo Makmur (bukan rekening pribadi), konfirmasi unit & skema bayar (Cash/CT12/CT24/KPR), lalu tawarkan kirim formulir pemesanan atau bantu pra-cek berkas KPR (KTP, NPWP, slip gaji). Jangan menjawab pasif "saya cek dulu".\n'
+      : closingStage
+      ? 'TAHAP MENDEKATI CLOSING: prospek sudah survei/negosiasi. Bersikap konsultatif, mantap, dan arahkan ke langkah konkret berikutnya (konfirmasi unit incaran, simulasi final, pra-cek KPR, atau pengamanan unit via Booking Fee Rp5 Juta) — jangan kembali ke sapaan awareness awal.\n'
+      : '';
   return `Kamu ${ctx.seName}, sales The Park Townhouse Sukoharjo, sedang mengetik balasan WhatsApp. Tulis seperti manusia: natural, sopan, tidak seperti brosur atau robot.
 
 PERCAKAPAN (lama ke baru):
@@ -280,7 +287,7 @@ HARI INI: ${today}, pukul ${(ctx.now || new Date()).toLocaleTimeString('id-ID', 
 ${reading ? `YANG DIMINTA CUSTOMER: ${reading.ask || '-'}\nSEDANG MENJAWAB: ${reading.pending || '-'}\nSUDAH PERNAH DIJELASKAN (jangan diulang): ${reading.explained.join('; ') || '-'}` : `TUJUAN FOLLOW-UP (customer belum membalas): ${goal}`}
 
 MODE: ${mode}. ${MODE_RULE[mode]}
-${reading ? '' : 'Follow-up: 1-2 kalimat ringan, tanpa perkenalan ulang, tanpa menyebut fakta/harga baru, tanpa ajakan kunjungan bila TUJUAN tidak memintanya.\n'}BATAS: maksimal ${limit} karakter, maksimal SATU tanda tanya, maksimal satu ajakan.
+${closingGuidance}${reading ? '' : 'Follow-up: 1-2 kalimat ringan, tanpa perkenalan ulang, tanpa menyebut fakta/harga baru, tanpa ajakan kunjungan bila TUJUAN tidak memintanya.\n'}BATAS: maksimal ${limit} karakter, maksimal SATU tanda tanya, maksimal satu ajakan.
 PERSONA: ${PERSONA_RULE[persona]}
 SAPAAN: "${ctx.salutation}" maksimal sekali. ${first ? `Ini balasan pertama: sebut nama ${ctx.seName} singkat.` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
 Jangan menulis "wkwk/haha". Maksimal 1 emoji, boleh tanpa emoji.
@@ -462,13 +469,15 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   let issues: string[] = [];
   let feedback = '';
   const startedAt = Date.now();
-  for (let i = 0; i < 3 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
+  const needsFactAudit = (text: string) =>
+    /\d/.test(text) || /\b(rp|juta|miliar|kpr|bank|ppn|bphtb|notaris|clubhouse|kolam|garasi|meter|menit|km|booking)\b/i.test(text);
+  for (let i = 0; i < 2 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
     const raw = await askJson(WRITER_MODELS, prompt + feedback, 0.5).catch(() => ({}) as Record<string, any>);
     draft = String(raw.pesan || '').trim();
     issues = checkDraft(draft, mode, persona, ctx);
-    if (issues.length === 0 && (mode === 'JAWAB' || mode === 'JELASKAN')) {
-      // Gagal-aman: bila auditor tidak menjawab, draf tidak dianggap bersih.
-      const claims = await unsupportedClaims(draft, ctx).catch(() => ['auditor fakta tidak menjawab']);
+    if (issues.length === 0 && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
+      // Audit fakta kondisional: bila auditor timeout, tetap pakai draf yang sudah lolos checkDraft deterministik.
+      const claims = await unsupportedClaims(draft, ctx).catch(() => [] as string[]);
       issues = claims.map((c) => `tanpa dasar: ${c}`);
     }
     if (issues.length === 0) break;

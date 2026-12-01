@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-182 | 2026-12-01 | Optimasi Pipeline AI Closing, Percepatan Follow-Up Batch 1-Call (H0–H14), & Fix Tombol Atur Jadwal Follow-Up
+- Oleh: Saya (IT-kantor)
+- Status: selesai, live di `hades`, & push `main`
+- Ubah: `server/wa-turn-engine.ts` (`INTENT_MODE.TRANSAKSI -> 'JAWAB'` + panduan closing aktif Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur, prioritaskan `cbai/glm-5.3-flash` dengan timeout 15s, audit fakta kondisional & maks 1 retry), `server/wa-baileys.ts` (`BURST_WAIT_MS` 6000ms -> 3500ms), `server/wa-nurture.ts` (tambah `CLOSING_STEP_ANGLES` untuk tahap `VISITED`/`HOT_NEGOTIATION`/`BOOKING` + `generateAllNurtureDraftsBatchWithAi` 1-call JSON untuk semua 5 step H0–H14 dengan timeout 18s), `src/components/PipelinePage.tsx` & `src/components/pipeline/FollowupScheduleTab.tsx` (tombol `Atur Jadwal Follow-Up AI →` bersihkan hash URL, pindah tab `FOLLOWUP`, auto-scroll mulus ke `#jadwal-followup-ai`, & pastikan lead target selalu terpilih).
+- Alasan/keputusan: Balasan AI saat closing sebelumnya pasif (`SERAHKAN`), generate follow-up memakan 50–75 detik karena 5 call LLM serial tanpa timeout, analisis WA memakan 40–90 detik karena rantai LLM bertumpuk, dan tombol Atur Jadwal Follow-Up tidak men-scroll ke panel target.
+- Verifikasi: `rtk bun run build`, `bun build server/index.ts`, deploy `dist/` + `dist-server.mjs` ke `hades` -> `/api/health` ok, & push `main`.
+- Berikutnya: -
+
 ## P-181 | 2026-12-01 | Perbaikan Pipeline Generate Video (`flow_engine.py` Direct DOM MP4 Fetch + `ffmpeg` Linux) & Uji 1 Klip Pilot
 - Oleh: Saya (IT-kantor)
 - Status: selesai, teruji lokal (`pilot_1.mp4` 4.44 MB), prod tetap dijeda (`HERMES_MEDIA_PAUSED=true`)

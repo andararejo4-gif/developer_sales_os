@@ -35,7 +35,7 @@ interface ActiveWaInstance {
 const instances = new Map<string, ActiveWaInstance>();
 const processedMessageIds = new Set<string>();
 const activeAnalyzingLeadIds = new Set<string>();
-const BURST_WAIT_MS = 6000;
+const BURST_WAIT_MS = 3500;
 
 export function isLeadCurrentlyAnalyzing(leadId: string): boolean {
   return activeAnalyzingLeadIds.has(String(leadId));

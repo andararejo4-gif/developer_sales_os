@@ -76,7 +76,7 @@ export function FollowupScheduleTab({
   waConnected: boolean;
   waPhoneNumber?: string | null;
 }) {
-  const activeLeads = leads.filter((l) => l.lead_quality !== 'JUNK');
+  const activeLeads = leads.filter((l) => l.lead_quality !== 'JUNK' || l.id === initialLeadId);
   const [selectedLeadId, setSelectedLeadId] = useState<string>(() => {
     if (initialLeadId && activeLeads.some((l) => l.id === initialLeadId)) return initialLeadId;
     return activeLeads[0]?.id || '';

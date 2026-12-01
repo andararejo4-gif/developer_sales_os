@@ -58,6 +58,18 @@ const STEP_SOFT_SELLING_ANGLES: Record<string, string> = {
   H14: 'Fokus: Elegan & zero-pressure break-up. Sampaikan kalau masih mempertimbangkan hunian di pusat Sukoharjo, kabari saja jika butuh update unit terbaru; kalau sudah dapat atau lagi jeda dulu juga tidak apa-apa.',
 };
 
+const CLOSING_STEP_ANGLES: Record<string, string> = {
+  H0: 'Fokus CLOSING: Rekap unit incaran yang sudah dibahas/disurvei, tanyakan 1 hal terakhir yang masih jadi bahan diskusi keluarga agar bisa langsung dibantu tuntas.',
+  H1: 'Fokus CLOSING: Tawarkan rincian simulasi final (Cash Keras / Cash Tempo 12–24 / KPR) khusus untuk unit incaran supaya angka cicilan dan DP langsung jelas.',
+  H3: 'Fokus CLOSING: Bantu pra-cek kesiapan berkas KPR (KTP, NPWP, slip gaji) atau alur PPJB notaris agar proses pengajuan bank lancar tanpa hambatan.',
+  H7: 'Fokus CLOSING: Ingatkan dengan hangat cara mengamankan kavling incaran lewat Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur sebelum penyesuaian harga periode berikutnya.',
+  H14: 'Fokus CLOSING: Check-in sopan & berkelas, tanyakan apakah masih ingin mengamankan unit incaran atau ingin melihat alternatif tipe/cluster lain.',
+};
+
+function isClosingStage(stage?: string): boolean {
+  return ['VISITED', 'HOT_NEGOTIATION', 'BOOKING'].includes(String(stage || '').toUpperCase());
+}
+
 const FORBIDDEN_CLAIMS_RE = /\b(pasti\s+untung|pasti\s+naik|bebas\s+banjir|pasti\s+disetujui|pasti\s+acc|garansi\s+kpr|dijamin\s+lolos|passive\s+income|capital\s+gain)\b/gi;
 
 export function sanitizeNurtureText(text: string): string {
@@ -330,29 +342,127 @@ Aturan Keras:
 - DILARANG klaim: bebas banjir, pasti untung, pasti naik, pasti ACC/disetujui KPR. Harga wajib mengacu data resmi di atas (tidak di bawah Rp650 jt).
 - Balas HANYA teks pesan WhatsApp siap kirim (tanpa tanda kutip atau penjelasan).`;
 
-  try {
-    const resp = await fetch(`${apiUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.75,
-        messages: [{ role: 'user', content: prompt }],
-      }),
-    });
-    if (!resp.ok) {
-      return { text: fallbackMsg, model: 'fallback-http' };
+  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.3-flash';
+  const modelsToTry = Array.from(new Set([fastModel, model]));
+  for (const m of modelsToTry) {
+    try {
+      const resp = await fetch(`${apiUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: m,
+          temperature: 0.7,
+          messages: [{ role: 'user', content: prompt }],
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!resp.ok) continue;
+      const json = (await resp.json()) as any;
+      const raw = String(json?.choices?.[0]?.message?.content || '').trim();
+      if (raw) return { text: sanitizeNurtureText(raw), model: m };
+    } catch {
+      /* coba model berikutnya */
     }
-    const json = (await resp.json()) as any;
-    const raw = String(json?.choices?.[0]?.message?.content || '').trim();
-    if (!raw) return { text: fallbackMsg, model: 'fallback-empty' };
-    return { text: sanitizeNurtureText(raw), model };
-  } catch {
-    return { text: fallbackMsg, model: 'fallback-error' };
   }
+  return { text: fallbackMsg, model: 'fallback-error' };
+}
+
+/**
+ * Generate semua step follow-up (H0..H14) dalam 1 KALI panggilan LLM JSON agar 8-10x lebih cepat
+ * dan alur antar-pesan lebih koheren sesuai tahap lead (awareness vs closing).
+ */
+export async function generateAllNurtureDraftsBatchWithAi(params: {
+  lead: Record<string, any>;
+  steps: Array<{ stepCode: string; stepLabel: string; stepGoal: string }>;
+  tone?: NurtureTone;
+}): Promise<{ drafts: Record<string, string>; model: string }> {
+  const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
+  const apiKey = process.env.AI_ROUTER_API_KEY || '';
+  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.3-flash';
+  const fallbackRouterModel = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
+  const tone: NurtureTone = params.tone || 'santai';
+  const leadName = String(params.lead.full_name || 'Bapak/Ibu').trim();
+  const greetingName = leadName.toLowerCase().startsWith('bapak') || leadName.toLowerCase().startsWith('ibu')
+    ? leadName
+    : `Kak ${leadName.split(/\s+/)[0]}`;
+  const unitInterest = String(params.lead.unit_interest || 'The Park Townhouse Sukoharjo');
+  const stage = String(params.lead.stage || 'NEW');
+  const closingMode = isClosingStage(stage);
+  const angles = closingMode ? CLOSING_STEP_ANGLES : STEP_SOFT_SELLING_ANGLES;
+
+  const fallbackDrafts: Record<string, string> = {};
+  for (const s of params.steps) {
+    fallbackDrafts[s.stepCode] = closingMode
+      ? `Halo ${greetingName}, terkait unit ${unitInterest} yang kemarin dibahas, ada bagian simulasi atau langkah booking fee Rp5 Juta yang ingin saya bantu siapkan?`
+      : `Halo ${greetingName}, semoga sehat selalu ya. Terkait rencana hunian di ${unitInterest}, boleh saya bantu kirim info atau simulasi ringkasnya?`;
+  }
+
+  if (!apiKey || params.steps.length === 0) {
+    return { drafts: fallbackDrafts, model: 'fallback-no-key' };
+  }
+
+  const turns = await getRecentLeadTurnsForNurture(String(params.lead.id), 4);
+  const turnText = turns.length > 0
+    ? turns.map((t) => `${t.direction === 'IN' ? 'Prospek' : 'Sales'}: ${t.body.slice(0, 180)}`).join('\n')
+    : '(Belum ada riwayat chat)';
+
+  const stepList = params.steps
+    .map((s) => `- ${s.stepCode} (${s.stepLabel}): ${angles[s.stepCode] || s.stepGoal}`)
+    .join('\n');
+
+  const prompt = `Kamu adalah Senior Sales Executive The Park Townhouse Sukoharjo. Buatkan rangkaian pesan follow-up WhatsApp yang natural, hangat, dan saling menyambung (tidak mengulang kalimat yang sama).
+
+DATA PROSPEK:
+- Sapaan: ${greetingName}
+- Tahap saat ini: ${stage}${closingMode ? ' (MENDEKATI CLOSING — fokus bantu kunci unit, simulasi final, berkas KPR, & Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur)' : ' (AWARENESS/DISCOVERY — soft-selling hangat)'}
+- Minat Unit: ${unitInterest}
+- Catatan / Summary: ${String(params.lead.ai_summary || params.lead.notes || '-').slice(0, 220)}
+- Riwayat Chat Terakhir:
+${turnText}
+
+FAKTA RESMI: Harga Cash mulai Rp650 jt, KPR mulai Rp683 jt, Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur, lokasi belakang Alun-alun Sukoharjo (30 unit privat, garasi dalam, one-gate RFID, clubhouse).
+${TONE_GUIDES[tone]}
+
+BUATKAN PESAN UNTUK STEP BERIKUT (40–65 kata per pesan, maksimal 1 tanda tanya, tanpa frasa robot "izin menindaklanjuti", dilarang klaim "pasti untung/naik/ACC/bebas banjir"):
+${stepList}
+
+Balas HANYA JSON valid dengan key sesuai kode step: {${params.steps.map((s) => `"${s.stepCode}":""`).join(', ')}}`;
+
+  for (const m of Array.from(new Set([fastModel, fallbackRouterModel]))) {
+    try {
+      const resp = await fetch(`${apiUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: m,
+          temperature: 0.7,
+          messages: [{ role: 'user', content: prompt }],
+        }),
+        signal: AbortSignal.timeout(18000),
+      });
+      if (!resp.ok) continue;
+      const json = (await resp.json()) as any;
+      const raw = String(json?.choices?.[0]?.message?.content || '').trim();
+      const match = raw.match(/\{[\s\S]*\}/);
+      if (!match) continue;
+      const parsed = JSON.parse(match[0]) as Record<string, unknown>;
+      const result: Record<string, string> = {};
+      for (const s of params.steps) {
+        const val = String(parsed[s.stepCode] || '').trim();
+        result[s.stepCode] = val ? sanitizeNurtureText(val) : fallbackDrafts[s.stepCode];
+      }
+      return { drafts: result, model: m };
+    } catch {
+      /* fallback ke model berikutnya */
+    }
+  }
+  return { drafts: fallbackDrafts, model: 'fallback-batch' };
 }
 
 export async function scheduleNurtureForLead(params: {
@@ -439,26 +549,26 @@ export async function getNurtureJobsForLead(leadId: string, tenantId: string, au
       `;
       if (leadRows.length > 0) {
         const lead = leadRows[0];
-        const prevDrafts: Array<{ stepCode: string; draft: string }> = jobs
-          .filter((j: any) => j.draft_message)
-          .map((j: any) => ({ stepCode: String(j.step_code), draft: String(j.draft_message) }));
-        for (const m of missing) {
-          const gen = await generateNurtureDraftWithAi({
-            lead,
+        const batch = await generateAllNurtureDraftsBatchWithAi({
+          lead,
+          steps: missing.map((m: any) => ({
             stepCode: String(m.step_code),
             stepLabel: String(m.step_label || m.step_code),
             stepGoal: String(m.step_goal || 'Follow up prospek'),
-            previousDrafts: prevDrafts,
-          });
-          await sql`
-            UPDATE sales_os.wa_nurture_jobs
-            SET draft_message = ${gen.text}, ai_model = ${gen.model}, updated_at = NOW()
-            WHERE id = ${m.id}::uuid
-          `;
-          m.draft_message = gen.text;
-          m.ai_model = gen.model;
-          prevDrafts.push({ stepCode: String(m.step_code), draft: gen.text });
-        }
+          })),
+        });
+        await Promise.all(
+          missing.map(async (m: any) => {
+            const text = batch.drafts[String(m.step_code)] || '';
+            await sql`
+              UPDATE sales_os.wa_nurture_jobs
+              SET draft_message = ${text}, ai_model = ${batch.model}, updated_at = NOW()
+              WHERE id = ${m.id}::uuid
+            `;
+            m.draft_message = text;
+            m.ai_model = batch.model;
+          })
+        );
       }
     }
   }
@@ -606,35 +716,33 @@ export async function regenerateAllNurtureDraftsForLead(
   const lead = leadRows[0];
 
   const jobs = await getNurtureJobsForLead(leadId, tenantId, false);
-  const previousDrafts: Array<{ stepCode: string; draft: string }> = [];
-
-  for (const job of jobs) {
-    if (job.status === 'SENT') {
-      if (job.draft_message) {
-        previousDrafts.push({ stepCode: String(job.step_code), draft: String(job.draft_message) });
-      }
-      continue;
-    }
-    const gen = await generateNurtureDraftWithAi({
+  const targets = jobs.filter((j: any) => j.status !== 'SENT');
+  if (targets.length > 0) {
+    const batch = await generateAllNurtureDraftsBatchWithAi({
       lead,
-      stepCode: String(job.step_code),
-      stepLabel: String(job.step_label || job.step_code),
-      stepGoal: String(job.step_goal || 'Follow up prospek secara ramah'),
+      steps: targets.map((j: any) => ({
+        stepCode: String(j.step_code),
+        stepLabel: String(j.step_label || j.step_code),
+        stepGoal: String(j.step_goal || 'Follow up prospek secara ramah'),
+      })),
       tone,
-      previousDrafts,
     });
-    await sql`
-      UPDATE sales_os.wa_nurture_jobs
-      SET draft_message = ${gen.text},
-          ai_model = ${gen.model},
-          is_edited_by_se = FALSE,
-          updated_at = NOW()
-      WHERE id = ${job.id}::uuid
-    `;
-    job.draft_message = gen.text;
-    job.ai_model = gen.model;
-    job.is_edited_by_se = false;
-    previousDrafts.push({ stepCode: String(job.step_code), draft: gen.text });
+    await Promise.all(
+      targets.map(async (job: any) => {
+        const text = batch.drafts[String(job.step_code)] || '';
+        await sql`
+          UPDATE sales_os.wa_nurture_jobs
+          SET draft_message = ${text},
+              ai_model = ${batch.model},
+              is_edited_by_se = FALSE,
+              updated_at = NOW()
+          WHERE id = ${job.id}::uuid
+        `;
+        job.draft_message = text;
+        job.ai_model = batch.model;
+        job.is_edited_by_se = false;
+      })
+    );
   }
 
   return { ok: true as const, data: jobs };

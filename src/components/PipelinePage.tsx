@@ -241,6 +241,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     return initialFilter || getQueryParam('tab') || loadPersistedState<string>(`devos_pipeline_filter_${user.email}`, 'ALL');
   });
   const [followupTargetLeadId, setFollowupTargetLeadId] = useState<string | null>(null);
+  const followupSectionRef = useRef<HTMLDivElement | null>(null);
   const [buyerPackTargetLead, setBuyerPackTargetLead] = useState<PipelineLeadRecord | null>(null);
 
   useEffect(() => {
@@ -2122,12 +2123,14 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       {activeFilter === 'TASK_INBOX' ? (
         <TaskInboxTab leads={leads} />
       ) : activeFilter === 'FOLLOWUP' ? (
-        <FollowupScheduleTab
-          leads={leads}
-          initialLeadId={followupTargetLeadId}
-          waConnected={waStatus?.status === 'CONNECTED'}
-          waPhoneNumber={waStatus?.phoneNumber}
-        />
+        <div ref={followupSectionRef} id="jadwal-followup-ai" className="scroll-mt-24">
+          <FollowupScheduleTab
+            leads={leads}
+            initialLeadId={followupTargetLeadId}
+            waConnected={waStatus?.status === 'CONNECTED'}
+            waPhoneNumber={waStatus?.phoneNumber}
+          />
+        </div>
       ) : loading ? (
         <div className="bg-white border border-warmborder rounded-2xl p-8 text-center text-xs text-warmmuted">
           Memuat data pipeline real dari database sales_os...
@@ -2893,8 +2896,25 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                         onClick={() => {
                           setFollowupTargetLeadId(lead.id);
                           setActiveFilter('FOLLOWUP');
+                          if (typeof window !== 'undefined') {
+                            window.history.replaceState(
+                              null,
+                              '',
+                              `/pipeline?tab=FOLLOWUP&leadId=${encodeURIComponent(lead.id)}`
+                            );
+                            window.setTimeout(() => {
+                              if (followupSectionRef.current) {
+                                followupSectionRef.current.scrollIntoView({
+                                  behavior: 'smooth',
+                                  block: 'start',
+                                });
+                              } else {
+                                window.scrollTo({ top: 0, behavior: 'smooth' });
+                              }
+                            }, 80);
+                          }
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700/30 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-700/30 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100 cursor-pointer"
                       >
                         <Clock className="h-3.5 w-3.5" />
                         Atur Jadwal Follow-Up AI →
