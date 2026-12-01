@@ -8,9 +8,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import makeWASocket, {
+  Browsers,
   DisconnectReason,
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   type WASocket,
 } from '@whiskeysockets/baileys';
 import QRCode from 'qrcode';
@@ -27,6 +29,7 @@ interface ActiveWaInstance {
   status: 'DISCONNECTED' | 'QR_READY' | 'CONNECTING' | 'CONNECTED';
   qrDataUrl: string | null;
   phoneNumber: string | null;
+  reconnectAttempts?: number;
 }
 
 const instances = new Map<string, ActiveWaInstance>();
@@ -805,7 +808,8 @@ export async function sendOutboundWaMessageForSe(params: {
 export async function startBaileysForSe(
   seEmail: string,
   seName: string,
-  forceFresh = false
+  forceFresh = false,
+  reconnectAttempts = 0
 ): Promise<{
   status: string;
   qrDataUrl: string | null;
@@ -834,6 +838,15 @@ export async function startBaileysForSe(
     }
   }
 
+  if (existing?.socket) {
+    try {
+      existing.socket.end(undefined);
+    } catch {
+      /* ignore */
+    }
+    instances.delete(normalizedEmail);
+  }
+
   const sessionDir = getSessionDir(normalizedEmail);
   if (forceFresh) {
     try {
@@ -845,12 +858,22 @@ export async function startBaileysForSe(
   fs.mkdirSync(sessionDir, { recursive: true });
 
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
-  let version: [number, number, number] = [2, 3000, 1015901307];
+  let version: [number, number, number] = [2, 3000, 1056653580];
   try {
-    const latest = await fetchLatestBaileysVersion();
-    version = latest.version;
+    const waWeb = await fetchLatestWaWebVersion();
+    if (Array.isArray(waWeb?.version) && waWeb.version.length === 3) {
+      version = waWeb.version;
+    } else {
+      const latest = await fetchLatestBaileysVersion();
+      version = latest.version;
+    }
   } catch {
-    /* gunakan versi fallback bila gagal fetch */
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      version = latest.version;
+    } catch {
+      /* gunakan versi fallback bila gagal fetch */
+    }
   }
 
   const instance: ActiveWaInstance = {
@@ -860,26 +883,28 @@ export async function startBaileysForSe(
     status: 'CONNECTING',
     qrDataUrl: null,
     phoneNumber: null,
+    reconnectAttempts,
   };
   instances.set(normalizedEmail, instance);
 
   await sql`
-    INSERT INTO sales_os.se_wa_sessions (se_email, se_name, status, updated_at)
-    VALUES (${normalizedEmail}, ${seName}, 'CONNECTING', NOW())
-    ON CONFLICT (se_email) DO UPDATE SET status = 'CONNECTING', updated_at = NOW()
+    INSERT INTO sales_os.se_wa_sessions (se_email, se_name, status, qr_data_url, updated_at)
+    VALUES (${normalizedEmail}, ${seName}, 'CONNECTING', NULL, NOW())
+    ON CONFLICT (se_email) DO UPDATE SET status = 'CONNECTING', qr_data_url = NULL, updated_at = NOW()
   `;
 
   const sock = makeWASocket({
     version,
     auth: state,
     printQRInTerminal: false,
-    browser: ['Andara Sales OS', 'Chrome', '1.2.0'],
+    browser: Browsers.ubuntu('Chrome'),
     syncFullHistory: false,
   });
 
   instance.socket = sock;
 
   sock.ev.on('creds.update', async () => {
+    if (instances.get(normalizedEmail) !== instance) return;
     await saveCreds();
     try {
       const credsFile = path.join(sessionDir, 'creds.json');
@@ -897,6 +922,7 @@ export async function startBaileysForSe(
   });
 
   sock.ev.on('connection.update', async (update) => {
+    if (instances.get(normalizedEmail) !== instance) return;
     const { connection, lastDisconnect, qr } = update;
 
     if (qr) {
@@ -904,6 +930,7 @@ export async function startBaileysForSe(
         const dataUrl = await QRCode.toDataURL(qr, { margin: 1, width: 260 });
         instance.status = 'QR_READY';
         instance.qrDataUrl = dataUrl;
+        instance.reconnectAttempts = 0;
         await sql`
           UPDATE sales_os.se_wa_sessions
           SET status = 'QR_READY', qr_data_url = ${dataUrl}, updated_at = NOW()
@@ -943,6 +970,7 @@ export async function startBaileysForSe(
       instance.status = 'CONNECTED';
       instance.qrDataUrl = null;
       instance.phoneNumber = connectedPhone || null;
+      instance.reconnectAttempts = 0;
 
       await sql`
         UPDATE sales_os.se_wa_sessions
@@ -957,14 +985,17 @@ export async function startBaileysForSe(
 
     if (connection === 'close') {
       const code = (lastDisconnect?.error as any)?.output?.statusCode;
-      const shouldReconnect = code !== DisconnectReason.loggedOut;
+      const attempts = Number(instance.reconnectAttempts || 0);
+      const isFatalDisconnect =
+        code === DisconnectReason.loggedOut || code === 401 || code === 403 || code === 405;
+      const shouldReconnect = !isFatalDisconnect && attempts < 3;
 
       if (shouldReconnect) {
         instance.status = 'CONNECTING';
         instance.qrDataUrl = null;
         instances.delete(normalizedEmail);
         setTimeout(() => {
-          startBaileysForSe(normalizedEmail, seName).catch(() => {});
+          startBaileysForSe(normalizedEmail, seName, false, attempts + 1).catch(() => {});
         }, 1200);
         return;
       }
@@ -979,10 +1010,12 @@ export async function startBaileysForSe(
       `;
 
       instances.delete(normalizedEmail);
-      try {
-        fs.rmSync(sessionDir, { recursive: true, force: true });
-      } catch {
-        /* ignore */
+      if (isFatalDisconnect) {
+        try {
+          fs.rmSync(sessionDir, { recursive: true, force: true });
+        } catch {
+          /* ignore */
+        }
       }
     }
   });

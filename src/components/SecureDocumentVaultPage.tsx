@@ -15,6 +15,9 @@ import {
   UserCheck,
   FileText,
   Edit3,
+  Eye,
+  Download,
+  X,
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
 
@@ -26,6 +29,8 @@ export interface VaultDocument {
   unitInterest: string;
   fileName: string;
   fileSize: string;
+  fileDataUrl?: string | null;
+  mimeType?: string | null;
   uploadedAt: string;
   expiresAt: string;
   status: 'TERVERIFIKASI' | 'PERLU_REVIEW' | 'DITOLAK' | 'EXPIRED';
@@ -44,6 +49,8 @@ interface DraftDocRow {
   docType: VaultDocument['docType'];
   fileName: string;
   fileSize: string;
+  fileDataUrl?: string;
+  mimeType?: string;
 }
 
 interface SecureDocumentVaultPageProps {
@@ -84,6 +91,8 @@ function mapApiDoc(row: any): VaultDocument {
     unitInterest: String(row.unit_interest || '-'),
     fileName: String(row.file_name || ''),
     fileSize: String(row.file_size || '1.0 MB'),
+    fileDataUrl: row.file_data_url ? String(row.file_data_url) : null,
+    mimeType: row.mime_type ? String(row.mime_type) : null,
     uploadedAt: created.toLocaleString('id-ID', {
       year: 'numeric',
       month: '2-digit',
@@ -128,6 +137,7 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
   const [editFileName, setEditFileName] = useState('');
   const [editUnitInterest, setEditUnitInterest] = useState('');
   const [editLeadName, setEditLeadName] = useState('');
+  const [previewDoc, setPreviewDoc] = useState<VaultDocument | null>(null);
 
   const canApprove = ['SM', 'ADMIN', 'TL', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(
     userRole
@@ -195,11 +205,27 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
 
   const handleFilePick = (idx: number, file: File | undefined) => {
     if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      showToastMsg('Ukuran file maksimal 5 MB per dokumen.');
+      return;
+    }
     const sizeMb =
       file.size >= 1024 * 1024
         ? `${(file.size / (1024 * 1024)).toFixed(1)} MB`
         : `${Math.max(1, Math.round(file.size / 1024))} KB`;
-    handleDraftChange(idx, { fileName: file.name, fileSize: sizeMb });
+    handleDraftChange(idx, { fileName: file.name, fileSize: sizeMb, mimeType: file.type || '' });
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        handleDraftChange(idx, {
+          fileName: file.name,
+          fileSize: sizeMb,
+          fileDataUrl: reader.result,
+          mimeType: file.type || '',
+        });
+      }
+    };
+    reader.readAsDataURL(file);
   };
 
   const handleAddDocuments = async (e: React.FormEvent) => {
@@ -233,6 +259,8 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
             docType: d.docType,
             fileName: d.fileName.trim(),
             fileSize: d.fileSize,
+            fileDataUrl: d.fileDataUrl || null,
+            mimeType: d.mimeType || null,
             accessGrantedBanks: selectedBanks,
           })),
         }),
@@ -859,6 +887,15 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
 
                       <button
                         type="button"
+                        onClick={() => setPreviewDoc(doc)}
+                        className="px-2.5 py-1 rounded-lg bg-espresso text-white text-[11px] font-bold hover:bg-espresso/90 flex items-center gap-1 cursor-pointer"
+                        title="Lihat Dokumen"
+                      >
+                        <Eye className="size-3.5" /> Lihat
+                      </button>
+
+                      <button
+                        type="button"
                         onClick={() =>
                           editingDocId === doc.id ? setEditingDocId(null) : startEditDoc(doc)
                         }
@@ -938,6 +975,90 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Modal Preview Dokumen Vault */}
+      {previewDoc && (
+        <div
+          className="fixed inset-0 z-50 bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="bg-white border border-warmborder rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 bg-sandstone border-b border-warmborder flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded bg-espresso text-white text-[10px] font-bold">
+                    {previewDoc.docType}
+                  </span>
+                  <h3 className="text-sm font-bold text-espresso truncate">{previewDoc.fileName}</h3>
+                </div>
+                <p className="text-xs text-warmmuted mt-0.5">
+                  Debitur: {previewDoc.leadName} · Unit: {previewDoc.unitInterest} · {previewDoc.fileSize}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                {previewDoc.fileDataUrl && (
+                  <a
+                    href={previewDoc.fileDataUrl}
+                    download={previewDoc.fileName}
+                    className="h-8 px-3 rounded-lg bg-terracotta text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-terracotta/90"
+                  >
+                    <Download className="size-3.5" /> Unduh
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPreviewDoc(null)}
+                  className="size-8 rounded-lg bg-white border border-warmborder text-espresso flex items-center justify-center cursor-pointer hover:bg-sandstone"
+                  title="Tutup"
+                >
+                  <X className="size-4" />
+                </button>
+              </div>
+            </div>
+
+            <div className="p-4 flex-1 overflow-auto bg-sandstone/30 flex items-center justify-center min-h-[320px]">
+              {!previewDoc.fileDataUrl ? (
+                <div className="text-center space-y-2 py-10 max-w-md">
+                  <FileText className="size-10 text-warmmuted mx-auto" />
+                  <p className="text-sm font-bold text-espresso">File preview belum tersedia untuk dokumen lama</p>
+                  <p className="text-xs text-warmmuted">
+                    Dokumen ini diunggah sebelum fitur preview file aktif. Silakan unggah ulang berkas pada form Unggah Dokumen Debitur agar file dapat dilihat langsung di sini.
+                  </p>
+                </div>
+              ) : previewDoc.mimeType?.startsWith('image/') ||
+                previewDoc.fileDataUrl.startsWith('data:image/') ? (
+                <img
+                  src={previewDoc.fileDataUrl}
+                  alt={previewDoc.fileName}
+                  className="max-w-full max-h-[70vh] rounded-xl border border-warmborder object-contain bg-white"
+                />
+              ) : previewDoc.mimeType === 'application/pdf' ||
+                previewDoc.fileDataUrl.startsWith('data:application/pdf') ? (
+                <iframe
+                  src={previewDoc.fileDataUrl}
+                  title={previewDoc.fileName}
+                  className="w-full h-[70vh] rounded-xl border border-warmborder bg-white"
+                />
+              ) : (
+                <div className="text-center space-y-3 py-10">
+                  <FileText className="size-10 text-terracotta mx-auto" />
+                  <p className="text-sm font-bold text-espresso">{previewDoc.fileName}</p>
+                  <a
+                    href={previewDoc.fileDataUrl}
+                    download={previewDoc.fileName}
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-espresso text-white text-xs font-bold"
+                  >
+                    <Download className="size-4" /> Unduh Dokumen
+                  </a>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

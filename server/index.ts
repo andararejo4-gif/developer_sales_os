@@ -4480,10 +4480,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     // 15. PUBLIC WEBSITE LIVE FEED & LEAD CAPTURE (F31, F32, F33) + SHORTLINK REDIRECTOR (/c/:code)
-    if (pathname.startsWith('/c/') && req.method === 'GET') {
+    if (pathname.startsWith('/c/') && (req.method === 'GET' || req.method === 'HEAD')) {
       const shortCode = decodeURIComponent(pathname.replace('/c/', '')).trim();
       if (!shortCode) {
-        res.writeHead(302, { Location: '/site/the-park-sukoharjo' });
+        res.writeHead(302, { Location: 'https://theparktownhouse.com/' });
         res.end();
         return;
       }
@@ -4495,30 +4495,37 @@ const server = http.createServer(async (req, res) => {
         `;
         if (rows.length > 0) {
           const link = rows[0];
-          const ua = String(req.headers['user-agent'] || '');
-          const uaHash = ua ? crypto.createHash('sha256').update(ua).digest('hex').slice(0, 16) : null;
-          const referrer = String(req.headers.referer || req.headers.referrer || '').slice(0, 255) || null;
-          await sql`
-            INSERT INTO sales_os.link_touches (
-              tenant_id, project_id, short_code, creator_code, content_code, touch_type, referrer, user_agent_hash
-            ) VALUES (
-              ${link.tenant_id}, ${link.project_id}, ${shortCode}, ${link.creator_code},
-              ${link.content_code || null}, 'CLICK', ${referrer}, ${uaHash}
-            )
-          `;
-          await sql`
-            UPDATE sales_os.smart_links
-            SET click_count = click_count + 1
-            WHERE id = ${link.id}
-          `;
-          res.writeHead(302, { Location: String(link.target_url || '/site/the-park-sukoharjo') });
+          if (req.method === 'GET') {
+            const ua = String(req.headers['user-agent'] || '');
+            const uaHash = ua ? crypto.createHash('sha256').update(ua).digest('hex').slice(0, 16) : null;
+            const referrer = String(req.headers.referer || req.headers.referrer || '').slice(0, 255) || null;
+            await sql`
+              INSERT INTO sales_os.link_touches (
+                tenant_id, project_id, short_code, creator_code, content_code, touch_type, referrer, user_agent_hash
+              ) VALUES (
+                ${link.tenant_id}, ${link.project_id}, ${shortCode}, ${link.creator_code},
+                ${link.content_code || null}, 'CLICK', ${referrer}, ${uaHash}
+              )
+            `;
+            await sql`
+              UPDATE sales_os.smart_links
+              SET click_count = click_count + 1
+              WHERE id = ${link.id}
+            `;
+          }
+          const rawTarget = String(link.target_url || '');
+          const finalLocation =
+            !rawTarget || rawTarget.startsWith('/site/')
+              ? `https://theparktownhouse.com/?k=${encodeURIComponent(String(link.creator_code || ''))}&p=${encodeURIComponent(String(link.persona_code || 'keluarga'))}`
+              : rawTarget;
+          res.writeHead(302, { Location: finalLocation });
           res.end();
           return;
         }
       } catch (err) {
         console.warn('[SmartLink /c/:code] error:', err);
       }
-      res.writeHead(302, { Location: `/site/the-park-sukoharjo?c=${encodeURIComponent(shortCode)}` });
+      res.writeHead(302, { Location: `https://theparktownhouse.com/?c=${encodeURIComponent(shortCode)}` });
       res.end();
       return;
     }
@@ -5277,14 +5284,16 @@ const server = http.createServer(async (req, res) => {
         const fileName = String(item.fileName || '').trim();
         if (!fileName) continue;
         const fileSize = String(item.fileSize || '1.0 MB').trim();
+        const fileDataUrl = item.fileDataUrl ? String(item.fileDataUrl) : null;
+        const mimeType = item.mimeType ? String(item.mimeType).slice(0, 120) : null;
         const banks = Array.isArray(item.accessGrantedBanks) ? item.accessGrantedBanks : [];
         const rows = await sql`
           INSERT INTO sales_os.vault_documents (
             tenant_id, project_id, lead_id, owner_se_email, lead_name, unit_interest,
-            doc_type, file_name, file_size, status, access_granted_banks
+            doc_type, file_name, file_size, file_data_url, mime_type, status, access_granted_banks
           ) VALUES (
             ${user.tenantId}, ${projectId}, ${resolvedLeadId}::uuid, ${ownerSeEmail}, ${leadName},
-            ${unitInterest}, ${docType}, ${fileName}, ${fileSize}, 'PERLU_REVIEW', ${JSON.stringify(banks)}::jsonb
+            ${unitInterest}, ${docType}, ${fileName}, ${fileSize}, ${fileDataUrl}, ${mimeType}, 'PERLU_REVIEW', ${JSON.stringify(banks)}::jsonb
           )
           RETURNING *
         `;
@@ -7229,7 +7238,7 @@ const server = http.createServer(async (req, res) => {
       const partnerRole = String(body.partnerRole || 'CREATOR').trim().toUpperCase().slice(0, 32);
       const rawShortCode = String(body.shortCode || '').trim().replace(/[^a-zA-Z0-9_-]/g, '');
       const shortCode = rawShortCode || `${creatorCode.toLowerCase()}-${Math.random().toString(36).slice(2, 6)}`;
-      const defaultTarget = `/site/${encodeURIComponent(projectId)}?p=${encodeURIComponent(personaCode)}&k=${encodeURIComponent(creatorCode)}${contentCode ? `&c=${encodeURIComponent(contentCode)}` : ''}`;
+      const defaultTarget = `https://theparktownhouse.com/?p=${encodeURIComponent(personaCode)}&k=${encodeURIComponent(creatorCode)}${contentCode ? `&c=${encodeURIComponent(contentCode)}` : ''}`;
       const targetUrl = String(body.targetUrl || defaultTarget).trim();
 
       if (!/^(\/|https?:\/\/)/i.test(targetUrl)) {
@@ -9929,6 +9938,8 @@ async function ensureSeOpsTables(): Promise<void> {
       doc_type TEXT NOT NULL,
       file_name TEXT NOT NULL,
       file_size TEXT NOT NULL DEFAULT '1.0 MB',
+      file_data_url TEXT,
+      mime_type TEXT,
       status TEXT NOT NULL DEFAULT 'PERLU_REVIEW',
       reviewed_by TEXT,
       review_notes TEXT,
@@ -9937,6 +9948,11 @@ async function ensureSeOpsTables(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE sales_os.vault_documents
+      ADD COLUMN IF NOT EXISTS file_data_url TEXT,
+      ADD COLUMN IF NOT EXISTS mime_type TEXT
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.bank_applications (

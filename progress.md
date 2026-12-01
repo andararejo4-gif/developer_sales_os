@@ -1,7 +1,23 @@
-# Progress Handover Log
+﻿# Progress Handover Log
 
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
-Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
+Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
+
+## P-178 | 2026-12-01 | Fix Baileys QR Muter Terus (`fetchLatestWaWebVersion` + Stop Infinite `Connection Failure` Loop)
+- Oleh: Saya (IT-kantor)
+- Status: selesai & live di `hades`
+- Ubah: `server/wa-baileys.ts` (pakai `fetchLatestWaWebVersion()` + `Browsers.ubuntu('Chrome')` alih-alih `fetchLatestBaileysVersion()` yang mengembalikan versi usang `1043857760`; tutup `existing.socket` saat `forceFresh`; tambah guard `instances.get(normalizedEmail) !== instance` di event handler; batasi `reconnectAttempts < 3` dan hentikan loop pada status `401/403/405`).
+- Alasan/keputusan: WhatsApp menolak koneksi versi `1043857760` dengan `Error: Connection Failure` yang memicu loop reconnect `CONNECTING` tanpa henti sehingga QR tidak muncul.
+- Verifikasi: Uji langsung `fetchLatestWaWebVersion()` (`[2, 3000, 1056653580]`) di `hades` menghasilkan `QR_SUCCESS`, `bun build server/index.ts` (`8.71 MB`), deploy `dist-server.mjs` ke `hades` & cek `/api/health`.
+- Berikutnya: -
+
+## P-177 | 2026-12-01 | Perbaikan 10 Poin Brief Sales Partner: Referral Link, Tracking Klik, UI Mitra/SE, & Preview Dokumen Vault
+- Oleh: Saya (IT-kantor)
+- Status: selesai & live di `hades`
+- Ubah: `server/partner-access.ts` (tambah `PATCH /api/referrals` & `GET /api/smart-links`), `server/index.ts` (redirect `/c/:code` & default `smart_links` ke `https://theparktownhouse.com/`, tambah `file_data_url` + `mime_type` di `sales_os.vault_documents`), `db/migrations/0047_vault_file_preview.sql`, `src/components/ReferralProgramPage.tsx` (perbesar tipografi beranda, sembunyikan metrik/badge `0`, hanya tampilkan tab `Referral Partner` & `Sales Partner`, sembunyikan `Kustomisasi Skema` untuk mitra & sembunyikan skema `Sales Partner` untuk `SE`, dukungan `SE` punya referral, auto-tracking `/c/` + tampilkan jumlah klik tercatat & sembunyikan kotak URL mentah), `src/components/SecureDocumentVaultPage.tsx` (baca `FileReader` base64 + modal preview gambar/PDF/unduh via tombol `Lihat`).
+- Alasan/keputusan: Menjawab seluruh 10 poin brief Sales Partner agar alur mitra eksternal, tracking klik ke `theparktownhouse.com`, skema SE, dan preview dokumen vault berjalan end-to-end.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 3.58s`), `bun build server/index.ts` (`8.71 MB`), `rtk bun test tests/totp-2fa-guardrails.test.ts`, deploy `dist/` + `dist-server.mjs` ke `hades` & cek `/api/health`.
+- Berikutnya: -
 
 ## P-176 | 2026-12-01 | Hilangkan Hardcode Jumlah "3 SE" pada Dashboard & Sidebar SM
 - Oleh: Saya (IT-kantor)
@@ -48,7 +64,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (header & tombol aksi `flex-1 sm:flex-initial`, tab navigator horizontal scroll `overflow-x-auto no-scrollbar` + `whitespace-nowrap`, Landing Link bar responsif, serta kartu mobile `md:hidden` untuk daftar referral & komisi tanpa mengubah tampilan desktop `hidden md:block`).
 - Alasan/keputusan: Tab 4 item dan tabel 5 kolom di Dashboard Sales Partner sebelumnya meluber/terpotong di layar HP sempit.
-- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Verifikasi: `rtk bun run build` (`âœ“ built in ...`).
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-170 | 2026-12-01 | Pastikan Beranda Publik & Rute Publik Tetap Light Mode Default (Dark Mode Khusus Dashboard)
@@ -56,7 +72,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `index.html` & `src/App.tsx` (hanya terapkan kelas `html.dark` bila sedang di dashboard terautentikasi `viewMode === 'dashboard' && authSession` dan bukan rute publik `/daftar`, `/checkout`, `/p/`).
 - Alasan/keputusan: Mencegah `html.dark` ikut menggelapkan `PublicHomepageV3` (beranda publik) saat user logout atau membuka halaman publik.
-- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Verifikasi: `rtk bun run build` (`âœ“ built in ...`).
 - Berikutnya: -
 
 ## P-169 | 2026-12-01 | Kode Unik Tim SM & SE + Fitur Join SM / Invite SE Antar-Akun
@@ -96,15 +112,15 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/components/FieldOpsModal.tsx` (ubah `from-espresso` -> `from-[#1c1917]` pada banner `Radar Lapangan Live Tim SE` dan `text-espresso` -> `text-[#1c1917]` pada tombol `Buka Peta Radar Live SE` agar tidak berubah jadi putih di Dark Mode).
 - Alasan/keputusan: Token `--color-espresso` berubah menjadi `#f5f2eb` di `html.dark`, menyebabkan gradien kiri banner dan teks tombol kuning menjadi putih-di-atas-putih/kuning.
-- Verifikasi: `rtk bun run build` (`✓ built in 1.50s`).
+- Verifikasi: `rtk bun run build` (`âœ“ built in 1.50s`).
 - Berikutnya: -
 
 ## P-164 | 2026-11-30 | Logo Resmi Developer Sales OS, Notifikasi Tunggal Gradien Ala Spotify + Geocoder Jalan Real-Time (APK v1.3.0)
 - Oleh: Saya (IT-kantor)
 - Status: selesai & live di `hades`
-- Ubah: `android/app/src/main/res/mipmap-*` + `splash.png` (ikon aplikasi & splash resmi Developer Sales OS), `android/app/src/main/res/drawable/ic_stat_devos.xml` + `notif_gradient_bg.xml` + `notif_logo_color.png`, `android/app/src/main/res/layout/notif_live_tracking_*.xml` (layout custom `RemoteViews` gradien biru-teal `#0A2E52→#0E6B8A→#0D9488`), `LiveTrackingNotificationPlugin.java` (`NOTIFICATION_ID = 28351` menimpa notifikasi `BackgroundGeolocationService` agar hanya tampil **1 notifikasi** + `android.location.Geocoder` untuk nama jalan asli real-time + koordinat tanpa jarak proyek), `android/app/build.gradle` (`versionCode 4`, `versionName "1.3.0"`), `src/lib/field-ops/native-geolocation.ts`, `src/components/FieldOpsModal.tsx`, `src/components/mobile/PwaInstallBanner.tsx`, `server/index.ts` (`ANDROID_APP_LATEST` v1.3.0), & `tests/se-live-tracking.test.ts`.
+- Ubah: `android/app/src/main/res/mipmap-*` + `splash.png` (ikon aplikasi & splash resmi Developer Sales OS), `android/app/src/main/res/drawable/ic_stat_devos.xml` + `notif_gradient_bg.xml` + `notif_logo_color.png`, `android/app/src/main/res/layout/notif_live_tracking_*.xml` (layout custom `RemoteViews` gradien biru-teal `#0A2E52â†’#0E6B8Aâ†’#0D9488`), `LiveTrackingNotificationPlugin.java` (`NOTIFICATION_ID = 28351` menimpa notifikasi `BackgroundGeolocationService` agar hanya tampil **1 notifikasi** + `android.location.Geocoder` untuk nama jalan asli real-time + koordinat tanpa jarak proyek), `android/app/build.gradle` (`versionCode 4`, `versionName "1.3.0"`), `src/lib/field-ops/native-geolocation.ts`, `src/components/FieldOpsModal.tsx`, `src/components/mobile/PwaInstallBanner.tsx`, `server/index.ts` (`ANDROID_APP_LATEST` v1.3.0), & `tests/se-live-tracking.test.ts`.
 - Alasan/keputusan: Mengganti ikon putih polos dan 2 notifikasi flat menjadi 1 notifikasi gradien menarik dengan logo resmi, nama jalan asli dari Geocoder native, dan koordinat real-time.
-- Verifikasi: `rtk bun run build` (`✓ built in 4.92s`), `bun build server/index.ts` (`8.70 MB`), `rtk bun test` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (`BUILD SUCCESSFUL`), push `main`, & deploy `hades`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 4.92s`), `bun build server/index.ts` (`8.70 MB`), `rtk bun test` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (`BUILD SUCCESSFUL`), push `main`, & deploy `hades`.
 - Berikutnya: -
 
 ## P-163 | 2026-11-30 | Notifikasi Live Tracking VPN-style, Auto-Checkpoint 5m/30m, & Jalur Strava Multi-SE Warna Berbeda (v1.2.0)
@@ -112,7 +128,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai & live di `hades`
 - Ubah: `android/app/src/main/java/com/andararejomakmur/devsalesos/LiveTrackingNotificationPlugin.java` + `MainActivity.java` (notifikasi persisten ala VPN dengan `POST_NOTIFICATIONS`, koordinat + nama jalan live), `android/app/build.gradle` (`versionCode 3`, `versionName "1.2.0"`), `src/lib/field-ops/native-geolocation.ts`, `server/index.ts` (auto-checkpoint `STATIONARY_5M` saat diam >= 5 menit & `PERIODIC_30M` tiap 30 menit pasca absen tanpa mengotori counter canvassing manual; `GET /api/se/route-history` dukung `ALL` dengan `STRAVA_SE_PALETTE` berbeda per SE; `ANDROID_APP_LATEST` v1.2.0), `src/components/field/GpsLiveRadarMap.tsx` & `src/components/FieldOpsModal.tsx` (tampilan multi-jalur Strava berwarna berbeda per SE + legenda + update notifikasi live).
 - Alasan/keputusan: Memastikan notifikasi live tracking tampil informatif seperti VPN di HP SE, pencatatan otomatis hanya mencatat diam 5 menit & interval 30 menit pasca absen, serta jalur banyak SE tetap terbaca jelas dengan warna berbeda.
-- Verifikasi: `rtk bun run build` (`✓ built in 18.07s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, `rtk bun test tests/se-live-tracking.test.ts tests/field-ops-and-labyrinth.test.ts` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (ramping ~5,8 MB), & deploy `hades`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 18.07s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, `rtk bun test tests/se-live-tracking.test.ts tests/field-ops-and-labyrinth.test.ts` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (ramping ~5,8 MB), & deploy `hades`.
 - Berikutnya: -
 
 ## P-162 | 2026-11-30 | Fix Kontras Kartu Kalender Konten (TOFU/MOFU/BOFU) di Dark Mode
@@ -120,7 +136,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/index.css` (tambah override `html.dark` untuk background papan `#F3ECE0` dan kartu pastel `#FFF8E7`/`#FFF9E8`/`#FDF6EA`, `#EEF8F0`/`#EEF8F1`/`#EAF8EE`, `#FFF0E8`/`#FFF1EB`, `#F4F1FD` di `ContentCalendarViewer.tsx`).
 - Alasan/keputusan: Kartu kalender konten sebelumnya memakai warna hex pastel terang yang tidak ikut gelap di `html.dark`, sehingga teks `text-espresso` (`#f5f2eb`) menjadi tidak terbaca.
-- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Verifikasi: `rtk bun run build` (`âœ“ built in ...`).
 - Berikutnya: -
 
 ## P-161 | 2026-11-30 | Live GPS Tracking SE (ShopeeFood + Strava Route) & APK Background v1.1.0 + Deploy VPS
@@ -128,7 +144,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai & live di `hades`
 - Ubah: `db/migrations/0043_se_live_route_trail.sql` (tabel `sales_os.se_route_points`), `server/index.ts` (`/api/se/live-location/stream` SSE, `/api/se/route-history`, `/api/app/android-version`, persistensi trail terfilter), `src/lib/field-ops/native-geolocation.ts` (Capacitor Background Geolocation + `resolveCurrentCoords`), `src/components/field/GpsLiveRadarMap.tsx` (interpolasi marker halus ala ShopeeFood + polyline rute & replay ala Strava + pin Absen/Call/GPS), `src/components/FieldOpsModal.tsx` (wajib koordinat GPS pada `CHECK_IN`/`CHECK_OUT`/`CALL` + Strava panel SM), `src/components/mobile/PwaInstallBanner.tsx` (auto-prompt update APK v1.0 -> v1.1.0), `android/` (`versionCode 2`, `versionName "1.1.0"`, izin background GPS).
 - Alasan/keputusan: Memastikan posisi live SE berjalan mulus di background APK, titik Absen & Call terekam di peta rute harian ala Strava, dan pengguna APK awal bisa update langsung.
-- Verifikasi: `rtk bun run build` (`✓ built in 16.68s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, `rtk bun test tests/se-live-tracking.test.ts tests/field-ops-and-labyrinth.test.ts` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (`BUILD SUCCESSFUL`), migrasi `0043`, & deploy `hades`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 16.68s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, `rtk bun test tests/se-live-tracking.test.ts tests/field-ops-and-labyrinth.test.ts` (`12 pass, 0 fail`), `.\gradlew.bat clean assembleDebug` (`BUILD SUCCESSFUL`), migrasi `0043`, & deploy `hades`.
 - Berikutnya: -
 
 ## P-160 | 2026-11-30 | Fix `devos_theme` Tertimpa `JSON.stringify` oleh `hydrateRemoteState` Saat Reload Berulang
@@ -136,7 +152,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/lib/db/remote-state.ts` (kecualikan `devos_theme` dari hidrasi & backfill DB `/api/state`), `index.html` & `src/App.tsx` (terima juga nilai ter-quote `'"dark"'` jika terlanjur tersimpan di `localStorage`).
 - Alasan/keputusan: `hydrateRemoteState` sebelumnya mem-backfill `devos_theme` ke DB lalu menimpanya dengan `JSON.stringify("dark")` -> `'"dark"'`, sehingga cek `=== 'dark'` pada reload berikutnya gagal dan tema kembali terang.
-- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Verifikasi: `rtk bun run build` (`âœ“ built in ...`).
 - Berikutnya: -
 
 ## P-159 | 2026-11-30 | Tambah Modal Konfirmasi Persetujuan Sebelum Perpanjang/Beli Paket & Top-up AIC
@@ -144,7 +160,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/components/billing/TransactionsInvoicesPage.tsx` (state `pendingConfirm` + modal persetujuan menampilkan rincian tenant, kuota AIC, subtotal, PPN 11%, total tagihan, tombol `Batal` & `Ya, Lanjutkan` sebelum `handleSubscribePlan`/`handleTopupAic` dieksekusi).
 - Alasan/keputusan: Mencegah kesalahan tekan yang langsung memperpanjang paket atau menerbitkan invoice otomatis.
-- Verifikasi: `rtk bun run build` (`✓ built in ...`) & `rtk bun test tests/transactions-invoices.test.ts`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in ...`) & `rtk bun test tests/transactions-invoices.test.ts`.
 - Berikutnya: -
 
 ## P-158 | 2026-11-30 | Fix Persistensi Dark Theme Saat Refresh di `App.tsx` + Deploy VPS
@@ -152,15 +168,15 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (inisialisasi `isDarkTheme` langsung dari `localStorage.getItem('devos_theme')`, tambah `useEffect` sinkronisasi `html.dark` + `localStorage`, dan terapkan kelas + storage secara sinkron di `toggleTheme` sebelum `startViewTransition`).
 - Alasan/keputusan: Mencegah tema gelap ter-reset kembali ke terang setiap kali halaman di-refresh.
-- Verifikasi: `rtk bun run build` (`✓ built in 1.02s`), push ke `origin/IT-kantor`, & deploy `dist/` ke `/var/www/developer-sales-os/`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 1.02s`), push ke `origin/IT-kantor`, & deploy `dist/` ke `/var/www/developer-sales-os/`.
 - Berikutnya: -
 
-## P-157 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Guard `.replace()` + Migrasi `0041`–`0042`
+## P-157 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Guard `.replace()` + Migrasi `0041`â€“`0042`
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `db/migrations/0041_saas_billing_tax_expiry.sql`, `db/migrations/0042_saas_whitelabel_trial_and_creators.sql`, `server/creator-advanced-engine.ts`, `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `checkTenantUserQuota`, `checkTenantProjectQuota`), `server/payment-gateway.ts` (`subtotal_idr`/`tax_ppn_idr`/PPN 11% + `plan_expires_at`), `server/index.ts` (`/api/billing/topup-aic`, `/api/billing/tax-profile`, `/api/tenant/projects` POST/branding, `/api/onboarding/activate-trial`, `/api/superadmin/billing`, `/api/superadmin/tenants/status`, `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx` (Free Trial 14 Hari), `src/components/creator/CreatorDeskTab.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/App.tsx`, `src/components/mobile/SeMobileViews.tsx` (guard `.replace()` pada nilai `undefined`).
 - Alasan/keputusan: Menyatukan seluruh pembenaran lokal ke acuan `main` tanpa menimpa APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans `main`, maupun integrasi Hermes di VPS.
-- Verifikasi: `rtk bun run build` (`✓ built in 1.25s`), `rtk bun test tests/transactions-invoices.test.ts tests/creator-desk.test.ts` (`8 pass, 0 fail`), migrasi `0041`–`0042` sukses di lokal & VPS, `POST /api/billing/topup-aic` merespons `401` di lokal & `developerproperti.giivepro.com`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 1.25s`), `rtk bun test tests/transactions-invoices.test.ts tests/creator-desk.test.ts` (`8 pass, 0 fail`), migrasi `0041`â€“`0042` sukses di lokal & VPS, `POST /api/billing/topup-aic` merespons `401` di lokal & `developerproperti.giivepro.com`.
 - Berikutnya: -
 
 ## P-156 | 2026-11-30 | Terapkan Pool DB (max 40 / PgBouncer) & Receipt 1 Halaman A4 ke `main` + Deploy VPS
@@ -168,7 +184,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` & `DB_PGBOUNCER=true`), `src/index.css` (`@media print` 1 halaman A4 `html, body` & `#printable-invoice-sheet`), `src/components/billing/TransactionsInvoicesPage.tsx` (`InvoiceDetailModal` gaya Receipt/Invoice bersih 1 halaman, header `Developer Sales OS`, penerbit dinamis `PT Andara Rejo Makmur` vs `companyName` tenant untuk `BOOKING_FEE`).
 - Alasan/keputusan: Menerapkan pembenaran lokal ke acuan `main` tanpa mengubah fitur `main` (APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans, & integrasi Hermes).
-- Verifikasi: `rtk bun run build` (`✓ built in 1.05s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, deploy ke `/var/www/developer-sales-os` & `/home/Hades01/developer-sales-os-api`, `pm2 restart developer-sales-os-api` -> `http://127.0.0.1:3040/api/health` (`{"ok":true,"dbConnected":true,"aiConfigured":true}`), `flow-api`, `hermes-dashboard`, `nginx`, `postgrest` semua `active`.
+- Verifikasi: `rtk bun run build` (`âœ“ built in 1.05s`), `bun build server/index.ts --outfile dist-server.mjs --target=node`, deploy ke `/var/www/developer-sales-os` & `/home/Hades01/developer-sales-os-api`, `pm2 restart developer-sales-os-api` -> `http://127.0.0.1:3040/api/health` (`{"ok":true,"dbConnected":true,"aiConfigured":true}`), `flow-api`, `hermes-dashboard`, `nginx`, `postgrest` semua `active`.
 - Berikutnya: -
 
 ## P-155 | 2026-11-30 | Fix Crash `waypoints.reduce is not a function` di Halaman `/rute-harian`
@@ -203,7 +219,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `npm run build`, `bun build server/index.ts --outfile dist-server.mjs --target node`, deploy ke `hades` + restart PM2 & `/api/health` OK.
 - Berikutnya: -
 
-## P-151 | 2026-11-28 | Halaman Pendaftaran Terpisah `/daftar/:plan` (Gold/Platinum/Diamond) — Antislop UI & Mobile-First
+## P-151 | 2026-11-28 | Halaman Pendaftaran Terpisah `/daftar/:plan` (Gold/Platinum/Diamond) â€” Antislop UI & Mobile-First
 - Oleh: Tim (repo main)
 - Status: selesai & live di `hades`
 - Ubah: `src/components/OnboardingRegistrationPage.tsx` (baru; halaman penuh 2-kolom editorial di desktop + reflow kartu & sticky action bar di HP/tablet, plan switcher Gold/Platinum/Diamond, 5 langkah OCR/GPS/Unit/Bayar Midtrans, draft persistence `dsos_onboarding_draft_v1`), `src/App.tsx` (rute lazy `/daftar` & `/daftar/:plan`), `src/components/v3/PublicHomepageV3.tsx` (arahkan seluruh tombol Beli Paket & Buat Surat Cinta ke `/daftar/:plan`).
@@ -222,7 +238,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai & live di `hades`
 - Ubah: `capacitor.config.ts` (baru; `com.andararejomakmur.devsalesos` terhubung live ke `https://developerproperti.giivepro.com`), `android/` (proyek native Capacitor Android dengan izin `INTERNET`, `CAMERA`, `ACCESS_FINE_LOCATION`, `ACCESS_COARSE_LOCATION` & ikon brand), `src/components/mobile/PwaInstallBanner.tsx` (Android langsung unduh `/download/DeveloperSalesOS.apk`, iOS Safari panduan *Add to Home Screen*, sembunyikan otomatis di dalam APK native), `package.json`, dan upload `DeveloperSalesOS.apk` ringan ke `hades:/var/www/developer-sales-os/download/DeveloperSalesOS.apk`.
 - Alasan/keputusan: Memenuhi kebutuhan instalasi file `.apk` asli di Android (lebih profesional dibanding shortcut browser) sambil menjaga pembaruan web otomatis tersinkron ke dalam APK.
-- Verifikasi: Kompilasi lokal `gradlew.bat assembleDebug` (JDK 21 + Android SDK 36), pangkas aset `generated-media` dari bundle APK agar ukuran ringan (~5–8 MB), upload & verifikasi `HTTP 200` pada `https://developerproperti.giivepro.com/download/DeveloperSalesOS.apk`.
+- Verifikasi: Kompilasi lokal `gradlew.bat assembleDebug` (JDK 21 + Android SDK 36), pangkas aset `generated-media` dari bundle APK agar ukuran ringan (~5â€“8 MB), upload & verifikasi `HTTP 200` pada `https://developerproperti.giivepro.com/download/DeveloperSalesOS.apk`.
 - Berikutnya: -
 
 ## P-148 | 2026-11-28 | Fix Crash Dashboard `monthsToSoldOut` (Fallback Skenario Tidak Valid di Calculator)
@@ -235,13 +251,13 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 ## P-147 | 2026-11-28 | Optimasi Build Web App / PWA Android & iOS (Code-Splitting 89% Lebih Ringan + Workbox Aktif)
 - Status: selesai & live di `hades`
 - Ubah: `vite.config.ts` (hapus `selfDestroying: true`, aktifkan Workbox PWA caching + runtime image cache, tambah `manualChunks` pisah `vendor-react`, `vendor-lucide`, `vendor-docx`, `vendor-leaflet`, `vendor-motion`, `vendor-qrcode`), `src/App.tsx` (lazy-load 32 halaman/modal berat via `React.lazy`), `src/main.tsx` (bungkus `<Suspense>` + pasang `PwaInstallBanner`), `src/components/mobile/PwaInstallBanner.tsx` (baru; prompt install Android & panduan iOS Safari), `index.html` (meta PWA iOS/Android `apple-mobile-web-app-capable`, `black-translucent`, hapus script SW-unregister lama), dan Nginx `hades` (`Permissions-Policy` izinkan `camera=(self)` untuk foto lapangan HP).
-- Alasan/keputusan: Menjadikan 1 build Web App / PWA super ringan dan cepat di Android maupun iOS (entry bundle turun dari 615 KB gzip → 68 KB gzip, ~9x lebih kecil).
+- Alasan/keputusan: Menjadikan 1 build Web App / PWA super ringan dan cepat di Android maupun iOS (entry bundle turun dari 615 KB gzip â†’ 68 KB gzip, ~9x lebih kecil).
 - Verifikasi: `npm run build` (`index-*.js` 68,19 KB gzip), `bun test` (269 pass, 0 fail di 53 file), deploy `dist/*` ke `hades`, & verifikasi live `/`, `/sw.js`, `/manifest.webmanifest`.
 - Berikutnya: -
 
 ## P-146 | 2026-11-28 | Halaman Checkout Khusus 2-Kolom (/checkout/:invoiceNo), Kunci Surat Cinta/Login Sebelum Lunas & Draft Persistence
 - Status: selesai & siap deploy ke `hades`
-- Ubah: `db/migrations/0039_onboarding_pending_payload.sql` (kolom `pending_owner_payload`), `server/payment-gateway.ts` (`finishUrl` ke `/checkout/:invoiceNo`), `server/tenant-guard.ts` (`createOnboardingCheckout` & `finalizeOnboardingAfterPayment` — akun & Surat Cinta hanya aktif setelah `PAID`), `server/index.ts` (`POST /api/onboarding/create-checkout`, `GET /api/payments/checkout/:invoiceNo`, `POST /api/payments/checkout/:invoiceNo/sync`, hook webhook Midtrans), `src/components/PaymentCheckoutPage.tsx` (baru; desain split 2-kolom gelap/terang), `src/App.tsx` (rute `/checkout/:invoiceNo`), `src/components/OnboardingWizardModal.tsx` (simpan draft `dsos_onboarding_draft_v1` anti-refresh, kunci Surat Cinta & login sebelum `PAID`, arahkan ke `/checkout/:invoiceNo`), `src/components/operations/R2OperationsWorkbench.tsx` (tautan `/checkout/:invoiceNo`).
+- Ubah: `db/migrations/0039_onboarding_pending_payload.sql` (kolom `pending_owner_payload`), `server/payment-gateway.ts` (`finishUrl` ke `/checkout/:invoiceNo`), `server/tenant-guard.ts` (`createOnboardingCheckout` & `finalizeOnboardingAfterPayment` â€” akun & Surat Cinta hanya aktif setelah `PAID`), `server/index.ts` (`POST /api/onboarding/create-checkout`, `GET /api/payments/checkout/:invoiceNo`, `POST /api/payments/checkout/:invoiceNo/sync`, hook webhook Midtrans), `src/components/PaymentCheckoutPage.tsx` (baru; desain split 2-kolom gelap/terang), `src/App.tsx` (rute `/checkout/:invoiceNo`), `src/components/OnboardingWizardModal.tsx` (simpan draft `dsos_onboarding_draft_v1` anti-refresh, kunci Surat Cinta & login sebelum `PAID`, arahkan ke `/checkout/:invoiceNo`), `src/components/operations/R2OperationsWorkbench.tsx` (tautan `/checkout/:invoiceNo`).
 - Alasan/keputusan: Mengganti tombol simulasi dummy di onboarding menjadi checkout Midtrans Sandbox resmi, mengunci Surat Cinta & login sebelum pembayaran lunas, serta menjaga data form wizard tetap aman bila halaman di-refresh.
 - Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts --outfile dist-server.mjs --target node`, `bun test` (53 files), dan deploy + smoke live di `hades`.
 - Berikutnya: -
@@ -254,9 +270,9 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Commit perubahan, push ke `origin/main`, pasang env Midtrans Sandbox ke `hades`, & set Notification URL di dashboard Midtrans ke `https://developerproperti.giivepro.com/api/payments/midtrans/webhook`.
 
 ## P-144 | 2026-11-28 | Sinkronisasi Terarah origin/IT-kantor (bbc404d) ke main + Pertahankan Fitur Lokal P-140..P-143
-- Status: selesai di lokal (siap commit/push; migrasi `0037`–`0038` perlu ikut dijalankan saat deploy ke `hades`)
-- Ubah: merge `origin/IT-kantor` (`bbc404d`) ke `main`, renumber entri lokal `P-117..P-120` → `P-140..P-143` di `progress.md`, selesaikan konflik `src/components/field/SmFieldMonitoringView.tsx` (tetap tanpa dummy `SE_TEAM_DATA`, pakai `seMembers` nyata DB), pertahankan `HERMES_MEDIA_PAUSED` (`server/content-media-worker.ts`), `FieldOpsModal.tsx`, dan `/api/se/field-logs` (`server/index.ts`), serta terapkan migrasi `0037` & `0038` ke PostgreSQL lokal.
-- Alasan/keputusan: Menyatukan 4 commit IT kantor (`f625604`..`bbc404d`: daily report SE/SM, RLS, pentest/UAT, panel R1–R4) tanpa menimpa perbaikan produksi/lokal kita, dan memastikan seluruh test lulus 100%.
+- Status: selesai di lokal (siap commit/push; migrasi `0037`â€“`0038` perlu ikut dijalankan saat deploy ke `hades`)
+- Ubah: merge `origin/IT-kantor` (`bbc404d`) ke `main`, renumber entri lokal `P-117..P-120` â†’ `P-140..P-143` di `progress.md`, selesaikan konflik `src/components/field/SmFieldMonitoringView.tsx` (tetap tanpa dummy `SE_TEAM_DATA`, pakai `seMembers` nyata DB), pertahankan `HERMES_MEDIA_PAUSED` (`server/content-media-worker.ts`), `FieldOpsModal.tsx`, dan `/api/se/field-logs` (`server/index.ts`), serta terapkan migrasi `0037` & `0038` ke PostgreSQL lokal.
+- Alasan/keputusan: Menyatukan 4 commit IT kantor (`f625604`..`bbc404d`: daily report SE/SM, RLS, pentest/UAT, panel R1â€“R4) tanpa menimpa perbaikan produksi/lokal kita, dan memastikan seluruh test lulus 100%.
 - Verifikasi: `npm run build` (`tsc --noEmit && vite build` exit 0), `bun build server/index.ts --outfile dist-server.mjs --target node` exit 0, `bun test` (**266 pass, 0 fail** di 53 file, 3970 assertions).
 - Berikutnya: Commit perubahan lokal (`progress.md`, `server/content-media-worker.ts`, `server/index.ts`, `src/components/FieldOpsModal.tsx`, `src/components/field/SmFieldMonitoringView.tsx`), push ke `origin/main`, lalu deploy ke `hades` (termasuk migrasi `0037` & `0038`).
 
@@ -284,73 +300,73 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 - Catatan: Backup di `hades`: `/opt/hermes-dashboard/agents.py.bak-20261127` dan `/opt/hermes-dashboard/static/js/pages/agents.js.bak-20261127`.
 
-## P-140 | 2026-11-26 | Lanjutan & Penyelesaian Deploy P-110–P-116 ke Server Produksi (hades) + Proxy Nginx /c/
+## P-140 | 2026-11-26 | Lanjutan & Penyelesaian Deploy P-110â€“P-116 ke Server Produksi (hades) + Proxy Nginx /c/
 - Status: selesai & live di `https://developerproperti.giivepro.com` (`hades`, commit `26c579a` di `origin/main`)
-- Ubah: `hades` (`pm2 restart developer-sales-os-api` dengan `dist-server.mjs` baru 749.991 B + `server/doc-extractor.py` + `.venv-doc` OCR aktif; `/etc/nginx/sites-available/developerproperti.giivepro.com` tambah `location /c/` proxy ke `:3040` untuk shortlink referral P-111); `Laporan_Harian_Divisi_IT_27_November_2026_Komprehensif.pdf` (16 halaman, cakupan P-098–P-117 & DEV-27–DEV-47 pasca-deploy).
-- Alasan/keputusan: Push `26c579a`, backup DB (`sales_os-20261126-2245.dump`), migrasi `0025`–`0036`, upload frontend (`index-Bv8W3DCC.js`), dan upload backend sudah masuk namun proses sempat mandek sebelum restart PM2 & verifikasi live; Nginx juga belum mem-proxy `/c/` ke backend.
-- Verifikasi: `pm2` online stabil (Baileys WA connected), `nginx -t` & reload OK, smoke live `https://developerproperti.giivepro.com` — `/` (`200`, `index-Bv8W3DCC.js`), `/api/health` (`200`, `dbConnected:true, aiConfigured:true`), `/api/public/site/the-park-sukoharjo` (`200`), `/api/public/live/the-park-townhouse` (`200`), `/c/test-smoke-404` (`302` redirect), endpoint terproteksi (`/api/tenant/projects`, `/api/company/bank-accounts`, `/api/smart-links`, `/api/workspace-items`, `/api/pipeline/leads`) `401` (nol 5xx).
+- Ubah: `hades` (`pm2 restart developer-sales-os-api` dengan `dist-server.mjs` baru 749.991 B + `server/doc-extractor.py` + `.venv-doc` OCR aktif; `/etc/nginx/sites-available/developerproperti.giivepro.com` tambah `location /c/` proxy ke `:3040` untuk shortlink referral P-111); `Laporan_Harian_Divisi_IT_27_November_2026_Komprehensif.pdf` (16 halaman, cakupan P-098â€“P-117 & DEV-27â€“DEV-47 pasca-deploy).
+- Alasan/keputusan: Push `26c579a`, backup DB (`sales_os-20261126-2245.dump`), migrasi `0025`â€“`0036`, upload frontend (`index-Bv8W3DCC.js`), dan upload backend sudah masuk namun proses sempat mandek sebelum restart PM2 & verifikasi live; Nginx juga belum mem-proxy `/c/` ke backend.
+- Verifikasi: `pm2` online stabil (Baileys WA connected), `nginx -t` & reload OK, smoke live `https://developerproperti.giivepro.com` â€” `/` (`200`, `index-Bv8W3DCC.js`), `/api/health` (`200`, `dbConnected:true, aiConfigured:true`), `/api/public/site/the-park-sukoharjo` (`200`), `/api/public/live/the-park-townhouse` (`200`), `/c/test-smoke-404` (`302` redirect), endpoint terproteksi (`/api/tenant/projects`, `/api/company/bank-accounts`, `/api/smart-links`, `/api/workspace-items`, `/api/pipeline/leads`) `401` (nol 5xx).
 - Berikutnya: UAT multi-tenant di live (`PT Andara` + 1 developer uji) lintas peran; ganti `SandboxDummyPaymentAdapter` ke PG produksi saat kredensial siap.
 - Catatan: Rollback tersedia di `hades`: `~/db-backup/sales_os-20261126-2245.dump`, `dist-server.mjs.pre-20261126-2246`, `~/db-backup/index.html.20261126-2246`, dan `~/db-backup/nginx-developerproperti.20261126-2255.bak`.
 
 ## P-139 | 2026-11-27 | Penutupan 85 Item Non-Fitur (INT-I05..I15, MOB-01..09, OPS-01..07, S01..S18, REL & GATE)
 - Status: selesai (fokus lokal; tidak di-push ke repo sesuai arahan user)
-- Ubah: `server/r2-r4-connectors.ts` (baru; 11 konektor resmi I05–I15), `src/lib/operations/mob-ops-services-engine.ts` (baru; guardrail MOB-01..09 & katalog work order S01–S18), `server/index.ts` (`/api/connectors/health` + `POST /api/ops/service-work-order`), `tests/non-feature-85-complete.test.ts` (baru), `docs/R2_R4_OPS_MOBILE_AND_HANDOVER_REPORT.md` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (85 item → `Selesai`; total **782/782 Selesai**)
-- Alasan/keputusan: Menuntaskan seluruh sisa backlog non-fitur R2–R4; pengisian API key vendor live & tanda tangan pejabat GATE-02..05 tetap dilakukan saat cutover produksi.
+- Ubah: `server/r2-r4-connectors.ts` (baru; 11 konektor resmi I05â€“I15), `src/lib/operations/mob-ops-services-engine.ts` (baru; guardrail MOB-01..09 & katalog work order S01â€“S18), `server/index.ts` (`/api/connectors/health` + `POST /api/ops/service-work-order`), `tests/non-feature-85-complete.test.ts` (baru), `docs/R2_R4_OPS_MOBILE_AND_HANDOVER_REPORT.md` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (85 item â†’ `Selesai`; total **782/782 Selesai**)
+- Alasan/keputusan: Menuntaskan seluruh sisa backlog non-fitur R2â€“R4; pengisian API key vendor live & tanda tangan pejabat GATE-02..05 tetap dilakukan saat cutover produksi.
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (266 pass, 0 fail across 53 files).
 - Berikutnya: Selesai lokal (tidak push).
 
-## P-138 | 2026-11-27 | 15 Fitur Terakhir F01–F100 Selesai 100% (F72, F73, F76-F78, F81-F84, F87-F89, F94-F96)
+## P-138 | 2026-11-27 | 15 Fitur Terakhir F01â€“F100 Selesai 100% (F72, F73, F76-F78, F81-F84, F87-F89, F94-F96)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/operations/final-15-features-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F72..F96), `server/index.ts` (`POST /api/features/execute`), `src/components/operations/Final15FeaturesPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/final-15-features.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (75 item → `Selesai`; total 697 Selesai, 85 Belum mulai; seluruh task fitur F01–F100 100% selesai)
+- Ubah: `src/lib/operations/final-15-features-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F72..F96), `server/index.ts` (`POST /api/features/execute`), `src/components/operations/Final15FeaturesPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/final-15-features.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (75 item â†’ `Selesai`; total 697 Selesai, 85 Belum mulai; seluruh task fitur F01â€“F100 100% selesai)
 - Alasan/keputusan: Menuntaskan 15 fitur terakhir (inventory, KPR readiness, legal milestone, payment recon 2 approver, closing rescue, komisi/dispute, B2B/open house, partner/incrementality, forecast, BAST/DLP, ERP sync, agent eval/rollback, enterprise SSO/BYOK).
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (263 pass, 0 fail across 52 files).
 - Berikutnya: Sisa backlog tinggal 85 item non-fitur (`INT-*`, `MOB-*`, `SRV-*`, `OPS-*`, `REL-*`, `GATE-*`) atau push branch `IT-kantor`.
 
 ## P-137 | 2026-11-27 | Gelombang 5: 5 Fitur R4 Skalabilitas & Otomasi Lanjut (F30, F36, F42, F54, F60)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/operations/r4-wave5-automation-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F30=500, F36=300, F42=300, F54=50, F60=150), `server/index.ts` (`/api/r4/f30/bulk-creative`, `/api/r4/f36/multi-web`, `/api/r4/f42/portfolio-budget`, `/api/r4/f54/voice-qualifier`, `/api/r4/f60/lifecycle-reactivation`), `src/components/operations/R4AutomationPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r4-wave5-automation.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (25 item → `Selesai`; total 622 Selesai, 160 Belum mulai)
-- Alasan/keputusan: Menuntaskan 30 fitur rencana Gelombang 1–5 lengkap dengan isolasi kegagalan batch/web, approval manusia untuk dana portofolio, syarat Diamond+opt-in voice AI, dan eksklusi silent/opt-out cohort.
+- Ubah: `src/lib/operations/r4-wave5-automation-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F30=500, F36=300, F42=300, F54=50, F60=150), `server/index.ts` (`/api/r4/f30/bulk-creative`, `/api/r4/f36/multi-web`, `/api/r4/f42/portfolio-budget`, `/api/r4/f54/voice-qualifier`, `/api/r4/f60/lifecycle-reactivation`), `src/components/operations/R4AutomationPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r4-wave5-automation.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (25 item â†’ `Selesai`; total 622 Selesai, 160 Belum mulai)
+- Alasan/keputusan: Menuntaskan 30 fitur rencana Gelombang 1â€“5 lengkap dengan isolasi kegagalan batch/web, approval manusia untuk dana portofolio, syarat Diamond+opt-in voice AI, dan eksklusi silent/opt-out cohort.
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (260 pass, 0 fail across 51 files).
 - Berikutnya: Tunggu arahan user (push `IT-kantor` atau lanjut ke sisa 15 fitur / item non-fitur).
 
 ## P-136 | 2026-11-27 | Gelombang 4: 7 Fitur Kreatif, Web, Appointment & Margin (F28, F29, F34, F35, F58, F59, F70)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/operations/r3-wave4-creative-ops-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F28=50, F29=100, F34=200, F35=150, F58=20, F59=50, F70=20), `server/index.ts` (`/api/r3/f28/voiceover`, `/api/r3/f29/brand-qa`, `/api/r3/f34/local-seo`, `/api/r3/f35/cro-experiment`, `/api/r3/f58/reminder`, `/api/r3/f59/virtual-tour`, `/api/r3/f70/discount-approval`), `src/components/operations/R3CreativeOpsPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r3-wave4-creative-ops.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (35 item → `Selesai`)
+- Ubah: `src/lib/operations/r3-wave4-creative-ops-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F28=50, F29=100, F34=200, F35=150, F58=20, F59=50, F70=20), `server/index.ts` (`/api/r3/f28/voiceover`, `/api/r3/f29/brand-qa`, `/api/r3/f34/local-seo`, `/api/r3/f35/cro-experiment`, `/api/r3/f58/reminder`, `/api/r3/f59/virtual-tour`, `/api/r3/f70/discount-approval`), `src/components/operations/R3CreativeOpsPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r3-wave4-creative-ops.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (35 item â†’ `Selesai`)
 - Alasan/keputusan: Menyelesaikan Gelombang 4 (anti voice-clone F28, revision gate F29, kepemilikan & anti fake SEO F34, CRO + a11y F35, anti banjir reminder F58, virtual tour nyata F59, floor price & approval bertingkat server-side F70).
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (256 pass, 0 fail across 50 files).
 - Berikutnya: Lanjut ke Gelombang 5 R4 (`F30`, `F36`, `F42`, `F54`, `F60`) atau push branch `IT-kantor`.
 
 ## P-135 | 2026-11-27 | Gelombang 3: 5 Fitur Iklan Resmi & Coaching QA (F38, F39, F40, F41, F53)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/ads/r3-ads-coaching-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F38=200, F39=30, F40=150, F41=80, F53=100), `server/index.ts` (`/api/r3/f38/ad-launch`, `/api/r3/f39/bid-optimizer`, `/api/r3/f40/search-demand`, `/api/r3/f41/retargeting-suppression`, `/api/r3/f53/qa-coaching`), `src/components/operations/R3AdsCoachingPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r3-wave3-ads-coaching.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (25 item → `Selesai`)
+- Ubah: `src/lib/ads/r3-ads-coaching-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F38=200, F39=30, F40=150, F41=80, F53=100), `server/index.ts` (`/api/r3/f38/ad-launch`, `/api/r3/f39/bid-optimizer`, `/api/r3/f40/search-demand`, `/api/r3/f41/retargeting-suppression`, `/api/r3/f53/qa-coaching`), `src/components/operations/R3AdsCoachingPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r3-wave3-ads-coaching.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (25 item â†’ `Selesai`)
 - Alasan/keputusan: Menyelesaikan Gelombang 3 dengan cap server-side & fail nyata saat token dicabut (F38), CPQL/visit/kapasitas + approval koridor (F39), housing policy & tracking (F40), suppression opt-out/closing (F41), dan masking PII + adjudikasi manusia (F53).
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (251 pass, 0 fail across 49 files).
 - Berikutnya: Lanjut ke Gelombang 4 (`F28`, `F29`, `F34`, `F35`, `F58`, `F59`, `F70`) atau push branch `IT-kantor`.
 
 ## P-134 | 2026-11-27 | R2 Gelombang 2: 7 Fitur CRM, Akuisisi & Lapangan (F37, F44-F46, F63, F65, F71)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/crm/r2-crm-field-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F37=200, F44=40, F45=2, F46=20, F63=40, F65=50, F71=30), `server/index.ts` (`/api/r2/f37/acquisition-plan`, `/api/r2/f44/dedup-merge`, `/api/r2/f45/bant`, `/api/r2/f46/round-robin`, `/api/r2/f63/checkin-summary`, `/api/r2/f65/roleplay-cert`, `/api/r2/f71/booking-hold`), `src/components/operations/R2CrmFieldPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r2-wave2-crm-field.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (35 item → `Selesai`)
+- Ubah: `src/lib/crm/r2-crm-field-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F37=200, F44=40, F45=2, F46=20, F63=40, F65=50, F71=30), `server/index.ts` (`/api/r2/f37/acquisition-plan`, `/api/r2/f44/dedup-merge`, `/api/r2/f45/bant`, `/api/r2/f46/round-robin`, `/api/r2/f63/checkin-summary`, `/api/r2/f65/roleplay-cert`, `/api/r2/f71/booking-hold`), `src/components/operations/R2CrmFieldPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r2-wave2-crm-field.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (35 item â†’ `Selesai`)
 - Alasan/keputusan: Menyelesaikan 7 fitur R2 (skenario 0 penjualan F37, reversible merge F44, BANT bebas atribut sensitif F45, round-robin shift/kapasitas F46, check-in terpisah absensi F63, role-play <=10m HR manusia F65, dan hold verified gateway F71).
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (245 pass, 0 fail across 48 files).
 - Berikutnya: Lanjut ke Gelombang 3 R3 (`F38`, `F39`, `F40`, `F41`, `F53`) atau sisa non-fitur R2 (`INT-*`, `MOB-*`, `SRV-*`, `REL-*`).
 
 ## P-133 | 2026-11-27 | R2 Gelombang 1: 6 Fitur Konten & Sales Kit (F16, F17, F22, F23, F24, F26)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/content/r2-content-saleskit-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F16=120, F17=40, F22=30, F23=120, F24=80, F26=150), `server/index.ts` (`/api/r2/f16/pitch-kit`, `/api/r2/f17/unit-match`, `/api/r2/f22/publish-queue`, `/api/r2/f23/attribution`, `/api/r2/f24/asset-rights`, `/api/r2/f26/video-template`), `src/components/operations/R2ContentSalesKitPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r2-wave1-content-saleskit.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (30 item F16/F17/F22/F23/F24/F26 → `Selesai`)
+- Ubah: `src/lib/content/r2-content-saleskit-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F16=120, F17=40, F22=30, F23=120, F24=80, F26=150), `server/index.ts` (`/api/r2/f16/pitch-kit`, `/api/r2/f17/unit-match`, `/api/r2/f22/publish-queue`, `/api/r2/f23/attribution`, `/api/r2/f24/asset-rights`, `/api/r2/f26/video-template`), `src/components/operations/R2ContentSalesKitPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/r2-wave1-content-saleskit.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (30 item F16/F17/F22/F23/F24/F26 â†’ `Selesai`)
 - Alasan/keputusan: Menyelesaikan Gelombang 1 R2 lengkap dengan guardrail eskalasi manusia (F16), read-only match tanpa PII (F17), anti double-post & fallback export berlabel (F22), korelasi bukan kausal (F23), blokir/retire aset (F24), dan anti tur palsu <=30s (F26).
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (238 pass, 0 fail across 47 files).
 - Berikutnya: Lanjut ke Gelombang 2 R2 (`F37`, `F44`, `F45`, `F46`, `F63`, `F65`, `F71`) atau push branch `IT-kantor`.
 
 ## P-132 | 2026-11-27 | Penutupan 14 Item Sisa R1 (5 Konektor Resmi + REL-01/02/05 + GATE-01)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `server/r1-connectors.ts` (baru; adapter & guardrail I01 LLM/OCR, I02 Web Research, I03 Maps/Routes, I04 WA Business/BSP, I16 Domain/DNS), `server/index.ts` (`GET /api/connectors/health`), `tests/r1-connectors-and-release.test.ts` (baru), `docs/R1_RELEASE_AND_GATE_01_REPORT.md` (baru; manifest REL-01, rollback drill REL-02, pilot REL-05, paket GATE-01), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (14 item R1 → `Selesai`; R0 & R1 100% selesai)
+- Ubah: `server/r1-connectors.ts` (baru; adapter & guardrail I01 LLM/OCR, I02 Web Research, I03 Maps/Routes, I04 WA Business/BSP, I16 Domain/DNS), `server/index.ts` (`GET /api/connectors/health`), `tests/r1-connectors-and-release.test.ts` (baru), `docs/R1_RELEASE_AND_GATE_01_REPORT.md` (baru; manifest REL-01, rollback drill REL-02, pilot REL-05, paket GATE-01), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (14 item R1 â†’ `Selesai`; R0 & R1 100% selesai)
 - Alasan/keputusan: Menutup seluruh item R1 sebelum lanjut ke Gelombang R2; GATE-01 tetap mencantumkan ruang keputusan resmi CTO/Direksi di laporan.
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (232 pass, 0 fail across 46 files).
 - Berikutnya: Lanjut ke Gelombang 1 R2 (`F16`, `F17`, `F22`, `F23`, `F24`, `F26`) atau push branch `IT-kantor`.
 
 ## P-131 | 2026-11-27 | Implementasi 3 Fitur R1 M02 (F08 STP, F09 7P/SWOT/Action Plan, F10 Competitor Watch)
 - Status: selesai (fokus lokal; belum di-push/deploy)
-- Ubah: `src/lib/market-research/m02-strategy-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F08=120, F09=150, F10=150), `server/index.ts` (`/api/m02/stp`, `/api/m02/stp/review`, `/api/m02/swot-action`, `/api/m02/competitor-watch` dengan role guard, idempotensi AIC reserve/settle/refund & audit log), `src/components/operations/M02StrategyPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/m02-f08-f09-f10.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (15 item F08–F10 Selesai)
+- Ubah: `src/lib/market-research/m02-strategy-engine.ts` (baru), `src/lib/aic/meter-engine.ts` (tarif F08=120, F09=150, F10=150), `server/index.ts` (`/api/m02/stp`, `/api/m02/stp/review`, `/api/m02/swot-action`, `/api/m02/competitor-watch` dengan role guard, idempotensi AIC reserve/settle/refund & audit log), `src/components/operations/M02StrategyPanel.tsx` (baru), `src/components/operations/CoupledModulesPanel.tsx`, `tests/m02-f08-f09-f10.test.ts` (baru), `docs/CHECKLIST_PEMBANGUNAN_TIM_IT_V2.xlsx` (15 item F08â€“F10 Selesai)
 - Alasan/keputusan: Menyelesaikan 3 fitur R1 modul M02 beserta pemisahan fakta/asumsi/PIC (F09), non-auto-decision + review manusia (F08), dan karantina duplikat/404/expired + pembedaan harga minta vs transaksi (F10).
 - Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (226 pass, 0 fail across 45 files).
 - Berikutnya: Tunggu arahan user untuk sisa item R1 (konektor `INT-*` atau `REL-*`) / push.
@@ -390,7 +406,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: Migrasi `0038` aktif di `devsales-pg` (12 policies), `rtk bun run build` (`tsc --noEmit && vite build` exit 0), `rtk bun test` (222 pass, 0 fail across 44 files).
 - Berikutnya: Tunggu arahan user untuk push/deploy.
 
-## P-125 | 2026-11-27 | Backfill Otomatis localStorage → PostgreSQL & Sinkronisasi Penuh CrmPipelineView
+## P-125 | 2026-11-27 | Backfill Otomatis localStorage â†’ PostgreSQL & Sinkronisasi Penuh CrmPipelineView
 - Status: selesai (fokus lokal; belum di-push/deploy)
 - Ubah: `src/lib/db/remote-state.ts` (backfill key `devos_*` di `localStorage` browser yang belum ada di `sales_os.app_state_kv`), `src/components/CrmPipelineView.tsx` (aksi `handleStageMove` & `handleAddLeadSubmit` mengirim `PATCH/POST /api/pipeline/leads` ke PostgreSQL)
 - Alasan/keputusan: Memastikan data lama yang sempat tersimpan di `localStorage` otomatis dipindahkan ke PostgreSQL `sales_os.app_state_kv` dan setiap aksi di `CrmPipelineView` langsung tersimpan ke `sales_os.pipeline_leads`.
@@ -443,7 +459,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `tests/security-penetration-suite.test.ts`, `src/components/RegistrationAndOnboardingWizard.tsx`, `src/components/CrmPipelineView.tsx`, `src/components/field/SmFieldMonitoringView.tsx`, `server/index.ts` (`${targetTenantId}` + stage `'NEW'`)
 - Alasan/keputusan: Menggabungkan fitur multi-tenant isolation, OCR onboarding, factual love letter, dan 6 coupled chains dari `origin/main` (`26c579a`) bersama uji TOTP replay/SSRF, registrasi DB, serta sinkronisasi `CrmPipelineView` & `SmFieldMonitoringView`.
-- Verifikasi: `rtk bun run build` & `rtk bun test` setelah merge + migrasi `0032`–`0036`.
+- Verifikasi: `rtk bun run build` & `rtk bun test` setelah merge + migrasi `0032`â€“`0036`.
 - Berikutnya: -
 
 ## P-117 | 2026-11-26 | Perbaikan Skema Public Leads, Lock Appointment & Suite Uji Prioritas
@@ -470,9 +486,9 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 ## P-114 | 2026-11-26 | 6 Rantai Gandengan CRUD Terintegrasi (0036) + Uji Multi-Layer End-to-End
 - Status: selesai di lokal
 - Ubah: `db/migrations/0036_workspace_items_and_couplings.sql`, `server/workspace-couplings.ts` (CRUD `tenant_workspace_items`, `pickNextRoundRobinSe` prioritas F65, `propagateTruthChangeToWorkspaceAssets`, `spawnLegalMilestoneOnAkad`, `createDisputeAndHoldCommission`, `registerEventRsvpToLead`), `server/index.ts` (`/api/workspace-items`, `/api/couplings/*`, `GET /api/cobroke/deals`, hook round-robin di `/api/public/leads` & akad KPR), `src/components/operations/CoupledModulesPanel.tsx`, `src/components/operations/R2OperationsWorkbench.tsx`, `tests/coupled-chains-e2e.test.ts`
-- Alasan/keputusan: Menuntaskan fitur CRUD R1–R3 yang masih kosong dengan 6 rantai gandengan otomatis antar-fitur dan isolasi mutlak `tenant_id`.
+- Alasan/keputusan: Menuntaskan fitur CRUD R1â€“R3 yang masih kosong dengan 6 rantai gandengan otomatis antar-fitur dan isolasi mutlak `tenant_id`.
 - Verifikasi: `npm run build`, `bun build server/index.ts`, & `bun test` penuh (40 files) lulus 100%, serta live server smoke check.
-- Berikutnya: Siap commit & push ke `origin/main` atau deploy ke `hades` (jalankan migrasi `0025`–`0036`).
+- Berikutnya: Siap commit & push ke `origin/main` atau deploy ke `hades` (jalankan migrasi `0025`â€“`0036`).
 
 ## P-113 | 2026-11-26 | Hardening Isolasi Multi-Tenant & Pipeline Onboarding OCR (PyMuPDF+RapidOCR) + Dummy PG
 - Status: selesai di lokal
@@ -481,11 +497,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `npm run build`, `bun build server/index.ts`, & `bun test` penuh (39 files) lulus 100%.
 - Berikutnya: Restart server lokal & commit/push ke `origin/main` bila siap.
 
-## P-112 | 2026-11-26 | Dummy Payment Gateway (0034), Panel Operasional R1–R2 (Conflict, Dedup, Claim, POI) & /live Publik
+## P-112 | 2026-11-26 | Dummy Payment Gateway (0034), Panel Operasional R1â€“R2 (Conflict, Dedup, Claim, POI) & /live Publik
 - Status: selesai di lokal
 - Ubah: `db/migrations/0034_payment_gateway_dummy.sql`, `server/payment-gateway.ts` (`SandboxDummyPaymentAdapter` ber-HMAC + settlement AIC Top-up & Booking Fee), `server/index.ts` (`/api/payments/*`, `GET /api/projects/poi-risk`, `GET /api/claims/ledger`, `/api/leads/duplicates`, `/api/leads/merge`, `/api/public/live/:slug`), `src/components/operations/R2OperationsWorkbench.tsx` (panel peran IT/Admin/SM/SE), `src/components/PublicProjectSitePage.tsx` (seksi `/live`), `src/App.tsx`, `tests/payment-gateway.test.ts`, `tests/audit-findings-remediation.test.ts` (fix timeout T3 via stub fetch deterministik)
-- Alasan/keputusan: Menutup 8 celah fitur R1–R2 per role (IT, Admin, SM, SE, Publik) dengan hanya Payment Gateway yang memakai mode dummy/simulasi sesuai kesepakatan.
-- Verifikasi: Migrasi `0025`–`0034` diterapkan di PostgreSQL lokal, `npm run build`, `bun build server/index.ts`, & `bun test` penuh (38 files).
+- Alasan/keputusan: Menutup 8 celah fitur R1â€“R2 per role (IT, Admin, SM, SE, Publik) dengan hanya Payment Gateway yang memakai mode dummy/simulasi sesuai kesepakatan.
+- Verifikasi: Migrasi `0025`â€“`0034` diterapkan di PostgreSQL lokal, `npm run build`, `bun build server/index.ts`, & `bun test` penuh (38 files).
 - Berikutnya: Restart server lokal & uji end-to-end endpoint live sebelum commit/push.
 
 ## P-111 | 2026-11-26 | Shortlink /c/:code, Touch Tracking, Otomasi Kantong B & Privasi E6 (/program-referral)
@@ -493,14 +509,14 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Ubah: `db/migrations/0033_smart_links_and_touches.sql` (baru), `server/index.ts` (bootstrap `smart_links` & `link_touches`, public redirector `GET /c/:code`, `GET/POST /api/smart-links`, & otomasi Kantong B `QL_BONUS`/`VISIT_BONUS`/`SOURCE_FEE` di `PATCH /api/pipeline/leads`), `vite.config.ts` (proxy `/c`), `src/lib/creator/creator-desk-store.ts` (`buildShortTrackLink`, `maskLeadPiiForPartner`), `src/components/ReferralProgramPage.tsx` (link resmi `/site/` + tombol `Buat Shortlink /c/` + masking E6 untuk mitra), `src/components/creator/CreatorDeskTab.tsx` (simpan `/c/` & counter klik real-time), `tests/creator-desk.test.ts`
 - Alasan/keputusan: Menyelaraskan `/program-referral` dan `CreatorDeskTab` dengan brief `ARM-DSOS-CLK-TPTH-2026-02` (Tabel 20, 21, E6, E8, dan dua kantong ledger).
 - Verifikasi: `npm run build`, `bun build server/index.ts`, & `bun test tests/creator-desk.test.ts` lulus.
-- Berikutnya: Restart server lokal (`dist-server.mjs` + Vite) bila ingin langsung uji `/c/:code`, serta terapkan migrasi `0025`–`0033` di PostgreSQL saat deploy.
+- Berikutnya: Restart server lokal (`dist-server.mjs` + Vite) bila ingin langsung uji `/c/:code`, serta terapkan migrasi `0025`â€“`0033` di PostgreSQL saat deploy.
 
 ## P-110 | 2026-11-26 | Sinkronisasi Terarah origin/IT-kantor (dfe926e) + Plan Override PostgreSQL (0032)
 - Status: selesai di lokal
-- Ubah: `db/migrations/0032_developer_plan_overrides.sql` (rename dari `0025` agar tidak bentrok dengan `0025_creator_affiliate_pilot.sql`), `src/lib/plans/plan-override.ts`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `src/lib/projects/projects-data.ts`, `server/index.ts`, plus merge seluruh fitur `origin/IT-kantor` (`P-098`–`P-109`: Creator Desk, Live Radar GPS, Laporan Harian SM+SE PDF, R0/R1/R2 engines, `AppErrorBoundary`)
+- Ubah: `db/migrations/0032_developer_plan_overrides.sql` (rename dari `0025` agar tidak bentrok dengan `0025_creator_affiliate_pilot.sql`), `src/lib/plans/plan-override.ts`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `src/lib/projects/projects-data.ts`, `server/index.ts`, plus merge seluruh fitur `origin/IT-kantor` (`P-098`â€“`P-109`: Creator Desk, Live Radar GPS, Laporan Harian SM+SE PDF, R0/R1/R2 engines, `AppErrorBoundary`)
 - Alasan/keputusan: Menggabungkan seluruh pembaruan `origin/IT-kantor` tanpa menimpa arsitektur `developer_plan_overrides` berbasis PostgreSQL (`0032`) dan auth TOTP 2FA `main`.
-- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts`, & unit test terkait lulus; 16 test integrasi DB `0025–0031` menunggu eksekusi migrasi SQL di PostgreSQL.
-- Berikutnya: Jalankan migrasi `0025`–`0032` di PostgreSQL lokal/`hades`, lalu push `main` & deploy.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts`, & unit test terkait lulus; 16 test integrasi DB `0025â€“0031` menunggu eksekusi migrasi SQL di PostgreSQL.
+- Berikutnya: Jalankan migrasi `0025`â€“`0032` di PostgreSQL lokal/`hades`, lalu push `main` & deploy.
 
 ## P-109 | 2026-11-26 | Laporan Harian SM+SE, Format PDF Eksekutif, Isolasi User Tenant & ErrorBoundary
 - Status: selesai
@@ -598,11 +614,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 ## P-097 | 2026-11-26 | Soft-Selling 4 Pilar pada AI Follow-Up Berkala (/pipeline?tab=FOLLOWUP)
 
 - Status: selesai di lokal
-- Ubah: `server/wa-nurture.ts` (fix baca `full_name`/`owner_se_name`/`owner_se_email`, memory antar-step anti-pengulangan, konteks persona `lead_ai_analyses` + `getCentralAiKnowledge` + deteksi `unitMentionedInChat` + adaptasi stage `VISITED`, 4 gaya soft-selling `NurtureTone`, `regenerateAllNurtureDraftsForLead`, `getRecentLeadTurnsForNurture`), `server/index.ts` (`/api/nurture/jobs` kembalikan `recentTurns`, `/api/nurture/jobs/generate` dukung `tone`, tambah `/api/nurture/jobs/regenerate-all`), `src/components/pipeline/FollowupScheduleTab.tsx` (tampilkan 1–2 bubble chat terakhir di preview WA, selector Gaya Pesan, & tombol `Regenerate Semua (H0–H14)`)
-- Alasan/keputusan: Menghilangkan kesan template kaku/robotik dan mencegah pengulangan antar-tahap H0–H14, sekaligus memudahkan SE membaca konteks chat terakhir sebelum mengirim atau mengedit draf.
+- Ubah: `server/wa-nurture.ts` (fix baca `full_name`/`owner_se_name`/`owner_se_email`, memory antar-step anti-pengulangan, konteks persona `lead_ai_analyses` + `getCentralAiKnowledge` + deteksi `unitMentionedInChat` + adaptasi stage `VISITED`, 4 gaya soft-selling `NurtureTone`, `regenerateAllNurtureDraftsForLead`, `getRecentLeadTurnsForNurture`), `server/index.ts` (`/api/nurture/jobs` kembalikan `recentTurns`, `/api/nurture/jobs/generate` dukung `tone`, tambah `/api/nurture/jobs/regenerate-all`), `src/components/pipeline/FollowupScheduleTab.tsx` (tampilkan 1â€“2 bubble chat terakhir di preview WA, selector Gaya Pesan, & tombol `Regenerate Semua (H0â€“H14)`)
+- Alasan/keputusan: Menghilangkan kesan template kaku/robotik dan mencegah pengulangan antar-tahap H0â€“H14, sekaligus memudahkan SE membaca konteks chat terakhir sebelum mengirim atau mengedit draf.
 - Verifikasi: `npm run build` (`tsc --noEmit && vite build`) & `bun build server/index.ts`
-- Berikutnya: Push ke GitHub & deploy ke `hades`, lalu uji `Regenerate Semua (H0–H14)` di `/pipeline?tab=FOLLOWUP`.
-- Catatan: Draf lama di DB bisa langsung diganti serentak lewat tombol `Regenerate Semua (H0–H14)`.
+- Berikutnya: Push ke GitHub & deploy ke `hades`, lalu uji `Regenerate Semua (H0â€“H14)` di `/pipeline?tab=FOLLOWUP`.
+- Catatan: Draf lama di DB bisa langsung diganti serentak lewat tombol `Regenerate Semua (H0â€“H14)`.
 
 ## P-096 | 2026-11-26 | Halaman Khusus Kelola User (/kelola-user) + CRUD Penuh & Reset Kata Sandi
 
@@ -636,7 +652,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai & live di `https://developerproperti.giivepro.com` (`hades`, commit `fb18193` di `origin/feat/totp-2fa`)
 - Ubah: `src/components/superadmin/PermissionMatrixPanel.tsx` (alur 2 langkah: default tabel daftar user dengan tab filter 6 role utama mengecualikan `SUPERADMIN` & `SUPERADMIN_IT` -> klik user masuk halaman detail atur permission CRUD + tombol kembali & opsi Global Per-Role), `src/components/superadmin/ItCommandCenterDashboard.tsx` (pisah 4 halaman: `dashboard`, `permissions`, `knowledge`, `hierarchy` + metrik real & pintasan cepat di dashboard), `src/App.tsx` (menu sidebar khusus `SUPERADMIN_IT`: Permission Fitur, Knowledge AI Terpusat, Hierarki Tenant & Support)
 - Alasan/keputusan: Sebelumnya semua modul menumpuk di satu halaman Dashboard IT dan panel permission masih memuat akun Superadmin dalam split-view. Pemisahan halaman + flow tabel user -> detail membuat navigasi lebih terstruktur dan fokus pada 6 role operasional.
-- Verifikasi: `npm run build`, `bun build server/index.ts`, push `origin/feat/totp-2fa` (`fb18193`), backup DB `sales_os-20261126-0000.dump`, migrasi `0021`–`0024` sukses di `hades`, deploy backend+frontend & `pm2 restart developer-sales-os-api`; smoke live `/` (`200`, `index-tN02wvMh.js`), `/api/health` (`200`), `/api/it/knowledge-ai` (`401`), `/api/dashboard/summary` (`401`), `/api/permissions/me` (`401`)
+- Verifikasi: `npm run build`, `bun build server/index.ts`, push `origin/feat/totp-2fa` (`fb18193`), backup DB `sales_os-20261126-0000.dump`, migrasi `0021`â€“`0024` sukses di `hades`, deploy backend+frontend & `pm2 restart developer-sales-os-api`; smoke live `/` (`200`, `index-tN02wvMh.js`), `/api/health` (`200`), `/api/it/knowledge-ai` (`401`), `/api/dashboard/summary` (`401`), `/api/permissions/me` (`401`)
 - Berikutnya: Uji langsung di browser `https://developerproperti.giivepro.com` (hard refresh `Ctrl+Shift+R`).
 - Catatan: Rollback backend `dist-server.mjs.pre-20261126-0000`, frontend `~/db-backup/index.html.20261126-0000`, DB `~/db-backup/sales_os-20261126-0000.dump`.
 
@@ -922,7 +938,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Alasan/keputusan: fokus internal, Hermes (Google Flow di `hades`) jalur tunggal. Server memang tidak punya key OpenRouter, jadi sudah Hermes-only. Barrier lama tetap: 1 job global, jeda 12-18 dtk, cooldown 60 dtk antar slot, busy-window, fail-fast "aktivitas tidak biasa", rotasi akun.
 - Verifikasi: tes 1 gambar Hermes ok (job `8a9165152bd6`, 47 dtk), `tsc --noEmit` bersih, `bun test` 135/136 (1 timeout tes LLM live `audit-findings-remediation` T3, bukan dari perubahan), PM2 `online`, HTTP 200 `/`, `/api/health`, `/api/se/content-slots/status`.
 - Berikutnya: perbaiki `pick_radio` aspect di `/opt/flow-service/flow_engine.py` (minta 3:4, keluar 1376x768 landscape); cek item `LOCAL_PENDING` yatim di `media_render_queue` lokal.
-- Update (tes poster Hermes): `server/visual-bible.ts` + `SINGLE_ROW_RULE` (kamera hadap SATU baris, tanpa baris kedua) dan 4 shot baris direvisi; `/opt/flow-service/app.py` `max_length` 4000->8000 (backup `app.py.bak.20261124`, `flow-api` restart) karena prompt terkompilasi ±4600 karakter. Hasil tes: `public/generated-media/hermes_poster_singlerow_1.jpg` & `_2.jpg` (896x1200, 1 baris, teks ejaan benar; atap gambar 2 pelana simetris, gambar 1 miring ke kiri, belum sesuai bible). Belum deploy ulang.
+- Update (tes poster Hermes): `server/visual-bible.ts` + `SINGLE_ROW_RULE` (kamera hadap SATU baris, tanpa baris kedua) dan 4 shot baris direvisi; `/opt/flow-service/app.py` `max_length` 4000->8000 (backup `app.py.bak.20261124`, `flow-api` restart) karena prompt terkompilasi Â±4600 karakter. Hasil tes: `public/generated-media/hermes_poster_singlerow_1.jpg` & `_2.jpg` (896x1200, 1 baris, teks ejaan benar; atap gambar 2 pelana simetris, gambar 1 miring ke kiri, belum sesuai bible). Belum deploy ulang.
 - Bug engine Hermes ditemukan: Flow dalam mode "Agen" (count 2, abaikan setelan) dan `generate_media` mengembalikan tile LAMA di galeri (job `b0ff7564dc02` selesai 25 dtk dengan gambar salah) karena render baru belum muncul. Perlu: matikan Agen, tunggu tile baru (bukan snapshot src), validasi.
 - Akar bug engine: UI Flow berubah, toggle jadi tombol `aria-label="Agen Flow"` (ikon `spark`, `aria-pressed=true`) + panel chat Agen di kanan; `ensure_direct_mode` mencari teks "Agen" sehingga prompt selalu masuk chat Agen (agen menulis ulang prompt, 2 output, default 16:9). Perbaikan: `/opt/flow-service/flow_engine.py` `ensure_direct_mode` tutup panel (`Tutup`/`right_panel_close`) + matikan toggle via aria-label (backup `flow_engine.py.bak.20261124`, `flow-api` restart). Uji: job `5ffd1ecf9817`, 15 dtk, 896x1200, penanda "Uji Engine 24 Nov 2130" muncul, 1 baris, atap naik ke kanan, ejaan benar -> `public/generated-media/hermes_poster_direct_test.jpg`.
 - Master direction (permintaan user, referensi poster ChatGPT): `server/visual-bible.ts` disusun ulang: `MASTER_HEAD`/`MASTER_TAIL` (struktur ChatGPT, palet tetap emerald/ivory/champagne, bukan crimson), langit sinematik berlapis, pencahayaan mewah, POV `SINGLE_ROW_RULE` baru (unit besar, 2-3 unit penuhi lebar, 1 baris), gradasi atas maks 10% (`TOP_FADE`), `BOTTOM_FADE` dihapus, panel bawah solid 24%. Uji: `public/generated-media/hermes_poster_master_test.jpg` (job `6da1328a4978`). Cacat: atap unit kiri masih mirip pelana, jendela trapesium agak runcing. BELUM tersambung ke jalur Hermes di worker (`buildPosterPrompt` masih dipakai hanya bila `OPENROUTER_FREE_IMAGE_KEY` terisi) dan logo belum ditempel.
@@ -943,7 +959,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `tsc --ignoreConfig` bersih (catatan: `tsc -p`/file tanpa `--ignoreConfig` lewat rtk memberi pesan palsu "No errors"); slide 1 slot raka d24 ter-render, teks persis, atap sawtooth.
 - Berikutnya: uji slide content (bullets), denah, closing; hilangkan kicker=headline kembar di slide 2-4; antre ulang slide 2-6 raka d24 (status CANCELLED).
 - Catatan: management API 9router butuh login dashboard, akun OpenRouter tidak bisa dipilih manual dari kode. Brief dina d24 sempat terganti tanpa sengaja.
-- Update: art director gaya teks (`pickTreatment`: TOP_FADE / SKY_CLEAN / BOTTOM_FADE; cover/penutup/denah selalu TOP_FADE, slide isi bergantian per shot). Gradasi kini pekat hanya 8% teratas lalu memudar sampai ±48%. Composer mendeteksi hasil nyata (zona hijau atau langit terang) untuk logo. Verifikasi vision ditambah cek kontras. Validator menolak kicker yang hanya mengulang headline. Uji: slide 3 raka d24 (STREET_LIFE, SKY_CLEAN) sukses.
+- Update: art director gaya teks (`pickTreatment`: TOP_FADE / SKY_CLEAN / BOTTOM_FADE; cover/penutup/denah selalu TOP_FADE, slide isi bergantian per shot). Gradasi kini pekat hanya 8% teratas lalu memudar sampai Â±48%. Composer mendeteksi hasil nyata (zona hijau atau langit terang) untuk logo. Verifikasi vision ditambah cek kontras. Validator menolak kicker yang hanya mengulang headline. Uji: slide 3 raka d24 (STREET_LIFE, SKY_CLEAN) sukses.
 
 ## P-062 | 2026-11-24 | Visual Bible + teks ditempel server + story spine carousel
 
@@ -967,7 +983,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 - Status: selesai
 - Ubah: `src/components/v3/ChapterIntroAndCaseV3.tsx`, `src/components/v3/RailNavV3.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/App.tsx`
-- Alasan/keputusan: Menghapus AI visual slop (highlighter neon lime `#C6F432`, blurred blobs `blur-3xl`, jargon gamer "God Mode", kode klausul `§7.1`/`§S18`, `animate-pulse`/`animate-ping` pada status statis, dan over-pill). Menerapkan tipografi tenang (font-bold/semibold), nested radius 8-16px, dan hairline borders.
+- Alasan/keputusan: Menghapus AI visual slop (highlighter neon lime `#C6F432`, blurred blobs `blur-3xl`, jargon gamer "God Mode", kode klausul `Â§7.1`/`Â§S18`, `animate-pulse`/`animate-ping` pada status statis, dan over-pill). Menerapkan tipografi tenang (font-bold/semibold), nested radius 8-16px, dan hairline borders.
 - Verifikasi: `bun test` (136 pass, 0 fail), `bun run build` (sukses).
 - Berikutnya: -
 
@@ -1063,7 +1079,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 - Status: selesai (live di `hades` & pushed ke GitHub)
 - Ubah: `server/ai-engine.ts`, `tests/playbook-v1-2-pipeline.test.ts`
-- Alasan/keputusan: Balasan WA AI sebelumnya selalu dipaksa 3–4 paragraf + bullet fitur brosur meski client hanya membalas singkat/apresiasi, dan gaya bahasa belum dibedakan per persona.
+- Alasan/keputusan: Balasan WA AI sebelumnya selalu dipaksa 3â€“4 paragraf + bullet fitur brosur meski client hanya membalas singkat/apresiasi, dan gaya bahasa belum dibedakan per persona.
 - Verifikasi: `bun test` (111 pass, 0 fail), `npm run build` (0 error), `dist-server.mjs` deployed ke `hades` (`pm2` online)
 - Berikutnya: -
 
@@ -1086,7 +1102,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
   - **Kartu Notifikasi Berwarna Sesuai Urgensi (Tanpa Garis Tepi Atas):** Menghilangkan `h-1.5` top accent bar dan mewarnai kartu notifikasi + modal detail sesuai urgensi (`rose` untuk Urgent SLA/WA putus, `amber` untuk H-5 Menit/Wajib Check-In/Validasi AI, `slate`/`emerald` untuk tugas rutin).
   - **Kalender Konten Berdasarkan Tanggal Asli & Jumlah Hari Bulan Aktif (`getWibCalendarInfo`, `getWibClock`):**
     - Kalender otomatis membuka **tanggal asli WIB hari ini** (mis. tanggal `23` hari ini, dan otomatis pindah ke tanggal `24` besok) serta menyesuaikan jumlah hari secara dinamis sesuai bulan berjalan (`28`, `29`, `30`, atau `31` hari).
-    - **Scheduler Otomatis Tanggal Berjalan (`startContentMediaScheduler`):** Scheduler di `server/content-media-worker.ts` kini mengeksekusi `day_number = dayOfMonth` (mis. besok tanggal 24 mengeksekusi `slot-d24-s1-sales_in_house` mulai pukul `08:15–08:30 WIB`) untuk seluruh akun SE aktif sehingga pukul `09:00 WIB` konten tanggal 24 sudah siap.
+    - **Scheduler Otomatis Tanggal Berjalan (`startContentMediaScheduler`):** Scheduler di `server/content-media-worker.ts` kini mengeksekusi `day_number = dayOfMonth` (mis. besok tanggal 24 mengeksekusi `slot-d24-s1-sales_in_house` mulai pukul `08:15â€“08:30 WIB`) untuk seluruh akun SE aktif sehingga pukul `09:00 WIB` konten tanggal 24 sudah siap.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), `flow-api.service` `ok: true`, deploy frontend & backend ke `hades` (`HTTP 200` + PM2 `online`).
 
 ## P-046 | 2026-11-23 | Clean Light Card Design untuk Developer Assistant & Modal Detail Notifikasi (Zero Brown Header)
@@ -1104,7 +1120,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Ubah: `src/components/mobile/SeMobileViews.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/App.tsx`
 - Detail Perubahan:
   - **Arsitektur 4-Lapis Mobile Laporan Harian (`SeMobileDailyReportList`):** Merombak 13 kartu monoton menjadi (1) Strip Progres Harian, (2) Deck Input Cepat 3 Item Manual (`+ / -`), (3) **Grid 2 Kolom (`grid-cols-2`)** untuk 9 Metrik Otomatis CRM dengan bottom-sheet catatan (`z-[85]` via Portal), dan (4) Kartu Penutup Hambatan & Bantuan SM (#13) dengan 4 chip cepat.
-  - **Hide Roadmap Kerja Harian & 3 Kartu Sebaris (`App.tsx`):** Menyembunyikan `SeDailyRoadmapStrip` dan menyusun 3 kartu di bawah Poin Akselerasi Hari Ini (`Lead Baru`, `BANT ≥ 7`, `WA & SLA`) menjadi **1 baris sejajar (`grid-cols-3`)** di mobile & desktop.
+  - **Hide Roadmap Kerja Harian & 3 Kartu Sebaris (`App.tsx`):** Menyembunyikan `SeDailyRoadmapStrip` dan menyusun 3 kartu di bawah Poin Akselerasi Hari Ini (`Lead Baru`, `BANT â‰¥ 7`, `WA & SLA`) menjadi **1 baris sejajar (`grid-cols-3`)** di mobile & desktop.
   - **Developer Assistant Onboarding Setiap Login (`App.tsx`, `SeNotificationCenter.tsx`):** Setiap kali pengguna login (atau logout lalu login kembali), muncul pop-up sapaan **Developer Assistant** yang langsung mengarahkan dan membuka menu **Notifikasi** untuk mengecek persiapan & tugas wajib hari ini.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), deploy ke `hades` (`HTTP 200`).
 
@@ -1122,9 +1138,9 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (live di `https://developerproperti.giivepro.com` & `hades`)
 - Ubah: `src/components/mobile/MobileBottomNav.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/App.tsx`
 - Detail Perubahan:
-  - **Z-Index & Portal (`MobileBottomNav.tsx`, `SeNotificationCenter.tsx`):** Menurunkan `MobileBottomNav` ke `z-30` dan merender panel notifikasi (`z-[80]`) serta modal detail (`z-[90]`) melalui `createPortal(..., document.body)` agar keluar dari stacking context `<header>` (`z-20`) — bottom-sheet di mobile 100% menutupi bottom bar tanpa glitch scroll.
+  - **Z-Index & Portal (`MobileBottomNav.tsx`, `SeNotificationCenter.tsx`):** Menurunkan `MobileBottomNav` ke `z-30` dan merender panel notifikasi (`z-[80]`) serta modal detail (`z-[90]`) melalui `createPortal(..., document.body)` agar keluar dari stacking context `<header>` (`z-20`) â€” bottom-sheet di mobile 100% menutupi bottom bar tanpa glitch scroll.
   - **Modal Detail di Tengah (`SeNotificationCenter.tsx`):** Saat salah satu notifikasi diklik, detail lengkap muncul sebagai pop-up di **tengah layar** (`items-center justify-center`), menampilkan ringkasan, tabel detail fakta/status saat ini, rekomendasi aksi lengkap, dan CTA langsung.
-  - **Daftar Notifikasi Lengkap:** Mencakup H-5 menit konten (`08:55`, `13:55`, `19:25 WIB`), H-5 menit Export Laporan (`17:55 WIB`), Lead Urgent SLA ≤ 5m, Check-In & Check-Out GPS, Lead Perlu Dilengkapi Data, Jadwal Konten Harian, Rute Canvassing, Target 8 Lead Harian, Koneksi WhatsApp SE, dan Export Laporan Harian.
+  - **Daftar Notifikasi Lengkap:** Mencakup H-5 menit konten (`08:55`, `13:55`, `19:25 WIB`), H-5 menit Export Laporan (`17:55 WIB`), Lead Urgent SLA â‰¤ 5m, Check-In & Check-Out GPS, Lead Perlu Dilengkapi Data, Jadwal Konten Harian, Rute Canvassing, Target 8 Lead Harian, Koneksi WhatsApp SE, dan Export Laporan Harian.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), deploy ke `hades` (`HTTP 200`).
 
 ## P-042 | 2026-11-23 | Custom Dropdown + Opsi Lainnya Kalkulator KPR & Notifikasi Header Real-Time (H-5 Menit)
@@ -1163,7 +1179,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (live di `https://developerproperti.giivepro.com` & `hades`)
 - Ubah: `server/zernio-client.ts`, `server/index.ts`, `src/components/content/ContentSlotOverviewPage.tsx`, `src/components/ContentCalendarViewer.tsx`, `src/components/PipelinePage.tsx`
 - Detail Perubahan:
-  - **URL Postingan Spesifik Zernio:** Memperluas `extractPlatformPostUrl` (`platformPostUrl`, `permalink`, `postUrl`, `shareUrl` + validasi non-profil), memperpanjang polling `/posts/${postId}` hingga ±16 detik, menghapus fallback ke link profil akun, dan menyinkronkan otomatis di `GET /api/se/content-slots/status` bila permalink baru selesai diproses.
+  - **URL Postingan Spesifik Zernio:** Memperluas `extractPlatformPostUrl` (`platformPostUrl`, `permalink`, `postUrl`, `shareUrl` + validasi non-profil), memperpanjang polling `/posts/${postId}` hingga Â±16 detik, menghapus fallback ke link profil akun, dan menyinkronkan otomatis di `GET /api/se/content-slots/status` bila permalink baru selesai diproses.
   - **Header Detail Konten:** Menghapus tombol `Tandai Sudah Upload` (submit link otomatis menandai `SUDAH_POSTING`).
   - **Filter Kalender Desktop-Only:** Bar filter pada tampilan Mingguan/Bulanan memakai `hidden md:flex` sehingga tersembunyi total di mobile.
   - **Mobile-First Pipeline (`PipelinePage.tsx`):** Merapikan header (`grid-cols-3` 1 baris kompak di mobile, teks isolasi disembunyikan di mobile), menyembunyikan teks panjang/banner WA terdiskonek di mobile, memberi `w-full` pada dropdown Tahap agar tidak overflow kartu, serta menyusun 4 tombol aksi (`Detail`, `Edit`, `AI`, `Hapus`) dalam 1 baris `grid-cols-4` berukuran `>=44px`.
@@ -1174,10 +1190,10 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (live di `https://developerproperti.giivepro.com` & `hades`)
 - Ubah: `src/components/content/ContentSlotOverviewPage.tsx`, `src/components/ContentCalendarViewer.tsx`, `src/components/mobile/MobileMoreSheet.tsx`
 - Detail Perubahan:
-  - **Auto-Fill & Tombol Akses Link Posting:** Menyinkronkan `urlInput` di `ContentSlotOverviewPage.tsx` secara otomatis saat `slot.postedUrl` atau `data.slot.posted_url` terisi dari auto-publish Zernio, lengkap dengan badge `Terisi Otomatis ✓` dan tombol **Akses Link Postingan** (`target="_blank"`) begitu link tersedia.
+  - **Auto-Fill & Tombol Akses Link Posting:** Menyinkronkan `urlInput` di `ContentSlotOverviewPage.tsx` secara otomatis saat `slot.postedUrl` atau `data.slot.posted_url` terisi dari auto-publish Zernio, lengkap dengan badge `Terisi Otomatis âœ“` dan tombol **Akses Link Postingan** (`target="_blank"`) begitu link tersedia.
   - **Mobile-First Layout Detail Konten:** Merapikan header sticky menjadi hierarki native 2-3 baris (App Bar `Kembali` + `Sosmed`/`Sudah Upload`, blok judul 2 baris bebas potong, tombol aksi full-width >=44px), merapikan tombol `Download Poster`, menyembunyikan thumbnail strip 5 kolom untuk Single Poster, serta memberi bottom clearance `pb-28 md:pb-8`.
   - **Header Jadwal Konten SE:** Menyembunyikan Dual Track Switcher (`Akun Official Proyek` / `Akun Sales In-House (POV)`) untuk role `SE`, dan menyembunyikan Filter Bar (termasuk filter platform Facebook/IG/TikTok/X/YouTube) pada tampilan Harian (`viewMode === 'day'`).
-  - **Mobile Bottom Bar → Menu Lainnya (`MobileMoreSheet.tsx`):** Menyembunyikan blok `Pilih Proyek Aktif` dan section `Bagian Dashboard SE` untuk role `SE` agar menu fokus ke alat kerja SE.
+  - **Mobile Bottom Bar â†’ Menu Lainnya (`MobileMoreSheet.tsx`):** Menyembunyikan blok `Pilih Proyek Aktif` dan section `Bagian Dashboard SE` untuk role `SE` agar menu fokus ke alat kerja SE.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), deploy ke `hades` (`HTTP 200`).
 
 ## P-037 | 2026-11-23 | Same-User Single-Slot Lock, Strict Cross-User FIFO & Cooldown Minimal 1 Menit Antar Slot
@@ -1195,8 +1211,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (live di `https://developerproperti.giivepro.com` & `hades`)
 - Ubah: `server/content-media-worker.ts`, `server/index.ts`, `src/components/content/ContentSlotOverviewPage.tsx`, `/opt/flow-service/flow_engine.py` (di `hades`)
 - Detail Perubahan:
-  - **Global Sequential Queue (`sales_os.media_render_queue`):** Seluruh permintaan render foto/carousel/video dari semua SE dan scheduler kini masuk ke 1 antrean global PostgreSQL. Worker memproses **tepat 1 item (`PROCESSING`)** pada satu waktu, menunggu selesai, lalu memberi **jeda cooldown aman 12–18 detik** sebelum mengirim item berikutnya (menghilangkan burst 5 job sekaligus).
-  - **Busy-Window Guard (30 Menit Sebelum Jadwal):** Mengunci generate manual pada **`08:30–09:00 WIB`** (buka `09:01`), **`13:30–14:00 WIB`** (buka `14:01`), dan **`19:00–19:30 WIB`** (buka `19:31`) agar scheduler terjadwal untuk semua SE selesai tepat waktu tanpa bentrok. UI otomatis menampilkan banner waktu sibuk & jumlah antrean global.
+  - **Global Sequential Queue (`sales_os.media_render_queue`):** Seluruh permintaan render foto/carousel/video dari semua SE dan scheduler kini masuk ke 1 antrean global PostgreSQL. Worker memproses **tepat 1 item (`PROCESSING`)** pada satu waktu, menunggu selesai, lalu memberi **jeda cooldown aman 12â€“18 detik** sebelum mengirim item berikutnya (menghilangkan burst 5 job sekaligus).
+  - **Busy-Window Guard (30 Menit Sebelum Jadwal):** Mengunci generate manual pada **`08:30â€“09:00 WIB`** (buka `09:01`), **`13:30â€“14:00 WIB`** (buka `14:01`), dan **`19:00â€“19:30 WIB`** (buka `19:31`) agar scheduler terjadwal untuk semua SE selesai tepat waktu tanpa bentrok. UI otomatis menampilkan banner waktu sibuk & jumlah antrean global.
   - **Fail-Fast Hermes (`flow_engine.py`):** Menambahkan deteksi dini pesan _"aktivitas yang tidak biasa"_ / _"unusual activity"_ pada Google Flow (backup aman di `flow_engine.py.bak.20261123b`) sehingga job langsung berhenti dalam hitungan detik alih-alih menunggu timeout 160 detik, dan worker otomatis membatalkan sisa slide `PENDING` slot yang terkena limit.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), `flow-api.service` & PM2 `developer-sales-os-api` `online`.
 
@@ -1207,7 +1223,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Detail Perubahan:
   - **Playbook Independen SE:** Saat login sebagai `SE`, role switcher (`TL`, `SM`, `Digital Marketing`, `Admin & KPR`) disembunyikan dan Playbook dikunci eksklusif hanya menampilkan SOP & skrip milik `SE`.
   - **Rute Harian Canvassing:** Setiap titik rute wajib dilengkapi **Bukti Foto** (`capture="environment"` + preview thumbnail) dan memiliki 2 opsi validasi:
-    1. **Tombol "Validasi Lokasi":** Melacak GPS live SE, menghitung jarak ke titik tujuan/area, mengecek kelengkapan foto. Jika lokasi sesuai radius & foto terlampir → status **`TERVALIDASI ✓`** + tercatat ke log GPS DB (`POST /api/se/field-logs`); jika lokasi di luar radius atau foto belum ada → tercatat **`PERLU DILENGKAPI`** beserta pesan kekurangannya.
+    1. **Tombol "Validasi Lokasi":** Melacak GPS live SE, menghitung jarak ke titik tujuan/area, mengecek kelengkapan foto. Jika lokasi sesuai radius & foto terlampir â†’ status **`TERVALIDASI âœ“`** + tercatat ke log GPS DB (`POST /api/se/field-logs`); jika lokasi di luar radius atau foto belum ada â†’ tercatat **`PERLU DILENGKAPI`** beserta pesan kekurangannya.
     2. **Tombol "Tidak Input GPS":** Membuka field wajib **Alasan Tidak Input GPS** yang tersimpan ke PostgreSQL `/api/se/routes` dengan status **`TANPA_GPS`**.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), live `HTTP 200` (`last-modified: Mon, 23 Nov 2026 13:50:46 GMT`).
 
@@ -1219,7 +1235,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
   - Mengubah **"Brief Eksekusi Konten"** menjadi **"Panduan Eksekusi Konten"** yang bersih & mudah dibaca SE (menghapus prefix internal `[P4]`, `(H-1)`, dan catatan internal persona seperti `"untuk Mas Bayu"`), menambahkan badge tujuan funnel (`Edukasi & Save` / `Bukti & Pertimbangan` / `Penawaran & Closing`), serta menampilkan **Alur Cerita 5 Slide** secara terstruktur.
   - Menyembunyikan **Prompt Visual AI (Hermes)** bahasa Inggris ke dalam toggle `<details>` opsional agar tidak membingungkan SE.
   - Menambahkan endpoint `POST /api/se/content-slots/regenerate-brief` & tombol **"Perbarui Brief AI"** di halaman detail slot untuk menyegarkan slot lama di DB dengan format brief & hook TOFU/MOFU/BOFU terbaru.
-  - Audit antrean Carousel Hermes: memverifikasi `queue_size` turun bertahap (7 → 6) dengan kecepatan ±60–75 detik/gambar secara sekuensial.
+  - Audit antrean Carousel Hermes: memverifikasi `queue_size` turun bertahap (7 â†’ 6) dengan kecepatan Â±60â€“75 detik/gambar secara sekuensial.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), PM2 `developer-sales-os-api` `online`.
 
 ## P-033 | 2026-11-23 | Monitoring Absensi & GPS Tracking Sisi Sales Manager (SM)
@@ -1228,8 +1244,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Ubah: `src/components/field/SmFieldMonitoringView.tsx` (baru), `src/components/FieldOpsModal.tsx`, `server/index.ts`
 - Detail Perubahan:
   - **Backend `GET /api/se/field-logs`:** Role manajer (`SM`, `TL`, `DIREKSI`, `ADMIN`) kini menerima seluruh log absensi, koordinat GPS, dan foto bukti dari semua SE di PostgreSQL `sales_os.se_field_logs` (role `SE` tetap terisolasi per `se_email`).
-  - **Tab Absensi (Default untuk SM):** Menampilkan daftar seluruh SE (status hadir, jam Masuk `In`, jam Pulang `Out`, jumlah foto bukti), filter **Harian · Mingguan · Bulanan**, tombol **Export Excel (`.xls`)**, serta tampilan detail per SE saat diklik (riwayat In/Out, koordinat, catatan, & preview foto).
-  - **Tab GPS (Sisi SM):** Default **tanpa radar** — hanya menampilkan **daftar SE terdaftar beserta posisi terakhir** (nama lokasi, jarak dari gerbang, jam terakhir, jumlah titik & foto). Klik salah satu SE membuka **halaman detail khusus SE** berisi pemilih tanggal, **Timeline Koordinat Harian Per Jam**, dan **Galeri Laporan Foto Lapangan** (bisa di-zoom).
+  - **Tab Absensi (Default untuk SM):** Menampilkan daftar seluruh SE (status hadir, jam Masuk `In`, jam Pulang `Out`, jumlah foto bukti), filter **Harian Â· Mingguan Â· Bulanan**, tombol **Export Excel (`.xls`)**, serta tampilan detail per SE saat diklik (riwayat In/Out, koordinat, catatan, & preview foto).
+  - **Tab GPS (Sisi SM):** Default **tanpa radar** â€” hanya menampilkan **daftar SE terdaftar beserta posisi terakhir** (nama lokasi, jarak dari gerbang, jam terakhir, jumlah titik & foto). Klik salah satu SE membuka **halaman detail khusus SE** berisi pemilih tanggal, **Timeline Koordinat Harian Per Jam**, dan **Galeri Laporan Foto Lapangan** (bisa di-zoom).
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), live deploy sukses.
 
 ## P-032 | 2026-11-23 | Export Laporan (PDF/Excel), Pipeline Tab "Perlu Ditangani", & Guided Tour SE
@@ -1239,7 +1255,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Detail Perubahan:
   - **Export Laporan (PDF & Excel):** Mengganti seluruh tombol `Salin Laporan WA` (termasuk perbaikan `ReferenceError: copyWa is not defined`) menjadi **"Export Laporan"** dengan modal pilihan **Export PDF** (print-ready) atau **Export Excel (`.xls`)**, sekaligus menyimpan catatan laporan ke DB sebelum ekspor.
   - **Pipeline `Perlu Ditangani`:** Menambahkan tab baru **"Perlu Ditangani"** dengan badge indikator merah dinamis; lead yang belum dibalas / memiliki draf AI baru / lead `NEW` tanpa follow-up otomatis **berwarna merah** dan di-sort **paling atas** di semua tab.
-  - **Roadmap & Guided Tour SE (Desktop & Mobile):** Menambahkan `SeDailyRoadmapStrip` (4 tahap: `① Absen & GPS` → `② Lead Perlu Ditangani` → `③ Konten & Rute` → `④ Export Laporan`) serta `SeGuidedTourModal` anti-ribet (1 pop-up aktif per prioritas, context-aware, tombol snooze 30 menit): memandu Check-In & GPS di pagi hari, dan memunculkan pop-up merah **"Follow Up Sekarang"** jika ada lead belum ditangani.
+  - **Roadmap & Guided Tour SE (Desktop & Mobile):** Menambahkan `SeDailyRoadmapStrip` (4 tahap: `â‘  Absen & GPS` â†’ `â‘¡ Lead Perlu Ditangani` â†’ `â‘¢ Konten & Rute` â†’ `â‘£ Export Laporan`) serta `SeGuidedTourModal` anti-ribet (1 pop-up aktif per prioritas, context-aware, tombol snooze 30 menit): memandu Check-In & GPS di pagi hari, dan memunculkan pop-up merah **"Follow Up Sekarang"** jika ada lead belum ditangani.
 - Verifikasi: `npm run build` (0 error), `bun test` (111 pass, 0 fail), live `/api/health` OK.
 
 ## P-031 | 2026-11-23 | Integrasi Zernio Social Media (4 Akun/SE, 8 Platform) & Pre-Generate Scheduler

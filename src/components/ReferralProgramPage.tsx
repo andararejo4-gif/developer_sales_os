@@ -16,10 +16,8 @@ import {
   Briefcase,
   Edit3,
   Trash2,
-  Video,
 } from 'lucide-react';
-import { CreatorDeskTab } from './creator/CreatorDeskTab';
-import { buildCreatorSmartLink, buildShortTrackLink, maskLeadPiiForPartner } from '../lib/creator/creator-desk-store';
+import { buildShortTrackLink, maskLeadPiiForPartner } from '../lib/creator/creator-desk-store';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import {
   DEFAULT_PARTNER_CONFIG,
@@ -79,15 +77,31 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     projectName,
   });
 
+  const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
+  const [totalLinkClicks, setTotalLinkClicks] = useState(0);
+
+  const partnerSlug =
+    userRole === 'REFERRAL_PARTNER'
+      ? 'ANITA-RP'
+      : userRole === 'SALES_PARTNER'
+      ? 'DIMAS-SP'
+      : userRole === 'SE'
+      ? 'SE-REFERRAL'
+      : 'ANDARA-MITRA';
+
   const loadReferralData = useCallback(async () => {
     try {
       const headers = getAuthHeaders();
-      const [refRes, cfgRes] = await Promise.all([
+      const [refRes, cfgRes, linkRes] = await Promise.all([
         fetch(`/api/referrals?projectId=${encodeURIComponent(projectId)}`, {
           credentials: 'include',
           headers,
         }),
         fetch(`/api/partner-config?projectId=${encodeURIComponent(projectId)}`, {
+          credentials: 'include',
+          headers,
+        }),
+        fetch(`/api/smart-links?projectId=${encodeURIComponent(projectId)}`, {
           credentials: 'include',
           headers,
         }),
@@ -120,19 +134,30 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           setPartnerConfig({ ...DEFAULT_PARTNER_CONFIG, ...cJson.config, projectId, projectName });
         }
       }
+      if (linkRes.ok) {
+        const lJson = await linkRes.json();
+        const links = Array.isArray(lJson.links) ? lJson.links : [];
+        const matched = links.filter((l: any) => String(l.creator_code || '').toUpperCase() === partnerSlug);
+        const targetList = matched.length > 0 ? matched : links;
+        const sumClicks = targetList.reduce((acc: number, l: any) => acc + Number(l.click_count || 0), 0);
+        setTotalLinkClicks(sumClicks);
+        if (matched[0]?.short_code) {
+          const origin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
+          setShortCodeUrl(buildShortTrackLink(origin, String(matched[0].short_code)));
+        }
+      }
     } catch {
       /* abaikan error jaringan sementara */
     }
-  }, [projectId, projectName]);
+  }, [projectId, projectName, partnerSlug]);
 
   useEffect(() => {
     loadReferralData();
   }, [loadReferralData]);
 
-  const [activePartnerTab, setActivePartnerTab] = useState<'ALL' | 'REFERRAL_PARTNER' | 'SALES_PARTNER' | 'CREATOR_DESK'>(() => {
-    if (userRole === 'REFERRAL_PARTNER') return 'REFERRAL_PARTNER';
+  const [activePartnerTab, setActivePartnerTab] = useState<'REFERRAL_PARTNER' | 'SALES_PARTNER'>(() => {
     if (userRole === 'SALES_PARTNER') return 'SALES_PARTNER';
-    return 'ALL';
+    return 'REFERRAL_PARTNER';
   });
   const [showConfigModal, setShowConfigModal] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
@@ -161,25 +186,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [editRewardAmount, setEditRewardAmount] = useState(5000000);
   const [editRewardStatus, setEditRewardStatus] = useState<ReferralLeadRecord['rewardStatus']>('PENDING_AKAD');
 
-  const partnerSlug =
-    userRole === 'REFERRAL_PARTNER'
-      ? 'ANITA-RP'
-      : userRole === 'SALES_PARTNER'
-      ? 'DIMAS-SP'
-      : 'ANDARA-MITRA';
   const [shortCodeUrl, setShortCodeUrl] = useState<string | null>(null);
   const [creatingShortLink, setCreatingShortLink] = useState(false);
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
-  const referralUrl =
-    shortCodeUrl ||
-    buildCreatorSmartLink({
-      origin: currentOrigin,
-      slug: projectId,
-      creatorCode: partnerSlug,
-      persona: 'keluarga',
-    });
+  const landingTargetUrl = `https://theparktownhouse.com/?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
+  const referralUrl = shortCodeUrl || landingTargetUrl;
 
-  const handleCreatePartnerShortLink = async () => {
+  const showToastMsg = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const ensureTrackingUrl = async (): Promise<string> => {
+    if (shortCodeUrl) return shortCodeUrl;
     setCreatingShortLink(true);
     try {
       const res = await fetch('/api/smart-links', {
@@ -191,40 +210,35 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           partnerRole: userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER',
           creatorCode: partnerSlug,
           personaCode: 'keluarga',
-          targetUrl: `/site/${encodeURIComponent(projectId)}?p=keluarga&k=${encodeURIComponent(partnerSlug)}`,
+          targetUrl: landingTargetUrl,
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.link?.short_code) {
         const shortUrl = buildShortTrackLink(currentOrigin, String(json.link.short_code));
         setShortCodeUrl(shortUrl);
-        navigator.clipboard?.writeText(shortUrl).catch(() => {});
-        showToastMsg(`Shortlink ${json.link.short_code} dibuat & disalin!`);
-      } else {
-        showToastMsg(json.error || 'Gagal membuat shortlink /c/.');
+        return shortUrl;
       }
     } catch {
-      showToastMsg('Gagal terhubung ke server untuk membuat shortlink.');
+      /* fallback ke landingTargetUrl */
     } finally {
       setCreatingShortLink(false);
     }
+    return referralUrl;
   };
 
-  const showToastMsg = (msg: string) => {
-    setToast(msg);
-    setTimeout(() => setToast(null), 3000);
-  };
-
-  const handleCopyLink = () => {
-    navigator.clipboard?.writeText(referralUrl);
+  const handleCopyLink = async () => {
+    const urlToCopy = await ensureTrackingUrl();
+    navigator.clipboard?.writeText(urlToCopy);
     setIsCopied(true);
     setTimeout(() => setIsCopied(false), 2000);
-    showToastMsg('Tautan referral disalin');
+    showToastMsg('Tautan referral pelacakan disalin');
   };
 
-  const handleShareWa = () => {
+  const handleShareWa = async () => {
+    const urlToShare = await ensureTrackingUrl();
     const text = encodeURIComponent(
-      `Halo! Dapatkan info eksklusif & penawaran perdana unit di ${projectName} melalui tautan resmi ini: ${referralUrl}`
+      `Halo! Dapatkan info eksklusif & penawaran perdana unit di ${projectName} melalui tautan resmi ini: ${urlToShare}`
     );
     window.open(`https://wa.me/?text=${text}`, '_blank');
   };
@@ -352,8 +366,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       item.unitInterest.toLowerCase().includes(searchTerm.toLowerCase());
     const matchStatus = filterStatus === 'ALL' || item.status === filterStatus;
     const matchTab =
-      activePartnerTab === 'ALL' ||
-      (activePartnerTab === 'SALES_PARTNER' ? item.partnerRole === 'SALES_PARTNER' : item.partnerRole !== 'SALES_PARTNER');
+      activePartnerTab === 'SALES_PARTNER'
+        ? item.partnerRole === 'SALES_PARTNER'
+        : item.partnerRole !== 'SALES_PARTNER';
     return matchSearch && matchStatus && matchTab;
   });
 
@@ -364,150 +379,124 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const readyToDisburseCount = referrals.filter((r) => r.rewardStatus === 'SIAP_CAIR').length;
   const closedCount = referrals.filter((r) => r.status === 'AKAD_SELESAI').length;
 
+  const referralPartnerCount = referrals.filter((r) => r.partnerRole !== 'SALES_PARTNER').length;
+  const salesPartnerCount = referrals.filter((r) => r.partnerRole === 'SALES_PARTNER').length;
+
   return (
-    <div className="space-y-6 pb-20 md:pb-8">
+    <div className="space-y-6 pb-20 md:pb-8 text-sm">
       {/* Quiet Chrome Header */}
       <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-6 space-y-4">
         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
           <div className="flex items-start sm:items-center gap-3.5 min-w-0">
-            <div className="size-10 sm:size-11 rounded-xl bg-sandstone border border-warmborder text-espresso flex items-center justify-center shrink-0">
+            <div className="size-11 sm:size-12 rounded-xl bg-sandstone border border-warmborder text-espresso flex items-center justify-center shrink-0">
               <Share2 className="size-5 text-terracotta" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
-                <h1 className="text-base sm:text-lg font-bold text-espresso">
+                <h1 className="text-lg sm:text-xl font-bold text-espresso">
                   Program Mitra &amp; Rekanan Penjualan
                 </h1>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sandstone text-espresso/80 border border-warmborder">
+                <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sandstone text-espresso/85 border border-warmborder">
                   Referral: Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt &middot; Sales Partner: {partnerConfig.salesPartner.commissionPercent}%
                 </span>
               </div>
-              <p className="text-xs text-warmmuted mt-0.5">
-                {projectName} &middot; Dual-Model Referral &amp; Sales Partner Eksternal
+              <p className="text-xs sm:text-sm text-warmmuted mt-0.5">
+                {projectName} &middot; Referral Partner &amp; Sales Partner Eksternal
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
+            {!isExternalPartner && (
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(true)}
+                className="h-10 px-3.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs sm:text-sm font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer flex-1 sm:flex-initial"
+              >
+                <Settings2 className="size-4 text-terracotta shrink-0" />
+                <span>Kustomisasi Skema</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => setShowConfigModal(true)}
-              className="h-9 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer flex-1 sm:flex-initial"
+              onClick={() => setShowAddForm(!showAddForm)}
+              className="h-10 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
             >
-              <Settings2 className="size-3.5 text-terracotta shrink-0" />
-              <span>Kustomisasi Skema</span>
-            </button>
-            <button
-              type="button"
-              onClick={handleCopyLink}
-              className="h-9 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center justify-center gap-1.5 transition-colors cursor-pointer flex-1 sm:flex-initial"
-            >
-              {isCopied ? <Check className="size-3.5 text-olive shrink-0" /> : <Copy className="size-3.5 text-warmmuted shrink-0" />}
-              <span>{isCopied ? 'Tersalin' : 'Salin Link'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (activePartnerTab === 'CREATOR_DESK') {
-                  setActivePartnerTab('ALL');
-                  setShowAddForm(true);
-                } else {
-                  setShowAddForm(!showAddForm);
-                }
-              }}
-              className="h-9 px-3.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
-            >
-              <Plus className="size-3.5 shrink-0" />
+              <Plus className="size-4 shrink-0" />
               <span>{showAddForm ? 'Tutup Form' : 'Input Lead Mitra'}</span>
             </button>
           </div>
         </div>
 
-        {/* Dual Tab Navigator (Referral vs Sales Partner vs All) */}
+        {/* Dual Tab Navigator: Hanya Referral Partner & Sales Partner */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warmborder/60">
           <div className="flex items-center gap-1.5 p-1 bg-sandstone/60 border border-warmborder rounded-xl overflow-x-auto no-scrollbar max-w-full w-full lg:w-auto">
             <button
               type="button"
-              onClick={() => setActivePartnerTab('ALL')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activePartnerTab === 'ALL'
-                  ? 'bg-white text-espresso shadow-xs'
-                  : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              Semua Mitra ({referrals.length})
-            </button>
-            <button
-              type="button"
               onClick={() => setActivePartnerTab('REFERRAL_PARTNER')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activePartnerTab === 'REFERRAL_PARTNER'
                   ? 'bg-white text-espresso shadow-xs'
                   : 'text-warmmuted hover:text-espresso'
               }`}
             >
-              <Share2 className="size-3 text-terracotta shrink-0" />
+              <Share2 className="size-3.5 text-terracotta shrink-0" />
               <span>Referral Partner</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sandstone text-espresso">
-                {referrals.filter((r) => r.partnerRole !== 'SALES_PARTNER').length}
-              </span>
+              {referralPartnerCount > 0 && (
+                <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
+                  {referralPartnerCount}
+                </span>
+              )}
             </button>
             <button
               type="button"
               onClick={() => setActivePartnerTab('SALES_PARTNER')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activePartnerTab === 'SALES_PARTNER'
                   ? 'bg-white text-espresso shadow-xs'
                   : 'text-warmmuted hover:text-espresso'
               }`}
             >
-              <Briefcase className="size-3 text-olive shrink-0" />
-              <span>Sales Partner / Agen</span>
-              <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-sandstone text-espresso">
-                {referrals.filter((r) => r.partnerRole === 'SALES_PARTNER').length}
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePartnerTab('CREATOR_DESK')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activePartnerTab === 'CREATOR_DESK'
-                  ? 'bg-white text-espresso shadow-xs'
-                  : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Video className="size-3 text-terracotta shrink-0" />
-              <span>Creator Desk (Clipper/Live/KOL)</span>
+              <Briefcase className="size-3.5 text-olive shrink-0" />
+              <span>Sales Partner</span>
+              {salesPartnerCount > 0 && (
+                <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
+                  {salesPartnerCount}
+                </span>
+              )}
             </button>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-warmmuted">
-            <ShieldCheck className="size-3.5 text-olive shrink-0" />
+          <div className="flex items-center gap-2 text-xs sm:text-sm text-warmmuted">
+            <ShieldCheck className="size-4 text-olive shrink-0" />
             <span>Anti-Konflik: Inhouse Protected ({partnerConfig.antiConflictGuard.inhouseProtectionWindowDays} hari)</span>
           </div>
         </div>
 
         {/* Calm Link Bar */}
-        <div className="pt-3 border-t border-warmborder/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2 min-w-0 flex-1">
-            <span className="text-warmmuted text-[11px] shrink-0">Landing Link:</span>
-            <div className="px-2.5 py-1.5 rounded-lg bg-sandstone/70 border border-warmborder font-mono text-[11px] text-espresso truncate w-full sm:max-w-xl">
-              {referralUrl}
-            </div>
+        <div className="pt-3 border-t border-warmborder/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm">
+          <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
+            <span className="text-warmmuted text-xs sm:text-sm shrink-0 font-medium">
+              Link Referral &rarr; <strong className="text-espresso">theparktownhouse.com</strong>
+            </span>
+            <span className="px-2.5 py-1 rounded-full bg-olive/10 text-olive border border-olive/25 text-xs font-semibold tabular-nums shrink-0">
+              {totalLinkClicks} Klik Tercatat
+            </span>
           </div>
           <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto shrink-0">
             <button
               type="button"
               disabled={creatingShortLink}
-              onClick={handleCreatePartnerShortLink}
-              className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 flex-1 sm:flex-initial"
+              onClick={() => void handleCopyLink()}
+              className="h-9 px-4 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 flex-1 sm:flex-initial"
             >
-              <span>{creatingShortLink ? 'Membuat...' : 'Buat Shortlink /c/'}</span>
+              {isCopied ? <Check className="size-4 text-olive shrink-0" /> : <Copy className="size-4 shrink-0" />}
+              <span>{creatingShortLink ? 'Menyiapkan...' : isCopied ? 'Link Tersalin' : 'Salin Link'}</span>
             </button>
             <button
               type="button"
-              onClick={handleShareWa}
-              className="h-8 px-3 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-medium text-xs flex items-center justify-center gap-1.5 cursor-pointer transition-colors flex-1 sm:flex-initial"
+              onClick={() => void handleShareWa()}
+              className="h-9 px-3.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-colors flex-1 sm:flex-initial"
             >
               <span>Bagikan via WhatsApp</span>
             </button>
@@ -515,38 +504,43 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         </div>
       </div>
 
-      {/* Konten Tab: Creator Desk atau Referral/Sales Partner */}
-      {activePartnerTab === 'CREATOR_DESK' ? (
-        <CreatorDeskTab projectId={projectId} projectName={projectName} userRole={userRole} />
-      ) : (
-        <>
-      {/* 4 Quiet Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-warmborder rounded-xl p-4">
-          <span className="text-[11px] text-warmmuted block">Total Advokat &amp; Referral</span>
-          <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
-            {referrals.length} <span className="text-xs font-normal text-warmmuted">Prospek</span>
-          </span>
+      {/* Stat Cards (disembunyikan jika semua bernilai 0) */}
+      {(referrals.length > 0 || closedCount > 0 || readyToDisburseCount > 0 || totalRewardsDisbursed > 0) && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          {referrals.length > 0 && (
+            <div className="bg-white border border-warmborder rounded-xl p-4">
+              <span className="text-xs text-warmmuted block">Total Advokat &amp; Referral</span>
+              <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
+                {referrals.length} <span className="text-xs font-normal text-warmmuted">Prospek</span>
+              </span>
+            </div>
+          )}
+          {closedCount > 0 && (
+            <div className="bg-white border border-warmborder rounded-xl p-4">
+              <span className="text-xs text-warmmuted block">Closing / Akad Selesai</span>
+              <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
+                {closedCount} <span className="text-xs font-normal text-olive font-medium">Unit</span>
+              </span>
+            </div>
+          )}
+          {readyToDisburseCount > 0 && (
+            <div className="bg-white border border-warmborder rounded-xl p-4">
+              <span className="text-xs text-warmmuted block">Reward Siap Dicairkan</span>
+              <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
+                {readyToDisburseCount} <span className="text-xs font-normal text-terracotta font-medium">Penerima</span>
+              </span>
+            </div>
+          )}
+          {totalRewardsDisbursed > 0 && (
+            <div className="bg-white border border-warmborder rounded-xl p-4">
+              <span className="text-xs text-warmmuted block">Total Reward Disalurkan</span>
+              <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
+                Rp {(totalRewardsDisbursed / 1000000).toFixed(0)} <span className="text-xs font-normal text-warmmuted">Juta</span>
+              </span>
+            </div>
+          )}
         </div>
-        <div className="bg-white border border-warmborder rounded-xl p-4">
-          <span className="text-[11px] text-warmmuted block">Closing / Akad Selesai</span>
-          <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
-            {closedCount} <span className="text-xs font-normal text-olive font-medium">Unit</span>
-          </span>
-        </div>
-        <div className="bg-white border border-warmborder rounded-xl p-4">
-          <span className="text-[11px] text-warmmuted block">Reward Siap Dicairkan</span>
-          <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
-            {readyToDisburseCount} <span className="text-xs font-normal text-terracotta font-medium">Penerima</span>
-          </span>
-        </div>
-        <div className="bg-white border border-warmborder rounded-xl p-4">
-          <span className="text-[11px] text-warmmuted block">Total Reward Disalurkan</span>
-          <span className="text-xl font-bold text-espresso mt-1 block tabular-nums">
-            Rp {(totalRewardsDisbursed / 1000000).toFixed(0)} <span className="text-xs font-normal text-warmmuted">Juta</span>
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* Form Input Referral Inline */}
       {showAddForm && (
@@ -603,7 +597,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               >
                 <option value="KONSUMEN_PEMILIK">Konsumen Pemilik Unit</option>
                 <option value="AGENT_EXTERNAL">Agen Properti Eksternal</option>
-                <option value="KARYAWAN">Karyawan Developer</option>
+                <option value="KARYAWAN">Sales Executive (SE) / Karyawan</option>
               </select>
             </div>
             <div>
@@ -1054,11 +1048,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </table>
         </div>
       </div>
-        </>
-      )}
 
       {/* Modal Kustomisasi Skema Mitra */}
-      {showConfigModal && (
+      {showConfigModal && !isExternalPartner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/40 backdrop-blur-xs animate-in fade-in duration-150">
           <div className="bg-white border border-warmborder rounded-2xl max-w-2xl w-full p-5 sm:p-6 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-warmborder">
@@ -1137,7 +1129,8 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 </div>
               </div>
 
-              {/* Bagian 2: Sales Partner / Agen Eksternal */}
+              {/* Bagian 2: Sales Partner / Agen Eksternal (Disembunyikan untuk SE) */}
+              {userRole !== 'SE' && (
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-espresso flex items-center gap-1.5">
@@ -1231,6 +1224,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   </div>
                 </div>
               </div>
+              )}
 
               {/* Bagian 3: Aturan Anti-Konflik Inhouse */}
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
