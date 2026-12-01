@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-166 | 2026-12-01 | Hubungkan Modal `+ Tambah Akun Personel` (IT) & `Tambah SE` (SM) ke `POST /api/org/users` PostgreSQL
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/it/AddDeveloperUserModal.tsx` & `src/components/AddSeModal.tsx` (kirim `POST /api/org/users` ke backend agar akun baru tersimpan di `sales_os.app_users` sebelum sync cache lokal), `server/auth.ts` (`createTenantUser` izinkan role `IT`), & `server/index.ts` (`GET /api/org/users` izinkan role `IT`).
+- Alasan/keputusan: Sebelumnya kedua modal hanya menulis ke `localStorage`, sehingga akun baru tidak pernah masuk ke `sales_os.app_users` dan selalu gagal saat login di `/api/auth/login`.
+- Verifikasi: `rtk bun run build` & `rtk bun test tests/developer-user-management.test.ts`.
+- Berikutnya: Push & deploy jika diminta user, lalu buat ulang/daftarkan akun `agung.baskoro53@gmail.com` agar masuk ke DB server.
+
 ## P-165 | 2026-11-30 | Fix Kontras Banner Radar Lapangan Live Tim SE di Dark Mode
 - Oleh: Saya (IT-kantor)
 - Status: selesai

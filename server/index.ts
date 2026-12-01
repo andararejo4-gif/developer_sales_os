@@ -5074,8 +5074,8 @@ const server = http.createServer(async (req, res) => {
 
     // ORG USERS MANAGEMENT (ADMIN & SM)
     if (pathname === '/api/org/users' && req.method === 'GET') {
-      if (!['ADMIN', 'SM', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
-        sendJson(res, 403, { ok: false, error: 'Hanya Admin dan Sales Manager yang dapat melihat daftar user tim.' });
+      if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Sales Manager, Direksi, dan IT yang dapat melihat daftar user tim.' });
         return;
       }
       const users = await listTenantUsers(user.tenantId);

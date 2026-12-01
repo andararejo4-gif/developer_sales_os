@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { UserPlus, X, Mail, Phone, Lock, MapPin, Target, ShieldCheck } from 'lucide-react';
 import { addNewSeInhouse } from '../lib/auth/se-management';
+import { loadAuthSession } from '../lib/auth/dummy-accounts';
 
 interface AddSeModalProps {
   isOpen: boolean;
@@ -21,31 +22,66 @@ export const AddSeModal: React.FC<AddSeModalProps> = ({
   const [password, setPassword] = useState('AndaraSE#2026');
   const [zonaHariIni, setZonaHariIni] = useState('Zona A (Perkantoran)');
   const [targetNetSales, setTargetNetSales] = useState(2);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
+    setSubmitting(true);
 
-    const result = addNewSeInhouse({
-      nama,
-      email,
-      noWa,
-      password,
-      zonaHariIni,
-      targetNetSales,
-      projectId,
-    });
+    try {
+      const session = loadAuthSession();
+      if (session?.token) {
+        const res = await fetch('/api/org/users', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.token}`,
+          },
+          body: JSON.stringify({
+            name: nama.trim(),
+            email: email.trim().toLowerCase(),
+            phone: noWa.trim() || undefined,
+            role: 'SE',
+            password,
+            projectId,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok) {
+          setErrorMsg(json.error || 'Gagal menyimpan akun SE ke database server.');
+          setSubmitting(false);
+          return;
+        }
+      }
 
-    if (!result.ok) {
-      setErrorMsg(result.error || 'Gagal menambahkan Sales Executive.');
-      return;
+      const result = addNewSeInhouse({
+        nama,
+        email,
+        noWa,
+        password,
+        zonaHariIni,
+        targetNetSales,
+        projectId,
+      });
+
+      if (!result.ok) {
+        setErrorMsg(result.error || 'Gagal menambahkan Sales Executive.');
+        setSubmitting(false);
+        return;
+      }
+
+      onSuccess(nama);
+      onClose();
+    } catch {
+      setErrorMsg('Gagal terhubung ke server saat menerbitkan akun SE.');
+    } finally {
+      setSubmitting(false);
     }
-
-    onSuccess(nama);
-    onClose();
   };
 
   return (

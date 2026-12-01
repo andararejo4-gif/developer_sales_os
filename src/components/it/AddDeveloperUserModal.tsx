@@ -6,6 +6,7 @@ import {
   addDeveloperUser,
   type DeveloperTeamUser,
 } from '../../lib/auth/developer-user-management';
+import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface AddDeveloperUserModalProps {
   isOpen: boolean;
@@ -32,6 +33,7 @@ export const AddDeveloperUserModal: React.FC<AddDeveloperUserModalProps> = ({
     projectOptions[0]?.nama || 'Semua Proyek Portofolio'
   );
   const [password, setPassword] = useState('AndaraSE#2026');
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -41,28 +43,63 @@ export const AddDeveloperUserModal: React.FC<AddDeveloperUserModalProps> = ({
     setPassword(`Andara${newRole}#2026`);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     setErrorMsg(null);
+    setSubmitting(true);
 
-    const result = addDeveloperUser({
-      name,
-      email,
-      phone,
-      role,
-      developerCompany,
-      assignedProjectName: assignedProject,
-      password,
-      createdBy: itUserName,
-    });
+    try {
+      const session = loadAuthSession();
+      if (session?.token) {
+        const selectedProjObj = projectOptions.find((p) => p.nama === assignedProject);
+        const res = await fetch('/api/org/users', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${session.token}`,
+          },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim().toLowerCase(),
+            phone: phone.trim() || undefined,
+            role,
+            password,
+            projectId: selectedProjObj?.id,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok) {
+          setErrorMsg(json.error || 'Gagal menyimpan akun ke database server.');
+          setSubmitting(false);
+          return;
+        }
+      }
 
-    if (!result.ok) {
-      setErrorMsg(result.error || 'Gagal menambahkan akun.');
-      return;
+      const result = addDeveloperUser({
+        name,
+        email,
+        phone,
+        role,
+        developerCompany,
+        assignedProjectName: assignedProject,
+        password,
+        createdBy: itUserName,
+      });
+
+      if (!result.ok) {
+        setErrorMsg(result.error || 'Gagal menambahkan akun.');
+        setSubmitting(false);
+        return;
+      }
+
+      onSuccess(result.user);
+      onClose();
+    } catch {
+      setErrorMsg('Gagal terhubung ke server saat menerbitkan akun.');
+    } finally {
+      setSubmitting(false);
     }
-
-    onSuccess(result.user);
-    onClose();
   };
 
   return (

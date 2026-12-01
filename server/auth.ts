@@ -674,8 +674,8 @@ export async function createTenantUser(
     projectId?: string;
   }
 ) {
-  if (!['ADMIN', 'SM', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
-    return { ok: false as const, error: 'Hanya role Admin dan Sales Manager yang berhak menambahkan user baru.' };
+  if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+    return { ok: false as const, error: 'Hanya role Admin, Sales Manager, Direksi, dan IT yang berhak menambahkan user baru.' };
   }
   const role = String(params.role || '').trim().toUpperCase();
   if (!BASIC_ORG_ROLES.includes(role as BasicOrgRole)) {
