@@ -90,12 +90,17 @@ export function getZernioBaseUrl(): string {
 
 export function getZernioKeys(): string[] {
   const keys: string[] = [];
-  if (process.env.ZERNIO_API_KEY?.trim()) keys.push(process.env.ZERNIO_API_KEY.trim());
-  if (process.env.ZERNIO_API_KEY_2?.trim()) keys.push(process.env.ZERNIO_API_KEY_2.trim());
+  const addKey = (raw?: string) => {
+    const clean = String(raw || '').trim();
+    if (clean && !keys.includes(clean)) keys.push(clean);
+  };
+  addKey(process.env.ZERNIO_API_KEY);
+  for (let i = 2; i <= 20; i++) {
+    addKey(process.env[`ZERNIO_API_KEY_${i}`]);
+  }
   if (process.env.ZERNIO_API_KEYS?.trim()) {
     for (const k of process.env.ZERNIO_API_KEYS.split(',')) {
-      const clean = k.trim();
-      if (clean && !keys.includes(clean)) keys.push(clean);
+      addKey(k);
     }
   }
   return keys;

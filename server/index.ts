@@ -4058,38 +4058,33 @@ const server = http.createServer(async (req, res) => {
         FROM sales_os.se_social_accounts
         WHERE se_email = ${user.email} AND status = 'CONNECTED'
       `;
+      const allConnectedRows = await sql`
+        SELECT zernio_key_index
+        FROM sales_os.se_social_accounts
+        WHERE status = 'CONNECTED'
+      `;
       const existingSamePlatform = existingRows.find((r: any) => r.platform === platformParam);
 
-      let chosenKeyIndex = 0;
+      // Susun kandidat keyIndex: jika reconnect platform yang sama, utamakan keyIndex lamanya dulu;
+      // selain itu pilih keyIndex global yang jumlah koneksinya < ACCOUNTS_PER_KEY_LIMIT (2 koneksi/key).
+      const candidateKeyIndices: number[] = [];
       if (existingSamePlatform) {
-        chosenKeyIndex = Number(existingSamePlatform.zernio_key_index || 0);
+        candidateKeyIndices.push(Number(existingSamePlatform.zernio_key_index || 0));
       } else {
-        if (existingRows.length >= keys.length * ACCOUNTS_PER_KEY_LIMIT) {
+        for (let i = 0; i < keys.length; i++) {
+          const usedOnKey = allConnectedRows.filter((r: any) => Number(r.zernio_key_index) === i).length;
+          if (usedOnKey < ACCOUNTS_PER_KEY_LIMIT) {
+            candidateKeyIndices.push(i);
+          }
+        }
+        if (candidateKeyIndices.length === 0) {
           sendJson(res, 400, {
             ok: false,
-            error: `Batas maksimal ${keys.length * ACCOUNTS_PER_KEY_LIMIT} akun sosmed terhubung sudah tercapai. Putuskan salah satu akun terlebih dahulu.`,
+            error: `Semua ${keys.length} API Key Zernio (${keys.length * ACCOUNTS_PER_KEY_LIMIT} slot koneksi) sudah penuh. Putuskan salah satu akun atau tambah API key baru.`,
           });
           return;
         }
-        // Pilih API key yang slotnya (< 2 akun) masih tersedia
-        let foundIndex = -1;
-        for (let i = 0; i < keys.length; i++) {
-          const usedOnKey = existingRows.filter((r: any) => Number(r.zernio_key_index) === i).length;
-          if (usedOnKey < ACCOUNTS_PER_KEY_LIMIT) {
-            foundIndex = i;
-            break;
-          }
-        }
-        if (foundIndex === -1) {
-          sendJson(res, 400, { ok: false, error: 'Semua slot API Key Zernio penuh.' });
-          return;
-        }
-        chosenKeyIndex = foundIndex;
       }
-
-      const profileId =
-        existingSamePlatform?.zernio_profile_id ||
-        (await getOrCreateZernioProfile(chosenKeyIndex, user.email, user.name));
 
       const hostHeader = String(req.headers.host || 'localhost:3040');
       const proto = String(req.headers['x-forwarded-proto'] || (hostHeader.includes('localhost') || hostHeader.includes('127.0.0.1') ? 'http' : 'https'));
@@ -4097,18 +4092,44 @@ const server = http.createServer(async (req, res) => {
         ? process.env.PUBLIC_APP_URL.replace(/\/+$/, '')
         : `${proto}://${hostHeader}`;
 
-      const callbackUrl = new URL(`${originBase}/api/se/social/callback`);
-      callbackUrl.searchParams.set('seEmail', user.email);
-      callbackUrl.searchParams.set('platform', platformParam);
-      callbackUrl.searchParams.set('keyIndex', String(chosenKeyIndex));
-      callbackUrl.searchParams.set('profileId', profileId);
+      let chosenKeyIndex = candidateKeyIndices[0];
+      let authUrl = '';
+      let lastErr: any = null;
 
-      const authUrl = await getZernioConnectUrl({
-        keyIndex: chosenKeyIndex,
-        profileId,
-        platform: platformParam,
-        redirectUrl: callbackUrl.toString(),
-      });
+      for (const candidateIdx of candidateKeyIndices) {
+        try {
+          const profileId =
+            (existingSamePlatform && Number(existingSamePlatform.zernio_key_index) === candidateIdx
+              ? existingSamePlatform.zernio_profile_id
+              : null) || (await getOrCreateZernioProfile(candidateIdx, user.email, user.name));
+
+          const callbackUrl = new URL(`${originBase}/api/se/social/callback`);
+          callbackUrl.searchParams.set('seEmail', user.email);
+          callbackUrl.searchParams.set('platform', platformParam);
+          callbackUrl.searchParams.set('keyIndex', String(candidateIdx));
+          callbackUrl.searchParams.set('profileId', profileId);
+
+          authUrl = await getZernioConnectUrl({
+            keyIndex: candidateIdx,
+            profileId,
+            platform: platformParam,
+            redirectUrl: callbackUrl.toString(),
+          });
+          chosenKeyIndex = candidateIdx;
+          break;
+        } catch (err: any) {
+          lastErr = err;
+          const msg = String(err?.message || '').toLowerCase();
+          const isQuotaOrLimit = /limit|quota|maximum|max|plan|upgrade|402|403|429/.test(msg);
+          if (!isQuotaOrLimit && candidateIdx === candidateKeyIndices[candidateKeyIndices.length - 1]) {
+            throw err;
+          }
+        }
+      }
+
+      if (!authUrl) {
+        throw lastErr || new Error('Gagal mendapatkan URL koneksi Zernio dari seluruh pool API key.');
+      }
 
       sendJson(res, 200, { ok: true, authUrl, platform: platformParam, keyIndex: chosenKeyIndex });
       return;

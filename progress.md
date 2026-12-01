@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-179 | 2026-12-01 | Pool 5 API Key Zernio (2 Koneksi/Key = 10 Slot Global + Auto-Failover)
+- Oleh: Saya (IT-kantor)
+- Status: selesai & live di `hades`
+- Ubah: `server/zernio-client.ts` (`getZernioKeys()` dukung `ZERNIO_API_KEY` + `ZERNIO_API_KEY_2..20` + `ZERNIO_API_KEYS`), `server/index.ts` (`GET /api/se/social/connect` hitung pemakaian slot per key secara **global** di `sales_os.se_social_accounts` bukan per-email saja, pilih otomatis key berikutnya bila key sebelumnya mencapai 2 koneksi, dan fallback otomatis ke key berikutnya jika Zernio menolak karena kuota/limit), serta tambah `ZERNIO_API_KEY_3..5` ke `.env` lokal & `hades`.
+- Alasan/keputusan: Sebelumnya `getZernioKeys()` hanya membaca 2 key dan `usedOnKey` dihitung per-SE sehingga SE berbeda menumpuk di key 1 dan gagal saat key 1 penuh 2 koneksi.
+- Verifikasi: `bun build server/index.ts` (`8.71 MB`), deploy `dist-server.mjs` ke `hades`, `pm2 restart developer-sales-os-api --update-env` -> `/api/health` (`{"ok":true,"dbConnected":true,"aiConfigured":true}`).
+- Berikutnya: -
+
 ## P-178 | 2026-12-01 | Fix Baileys QR Muter Terus (`fetchLatestWaWebVersion` + Stop Infinite `Connection Failure` Loop)
 - Oleh: Saya (IT-kantor)
 - Status: selesai & live di `hades`
