@@ -3,6 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-176 | 2026-12-01 | Hilangkan Hardcode Jumlah "3 SE" pada Dashboard & Sidebar SM
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (ganti teks hardcoded `Pantau Kinerja 3 SE`, `Pantau 3 SE`, `3 Orang Aktif`, `Pantau Kinerja 3 SE Binaan`, `Buka Halaman Pantau Kinerja 3 SE`, dan `seTeamState.length` di header `/kinerja-se` menjadi dinamis mengikuti `(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length)`).
+- Alasan/keputusan: Jumlah SE binaan SM sekarang dinamis (isolasi per SM & undang/gabung kode tim), sehingga angka `3` yang hardcoded tidak sesuai dengan jumlah SE aktual di tim SM tersebut.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-175 | 2026-12-01 | Perbaiki Tombol & Sinkronisasi Status `OrgTeamCodeCard` (SE <-> SM)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/OrgTeamCodeCard.tsx` (kirim `credentials: 'include'` pada `/api/org/team-code`, `/api/org/join-sm`, `/api/org/invite-se`; hapus guard `if (!session?.token) return` yang membungkam request saat sesi memakai cookie; aktifkan tombol submit agar memberi feedback validasi saat kosong; sinkronkan ulang status saat window focus).
+- Alasan/keputusan: Di DB VPS `nefa@andararejomakmur.co.id` sudah terhubung ke `agung.baskoro53@gmail.com`, namun tab SE tidak memuat ulang status saat fokus kembali, `credentials: 'include'` belum disertakan, dan tombol tampak mati saat input kosong/token tidak terbaca.
+- Verifikasi: `rtk bun run build` & cek DB VPS (`Nefa` -> `agung.baskoro53@gmail.com`).
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-174 | 2026-12-01 | Aturan Komisi Desimal & Tarif per Cara Pembayaran Multi-Tenant
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0046_commission_rules_per_payment.sql` (`sales_os.commission_rules` + seed PT Andara: Cash Keras SE 2,5%, Cicilan 12 Tahap SE 2%, Cicilan 24 Tahap SE 2%, KPR SE 2%), `server/index.ts` (`GET/PUT /api/commission-rules` per `tenant_id` & `project_id`), `src/lib/crm/types.ts` & `src/lib/crm/crm-store.ts` (`PaymentCommissionRule`), `src/components/CommissionSettingsModal.tsx` (`DecimalPercentInput` mendukung koma/desimal + daftar tarif komisi per cara pembayaran yang bisa ditambah/edit/hapus per developer), `src/App.tsx` (kirim `projectId` & `projectName`).
+- Alasan/keputusan: Aturan komisi sebelumnya hanya angka bulat di localStorage tanpa tarif berbeda per skema pembayaran dan belum tersimpan per tenant di PostgreSQL.
+- Verifikasi: Migrasi lokal `0046`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
 ## P-173 | 2026-12-01 | Buka Akses Input Referral/Lead untuk `SALES_PARTNER` & `REFERRAL_PARTNER`
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -40,10 +40,20 @@ export interface ProjectLead {
   updatedAt: string;
 }
 
+export interface PaymentCommissionRule {
+  id: string;
+  label: string;
+  sePercent: number;
+  smPercent: number;
+  tlPercent: number;
+  affiliatorPercent: number;
+}
+
 export interface CommissionStructure {
   companySharePercent: number;
   smSharePercent: number;
   tlSharePercent: number;
   seSharePercent: number;
   affiliatorSharePercent: number;
+  paymentRules?: PaymentCommissionRule[];
 }

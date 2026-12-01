@@ -1409,7 +1409,7 @@ export default function App() {
               }`}
             >
               <Users className="size-4 shrink-0" />
-              <span>Pantau Kinerja 3 SE</span>
+              <span>Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE</span>
             </button>
             <button
               type="button"
@@ -2584,6 +2584,8 @@ export default function App() {
           {activeView === 'komisi' && (
             <CommissionSettingsModal
               variant="page"
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
               onSaved={() => setToast('Aturan komisi berhasil diperbarui')}
             />
           )}
@@ -3265,7 +3267,7 @@ export default function App() {
                     onClick={() => openView('kinerja_se')}
                     className="px-4 py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-semibold flex items-center gap-2 cursor-pointer shrink-0"
                   >
-                    <Users className="size-4 text-terracotta" /> Pantau 3 SE
+                    <Users className="size-4 text-terracotta" /> Pantau {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE
                   </button>
                 </div>
               </div>
@@ -3285,7 +3287,9 @@ export default function App() {
 
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Tim SE Binaan</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">3 Orang Aktif</p>
+                  <p className="text-2xl font-extrabold text-espresso mt-1">
+                    {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} Orang Aktif
+                  </p>
                   <p className="text-[11px] text-olive font-semibold mt-1">Zona A, C, dan D</p>
                 </div>
 
@@ -3336,7 +3340,9 @@ export default function App() {
                       </span>
                       <Users className="size-5 text-olive" />
                     </div>
-                    <h3 className="text-base font-bold text-espresso mt-3">Pantau Kinerja 3 SE Binaan</h3>
+                    <h3 className="text-base font-bold text-espresso mt-3">
+                      Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE Binaan
+                    </h3>
                     <p className="text-xs text-warmmuted mt-1">
                       Supervisi real-time personil SE: kepatuhan SLA respons pesan, jumlah lead &amp; prospek, jadwal kunjungan, rekap laporan harian 18.00, serta total poin scorecard.
                     </p>
@@ -3345,7 +3351,9 @@ export default function App() {
                     onClick={() => openView('kinerja_se')}
                     className="mt-5 w-full py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    <span>Buka Halaman Pantau Kinerja 3 SE</span>
+                    <span>
+                      Buka Halaman Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE
+                    </span>
                     <ArrowRight className="size-4" />
                   </button>
                 </div>
@@ -3508,7 +3516,7 @@ export default function App() {
                     <h2 className="text-lg font-bold text-espresso">Pemantauan Kinerja Tim SE Binaan SM</h2>
                   </div>
                   <p className="text-xs text-warmmuted mt-1">
-                    Supervisi real-time {seTeamState.length} Sales Executive in-house: SLA respons pesan (≤5 menit), pipeline lead, kunjungan lapangan, closing booking, dan rekap scorecard Playbook §6.4.
+                    Supervisi real-time {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} Sales Executive in-house: SLA respons pesan (≤5 menit), pipeline lead, kunjungan lapangan, closing booking, dan rekap scorecard Playbook §6.4.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">

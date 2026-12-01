@@ -167,12 +167,20 @@ export function getFollowUpChecklist(projectId: string = 'proj-the-park-01', dat
     .sort((a, b) => (b.bant.totalScore || 0) - (a.bant.totalScore || 0));
 }
 
+export const DEFAULT_PAYMENT_COMMISSION_RULES = [
+  { id: 'cash_keras', label: 'Cash Keras', sePercent: 2.5, smPercent: 0, tlPercent: 0, affiliatorPercent: 0 },
+  { id: 'cicilan_12', label: 'Cicilan 12 Tahap', sePercent: 2, smPercent: 0, tlPercent: 0, affiliatorPercent: 0 },
+  { id: 'cicilan_24', label: 'Cicilan 24 Tahap', sePercent: 2, smPercent: 0, tlPercent: 0, affiliatorPercent: 0 },
+  { id: 'kpr', label: 'KPR', sePercent: 2, smPercent: 0, tlPercent: 0, affiliatorPercent: 0 },
+];
+
 let defaultCommission: CommissionStructure = {
   companySharePercent: 60,
   smSharePercent: 10,
   tlSharePercent: 10,
   seSharePercent: 15,
   affiliatorSharePercent: 5,
+  paymentRules: DEFAULT_PAYMENT_COMMISSION_RULES.map((r) => ({ ...r })),
 };
 
 export function resetCrmStore(): void {

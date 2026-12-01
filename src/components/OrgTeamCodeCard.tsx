@@ -18,10 +18,12 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
 
   const loadCode = useCallback(async () => {
     const session = loadAuthSession();
-    if (!session?.token) return;
+    const headers: Record<string, string> = {};
+    if (session?.token) headers.Authorization = `Bearer ${session.token}`;
     try {
       const res = await fetch('/api/org/team-code', {
-        headers: { Authorization: `Bearer ${session.token}` },
+        credentials: 'include',
+        headers,
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.ok) {
@@ -36,6 +38,11 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
 
   useEffect(() => {
     void loadCode();
+    const handleFocus = () => {
+      void loadCode();
+    };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
   }, [loadCode]);
 
   const handleCopy = async () => {
@@ -51,10 +58,18 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
     const clean = inputCode.trim().toUpperCase();
-    if (!clean || submitting) return;
+    if (!clean) {
+      setFeedback({
+        type: 'err',
+        text: role === 'SM' ? 'Masukkan kode SE terlebih dahulu.' : 'Masukkan kode SM terlebih dahulu.',
+      });
+      return;
+    }
     const session = loadAuthSession();
-    if (!session?.token) return;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (session?.token) headers.Authorization = `Bearer ${session.token}`;
 
     setSubmitting(true);
     setFeedback(null);
@@ -62,10 +77,8 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
-        },
+        credentials: 'include',
+        headers,
         body: JSON.stringify({ code: clean }),
       });
       const json = await res.json().catch(() => ({}));
@@ -136,7 +149,7 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
           />
           <button
             type="submit"
-            disabled={submitting || !inputCode.trim()}
+            disabled={submitting}
             className="h-9 px-3.5 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
           >
             <UserPlus className="size-3.5" />

@@ -6822,6 +6822,103 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ATURAN KOMISI PENJUALAN MULTI-TENANT (DESIMAL + PER CARA PEMBAYARAN)
+    if (pathname === '/api/commission-rules' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '_default').trim() || '_default';
+      const rows = await sql`
+        SELECT
+          company_share_percent,
+          sm_share_percent,
+          tl_share_percent,
+          se_share_percent,
+          affiliator_share_percent,
+          payment_rules_json,
+          updated_by,
+          updated_at
+        FROM sales_os.commission_rules
+        WHERE tenant_id = ${user.tenantId}
+          AND project_id IN (${projectId}, '_default')
+        ORDER BY CASE WHEN project_id = ${projectId} THEN 0 ELSE 1 END
+        LIMIT 1
+      `;
+      const row = rows[0];
+      sendJson(res, 200, {
+        ok: true,
+        rule: row
+          ? {
+              companySharePercent: Number(row.company_share_percent),
+              smSharePercent: Number(row.sm_share_percent),
+              tlSharePercent: Number(row.tl_share_percent),
+              seSharePercent: Number(row.se_share_percent),
+              affiliatorSharePercent: Number(row.affiliator_share_percent),
+              paymentRules: Array.isArray(row.payment_rules_json) ? row.payment_rules_json : [],
+              updatedBy: row.updated_by || '',
+              updatedAt: row.updated_at || null,
+            }
+          : null,
+      });
+      return;
+    }
+
+    if (pathname === '/api/commission-rules' && req.method === 'PUT') {
+      if (!['DEVELOPER_ADMIN', 'SM', 'DIREKSI', 'FINANCE', 'SUPERADMIN'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Owner, Direksi, Finance, atau SM yang dapat mengubah aturan komisi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || '_default').trim() || '_default';
+      const toPct = (v: unknown) => {
+        const n = Number(String(v ?? 0).replace(',', '.'));
+        return Number.isFinite(n) && n >= 0 ? Math.min(100, Math.round(n * 100) / 100) : 0;
+      };
+      const companySharePercent = toPct(body.companySharePercent);
+      const smSharePercent = toPct(body.smSharePercent);
+      const tlSharePercent = toPct(body.tlSharePercent);
+      const seSharePercent = toPct(body.seSharePercent);
+      const affiliatorSharePercent = toPct(body.affiliatorSharePercent);
+      const total =
+        Math.round((companySharePercent + smSharePercent + tlSharePercent + seSharePercent + affiliatorSharePercent) * 100) / 100;
+      if (Math.abs(total - 100) > 0.01) {
+        sendJson(res, 400, { ok: false, error: `Total alokasi harus tepat 100% (saat ini ${total}%).` });
+        return;
+      }
+      const rawRules = Array.isArray(body.paymentRules) ? body.paymentRules : [];
+      const paymentRules = rawRules
+        .map((r: Record<string, unknown>, idx: number) => ({
+          id: String(r?.id || `metode_${idx + 1}`).trim() || `metode_${idx + 1}`,
+          label: String(r?.label || '').trim(),
+          sePercent: toPct(r?.sePercent),
+          smPercent: toPct(r?.smPercent),
+          tlPercent: toPct(r?.tlPercent),
+          affiliatorPercent: toPct(r?.affiliatorPercent),
+        }))
+        .filter((r: { label: string }) => r.label.length > 0);
+
+      await sql`
+        INSERT INTO sales_os.commission_rules (
+          tenant_id, project_id,
+          company_share_percent, sm_share_percent, tl_share_percent, se_share_percent, affiliator_share_percent,
+          payment_rules_json, updated_by, updated_at
+        )
+        VALUES (
+          ${user.tenantId}, ${projectId},
+          ${companySharePercent}, ${smSharePercent}, ${tlSharePercent}, ${seSharePercent}, ${affiliatorSharePercent},
+          ${JSON.stringify(paymentRules)}::jsonb, ${user.email}, NOW()
+        )
+        ON CONFLICT (tenant_id, project_id) DO UPDATE SET
+          company_share_percent = EXCLUDED.company_share_percent,
+          sm_share_percent = EXCLUDED.sm_share_percent,
+          tl_share_percent = EXCLUDED.tl_share_percent,
+          se_share_percent = EXCLUDED.se_share_percent,
+          affiliator_share_percent = EXCLUDED.affiliator_share_percent,
+          payment_rules_json = EXCLUDED.payment_rules_json,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+      `;
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
     // CREATOR DESK (AFILIATOR CLIPPER, LIVE, KOL + F104 + LEDGER KANTONG A/B)
     if (pathname === '/api/creators' && req.method === 'GET') {
       const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || 'the-park-sukoharjo');

@@ -1,65 +1,250 @@
 // ============================================================================
 // COMMISSION SETTINGS MODAL - DEVELOPER SALES OS
-// Configurable Commission Sharing Rules for Owner & Sales Manager
+// Configurable Commission Sharing Rules for Owner & Sales Manager (Multi-Tenant)
 // ============================================================================
 
 import { useEffect, useState } from 'react';
-import { Percent, X } from 'lucide-react';
-import { getCommissionStructure, updateCommissionStructure } from '../lib/crm/crm-store';
+import { Percent, Plus, Trash2, X } from 'lucide-react';
+import {
+  DEFAULT_PAYMENT_COMMISSION_RULES,
+  getCommissionStructure,
+  updateCommissionStructure,
+} from '../lib/crm/crm-store';
+import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import { loadPersistedState, savePersistedState } from '../lib/navigation/router';
-import type { CommissionStructure } from '../lib/crm/types';
+import type { CommissionStructure, PaymentCommissionRule } from '../lib/crm/types';
 
 interface CommissionSettingsModalProps {
   variant?: 'modal' | 'page';
+  projectId?: string;
+  projectName?: string;
   onClose?: () => void;
   onSaved?: (structure: CommissionStructure) => void;
 }
 
+const formatPctId = (val: number): string => {
+  const rounded = Number.isFinite(val) ? Math.round(val * 100) / 100 : 0;
+  return String(rounded).replace('.', ',');
+};
+
+const parsePctInput = (raw: string, max = 100): number => {
+  const normalized = raw.replace(',', '.').replace(/[^0-9.]/g, '');
+  const parts = normalized.split('.');
+  const clean = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join('')}` : normalized;
+  const num = Number(clean);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(max, Math.round(num * 100) / 100);
+};
+
+function DecimalPercentInput({
+  value,
+  max = 100,
+  onChange,
+  className = '',
+}: {
+  value: number;
+  max?: number;
+  onChange: (next: number) => void;
+  className?: string;
+}) {
+  const [draft, setDraft] = useState<string>(() => formatPctId(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(formatPctId(value));
+    }
+  }, [value, focused]);
+
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={focused ? draft : formatPctId(value)}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(formatPctId(value));
+      }}
+      onChange={(e) => {
+        const raw = e.target.value;
+        if (!/^[0-9.,]*$/.test(raw)) return;
+        setDraft(raw);
+        if (raw !== '' && !raw.endsWith(',') && !raw.endsWith('.')) {
+          onChange(parsePctInput(raw, max));
+        } else if (raw === '') {
+          onChange(0);
+        }
+      }}
+      onBlur={() => {
+        const parsed = parsePctInput(draft, max);
+        onChange(parsed);
+        setDraft(formatPctId(parsed));
+        setFocused(false);
+      }}
+      className={className}
+    />
+  );
+}
+
+const getHeaders = (): Record<string, string> => {
+  const session = loadAuthSession();
+  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+  if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+  return headers;
+};
+
 export function CommissionSettingsModal({
   variant = 'modal',
+  projectId,
+  projectName,
   onClose,
   onSaved,
 }: CommissionSettingsModalProps) {
-  const [comm, setComm] = useState<CommissionStructure>(() =>
-    loadPersistedState<CommissionStructure>('devos_commission_draft', getCommissionStructure())
-  );
+  const effectiveProjectId = projectId || '_default';
+  const draftKey = `devos_commission_draft_${effectiveProjectId}`;
+
+  const [comm, setComm] = useState<CommissionStructure>(() => {
+    const initial = loadPersistedState<CommissionStructure>(draftKey, getCommissionStructure());
+    return {
+      ...initial,
+      paymentRules:
+        initial.paymentRules && initial.paymentRules.length > 0
+          ? initial.paymentRules
+          : DEFAULT_PAYMENT_COMMISSION_RULES.map((r) => ({ ...r })),
+    };
+  });
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
 
   useEffect(() => {
-    savePersistedState('devos_commission_draft', comm);
-  }, [comm]);
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/commission-rules?projectId=${encodeURIComponent(effectiveProjectId)}`,
+          { credentials: 'include', headers: getHeaders() }
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!cancelled && json.ok && json.rule) {
+          const next: CommissionStructure = {
+            companySharePercent: Number(json.rule.companySharePercent ?? 60),
+            smSharePercent: Number(json.rule.smSharePercent ?? 10),
+            tlSharePercent: Number(json.rule.tlSharePercent ?? 10),
+            seSharePercent: Number(json.rule.seSharePercent ?? 15),
+            affiliatorSharePercent: Number(json.rule.affiliatorSharePercent ?? 5),
+            paymentRules:
+              Array.isArray(json.rule.paymentRules) && json.rule.paymentRules.length > 0
+                ? json.rule.paymentRules
+                : DEFAULT_PAYMENT_COMMISSION_RULES.map((r) => ({ ...r })),
+          };
+          setComm(next);
+          updateCommissionStructure(next);
+        }
+      } catch {
+        // Fallback ke state lokal
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveProjectId]);
+
+  useEffect(() => {
+    savePersistedState(draftKey, comm);
+  }, [draftKey, comm]);
 
   const totalPercent =
-    comm.companySharePercent +
-    comm.smSharePercent +
-    comm.tlSharePercent +
-    comm.seSharePercent +
-    comm.affiliatorSharePercent;
+    Math.round(
+      (comm.companySharePercent +
+        comm.smSharePercent +
+        comm.tlSharePercent +
+        comm.seSharePercent +
+        comm.affiliatorSharePercent) *
+        100
+    ) / 100;
 
-  const isValid = totalPercent === 100;
+  const isValid = Math.abs(totalPercent - 100) <= 0.01;
+  const paymentRules = comm.paymentRules || [];
 
-  const handleSave = (e: React.FormEvent) => {
+  const updatePaymentRule = (idx: number, patch: Partial<PaymentCommissionRule>) => {
+    setComm((prev) => ({
+      ...prev,
+      paymentRules: (prev.paymentRules || []).map((r, i) => (i === idx ? { ...r, ...patch } : r)),
+    }));
+  };
+
+  const addPaymentRule = () => {
+    setComm((prev) => ({
+      ...prev,
+      paymentRules: [
+        ...(prev.paymentRules || []),
+        {
+          id: `metode_${Date.now()}`,
+          label: 'Skema Pembayaran Baru',
+          sePercent: 2,
+          smPercent: 0,
+          tlPercent: 0,
+          affiliatorPercent: 0,
+        },
+      ],
+    }));
+  };
+
+  const removePaymentRule = (idx: number) => {
+    setComm((prev) => ({
+      ...prev,
+      paymentRules: (prev.paymentRules || []).filter((_, i) => i !== idx),
+    }));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isValid) {
-      setToast('Total pembagian komisi harus tepat 100%!');
+      setToast('Total pembagian pool komisi harus tepat 100%!');
       return;
     }
-    const saved = updateCommissionStructure(comm);
-    if (onSaved) onSaved(saved);
-    setToast('Aturan komisi berhasil diperbarui.');
-    if (variant === 'modal' && onClose) {
-      setTimeout(() => onClose(), 800);
+    setSaving(true);
+    setToast(null);
+    try {
+      const res = await fetch('/api/commission-rules', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          projectId: effectiveProjectId,
+          ...comm,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setToast(json.error || 'Gagal menyimpan aturan komisi ke server.');
+        setSaving(false);
+        return;
+      }
+      const saved = updateCommissionStructure(comm);
+      if (onSaved) onSaved(saved);
+      setToast('Aturan komisi berhasil disimpan.');
+      if (variant === 'modal' && onClose) {
+        setTimeout(() => onClose(), 800);
+      }
+    } catch {
+      const saved = updateCommissionStructure(comm);
+      if (onSaved) onSaved(saved);
+      setToast('Tersimpan lokal (offline).');
+    } finally {
+      setSaving(false);
     }
   };
 
   const outerClass =
     variant === 'page'
-      ? 'w-full max-w-xl'
+      ? 'w-full max-w-3xl'
       : 'fixed inset-0 z-60 bg-espresso/70 backdrop-blur-sm flex items-center justify-center p-4';
   const cardClass =
     variant === 'page'
       ? 'bg-white rounded-2xl p-5 sm:p-6 border border-warmborder w-full shadow-xs space-y-5'
-      : 'bg-white rounded-3xl p-6 border border-warmborder max-w-md w-full shadow-2xl space-y-5 animate-in zoom-in-95';
+      : 'bg-white rounded-3xl p-6 border border-warmborder max-w-2xl w-full shadow-2xl space-y-5 animate-in zoom-in-95 max-h-[90vh] overflow-y-auto';
 
   return (
     <div className={outerClass}>
@@ -71,7 +256,9 @@ export function CommissionSettingsModal({
             </div>
             <div>
               <h3 className="text-base font-extrabold text-espresso">Aturan Komisi Penjualan</h3>
-              <p className="text-[11px] text-warmmuted">Dikelola oleh Owner &amp; Sales Manager</p>
+              <p className="text-[11px] text-warmmuted">
+                Dikelola oleh Owner &amp; Sales Manager{projectName ? ` · ${projectName}` : ''} · Mendukung koma/desimal
+              </p>
             </div>
           </div>
           {variant === 'modal' && onClose && (
@@ -81,81 +268,172 @@ export function CommissionSettingsModal({
           )}
         </div>
 
-        <form onSubmit={handleSave} className="space-y-3.5 text-xs">
-          <div>
-            <div className="flex justify-between font-bold text-espresso mb-1">
-              <span>Bagian Perusahaan / Developer</span>
-              <span className="text-terracotta">{comm.companySharePercent}%</span>
+        <form onSubmit={handleSave} className="space-y-5 text-xs">
+          {/* Bagian 1: Tarif Komisi per Cara Pembayaran (Multi-Tenant Policy) */}
+          <div className="space-y-2.5 p-3.5 rounded-2xl border border-warmborder bg-sandstone/20">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h4 className="font-extrabold text-espresso text-xs">
+                  Tarif Komisi per Cara Pembayaran (%)
+                </h4>
+                <p className="text-[11px] text-warmmuted">
+                  Contoh: Cash Keras SE 2,5%, Cicilan 12/24 Tahap &amp; KPR SE 2% (bisa disesuaikan tiap developer)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={addPaymentRule}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone/40 text-espresso font-semibold cursor-pointer"
+              >
+                <Plus className="size-3.5 text-terracotta" />
+                <span>Tambah Cara Bayar</span>
+              </button>
             </div>
-            <input
-              type="number"
-              min="0"
-              max="100"
-              value={comm.companySharePercent}
-              onChange={(e) => setComm({ ...comm, companySharePercent: Number(e.target.value) })}
-              className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-            />
+
+            <div className="space-y-2">
+              {paymentRules.map((rule, idx) => (
+                <div
+                  key={rule.id}
+                  className="p-2.5 rounded-xl bg-white border border-warmborder grid grid-cols-2 sm:grid-cols-12 gap-2 items-end"
+                >
+                  <div className="col-span-2 sm:col-span-4">
+                    <label className="text-[10px] font-semibold text-warmmuted block mb-1">
+                      Cara Pembayaran
+                    </label>
+                    <input
+                      type="text"
+                      value={rule.label}
+                      onChange={(e) => updatePaymentRule(idx, { label: e.target.value })}
+                      className="w-full h-8 px-2.5 rounded-lg border border-warmborder text-espresso font-bold bg-sandstone/20"
+                    />
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="text-[10px] font-semibold text-warmmuted block mb-1">
+                      SE (%)
+                    </label>
+                    <DecimalPercentInput
+                      value={rule.sePercent}
+                      onChange={(val) => updatePaymentRule(idx, { sePercent: val })}
+                      className="w-full h-8 px-2 rounded-lg border border-warmborder text-espresso font-bold text-right"
+                    />
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="text-[10px] font-semibold text-warmmuted block mb-1">
+                      SM (%)
+                    </label>
+                    <DecimalPercentInput
+                      value={rule.smPercent}
+                      onChange={(val) => updatePaymentRule(idx, { smPercent: val })}
+                      className="w-full h-8 px-2 rounded-lg border border-warmborder text-espresso font-semibold text-right"
+                    />
+                  </div>
+                  <div className="col-span-1 sm:col-span-2">
+                    <label className="text-[10px] font-semibold text-warmmuted block mb-1">
+                      TL (%)
+                    </label>
+                    <DecimalPercentInput
+                      value={rule.tlPercent}
+                      onChange={(val) => updatePaymentRule(idx, { tlPercent: val })}
+                      className="w-full h-8 px-2 rounded-lg border border-warmborder text-espresso font-semibold text-right"
+                    />
+                  </div>
+                  <div className="col-span-1 sm:col-span-2 flex items-end gap-1">
+                    <div className="flex-1">
+                      <label className="text-[10px] font-semibold text-warmmuted block mb-1">
+                        Affiliator (%)
+                      </label>
+                      <DecimalPercentInput
+                        value={rule.affiliatorPercent}
+                        onChange={(val) => updatePaymentRule(idx, { affiliatorPercent: val })}
+                        className="w-full h-8 px-2 rounded-lg border border-warmborder text-espresso font-semibold text-right"
+                      />
+                    </div>
+                    {paymentRules.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removePaymentRule(idx)}
+                        title="Hapus cara pembayaran"
+                        className="h-8 w-8 shrink-0 rounded-lg border border-rose-200 text-rose-600 hover:bg-rose-50 flex items-center justify-center cursor-pointer"
+                      >
+                        <Trash2 className="size-3.5" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          {/* Bagian 2: Alokasi Pool Komisi (Total 100%) */}
+          <div className="space-y-3">
+            <h4 className="font-extrabold text-espresso text-xs">
+              Alokasi Pool Pembagian Internal (Total 100%)
+            </h4>
             <div>
               <div className="flex justify-between font-bold text-espresso mb-1">
-                <span>Sales Manager (SM)</span>
-                <span className="text-terracotta">{comm.smSharePercent}%</span>
+                <span>Bagian Perusahaan / Developer</span>
+                <span className="text-terracotta">{formatPctId(comm.companySharePercent)}%</span>
               </div>
-              <input
-                type="number"
-                min="0"
-                max="50"
-                value={comm.smSharePercent}
-                onChange={(e) => setComm({ ...comm, smSharePercent: Number(e.target.value) })}
+              <DecimalPercentInput
+                value={comm.companySharePercent}
+                max={100}
+                onChange={(val) => setComm({ ...comm, companySharePercent: val })}
                 className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
               />
             </div>
-            <div>
-              <div className="flex justify-between font-bold text-espresso mb-1">
-                <span>Team Leader (TL)</span>
-                <span className="text-terracotta">{comm.tlSharePercent}%</span>
-              </div>
-              <input
-                type="number"
-                min="0"
-                max="50"
-                value={comm.tlSharePercent}
-                onChange={(e) => setComm({ ...comm, tlSharePercent: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-              />
-            </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <div className="flex justify-between font-bold text-espresso mb-1">
-                <span>Sales Executive (SE)</span>
-                <span className="text-terracotta">{comm.seSharePercent}%</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between font-bold text-espresso mb-1">
+                  <span>Sales Manager (SM)</span>
+                  <span className="text-terracotta">{formatPctId(comm.smSharePercent)}%</span>
+                </div>
+                <DecimalPercentInput
+                  value={comm.smSharePercent}
+                  max={100}
+                  onChange={(val) => setComm({ ...comm, smSharePercent: val })}
+                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
+                />
               </div>
-              <input
-                type="number"
-                min="0"
-                max="50"
-                value={comm.seSharePercent}
-                onChange={(e) => setComm({ ...comm, seSharePercent: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-              />
+              <div>
+                <div className="flex justify-between font-bold text-espresso mb-1">
+                  <span>Team Leader (TL)</span>
+                  <span className="text-terracotta">{formatPctId(comm.tlSharePercent)}%</span>
+                </div>
+                <DecimalPercentInput
+                  value={comm.tlSharePercent}
+                  max={100}
+                  onChange={(val) => setComm({ ...comm, tlSharePercent: val })}
+                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
+                />
+              </div>
             </div>
-            <div>
-              <div className="flex justify-between font-bold text-espresso mb-1">
-                <span>Affiliator / Freelance</span>
-                <span className="text-terracotta">{comm.affiliatorSharePercent}%</span>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <div className="flex justify-between font-bold text-espresso mb-1">
+                  <span>Sales Executive (SE)</span>
+                  <span className="text-terracotta">{formatPctId(comm.seSharePercent)}%</span>
+                </div>
+                <DecimalPercentInput
+                  value={comm.seSharePercent}
+                  max={100}
+                  onChange={(val) => setComm({ ...comm, seSharePercent: val })}
+                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
+                />
               </div>
-              <input
-                type="number"
-                min="0"
-                max="50"
-                value={comm.affiliatorSharePercent}
-                onChange={(e) => setComm({ ...comm, affiliatorSharePercent: Number(e.target.value) })}
-                className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-              />
+              <div>
+                <div className="flex justify-between font-bold text-espresso mb-1">
+                  <span>Affiliator / Freelance</span>
+                  <span className="text-terracotta">{formatPctId(comm.affiliatorSharePercent)}%</span>
+                </div>
+                <DecimalPercentInput
+                  value={comm.affiliatorSharePercent}
+                  max={100}
+                  onChange={(val) => setComm({ ...comm, affiliatorSharePercent: val })}
+                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
+                />
+              </div>
             </div>
           </div>
 
@@ -166,25 +444,27 @@ export function CommissionSettingsModal({
             }`}
           >
             <span>Total Alokasi:</span>
-            <span>{totalPercent}% {isValid ? '(Valid 100%)' : '(Harus 100%)'}</span>
+            <span>{formatPctId(totalPercent)}% {isValid ? '(Valid 100%)' : '(Harus 100%)'}</span>
           </div>
 
           {toast && <p className="text-xs font-bold text-terracotta text-center">{toast}</p>}
 
           <div className="pt-2 flex justify-end gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-4 py-2 rounded-xl bg-sandstone font-semibold text-espresso"
-            >
-              Batal
-            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2 rounded-xl bg-sandstone font-semibold text-espresso"
+              >
+                Batal
+              </button>
+            )}
             <button
               type="submit"
-              disabled={!isValid}
-              className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-50 font-bold text-white shadow-sm"
+              disabled={!isValid || saving}
+              className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-50 font-bold text-white shadow-sm cursor-pointer"
             >
-              Simpan Aturan Komisi
+              {saving ? 'Menyimpan...' : 'Simpan Aturan Komisi'}
             </button>
           </div>
         </form>
