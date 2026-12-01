@@ -3,6 +3,38 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-183 | 2026-12-01 | Sinkronisasi Tambah Proyek (`handleAddProject`) ke PostgreSQL `projects_registry`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`POST /api/tenant/projects` simpan `project_type`, `total_units`, & `project_id`), `src/App.tsx` (`handleAddProject` kirim `POST /api/tenant/projects` agar proyek baru ikut tersimpan di `sales_os.projects_registry` dan muncul di `#it-hierarchy`).
+- Alasan/keputusan: Sebelumnya `handleAddProject` hanya menyimpan ke `localStorage`, sehingga proyek baru belum masuk PostgreSQL & belum tampil di Hierarki Tenant.
+- Verifikasi: `rtk bun run build` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-182 | 2026-12-01 | Hierarki Tenant & Support Real-Time dari PostgreSQL (`ItCommandCenterDashboard`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (endpoint `GET /api/superadmin/hierarchy` khusus `SUPERADMIN` & `SUPERADMIN_IT` membaca `sales_os.tenants`, `sales_os.projects_registry`, `sales_os.app_users`, dan `sales_os.project_units`), & `src/components/superadmin/ItCommandCenterDashboard.tsx` (muat hierarki asli dari `/api/superadmin/hierarchy` dan gabung dengan `fetchPlanOverridesFromDb()`).
+- Alasan/keputusan: Halaman `Hierarki Tenant & Support` (`#it-hierarchy`) sebelumnya hanya menampilkan data dummy statis (`Bambang Soedirjo`, dll.) dan belum memuat akun-akun nyata di database.
+- Verifikasi: `rtk bun run build` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-181 | 2026-12-01 | Fitur Hapus Proyek untuk Role Direksi, SM, dan Admin
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (endpoint `DELETE /api/tenant/projects` khusus `ADMIN`, `DIREKSI`, `SM`, `SUPERADMIN`, `SUPERADMIN_IT`, terisolasi `tenant_id`, minimal sisa 1 proyek, hapus unit terkait + audit log), `src/lib/projects/projects-data.ts` (`deleteProjectById`), `src/App.tsx` (tombol `Hapus` di sidebar `PROYEK AKTIF` dengan konfirmasi), & `tests/projects-data.test.ts`.
+- Alasan/keputusan: User meminta agar Direksi, SM, dan Admin dapat menghapus proyek yang tidak terpakai dengan aman.
+- Verifikasi: `rtk bun test tests/projects-data.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-181 | 2026-12-01 | Fitur Hapus Proyek untuk Role Direksi, SM, dan Admin
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (endpoint `DELETE /api/tenant/projects` khusus `ADMIN`, `DIREKSI`, `SM`, `SUPERADMIN`, `SUPERADMIN_IT`, terisolasi `tenant_id`, minimal sisa 1 proyek, hapus unit terkait + audit log), `src/lib/projects/projects-data.ts` (`deleteProjectById`), `src/App.tsx` (tombol `Hapus` di sidebar `PROYEK AKTIF` dengan konfirmasi), & `tests/projects-data.test.ts`.
+- Alasan/keputusan: User meminta agar Direksi, SM, dan Admin dapat menghapus proyek yang tidak terpakai dengan aman.
+- Verifikasi: `rtk bun test tests/projects-data.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
 ## P-180 | 2026-12-01 | Hapus Tombol `Beranda Publik` dari Sidebar Dashboard
 - Oleh: Saya (IT-kantor)
 - Status: selesai

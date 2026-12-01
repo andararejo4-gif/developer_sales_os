@@ -10,6 +10,7 @@ import {
   saveUnitsForProject,
   loadAllProjects,
   saveNewProject,
+  deleteProjectById,
   PROJECT_STORAGE_KEY,
   getProjectCoordinates,
   saveProjectCoordinates,
@@ -198,5 +199,13 @@ describe("Company Projects Multi-Project Architecture", () => {
     const refreshedProj = getProjectById(multiClusterProject.id);
     expect(refreshedProj.titikKoordinatList?.length).toBe(4);
     expect(refreshedProj.koordinatGps).toBe("-7.620000, 110.820000");
+  });
+
+  it("dapat menghapus proyek selama masih tersisa minimal 1 proyek", () => {
+    const before = loadAllProjects();
+    const target = before[before.length - 1];
+    const after = deleteProjectById(target.id);
+    expect(after.length).toBe(before.length - 1);
+    expect(after.some((p) => p.id === target.id)).toBe(false);
   });
 });

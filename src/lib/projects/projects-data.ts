@@ -381,6 +381,22 @@ export function saveNewProject(data: {
   return newProject;
 }
 
+export function deleteProjectById(projectId: string): CompanyProject[] {
+  const current = loadAllProjects();
+  if (current.length <= 1) return current;
+  const next = current.filter((p) => p.id !== projectId);
+  if (next.length === 0 || next.length === current.length) return current;
+  inMemoryProjects = next;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(ALL_PROJECTS_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    /* abaikan bila storage penuh */
+  }
+  return next;
+}
+
 export function getProjectById(projectId?: string | null): CompanyProject {
   const all = loadAllProjects();
   const found = all.find((p) => p.id === projectId);

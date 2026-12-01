@@ -315,12 +315,30 @@ export function ItCommandCenterDashboard({
 
   useEffect(() => {
     let active = true;
-    fetchPlanOverridesFromDb().then((dbMap) => {
+    const session = loadAuthSession();
+    const headers: Record<string, string> = {};
+    if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+
+    Promise.all([
+      fetch('/api/superadmin/hierarchy', { credentials: 'include', headers })
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null),
+      fetchPlanOverridesFromDb(),
+    ]).then(([hierRes, dbMap]) => {
       if (!active) return;
       setOverrides(dbMap);
-      setHierarchyData((prev) =>
-        prev.map((d) => (dbMap[d.id] ? { ...d, plan: dbMap[d.id].overriddenPlan } : d))
-      );
+      const baseList: DeveloperHierarchyItem[] =
+        hierRes?.ok && Array.isArray(hierRes.developers) && hierRes.developers.length > 0
+          ? hierRes.developers
+          : INITIAL_HIERARCHY_DATA;
+      const merged = baseList.map((d) => (dbMap[d.id] ? { ...d, plan: dbMap[d.id].overriddenPlan } : d));
+      setHierarchyData(merged);
+      if (merged[0]) {
+        setExpandedDevId(merged[0].id);
+        if (merged[0].projects[0]) {
+          setExpandedProjId(merged[0].projects[0].id);
+        }
+      }
     });
     return () => {
       active = false;
