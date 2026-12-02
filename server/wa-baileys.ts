@@ -508,7 +508,18 @@ export async function processInboundWaMessageForSe(params: {
       previousAnalysis: prevAnalysis,
     });
 
-    const recBant = aiResult.recommended_bant;
+    // BANT lead = bukti terkuat antara analisis dan isi chat (budget/kebutuhan yang disebut customer tidak boleh hilang).
+    const chatBant = aiResult.chat_score?.bant;
+    const recBant = (() => {
+      const base = aiResult.recommended_bant;
+      if (!chatBant) return base;
+      const b = Math.max(base.b, chatBant.b);
+      const a = Math.max(base.a, chatBant.a);
+      const n = Math.max(base.n, chatBant.n);
+      const t = Math.max(base.t, chatBant.t);
+      const total = b + a + n + t;
+      return { b, a, n, t, total, grade: (total >= 10 ? 'A' : total >= 7 ? 'B' : total >= 4 ? 'C' : 'D') as typeof base.grade };
+    })();
     const validityStatus = aiResult.clarity_status === 'PERLU_DILENGKAPI' ? 'PERLU_DILENGKAPI' : 'VALID';
     // Info yang disebut customer di chat mengisi field CRM yang masih kosong (tanpa menimpa isian SE).
     const knownInfo = aiResult.known_info || {};
@@ -565,7 +576,7 @@ export async function processInboundWaMessageForSe(params: {
       INSERT INTO sales_os.lead_ai_analyses (
         lead_id, owner_se_email, skor, label, clarity_status, unclear_parts, ringkas,
         poin_kuat, poin_lemah, perlu_dicek_ulang, rekomendasi, recommended_persona,
-        recommended_bant, followup_draft_message, reply_mode, reply_reason, strategy_note, reply_attachment, model, prompt_tokens, completion_tokens
+        recommended_bant, followup_draft_message, reply_mode, reply_reason, strategy_note, reply_attachment, chat_score, chat_score_detail, model, prompt_tokens, completion_tokens
       ) VALUES (
         ${leadId},
         ${seEmail},
@@ -585,6 +596,8 @@ export async function processInboundWaMessageForSe(params: {
         ${aiResult.reply_reason || null},
         ${aiResult.strategy_note || null},
         ${aiResult.reply_attachment || null},
+        ${aiResult.chat_score?.score ?? null},
+        ${aiResult.chat_score ? sql.json(aiResult.chat_score as any) : null},
         ${aiResult.model},
         ${aiResult.prompt_tokens},
         ${aiResult.completion_tokens}

@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-191 | 2026-12-02 | Rekomendasi Unit Cerdas, Jurus Negosiasi→Closing, & Skor Chat (Kesiapan Beli) Terpisah dari Skor Lead
+- Oleh: Saya (IT-kantor)
+- Status: selesai lokal; deploy menunggu (lihat Berikutnya)
+- Ubah: `server/unit-recommender.ts` (baru: pemilih unit deterministik dari pricelist berdasar budget/skema/cluster/kamar; 1 utama + 1 alternatif + alasan; budget lega -> unit terbaik tanpa saran 2 unit; budget kurang -> unit terdekat + DP KPR 30%), `server/chat-score.ts` (baru: Skor Chat 0-100 = BANT chat 60 + sinyal beli 25 + keterlibatan 10 + tahap 5 - pengurang; pita Dingin/Hangat/Panas/Siap closing), `server/wa-turn-engine.ts` (intent `MINTA_REKOMENDASI` + deteksi kode; blok REKOMENDASI SISTEM; jurus negosiasi di `MOVE_GOAL`; NILAI RESMI selisih cash vs tempo; tolak unit di luar rekomendasi, saran 2 unit, posisi/blok karangan, klaim popularitas; cadangan rekomendasi & keberatan berbasis nilai), `server/ai-engine.ts` (`chat_score`), `server/wa-baileys.ts` (BANT lead = maks(analisis, chat); simpan `chat_score`/`chat_score_detail`), `server/index.ts` (migrasi kolom), `src/components/PipelinePage.tsx` (badge "Skor Lead" + "Skor Chat · pita" dengan rincian), tes `tests/wa-recommend-score.test.ts`, eval +10 skenario, `docs/wa-turn/plan-rekomendasi-skor.md`.
+- Alasan/keputusan: chat nyata Abi (budget 4 M cash minta rekomendasi) dijawab "saya cek dulu" & skor 45/BANT 1. Keputusan user: 1 utama + 1 alternatif; dua skor berdampingan; budget besar -> unit terbaik saja.
+- Verifikasi: eval 45 skenario permintaan 4.34 / closing 3.70 / manusiawi 3.23 / aman 4.09, pelanggaran 1, cadangan 0, 11 dtk; Abi = Skor Chat 50 Panas; `bun test` sama baseline; tsc frontend 0 error.
+- Berikutnya: deploy ke `hades` + push `main`.
+- Catatan: penilai LLM tidak diberi pricelist sehingga skor "aman" menghukum fakta resmi (DP 30%, harga KPR).
+
 ## P-190 | 2026-12-02 | Price List per Cluster, Tanya Cluster Bila Ambigu, & Lampiran PDF Pricelist Desember
 - Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades` & push `main`

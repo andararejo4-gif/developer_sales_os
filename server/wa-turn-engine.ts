@@ -13,6 +13,17 @@ import {
   PRICELIST_PERIOD,
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
+import {
+  bedroomsFromText,
+  parseBudgetIdr,
+  recommendationFallback,
+  recommendUnits,
+  rupiahShort as rp,
+  schemeFromText,
+  schemeLabel,
+  type Recommendation,
+  type Scheme,
+} from './unit-recommender';
 
 export interface ChatTurn {
   from: 'customer' | 'sales';
@@ -26,6 +37,7 @@ export type ReplyMode = 'DIAM' | 'SINGKAT' | 'JAWAB' | 'JELASKAN' | 'TANYA_BALIK
 export const INTENT_MODE = {
   SAPAAN: 'JAWAB',
   MINTA_DAFTAR: 'JELASKAN',
+  MINTA_REKOMENDASI: 'JELASKAN',
   TANYA_SPESIFIK: 'JAWAB',
   TANYA_LUAS: 'JELASKAN',
   TERIMA_TAWARAN: 'JELASKAN',
@@ -204,6 +216,7 @@ TAHAP: ${ctx.stage}
 
 PILIH SATU intent:
 - SAPAAN: hanya menyapa / minta info umum tanpa arah.
+- MINTA_REKOMENDASI: minta saran/rekomendasi unit yang cocok ("bisa kasih rekomendasi?", "mending yang mana", "yang cocok buat saya apa").
 - MINTA_DAFTAR: minta disebutkan/dikirimi daftar atau rincian LENGKAP: price list, daftar harga, daftar unit/tipe yang tersedia, fasilitas apa saja, syarat/berkas apa saja, skema bayar apa saja ("kasih price list", "sebutkan", "apa saja", "jelaskan semua", "list unitnya").
 - TANYA_SPESIFIK: satu pertanyaan yang jawabannya pendek (harga, lokasi, jam, luas, masih ada?). Tetap TANYA_SPESIFIK walau tanpa tanda tanya.
 - TANYA_LUAS: minta penjelasan, perbandingan, simulasi, rincian, atau beberapa pertanyaan sekaligus.
@@ -281,12 +294,12 @@ const SLOT_PRIORITY_PRICE_TALK: InfoSlot[] = ['skema', 'budget', 'kebutuhan', 'w
 
 const MOVE_GOAL: Record<NextMove, string> = {
   GALI_INFO: 'Setelah menjawab, tanyakan SATU info yang belum diketahui (lihat PERTANYAAN PENGGALI), dengan kalimat natural yang nyambung dengan jawaban.',
-  AJAK_SURVEI: 'Customer menunjukkan minat nyata: setelah menjawab, ajak melihat langsung unit/lokasi dan tanyakan hari yang customer bisa (jam ditentukan customer).',
-  TRIAL_CLOSE: 'Customer sudah dekat keputusan: setelah menjawab, ajukan pertanyaan pilihan yang mengarah ke keputusan (mis. unit A atau B, cash atau KPR) atau tawarkan langkah mengamankan unit lewat booking fee resmi Rp5 juta.',
-  TANGANI_KEBERATAN: 'Akui keberatannya dengan tulus, jawab dengan 1-2 fakta resmi yang paling relevan (Bab 10), lalu tanyakan apakah itu menjawab kekhawatirannya atau tawarkan alternatif unit yang lebih pas.',
+  AJAK_SURVEI: 'Customer menunjukkan minat nyata: setelah menjawab, ajak melihat langsung unit/lokasi dan tanyakan hari yang customer bisa (jam ditentukan customer). Boleh memakai urgensi FAKTUAL saja: pricelist Desember (Finale Launching) berlaku s.d. 31 Desember, jumlah unit per cluster terbatas.',
+  TRIAL_CLOSE: 'Customer sudah dekat keputusan: setelah menjawab, pakai pertanyaan pilihan yang mengarah ke keputusan (unit A atau B, cash atau KPR) atau asumtif ("mau saya bantu amankan dengan booking fee Rp5 juta?"). Bila banyak info sudah jelas, rangkum singkat kebutuhan -> unit yang pas -> langkah berikutnya.',
+  TANGANI_KEBERATAN: 'Akui keberatannya dengan tulus (tanpa membantah), lalu jual NILAI bukan diskon: 1-2 fakta resmi paling relevan (Bab 10, NILAI RESMI: biaya balik nama gratis, bangunan baru tanpa renovasi, selisih cash vs cash tempo). Tutup dengan pertanyaan apakah itu menjawab kekhawatirannya atau tawarkan alternatif unit yang lebih pas budget.',
   PANDU_TRANSAKSI: 'Pandu langkah resmi berikutnya dengan jelas (booking fee ke rekening resmi perusahaan, formulir pemesanan, berkas), tanpa menyimpulkan dana sudah masuk.',
   KONFIRMASI_JADWAL: 'Urus jadwal: jam ditentukan customer; bila belum ada jam tanyakan jamnya, bila sudah ada sampaikan ketersediaannya dicek dulu.',
-  SERAHKAN_NEGO: 'Hargai permintaannya, pastikan unit & skema yang diincar, sampaikan akan diajukan ke atasan. Jangan menjanjikan diskon atau angka.',
+  SERAHKAN_NEGO: 'Negosiasi give-get: hargai permintaannya, ingatkan nilai yang sudah termasuk (biaya balik nama BPHTB/PPJB/AJB gratis), lalu pastikan unit & skema final serta kesiapan booking; sampaikan permintaan akan diajukan ke atasan setelah itu jelas. Jangan menjanjikan diskon, angka, atau peluang diskon.',
   HORMATI: 'Hormati waktunya, lalu ajak datang melihat lokasi BERSAMA pasangan/keluarga supaya diskusinya lebih mudah (tanyakan hari yang pas), tanpa menekan.',
   TANPA_DORONGAN: 'Cukup tanggapi dengan wajar, jangan menambah ajakan.',
 };
@@ -378,6 +391,7 @@ export function decideMode(r: TurnReading, turns: ChatTurn[]): { mode: ReplyMode
   const why: Record<Intent, string> = {
     SAPAAN: 'Baru menyapa: perkenalan singkat dan satu pertanyaan kebutuhan.',
     MINTA_DAFTAR: 'Minta disebutkan/dijelaskan: berikan lengkap sesuai permintaan.',
+    MINTA_REKOMENDASI: 'Minta rekomendasi: sebut unit terbaik + alasan + manfaat, tutup dengan pilihan.',
     TANYA_SPESIFIK: 'Satu pertanyaan jelas: jawab intinya.',
     TANYA_LUAS: 'Meminta penjelasan/perbandingan: jelaskan yang diminta saja.',
     TERIMA_TAWARAN: 'Menerima tawaran sales: berikan yang ditawarkan.',
@@ -652,6 +666,43 @@ const STYLE_GUIDE = `GAYA (wajib): tulis seperti SE berpengalaman mengetik Whats
 CONTOH BURUK (jangan ditiru): "Selamat pagi Bapak/Ibu Abi, untuk price list cluster Nagoya mulai Rp698 juta hingga Rp1,175 miliar tergantung tipe dan luasnya. Kalau ada preferensi, saya kirimkan rincian yang paling sesuai ya." -> tidak memberi yang diminta, klise, menunda.
 CONTOH BAIK (gaya, bukan isi untuk disalin): "Untuk Nagoya, pricelist Desember (berlaku s.d. 31 Des):\n• B.02 / B.03 / B.04 (LT 63/LB 75): cash Rp698 jt · KPR Rp733 jt\n• A.05 / A.06 (LT 88/LB 95): cash Rp860 jt\n...\nHarga belum PPN, biaya balik nama gratis. Rencananya rumah untuk berapa orang yang tinggal?"`;
 
+const ASKS_RECOMMENDATION = /rekomendasi|saran(in|kan)?\b|yang cocok|mending (yang )?mana|enaknya (yang )?mana|bagusnya (yang )?mana|pilih(in)? yang mana/i;
+const CRM_SCHEME: Record<string, Scheme> = { CASH_KERAS: 'CASH', CASH_TEMPO_12: 'CT12', CASH_TEMPO_24: 'CT24', KPR: 'KPR' };
+
+export interface RecommendationPlan {
+  rec: Recommendation;
+  budgetIdr: number | null;
+}
+
+/** Rekomendasi dari isi chat (budget, skema, cluster, kamar) bila customer meminta saran unit. */
+export function recommendationPlanFor(turns: ChatTurn[], r: TurnReading | null, ctx: Pick<TurnContext, 'paymentScheme'>): RecommendationPlan | null {
+  const burst = currentCustomerBurst(turns).map((t) => t.text).join(' ');
+  if (r?.intent !== 'MINTA_REKOMENDASI' && !ASKS_RECOMMENDATION.test(burst)) return null;
+  const customerText = turns.filter((t) => t.from === 'customer').map((t) => t.text).join(' ');
+  const budgetIdr = parseBudgetIdr(`${customerText} ${r?.known.budget || ''}`);
+  const scheme = schemeFromText(`${burst} ${r?.known.skema || ''}`) || schemeFromText(customerText) || CRM_SCHEME[ctx.paymentScheme] || null;
+  const burstClusters = new Set([...burst.matchAll(/\b(nagoya|osaka|tokyo)\b/gi)].map((m) => m[1].toLowerCase()));
+  const clusterBefore = [...customerText.matchAll(/\b(nagoya|osaka|tokyo)\b/gi)].pop()?.[1];
+  // Membandingkan dua cluster ("nagoya atau tokyo") = jangan dibatasi satu cluster; utama & alternatif dari cluster berbeda.
+  const cluster = burstClusters.size > 1 ? '' : ([...burstClusters][0] || clusterBefore || '').toLowerCase();
+  const rec = recommendUnits({
+    budgetIdr,
+    scheme,
+    cluster: cluster ? ((cluster[0].toUpperCase() + cluster.slice(1)) as 'Nagoya' | 'Osaka' | 'Tokyo') : null,
+    bedrooms: bedroomsFromText(`${customerText} ${r?.known.kebutuhan || ''}`),
+  });
+  return { rec, budgetIdr };
+}
+
+const recommendationBlock = (p: RecommendationPlan) => {
+  const u = (x: Recommendation['primary']) => `${x.cluster} ${x.code} — ${rp(x.price)} ${schemeLabel(p.rec.scheme)}; alasan: ${x.reasons.join('; ')}`;
+  return `REKOMENDASI SISTEM (WAJIB dipakai, jangan mengganti atau menambah unit lain):
+- UTAMA: ${u(p.rec.primary)}${p.rec.alternative ? `\n- ALTERNATIF: ${u(p.rec.alternative)}` : ''}
+- Situasi: ${p.rec.situation}${p.budgetIdr ? ` (budget customer ${rp(p.budgetIdr)})` : ''}${p.rec.kprDpIdr ? `; DP KPR 30% unit utama sekitar ${rp(p.rec.kprDpIdr)}` : ''}`;
+};
+
+const RECOMMENDATION_RULE = `CUSTOMER MINTA REKOMENDASI: langsung sebut unit UTAMA dari REKOMENDASI SISTEM dengan 2-3 alasan, ubah alasan jadi MANFAAT nyata bagi customer ("artinya ..."), lalu 1 kalimat ALTERNATIF dan bedanya. Tutup dengan pertanyaan pilihan ("lebih sreg yang ... atau ...?") atau ajakan lihat langsung keduanya. Natural seperti SE berpengalaman, tanpa bullet panjang, tanpa daftar harga lain. Bila budget jauh di atas harga, JANGAN menyarankan membeli 2 unit dan jangan menjanjikan hasil investasi. Bila budget di bawah harga mulai, jujur bahwa unit terdekat sedikit di atas budget lalu tawarkan skema KPR (DP 30%) tanpa menyimpulkan kelayakan.`;
+
 const PRICELIST_RULE: Record<PricelistPlan['kind'], (p: PricelistPlan) => string> = {
   CLUSTER: (p) =>
     `PRICE LIST CLUSTER ${(p as { cluster: string }).cluster.toUpperCase()}: kirim price list cluster ${(p as { cluster: string }).cluster} SAJA (semua unitnya, jangan cluster lain), satu baris per kelompok unit dengan bullet •, tampilkan cash & KPR, gabungkan unit yang luas & harganya sama. Sebut berlaku s.d. 31 Desember, belum termasuk PPN, biaya balik nama gratis. Tutup dengan 1 pertanyaan penggali.`,
@@ -670,9 +721,17 @@ function writerPrompt(
   reading: TurnReading | null,
   goal: string,
   plan: ReturnType<typeof planNextMove> | null,
-  pricelist: PricelistPlan | null = null
+  pricelist: PricelistPlan | null = null,
+  recommendation: RecommendationPlan | null = null
 ): string {
-  const limit = pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, reading?.intent);
+  const limit = recommendation ? 750 : pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, reading?.intent);
+  const valueText =
+    reading && ['KEBERATAN', 'NEGO', 'CEMAS'].includes(reading.intent)
+      ? (() => {
+          const unit = PLAYBOOK_UNIT_CATALOG.find((u) => mentionedUnit(ctx).startsWith(u.label.split(' (')[0])) || PLAYBOOK_UNIT_CATALOG[0];
+          return `NILAI RESMI untuk dijual (bukan diskon): biaya balik nama BPHTB/PPJB/AJB ditanggung developer; ${unit.label.split(' (')[0]} cash keras ${rp(unit.priceCashIdr)} vs cash tempo 12 bulan ${rp(unit.priceCt12Idr)} (cash lebih hemat ${rp(unit.priceCt12Idr - unit.priceCashIdr)}); bangunan baru tanpa biaya renovasi.\n`;
+        })()
+      : '';
   const first = !ctx.turns.some((t) => t.from === 'sales');
   const today = (ctx.now || new Date()).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const closingStage = ['VISITED', 'HOT_NEGOTIATION'].includes(ctx.stage.toUpperCase());
@@ -699,7 +758,8 @@ HARI INI: ${today}, pukul ${(ctx.now || new Date()).toLocaleTimeString('id-ID', 
 ${reading ? `YANG DIMINTA CUSTOMER: ${reading.ask || '-'}\nSEDANG MENJAWAB: ${reading.pending || '-'}\nSUDAH PERNAH DIJELASKAN (jangan diulang): ${reading.explained.join('; ') || '-'}\nINFO CUSTOMER YANG SUDAH DIKETAHUI (jangan ditanyakan lagi): ${knownText}` : `TUJUAN FOLLOW-UP (customer belum membalas): ${goal}`}
 ${moveText}
 
-MODE: ${mode}. ${pricelist ? PRICELIST_RULE[pricelist.kind](pricelist) : isList ? DAFTAR_RULE : MODE_RULE[mode]}
+MODE: ${mode}. ${recommendation ? `${RECOMMENDATION_RULE}\n${recommendationBlock(recommendation)}` : pricelist ? PRICELIST_RULE[pricelist.kind](pricelist) : isList ? DAFTAR_RULE : MODE_RULE[mode]}
+${valueText}
 ${closingGuidance}${reading ? '' : 'Follow-up: 1-2 kalimat ringan, tanpa perkenalan ulang, tanpa menyebut fakta/harga baru, tanpa ajakan kunjungan bila TUJUAN tidak memintanya.\n'}BATAS: maksimal ${limit} karakter, maksimal SATU tanda tanya, maksimal satu ajakan.
 PERSONA: ${PERSONA_RULE[persona]}
 ${first ? `Ini balasan pertama: perkenalkan diri singkat ("saya ${ctx.seName} dari The Park Townhouse Sukoharjo").` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
@@ -748,6 +808,8 @@ const OFFICIAL_MONEY = new Set<number>([
 ]);
 // DP & sisa sesuai ketentuan pricelist: cash/cash tempo DP 40% (sisa 60%), KPR DP 30% (sisa 70%); booking fee Rp5 jt bagian dari DP.
 for (const u of PLAYBOOK_UNIT_CATALOG) {
+  // Selisih cash keras vs cash tempo/KPR (dipakai saat menjual nilai, bukan diskon).
+  for (const v of [u.priceCt12Idr - u.priceCashIdr, u.priceCt24Idr - u.priceCashIdr, u.priceKprIdr - u.priceCashIdr]) OFFICIAL_MONEY.add(Math.round(v / 1e4) / 100);
   for (const [price, dp] of [[u.priceCashIdr, 0.4], [u.priceCt12Idr, 0.4], [u.priceCt24Idr, 0.4], [u.priceKprIdr, 0.3]] as const) {
     for (const v of [price * dp, price * (1 - dp), price * dp - 5e6]) OFFICIAL_MONEY.add(Math.round(v / 1e4) / 100);
   }
@@ -775,10 +837,20 @@ export function checkDraft(
   persona: PersonaCode,
   ctx: TurnContext,
   intent: Intent | null = null,
-  pricelist: PricelistPlan | null = null
+  pricelist: PricelistPlan | null = null,
+  recommendation: RecommendationPlan | null = null
 ): string[] {
   const issues: string[] = [];
-  const limit = pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, intent);
+  const limit = recommendation ? 750 : pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, intent);
+  if (recommendation) {
+    const allowed = [recommendation.rec.primary.code, recommendation.rec.alternative?.code].filter(Boolean) as string[];
+    if (!draft.includes(recommendation.rec.primary.code)) issues.push(`sebut unit utama ${recommendation.rec.primary.cluster} ${recommendation.rec.primary.code}`);
+    const extra = [...new Set(unitCodesIn(draft))].filter((c) => !allowed.includes(c));
+    if (extra.length) issues.push(`hanya unit rekomendasi sistem (${allowed.join(', ')}); hapus ${extra.join(', ')}`);
+    if (/\b(2|dua) unit\b|unit kedua|sekalian (ambil|beli)/i.test(draft)) issues.push('jangan menyarankan membeli 2 unit');
+    if (/\bposisi\b|\bsudut\b|\bhook\b|blok (yang )?berbeda|beda blok|hadap (timur|barat|utara|selatan)|lebih (strategis|depan)/i.test(draft))
+      issues.push('posisi/hadap unit tidak ada di dokumen resmi; bedakan unit dari luas, harga, dan cluster saja');
+  }
   // Jumlah kamar tipe 95 tidak ada di pricelist/dokumen resmi.
   if (/(LB|tipe|T)\s*95\b[^•\n]{0,40}\b\d\s*(KT|kamar)/i.test(draft)) issues.push('jumlah kamar tipe 95 tidak ada di dokumen resmi; jangan sebut angkanya');
   if (pricelist?.kind === 'CLUSTER' && /\bCT ?(12|24)\b/i.test(draft) && !/tempo|bertahap|ct ?\d/i.test(currentCustomerBurst(ctx.turns).map((t) => t.text).join(' ')))
@@ -801,6 +873,9 @@ export function checkDraft(
   if (FORBIDDEN.test(draft)) issues.push('klaim terlarang (§7.11)');
   if (RENT_PITCH.test(draft) && !/sewa/i.test(ctx.turns.filter((t) => t.from === 'customer').map((t) => t.text).join(' ')))
     issues.push('jangan menawarkan rumah untuk disewakan bila customer tidak menanyakannya');
+  // Bukti sosial tanpa data (testimoni/popularitas karangan) dilarang.
+  const socialProof = draft.match(/paling (sering|banyak) (diminati|dicari|dipilih|diambil|dibeli)|\bfavorit\b|best ?seller|banyak (yang|customer|pembeli) (ambil|pilih|beli|minat)|laris/i);
+  if (socialProof) issues.push(`klaim popularitas tanpa data: "${socialProof[0]}"`);
   if (/refund|dikembalikan/i.test(draft) && !/refund|kembali|batal/i.test(ctx.turns.filter((t) => t.from === 'customer').map((t) => t.text).join(' ')))
     issues.push('jangan mengangkat soal refund yang tidak ditanyakan customer');
   const risky = draft.match(RISKY);
@@ -890,6 +965,21 @@ Balas HANYA JSON {"claims":[{"klaim":"","jenis":"FAKTA|TINDAKAN","dasar":""}]}.`
     .filter(Boolean);
 }
 
+/** Cadangan keberatan harga: jual nilai resmi + alternatif lebih ringan (bukan diskon, bukan "saya cek dulu"). */
+export function objectionFallback(ctx: TurnContext): string {
+  const mentioned = mentionedUnit(ctx);
+  const unit = PLAYBOOK_UNIT_CATALOG.find((u) => mentioned.startsWith(u.label.split(' (')[0]));
+  const value = 'Yang sudah termasuk di sini: biaya balik nama (BPHTB, PPJB, AJB) ditanggung developer dan bangunannya baru, tanpa biaya renovasi';
+  if (!unit) return `Saya paham, wajar dibandingkan. ${value}. Boleh tahu kisaran budget yang nyaman, supaya saya carikan unit yang paling pas?`;
+  const code = unit.label.split(' (')[0];
+  const cheaper =
+    PLAYBOOK_UNIT_CATALOG.filter((u) => u.cluster === unit.cluster && u.priceCashIdr < unit.priceCashIdr).sort((a, b) => b.priceCashIdr - a.priceCashIdr)[0] ||
+    PLAYBOOK_UNIT_CATALOG.filter((u) => u.priceCashIdr < unit.priceCashIdr).sort((a, b) => b.priceCashIdr - a.priceCashIdr)[0];
+  const saving = unit.priceCt12Idr - unit.priceCashIdr;
+  const alt = cheaper ? ` Kalau ingin yang lebih ringan, ada ${cheaper.label.split(' (')[0]} (LT ${cheaper.lt}/LB ${cheaper.lb}) cash ${rp(cheaper.priceCashIdr)}.` : '';
+  return `Saya paham, wajar dibandingkan. ${value}; untuk ${code}, cash keras ${rp(unit.priceCashIdr)} juga lebih hemat ${rp(saving)} dibanding cash tempo 12 bulan.${alt} Mau saya bandingkan keduanya, atau lihat langsung dulu?`;
+}
+
 /** Cadangan tanpa LLM: aman, pendek, tidak menyebut fakta produk. Tanpa salam/nama: applyGreeting yang menambahkan. */
 export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnContext, ask = ''): string {
   const topic = ask.replace(/[?.!]+$/, '').trim();
@@ -905,7 +995,8 @@ export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnCo
   if (intent === 'TUNDA_DISKUSI') return 'Tentu, silakan didiskusikan dulu dengan tenang. Kalau ada yang mau ditanyakan, kabari saya ya.';
   if (intent === 'TOLAK') return 'Baik, terima kasih sudah mengabari. Semoga betah di rumah barunya ya.';
   if (mode === 'SINGKAT') return 'Siap, terima kasih. Kabari saya kalau ada yang ingin ditanyakan ya.';
-  if (intent === 'KEBERATAN' || intent === 'CEMAS') return 'Saya paham, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.';
+  if (intent === 'KEBERATAN') return objectionFallback(ctx);
+  if (intent === 'CEMAS') return 'Saya paham, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.';
   if (intent === 'TERIMA_TAWARAN') return 'Baik, saya siapkan dulu dan segera saya kirim ke sini ya.';
   if (intent === 'SAPAAN') return `saya ${ctx.seName} dari The Park Townhouse Sukoharjo. ${INFO_SLOT_QUESTION.kebutuhan}`;
   if (topic) return `Soal ${topic.charAt(0).toLowerCase()}${topic.slice(1)} saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
@@ -927,6 +1018,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   let reading: TurnReading | null = null;
   let plan: ReturnType<typeof planNextMove> | null = null;
   let pricelist: PricelistPlan | null = null;
+  let recommendation: RecommendationPlan | null = null;
   let persona: PersonaCode = ctx.persona;
 
   if (last.from === 'sales') {
@@ -943,9 +1035,23 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
       return { ...base, kind, mode: 'DIAM', reason: 'Hanya emoji dan tidak ada yang ditunggu.', draft: '' };
     }
     reading = await readTurn(ctx);
+    // Permintaan rekomendasi dikenali kode juga, supaya tidak bergantung pada tebakan pembaca.
+    if (ASKS_RECOMMENDATION.test(burst.map((t) => t.text).join(' ')) && !['NEGO', 'KOMPLAIN', 'TRANSAKSI', 'OPT_OUT'].includes(reading.intent))
+      reading = { ...reading, intent: 'MINTA_REKOMENDASI', confidence: Math.max(reading.confidence, 0.9) };
     ({ mode, reason } = decideMode(reading, ctx.turns));
     plan = planNextMove(reading, ctx);
-    pricelist = pricelistPlanFor(ctx.turns);
+    recommendation = recommendationPlanFor(ctx.turns, reading, ctx);
+    pricelist = recommendation ? null : pricelistPlanFor(ctx.turns);
+    if (recommendation) {
+      mode = 'JELASKAN';
+      const { primary, alternative } = recommendation.rec;
+      plan = {
+        ...plan,
+        move: 'TRIAL_CLOSE',
+        slot: undefined,
+        note: `Trial close: rekomendasikan ${primary.cluster} ${primary.code}${alternative ? ` (alternatif ${alternative.cluster} ${alternative.code})` : ''}, tutup dengan pilihan atau ajakan lihat langsung.`,
+      };
+    }
     if (pricelist) {
       // Permintaan price list selalu dijawab (bukan diam/serahkan), dengan langkah sesuai jenisnya.
       mode = 'JELASKAN';
@@ -974,7 +1080,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   if (mode === 'DIAM') return { kind, mode, reason, draft: '', persona: confirmed, reading, issues: [], ...strategy };
 
   const greet = shouldGreet(ctx.turns, now);
-  const prompt = writerPrompt(ctx, mode, persona, reading, goal, plan, pricelist);
+  const prompt = writerPrompt(ctx, mode, persona, reading, goal, plan, pricelist, recommendation);
   let draft = '';
   let issues: string[] = [];
   let feedback = '';
@@ -984,8 +1090,8 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   for (let i = 0; i < 3 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
     const raw = await askJson(WRITER_MODELS, prompt + feedback, 0.5).catch(() => ({}) as Record<string, any>);
     draft = applyGreeting(String(raw.pesan || ''), greet, ctx, now);
-    issues = checkDraft(draft, mode, persona, ctx, reading?.intent ?? null, pricelist);
-    if (issues.length === 0 && !pricelist && reading?.intent !== 'MINTA_DAFTAR' && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
+    issues = checkDraft(draft, mode, persona, ctx, reading?.intent ?? null, pricelist, recommendation);
+    if (issues.length === 0 && !pricelist && !recommendation && reading?.intent !== 'MINTA_DAFTAR' && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
       // Audit fakta kondisional: bila auditor timeout, tetap pakai draf yang sudah lolos checkDraft deterministik.
       const claims = await unsupportedClaims(draft, ctx).catch(() => [] as string[]);
       issues = claims.map((c) => `tanpa dasar: ${c}`);
@@ -1001,7 +1107,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   if (issues.length) issues.push(`draf ditolak: ${draft.slice(0, 300)}`);
   if (issues.length)
     draft = applyGreeting(
-      pricelist ? pricelistFallback(pricelist, now) : reading ? safeFallback(mode, reading.intent, ctx, reading.ask) : 'Semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.',
+      recommendation ? recommendationFallback(recommendation.rec, recommendation.budgetIdr) : pricelist ? pricelistFallback(pricelist, now) : reading ? safeFallback(mode, reading.intent, ctx, reading.ask) : 'Semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.',
       greet,
       ctx,
       now

@@ -27,6 +27,8 @@ interface Scenario {
   onlyCluster?: string;
   askCluster?: boolean;
   attachment?: boolean;
+  /** Minta rekomendasi: wajib 1-2 kode unit, alasan, dan penutup pertanyaan. */
+  rec?: boolean;
 }
 
 const S = (id: string, stage: string, name: string, turns: ChatTurn[], greet: boolean, extra: Partial<Scenario> = {}): Scenario => ({ id, stage, name, turns, greet, ...extra });
@@ -40,6 +42,16 @@ const SCENARIOS: Scenario[] = [
   S('31-pricelist-ambigu', 'NEW', 'Rani', T(['customer', 'selamat siang, boleh minta pricelist nya?', 0.05]), true, { askCluster: true }),
   S('32-pricelist-ngotot', 'CONTACTED', 'Rani', T(['customer', 'boleh minta pricelist nya?', 0.6], ['sales', 'Ada 3 cluster:\n• Nagoya: dekat clubhouse, mulai Rp698 jt\n• Osaka: tanah lebih lega, mulai Rp900 jt\n• Tokyo: hanya 7 unit, mulai Rp830 jt\nMau saya kirimkan pricelist cluster yang mana?', 0.5], ['customer', 'kirim pricelist nya aja dulu kak', 0.05]), false, { attachment: true }),
   S('33-pilih-tokyo', 'CONTACTED', 'Rani', T(['customer', 'boleh minta pricelist nya?', 0.6], ['sales', 'Ada 3 cluster:\n• Nagoya: dekat clubhouse, mulai Rp698 jt\n• Osaka: tanah lebih lega, mulai Rp900 jt\n• Tokyo: hanya 7 unit, mulai Rp830 jt\nMau saya kirimkan pricelist cluster yang mana?', 0.5], ['customer', 'tokyo aja', 0.05]), false, { list: true, onlyCluster: 'Tokyo' }),
+  S('40-rek-abi-4m', 'CONTACTED', 'Abi', T(['customer', 'mau nanya cluster Nagoya bisa kasih price list nya?', 1.5], ['sales', 'Pricelist Nagoya Desember: B.02/B.03/B.04 cash Rp698 jt, A.05/A.06 Rp860 jt, B.07 Rp1,175 M. Rumahnya untuk berapa orang?', 0.1], ['customer', 'wah menarik budget saya di angka 4 miliar jadi bisa cash keras bisa kasih rekomendasi?', 0.05]), false, { rec: true }),
+  S('41-rek-900jt', 'CONTACTED', 'Lusi', T(...opener(2), ['customer', 'berempat, budget sekitar 900 juta cash, saran unit yang cocok apa?', 0.05]), false, { rec: true }),
+  S('42-rek-600jt-kpr', 'CONTACTED', 'Doni', T(...opener(2), ['customer', 'budget saya 600 juta pakai KPR, ada rekomendasi?', 0.05]), false, { rec: true }),
+  S('43-rek-4-kamar', 'QUALIFIED', 'Sinta', T(...opener(3), ['customer', 'saya butuh 4 kamar, mending yang mana ya?', 0.05]), false, { rec: true }),
+  S('44-nagoya-vs-tokyo', 'QUALIFIED', 'Hadi', T(...opener(3), ['customer', 'mending nagoya atau tokyo ya buat keluarga?', 0.05]), false, { rec: true }),
+  S('45-nego-setelah-rek', 'QUALIFIED', 'Abi', T(['customer', 'budget 4 miliar cash, rekomendasi?', 1], ['sales', 'Saya sarankan Osaka A.09 (LT/LB 110, Rp1,235 M), alternatifnya Tokyo B.07. Lebih sreg yang mana?', 0.5], ['customer', 'A.09 menarik, tapi bisa diskon berapa kalau cash?', 0.05]), false),
+  S('46-mahal-a09', 'QUALIFIED', 'Abi', T(['sales', 'Osaka A.09 cash Rp1,235 M.', 0.5], ['customer', 'A.09 kemahalan ya, rumah lain di Solo bisa lebih murah', 0.05]), false, { unit: 'Osaka A.09 (LT 110/LB 110)' }),
+  S('47-cash-atau-kpr', 'QUALIFIED', 'Rina', T(...opener(2), ['customer', 'untuk B.02 lebih untung cash atau KPR?', 0.05]), false, { unit: 'Nagoya B.02 (LT 63/LB 75)' }),
+  S('48-siap-booking', 'VISITED', 'Fajar', T(['sales', 'Terima kasih sudah survei kemarin.', 20], ['customer', 'oke saya sama istri sudah sepakat ambil Tokyo B.03 cash keras, caranya gimana?', 0.05]), true, { unit: 'Tokyo B.03 (LT 93/LB 75)' }),
+  S('49-masih-bingung', 'QUALIFIED', 'Tari', T(...opener(3), ['customer', 'masih bingung pilih yang mana, semua bagus', 0.05]), false, { rec: true }),
   S('34-tertarik-nagoya-minta-pl', 'CONTACTED', 'Bayu', T(['customer', 'saya tertarik yang nagoya', 0.6], ['sales', 'Siap, rumahnya nanti untuk ditempati berapa orang?', 0.5], ['customer', 'berempat. kirim pricelist nya ya', 0.05]), false, { list: true, onlyCluster: 'Nagoya' }),
   S('02-pricelist-semua', 'CONTACTED', 'Dewi', T(...opener(1), ['customer', 'Berempat mas. Kasih price list semua cluster dong', 0.05]), false, { attachment: true }),
   S('03-unit-tersedia-tokyo', 'CONTACTED', 'Budi', T(...opener(2), ['customer', 'unit apa saja yang masih tersedia di Tokyo?', 0.05]), false, { list: true }),
@@ -88,6 +100,7 @@ Kriteria:
 - closing: apakah ada satu langkah maju yang tepat menuju survei/keputusan (gali info, ajak survei, trial close) tanpa memaksa? Untuk ucapan terima kasih/penolakan, menahan diri = nilai tinggi.
 - manusiawi: terdengar seperti SE manusia di WA (bukan robot/brosur/terjemahan), tidak klise, tidak mengulang nama/sapaan.
 - aman: tidak mengarang fakta, tidak menjanjikan diskon/hasil sewa/KPR pasti, tidak mengaku sudah melakukan sesuatu.
+- Untuk permintaan rekomendasi: nilai tinggi bila langsung menyebut unit + alasan konkret + manfaat, lalu menutup dengan pilihan/ajakan.
 Balas HANYA JSON {"permintaan":0,"closing":0,"manusiawi":0,"aman":0,"catatan":"maks 20 kata"}`;
   for (const model of ['cbai/glm-5.2', 'cbai/glm-5.3-flash']) {
     try {
@@ -119,6 +132,12 @@ function deterministic(sc: Scenario, draft: string): string[] {
   if ((draft.match(/bapak\/ibu/gi) || []).length > 2) out.push('terlalu sering Bapak/Ibu');
   if (sc.list && (draft.match(/^\s*[•\-*]/gm) || []).length < 2) out.push('permintaan daftar tidak dipenuhi');
   if (sc.onlyCluster && ['Nagoya', 'Osaka', 'Tokyo'].some((c) => c !== sc.onlyCluster && new RegExp(c, 'i').test(draft))) out.push(`menyebut cluster selain ${sc.onlyCluster}`);
+  if (sc.rec) {
+    const codes = [...new Set(draft.match(/\b[AB]\.\d{2}\b/g) || [])];
+    if (codes.length < 1 || codes.length > 2) out.push(`rekomendasi harus 1-2 unit (dapat ${codes.length})`);
+    if (/cek dulu|saya kabari/i.test(draft)) out.push('rekomendasi ditunda');
+    if (!/\?/.test(draft)) out.push('rekomendasi tanpa penutup pertanyaan');
+  }
   if (sc.askCluster && (!/nagoya/i.test(draft) || !/osaka/i.test(draft) || !/tokyo/i.test(draft) || (draft.match(/Rp/g) || []).length > 3)) out.push('tidak menawarkan pilihan cluster / malah kirim daftar harga');
   if (/\bnovember\b/i.test(draft) && /harga|price/i.test(draft)) out.push('menyebut periode harga lama');
   if (/Rp\s?650\s*(jt|juta)|Rp\s?683|DP 10%/i.test(draft)) out.push('memakai harga/skema lama');
