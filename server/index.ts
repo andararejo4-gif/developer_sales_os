@@ -7702,17 +7702,7 @@ const server = http.createServer(async (req, res) => {
         createdBy: user.email,
       });
 
-      const isSandboxPg = gateway.providerName === 'SANDBOX_DUMMY_PG';
-      let finalInvoice = created;
-      if (isSandboxPg && body.autoSettle !== false) {
-        const settled = await gateway.settleInvoice({
-          tenantId: user.tenantId,
-          invoiceNo: String(created.invoice_no),
-          targetStatus: 'PAID',
-          actorEmail: user.email,
-        });
-        if (settled.ok && settled.invoice) finalInvoice = settled.invoice;
-      }
+      const finalInvoice = created;
       sendJson(res, 201, { ok: true, package: pkg, invoice: finalInvoice });
       return;
     }
@@ -7750,20 +7740,7 @@ const server = http.createServer(async (req, res) => {
         createdBy: user.email,
       });
 
-      const isSandboxPg = gateway.providerName === 'SANDBOX_DUMMY_PG';
-      const autoSettle = isSandboxPg && body.autoSettle !== false;
-      let finalInvoice = created;
-      if (autoSettle) {
-        const settled = await gateway.settleInvoice({
-          tenantId: user.tenantId,
-          invoiceNo: String(created.invoice_no),
-          targetStatus: 'PAID',
-          actorEmail: user.email,
-        });
-        if (settled.ok && settled.invoice) {
-          finalInvoice = settled.invoice;
-        }
-      }
+      const finalInvoice = created;
 
       await recordAuditLog({
         tenantId: user.tenantId,
@@ -7775,7 +7752,7 @@ const server = http.createServer(async (req, res) => {
         targetId: String(finalInvoice.invoice_no || planCode),
         afterData: {
           planCode,
-          paymentMethod: String(body.paymentMethod || 'MIDTRANS_SNAP'),
+          paymentMethod: 'MIDTRANS_SNAP',
           status: String(finalInvoice.status || 'PENDING'),
           amountIdr: planMeta.priceIdr,
         },

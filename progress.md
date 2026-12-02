@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-192 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (hapus `autoSettle` pada `POST /api/billing/subscribe-plan` & `POST /api/billing/topup-aic` sehingga invoice selalu terbit `PENDING` dan hanya menjadi `PAID` saat webhook `/api/payments/midtrans/webhook` atau `POST /api/payments/check-status` menerima konfirmasi pembayaran Midtrans), & `src/components/billing/TransactionsInvoicesPage.tsx` (modal konfirmasi khusus `Midtrans Snap`, hapus opsi `Transfer Rekening Resmi` & tombol `Bayar Lunas` instan, ganti aksi `PENDING` dengan `Bayar Midtrans` & `Cek Status Midtrans`).
+- Alasan/keputusan: Mencegah status invoice langsung berubah `PAID` sebelum Midtrans benar-benar menerima uang pembayaran.
+- Verifikasi: `rtk bun run build` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push ke `IT-kantor` jika diminta user.
+
 ## P-191 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -407,7 +407,6 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     | { kind: 'AIC'; pkg: { code: string; label: string; aicAmount: number; priceIdr: number } }
     | null
   >(null);
-  const [confirmPaymentMethod, setConfirmPaymentMethod] = useState<'MIDTRANS_SNAP' | 'TRANSFER_RESMI'>('MIDTRANS_SNAP');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const canBuyPlan = ['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(userRole);
@@ -498,16 +497,20 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     try {
       const res = await fetch('/api/billing/topup-aic', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ packageCode, projectId, autoSettle: true }),
+        body: JSON.stringify({ packageCode, projectId }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.invoice) {
         setInvoices((prev) => [json.invoice, ...prev.filter((i) => i.invoice_no !== json.invoice.invoice_no)]);
         setSelectedInvoice(json.invoice);
+        if (String(json.invoice.checkout_url || '').startsWith('http')) {
+          window.open(String(json.invoice.checkout_url), '_blank', 'noopener,noreferrer');
+        }
         setFeedback({
           type: 'ok',
-          text: `Top-up ${json.package?.label || packageCode} berhasil. Invoice ${json.invoice.invoice_no} diterbitkan (PAID).`,
+          text: `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING). Status otomatis PAID setelah Midtrans menerima pembayaran.`,
         });
       } else {
         setFeedback({ type: 'err', text: json.error || 'Gagal memproses top-up AIC.' });
@@ -523,10 +526,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     void fetchSummary();
   }, [fetchSummary]);
 
-  const handleSubscribePlan = async (
-    planCode: 'gold' | 'platinum' | 'diamond',
-    opts?: { paymentMethod?: 'MIDTRANS_SNAP' | 'TRANSFER_RESMI'; autoSettle?: boolean }
-  ) => {
+  const handleSubscribePlan = async (planCode: 'gold' | 'platinum' | 'diamond') => {
     setSubmittingPlan(planCode);
     setFeedback(null);
     try {
@@ -537,21 +537,19 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         body: JSON.stringify({
           planCode,
           projectId,
-          paymentMethod: opts?.paymentMethod || 'MIDTRANS_SNAP',
-          autoSettle: opts?.autoSettle ?? true,
+          paymentMethod: 'MIDTRANS_SNAP',
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.invoice) {
-        setActivePlanCode(String(json.planCode || planCode));
         setInvoices((prev) => [json.invoice, ...prev.filter((i) => i.invoice_no !== json.invoice.invoice_no)]);
         setSelectedInvoice(json.invoice);
+        if (String(json.invoice.checkout_url || '').startsWith('http')) {
+          window.open(String(json.invoice.checkout_url), '_blank', 'noopener,noreferrer');
+        }
         setFeedback({
           type: 'ok',
-          text:
-            json.invoice.status === 'PAID'
-              ? `Pembelian paket ${json.planLabel} berhasil (PAID). Kuota & masa aktif prorata telah diperbarui.`
-              : `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING · Batas bayar 24 jam).`,
+          text: `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING · batas bayar 24 jam). Paket & kuota aktif otomatis setelah Midtrans menerima pembayaran.`,
         });
         void fetchSummary();
       } else {
@@ -564,23 +562,32 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     }
   };
 
-  const handleDummySettle = async (invoiceNo: string) => {
+  const handleCheckMidtransStatus = async (invoiceNo: string) => {
     setSettlingNo(invoiceNo);
     setFeedback(null);
     try {
-      const res = await fetch('/api/payments/dummy-settle', {
+      const res = await fetch('/api/payments/check-status', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ invoiceNo, targetStatus: 'PAID' }),
+        body: JSON.stringify({ invoiceNo }),
       });
       const json = await res.json();
-      if (res.ok && json.ok && json.invoice) {
-        setInvoices((prev) => prev.map((inv) => (inv.invoice_no === invoiceNo ? json.invoice : inv)));
-        setSelectedInvoice(json.invoice);
-        setFeedback({ type: 'ok', text: `Invoice ${invoiceNo} berhasil ditandai PAID.` });
+      if (res.ok && json.ok) {
+        if (json.invoice) {
+          setInvoices((prev) => prev.map((inv) => (inv.invoice_no === invoiceNo ? json.invoice : inv)));
+          setSelectedInvoice(json.invoice);
+        }
+        setFeedback({
+          type: 'ok',
+          text:
+            json.invoice?.status === 'PAID'
+              ? `Pembayaran Midtrans untuk ${invoiceNo} diterima (PAID). Paket & kuota diperbarui.`
+              : `Status Midtrans ${invoiceNo}: ${json.midtransStatus || json.invoice?.status || 'PENDING'}.`,
+        });
         void fetchSummary();
       } else {
-        setFeedback({ type: 'err', text: json.error || 'Gagal menyelesaikan pembayaran invoice.' });
+        setFeedback({ type: 'err', text: json.error || 'Belum ada pembayaran masuk di Midtrans untuk invoice ini.' });
       }
     } catch {
       setFeedback({ type: 'err', text: 'Gagal menghubungi server pembayaran.' });
@@ -1019,10 +1026,10 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                         <button
                           type="button"
                           disabled={settlingNo === inv.invoice_no}
-                          onClick={() => void handleDummySettle(inv.invoice_no)}
-                          className="px-2.5 py-1.5 rounded-lg bg-olive hover:bg-olive/90 text-white font-bold cursor-pointer disabled:opacity-60"
+                          onClick={() => void handleCheckMidtransStatus(inv.invoice_no)}
+                          className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder border border-warmborder text-espresso font-bold cursor-pointer disabled:opacity-60"
                         >
-                          {settlingNo === inv.invoice_no ? 'Proses...' : 'Bayar Lunas'}
+                          {settlingNo === inv.invoice_no ? 'Mengecek...' : 'Cek Status Midtrans'}
                         </button>
                       )}
                       <button
@@ -1097,31 +1104,11 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
 
               <div className="space-y-2 text-xs">
                 <label className="block font-bold text-espresso">Metode Pembayaran &amp; Batas Waktu</label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setConfirmPaymentMethod('MIDTRANS_SNAP')}
-                    className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                      confirmPaymentMethod === 'MIDTRANS_SNAP'
-                        ? 'border-terracotta bg-amber-50/70 text-espresso'
-                        : 'border-warmborder bg-white text-warmmuted'
-                    }`}
-                  >
-                    <div className="font-bold">Midtrans Snap</div>
-                    <div className="text-[10px]">QRIS / Virtual Account · Batas 24 jam</div>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setConfirmPaymentMethod('TRANSFER_RESMI')}
-                    className={`p-2.5 rounded-xl border text-left cursor-pointer ${
-                      confirmPaymentMethod === 'TRANSFER_RESMI'
-                        ? 'border-terracotta bg-amber-50/70 text-espresso'
-                        : 'border-warmborder bg-white text-warmmuted'
-                    }`}
-                  >
-                    <div className="font-bold">Transfer Rekening Resmi</div>
-                    <div className="text-[10px]">Invoice Pending · Batas bayar 24 jam</div>
-                  </button>
+                <div className="p-3 rounded-xl border border-terracotta bg-amber-50/70 text-espresso">
+                  <div className="font-bold">Midtrans Snap (QRIS / Virtual Account / E-Wallet)</div>
+                  <div className="text-[11px] text-warmmuted mt-0.5">
+                    Invoice diterbitkan berstatus <strong>PENDING</strong> dengan batas pembayaran 24 jam. Paket &amp; kuota aktif otomatis (<strong>PAID</strong>) setelah Midtrans menerima pembayaran.
+                  </div>
                 </div>
                 {pendingConfirm.kind === 'PLAN' && !pendingConfirm.isCurrent && daysRemaining > 0 && (
                   <p className="text-[11px] text-olive font-semibold">
@@ -1130,47 +1117,28 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                 )}
               </div>
 
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setPendingConfirm(null)}
-                  className="px-3.5 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso cursor-pointer"
+                  className="px-4 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso cursor-pointer"
                 >
                   Batal
                 </button>
-                {pendingConfirm.kind === 'PLAN' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const target = pendingConfirm;
-                      setPendingConfirm(null);
-                      void handleSubscribePlan(target.plan.code, {
-                        paymentMethod: confirmPaymentMethod,
-                        autoSettle: false,
-                      });
-                    }}
-                    className="px-3.5 py-2 rounded-xl border border-espresso bg-white hover:bg-sandstone text-xs font-bold text-espresso cursor-pointer"
-                  >
-                    Terbitkan Invoice (24 Jam)
-                  </button>
-                )}
                 <button
                   type="button"
                   onClick={() => {
                     const target = pendingConfirm;
                     setPendingConfirm(null);
                     if (target.kind === 'PLAN') {
-                      void handleSubscribePlan(target.plan.code, {
-                        paymentMethod: confirmPaymentMethod,
-                        autoSettle: true,
-                      });
+                      void handleSubscribePlan(target.plan.code);
                     } else {
                       void handleTopupAic(target.pkg.code);
                     }
                   }}
                   className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-xs font-bold text-white cursor-pointer"
                 >
-                  Bayar &amp; Lunasi
+                  Lanjutkan ke Midtrans
                 </button>
               </div>
             </div>
