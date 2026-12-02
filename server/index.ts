@@ -2798,7 +2798,7 @@ const server = http.createServer(async (req, res) => {
           INSERT INTO sales_os.lead_ai_analyses (
             lead_id, owner_se_email, skor, label, clarity_status, unclear_parts, ringkas,
             poin_kuat, poin_lemah, perlu_dicek_ulang, rekomendasi, recommended_persona,
-            recommended_bant, followup_draft_message, reply_mode, reply_reason, model, prompt_tokens, completion_tokens
+            recommended_bant, followup_draft_message, reply_mode, reply_reason, strategy_note, model, prompt_tokens, completion_tokens
           ) VALUES (
             ${leadId},
             ${prev.owner_se_email},
@@ -2816,6 +2816,7 @@ const server = http.createServer(async (req, res) => {
             ${aiResult.followup_draft_message},
             ${aiResult.reply_mode || null},
             ${aiResult.reply_reason || null},
+            ${aiResult.strategy_note || null},
             ${aiResult.model},
             ${aiResult.prompt_tokens},
             ${aiResult.completion_tokens}
@@ -9942,7 +9943,8 @@ async function ensureSeOpsTables(): Promise<void> {
   await sql`
     ALTER TABLE sales_os.lead_ai_analyses
       ADD COLUMN IF NOT EXISTS reply_mode TEXT,
-      ADD COLUMN IF NOT EXISTS reply_reason TEXT
+      ADD COLUMN IF NOT EXISTS reply_reason TEXT,
+      ADD COLUMN IF NOT EXISTS strategy_note TEXT
   `;
   await sql`
     ALTER TABLE sales_os.projects_registry

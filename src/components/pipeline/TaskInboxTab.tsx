@@ -54,7 +54,7 @@ export const TaskInboxTab: React.FC<TaskInboxTabProps> = ({
         reason: 'Lead baru masuk dari kanal promosi, wajib direspons sebelum berpaling ke kompetitor.',
         priority: 'URGENT',
         dueTime: 'Segera (< 5 Menit)',
-        scriptSnippet: `Halo Bapak/Ibu ${lead.full_name}, salam kenal dari The Park Townhouse Sukoharjo. Untuk unit 2 lantai Japandi Modern mulai Rp650 Jt, rencana untuk hunian atau investasi?`,
+        scriptSnippet: `Selamat ${(() => { const h = new Date().getHours(); return h < 11 ? 'pagi' : h < 15 ? 'siang' : h < 18 ? 'sore' : 'malam'; })()} Bapak/Ibu ${lead.full_name}, salam kenal dari The Park Townhouse Sukoharjo. Untuk unit 2 lantai Japandi Modern mulai Rp698 Jt, rencana untuk hunian atau investasi?`,
       });
     }
 

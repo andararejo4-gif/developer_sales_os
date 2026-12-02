@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-189 | 2026-12-02 | "Otak Sales" Balasan AI WA, Aturan Salam, Panel Gali Info, & Pricelist Desember 2026
+- Oleh: Saya (IT-kantor)
+- Status: selesai, live di `hades` & push `main` (lihat Verifikasi)
+- Ubah: `server/wa-turn-engine.ts` (intent `MINTA_DAFTAR` -> daftar lengkap; pembaca baca `known`/`buyingSignals`; `planNextMove` kode memilih 1 langkah maju: gali info/ajak survei/trial close/tangani keberatan/nego->SM; `applyGreeting`+`shouldGreet` salam "Selamat pagi/siang/sore/malam <sapaan>" hanya pesan pertama/diam >=6 jam, tanpa "Halo", tanpa memanggil nama; `priceListText` dari pricelist; tolak frasa klise/periode harga lama/"mas"; `parseLooseJson`; bug `m²` dibaca miliar), `src/lib/kb/playbook-v1-2-knowledge.ts` (katalog 30 unit Pricelist Desember 2026 + `PAYMENT_TERMS`, `PRICELIST_PERIOD`, `ENTRY_PRICE_LABEL`; KPR DP 30%, cash DP 40% sisa 1 bulan, BPHTB/PPJB/AJB gratis, belum PPN), `server/ai-engine.ts` (`strategy_note`, lead WA: `unclear_parts` = info belum diketahui + pertanyaan), `server/wa-baileys.ts` + `server/index.ts` (kolom `lead_ai_analyses.strategy_note`, isi domisili/skema dari chat), `server/wa-nurture.ts` (salam saat kirim, tanpa "Halo"), `server/units-quotes.ts` (seed upsert harga; quote CT pakai harga CT & DP 40%, KPR DP 30%), konten/poster (`content-media-worker.ts`, `poster-engine.ts`, `visual-bible.ts`), UI (`PipelinePage.tsx` panel kuning "gali lewat chat" + baris Strategi, `KnowledgeBaseViewer`, `BuyerPackModal`, `PublicProjectSitePage`, `PlaybookViewer`, `TaskInboxTab`), `scripts/wa_turn_eval_sales.ts`, `docs/wa-turn/plan-sales-brain.md`, `docs/wa-turn/eval-2026-12-02.md`, tes.
+- Alasan/keputusan: rencana user 2026-12-02 (konsultatif-tegas, catatan strategi di bawah draf, lead WA tetap belum KPI sampai lengkap) + pricelist Desember resmi dari user (`Pricelist The Park Townhouse Desember 2026.pdf`).
+- Verifikasi: eval 30 skenario di hades: lama -> baru permintaan 3.73->4.20, closing 3.07->3.67, manusiawi 3.17->3.40, aman 4.20->4.37, pelanggaran 25->2, cadangan 3->1; `bun test` 8 gagal = baseline; tsc frontend 0 error.
+- Berikutnya: setelah 31 Des 2026 `priceListText` otomatis berhenti menyebut angka -> perlu pricelist Januari (ganti `PLAYBOOK_UNIT_CATALOG` & `PRICELIST_PERIOD`).
+- Catatan: penilai LLM tidak diberi pricelist; data lead lama masih memakai label unit lama.
+
 ## P-188 | 2026-12-02 | Merge Branch `IT-kantor` ke `main` + Perbaikan Agar Aman di Server
 - Oleh: Saya (IT-kantor)
 - Status: selesai

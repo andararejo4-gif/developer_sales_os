@@ -109,6 +109,7 @@ export interface PipelineLeadRecord {
     followup_draft_message: string;
     reply_mode?: 'DIAM' | 'SINGKAT' | 'JAWAB' | 'JELASKAN' | 'TANYA_BALIK' | 'SERAHKAN' | null;
     reply_reason?: string | null;
+    strategy_note?: string | null;
     model: string;
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -153,7 +154,7 @@ const LEAD_SOURCES = [
 ];
 
 const PAYMENT_SCHEMES = [
-  { code: 'KPR', label: 'KPR Bank Partner (DP 10% · 15-20 Th)' },
+  { code: 'KPR', label: 'KPR Bank Partner (DP 30%)' },
   { code: 'CASH_KERAS', label: 'Cash Keras (Harga Spesial Nov 2026)' },
   { code: 'CASH_TEMPO_12', label: 'Cash Tempo 12 Bulan (CT12)' },
   { code: 'CASH_TEMPO_24', label: 'Cash Tempo 24 Bulan (CT24)' },
@@ -2430,7 +2431,39 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                 {isExpanded && (
                   <div className="mt-4 pt-4 border-t border-warmborder space-y-4">
                     {/* Banner Feedback AI jika Lead Kurang Jelas */}
-                    {isUnclear && (
+                    {isUnclear && lead.lead_origin === 'WA_BAILEYS' && (
+                      // Lead dari chat tidak dilengkapi lewat formulir: info digali pelan-pelan lewat balasan berikutnya.
+                      <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 space-y-2.5">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 text-amber-900 font-extrabold text-xs sm:text-sm">
+                            <AlertCircle className="size-4 shrink-0" />
+                            <span>Info customer yang belum diketahui — gali lewat chat</span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => openEditLead(lead)}
+                            className="min-h-[38px] px-3 py-1.5 rounded-xl border border-amber-300 bg-white text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Edit3 className="size-3.5" />
+                            <span>Isi manual</span>
+                          </button>
+                        </div>
+                        <p className="text-xs text-amber-900">
+                          Lead belum masuk KPI Lead Valid sampai nama, domisili, dan kebutuhan diketahui. Selipkan satu pertanyaan per balasan; field terisi otomatis saat customer menjawab.
+                        </p>
+                        <div className="space-y-2">
+                          {(analysis?.unclear_parts || []).map((u, idx) => (
+                            <div key={idx} className="p-3 rounded-xl bg-white border border-amber-200 text-xs space-y-1">
+                              <p className="font-bold text-espresso">{u.field}</p>
+                              <p className="text-warmmuted">
+                                <strong className="text-olive">Contoh pertanyaan:</strong> "{u.example}"
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                    {isUnclear && lead.lead_origin !== 'WA_BAILEYS' && (
                       <div className="p-4 rounded-2xl bg-rose-50 border border-rose-200 space-y-2.5">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div className="flex items-center gap-2 text-rose-800 font-extrabold text-xs sm:text-sm">
@@ -2810,6 +2843,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                       {REPLY_MODE_LABEL[analysis.reply_mode] || analysis.reply_mode}
                                     </span>
                                     {analysis.reply_reason ? ` · ${analysis.reply_reason}` : ''}
+                                  </p>
+                                )}
+                                {analysis?.strategy_note && (
+                                  <p className="text-[10px] leading-snug text-[#54656F]">
+                                    <span className="font-bold text-amber-800">Strategi:</span> {analysis.strategy_note}
                                   </p>
                                 )}
 

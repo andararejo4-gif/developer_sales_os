@@ -45,9 +45,9 @@ async function composeBrandedPosterSlide(params: {
       headline: params.headline,
       subheadline: params.subheadline,
       bullets: params.bullets || [],
-      price_label: params.priceLabel || 'Rp650 Jutaan',
+      price_label: params.priceLabel || ENTRY_PRICE_LABEL,
       booking_fee: params.bookingFee || 'Rp5.000.000',
-      cta_line: params.ctaLine || 'Cash Keras · Cash Tempo 12/24 Bln · KPR DP 10% · Chat WA SE untuk Survei',
+      cta_line: params.ctaLine || 'Cash Keras · Cash Tempo 12/24 Bln · KPR DP 30% · Chat WA SE untuk Survei',
       denah_lt1: params.denah?.lt1,
       denah_lt2: params.denah?.lt2,
       denah_title: params.denah?.title,
@@ -63,6 +63,7 @@ import {
   PLAYBOOK_AI_KNOWLEDGE_CONTEXT,
   PLAYBOOK_BUYER_PERSONAS,
   PLAYBOOK_UNIT_CATALOG,
+  ENTRY_PRICE_LABEL,
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
 import { composeBrandedReelsVideo, type SubtitleSegment } from './video-composer';
@@ -334,8 +335,8 @@ function enforcePlaybookCompliance(text: string): string {
     .replace(/\bpasti\s+naik(\s+harga)?\b/gi, 'berpotensi tumbuh nilainya')
     .replace(/\bbebas\s+banjir\b/gi, 'dengan drainase cluster tertata rapi')
     .replace(/\bpasti\s+(disetujui|lolos)\s+kpr\b/gi, 'didampingi penuh dalam proses pengajuan KPR')
-    .replace(/\b500\s*juta(an)?\b/gi, '650 jutaan')
-    .replace(/Rp\s?500(\.000\.000)?\b/gi, 'Rp650 juta');
+    .replace(/\b500\s*juta(an)?\b/gi, '698 jutaan')
+    .replace(/Rp\s?500(\.000\.000)?\b/gi, 'Rp698 juta');
 }
 
 function sanitizeVisualPrompt(prompt: string, seName?: string): string {
@@ -384,7 +385,7 @@ const CONTENT_PILLARS = [
   {
     code: 'SKEMA_BAYAR_TIMING',
     label: 'Skema Bayar Fleksibel & Momentum Harga November',
-    focus: 'Cash keras, Cash Tempo 12/24 bulan (CT12/CT24), KPR DP 10% paralel 2 bank, Booking Fee Rp5.000.000 ke rekening resmi PT Andara Rejo Makmur, daftar harga Desember naik ±7–8%.',
+    focus: 'Cash keras, Cash Tempo 12/24 bulan (CT12/CT24), KPR DP 30% paralel 2 bank, Cash Keras DP 40% sisa lunas 1 bulan, Booking Fee Rp5.000.000 (bagian dari DP) ke rekening resmi PT Andara Rejo Makmur, Pricelist Desember 2026 (berlaku s.d. 31 Des, belum PPN, BPHTB/PPJB/AJB gratis).',
   },
 ];
 
@@ -392,9 +393,9 @@ const CLUSTER_NAMES = ['Nagoya', 'Osaka', 'Tokyo'];
 
 /** Fakta cluster terkunci (dari Playbook). LLM dilarang menambah klaim di luar daftar ini. */
 const CLUSTER_FACTS = `FAKTA CLUSTER TERKUNCI (satu-satunya klaim yang boleh dipakai untuk membahas cluster; DILARANG menambah luas lot, jarak/akses, jumlah mobil, atau fasilitas di luar daftar ini):
-- NAGOYA: 14 unit; Jl. Tentara Pelajar; lokasi clubhouse (kolam renang, gym, cafe & resto, lounge, ruang meeting, mini golf 9 hole, game station); tipe 75 (Gold 3 KT, B.02-B.04), tipe 95 (A.04/A.07), tipe 110 (Diamond 4 KT, B.06/B.07); harga masuk Rp650 juta cash / Rp683 juta KPR.
-- OSAKA: 9 unit; koridor Jl. Jenderal Sudirman, Kp. Duabelasan; seri A.01-A.09; A.03 Rp840 juta (termasuk termurah); Diamond 4 KT big lot A.06/A.08/A.09 (hingga Rp1,15 miliar flagship A.09); tipe 95 dan 110.
-- TOKYO: 7 unit; koridor Jl. Jenderal Sudirman; B.03 Gold 3 KT Rp775 juta cash (harga masuk terendah di koridor); B.07 LT 125 Diamond 4 KT Rp1,09 miliar; tipe 95 dan 110.
+- NAGOYA: 14 unit; Jl. Tentara Pelajar; lokasi clubhouse (kolam renang, gym, cafe & resto, lounge, ruang meeting, mini golf 9 hole, game station); tipe 75 (Gold 3 KT, B.02-B.04), tipe 95 (A.04/A.07), tipe 110 (Diamond 4 KT, B.06/B.07); harga masuk Rp698 juta cash / Rp733 juta KPR (Pricelist Desember 2026).
+- OSAKA: 9 unit; koridor Jl. Jenderal Sudirman, Kp. Duabelasan; seri A.01-A.09; A.03 Rp900 juta (termurah); Diamond 4 KT big lot A.06/A.08/A.09 (hingga Rp1,235 miliar flagship A.09); tipe 95 dan 110.
+- TOKYO: 7 unit; koridor Jl. Jenderal Sudirman; B.03 tipe 75 Rp830 juta cash (harga masuk terendah di koridor); B.07 LT 125 Rp1,17 miliar; tipe 75 dan 95.
 - Semua cluster: One-Gate RFID, satpam 24 jam, CCTV 4K 30 hari, smart door lock. Clubhouse hanya disebut sebagai lokasi di Nagoya.`;
 
 /**
@@ -524,7 +525,7 @@ DAFTAR JUDUL YANG SUDAH TERPAKAI (WAJIB UNIK — DILARANG MENGULANG TOPIK/ANGLE 
 ${existingTitles.length > 0 ? existingTitles.map((t, i) => `${i + 1}. ${t}`).join('\n') : '(Belum ada — ini batch pertama)'}
 
 ATURAN WAJIB ANTI-HALUSINASI & KEPATUHAN (BAB 7.11):
-1. Harga entry resmi Nov 2026 mulai Rp650 juta cash (Rp683 juta KPR) untuk Nagoya B.02/B.03/B.04. DILARANG menulis "500 jutaan" atau harga di bawah Rp650 juta.
+1. Harga entry resmi Pricelist Desember 2026 mulai Rp698 juta cash (Rp733 juta KPR) untuk Nagoya B.02/B.03/B.04. DILARANG menulis "500 jutaan", "650 jutaan", atau harga di bawah Rp698 juta.
 2. DILARANG menjanjikan "pasti untung", "pasti naik", "bebas banjir", "pasti disetujui KPR", atau stok palsu.
 3. Booking fee resmi Rp5.000.000 hanya ke rekening PT Andara Rejo Makmur.
 4. DILARANG memasukkan nama Sales Executive ("${seName}") atau nama orang siapa pun ke dalam visualPrompt atau slideDeck[].visualPrompt. Fasad rumah harus bersih tanpa tulisan/nama (tulisan "The Park Townhouse" hanya boleh di gerbang masuk utama cluster).
@@ -544,7 +545,7 @@ ${shotMenu}
      Slide yang membahas tata ruang/garasi/denah BOLEH memakai shotId "DENAH" (maks 1 slide per carousel) dan WAJIB mengisi "unitType" (75, 95, atau 110) sesuai unit fokus; teks denah ditempel sistem dari denah asli.
      "visualPrompt" cukup 1 kalimat suasana (mis. "hangat, keluarga muda"), tanpa menyebut bentuk atap/jendela/rumah.
    - ATURAN TEKS SLIDE (teks digambar langsung oleh AI gambar, jadi HARUS SANGAT RINGKAS agar tidak typo): kicker 2-3 kata, headline 3-5 kata (kata sederhana, tanpa singkatan aneh), subheadline 4-7 kata, bullets 2-3 poin masing-masing MAKS 9 kata. Tanpa tanda kutip dan tanpa emoji di teks slide. KICKER WAJIB BERBEDA dari headline: kicker = label/pembuka pendek bergaya tulisan tangan (mis. "Pilihan pertama", "Fakta menarik", "Yang perlu kamu tahu"), headline = inti pesan. Dilarang mengulang kata yang sama di keduanya.
-   - PANEL INFO per slide (digambar sistem; kamu hanya mengisi DATA): untuk Slide 1-5 isi "fact": {"tag":"2-3 kata kapital sesuai peran slide (mis. TAHUKAH KAMU, FUN FACT, FAKTA, REKAP)","text":"1 kalimat penjelasan maks 22 kata yang memperkuat headline slide itu","stats":[{"icon":"home|location|building|car|shield|wallet|key|clock|pool|tree|chart|check|star","value":"maks 10 karakter, mis. 14 Unit atau Rp650 Jt","label":"maks 5 kata"}]}. Isi 2-3 stats yang BERBEDA di tiap slide (angka tidak boleh berulang antar slide) dan HANYA dari FAKTA TERKUNCI/Playbook. Slide 6 (poster) tidak perlu "fact".
+   - PANEL INFO per slide (digambar sistem; kamu hanya mengisi DATA): untuk Slide 1-5 isi "fact": {"tag":"2-3 kata kapital sesuai peran slide (mis. TAHUKAH KAMU, FUN FACT, FAKTA, REKAP)","text":"1 kalimat penjelasan maks 22 kata yang memperkuat headline slide itu","stats":[{"icon":"home|location|building|car|shield|wallet|key|clock|pool|tree|chart|check|star","value":"maks 10 karakter, mis. 14 Unit atau Rp698 Jt","label":"maks 5 kata"}]}. Isi 2-3 stats yang BERBEDA di tiap slide (angka tidak boleh berulang antar slide) dan HANYA dari FAKTA TERKUNCI/Playbook. Slide 6 (poster) tidak perlu "fact".
 2. Slot 2 (14:00 WIB, MOFU — Consideration, Pertimbangan & Bukti Nyata, format "${slot2Format}", platform "${slot2Format === 'Carousel Edukasi' ? 'Instagram' : 'TikTok'}", durationSeconds=${slot2Format === 'Carousel Edukasi' ? 0 : reelsDur1}):
    - TUJUAN MOFU: Membantu audiens membandingkan & percaya pada kualitas ${unitFocus.label} (vs rumah second / bangun sendiri).
    - "hook" (baris 1 caption, maks 14 kata): Gunakan *Comparison / Myth-Busting / Proof Hook* (contoh pola: "Beli rumah second siap huni vs townhouse Japandi baru: mana yang lebih hemat biaya tak terduga?").
@@ -708,11 +709,11 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
       role: 'Pemenuhan 1: Nagoya',
       kicker: 'Cluster Nagoya',
       headline: 'NAGOYA: DEKAT CLUBHOUSE',
-      subheadline: '14 Unit Boutique, Mulai Rp650 Jutaan',
+      subheadline: `14 Unit Boutique, Mulai ${ENTRY_PRICE_LABEL}`,
       bullets: [
         'Berlokasi di Jl. Tentara Pelajar, satu area dengan clubhouse dan kolam renang.',
         'Pilihan unit paling beragam: Tipe 75 (Gold 3 KT) sampai Tipe 110 (Diamond 4 KT).',
-        'Harga masuk resmi Rp650 juta cash atau Rp683 juta lewat KPR.',
+        'Harga masuk resmi Rp698 juta cash atau Rp733 juta lewat KPR (Pricelist Desember 2026).',
       ],
       visualPrompt: 'Santai, keluarga aktif.',
       shotId: 'CLUBHOUSE',
@@ -722,11 +723,11 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
       role: 'Pemenuhan 2: Osaka',
       kicker: 'Cluster Osaka',
       headline: 'OSAKA: KORIDOR SUDIRMAN',
-      subheadline: '9 Unit Boutique, Mulai Rp840 Jutaan',
+      subheadline: '9 Unit Boutique, Mulai Rp900 Jutaan',
       bullets: [
         'Berada di koridor utama Jl. Jenderal Sudirman, Kp. Duabelasan, Sukoharjo.',
         'Pilihan unit dari seri A.01 sampai A.09, termasuk Diamond 4 KT big lot.',
-        'Harga mulai Rp840 juta (A.03) hingga flagship A.09 Rp1,15 miliar.',
+        'Harga mulai Rp900 juta (A.03) hingga flagship A.09 Rp1,235 miliar.',
       ],
       visualPrompt: 'Strategis, tenang, premium.',
       shotId: 'GATE_ENTRANCE',
@@ -736,10 +737,10 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
       role: 'Pemenuhan 3: Tokyo',
       kicker: 'Cluster Tokyo',
       headline: 'TOKYO: PALING TERJANGKAU DI KORIDOR',
-      subheadline: '7 Unit Boutique, Mulai Rp775 Jutaan',
+      subheadline: '7 Unit Boutique, Mulai Rp830 Jutaan',
       bullets: [
         'Hanya 7 unit eksklusif di koridor Jl. Jenderal Sudirman, lingkungan tenang dan homogen.',
-        'Tokyo B.03 (Gold 3 KT) mulai Rp775 juta cash, harga masuk terendah di koridor ini.',
+        'Tokyo B.03 (tipe 75) mulai Rp830 juta cash, harga masuk terendah di koridor ini.',
         'Tersedia juga Tokyo B.07 (LT 125, Diamond 4 KT) untuk keluarga besar.',
       ],
       visualPrompt: 'Eksklusif, privat.',
@@ -826,7 +827,7 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
       role: 'Flagship Offer Poster',
       kicker: `Penawaran ${unitFocus.cluster}`,
       headline: `MILIKI ${unitFocus.label.split('(')[0].trim().toUpperCase()}`,
-      subheadline: 'CASH · CT12 · CT24 · KPR DP 10% · BOOKING RP5 JUTA',
+      subheadline: 'CASH · CT12 · CT24 · KPR DP 30% · BOOKING RP5 JUTA',
       visualPrompt:
         'Sweeping dramatic diagonal wide-angle street perspective of modern 2-story white tropical Japandi townhouses receding toward glowing golden-hour sunset horizon, warm amber window lights, sleek white SUV in carport, happy young family strolling down cobblestone avenue.',
       badgePrice: unitBadge,
@@ -886,13 +887,13 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
       title: `Penawaran ${cleanUnitName}: Cash ${unitCashLabel} · Booking Rp5 Juta`,
       brief:
         slot3Format === 'Single Image + Visual Quote'
-          ? `Poster BOFU penawaran unit ${cleanUnitName}: skema Cash Keras (${unitCashLabel}), CT12, CT24, dan KPR DP 10% (${unitKprLabel}) + Booking Fee Rp5 Juta.`
+          ? `Poster BOFU penawaran unit ${cleanUnitName}: skema Cash Keras (${unitCashLabel}), CT12, CT24, dan KPR DP 30% (${unitKprLabel}) + Booking Fee Rp5 Juta.`
           : `0–3d Offer Hook: Mulai ${unitKprLabel} KPR / ${unitCashLabel} Cash | 4–11d Skema bayar & keunggulan inti | 12–${reelsDur2}d CTA WA & Booking Rp5 Juta.`,
       visualPrompt:
         slot3Format === 'Single Image + Visual Quote'
           ? bofuPosterDeck[0].visualPrompt
           : `Vertical 9:16 evening luxury townhouse walkthrough (${reelsDur2}s) for ${cleanUnitName}, warm architectural lighting, inviting family atmosphere, photorealistic`,
-      caption: `Mulai ${unitKprLabel} (KPR) atau ${unitCashLabel} (Cash) — sudah dapat 3 KT, garasi dalam & akses clubhouse seumur hidup tanpa iuran member! 🔥\n\nBuat kamu yang lagi cari hunian boutique di Solo Selatan, unit ${cleanUnitName} bisa diamankan dengan skema fleksibel (Cash Keras, Cash Tempo 12/24 bulan, atau KPR DP 10% dibantu pengajuan paralel 2 bank) 🏦✨\n\nCukup Booking Fee Rp5 juta (resmi ke rekening PT Andara Rejo Makmur) sebelum penyesuaian harga Desember!`,
+      caption: `Mulai ${unitKprLabel} (KPR) atau ${unitCashLabel} (Cash) — sudah dapat 3 KT, garasi dalam & akses clubhouse seumur hidup tanpa iuran member! 🔥\n\nBuat kamu yang lagi cari hunian boutique di Solo Selatan, unit ${cleanUnitName} bisa diamankan dengan skema fleksibel (Cash Keras, Cash Tempo 12/24 bulan, atau KPR DP 30% dibantu pengajuan paralel 2 bank) 🏦✨\n\nCukup Booking Fee Rp5 juta (resmi ke rekening PT Andara Rejo Makmur) sebelum penyesuaian harga Desember!`,
       hashtags: ['#KPRSukoharjo', '#TheParkTownhouse', '#BookingFee5Juta', '#PropertiSolo'],
       cta: 'Klik link WA atau DM aku sekarang buat hitungan simulasi cicilan paling ringan & cek unit yang masih kosong! 📲',
       durationSeconds: slot3Format === 'Single Image + Visual Quote' ? 0 : reelsDur2,
@@ -1635,7 +1636,7 @@ async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void>
           {
             startSec: 15.4,
             endSec: 22.3,
-            text: 'Mulai Rp650 jutaan · Booking Fee Rp5 Juta.\nJadwalkan survei privat sekarang!',
+            text: `Mulai ${ENTRY_PRICE_LABEL} · Booking Fee Rp5 Juta.\nJadwalkan survei privat sekarang!`,
           },
         ];
         await composeBrandedReelsVideo({

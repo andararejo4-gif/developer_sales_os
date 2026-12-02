@@ -144,7 +144,7 @@ export const BuyerPackModal: React.FC<BuyerPackModalProps> = ({
                     Cash Keras: <span className="text-terracotta font-extrabold">{rupiah(selectedUnit1.priceCashIdr)}</span>
                   </p>
                   <p className="text-warmmuted text-[10px]">
-                    Est. KPR (DP 10% · 20 Th): ~Rp4.2 Jt/bln
+                    KPR: {rupiah(selectedUnit1.priceKprIdr)} · DP 30%
                   </p>
                 </div>
               </div>
@@ -164,7 +164,7 @@ export const BuyerPackModal: React.FC<BuyerPackModalProps> = ({
                     Cash Keras: <span className="text-espresso font-extrabold">{rupiah(selectedUnit2.priceCashIdr)}</span>
                   </p>
                   <p className="text-warmmuted text-[10px]">
-                    Est. KPR (DP 10% · 20 Th): ~Rp4.8 Jt/bln
+                    KPR: {rupiah(selectedUnit2.priceKprIdr)} · DP 30%
                   </p>
                 </div>
               </div>

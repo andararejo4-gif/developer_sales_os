@@ -18,7 +18,7 @@ describe('Playbook v1.2 Knowledge, BANT 0-12 & Lead Clarity Guardrails', () => {
   it('memiliki 10 tahapan pipeline resmi dan 6 persona pembeli + opsi LAINNYA', () => {
     expect(PLAYBOOK_PIPELINE_STAGES.length).toBe(10);
     expect(Object.keys(PLAYBOOK_BUYER_PERSONAS)).toEqual(['P1', 'P2', 'P3', 'P4', 'P5', 'P6', 'LAINNYA']);
-    expect(PLAYBOOK_UNIT_CATALOG[0].priceCashIdr).toBe(650000000);
+    expect(PLAYBOOK_UNIT_CATALOG[0].priceCashIdr).toBe(698000000);
   });
 
   it('menghitung rubrik skor BANT 0-12 dan Grade A-D dengan akurat sesuai Playbook Bab 5.2', () => {

@@ -81,21 +81,28 @@ export async function ensureUnitInventoryTablesAndSeeds(): Promise<void> {
     )
   `;
 
+  // Katalog = pricelist resmi terbaru: harga & luas selalu disinkronkan; status, hold, dan versi booking tidak disentuh.
   for (const u of PLAYBOOK_UNIT_CATALOG) {
     const unitCode = u.label.split('(')[0].trim();
-    const ltMatch = u.label.match(/LT\s*(\d+)/i);
-    const lbMatch = u.label.match(/LB\s*(\d+)/i);
-    const ltSqm = ltMatch ? Number(ltMatch[1]) : 0;
-    const lbSqm = lbMatch ? Number(lbMatch[1]) : 0;
     await sql`
       INSERT INTO sales_os.project_units (
         tenant_id, project_id, unit_code, cluster, unit_type,
         lt_sqm, lb_sqm, price_cash, price_kpr, status
       ) VALUES (
         'andara_rejo_makmur', 'the-park-sukoharjo', ${unitCode}, ${u.cluster}, ${u.group || '2 Lantai'},
-        ${ltSqm}, ${lbSqm}, ${u.priceCashIdr}, ${u.priceKprIdr}, 'available'
+        ${u.lt}, ${u.lb}, ${u.priceCashIdr}, ${u.priceKprIdr}, 'available'
       )
-      ON CONFLICT (tenant_id, project_id, unit_code) DO NOTHING
+      ON CONFLICT (tenant_id, project_id, unit_code) DO UPDATE
+        SET unit_type = EXCLUDED.unit_type,
+            lt_sqm = EXCLUDED.lt_sqm,
+            lb_sqm = EXCLUDED.lb_sqm,
+            price_cash = EXCLUDED.price_cash,
+            price_kpr = EXCLUDED.price_kpr,
+            updated_at = NOW()
+        WHERE sales_os.project_units.price_cash IS DISTINCT FROM EXCLUDED.price_cash
+           OR sales_os.project_units.price_kpr IS DISTINCT FROM EXCLUDED.price_kpr
+           OR sales_os.project_units.lt_sqm IS DISTINCT FROM EXCLUDED.lt_sqm
+           OR sales_os.project_units.lb_sqm IS DISTINCT FROM EXCLUDED.lb_sqm
     `;
   }
 }
@@ -228,13 +235,17 @@ export async function transitionUnitStatus(params: {
 export function calculateDeterministicQuote(params: {
   priceCash: number;
   priceKpr: number;
+  /** Harga Cash Tempo dari pricelist resmi; bila kosong dipakai harga cash. */
+  priceCt12?: number;
+  priceCt24?: number;
   scheme: PaymentScheme;
   dpPercent?: number;
   tenorYears?: number;
   interestRateAnnual?: number;
 }) {
+  // Pricelist Desember 2026: harga belum PPN; BPHTB, PPJB, AJB ditanggung developer.
   const unknownComponents = [
-    'Biaya BPHTB & AJB/Notaris (mengikuti ketentuan pajak & PPAT aktual)',
+    'PPN (harga di pricelist belum termasuk PPN)',
     'Biaya administrasi & provisi KPR bank (mengikuti SP3K bank penyalur)',
   ];
 
@@ -253,12 +264,13 @@ export function calculateDeterministicQuote(params: {
 
   if (params.scheme === 'CT12' || params.scheme === 'CT24') {
     const months = params.scheme === 'CT12' ? 12 : 24;
-    const dpPct = params.dpPercent ?? 20;
-    const dpAmount = Math.round((params.priceCash * dpPct) / 100);
-    const principal = Math.max(0, params.priceCash - dpAmount);
+    const price = (params.scheme === 'CT12' ? params.priceCt12 : params.priceCt24) || params.priceCash;
+    const dpPct = params.dpPercent ?? 40;
+    const dpAmount = Math.round((price * dpPct) / 100);
+    const principal = Math.max(0, price - dpAmount);
     const monthly = Math.round(principal / months);
     return {
-      unitPrice: params.priceCash,
+      unitPrice: price,
       dpPercent: dpPct,
       dpAmount,
       principalAmount: principal,
@@ -270,7 +282,7 @@ export function calculateDeterministicQuote(params: {
   }
 
   // KPR
-  const dpPct = params.dpPercent ?? 10;
+  const dpPct = params.dpPercent ?? 30;
   const tenorYears = Math.min(Math.max(params.tenorYears ?? 15, 5), 25);
   const tenorMonths = tenorYears * 12;
   const annualRate = params.interestRateAnnual ?? 6.5;
@@ -319,9 +331,12 @@ export async function createUnitQuote(params: {
     return { ok: false as const, error: 'Unit sudah berstatus SOLD dan tidak dapat dibuatkan quote baru.' };
   }
 
+  const listed = PLAYBOOK_UNIT_CATALOG.find((u) => u.label.split('(')[0].trim() === String(unit.unit_code));
   const calc = calculateDeterministicQuote({
     priceCash: Number(unit.price_cash),
     priceKpr: Number(unit.price_kpr),
+    priceCt12: listed?.priceCt12Idr,
+    priceCt24: listed?.priceCt24Idr,
     scheme: params.scheme,
     dpPercent: params.dpPercent,
     tenorYears: params.tenorYears,

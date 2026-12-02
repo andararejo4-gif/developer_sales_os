@@ -239,18 +239,18 @@ export const KnowledgeBaseViewer: React.FC<{
               {[
                 {
                   cluster: 'Cluster Nagoya (Jl. Tentara Pelajar)',
-                  badge: 'Gold 3KT · Mulai Rp650 Jt',
+                  badge: 'Tipe 75/95/110 · Mulai Rp698 Jt',
                   specs: 'LT 63 m² / LB 75 m² · 2 Lantai Japandi Modern · 3 KT · 2 KM · Garasi Dalam · Lokasi Clubhouse (Kolam Renang, Gym, Mini Golf).',
                 },
                 {
                   cluster: 'Cluster Osaka (Koridor Jl. Jend. Sudirman)',
-                  badge: 'Titanium 3KT · Mulai Rp775 Jt',
-                  specs: 'LT 66 m² / LB 80 m² · 2 Lantai · 3 KT · 2 KM · Garasi Dalam + Carport · One-Gate RFID & Smart Door Lock.',
+                  badge: 'Tipe 95/110 · Mulai Rp900 Jt',
+                  specs: 'LT 90–110 m² / LB 95–110 m² · 2 Lantai Japandi Modern · Garasi Dalam · One-Gate RFID & Smart Door Lock.',
                 },
                 {
                   cluster: 'Cluster Tokyo (Koridor Jl. Jend. Sudirman)',
-                  badge: 'Signature 3KT · Mulai Rp950 Jt',
-                  specs: 'LT 72 m² / LB 90 m² · 2 Lantai Premium · 3 KT · 3 KM · Ruang Keluarga Luas + Taman Belakang Privat.',
+                  badge: 'Tipe 75/95 · Mulai Rp830 Jt',
+                  specs: 'LT 90–125 m² / LB 75–95 m² · 2 Lantai Japandi Modern · Garasi Dalam · One-Gate RFID & Smart Door Lock.',
                 },
               ].map((c) => (
                 <div key={c.cluster} className="p-3.5 sm:p-4 rounded-2xl bg-sandstone/40 border border-warmborder space-y-2">

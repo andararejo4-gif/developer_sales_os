@@ -143,6 +143,16 @@ function resolveBestWaContactName(params: {
   );
 }
 
+/** Teks skema dari customer -> kode CRM; kosong bila tidak jelas. */
+function schemeFromText(text: string): string {
+  const t = text.toLowerCase();
+  if (/kpr|bank/.test(t)) return 'KPR';
+  if (/24/.test(t) && /tempo|bertahap|cicil/.test(t)) return 'CASH_TEMPO_24';
+  if (/tempo|bertahap|cicil/.test(t)) return 'CASH_TEMPO_12';
+  if (/cash|tunai|kontan/.test(t)) return 'CASH_KERAS';
+  return '';
+}
+
 const STAGE_ORDER = ['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
 
 /**
@@ -500,8 +510,10 @@ export async function processInboundWaMessageForSe(params: {
 
     const recBant = aiResult.recommended_bant;
     const validityStatus = aiResult.clarity_status === 'PERLU_DILENGKAPI' ? 'PERLU_DILENGKAPI' : 'VALID';
-    const finalDomicile = aiResult.extracted_domicile || detectedAttrs.domicile;
-    const finalPaymentScheme = aiResult.extracted_payment_scheme || detectedAttrs.paymentScheme;
+    // Info yang disebut customer di chat mengisi field CRM yang masih kosong (tanpa menimpa isian SE).
+    const knownInfo = aiResult.known_info || {};
+    const finalDomicile = aiResult.extracted_domicile || detectedAttrs.domicile || String(knownInfo.domisili || '');
+    const finalPaymentScheme = aiResult.extracted_payment_scheme || detectedAttrs.paymentScheme || schemeFromText(String(knownInfo.skema || ''));
     const finalUnitInterest = detectedAttrs.unitInterest;
     const finalClusterInterest = detectedAttrs.clusterInterest;
     const finalUnitPriceIdr = detectedAttrs.unitPriceIdr;
@@ -553,7 +565,7 @@ export async function processInboundWaMessageForSe(params: {
       INSERT INTO sales_os.lead_ai_analyses (
         lead_id, owner_se_email, skor, label, clarity_status, unclear_parts, ringkas,
         poin_kuat, poin_lemah, perlu_dicek_ulang, rekomendasi, recommended_persona,
-        recommended_bant, followup_draft_message, reply_mode, reply_reason, model, prompt_tokens, completion_tokens
+        recommended_bant, followup_draft_message, reply_mode, reply_reason, strategy_note, model, prompt_tokens, completion_tokens
       ) VALUES (
         ${leadId},
         ${seEmail},
@@ -571,6 +583,7 @@ export async function processInboundWaMessageForSe(params: {
         ${aiResult.followup_draft_message},
         ${aiResult.reply_mode || null},
         ${aiResult.reply_reason || null},
+        ${aiResult.strategy_note || null},
         ${aiResult.model},
         ${aiResult.prompt_tokens},
         ${aiResult.completion_tokens}

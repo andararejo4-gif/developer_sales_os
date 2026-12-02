@@ -17,7 +17,7 @@ import {
   evaluatePlaybookBant,
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
-import { composeTurnReply, type ChatTurn, type ReplyMode, type TurnReply } from './wa-turn-engine';
+import { composeTurnReply, partOfDay, type ChatTurn, type ReplyMode, type TurnReply } from './wa-turn-engine';
 import { getCentralAiKnowledge } from './truth-engine';
 
 export interface UnclearFieldFeedback {
@@ -55,6 +55,10 @@ export interface LeadAiEvaluation {
   reply_reason?: string;
   /** Maksud pesan terakhir customer menurut pembaca turn-engine (dipakai untuk memajukan tahap pipeline). */
   reply_intent?: string;
+  /** Catatan strategi 1-2 kalimat untuk SE (tidak dikirim ke customer). */
+  strategy_note?: string;
+  /** Info kualifikasi yang sudah disebut customer di chat (untuk mengisi field lead otomatis). */
+  known_info?: Record<string, string>;
   /** Persona hanya bila ada bukti cukup dari ucapan customer. */
   confirmed_persona?: PersonaCode;
   model: string;
@@ -496,10 +500,10 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
   const humanScheme = formatHumanPaymentScheme(input.paymentScheme);
   const unitText = input.unitInterest || 'unit pilihan di The Park Townhouse';
   const personaRef = PLAYBOOK_BUYER_PERSONAS[input.personaCode] || PLAYBOOK_BUYER_PERSONAS.P1;
-  const matchedUnit = PLAYBOOK_UNIT_CATALOG.find((u) => input.unitInterest.includes(u.unitCode));
+  const matchedUnit = PLAYBOOK_UNIT_CATALOG.find((u) => Boolean(input.unitInterest) && input.unitInterest.includes(u.label.split(' (')[0]));
   const priceText = matchedUnit
     ? `Rp${Math.round(matchedUnit.priceCashIdr / 1_000_000)} juta`
-    : 'mulai Rp650 juta';
+    : 'mulai Rp698 juta';
 
   const guidance = buildFollowupContextGuidance(input);
   const stage = (input.stage || 'NEW').toUpperCase();
@@ -544,10 +548,10 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
 
   if (guidance.trackType === 'WA_FIRST_RESPONSE') {
     if (guidance.replyMode === 'FOKUS_JAWAB') {
-      return `Halo ${salutation}, salam kenal. Saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari). Ada rencana cari rumah di kisaran tipe atau skema pembayaran seperti apa ya?`;
+      return `Selamat ${partOfDay(new Date())} ${salutation}, saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari). Ada rencana cari rumah di kisaran tipe atau skema pembayaran seperti apa ya?`;
     }
     return [
-      `Halo ${salutation}, salam kenal. Saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari).`,
+      `Selamat ${partOfDay(new Date())} ${salutation}, saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari).`,
       '',
       `Menjawab pertanyaan ${shortCall}, untuk ${unitText} harga resminya ${priceText} (tersedia skema ${humanScheme}). Unitnya sudah 2 lantai Japandi Modern dengan garasi dalam, keamanan one-gate RFID + CCTV 24 jam, dan akses clubhouse tanpa iuran membership.`,
       '',
@@ -614,7 +618,8 @@ function sanitizeFollowupDraft(draft: string, input: LeadAnalysisInput): string 
     clean = buildContextualFallbackFollowup(input);
   }
 
-  // Keputusan user 2026-12-02: draf tanpa disclaimer "Balas STOP". Deteksi opt-out & suppression list tetap berjalan.
+  // Keputusan user 2026-12-02: draf tanpa disclaimer "Balas STOP" dan salam selalu "Selamat pagi/siang/sore/malam", bukan "Halo".
+  clean = clean.replace(/^\s*(?:hal+o+|hai|hi)\b[\s,!.]*/i, `Selamat ${partOfDay(new Date())} `);
 
   return clean;
 }
@@ -786,21 +791,49 @@ export async function analyzeLeadWithAi(input: LeadAnalysisInput): Promise<LeadA
       persona: input.personaCode,
       unitInterest: input.unitInterest,
       paymentScheme: input.paymentScheme,
+      domicile: input.domicile,
     }).catch((err): TurnReply | null => {
       console.warn('[wa-turn] gagal, pakai draf analisis:', err instanceof Error ? err.message : String(err));
       return null;
     }),
   ]);
   if (!reply) return evaluation;
+  const chatGaps = input.leadOrigin === 'WA_BAILEYS' && reply.gaps ? waInfoGaps(input, evaluation, reply) : null;
   return {
     ...evaluation,
+    ...(chatGaps || {}),
     // Draf kosong = memang tidak perlu dibalas; jangan diisi template.
     followup_draft_message: reply.draft ? sanitizeFollowupDraft(reply.draft, input) : '',
     reply_mode: reply.mode,
     reply_reason: reply.reason,
     reply_intent: reply.reading?.intent,
+    strategy_note: reply.strategyNote,
+    known_info: reply.reading?.known,
     confirmed_persona: reply.persona || undefined,
   };
+}
+
+/**
+ * Lead dari chat WA tidak bisa "dilengkapi" lewat formulir: info yang belum ada diubah menjadi pertanyaan
+ * penggali untuk SE. Status Lead Valid tetap mengikuti Playbook §5.1 (nama, domisili, kebutuhan).
+ */
+function waInfoGaps(input: LeadAnalysisInput, evaluation: LeadAiEvaluation, reply: TurnReply) {
+  const nameMissing = /^prospek\s+wa/i.test(input.fullName.trim()) || evaluation.unclear_parts.some((u) => u.field.startsWith('Nama'));
+  const gaps = reply.gaps || [];
+  const unclear: UnclearFieldFeedback[] = [
+    ...(nameMissing ? [{ field: 'Nama', issue: 'Belum diketahui dari chat', example: 'Boleh tahu saya sedang berbicara dengan Bapak/Ibu siapa?' }] : []),
+    ...gaps.map((g) => ({ field: g.label, issue: 'Belum disebut customer di chat', example: g.question })),
+  ];
+  const requiredMissing = nameMissing || gaps.some((g) => g.slot === 'domisili' || g.slot === 'kebutuhan');
+  const wasTemplate = evaluation.ringkas.startsWith('Lead yang dimasukkan kurang jelas');
+  return {
+    unclear_parts: unclear,
+    clarity_status: (requiredMissing ? 'PERLU_DILENGKAPI' : 'JELAS') as LeadAiEvaluation['clarity_status'],
+    label: requiredMissing ? 'PERLU_DILENGKAPI' : evaluation.label === 'PERLU_DILENGKAPI' ? 'PERLU_PEMBINAAN' : evaluation.label,
+    ringkas: wasTemplate
+      ? `Info belum diketahui dari chat: ${unclear.map((u) => u.field.split(' (')[0].toLowerCase()).join(', ') || '-'}. ${reply.strategyNote || ''}`.trim()
+      : evaluation.ringkas,
+  } as Partial<LeadAiEvaluation>;
 }
 
 async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> {
@@ -872,7 +905,7 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
 
   const systemPrompt = [
     'Kamu adalah Analis Senior Properti & Copywriter Sales WhatsApp Terbaik untuk PT Andara Rejo Makmur (Proyek: The Park Townhouse Sukoharjo, Jombor, Bendosari).',
-    'Fakta Proyek & Ketentuan Resmi: 30 unit boutique 2 lantai Japandi Modern, garasi dalam, one-gate RFID + CCTV 4K 24 jam + smart door lock, clubhouse di Cluster Nagoya (kolam renang, gym, cafe, mini golf 9 hole, game station) TANPA biaya membership. Cluster Nagoya (Jl. Tentara Pelajar, mulai Rp650 jt), Osaka & Tokyo (Koridor Jl. Jenderal Sudirman, Rp775 jt - Rp1,15 M). Skema: Cash Keras, Cash Tempo 12/24 bln, KPR DP 10%. Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".',
+    'Fakta Proyek & Ketentuan Resmi: 30 unit boutique 2 lantai Japandi Modern, garasi dalam, one-gate RFID + CCTV 4K 24 jam + smart door lock, clubhouse di Cluster Nagoya (kolam renang, gym, cafe, mini golf 9 hole, game station) TANPA biaya membership. Cluster Nagoya (Jl. Tentara Pelajar, mulai Rp698 jt), Tokyo (mulai Rp830 jt) & Osaka (mulai Rp900 jt) di Koridor Jl. Jenderal Sudirman, tertinggi Rp1,235 M. Skema: Cash Keras (DP 40%, sisa 60% lunas 1 bulan), Cash Tempo 12/24 bln (DP 40%), KPR (DP 30%). Pricelist Desember 2026 (berlaku s.d. 31 Des, belum PPN, BPHTB/PPJB/AJB gratis). Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".',
     bankWhitelistInfo,
     centralKnowledgeSnippet,
     'ATURAN EFISIENSI: Jangan bertele-tele di internal reasoning; langsung hasilkan objek JSON final yang ringkas, akurat, dan pesan `followup_draft_message` Bahasa Indonesia yang sangat hangat, manusiawi, persuasif, dan TIDAK KAKU SEPERTI BOT.',
@@ -917,7 +950,7 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
       unit_minat: input.unitInterest,
       harga_acuan_unit: matchedUnit
         ? `Cash Rp${Math.round(matchedUnit.priceCashIdr / 1e6)} jt / KPR Rp${Math.round(matchedUnit.priceKprIdr / 1e6)} jt`
-        : 'Mulai Rp650 jt - Rp1,15 M',
+        : 'Mulai Rp698 jt - Rp1,235 M (Pricelist Desember 2026)',
       skema_bayar: humanScheme,
       bant_0_3: { b: input.bantB, a: input.bantA, n: input.bantN, t: input.bantT },
       catatan_sales_terbaru: (input.salesNotes || '').slice(-650),

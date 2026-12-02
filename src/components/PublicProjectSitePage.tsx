@@ -195,7 +195,7 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
             {site?.location || 'Jl. Bhayangkara, Sukoharjo (Belakang Alun-alun)'}
           </p>
           <p className="mt-4 max-w-2xl text-sm text-white/80">
-            Mulai Rp650 jutaan (Cash) / Rp683 jutaan (KPR). Data ketersediaan unit & harga diperbarui langsung dari sistem resmi developer.
+            Mulai Rp698 jutaan (Cash) / Rp733 jutaan (KPR) · Pricelist Desember 2026, belum termasuk PPN, biaya balik nama gratis. Data ketersediaan unit & harga diperbarui langsung dari sistem resmi developer.
           </p>
         </section>
 

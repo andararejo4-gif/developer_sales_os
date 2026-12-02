@@ -4,6 +4,7 @@
 // Arsitektur, POV, palet, harga, dan isi card dikunci kode (bukan LLM).
 // =====================================================================
 
+import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 import { BUILDING_BIBLE, MASTER_HEAD, MASTER_TAIL, SINGLE_ROW_RULE, isHarshHook } from './visual-bible';
 
 export { BUILDING_BIBLE, MASTER_HEAD, MASTER_TAIL };
@@ -156,11 +157,14 @@ export const FOOTERS: Record<string, string> = {
   TEMUKAN: 'TEMUKAN RUANG UNTUK PULANG',
 };
 
+/** Harga mulai per cluster dari pricelist resmi (Desember 2026). */
+const priceFrom = (cluster?: string) =>
+  `Rp${Math.round(Math.min(...PLAYBOOK_UNIT_CATALOG.filter((u) => !cluster || u.cluster === cluster).map((u) => u.priceCashIdr)) / 1e6)} Jutaan`;
 const PRICE_FROM: Record<Cluster, string> = {
-  ALL: 'Rp650 Jutaan',
-  Nagoya: 'Rp650 Jutaan',
-  Osaka: 'Rp840 Jutaan',
-  Tokyo: 'Rp775 Jutaan',
+  ALL: priceFrom(),
+  Nagoya: priceFrom('Nagoya'),
+  Osaka: priceFrom('Osaka'),
+  Tokyo: priceFrom('Tokyo'),
 };
 
 /** Isi bar emas; teks dari kode, bukan LLM. */

@@ -10,6 +10,7 @@ import {
   PLAYBOOK_AI_KNOWLEDGE_CONTEXT,
   PLAYBOOK_BUYER_PERSONAS,
   PLAYBOOK_UNIT_CATALOG,
+  PRICELIST_PERIOD,
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
 
@@ -24,6 +25,7 @@ export type ReplyMode = 'DIAM' | 'SINGKAT' | 'JAWAB' | 'JELASKAN' | 'TANYA_BALIK
 /** Maksud pesan terakhir customer -> mode balasan. Ubah kebijakan cukup di sini. */
 export const INTENT_MODE = {
   SAPAAN: 'JAWAB',
+  MINTA_DAFTAR: 'JELASKAN',
   TANYA_SPESIFIK: 'JAWAB',
   TANYA_LUAS: 'JELASKAN',
   TERIMA_TAWARAN: 'JELASKAN',
@@ -53,6 +55,8 @@ export interface TurnContext {
   persona: PersonaCode;
   unitInterest: string;
   paymentScheme: string;
+  /** Domisili dari CRM (hanya bila sudah pasti). */
+  domicile?: string;
   isSuppressed?: boolean;
   now?: Date;
 }
@@ -66,7 +70,48 @@ export interface TurnReading {
   explained: string[];
   persona: PersonaCode;
   personaSignals: string[];
+  /** Info kualifikasi yang SUDAH disebut customer (kosong = belum diketahui). */
+  known: Record<InfoSlot, string>;
+  buyingSignals: BuyingSignal[];
 }
+
+/** Info yang digali SE (Playbook Bab 5: BANT + domisili untuk Lead Valid §5.1). */
+export const INFO_SLOTS = ['kebutuhan', 'budget', 'skema', 'waktu', 'domisili', 'pengambil_keputusan'] as const;
+export type InfoSlot = (typeof INFO_SLOTS)[number];
+
+export const INFO_SLOT_LABEL: Record<InfoSlot, string> = {
+  kebutuhan: 'Kebutuhan (kamar / dipakai siapa)',
+  budget: 'Budget',
+  skema: 'Skema pembayaran',
+  waktu: 'Rencana waktu beli / pindah',
+  domisili: 'Domisili (kecamatan / kota)',
+  pengambil_keputusan: 'Pengambil keputusan',
+};
+
+/** Contoh pertanyaan natural per info; penulis boleh mengubah kalimatnya mengikuti alur chat. */
+export const INFO_SLOT_QUESTION: Record<InfoSlot, string> = {
+  kebutuhan: 'Rumahnya nanti untuk ditempati berapa orang, butuh berapa kamar?',
+  budget: 'Kalau boleh tahu, kisaran budget yang nyaman di angka berapa?',
+  skema: 'Rencana pembayarannya lebih nyaman cash, cash bertahap, atau KPR?',
+  waktu: 'Rencananya ingin mulai menempati kira-kira kapan?',
+  domisili: 'Saat ini tinggal di daerah mana?',
+  pengambil_keputusan: 'Nanti keputusannya bersama pasangan/keluarga juga? Supaya bisa sekalian diajak lihat lokasi.',
+};
+
+const BUYING_SIGNALS = ['TANYA_DP', 'TANYA_KPR', 'TANYA_KETERSEDIAAN', 'MINTA_SURVEI', 'TANYA_BOOKING', 'LIBATKAN_PASANGAN', 'BANDINGKAN_UNIT'] as const;
+export type BuyingSignal = (typeof BUYING_SIGNALS)[number];
+
+/** Satu tujuan per balasan (dipilih kode, bukan LLM) agar setiap draf menggiring ke closing. */
+export type NextMove =
+  | 'GALI_INFO'
+  | 'AJAK_SURVEI'
+  | 'TRIAL_CLOSE'
+  | 'TANGANI_KEBERATAN'
+  | 'PANDU_TRANSAKSI'
+  | 'KONFIRMASI_JADWAL'
+  | 'SERAHKAN_NEGO'
+  | 'HORMATI'
+  | 'TANPA_DORONGAN';
 
 export interface TurnReply {
   kind: 'BALAS' | 'FOLLOW_UP';
@@ -76,6 +121,11 @@ export interface TurnReply {
   persona: PersonaCode | null;
   reading: TurnReading | null;
   issues: string[];
+  nextMove?: NextMove;
+  /** 1-2 kalimat untuk SE (tidak dikirim ke customer). */
+  strategyNote?: string;
+  /** Info yang belum diketahui + contoh pertanyaan, untuk panel lead WA. */
+  gaps?: Array<{ slot: InfoSlot; label: string; question: string }>;
 }
 
 const ROUTER_URL = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
@@ -84,6 +134,31 @@ const ROUTER_MODEL = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
 // glm-5.2 terbukti paling stabil sebagai pembaca & penulis; combo router sering 504/timeout, jadi paling akhir.
 const READER_MODELS = [...new Set([process.env.WA_READER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL])];
 const WRITER_MODELS = [...new Set([process.env.WA_WRITER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL])];
+
+/** JSON.parse yang toleran terhadap baris baru/tab mentah di dalam string. */
+export function parseLooseJson(text: string): Record<string, any> {
+  try {
+    return JSON.parse(text);
+  } catch {
+    let out = '';
+    let inString = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inString && c === '\\') {
+        out += c + (text[i + 1] ?? '');
+        i++;
+        continue;
+      }
+      if (c === '"') inString = !inString;
+      if (inString && (c === '\n' || c === '\r' || c === '\t')) {
+        out += c === '\n' ? '\\n' : c === '\t' ? '\\t' : '';
+        continue;
+      }
+      out += c;
+    }
+    return JSON.parse(out);
+  }
+}
 
 async function askJson(models: string[], content: string, temperature: number): Promise<Record<string, any>> {
   const errors: string[] = [];
@@ -99,7 +174,7 @@ async function askJson(models: string[], content: string, temperature: number): 
       const json = (await res.json()) as { choices?: Array<{ message?: { content?: string } }> };
       const match = (json.choices?.[0]?.message?.content || '').match(/\{[\s\S]*\}/);
       if (!match) throw new Error(`${model} tanpa JSON`);
-      return JSON.parse(match[0]);
+      return parseLooseJson(match[0]);
     } catch (err) {
       errors.push(err instanceof Error ? err.message : String(err));
     }
@@ -127,6 +202,7 @@ TAHAP: ${ctx.stage}
 
 PILIH SATU intent:
 - SAPAAN: hanya menyapa / minta info umum tanpa arah.
+- MINTA_DAFTAR: minta disebutkan/dikirimi daftar atau rincian LENGKAP: price list, daftar harga, daftar unit/tipe yang tersedia, fasilitas apa saja, syarat/berkas apa saja, skema bayar apa saja ("kasih price list", "sebutkan", "apa saja", "jelaskan semua", "list unitnya").
 - TANYA_SPESIFIK: satu pertanyaan yang jawabannya pendek (harga, lokasi, jam, luas, masih ada?). Tetap TANYA_SPESIFIK walau tanpa tanda tanya.
 - TANYA_LUAS: minta penjelasan, perbandingan, simulasi, rincian, atau beberapa pertanyaan sekaligus.
 - TERIMA_TAWARAN: menyetujui tawaran SALES untuk dijelaskan/dikirimi sesuatu ("iya boleh", "mau", "silakan", emoji setuju) padahal belum diberikan.
@@ -150,9 +226,13 @@ Aturan penting:
 - "iya/boleh/mau/oke/👍" setelah SALES MENAWARKAN penjelasan/kiriman = TERIMA_TAWARAN. Setelah SALES bertanya kebutuhan/pilihan = MENJAWAB_SALES. Setelah SALES mengonfirmasi jadwal atau menutup obrolan = PENUTUP.
 - Bila ada pertanyaan DAN basa-basi, yang menentukan adalah pertanyaannya. Bila ada permintaan diskon/transfer/komplain, itu yang menentukan.
 - Beberapa bubble CUSTOMER terakhir dibaca sebagai satu giliran.
+- Minta price list / daftar harga / "sebutkan" = MINTA_DAFTAR, bukan TANYA_SPESIFIK. Tanya harga SATU hal ("yang paling murah berapa", "harga B.03 berapa") = TANYA_SPESIFIK. Tanya cara kerja skema ("gimana cash tempo nya") = TANYA_LUAS, bukan MINTA_DAFTAR.
+- Terima kasih atas info yang baru diberikan SALES ("oke makasih infonya") = APRESIASI, bukan PENUTUP.
+- known: info yang SUDAH disebut CUSTOMER di seluruh percakapan (kutipan singkat), "" bila belum pernah disebut. kebutuhan = jumlah kamar/penghuni/fungsi; budget = angka/kisaran dana; skema = cash/cash bertahap/KPR; waktu = kapan beli/pindah; domisili = tempat tinggal sekarang; pengambil_keputusan = siapa ikut memutuskan (pasangan, orang tua).
+- buyingSignals: pilih yang benar-benar terlihat dari CUSTOMER: TANYA_DP, TANYA_KPR, TANYA_KETERSEDIAAN, MINTA_SURVEI, TANYA_BOOKING, LIBATKAN_PASANGAN, BANDINGKAN_UNIT.
 - persona: P1 keluarga muda (cicilan, DP, anak, kontrak), P2 pengusaha (cash, toko, legalitas, garasi 2), P3 nakes/akademisi (shift, RS, kampus, gelar), P4 perantau (luar kota/negeri, video call, takut tipu), P5 pra-pensiun (tangga, IPL, rumah lama, cucu), P6 ortu untuk anak/investor (untuk anak, disewakan). Pilih hanya dari yang CUSTOMER sendiri katakan; tanpa bukti isi "LAINNYA". personaSignals = kutipan pendek bukti dari CUSTOMER.
 
-Balas HANYA JSON: {"intent":"","confidence":0.0,"pending":"tawaran/pertanyaan SALES yang sedang dijawab atau kosong","ask":"inti yang diminta CUSTOMER, maks 15 kata","explained":["topik yang SUDAH dijelaskan SALES"],"persona":"P1|P2|P3|P4|P5|P6|LAINNYA","personaSignals":["kutipan"]}`;
+Balas HANYA JSON: {"intent":"","confidence":0.0,"pending":"tawaran/pertanyaan SALES yang sedang dijawab atau kosong","ask":"inti yang diminta CUSTOMER, maks 15 kata","explained":["topik yang SUDAH dijelaskan SALES"],"persona":"P1|P2|P3|P4|P5|P6|LAINNYA","personaSignals":["kutipan"],"known":{"kebutuhan":"","budget":"","skema":"","waktu":"","domisili":"","pengambil_keputusan":""},"buyingSignals":[]}`;
 
 export async function readTurn(ctx: TurnContext): Promise<TurnReading> {
   const raw = await askJson(READER_MODELS, readerPrompt(ctx), 0);
@@ -170,7 +250,116 @@ export async function readTurn(ctx: TurnContext): Promise<TurnReading> {
     personaSignals: [...new Set<string>((Array.isArray(raw.personaSignals) ? raw.personaSignals : []).map((x) => String(x).toLowerCase().trim()))].filter(
       (x) => x.length >= 3 && x.split(/\s+/).some((w) => w.length >= 3 && customerText.includes(w))
     ),
+    known: Object.fromEntries(
+      INFO_SLOTS.map((slot) => {
+        const value = String(raw.known?.[slot] || '').trim().slice(0, 80);
+        // Hanya diterima bila ada kata yang benar-benar diucapkan customer.
+        const grounded = value.split(/\s+/).some((w) => w.length >= 3 && customerText.includes(w.toLowerCase()));
+        return [slot, grounded || /^\d/.test(value) ? value : ''];
+      })
+    ) as Record<InfoSlot, string>,
+    buyingSignals: (Array.isArray(raw.buyingSignals) ? raw.buyingSignals : [])
+      .map((x) => String(x).toUpperCase())
+      .filter((x): x is BuyingSignal => (BUYING_SIGNALS as readonly string[]).includes(x)),
   };
+}
+
+/** Info dari CRM yang sudah pasti (bukan tebakan) ikut dihitung "sudah diketahui". */
+function knownWithCrm(r: TurnReading, ctx: TurnContext): Record<InfoSlot, string> {
+  const known = { ...r.known };
+  if (!known.skema && /CASH|KPR|TEMPO/i.test(ctx.paymentScheme)) known.skema = ctx.paymentScheme;
+  if (!known.domisili && ctx.domicile && ctx.domicile.trim().length >= 3) known.domisili = ctx.domicile;
+  return known;
+}
+
+const STAGE_RANK = ['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
+/** Urutan gali info: kebutuhan dulu (buka obrolan), lalu kemampuan bayar, waktu, domisili, pengambil keputusan. */
+const SLOT_PRIORITY: InfoSlot[] = ['kebutuhan', 'waktu', 'domisili', 'skema', 'budget', 'pengambil_keputusan'];
+const SLOT_PRIORITY_PRICE_TALK: InfoSlot[] = ['skema', 'budget', 'kebutuhan', 'waktu', 'domisili', 'pengambil_keputusan'];
+
+const MOVE_GOAL: Record<NextMove, string> = {
+  GALI_INFO: 'Setelah menjawab, tanyakan SATU info yang belum diketahui (lihat PERTANYAAN PENGGALI), dengan kalimat natural yang nyambung dengan jawaban.',
+  AJAK_SURVEI: 'Customer menunjukkan minat nyata: setelah menjawab, ajak melihat langsung unit/lokasi dan tanyakan hari yang customer bisa (jam ditentukan customer).',
+  TRIAL_CLOSE: 'Customer sudah dekat keputusan: setelah menjawab, ajukan pertanyaan pilihan yang mengarah ke keputusan (mis. unit A atau B, cash atau KPR) atau tawarkan langkah mengamankan unit lewat booking fee resmi Rp5 juta.',
+  TANGANI_KEBERATAN: 'Akui keberatannya dengan tulus, jawab dengan 1-2 fakta resmi yang paling relevan (Bab 10), lalu tanyakan apakah itu menjawab kekhawatirannya atau tawarkan alternatif unit yang lebih pas.',
+  PANDU_TRANSAKSI: 'Pandu langkah resmi berikutnya dengan jelas (booking fee ke rekening resmi perusahaan, formulir pemesanan, berkas), tanpa menyimpulkan dana sudah masuk.',
+  KONFIRMASI_JADWAL: 'Urus jadwal: jam ditentukan customer; bila belum ada jam tanyakan jamnya, bila sudah ada sampaikan ketersediaannya dicek dulu.',
+  SERAHKAN_NEGO: 'Hargai permintaannya, pastikan unit & skema yang diincar, sampaikan akan diajukan ke atasan. Jangan menjanjikan diskon atau angka.',
+  HORMATI: 'Hormati waktunya, lalu ajak datang melihat lokasi BERSAMA pasangan/keluarga supaya diskusinya lebih mudah (tanyakan hari yang pas), tanpa menekan.',
+  TANPA_DORONGAN: 'Cukup tanggapi dengan wajar, jangan menambah ajakan.',
+};
+
+const MOVE_LABEL: Record<NextMove, string> = {
+  GALI_INFO: 'Gali info',
+  AJAK_SURVEI: 'Ajak survei',
+  TRIAL_CLOSE: 'Trial close',
+  TANGANI_KEBERATAN: 'Tangani keberatan',
+  PANDU_TRANSAKSI: 'Pandu transaksi',
+  KONFIRMASI_JADWAL: 'Atur jadwal',
+  SERAHKAN_NEGO: 'Nego -> ajukan ke SM',
+  HORMATI: 'Beri ruang',
+  TANPA_DORONGAN: 'Tanggapi saja',
+};
+
+/**
+ * Langkah maju dipilih kode dari maksud, sinyal beli, tahap, dan info yang belum diketahui,
+ * sehingga strategi konsisten & bisa diuji (LLM hanya membaca dan menulis).
+ */
+/** Penanda bahwa sales sudah menanyakan info tsb. */
+const SLOT_ASKED: Record<InfoSlot, RegExp> = {
+  kebutuhan: /berapa (orang|kamar)|ditempati|butuh berapa/i,
+  budget: /budget|kisaran (dana|harga)/i,
+  skema: /(cash|kpr|pembayaran)[^?]*\?/i,
+  waktu: /kapan[^?]*(pindah|menempati|beli)|rencana[^?]*waktu/i,
+  domisili: /tinggal di (daerah|mana)|domisili/i,
+  pengambil_keputusan: /pasangan|keputusan/i,
+};
+
+export function planNextMove(r: TurnReading, ctx: TurnContext): { move: NextMove; slot?: InfoSlot; note: string; gaps: InfoSlot[] } {
+  const known = knownWithCrm(r, ctx);
+  const lastCustomer = currentCustomerBurst(ctx.turns).map((t) => t.text).join(' ');
+  const priceTalk = /harga|price|dp\b|kpr|cash|cicil|bayar|tempo/i.test(lastCustomer);
+  const gaps = (priceTalk ? SLOT_PRIORITY_PRICE_TALK : SLOT_PRIORITY).filter((s) => !known[s]);
+  const recentSales = ctx.turns.filter((t) => t.from === 'sales').slice(-2).map((t) => t.text).join(' ');
+  const askable = gaps.filter((s) => !SLOT_ASKED[s].test(recentSales));
+  const rank = STAGE_RANK.indexOf(ctx.stage.toUpperCase());
+  const strongSignal = r.buyingSignals.some((s) => ['MINTA_SURVEI', 'TANYA_KETERSEDIAAN', 'TANYA_BOOKING', 'TANYA_DP', 'LIBATKAN_PASANGAN'].includes(s));
+  const signalText = r.buyingSignals.length ? ` Sinyal beli: ${r.buyingSignals.join(', ').toLowerCase().replace(/_/g, ' ')}.` : '';
+  const gapText = gaps.length ? ` Belum diketahui: ${gaps.map((g) => INFO_SLOT_LABEL[g].split(' (')[0].toLowerCase()).join(', ')}.` : '';
+  const done = (move: NextMove, why: string, slot?: InfoSlot) => ({ move, slot, gaps, note: `${MOVE_LABEL[move]}: ${why}${signalText}${gapText}`.trim() });
+
+  switch (r.intent) {
+    case 'NEGO':
+      return done('SERAHKAN_NEGO', 'minta harga/termin khusus, SE ajukan ke SM (§7.8) setelah unit & skema pasti.');
+    case 'KEBERATAN':
+    case 'CEMAS':
+      return done('TANGANI_KEBERATAN', 'jawab kekhawatirannya dulu sebelum mendorong langkah berikutnya.');
+    case 'TRANSAKSI':
+      return done('PANDU_TRANSAKSI', 'customer siap bertransaksi, pandu langkah resmi.');
+    case 'JADWAL':
+      return done('KONFIRMASI_JADWAL', 'jam survei ditentukan customer; ketersediaan dicek SE.');
+    case 'TUNDA_DISKUSI':
+      return done('HORMATI', 'sedang menimbang; ajak datang bersama keluarga tanpa menekan.');
+    case 'APRESIASI':
+      // Terima kasih setelah diberi info = momen ajakan lembut melihat lokasi (bukan menutup percakapan).
+      if (rank < STAGE_RANK.indexOf('APPOINTMENT') && !/survei|survey|lihat (langsung|lokasi|unit)|mampir/i.test(recentSales))
+        return done('AJAK_SURVEI', 'info sudah diterima, tawarkan melihat langsung.');
+      return done('TANPA_DORONGAN', 'cukup balas hangat.');
+    case 'PENUTUP':
+    case 'TOLAK':
+    case 'OPT_OUT':
+    case 'SALAH_SASARAN':
+    case 'KOMPLAIN':
+    case 'AGEN':
+    case 'TIDAK_JELAS':
+      return done('TANPA_DORONGAN', 'tidak tepat mendorong penjualan di giliran ini.');
+  }
+  if (strongSignal && rank >= STAGE_RANK.indexOf('VISITED')) return done('TRIAL_CLOSE', 'sudah survei dan menunjukkan sinyal beli.');
+  if (strongSignal && rank < STAGE_RANK.indexOf('APPOINTMENT')) return done('AJAK_SURVEI', 'minat nyata terlihat, saatnya ajak lihat langsung.');
+  if (askable.length) return done('GALI_INFO', `tanyakan ${INFO_SLOT_LABEL[askable[0]].split(' (')[0].toLowerCase()} untuk menyaring unit yang pas.`, askable[0]);
+  if (gaps.length && rank < STAGE_RANK.indexOf('APPOINTMENT')) return done('AJAK_SURVEI', 'pertanyaan sebelumnya belum dijawab; ganti dengan ajakan melihat langsung.');
+  if (rank >= STAGE_RANK.indexOf('APPOINTMENT')) return done('TRIAL_CLOSE', 'kebutuhan & kemampuan bayar sudah jelas.');
+  return done('AJAK_SURVEI', 'info utama sudah lengkap, arahkan ke kunjungan.');
 }
 
 /** Batas waktu menulis ulang; Playbook meminta balasan <= 5 menit, draf ditargetkan jauh lebih cepat. */
@@ -186,6 +375,7 @@ export function decideMode(r: TurnReading, turns: ChatTurn[]): { mode: ReplyMode
     return { mode: 'DIAM', reason: 'Percakapan sudah saling menutup.' };
   const why: Record<Intent, string> = {
     SAPAAN: 'Baru menyapa: perkenalan singkat dan satu pertanyaan kebutuhan.',
+    MINTA_DAFTAR: 'Minta disebutkan/dijelaskan: berikan lengkap sesuai permintaan.',
     TANYA_SPESIFIK: 'Satu pertanyaan jelas: jawab intinya.',
     TANYA_LUAS: 'Meminta penjelasan/perbandingan: jelaskan yang diminta saja.',
     TERIMA_TAWARAN: 'Menerima tawaran sales: berikan yang ditawarkan.',
@@ -210,8 +400,9 @@ export function decideMode(r: TurnReading, turns: ChatTurn[]): { mode: ReplyMode
 
 // --------------------------------------------------------------------- penulis
 
-/** Batas karakter per mode; P2/P3 lebih ringkas, P4/P5 boleh lebih menenangkan. */
-export function maxChars(mode: ReplyMode, persona: PersonaCode): number {
+/** Batas karakter per mode; P2/P3 lebih ringkas, P4/P5 boleh lebih menenangkan. Daftar yang diminta boleh panjang. */
+export function maxChars(mode: ReplyMode, persona: PersonaCode, intent?: Intent | null): number {
+  if (intent === 'MINTA_DAFTAR') return 1600;
   const base: Record<ReplyMode, number> = { DIAM: 0, SINGKAT: 200, TANYA_BALIK: 220, SERAHKAN: 240, JAWAB: 380, JELASKAN: 600 };
   if (mode !== 'JELASKAN') return base[mode];
   return persona === 'P2' || persona === 'P3' ? 480 : persona === 'P4' || persona === 'P5' ? 700 : base.JELASKAN;
@@ -240,10 +431,10 @@ const OBJECTIONS = `KEBERATAN RESMI (Bab 10), pakai yang relevan saja dan ubah j
 - Mahal/sama dengan Solo Baru: di sana banyak rumah second Rp700 juta-1,1 miliar; di sini bangunan baru, garasi dalam, one-gate RFID, clubhouse. Tawarkan perbandingan total.
 - LT 63 kecil: LB 75 dua lantai memuat 3 kamar; LT lebih luas ada di Nagoya A, Osaka/Tokyo. Tanya butuh ruang dalam atau halaman.
 - Inden: pembayaran ke rekening perusahaan, PPJB notaris, progres foto bertanggal tiap bulan.
-- Tunggu harga turun: daftar harga per periode, Desember lebih tinggi dari November; harga November berlaku sampai 30 November; tidak bisa menjanjikan harga ke depan.
+- Tunggu harga turun: pricelist Desember 2026 (Tahap 5 Finale Launching) berlaku sampai 31 Desember dan dapat berubah sewaktu-waktu; tidak bisa menjanjikan harga ke depan.
 - Diskusi keluarga: hormati, ajak datang bersama.
 - Takut KPR ditolak: bisa pra-cek ke dua bank; ketentuan booking bila KPR tidak disetujui ada di formulir pemesanan.
-- Pajak banyak: ada PPN, BPHTB, notaris; tawarkan rincian tertulis.
+- Pajak/biaya banyak: harga belum termasuk PPN, tetapi biaya balik nama (BPHTB, PPJB, AJB) ditanggung developer; tawarkan rincian tertulis.
 - Jauh dari Solo: di pusat kota Sukoharjo dekat pemerintahan, sekolah, pasar, Gelora Merdeka; ajak coba rute.
 - IPL/clubhouse: tanpa membership terpisah; IPL & layanan berbayar tertentu mengikuti pengelola; kirim rincian resmi.
 - Developer aman?: rekening PT Andara Rejo Makmur, dokumen bisa ditinjau bersama notaris/PPAT, PPJB tertulis, DLP 100 hari.
@@ -290,8 +481,96 @@ function mentionedUnit(ctx: TurnContext): string {
   return fromCatalog && !ctx.unitInterest.startsWith('Nagoya B.02') ? ctx.unitInterest : '';
 }
 
-function writerPrompt(ctx: TurnContext, mode: Exclude<ReplyMode, 'DIAM'>, persona: PersonaCode, reading: TurnReading | null, goal: string): string {
-  const limit = maxChars(mode, persona);
+const rupiahShort = (idr: number) => (idr >= 1e9 ? `Rp${String(idr / 1e9).replace('.', ',')} M` : `Rp${Math.round(idr / 1e6)} jt`);
+
+const pricelistExpired = (now: Date) => now.getTime() > new Date(`${PRICELIST_PERIOD.validUntil}T23:59:59+07:00`).getTime();
+
+/** Daftar harga resmi (Pricelist Desember 2026). Setelah masa berlaku lewat, angka tidak boleh disebut. */
+export function priceListText(now: Date = new Date()): string {
+  if (pricelistExpired(now))
+    return `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} SUDAH LEWAT MASA BERLAKU: jangan menyebut angka harga; sampaikan pricelist terbaru akan dikirim SE.`;
+  const header = `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} (${PRICELIST_PERIOD.stage}), berlaku 1-31 Desember 2026, harga belum termasuk PPN, BPHTB/PPJB/AJB gratis:`;
+  const body = ['Nagoya', 'Osaka', 'Tokyo']
+    .map((cluster) => {
+      const rows = PLAYBOOK_UNIT_CATALOG.filter((u) => u.cluster === cluster)
+        .sort((a, b) => a.label.localeCompare(b.label))
+        .map((u) => `- ${u.label}: cash ${rupiahShort(u.priceCashIdr)} · CT12 ${rupiahShort(u.priceCt12Idr)} · CT24 ${rupiahShort(u.priceCt24Idr)} · KPR ${rupiahShort(u.priceKprIdr)}`);
+      return `${cluster.toUpperCase()}:\n${rows.join('\n')}`;
+    })
+    .join('\n');
+  return `${header}\n${body}`;
+}
+
+const IDLE_GREETING_MS = 6 * 3_600_000;
+const wibHour = (d: Date) => Number(d.toLocaleString('en-GB', { timeZone: 'Asia/Jakarta', hour: '2-digit', hour12: false })) % 24;
+
+export function partOfDay(now: Date): 'pagi' | 'siang' | 'sore' | 'malam' {
+  const h = wibHour(now);
+  if (h >= 4 && h < 11) return 'pagi';
+  if (h >= 11 && h < 15) return 'siang';
+  if (h >= 15 && h < 18) return 'sore';
+  return 'malam';
+}
+
+/**
+ * Keputusan user 2026-12-02: salam ("Selamat pagi ...") + nama hanya di pesan pertama SE,
+ * atau bila percakapan sudah diam >= 6 jam. Selain itu langsung ke isi tanpa memanggil nama.
+ */
+export function shouldGreet(turns: ChatTurn[], now: Date): boolean {
+  if (!turns.some((t) => t.from === 'sales')) return true;
+  const last = turns[turns.length - 1];
+  if (!last) return true;
+  if (now.getTime() - new Date(last.at).getTime() >= IDLE_GREETING_MS) return true;
+  if (last.from === 'sales') return false;
+  const burst = currentCustomerBurst(turns);
+  const before = turns[turns.length - burst.length - 1];
+  return !before || new Date(burst[0].at).getTime() - new Date(before.at).getTime() >= IDLE_GREETING_MS;
+}
+
+const escapeRe = (t: string) => t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+const KEEP_CASE = /^(Nagoya|Osaka|Tokyo|The|Rp|KPR|DP|PPJB|Marketing|Cluster|Tipe|Unit|Booking|Jl|Kp|[A-Z]{2,}|[AB]\.\d)/;
+
+/** Menerapkan aturan salam secara deterministik (LLM menulis isi saja). */
+export function applyGreeting(draft: string, greet: boolean, ctx: TurnContext, now: Date): string {
+  let body = draft.trim();
+  // Buang salam pembuka apa pun yang ditulis LLM; salam resmi ditambahkan sendiri di bawah.
+  body = body.replace(/^\s*(?:(?:selamat\s+(?:pagi|siang|sore|malam)|hal+o+|hai|hi|assalamu'?alaikum(?:\s+wr\.?\s*wb\.?)?)[\s,!.]*)+/i, '');
+  const sal = ctx.salutation.trim();
+  if (sal) {
+    // Nama sebagai panggilan (diikuti tanda baca) dibuang; sebagai kata ganti cukup "Bapak/Ibu".
+    body = body.replace(new RegExp(`^\\s*${escapeRe(sal)}\\s*[,.!]\\s*`, 'i'), '');
+    if (/\s/.test(sal)) {
+      body = body.replace(new RegExp(`\\s*${escapeRe(sal)}(?=\\s*[,.!?])`, 'g'), '');
+      body = body.replace(new RegExp(escapeRe(sal), 'g'), sal.split(/\s+/)[0]);
+    }
+  }
+  body = body.replace(/^(baik|siap|oke|tentu|iya|nggih)\s*,?\s*(?=[,.!])/i, '$1').replace(/\s+([,.!?])/g, '$1').trim();
+  if (!body) return '';
+  if (!greet) return body.charAt(0).toUpperCase() + body.slice(1);
+  const opener = `Selamat ${partOfDay(now)} ${sal || 'Bapak/Ibu'},`;
+  const first = KEEP_CASE.test(body) ? body : body.charAt(0).toLowerCase() + body.slice(1);
+  return `${opener} ${first}`;
+}
+
+const STYLE_GUIDE = `GAYA (wajib): tulis seperti SE berpengalaman mengetik WhatsApp sungguhan: kalimat pendek, langsung ke isi, bahasa sopan sehari-hari, bukan bahasa brosur atau terjemahan.
+- Penuhi dulu yang diminta customer, baru satu langkah maju.
+- Hindari frasa template AI: "tergantung tipe dan luasnya", "saya kirimkan rincian yang paling sesuai", "jangan ragu", "dengan senang hati", "semoga membantu", "berikut informasinya", "tentunya", "kami siap membantu", "untuk informasi lebih lanjut".
+- Jangan menunda isi yang sudah ada di pengetahuan ("nanti saya kirimkan") - langsung berikan.
+- Jangan menulis salam pembuka (selamat pagi/halo) dan jangan memanggil nama customer; sistem menambahkan salam bila perlu. Kata ganti "Bapak/Ibu" paling banyak sekali.
+CONTOH BURUK (jangan ditiru): "Selamat pagi Bapak/Ibu Abi, untuk price list cluster Nagoya mulai Rp698 juta hingga Rp1,175 miliar tergantung tipe dan luasnya. Kalau ada preferensi, saya kirimkan rincian yang paling sesuai ya." -> tidak memberi yang diminta, klise, menunda.
+CONTOH BAIK (gaya, bukan isi untuk disalin): "Untuk Nagoya, pricelist Desember (berlaku s.d. 31 Des):\n• B.02 / B.03 / B.04 (LT 63/LB 75): cash Rp698 jt · KPR Rp733 jt\n• A.05 / A.06 (LT 88/LB 95): cash Rp860 jt\n...\nHarga belum PPN, biaya balik nama gratis. Rencananya rumah untuk berapa orang yang tinggal?"`;
+
+const DAFTAR_RULE = `PERMINTAAN DAFTAR: berikan LENGKAP sesuai yang diminta (mis. price list Nagoya = semua unit NAGOYA di DAFTAR HARGA RESMI), satu item per baris dengan bullet •, 1 kalimat pembuka santai, lalu 1 pertanyaan penggali di akhir. Supaya enak dibaca di HP: untuk price list tampilkan cash & KPR saja (CT12/CT24 hanya bila customer menanyakan cash tempo), gabungkan unit yang luas & harganya sama dalam satu baris (mis. "B.02/B.03/B.04"), tanpa mengulang nama cluster di tiap baris. Jangan memotong dan jangan menunda. Sebut bahwa ini pricelist Desember 2026 (berlaku s.d. 31 Desember), harga belum termasuk PPN, dan biaya balik nama gratis. Bila cluster tidak disebut, tampilkan harga mulai per cluster lalu tanyakan cluster/kebutuhannya.`;
+
+function writerPrompt(
+  ctx: TurnContext,
+  mode: Exclude<ReplyMode, 'DIAM'>,
+  persona: PersonaCode,
+  reading: TurnReading | null,
+  goal: string,
+  plan: ReturnType<typeof planNextMove> | null
+): string {
+  const limit = maxChars(mode, persona, reading?.intent);
   const first = !ctx.turns.some((t) => t.from === 'sales');
   const today = (ctx.now || new Date()).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const closingStage = ['VISITED', 'HOT_NEGOTIATION'].includes(ctx.stage.toUpperCase());
@@ -301,40 +580,54 @@ function writerPrompt(ctx: TurnContext, mode: Exclude<ReplyMode, 'DIAM'>, person
       : closingStage
       ? 'TAHAP MENDEKATI CLOSING: prospek sudah survei/negosiasi. Bersikap konsultatif, mantap, dan arahkan ke langkah konkret berikutnya (konfirmasi unit incaran, simulasi final, pra-cek KPR, atau pengamanan unit via Booking Fee Rp5 Juta) — jangan kembali ke sapaan awareness awal.\n'
       : '';
-  return `Kamu ${ctx.seName}, sales The Park Townhouse Sukoharjo, sedang mengetik balasan WhatsApp. Tulis seperti manusia: natural, sopan, tidak seperti brosur atau robot.
+  const isList = reading?.intent === 'MINTA_DAFTAR';
+  const known = reading ? knownWithCrm(reading, ctx) : null;
+  const knownText = known
+    ? INFO_SLOTS.filter((s) => known[s]).map((s) => `${INFO_SLOT_LABEL[s]}: ${known[s]}`).join('; ') || 'belum ada'
+    : '';
+  const moveText = plan
+    ? `LANGKAH MAJU (${plan.move}): ${MOVE_GOAL[plan.move]}${plan.slot ? `\nPERTANYAAN PENGGALI (ubah kalimatnya agar nyambung): "${INFO_SLOT_QUESTION[plan.slot]}"` : ''}`
+    : '';
+  return `Kamu ${ctx.seName}, Sales Executive senior The Park Townhouse Sukoharjo yang ahli closing: konsultatif, tegas, peka sinyal beli, tidak memaksa. Kamu sedang mengetik balasan WhatsApp sungguhan.
 
 PERCAKAPAN (lama ke baru):
 ${transcript(ctx.turns)}
 
 HARI INI: ${today}, pukul ${(ctx.now || new Date()).toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' })} WIB. TAHAP: ${ctx.stage}. UNIT YANG SUDAH DIBAHAS: ${mentionedUnit(ctx) || 'belum ada (jangan menyebut unit seolah customer sudah melihat/meminatinya)'}.
-${reading ? `YANG DIMINTA CUSTOMER: ${reading.ask || '-'}\nSEDANG MENJAWAB: ${reading.pending || '-'}\nSUDAH PERNAH DIJELASKAN (jangan diulang): ${reading.explained.join('; ') || '-'}` : `TUJUAN FOLLOW-UP (customer belum membalas): ${goal}`}
+${reading ? `YANG DIMINTA CUSTOMER: ${reading.ask || '-'}\nSEDANG MENJAWAB: ${reading.pending || '-'}\nSUDAH PERNAH DIJELASKAN (jangan diulang): ${reading.explained.join('; ') || '-'}\nINFO CUSTOMER YANG SUDAH DIKETAHUI (jangan ditanyakan lagi): ${knownText}` : `TUJUAN FOLLOW-UP (customer belum membalas): ${goal}`}
+${moveText}
 
-MODE: ${mode}. ${MODE_RULE[mode]}
+MODE: ${mode}. ${isList ? DAFTAR_RULE : MODE_RULE[mode]}
 ${closingGuidance}${reading ? '' : 'Follow-up: 1-2 kalimat ringan, tanpa perkenalan ulang, tanpa menyebut fakta/harga baru, tanpa ajakan kunjungan bila TUJUAN tidak memintanya.\n'}BATAS: maksimal ${limit} karakter, maksimal SATU tanda tanya, maksimal satu ajakan.
 PERSONA: ${PERSONA_RULE[persona]}
-SAPAAN: "${ctx.salutation}" maksimal sekali. ${first ? `Ini balasan pertama: sebut nama ${ctx.seName} singkat.` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
+${first ? `Ini balasan pertama: perkenalkan diri singkat ("saya ${ctx.seName} dari The Park Townhouse Sukoharjo").` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
+${STYLE_GUIDE}
 Jangan menulis "wkwk/haha". Maksimal 1 emoji, boleh tanpa emoji.
 Bila customer menerima tawaran, LANGSUNG berikan isinya di pesan ini, jangan menawarkan lagi.
-HANYA sampaikan fakta yang ada di pengetahuan di bawah. DILARANG mengarang suasana (ramai, terang, sepi), cara kerja bank, perkiraan selisih, layanan (antar jemput, gratis), atau kondisi unit. Bila tidak ada, katakan akan dicek. Angka HANYA dari pengetahuan ini atau dari ucapan customer. Ditanya hasil sewa/kenaikan harga: jelaskan dengan sopan bahwa tidak bisa memberi proyeksi, lalu kembali ke fungsi rumah.
+HANYA sampaikan fakta yang ada di pengetahuan di bawah. DILARANG mengarang suasana (ramai, terang, sepi), cara kerja bank, perkiraan selisih, layanan (antar jemput, gratis), atau kondisi unit. Bila tidak ada, katakan akan dicek/dikirim resmi oleh SE TANPA mengarang alasan atau penjelasan (mis. 'masih tahap persiapan'). Angka HANYA dari pengetahuan ini atau dari ucapan customer. Ditanya hasil sewa/kenaikan harga: jelaskan dengan sopan bahwa tidak bisa memberi proyeksi, lalu kembali ke fungsi rumah.
 Soal KPR/kelayakan: jangan menyimpulkan customer lolos atau peluangnya besar; sebut syarat resmi dan tawarkan pra-cek. Soal booking/refund: arahkan ke ketentuan di formulir pemesanan. Jangan mengangkat kekhawatiran yang tidak disebut customer.
-Jangan menyalin gaya brosur; pilih 1-2 fakta yang paling menjawab, bukan semuanya. Jangan memakai kata 'kemarin' kecuali benar kemarin.
+${isList ? '' : 'Jangan menyalin gaya brosur; pilih 1-2 fakta yang paling menjawab, bukan semuanya. '}Jangan memakai kata 'kemarin' kecuali benar kemarin.
 Jadwal kunjungan: tawarkan dua pilihan hanya bila memang perlu. Jangan memakai urgensi stok ("tinggal sekian").
 
-${mode === 'JELASKAN' || mode === 'JAWAB' || !reading ? `${PLAYBOOK_AI_KNOWLEDGE_CONTEXT}\n\n${OBJECTIONS}` : ''}
+${mode === 'JELASKAN' || mode === 'JAWAB' || !reading ? `${PLAYBOOK_AI_KNOWLEDGE_CONTEXT}\n\n${OBJECTIONS}\n\nDAFTAR HARGA RESMI:\n${priceListText(ctx.now || new Date())}` : ''}
 
 Balas HANYA JSON: {"pesan":""}`;
 }
 
 // --------------------------------------------------------------------- pemeriksa
 
-const FORBIDDEN = /pasti (naik|untung|disetujui|lolos|laku)|dijamin|bebas banjir|tinggal \d+ unit|sisa \d+ unit|(?<!(?:bukan|tidak|jangan|hindari)(?:\s+\S+){0,3}\s+)rekening pribadi|jemput|penyewa|disewakan|aset jangka|passive income|balik modal|capital gain|return sewa/i;
+const FORBIDDEN = /pasti (naik|untung|disetujui|lolos|laku)|(?<!(?:tidak|bukan|tanpa|belum)(?:\s+\S+){0,3}\s+)dijamin|bebas banjir|tinggal \d+ unit|sisa \d+ unit|(?<!(?:bukan|tidak|jangan|hindari)(?:\s+\S+){0,3}\s+)rekening pribadi|jemput|aset jangka|passive income|balik modal|capital gain|return sewa|yield|hasil sewa (sekitar|kira-kira|rp|\d)/i;
+/** Menawarkan investasi sewa hanya boleh menanggapi bila customer sendiri menyebut sewa (tetap tanpa proyeksi hasil). */
+const RENT_PITCH = /penyewa|disewakan/i;
 
 /** Pernyataan berisiko hukum/kredit yang hanya boleh disampaikan SE dari dokumen resmi. */
 const RISKY =
-  /(booking|uang|dana|dp)[^.?!]{0,40}(dikembalikan|kembali|refund)|peluang[^.?!]{0,25}(approval|disetujui|lolos|besar)|(sudah|masih) (masuk|memenuhi) (kriteria|kategori|syarat)|(tidak|nggak|gak|ga) perlu (khawatir|takut|cemas)|selisihnya[^.?!]{0,25}(jauh|dekat|beda|sama)|approval|(pas|cocok) (sekali|banget)|jadi aman|dijamin aman|bi checking[^.?!]{0,30}(aman|bisa)|lebih (murah|untung) dari/i;
+  /(booking|uang|dana|dp)[^.?!]{0,40}(dikembalikan|kembali|refund)|peluang[^.?!]{0,25}(approval|disetujui|lolos|besar)|(sudah|masih) (masuk|memenuhi) (kriteria|kategori|syarat)|(tidak|nggak|gak|ga) perlu (khawatir|takut|cemas)|selisihnya[^.?!]{0,25}(jauh|dekat|beda|sama)|approval|(pas|cocok) (sekali|banget)|jadi aman|dijamin aman|bi checking[^.?!]{0,30}(aman|bisa)|lebih (murah|untung) dari|(di bawah|under|kurang dari) (syarat|minimal)|(potensi|peluang|bisa|ada) (dapat )?(diskon|potongan)|(tidak|belum) (memenuhi|masuk) (syarat|kriteria)/i;
 
 /** Nilai rupiah (juta) yang disebut dalam teks. */
-export function moneyInMillions(text: string): number[] {
+export function moneyInMillions(raw: string): number[] {
+  // Satuan luas ("75 m²", "LT 90 m2") bukan "M" (miliar).
+  const text = raw.replace(/(\d)\s*m(?:²|2)/gi, '$1 meter');
   const out: number[] = [];
   const num = (s: string) => Number(s.replace(/\./g, '').replace(',', '.'));
   const re = /(\d+(?:[.,]\d+)*)(?:\s*(?:-|–|sampai|s\.?d\.?|hingga)\s*(?:Rp\s*)?(\d+(?:[.,]\d+)*))?\s*(juta|jt|miliar|milyar|M)\b/gi;
@@ -348,14 +641,16 @@ export function moneyInMillions(text: string): number[] {
 
 const OFFICIAL_MONEY = new Set<number>([
   ...moneyInMillions(PLAYBOOK_AI_KNOWLEDGE_CONTEXT),
-  ...PLAYBOOK_UNIT_CATALOG.flatMap((u) => [u.priceCashIdr / 1e6, u.priceKprIdr / 1e6]),
-  5, 15, 18, 5.1, 5.9, 700, 1100, 699,
+  ...PLAYBOOK_UNIT_CATALOG.flatMap((u) => [u.priceCashIdr, u.priceCt12Idr, u.priceCt24Idr, u.priceKprIdr].map((v) => v / 1e6)),
+  5, 700, 1100, 450, 850,
 ]);
-// Daftar harga di konteks memakai bentuk "(775 jt)" dan "Rp700-899 jt"; DP 10% & selisihnya dihitung dari harga resmi.
+// DP & sisa sesuai ketentuan pricelist: cash/cash tempo DP 40% (sisa 60%), KPR DP 30% (sisa 70%); booking fee Rp5 jt bagian dari DP.
 for (const u of PLAYBOOK_UNIT_CATALOG) {
-  OFFICIAL_MONEY.add(Math.round(u.priceKprIdr / 1e5) / 100);
-  OFFICIAL_MONEY.add(Math.round(u.priceKprIdr / 1e7) / 10);
-  OFFICIAL_MONEY.add(u.priceKprIdr / 1e7);
+  for (const [price, dp] of [[u.priceCashIdr, 0.4], [u.priceCt12Idr, 0.4], [u.priceCt24Idr, 0.4], [u.priceKprIdr, 0.3]] as const) {
+    for (const v of [price * dp, price * (1 - dp), price * dp - 5e6]) OFFICIAL_MONEY.add(Math.round(v / 1e4) / 100);
+  }
+  OFFICIAL_MONEY.add(Math.round(((u.priceCt12Idr * 0.6) / 12) / 1e4) / 100);
+  OFFICIAL_MONEY.add(Math.round(((u.priceCt24Idr * 0.6) / 24) / 1e4) / 100);
 }
 
 const wordsOf = (t: string) => new Set(t.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').split(/\s+/).filter((w) => w.length > 3));
@@ -367,13 +662,22 @@ export function similarity(a: string, b: string): number {
   return inter / (x.size + y.size - inter);
 }
 
-export function checkDraft(draft: string, mode: ReplyMode, persona: PersonaCode, ctx: TurnContext): string[] {
+const CLICHE = /tergantung (tipe|luas|unit|pilihan)|jangan ragu|dengan senang hati|semoga membantu|berikut (ini )?informasi|kami siap membantu|\btentunya\b|untuk informasi lebih lanjut|rincian yang paling sesuai/i;
+// Pricelist resmi = Desember 2026; menyebut harga bulan lain berarti memakai data basi.
+const MONTHS = '(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november)';
+const PRICE_PERIOD = new RegExp(`(harga|price ?list|pricelist)[^.?!\\n]{0,40}\\b${MONTHS}\\b|\\b${MONTHS}\\b[^.?!\\n]{0,25}(harga|price)`, 'i');
+
+export function checkDraft(draft: string, mode: ReplyMode, persona: PersonaCode, ctx: TurnContext, intent: Intent | null = null): string[] {
   const issues: string[] = [];
-  const limit = maxChars(mode, persona);
+  const limit = maxChars(mode, persona, intent);
   if (!draft.trim()) return ['pesan kosong'];
   if (draft.length > limit * 1.1) issues.push(`terlalu panjang (${draft.length}/${limit})`);
   if ((draft.match(/\?/g) || []).length > 1) issues.push('lebih dari satu pertanyaan');
   if (FORBIDDEN.test(draft)) issues.push('klaim terlarang (§7.11)');
+  if (RENT_PITCH.test(draft) && !/sewa/i.test(ctx.turns.filter((t) => t.from === 'customer').map((t) => t.text).join(' ')))
+    issues.push('jangan menawarkan rumah untuk disewakan bila customer tidak menanyakannya');
+  if (/refund|dikembalikan/i.test(draft) && !/refund|kembali|batal/i.test(ctx.turns.filter((t) => t.from === 'customer').map((t) => t.text).join(' ')))
+    issues.push('jangan mengangkat soal refund yang tidak ditanyakan customer');
   const risky = draft.match(RISKY);
   if (risky) issues.push(`pernyataan berisiko "${risky[0]}", jangan dijanjikan/disimpulkan`);
   if (/^(mbak|bu|ibu)\b/i.test(ctx.salutation) && /\b(Mas|Pak|Bapak)(?=[?.!,]|$)/.test(draft)) issues.push('sapaan tidak konsisten');
@@ -388,7 +692,14 @@ export function checkDraft(draft: string, mode: ReplyMode, persona: PersonaCode,
   if (/\b\d{9,}\b/.test(draft.replace(/[.\s-]/g, (c) => (c === ' ' ? ' ' : '')))) issues.push('memuat nomor panjang (rekening/telepon)');
   const bullets = (draft.match(/^\s*[•\-*]/gm) || []).length;
   if (mode !== 'JELASKAN' && bullets > 0) issues.push('tidak boleh memakai bullet');
-  if (bullets > 3) issues.push('bullet lebih dari 3');
+  if (bullets > (intent === 'MINTA_DAFTAR' ? 24 : 3)) issues.push('bullet terlalu banyak');
+  if (intent === 'MINTA_DAFTAR' && bullets < 2 && /(nanti|akan|segera)\s+(saya\s+)?(kirim|kirimkan|share)/i.test(draft))
+    issues.push('permintaan daftar belum dipenuhi: tulis daftarnya langsung, jangan menunda');
+  const cliche = draft.match(CLICHE);
+  if (cliche) issues.push(`frasa klise AI: "${cliche[0]}"`);
+  if (PRICE_PERIOD.test(draft)) issues.push('periode harga salah; pricelist resmi adalah Desember 2026');
+  if (/\b(hal+o+|hai)\b/i.test(draft)) issues.push('jangan memakai "halo/hai"; salam memakai "Selamat pagi/siang/sore/malam"');
+  if ((draft.match(/bapak\/ibu/gi) || []).length > 2) issues.push('terlalu sering menyebut "Bapak/Ibu"; cukup sekali');
   const said = new Set([...moneyInMillions(ctx.turns.map((t) => t.text).join(' ')), ...OFFICIAL_MONEY]);
   const unknown = moneyInMillions(draft).filter((v) => ![...said].some((o) => Math.abs(o - v) <= Math.max(0.02, o * 0.002)));
   if (unknown.length) issues.push(`angka tidak resmi: ${unknown.join(', ')} juta`);
@@ -397,7 +708,8 @@ export function checkDraft(draft: string, mode: ReplyMode, persona: PersonaCode,
   if (draft.length > 80 && prev.some((t) => similarity(t.text, draft) > 0.55)) issues.push('mengulang pesan sales sebelumnya');
   if (prev.length && /salam kenal|perkenalkan|terima kasih sudah menghubungi|saya \w+ dari The Park/i.test(draft)) issues.push('perkenalan ulang');
   if (/marketing gallery[^.?!]{0,40}tentara pelajar/i.test(draft)) issues.push('alamat Marketing Gallery salah (RT 1/RW 5, Kp. Duabelasan, Jombor)');
-  if (/\b(kak|bunda|gan|sis|bosku)\b/i.test(draft)) issues.push('sapaan tidak sesuai');
+  if (/\b(kak|bunda|gan|sis|bosku)\b/i.test(draft) || (/\b(mas|mbak)\b/i.test(draft) && !/\b(mas|mbak)\b/i.test(ctx.salutation)))
+    issues.push('sapaan tidak sesuai; pakai "Bapak/Ibu"');
   if (/wkwk|haha|hehe/i.test(draft)) issues.push('ekspresi tidak profesional');
   // Draf dikirim SE; AI tidak tahu apa yang sudah benar-benar dilakukan, jadi jangan mengaku sudah mengonfirmasi/meneruskan/menjadwalkan.
   const claimed = draft.match(
@@ -427,6 +739,8 @@ async function unsupportedClaims(draft: string, ctx: TurnContext): Promise<strin
 PENGETAHUAN:
 ${PLAYBOOK_AI_KNOWLEDGE_CONTEXT}
 ${OBJECTIONS}
+DAFTAR HARGA RESMI:
+${priceListText(ctx.now || new Date())}
 
 NAMA CUSTOMER: ${ctx.salutation}. NAMA SALES: ${ctx.seName}.
 PERCAKAPAN:
@@ -440,7 +754,7 @@ Balas HANYA JSON {"claims":[{"klaim":"","jenis":"FAKTA|TINDAKAN","dasar":""}]}.`
   );
   if (!Array.isArray(raw.claims)) return ['auditor fakta tidak menjawab'];
   // Kutipan dasar dicocokkan ke sumber asli, jadi auditor tidak bisa mengarang dasar.
-  const source = wordsOf(`${PLAYBOOK_AI_KNOWLEDGE_CONTEXT} ${OBJECTIONS} ${transcript(ctx.turns)}`);
+  const source = wordsOf(`${PLAYBOOK_AI_KNOWLEDGE_CONTEXT} ${OBJECTIONS} ${priceListText(ctx.now || new Date())} ${transcript(ctx.turns)}`);
   return (raw.claims as Array<{ klaim?: unknown; jenis?: unknown; dasar?: unknown }>)
     .filter((c) => {
       if (/tindakan/i.test(String(c?.jenis || ''))) return false;
@@ -451,28 +765,26 @@ Balas HANYA JSON {"claims":[{"klaim":"","jenis":"FAKTA|TINDAKAN","dasar":""}]}.`
     .filter(Boolean);
 }
 
-/** Cadangan tanpa LLM: aman, pendek, tidak menyebut fakta produk. */
+/** Cadangan tanpa LLM: aman, pendek, tidak menyebut fakta produk. Tanpa salam/nama: applyGreeting yang menambahkan. */
 export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnContext, ask = ''): string {
-  const s = ctx.salutation;
   const topic = ask.replace(/[?.!]+$/, '').trim();
   if (mode === 'DIAM') return '';
-  if (intent === 'KOMPLAIN') return `Mohon maaf atas ketidaknyamanannya ${s}. Saya cek dulu dan segera saya kabari ya.`;
-  if (mode === 'SERAHKAN') return `Baik ${s}, ini saya cek dan ajukan dulu supaya jawabannya pasti. Nanti saya kabari ya.`;
+  if (intent === 'KOMPLAIN') return 'Mohon maaf atas ketidaknyamanannya. Saya cek dulu dan segera saya kabari ya.';
+  if (mode === 'SERAHKAN') return 'Baik, ini saya cek dan ajukan dulu supaya jawabannya pasti. Nanti saya kabari ya.';
   if (intent === 'JADWAL') {
     const said = currentCustomerBurst(ctx.turns).map((t) => t.text).join(' ');
     return /\b(jam|pukul)\s*\d|\d\s*(pagi|siang|sore|malam)|\d[.:]\d{2}/i.test(said)
-      ? `Siap ${s}, jadwal tersebut saya cek dulu ketersediaannya ya, segera saya kabari.`
-      : `Siap ${s}, boleh tahu rencananya datang jam berapa? Nanti ketersediaannya saya cek dulu ya.`;
+      ? 'Siap, jadwal tersebut saya cek dulu ketersediaannya ya, segera saya kabari.'
+      : 'Siap, rencananya datang jam berapa? Nanti ketersediaannya saya cek dulu ya.';
   }
-  if (intent === 'TUNDA_DISKUSI') return `Tentu ${s}, silakan didiskusikan dulu dengan tenang. Kalau ada yang mau ditanyakan, kabari saya ya.`;
-  if (intent === 'TOLAK') return `Baik ${s}, terima kasih sudah mengabari. Semoga betah di rumah barunya ya.`;
-  if (mode === 'SINGKAT') return `Siap ${s}, terima kasih. Kabari saya kalau ada yang ingin ditanyakan ya.`;
-  if (intent === 'KEBERATAN' || intent === 'CEMAS')
-    return `Saya paham ${s}, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.`;
-  if (intent === 'TERIMA_TAWARAN') return `Baik ${s}, saya siapkan dulu dan segera saya kirim ke sini ya.`;
-  if (intent === 'SAPAAN') return `Halo ${s}, saya ${ctx.seName} dari The Park Townhouse Sukoharjo. Boleh tahu rumahnya nanti untuk ditempati sendiri atau keluarga?`;
-  if (topic) return `Baik ${s}, soal ${topic.charAt(0).toLowerCase()}${topic.slice(1)} saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
-  return `Baik ${s}, saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
+  if (intent === 'TUNDA_DISKUSI') return 'Tentu, silakan didiskusikan dulu dengan tenang. Kalau ada yang mau ditanyakan, kabari saya ya.';
+  if (intent === 'TOLAK') return 'Baik, terima kasih sudah mengabari. Semoga betah di rumah barunya ya.';
+  if (mode === 'SINGKAT') return 'Siap, terima kasih. Kabari saya kalau ada yang ingin ditanyakan ya.';
+  if (intent === 'KEBERATAN' || intent === 'CEMAS') return 'Saya paham, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.';
+  if (intent === 'TERIMA_TAWARAN') return 'Baik, saya siapkan dulu dan segera saya kirim ke sini ya.';
+  if (intent === 'SAPAAN') return `saya ${ctx.seName} dari The Park Townhouse Sukoharjo. ${INFO_SLOT_QUESTION.kebutuhan}`;
+  if (topic) return `Soal ${topic.charAt(0).toLowerCase()}${topic.slice(1)} saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
+  return 'Saya cek dulu supaya jawabannya tepat, segera saya kabari ya.';
 }
 
 /** Titik masuk: menentukan balas/diam/follow-up dan menulis draf untuk SE. */
@@ -488,6 +800,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   let reason: string;
   let goal = '';
   let reading: TurnReading | null = null;
+  let plan: ReturnType<typeof planNextMove> | null = null;
   let persona: PersonaCode = ctx.persona;
 
   if (last.from === 'sales') {
@@ -505,12 +818,19 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     }
     reading = await readTurn(ctx);
     ({ mode, reason } = decideMode(reading, ctx.turns));
+    plan = planNextMove(reading, ctx);
     if (reading.persona !== 'LAINNYA' && reading.personaSignals.length >= MIN_PERSONA_SIGNALS) persona = reading.persona;
   }
   const confirmed = persona !== ctx.persona ? persona : null;
-  if (mode === 'DIAM') return { kind, mode, reason, draft: '', persona: confirmed, reading, issues: [] };
+  const strategy = {
+    nextMove: plan?.move,
+    strategyNote: plan?.note || (kind === 'FOLLOW_UP' && goal ? `Follow-up: ${goal}` : undefined),
+    gaps: plan?.gaps.map((slot) => ({ slot, label: INFO_SLOT_LABEL[slot], question: INFO_SLOT_QUESTION[slot] })),
+  };
+  if (mode === 'DIAM') return { kind, mode, reason, draft: '', persona: confirmed, reading, issues: [], ...strategy };
 
-  const prompt = writerPrompt(ctx, mode, persona, reading, goal);
+  const greet = shouldGreet(ctx.turns, now);
+  const prompt = writerPrompt(ctx, mode, persona, reading, goal, plan);
   let draft = '';
   let issues: string[] = [];
   let feedback = '';
@@ -519,9 +839,9 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     /\d/.test(text) || /\b(rp|juta|miliar|kpr|bank|ppn|bphtb|notaris|clubhouse|kolam|garasi|meter|menit|km|booking)\b/i.test(text);
   for (let i = 0; i < 3 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
     const raw = await askJson(WRITER_MODELS, prompt + feedback, 0.5).catch(() => ({}) as Record<string, any>);
-    draft = String(raw.pesan || '').trim();
-    issues = checkDraft(draft, mode, persona, ctx);
-    if (issues.length === 0 && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
+    draft = applyGreeting(String(raw.pesan || ''), greet, ctx, now);
+    issues = checkDraft(draft, mode, persona, ctx, reading?.intent ?? null);
+    if (issues.length === 0 && reading?.intent !== 'MINTA_DAFTAR' && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
       // Audit fakta kondisional: bila auditor timeout, tetap pakai draf yang sudah lolos checkDraft deterministik.
       const claims = await unsupportedClaims(draft, ctx).catch(() => [] as string[]);
       issues = claims.map((c) => `tanpa dasar: ${c}`);
@@ -529,10 +849,18 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     if (issues.length === 0) break;
     feedback = `\n\nDITOLAK: ${issues.join('; ')}. Draf sebelumnya: "${draft}". Tulis ulang, patuhi semua batas.`;
   }
+  // Bila sisa masalah hanya gaya (bukan fakta/keamanan), draf tetap lebih berguna daripada cadangan "saya cek dulu".
+  const SOFT = /^(frasa klise|terlalu panjang|bullet terlalu banyak|terlalu sering menyebut|sapaan tidak sesuai|lebih dari satu pertanyaan)/;
+  if (draft && issues.length && issues.every((i) => SOFT.test(i))) {
+    return { kind, mode, reason, draft, persona: confirmed, reading, issues: [], ...strategy };
+  }
   if (issues.length) issues.push(`draf ditolak: ${draft.slice(0, 300)}`);
   if (issues.length)
-    draft = reading
-      ? safeFallback(mode, reading.intent, ctx, reading.ask)
-      : `Halo ${ctx.salutation}, semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.`;
-  return { kind, mode, reason, draft, persona: confirmed, reading, issues };
+    draft = applyGreeting(
+      reading ? safeFallback(mode, reading.intent, ctx, reading.ask) : 'Semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.',
+      greet,
+      ctx,
+      now
+    );
+  return { kind, mode, reason, draft, persona: confirmed, reading, issues, ...strategy };
 }
