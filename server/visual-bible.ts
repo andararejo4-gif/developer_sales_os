@@ -6,6 +6,7 @@
 // ============================================================================
 
 import path from 'node:path';
+import { ENTRY_PRICE_LABEL } from '../src/lib/kb/playbook-v1-2-knowledge';
 
 export type UnitType = 75 | 95 | 110;
 export type FunnelStage = 'TOFU' | 'MOFU' | 'BOFU';
@@ -155,7 +156,7 @@ function buildGrandCardBlock(spec: PosterTextSpec): string[] {
     (f, i) =>
       `column ${i + 1}: icon ${f.icon}, bold ivory title "${f.title}", smaller ivory line "${f.sub}"`
   ).join('. ');
-  const price = cleanText(spec.priceLabel || 'Rp650 Jutaan');
+  const price = cleanText(spec.priceLabel || ENTRY_PRICE_LABEL);
   return [
     'GRAND BOTTOM CARD (luxurious like a five-star hotel invitation, real depth):',
     '- PANEL: one compact floating panel whose highest point is at 73% of the image height, inset 6% from left and right, top edge a symmetric classical arch with rounded shoulders and a gentle raised crest in the centre. Polished emerald glass, gradient from #0F6B52 glowing at top centre to near-black #04271D at the bottom, faint botanical engraving inside. Double champagne-gold bevelled metallic frame with glints at the corners, golden halo along the top edge, deep soft shadow behind. A small ornate gold laurel emblem (no letters) sits on the crest.',

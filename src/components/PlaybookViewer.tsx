@@ -307,7 +307,7 @@ export function PlaybookViewer({
                       {[
                         {
                           title: '1. Respon Cepat Lead Baru (SLA ≤ 5 Menit)',
-                          text: 'Halo Bapak/Ibu [Nama], salam kenal. Saya [Nama SE] dari The Park Townhouse Sukoharjo. Untuk unit 2 lantai Japandi Modern mulai Rp650 Jt (sudah garasi dalam & clubhouse tanpa biaya membership). Rencana untuk hunian keluarga atau investasi, Bapak/Ibu?',
+                          text: 'Selamat [pagi/siang/sore] Bapak/Ibu [Nama], salam kenal. Saya [Nama SE] dari The Park Townhouse Sukoharjo. Untuk unit 2 lantai Japandi Modern mulai Rp698 Jt (sudah garasi dalam & clubhouse tanpa biaya membership). Rencana untuk hunian keluarga atau investasi, Bapak/Ibu?',
                         },
                         {
                           title: '2. Skrip Telepon Undangan Survei Akhir Pekan',
@@ -667,7 +667,7 @@ export function PlaybookViewer({
                 {[
                   {
                     title: 'Skenario 1: Keberatan Harga',
-                    objection: '"Harganya mulai Rp650 Juta agak tinggi dibanding perumahan lain di Sukoharjo."',
+                    objection: '"Harganya mulai Rp698 Juta agak tinggi dibanding perumahan lain di Sukoharjo."',
                     bestOption: 'A. Jelaskan value 2 lantai, garasi dalam, one-gate RFID, dan fasilitas Clubhouse tanpa iuran membership seumur hidup.',
                     badOption: 'B. Langsung menawarkan potongan harga Rp50 Juta tanpa persetujuan SM.',
                     point: 'Fakta: Nagoya B.02-B.04 sudah termasuk fasilitas clubhouse kolam renang & mini golf.',

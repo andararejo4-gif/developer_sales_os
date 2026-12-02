@@ -337,29 +337,63 @@ export function evaluatePlaybookBant(
   };
 }
 
+/** Masa berlaku pricelist resmi; setelah lewat, AI tidak menyebut angka dan meminta SE mengirim pricelist terbaru. */
+export const PRICELIST_PERIOD = { label: 'Desember 2026', stage: 'Tahap 5 · Finale Launching', validFrom: '2026-12-01', validUntil: '2026-12-31' };
+
 /**
- * Daftar Unit & Kelompok Harga Resmi (Cash Keras Nov 2026) sesuai Bab 1.1 Playbook v1.2 (Hal. 4)
+ * Pricelist Konsumen Desember 2026 (PDF resmi, berlaku 1-31 Desember 2026). 30 unit, urut harga cash.
+ * Tipe pada pricelist = luas bangunan (LB). Harga belum termasuk PPN.
  */
 export const PLAYBOOK_UNIT_CATALOG = [
-  { label: 'Nagoya B.02 (LT 63/LB 75 · Gold 3KT)', cluster: 'Nagoya', priceCashIdr: 650000000, priceKprIdr: 683000000, group: '< Rp700 juta' },
-  { label: 'Nagoya B.03 (LT 63/LB 75 · Gold 3KT)', cluster: 'Nagoya', priceCashIdr: 650000000, priceKprIdr: 683000000, group: '< Rp700 juta' },
-  { label: 'Nagoya B.04 (LT 63/LB 75 · Gold 3KT)', cluster: 'Nagoya', priceCashIdr: 650000000, priceKprIdr: 683000000, group: '< Rp700 juta' },
-  { label: 'Tokyo B.03 (Gold 3KT)', cluster: 'Tokyo', priceCashIdr: 775000000, priceKprIdr: 815000000, group: 'Rp700–899 juta' },
-  { label: 'Nagoya A.05 (Gold/Diamond)', cluster: 'Nagoya', priceCashIdr: 800000000, priceKprIdr: 840000000, group: 'Rp700–899 juta' },
-  { label: 'Nagoya A.06 (Gold/Diamond)', cluster: 'Nagoya', priceCashIdr: 800000000, priceKprIdr: 840000000, group: 'Rp700–899 juta' },
-  { label: 'Osaka A.03 (Koridor Sudirman)', cluster: 'Osaka', priceCashIdr: 840000000, priceKprIdr: 882000000, group: 'Rp700–899 juta' },
-  { label: 'Tokyo B.06 (Gold 3KT)', cluster: 'Tokyo', priceCashIdr: 850000000, priceKprIdr: 892000000, group: 'Rp700–899 juta' },
-  { label: 'Nagoya A.04 (LT 88/LB 95)', cluster: 'Nagoya', priceCashIdr: 890000000, priceKprIdr: 935000000, group: 'Rp700–899 juta' },
-  { label: 'Nagoya A.07 (LT 88/LB 95)', cluster: 'Nagoya', priceCashIdr: 890000000, priceKprIdr: 935000000, group: 'Rp700–899 juta' },
-  { label: 'Osaka A.01 (Koridor Sudirman)', cluster: 'Osaka', priceCashIdr: 950000000, priceKprIdr: 998000000, group: 'Rp900–999 juta' },
-  { label: 'Tokyo B.01 (Modern Japandi)', cluster: 'Tokyo', priceCashIdr: 940000000, priceKprIdr: 987000000, group: 'Rp900–999 juta' },
-  { label: 'Osaka A.08 (Diamond 4KT · Big Lot)', cluster: 'Osaka', priceCashIdr: 1005000000, priceKprIdr: 1056000000, group: '>= Rp1 miliar' },
-  { label: 'Osaka A.06 (Diamond 4KT · Big Lot)', cluster: 'Osaka', priceCashIdr: 1025000000, priceKprIdr: 1076000000, group: '>= Rp1 miliar' },
-  { label: 'Nagoya B.06 (LB 110 · Diamond 4KT)', cluster: 'Nagoya', priceCashIdr: 1045000000, priceKprIdr: 1097000000, group: '>= Rp1 miliar' },
-  { label: 'Tokyo B.07 (LT 125 · Diamond 4KT)', cluster: 'Tokyo', priceCashIdr: 1090000000, priceKprIdr: 1145000000, group: '>= Rp1 miliar' },
-  { label: 'Nagoya B.07 (LB 110 · Diamond 4KT)', cluster: 'Nagoya', priceCashIdr: 1095000000, priceKprIdr: 1150000000, group: '>= Rp1 miliar' },
-  { label: 'Osaka A.09 (Flagship Diamond 4KT)', cluster: 'Osaka', priceCashIdr: 1150000000, priceKprIdr: 1208000000, group: '>= Rp1 miliar' },
+  { label: 'Nagoya B.02 (LT 63/LB 75)', cluster: 'Nagoya', lt: 63, lb: 75, priceCashIdr: 698000000, priceCt12Idr: 733000000, priceCt24Idr: 803000000, priceKprIdr: 733000000, group: '< Rp700 juta' },
+  { label: 'Nagoya B.03 (LT 63/LB 75)', cluster: 'Nagoya', lt: 63, lb: 75, priceCashIdr: 698000000, priceCt12Idr: 733000000, priceCt24Idr: 803000000, priceKprIdr: 733000000, group: '< Rp700 juta' },
+  { label: 'Nagoya B.04 (LT 63/LB 75)', cluster: 'Nagoya', lt: 63, lb: 75, priceCashIdr: 698000000, priceCt12Idr: 733000000, priceCt24Idr: 803000000, priceKprIdr: 733000000, group: '< Rp700 juta' },
+  { label: 'Tokyo B.03 (LT 93/LB 75)', cluster: 'Tokyo', lt: 93, lb: 75, priceCashIdr: 830000000, priceCt12Idr: 872000000, priceCt24Idr: 955000000, priceKprIdr: 872000000, group: 'Rp700–899 juta' },
+  { label: 'Nagoya A.05 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 860000000, priceCt12Idr: 903000000, priceCt24Idr: 989000000, priceKprIdr: 903000000, group: 'Rp700–899 juta' },
+  { label: 'Nagoya A.06 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 860000000, priceCt12Idr: 903000000, priceCt24Idr: 989000000, priceKprIdr: 903000000, group: 'Rp700–899 juta' },
+  { label: 'Osaka A.03 (LT 90/LB 95)', cluster: 'Osaka', lt: 90, lb: 95, priceCashIdr: 900000000, priceCt12Idr: 945000000, priceCt24Idr: 1035000000, priceKprIdr: 945000000, group: 'Rp900–999 juta' },
+  { label: 'Tokyo B.06 (LT 90/LB 95)', cluster: 'Tokyo', lt: 90, lb: 95, priceCashIdr: 910000000, priceCt12Idr: 956000000, priceCt24Idr: 1047000000, priceKprIdr: 956000000, group: 'Rp900–999 juta' },
+  { label: 'Nagoya A.04 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 955000000, priceCt12Idr: 1003000000, priceCt24Idr: 1099000000, priceKprIdr: 1003000000, group: 'Rp900–999 juta' },
+  { label: 'Nagoya A.07 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 955000000, priceCt12Idr: 1003000000, priceCt24Idr: 1099000000, priceKprIdr: 1003000000, group: 'Rp900–999 juta' },
+  { label: 'Osaka A.07 (LT 100/LB 95)', cluster: 'Osaka', lt: 100, lb: 95, priceCashIdr: 970000000, priceCt12Idr: 1019000000, priceCt24Idr: 1116000000, priceKprIdr: 1019000000, group: 'Rp900–999 juta' },
+  { label: 'Nagoya A.03 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 975000000, priceCt12Idr: 1024000000, priceCt24Idr: 1122000000, priceKprIdr: 1024000000, group: 'Rp900–999 juta' },
+  { label: 'Nagoya A.08 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 985000000, priceCt12Idr: 1035000000, priceCt24Idr: 1133000000, priceKprIdr: 1035000000, group: 'Rp900–999 juta' },
+  { label: 'Nagoya A.02 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 990000000, priceCt12Idr: 1040000000, priceCt24Idr: 1139000000, priceKprIdr: 1040000000, group: 'Rp900–999 juta' },
+  { label: 'Nagoya B.05 (LT 99/LB 110)', cluster: 'Nagoya', lt: 99, lb: 110, priceCashIdr: 990000000, priceCt12Idr: 1040000000, priceCt24Idr: 1139000000, priceKprIdr: 1040000000, group: 'Rp900–999 juta' },
+  { label: 'Osaka A.02 (LT 90/LB 95)', cluster: 'Osaka', lt: 90, lb: 95, priceCashIdr: 1000000000, priceCt12Idr: 1050000000, priceCt24Idr: 1150000000, priceKprIdr: 1050000000, group: '>= Rp1 miliar' },
+  { label: 'Osaka A.04 (LT 90/LB 95)', cluster: 'Osaka', lt: 90, lb: 95, priceCashIdr: 1000000000, priceCt12Idr: 1050000000, priceCt24Idr: 1150000000, priceKprIdr: 1050000000, group: '>= Rp1 miliar' },
+  { label: 'Nagoya A.09 (LT 88/LB 95)', cluster: 'Nagoya', lt: 88, lb: 95, priceCashIdr: 1005000000, priceCt12Idr: 1056000000, priceCt24Idr: 1156000000, priceKprIdr: 1056000000, group: '>= Rp1 miliar' },
+  { label: 'Tokyo B.02 (LT 90/LB 95)', cluster: 'Tokyo', lt: 90, lb: 95, priceCashIdr: 1010000000, priceCt12Idr: 1061000000, priceCt24Idr: 1162000000, priceKprIdr: 1061000000, group: '>= Rp1 miliar' },
+  { label: 'Tokyo B.05 (LT 90/LB 95)', cluster: 'Tokyo', lt: 90, lb: 95, priceCashIdr: 1010000000, priceCt12Idr: 1061000000, priceCt24Idr: 1162000000, priceKprIdr: 1061000000, group: '>= Rp1 miliar' },
+  { label: 'Osaka A.01 (LT 90/LB 95)', cluster: 'Osaka', lt: 90, lb: 95, priceCashIdr: 1030000000, priceCt12Idr: 1082000000, priceCt24Idr: 1185000000, priceKprIdr: 1082000000, group: '>= Rp1 miliar' },
+  { label: 'Osaka A.05 (LT 90/LB 95)', cluster: 'Osaka', lt: 90, lb: 95, priceCashIdr: 1030000000, priceCt12Idr: 1082000000, priceCt24Idr: 1185000000, priceKprIdr: 1082000000, group: '>= Rp1 miliar' },
+  { label: 'Tokyo B.01 (LT 90/LB 95)', cluster: 'Tokyo', lt: 90, lb: 95, priceCashIdr: 1030000000, priceCt12Idr: 1082000000, priceCt24Idr: 1185000000, priceKprIdr: 1082000000, group: '>= Rp1 miliar' },
+  { label: 'Tokyo B.04 (LT 90/LB 95)', cluster: 'Tokyo', lt: 90, lb: 95, priceCashIdr: 1030000000, priceCt12Idr: 1082000000, priceCt24Idr: 1185000000, priceKprIdr: 1082000000, group: '>= Rp1 miliar' },
+  { label: 'Osaka A.08 (LT 110/LB 110)', cluster: 'Osaka', lt: 110, lb: 110, priceCashIdr: 1080000000, priceCt12Idr: 1134000000, priceCt24Idr: 1242000000, priceKprIdr: 1134000000, group: '>= Rp1 miliar' },
+  { label: 'Osaka A.06 (LT 100/LB 95)', cluster: 'Osaka', lt: 100, lb: 95, priceCashIdr: 1100000000, priceCt12Idr: 1155000000, priceCt24Idr: 1265000000, priceKprIdr: 1155000000, group: '>= Rp1 miliar' },
+  { label: 'Nagoya B.06 (LT 99/LB 110)', cluster: 'Nagoya', lt: 99, lb: 110, priceCashIdr: 1120000000, priceCt12Idr: 1176000000, priceCt24Idr: 1288000000, priceKprIdr: 1176000000, group: '>= Rp1 miliar' },
+  { label: 'Tokyo B.07 (LT 125/LB 95)', cluster: 'Tokyo', lt: 125, lb: 95, priceCashIdr: 1170000000, priceCt12Idr: 1229000000, priceCt24Idr: 1346000000, priceKprIdr: 1229000000, group: '>= Rp1 miliar' },
+  { label: 'Nagoya B.07 (LT 99/LB 110)', cluster: 'Nagoya', lt: 99, lb: 110, priceCashIdr: 1175000000, priceCt12Idr: 1234000000, priceCt24Idr: 1352000000, priceKprIdr: 1234000000, group: '>= Rp1 miliar' },
+  { label: 'Osaka A.09 (LT 110/LB 110)', cluster: 'Osaka', lt: 110, lb: 110, priceCashIdr: 1235000000, priceCt12Idr: 1297000000, priceCt24Idr: 1421000000, priceKprIdr: 1297000000, group: '>= Rp1 miliar' },
 ];
+
+/** Ketentuan & skema pembayaran resmi (Pricelist Desember 2026). */
+export const PAYMENT_TERMS = [
+  'Harga belum termasuk PPN.',
+  'FREE biaya balik nama: BPHTB, PPJB, dan AJB ditanggung developer, tidak dibebankan ke konsumen.',
+  'Booking fee Rp5.000.000 per unit, bagian dari DP, hanya transfer ke rekening resmi PT Andara Rejo Makmur.',
+  'Cash Keras: DP 40%, sisa 60% dilunasi 1 bulan setelah DP.',
+  'Cash Tempo 12/24 bulan: DP 40%, sisa dicicil sama rata selama 12/24 bulan.',
+  'KPR: DP 30%, sisa 70% melalui pencairan KPR bank (belum termasuk biaya KPR); pengajuan paralel 2 bank.',
+  'Harga berlaku 1-31 Desember 2026 dan dapat berubah sewaktu-waktu tanpa pemberitahuan. Unit terbatas.',
+];
+
+const ENTRY_UNIT = PLAYBOOK_UNIT_CATALOG[0];
+const TOP_UNIT = PLAYBOOK_UNIT_CATALOG[PLAYBOOK_UNIT_CATALOG.length - 1];
+const juta = (idr: number) => (idr >= 1e9 ? `Rp${String(idr / 1e9).replace('.', ',')} M` : `Rp${Math.round(idr / 1e6)} jt`);
+/** Label harga mulai untuk konten/poster (mis. "Rp698 Jutaan"). */
+export const ENTRY_PRICE_LABEL = `Rp${Math.round(ENTRY_UNIT.priceCashIdr / 1e6)} Jutaan`;
+export const ENTRY_PRICE_TEXT = `mulai ${juta(ENTRY_UNIT.priceCashIdr)} cash (KPR ${juta(ENTRY_UNIT.priceKprIdr)})`;
 
 /**
  * Ringkasan Konteks Pengetahuan Resmi Playbook v1.2 untuk System Prompt AI (9router)
@@ -374,25 +408,21 @@ FAKTA RESMI THE PARK TOWNHOUSE SUKOHARJO (PLAYBOOK V1.2):
    - Luas: LB 60/70/75/80/95/110 m², LT 63–125 m².
 4. Fasilitas Clubhouse (di Nagoya, tanpa biaya membership terpisah): Kolam renang, gym, cafe & resto, ruang meeting, lounge, mini golf 9 hole, game station (PS, Nintendo, TV 4K).
 5. Keamanan & Smart Living: One-gate RFID, satpam 24 jam, CCTV 4K (rekaman 30 hari), smart door lock (PIN/sidik jari/RFID/HP), aplikasi Andara Living, concierge 24/7, EV-charging-ready.
-6. Harga & Skema Bayar (Nov 2026):
-   - Entry <Rp700 jt (hanya 3 unit): Nagoya B.02, B.03, B.04 (LT 63/LB 75) = Rp650 jt cash keras (KPR Rp683 jt, cicilan ~Rp5,1-5,9 jt/bln, minimal penghasilan gabungan Rp15-18 jt/bln).
-   - Rp700-899 jt (7 unit): Tokyo B.03 (775 jt), Nagoya A.05/A.06 (800 jt), Osaka A.03 (840 jt), Tokyo B.06 (850 jt), Nagoya A.04/A.07 (890 jt).
-   - Rp900-999 jt (14 unit): Nagoya A.02/A.03/A.08/A.09/B.05, Osaka A.01/A.02/A.04/A.05/A.07, Tokyo B.01/B.02/B.04/B.05.
-   - >=Rp1 miliar (6 unit): Osaka A.08 (1,005 M), Osaka A.06 (1,025 M), Nagoya B.06 (1,045 M), Tokyo B.07 (1,090 M), Nagoya B.07 (1,095 M), Osaka A.09 (1,150 M).
-   - Daftar harga Desember naik ±7-8% dari November.
-   - Skema: Cash keras, Cash Tempo 12 bulan (CT12), Cash Tempo 24 bulan (CT24), KPR (DP 10%, pengajuan paralel 2 bank).
-   - Cash keras: jatuh tempo pelunasan maksimal 1 bulan (bukan saat serah terima kunci).
+6. Harga & Skema Bayar (PRICELIST RESMI ${PRICELIST_PERIOD.label}, ${PRICELIST_PERIOD.stage}, berlaku 1-31 Desember 2026):
+   - Harga mulai ${juta(ENTRY_UNIT.priceCashIdr)} cash (Nagoya B.02/B.03/B.04, LT 63/LB 75) sampai ${juta(TOP_UNIT.priceCashIdr)} (Osaka A.09). Harga per unit lengkap ada di DAFTAR HARGA RESMI.
+   - Luas tanah terkecil LT 63 m² (Nagoya B.02/B.03/B.04, LB 75 m²); terbesar LT 125 m² (Tokyo B.07). Luas bangunan (tipe) 75, 95, atau 110 m².
+   - Jumlah kamar per tipe: tipe 75 = 3 KT (Gold), tipe 110 = 4 KT (Diamond). Jumlah kamar tipe 95 BELUM ada di dokumen resmi: jangan sebut angkanya, katakan akan dikonfirmasi SE.
+${PAYMENT_TERMS.map((t) => `   - ${t}`).join('\n')}
    - Berkas awal pemesanan: KTP dan NPWP; untuk KPR ditambah slip gaji. Daftar lengkap & formulir pemesanan dikirim SE.
-   - Booking fee: Rp5.000.000 (mengurangi DP, hanya transfer ke rekening resmi PT Andara Rejo Makmur).
 7. Positioning vs Kompetitor/Alternatif:
    - vs Rumah second Solo Baru/Grogol (Rp700 jt-1,1 M): The Park bangunan baru tanpa biaya renovasi, desain Japandi, garasi dalam, one-gate RFID, clubhouse lengkap.
    - vs Cluster kecil baru tanpa fasilitas (Rp450-850 jt): The Park LB lebih luas (s.d 110 m²), 2 lantai, clubhouse kolam/gym/mini golf, smart living.
    - vs Bangun sendiri: Tanpa repot tukang/izin/biaya membengkak, lingkungan homogen & aman.
 8. Rubrik BANT (0-3 per huruf, Total 0-12):
-   - Budget (B): 0 (<Rp500jt/tidak tahu), 1 (Rp500-649jt / gaji <Rp15jt), 2 (sesuai unit, sumber dana jelas, DP belum siap penuh), 3 (dana/DP siap, gaji memenuhi KPR atau cash siap).
+   - Budget (B): 0 (<Rp500jt/tidak tahu), 1 (di bawah harga mulai ${juta(ENTRY_UNIT.priceCashIdr)}), 2 (sesuai unit, sumber dana jelas, DP belum siap penuh), 3 (dana/DP siap, gaji memenuhi KPR atau cash siap).
    - Authority (A): 0 (tidak diketahui), 1 (pencari info/kerabat), 2 (pengambil keputusan utama, pasangan belum terlibat), 3 (suami-istri/orang tua terlibat & ikut berkunjung).
    - Need (N): 0 (belum jelas), 1 (lihat-lihat), 2 (kebutuhan kamar/mobil/lokasi jelas), 3 (spesifik & cocok dengan nomor unit tertentu).
-   - Timeline (T): 0 (>12 bln/tidak tahu), 1 (6-12 bln), 2 (1-6 bln), 3 (<=30 hari / ada pemicu kontrak habis, mudik, harga Nov->Des).
+   - Timeline (T): 0 (>12 bln/tidak tahu), 1 (6-12 bln), 2 (1-6 bln), 3 (<=30 hari / ada pemicu kontrak habis, mudik, masa berlaku pricelist).
    - Grade: A (10-12 Hot), B (7-9 Warm/Prospek Qualified), C (4-6 Cold), D (0-3 Arsip).
 9. Kriteria Lead Valid (Bab 5.1):
    - Nama jelas (minimal nama panggilan + domisili kecamatan/kota).

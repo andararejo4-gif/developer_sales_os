@@ -3,7 +3,7 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-192 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
+## P-194 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (hapus `autoSettle` pada `POST /api/billing/subscribe-plan` & `POST /api/billing/topup-aic` sehingga invoice selalu terbit `PENDING` dan hanya menjadi `PAID` saat webhook `/api/payments/midtrans/webhook` atau `POST /api/payments/check-status` menerima konfirmasi pembayaran Midtrans), & `src/components/billing/TransactionsInvoicesPage.tsx` (modal konfirmasi khusus `Midtrans Snap`, hapus opsi `Transfer Rekening Resmi` & tombol `Bayar Lunas` instan, ganti aksi `PENDING` dengan `Bayar Midtrans` & `Cek Status Midtrans`).
@@ -11,7 +11,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: `rtk bun run build` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Push ke `IT-kantor` jika diminta user.
 
-## P-191 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
+## P-193 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `src/lib/projects/projects-data.ts` (`elevasiLahan`, `aksesJalan`, `kondisiLegal`, `updateProjectStatus`), `server/index.ts` (`recordAuditLog` pada `POST /api/tenant/projects`), `src/App.tsx` (peringatan duplikat nama/GPS, toggle `Sold Out`, input kondisi fisik lahan, bar `Kembali ke Jalur Proyek` + sub-menu di sub-halaman, `avgPriceIdr` & `seHeadcount` dinamis ke `SalesTargetViewer`, mount `PlaybookDailyChecklist`), `src/components/JalurProyek.tsx` (sub-menu navigasi cepat, unduh Brosur & Pricelist, animasi `Regen`), `src/components/LoveLetterViewerModal.tsx` (auto-init 99 poin sesuai proyek aktif), `src/components/MarketResearchViewer.tsx` (persona adaptif tipe proyek, filter fungsi fasilitas publik, profil proyek di atas kompetitor + >1 kelebihan/kekurangan, label & kesimpulan dinamis + Analisa Lahan & Appraisal multi-tenant), `src/components/SalesTargetViewer.tsx` (sync state saat ganti proyek), `src/components/ContentCalendarViewer.tsx` (tautan akun medsos Official/Sales/Virtual), & `src/components/PlaybookDailyChecklist.tsx` (baru).
@@ -19,7 +19,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: `rtk bun test tests/projects-data.test.ts tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Push & deploy jika diminta user.
 
-## P-190 | 2026-12-02 | Fase 2 Feedback QA (D, E): Prorata Paket & Kuota Real-Time, Soft-Delete User & Audit Log
+## P-192 | 2026-12-02 | Fase 2 Feedback QA (D, E): Prorata Paket & Kuota Real-Time, Soft-Delete User & Audit Log
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `db/migrations/0049_user_soft_delete_archive.sql` (`deleted_at`, `deleted_by` di `sales_os.app_users`), `server/payment-gateway.ts` (konversi prorata sisa hari saat ganti/upgrade paket + hapus stale override agar kuota langsung ikut berubah), `server/auth.ts` (soft-delete `deleteTenantUser`, filter `deleted_at IS NULL`, `listArchivedTenantUsers`), `server/index.ts` (`GET /api/org/users/archived`, `recordAuditLog` pada CRUD user & pembelian paket), `src/components/billing/TransactionsInvoicesPage.tsx` (tampil sisa hari, refresh `fetchSummary()` setelah beli paket agar bar kuota merah/hijau langsung sinkron, promo perpanjangan, pilihan metode bayar & batas 24 jam), & `src/components/OrgUserManagementPage.tsx` (dropdown proyek, hide/show password, arsip user dihapus).
@@ -27,13 +27,30 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: Migrasi lokal `0049`, `rtk bun test tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Lanjut Fase 3 (F: Tambah/Jalur Proyek, Riset Pasar, Target, Kalender, Playbook).
 
-## P-189 | 2026-12-02 | Fase 1 Feedback QA (A, B, C): Profil Password/Avatar, Filter Proyek Direksi, & Review Ulang Eskalasi
+## P-191 | 2026-12-02 | Fase 1 Feedback QA (A, B, C): Profil Password/Avatar, Filter Proyek Direksi, & Review Ulang Eskalasi
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `db/migrations/0048_profile_avatar_and_escalation_review.sql` (`avatar_url` di `sales_os.app_users`), `server/auth.ts` (`getUserProfile`/`updateUserProfile` dukung `avatarUrl`, `changeUserPassword`), `server/index.ts` (`POST /api/profile/password`, `PATCH /api/profile` & `PATCH /api/escalations` dukung `Menunggu Review` + `recordAuditLog`), `server/partner-access.ts` (`POST /api/profile/password`), `src/components/ProfilePage.tsx` (ganti password + hide/show + upload/hapus foto profil), & `src/App.tsx` (avatar sidebar, `onUpgradeRequest` ke `transactions`, filter proyek Portofolio Direksi, tombol `Review Ulang` eskalasi).
 - Alasan/keputusan: Eksekusi bertahap Fase 1 dari rencana QA (`A–C`) beserta pencatatan log aktivitas tim.
 - Verifikasi: Migrasi lokal `0048`, `rtk bun test tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Lanjut Fase 2 (D–E: Transaksi & Invoice + Kelola User) setelah review/konfirmasi.
+
+## P-190 | 2026-12-02 | Price List per Cluster, Tanya Cluster Bila Ambigu, & Lampiran PDF Pricelist Desember
+- Oleh: Tim (repo main)
+- Status: selesai, live di `hades` & push `main`
+- Ubah: `server/wa-turn-engine.ts` (`pricelistPlanFor`: cluster disebut -> price list cluster itu saja; ambigu -> 3 cluster + kelebihan (`clusterPitch`) lalu tanya pilihan; minta semua/ngotot setelah ditawari -> pesan marketing + `attachment`; cadangan deterministik `pricelistFallback`/`clusterPriceLines`; tolak klaim KT tipe 95 & CT12/CT24 tanpa diminta), `server/wa-baileys.ts` (`WA_ATTACHMENTS` + kirim dokumen PDF setelah teks, riwayat dicatat "[Lampiran: ...]"), `server/index.ts` (`attachmentKey` di `/api/wa/send-message`, kolom `lead_ai_analyses.reply_attachment`), `server/ai-engine.ts`, `src/components/PipelinePage.tsx` (chip lampiran + Lepas/Sertakan lagi), `public/brand/pricelist-desember-2026.pdf`, knowledge (KT per tipe), `tests/wa-pricelist.test.ts`, `scripts/wa_turn_eval_sales.ts` (+5 skenario price list).
+- Alasan/keputusan: instruksi user 2026-12-02 (price list spesifik cluster; ambigu tanya cluster dulu; lengkap = follow-up marketing + lampiran PDF).
+- Verifikasi: tes price list 8/8, `bun test` sama baseline, eval 35 skenario permintaan 4.24 / closing 3.56 / manusiawi 3.24 / aman 4.26, pelanggaran 1, cadangan 1; 6 skenario price list sesuai aturan.
+- Berikutnya: jumlah kamar tipe 95 perlu konfirmasi user; ganti PDF & katalog saat pricelist Januari.
+
+## P-189 | 2026-12-02 | "Otak Sales" Balasan AI WA, Aturan Salam, Panel Gali Info, & Pricelist Desember 2026
+- Oleh: Tim (repo main)
+- Status: selesai, live di `hades` & push `main` (lihat Verifikasi)
+- Ubah: `server/wa-turn-engine.ts` (intent `MINTA_DAFTAR` -> daftar lengkap; pembaca baca `known`/`buyingSignals`; `planNextMove` kode memilih 1 langkah maju: gali info/ajak survei/trial close/tangani keberatan/nego->SM; `applyGreeting`+`shouldGreet` salam "Selamat pagi/siang/sore/malam <sapaan>" hanya pesan pertama/diam >=6 jam, tanpa "Halo", tanpa memanggil nama; `priceListText` dari pricelist; tolak frasa klise/periode harga lama/"mas"; `parseLooseJson`; bug `m²` dibaca miliar), `src/lib/kb/playbook-v1-2-knowledge.ts` (katalog 30 unit Pricelist Desember 2026 + `PAYMENT_TERMS`, `PRICELIST_PERIOD`, `ENTRY_PRICE_LABEL`; KPR DP 30%, cash DP 40% sisa 1 bulan, BPHTB/PPJB/AJB gratis, belum PPN), `server/ai-engine.ts` (`strategy_note`, lead WA: `unclear_parts` = info belum diketahui + pertanyaan), `server/wa-baileys.ts` + `server/index.ts` (kolom `lead_ai_analyses.strategy_note`, isi domisili/skema dari chat), `server/wa-nurture.ts` (salam saat kirim, tanpa "Halo"), `server/units-quotes.ts` (seed upsert harga; quote CT pakai harga CT & DP 40%, KPR DP 30%), konten/poster (`content-media-worker.ts`, `poster-engine.ts`, `visual-bible.ts`), UI (`PipelinePage.tsx` panel kuning "gali lewat chat" + baris Strategi, `KnowledgeBaseViewer`, `BuyerPackModal`, `PublicProjectSitePage`, `PlaybookViewer`, `TaskInboxTab`), `scripts/wa_turn_eval_sales.ts`, `docs/wa-turn/plan-sales-brain.md`, `docs/wa-turn/eval-2026-12-02.md`, tes.
+- Alasan/keputusan: rencana user 2026-12-02 (konsultatif-tegas, catatan strategi di bawah draf, lead WA tetap belum KPI sampai lengkap) + pricelist Desember resmi dari user (`Pricelist The Park Townhouse Desember 2026.pdf`).
+- Verifikasi: eval 30 skenario di hades: lama -> baru permintaan 3.73->4.20, closing 3.07->3.67, manusiawi 3.17->3.40, aman 4.20->4.37, pelanggaran 25->2, cadangan 3->1; `bun test` 8 gagal = baseline; tsc frontend 0 error.
+- Berikutnya: setelah 31 Des 2026 `priceListText` otomatis berhenti menyebut angka -> perlu pricelist Januari (ganti `PLAYBOOK_UNIT_CATALOG` & `PRICELIST_PERIOD`).
+- Catatan: penilai LLM tidak diberi pricelist; data lead lama masih memakai label unit lama.
 
 ## P-188 | 2026-12-02 | Merge Branch `IT-kantor` ke `main` + Perbaikan Agar Aman di Server
 - Oleh: Saya (IT-kantor)

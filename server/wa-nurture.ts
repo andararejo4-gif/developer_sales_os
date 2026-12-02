@@ -3,6 +3,7 @@ import { getTurns } from './wa-conversation';
 import { sendOutboundWaMessageForSe, normalizePhoneWa } from './wa-baileys';
 import { getCentralAiKnowledge } from './truth-engine';
 import { buildNaturalSalutation } from './ai-engine';
+import { applyGreeting, shouldGreet, type ChatTurn } from './wa-turn-engine';
 import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 
 export type NurtureTone = 'santai' | 'value' | 'finansial' | 'singkat';
@@ -10,7 +11,7 @@ export type NurtureTone = 'santai' | 'value' | 'finansial' | 'singkat';
 const TONE_GUIDES: Record<NurtureTone, string> = {
   santai: 'Gaya: Hangat, akrab, santai seperti chat teman/kenalan baik. Ringan, empatik, nol tekanan.',
   value: 'Gaya: Storytelling ringan & edukatif. Angkat 1 keunggulan nyata (lokasi belakang Alun-alun Sukoharjo, privat 30 unit, atau tata ruang nyaman) tanpa seperti brosur.',
-  finansial: 'Gaya: Konsultatif & menenangkan soal pembayaran. Tawarkan simulasi santai (Cash mulai Rp650 jt / Cash Tempo / KPR mulai Rp683 jt) sesuai kenyamanan budget mereka.',
+  finansial: 'Gaya: Konsultatif & menenangkan soal pembayaran. Tawarkan simulasi santai (Cash mulai Rp698 jt / Cash Tempo / KPR mulai Rp733 jt) sesuai kenyamanan budget mereka.',
   singkat: 'Gaya: Super ringkas (1–2 kalimat saja, maks 35 kata). Langsung ke inti yang hangat dan 1 pertanyaan pendek yang mudah dijawab.',
 };
 
@@ -34,7 +35,7 @@ const DEFAULT_CADENCE_STEPS = [
     stepOrder: 3,
     stepLabel: 'H+3 · Solusi Skema Bayar Fleksibel',
     delayHours: 72,
-    stepGoal: 'Bantu prospek merasa tenang soal pembayaran dengan opsi Cash Keras mulai Rp650 jt, Cash Tempo, atau KPR mulai Rp683 jt, lalu tawarkan hitung-hitungan santai.',
+    stepGoal: 'Bantu prospek merasa tenang soal pembayaran dengan opsi Cash Keras mulai Rp698 jt, Cash Tempo, atau KPR mulai Rp733 jt, lalu tawarkan hitung-hitungan santai.',
   },
   {
     stepCode: 'H7',
@@ -55,7 +56,7 @@ const DEFAULT_CADENCE_STEPS = [
 const STEP_SOFT_SELLING_ANGLES: Record<string, string> = {
   H0: 'Fokus: Bangun rasa nyaman dulu, JANGAN langsung jualan keras. Tawarkan bantuan ringan sesuai unit yang diminati dan tanya 1 hal personal yang mudah dijawab (mis. rencana untuk hunian keluarga atau investasi).',
   H1: 'Fokus: Story & lifestyle value. Bayangkan tinggal selangkah dari Alun-alun Sukoharjo dalam klaster privat 30 unit saja (tidak padat, ada clubhouse). Sebutkan 1-2 unit paling relevan secara santai, bukan daftar harga kaku.',
-  H3: 'Fokus: Hilangkan beban/kekhawatiran finansial. Beri gambaran ringan bahwa skema bisa disesuaikan (Cash mulai Rp650 jt, Cash Tempo, atau KPR mulai Rp683 jt), lalu tawarkan dibuatkan simulasi santai sesuai budget nyaman mereka.',
+  H3: 'Fokus: Hilangkan beban/kekhawatiran finansial. Beri gambaran ringan bahwa skema bisa disesuaikan (Cash mulai Rp698 jt, Cash Tempo, atau KPR mulai Rp733 jt), lalu tawarkan dibuatkan simulasi santai sesuai budget nyaman mereka.',
   H7: 'Fokus: Experience over pitch. Ajak mampir sebentar lihat feel lingkungannya (atau video call 5 menit kalau sibuk/di luar kota). Berikan 2 opsi waktu ringan (mis. Sabtu pagi atau sore) agar gampang dibalas.',
   H14: 'Fokus: Elegan & zero-pressure break-up. Sampaikan kalau masih mempertimbangkan hunian di pusat Sukoharjo, kabari saja jika butuh update unit terbaru; kalau sudah dapat atau lagi jeda dulu juga tidak apa-apa.',
 };
@@ -303,11 +304,12 @@ export async function generateNurtureDraftWithAi(params: {
       : 'Belum ada draf tahap sebelumnya.';
 
   const fallbackByStep: Record<string, string> = {
-    H0: `Halo ${greetingName}, salam kenal saya ${seName} dari The Park Townhouse Sukoharjo. Kalau boleh tahu, rencana cari rumah di area Sukoharjo lebih untuk ditinggali keluarga atau buat investasi nih? Biar saya bisa bantu pilihkan info yang paling pas.`,
-    H1: `Halo ${greetingName}, sekadar berbagi info santai—di The Park Townhouse (tepat di belakang Alun-alun Sukoharjo) unitnya memang dibuat terbatas 30 unit supaya tetap tenang dan privat. ${greetingName} biasanya lebih nyaman model 1 lantai atau 2 lantai ya?`,
-    H3: `Selamat siang ${greetingName}, biar lebih kebayang tanpa pusing, di sini skema bayarnya cukup fleksibel—bisa Cash mulai Rp650 jt, Cash Tempo, atau KPR mulai Rp683 jt. Mau saya bantu buatkan simulasi ringan sesuai budget nyaman ${greetingName}?`,
-    H7: `Halo ${greetingName}, kalau akhir pekan ini lagi santai di sekitar Sukoharjo, mampir yuk lihat langsung feel lingkungannya di The Park Townhouse—atau kalau lagi sibuk bisa video tour 5 menit aja. Lebih pas Sabtu pagi atau Minggu sore ya?`,
-    H14: `Halo ${greetingName}, semoga sehat selalu ya. Sekadar menyapa aja, kalau dalam waktu dekat masih cari hunian nyaman dekat Alun-alun Sukoharjo kabari saya ya. Kalau saat ini belum prioritas juga santai kok, tidak usah sungkan.`,
+    // Tanpa salam/nama: salam "Selamat <waktu> <sapaan>" ditambahkan saat kirim (lihat executeNurtureJobSend).
+    H0: `saya ${seName} dari The Park Townhouse Sukoharjo. Rencana cari rumah di area Sukoharjo untuk ditinggali keluarga atau keperluan lain? Supaya saya bisa bantu pilihkan unit yang pas.`,
+    H1: `sekadar berbagi info, di The Park Townhouse (dekat Alun-alun Sukoharjo) unitnya hanya 30 supaya lingkungannya tetap tenang dan privat. Kebutuhannya nanti berapa kamar?`,
+    H3: `soal pembayaran di sini cukup fleksibel: cash mulai Rp698 jt, cash bertahap, atau KPR mulai Rp733 jt. Mau saya bantu hitungkan simulasi sesuai budget yang nyaman?`,
+    H7: `kalau akhir pekan ini sempat, bisa mampir lihat langsung lingkungannya di The Park Townhouse, atau video call singkat kalau sedang sibuk. Lebih pas hari Sabtu atau Minggu?`,
+    H14: `semoga sehat selalu. Kalau dalam waktu dekat masih cari hunian di pusat Sukoharjo, kabari saya ya. Kalau saat ini belum prioritas juga tidak apa-apa.`,
   };
   const fallbackMsg = fallbackByStep[params.stepCode] || fallbackByStep.H0;
 
@@ -323,7 +325,7 @@ export async function generateNurtureDraftWithAi(params: {
 Tugasmu: tulis 1 pesan WhatsApp follow-up yang TERASA SEPERTI MANUSIA ASLI mengetik ke kenalan baik—hangat, persuasif halus (soft selling), membangkitkan minat, dan ENAK DIBACA DARI KEDUA BELAH PIHAK.
 
 Data Prospek:
-- Sapaan personal: ${greetingName}
+- Sapaan (JANGAN ditulis, ditambahkan sistem): ${greetingName}
 - Status unit: ${unitMentionedInChat ? `Sudah membahas ${unitInterest}` : `Minat CRM: ${unitInterest}${clusterInterest ? ` (${clusterInterest})` : ''} (BELUM tentu dibahas di chat—jangan mengklaim pembeli sudah memilih unit ini, cukup jadikan referensi rekomendasi santai)`}
 - Rencana bayar: ${paymentScheme}
 - Domisili: ${domicile || '-'}
@@ -338,7 +340,7 @@ Draf Tahap Sebelumnya (JANGAN ULANG pembuka, poin, atau pertanyaan yang sama!):
 ${prevDraftsText}
 
 Unit Tersedia Saat Ini (Data Resmi Live):
-${unitsText || '- Mulai Rp650 juta (Cash) / Rp683 juta (KPR)'}
+${unitsText || '- Mulai Rp698 juta (Cash) / Rp733 juta (KPR)'}
 ${kbExcerpt ? `\nFakta Resmi Knowledge Base:\n${kbExcerpt}\n` : ''}
 Tahap Follow-Up: ${params.stepLabel}
 Tujuan Tahap: ${params.stepGoal}
@@ -346,6 +348,7 @@ Strategi Tahap Ini: ${softAngle}
 ${TONE_GUIDES[tone]}
 
 Formula 3 Bagian WA Soft-Selling (WAJIB):
+0. TANPA salam pembuka (halo/selamat pagi) dan TANPA menyebut nama customer: sistem menambahkan "Selamat pagi/siang/sore/malam <sapaan>" otomatis saat dikirim. Kata ganti "Bapak/Ibu" paling banyak sekali.
 1. Hook personal 1 kalimat (nyambung dengan konteks, nol basa-basi korporat).
 2. 1 Micro-Value spesifik yang relevan dengan kebutuhan pembeli (jangan tumpahkan semua spesifikasi seperti brosur).
 3. Akhiri dengan 1 pertanyaan ringan atau pilihan sederhana (A/B) yang gampang dijawab 1 baris di WA (maksimal SATU tanda tanya).
@@ -355,7 +358,7 @@ Aturan Keras:
 - Bila riwayat chat menunjukkan pembahasan yang sedang berjalan (jadwal survei, pembayaran, unit tertentu), lanjutkan topik itu; JANGAN kembali ke sapaan perkenalan.
 - DILARANG frasa klise/robot: "izin menindaklanjuti", "tim konsultan", "PT Andara Rejo Makmur", "apakah masih berminat", "jangan ragu menghubungi", "terima kasih telah menghubungi", atau "Kak Bapak/Ibu".
 - Panjang ideal: ${tone === 'singkat' ? '1–2 kalimat (25–38 kata)' : '2–3 paragraf pendek (45–65 kata)'}, tanpa bullet list kaku, maksimal 1 emoji natural (boleh tanpa emoji).
-- DILARANG klaim: bebas banjir, pasti untung, pasti naik, pasti ACC/disetujui KPR. Harga wajib mengacu data resmi di atas (tidak di bawah Rp650 jt).
+- DILARANG klaim: bebas banjir, pasti untung, pasti naik, pasti ACC/disetujui KPR. Harga wajib mengacu data resmi di atas (tidak di bawah Rp698 jt).
 - Balas HANYA teks pesan WhatsApp siap kirim (tanpa tanda kutip atau penjelasan).`;
 
   const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.2';
@@ -410,8 +413,8 @@ export async function generateAllNurtureDraftsBatchWithAi(params: {
   const fallbackDrafts: Record<string, string> = {};
   for (const s of params.steps) {
     fallbackDrafts[s.stepCode] = closingMode
-      ? `Halo ${greetingName}, terkait unit ${unitInterest} yang kemarin dibahas, ada bagian simulasi atau langkah booking fee Rp5 Juta yang ingin saya bantu siapkan?`
-      : `Halo ${greetingName}, semoga sehat selalu ya. Terkait rencana hunian di ${unitInterest}, boleh saya bantu kirim info atau simulasi ringkasnya?`;
+      ? `terkait ${unitInterest} yang sudah dibahas, ada bagian simulasi atau langkah booking fee Rp5 juta yang ingin saya bantu siapkan?`
+      : `semoga sehat selalu. Terkait rencana hunian di ${unitInterest}, boleh saya bantu kirim simulasi ringkasnya?`;
   }
 
   if (!apiKey || params.steps.length === 0) {
@@ -429,18 +432,18 @@ export async function generateAllNurtureDraftsBatchWithAi(params: {
   const prompt = `Kamu adalah Senior Sales Executive The Park Townhouse Sukoharjo. Buatkan rangkaian pesan follow-up WhatsApp yang natural, hangat, dan saling menyambung (tidak mengulang kalimat yang sama).
 
 DATA PROSPEK:
-- Sapaan: ${greetingName}
+- Sapaan (JANGAN ditulis, ditambahkan sistem): ${greetingName}
 - Tahap saat ini: ${stage}${closingMode ? ' (MENDEKATI CLOSING — fokus bantu kunci unit, simulasi final, berkas KPR, & Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur)' : ' (AWARENESS/DISCOVERY — soft-selling hangat)'}
 - Minat Unit: ${unitInterest}
 - Catatan / Summary: ${String(params.lead.ai_summary || params.lead.notes || '-').slice(0, 220)}
 - Riwayat Chat Terakhir:
 ${turnText}
 
-FAKTA RESMI: Harga Cash mulai Rp650 jt, KPR mulai Rp683 jt, Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur, lokasi belakang Alun-alun Sukoharjo (30 unit privat, garasi dalam, one-gate RFID, clubhouse).
+FAKTA RESMI: Pricelist Desember 2026 (berlaku s.d. 31 Des, belum PPN, BPHTB/PPJB/AJB gratis). Harga Cash mulai Rp698 jt, KPR mulai Rp733 jt (DP KPR 30%, DP cash 40%), Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur, lokasi belakang Alun-alun Sukoharjo (30 unit privat, garasi dalam, one-gate RFID, clubhouse).
 ${TONE_GUIDES[tone]}
 
 Fakta tentang customer HANYA dari riwayat chat: jangan menganggap survei/pembayaran sudah terjadi bila chat tidak menyebutnya, jangan mengarang hari, cuaca, atau suasana.
-Bila riwayat chat menunjukkan pembahasan yang sedang berjalan, setiap pesan melanjutkan topik itu (jangan perkenalan ulang). Sapaan pakai "${greetingName}", jangan "Kak". Jangan tulis instruksi "balas STOP".
+Bila riwayat chat menunjukkan pembahasan yang sedang berjalan, setiap pesan melanjutkan topik itu (jangan perkenalan ulang). TANPA salam pembuka (halo/selamat pagi) dan TANPA menyebut nama customer: sistem menambahkan "Selamat pagi/siang/sore/malam <sapaan>" otomatis saat dikirim. Kata ganti "Bapak/Ibu" paling banyak sekali. Jangan "Kak". Jangan tulis instruksi "balas STOP".
 BUATKAN PESAN UNTUK STEP BERIKUT (40–65 kata per pesan, maksimal 1 tanda tanya, tanpa frasa robot "izin menindaklanjuti", dilarang klaim "pasti untung/naik/ACC/bebas banjir"):
 ${stepList}
 
@@ -729,8 +732,8 @@ async function writeSurveyConfirmDraft(lead: Record<string, any>, available: boo
   const turns = await getRecentLeadTurnsForNurture(String(lead.id), 8);
   const history = turns.map((t) => `${t.direction === 'IN' ? 'CUSTOMER' : 'SALES'}: ${t.body.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
   const fallback = available
-    ? `${salutation}, jadwal survei yang ${salutation} minta tersedia. Saya tunggu di Marketing Gallery The Park Townhouse (RT 1/RW 5, Kp. Duabelasan, Jombor, Bendosari) ya.`
-    : `Mohon maaf ${salutation}, jadwal survei yang diminta belum tersedia. Kira-kira hari dan jam lain yang ${salutation} bisa kapan?`;
+    ? `jadwal survei yang diminta tersedia. Saya tunggu di Marketing Gallery The Park Townhouse (RT 1/RW 5, Kp. Duabelasan, Jombor, Bendosari) ya.`
+    : `mohon maaf, jadwal survei yang diminta belum tersedia. Kira-kira hari dan jam lain yang bisa kapan?`;
   const apiKey = process.env.AI_ROUTER_API_KEY;
   if (!apiKey || !history) return { text: fallback, model: 'fallback-template' };
   const prompt = `Kamu ${String(lead.owner_se_name || 'sales').split(' ')[0]}, sales The Park Townhouse Sukoharjo. Tulis 1 pesan WhatsApp singkat (1-2 kalimat, maks 220 karakter) untuk ${salutation}.
@@ -742,7 +745,7 @@ KABAR DARI SALES: jadwal survei yang diminta customer ${available ? 'TERSEDIA' :
 Aturan:
 - Hari dan jam HANYA dari ucapan CUSTOMER di percakapan. Jangan mengarang atau mengusulkan jam sendiri.
 - ${available ? 'Konfirmasi hari & jam yang customer minta, sebut lokasi bertemu: Marketing Gallery (RT 1/RW 5, Kp. Duabelasan, Jombor, Bendosari). Bila customer belum menyebut jam, tanyakan jam berapa customer bisa datang.' : 'Minta maaf singkat bahwa jadwal itu belum bisa, lalu tanyakan hari dan jam lain yang customer bisa.'}
-- Sapaan "${salutation}" sekali saja, tanpa perkenalan ulang, tanpa info harga, maksimal satu tanda tanya, maksimal 1 emoji.
+- TANPA salam pembuka (halo/selamat pagi) dan TANPA menyebut nama customer: sistem menambahkan "Selamat pagi/siang/sore/malam <sapaan>" otomatis saat dikirim. Kata ganti "Bapak/Ibu" paling banyak sekali. Tanpa perkenalan ulang, tanpa info harga, maksimal satu tanda tanya, maksimal 1 emoji.
 Balas HANYA teks pesan.`;
   const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
   for (const m of ['cbai/glm-5.2', 'cbai/glm-5.3-flash']) {
@@ -892,6 +895,18 @@ export async function executeNurtureJobSend(jobId: string, tenantId: string, seN
       WHERE id = ${jobId}::uuid
     `;
   }
+
+  // Aturan salam (keputusan user 2026-12-02): salam + nama hanya bila percakapan diam >= 6 jam atau belum pernah dibalas SE.
+  const recent = await getRecentLeadTurnsForNurture(String(lead.id), 10);
+  const chatTurns: ChatTurn[] = recent.map((t) => ({ from: t.direction === 'IN' ? 'customer' : 'sales', text: t.body, at: String(t.createdAt || new Date(0).toISOString()) }));
+  const sendNow = new Date();
+  const { salutation } = buildNaturalSalutation(String(lead.full_name || ''));
+  messageText = applyGreeting(
+    messageText,
+    shouldGreet(chatTurns, sendNow),
+    { turns: chatTurns, salutation, seName, stage: String(lead.stage || ''), persona: 'LAINNYA', unitInterest: '', paymentScheme: '' },
+    sendNow
+  );
 
   const sendRes = await sendOutboundWaMessageForSe({
     seEmail: String(job.se_email),
