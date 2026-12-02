@@ -89,6 +89,7 @@ import {
   saveUnitsForProject,
   loadAllProjects,
   saveNewProject,
+  deleteProjectById,
   type CompanyProject,
 } from './lib/projects/projects-data';
 import {
@@ -126,6 +127,7 @@ import {
   ShieldCheck,
   Sparkles,
   Sun,
+  Trash2,
   TrendingUp,
   Users,
   UserPlus,
@@ -554,6 +556,53 @@ export default function App() {
     setShowNewProjectModal(false);
     openView('jalur');
     setToast(`Proyek "${created.nama}" berhasil dibuat! 6 Mesin Output (Surat Cinta, Riset 25km, Target, Kalender, Playbook 5 Role, Rute) langsung aktif.`);
+
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (authSession?.token) headers.Authorization = `Bearer ${authSession.token}`;
+    void fetch('/api/tenant/projects', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify({
+        projectId: created.id,
+        projectName: created.nama,
+        locationLabel: created.lokasi,
+        projectType: created.tipe,
+        totalUnits: created.totalUnit,
+      }),
+    }).catch(() => {});
+  };
+
+  const canDeleteProject = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role);
+
+  const handleDeleteActiveProject = async () => {
+    if (!canDeleteProject || projects.length <= 1) return;
+    if (!window.confirm(`Hapus proyek "${activeProject.nama}"? Data unit proyek ini juga akan dihapus.`)) {
+      return;
+    }
+    const headers: Record<string, string> = {};
+    if (authSession?.token) headers.Authorization = `Bearer ${authSession.token}`;
+    try {
+      const res = await fetch(`/api/tenant/projects?projectId=${encodeURIComponent(activeProject.id)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers,
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok && res.status !== 404) {
+        setToast(json.error || 'Gagal menghapus proyek.');
+        return;
+      }
+    } catch {
+      /* tetap lanjutkan sinkronisasi lokal bila offline */
+    }
+    const deletedName = activeProject.nama;
+    const nextProjects = deleteProjectById(activeProject.id);
+    setProjects(nextProjects);
+    if (nextProjects[0]) {
+      handleSelectProject(nextProjects[0].id);
+    }
+    setToast(`Proyek "${deletedName}" berhasil dihapus.`);
   };
 
   // SE States (tersimpan di localStorage agar tidak hilang saat reload)
@@ -2062,14 +2111,6 @@ export default function App() {
       >
         {/* Top Fixed Section */}
         <div className="shrink-0 px-5 pt-5 pb-3 border-b border-warmborder/60 min-h-0">
-          {/* Back to Public Homepage */}
-          <button
-            onClick={() => setViewMode('homepage')}
-            className="w-full mb-3 py-1.5 px-3 rounded-xl bg-sandstone hover:bg-warmborder text-[11px] font-bold text-espresso flex items-center justify-center gap-1.5 transition-colors cursor-pointer border border-warmborder"
-          >
-            <span>&larr; Beranda Publik</span>
-          </button>
-
           {/* Logo & OS Header */}
           <div className="flex items-center gap-3 pb-3 border-b border-warmborder">
             <div className="size-9 rounded-xl bg-terracotta text-white grid place-items-center font-extrabold text-sm shadow-sm shrink-0">
@@ -2089,14 +2130,26 @@ export default function App() {
                   <label className="block text-[10px] font-extrabold uppercase tracking-wider text-warmmuted">
                     Proyek Aktif
                   </label>
-                  <button
-                    type="button"
-                    onClick={() => setShowNewProjectModal(true)}
-                    className="text-[10px] font-bold text-terracotta hover:underline flex items-center gap-0.5 cursor-pointer"
-                    title="Tambah Proyek Baru"
-                  >
-                    <Plus className="size-3" /> Tambah
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {canDeleteProject && projects.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteActiveProject()}
+                        className="text-[10px] font-bold text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                        title={`Hapus Proyek ${activeProject.nama}`}
+                      >
+                        <Trash2 className="size-3" /> Hapus
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowNewProjectModal(true)}
+                      className="text-[10px] font-bold text-terracotta hover:underline flex items-center gap-0.5 cursor-pointer"
+                      title="Tambah Proyek Baru"
+                    >
+                      <Plus className="size-3" /> Tambah
+                    </button>
+                  </div>
                 </div>
                 <div className="relative">
                   <select

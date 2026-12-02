@@ -1595,17 +1595,73 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const slug = generateUniqueSlug(projectName);
+      // projectId dari frontend dipakai agar id lokal & DB sama; hanya karakter aman, slug tetap unik global.
+      const projectId = String(body.projectId || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 64) || slug;
+      const projectType = String(body.projectType || body.tipe || 'Mewah').trim();
+      const totalUnits = Math.max(0, Number(body.totalUnits || body.totalUnit || 0) || 0);
       const inserted = await sql`
         INSERT INTO sales_os.projects_registry (
-          tenant_id, project_id, slug, project_name, developer_name, city, province, location_label
+          tenant_id, project_id, slug, project_name, developer_name, city, province, location_label, project_type, total_units
         ) VALUES (
-          ${user.tenantId}, ${slug}, ${slug}, ${projectName}, ${developerName},
+          ${user.tenantId}, ${projectId}, ${slug}, ${projectName}, ${developerName},
           ${String(body.city || '')}, ${String(body.province || '')},
-          ${String(body.locationLabel || `${body.city || 'Indonesia'}`)}
+          ${String(body.locationLabel || `${body.city || 'Indonesia'}`)}, ${projectType}, ${totalUnits}
         )
+        ON CONFLICT (tenant_id, project_id) DO UPDATE SET
+          project_name = EXCLUDED.project_name,
+          location_label = EXCLUDED.location_label,
+          project_type = EXCLUDED.project_type,
+          total_units = EXCLUDED.total_units
         RETURNING *
       `;
       sendJson(res, 201, { ok: true, project: inserted[0] });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects' && req.method === 'DELETE') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Direksi, SM, atau Admin yang dapat menghapus proyek.' });
+        return;
+      }
+      const queryId = String(parsedUrl.searchParams.get('projectId') || '').trim();
+      const body = queryId ? {} : await readJsonBody(req).catch(() => ({}));
+      const projectId = queryId || String((body as Record<string, unknown>).projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      const countRows = await sql`
+        SELECT COUNT(*)::int AS total FROM sales_os.projects_registry
+        WHERE tenant_id = ${user.tenantId}
+      `;
+      if (Number(countRows[0]?.total || 0) <= 1) {
+        sendJson(res, 400, { ok: false, error: 'Minimal harus ada 1 proyek aktif di perusahaan Anda.' });
+        return;
+      }
+      const deleted = await sql`
+        DELETE FROM sales_os.projects_registry
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        RETURNING project_id, project_name
+      `;
+      if (deleted.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Proyek tidak ditemukan.' });
+        return;
+      }
+      await sql`
+        DELETE FROM sales_os.project_units
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'DELETE',
+        targetEntity: 'PROJECT',
+        targetId: projectId,
+        afterData: { projectName: deleted[0].project_name },
+      });
+      sendJson(res, 200, { ok: true, deletedProjectId: projectId, projectName: deleted[0].project_name });
       return;
     }
 
@@ -7643,6 +7699,113 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/superadmin/hierarchy' && req.method === 'GET') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Khusus Platform Superadmin.' });
+        return;
+      }
+      const [tenantsRows, projectsRows, usersRows] = await Promise.all([
+        sql`
+          SELECT tenant_id, company_name, plan_code, status, owner_email, created_at
+          FROM sales_os.tenants
+          ORDER BY created_at ASC
+        `,
+        sql`
+          SELECT p.tenant_id, p.project_id, p.project_name, p.location_label, p.city, p.project_type,
+            COALESCE(NULLIF(p.total_units, 0), (SELECT COUNT(*)::int FROM sales_os.project_units u WHERE u.tenant_id = p.tenant_id AND u.project_id = p.project_id), 0) AS total_units
+          FROM sales_os.projects_registry p
+          ORDER BY p.created_at ASC
+        `,
+        sql`
+          SELECT id, tenant_id, project_id, email, name, phone, role, is_active, updated_at, created_at
+          FROM sales_os.app_users
+          WHERE role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+          ORDER BY created_at ASC
+        `,
+      ]);
+
+      const ROLE_LABELS: Record<string, string> = {
+        DIREKSI: 'Direksi / Owner Developer',
+        SM: 'Sales Manager (Semi-AI)',
+        TL: 'Team Leader',
+        SE: 'Sales Executive Lapangan',
+        ADMIN: 'Admin Sales & Transaksi',
+        FINANCE: 'Finance & Legal KPR',
+        IT: 'IT & System Developer',
+        REFERRAL_PARTNER: 'Referral Partner',
+        SALES_PARTNER: 'Sales Partner / Agen',
+      };
+
+      const toPlan = (code: unknown): 'Diamond' | 'Platinum' | 'Gold' => {
+        const up = String(code || '').toUpperCase();
+        if (up.includes('PLATINUM')) return 'Platinum';
+        if (up.includes('GOLD') || up.includes('TRIAL')) return 'Gold';
+        return 'Diamond';
+      };
+
+      const toStatus = (st: unknown): 'AKTIF' | 'DEMO' | 'SUSPENDED' => {
+        const up = String(st || '').toUpperCase();
+        if (up === 'SUSPENDED' || up === 'INACTIVE') return 'SUSPENDED';
+        if (up === 'TRIAL' || up === 'DEMO') return 'DEMO';
+        return 'AKTIF';
+      };
+
+      const developers = tenantsRows.map((t: any) => {
+        const tUsers = usersRows.filter((u: any) => u.tenant_id === t.tenant_id);
+        const ownerUser =
+          tUsers.find((u: any) => u.role === 'DIREKSI') ||
+          tUsers.find((u: any) => String(u.email || '').toLowerCase() === String(t.owner_email || '').toLowerCase()) ||
+          tUsers[0];
+        const tProjects = projectsRows.filter((p: any) => p.tenant_id === t.tenant_id);
+        const projectIds = new Set(tProjects.map((p: any) => p.project_id));
+
+        const mappedProjects = (tProjects.length > 0
+          ? tProjects
+          : [{ project_id: 'default', project_name: 'Proyek Utama', location_label: '-', city: '-', project_type: 'Mewah', total_units: 0 }]
+        ).map((p: any, idx: number) => {
+          const pUsers = tUsers.filter(
+            (u: any) => u.project_id === p.project_id || (idx === 0 && (!u.project_id || !projectIds.has(u.project_id)))
+          );
+          return {
+            id: String(p.project_id),
+            name: String(p.project_name || p.project_id),
+            location: String(p.location_label || p.city || '-'),
+            totalUnits: Number(p.total_units || 0),
+            type: /subsidi/i.test(String(p.project_type || ''))
+              ? 'Subsidi'
+              : /menengah/i.test(String(p.project_type || ''))
+              ? 'Menengah'
+              : 'Mewah',
+            users: pUsers.map((u: any) => ({
+              id: String(u.id),
+              name: String(u.name || u.email),
+              role: u.role,
+              roleLabel: ROLE_LABELS[u.role] || String(u.role),
+              email: String(u.email),
+              phone: String(u.phone || '-'),
+              status: u.is_active ? 'ACTIVE' : 'SUSPENDED',
+              lastActive: u.updated_at ? new Date(u.updated_at).toLocaleDateString('id-ID') : 'Aktif',
+            })),
+          };
+        });
+
+        return {
+          id: String(t.tenant_id),
+          companyName: String(t.company_name || t.tenant_id),
+          ownerName: String(ownerUser?.name || t.owner_email || '-'),
+          ownerPhone: String(ownerUser?.phone || '-'),
+          ownerEmail: String(t.owner_email || ownerUser?.email || '-'),
+          plan: toPlan(t.plan_code),
+          status: toStatus(t.status),
+          waGatewayStatus: 'CONNECTED' as const,
+          projects: mappedProjects,
+        };
+      });
+
+      sendJson(res, 200, { ok: true, developers });
+      return;
+    }
+
     if (pathname === '/api/superadmin/tenants/status' && req.method === 'PATCH') {
       if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Khusus Platform Superadmin.' });
@@ -9780,6 +9943,11 @@ async function ensureSeOpsTables(): Promise<void> {
     ALTER TABLE sales_os.lead_ai_analyses
       ADD COLUMN IF NOT EXISTS reply_mode TEXT,
       ADD COLUMN IF NOT EXISTS reply_reason TEXT
+  `;
+  await sql`
+    ALTER TABLE sales_os.projects_registry
+      ADD COLUMN IF NOT EXISTS project_type TEXT NOT NULL DEFAULT 'Mewah',
+      ADD COLUMN IF NOT EXISTS total_units INTEGER NOT NULL DEFAULT 0
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.activity_audit_logs (
