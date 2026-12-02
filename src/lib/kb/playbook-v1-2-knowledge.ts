@@ -411,6 +411,7 @@ FAKTA RESMI THE PARK TOWNHOUSE SUKOHARJO (PLAYBOOK V1.2):
 6. Harga & Skema Bayar (PRICELIST RESMI ${PRICELIST_PERIOD.label}, ${PRICELIST_PERIOD.stage}, berlaku 1-31 Desember 2026):
    - Harga mulai ${juta(ENTRY_UNIT.priceCashIdr)} cash (Nagoya B.02/B.03/B.04, LT 63/LB 75) sampai ${juta(TOP_UNIT.priceCashIdr)} (Osaka A.09). Harga per unit lengkap ada di DAFTAR HARGA RESMI.
    - Luas tanah terkecil LT 63 m² (Nagoya B.02/B.03/B.04, LB 75 m²); terbesar LT 125 m² (Tokyo B.07). Luas bangunan (tipe) 75, 95, atau 110 m².
+   - Jumlah kamar per tipe: tipe 75 = 3 KT (Gold), tipe 110 = 4 KT (Diamond). Jumlah kamar tipe 95 BELUM ada di dokumen resmi: jangan sebut angkanya, katakan akan dikonfirmasi SE.
 ${PAYMENT_TERMS.map((t) => `   - ${t}`).join('\n')}
    - Berkas awal pemesanan: KTP dan NPWP; untuk KPR ditambah slip gaji. Daftar lengkap & formulir pemesanan dikirim SE.
 7. Positioning vs Kompetitor/Alternatif:

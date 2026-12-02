@@ -565,7 +565,7 @@ export async function processInboundWaMessageForSe(params: {
       INSERT INTO sales_os.lead_ai_analyses (
         lead_id, owner_se_email, skor, label, clarity_status, unclear_parts, ringkas,
         poin_kuat, poin_lemah, perlu_dicek_ulang, rekomendasi, recommended_persona,
-        recommended_bant, followup_draft_message, reply_mode, reply_reason, strategy_note, model, prompt_tokens, completion_tokens
+        recommended_bant, followup_draft_message, reply_mode, reply_reason, strategy_note, reply_attachment, model, prompt_tokens, completion_tokens
       ) VALUES (
         ${leadId},
         ${seEmail},
@@ -584,6 +584,7 @@ export async function processInboundWaMessageForSe(params: {
         ${aiResult.reply_mode || null},
         ${aiResult.reply_reason || null},
         ${aiResult.strategy_note || null},
+        ${aiResult.reply_attachment || null},
         ${aiResult.model},
         ${aiResult.prompt_tokens},
         ${aiResult.completion_tokens}
@@ -747,11 +748,23 @@ export async function recordOutboundWaReplyForSe(params: {
  * Jika nomor WA SE belum terhubung (DISCONNECTED), menolak pengiriman dengan kode WA_NOT_CONNECTED
  * agar UI mengarahkan SE untuk melakukan integrasi (Scan QR) terlebih dahulu.
  */
+/** Lampiran resmi yang boleh dikirim lewat WA. Klien hanya mengirim kuncinya, bukan path file. */
+export const WA_ATTACHMENTS: Record<string, { file: string; fileName: string; mimetype: string; label: string }> = {
+  'pricelist-desember-2026': {
+    file: 'public/brand/pricelist-desember-2026.pdf',
+    fileName: 'Pricelist The Park Townhouse Desember 2026.pdf',
+    mimetype: 'application/pdf',
+    label: 'Pricelist Desember 2026 (PDF)',
+  },
+};
+
 export async function sendOutboundWaMessageForSe(params: {
   seEmail: string;
   seName: string;
   contactPhone: string;
   messageText: string;
+  /** Kunci di WA_ATTACHMENTS; dikirim sebagai dokumen setelah teks. */
+  attachmentKey?: string;
 }): Promise<{
   sent: boolean;
   code?: 'WA_NOT_CONNECTED' | 'INVALID_INPUT' | 'SEND_FAILED';
@@ -771,6 +784,11 @@ export async function sendOutboundWaMessageForSe(params: {
       code: 'INVALID_INPUT',
       error: 'Nomor WhatsApp tujuan dan isi pesan tidak boleh kosong.',
     };
+  }
+  const attachment = params.attachmentKey ? WA_ATTACHMENTS[params.attachmentKey] : undefined;
+  const attachmentPath = attachment ? path.resolve(process.cwd(), attachment.file) : '';
+  if (params.attachmentKey && (!attachment || !fs.existsSync(attachmentPath))) {
+    return { sent: false, code: 'INVALID_INPUT', error: 'Lampiran tidak dikenal atau file lampiran belum tersedia di server.' };
   }
 
   let inst = instances.get(seEmail);
@@ -816,11 +834,20 @@ export async function sendOutboundWaMessageForSe(params: {
     if (sentMsg?.key?.id) {
       processedMessageIds.add(String(sentMsg.key.id));
     }
+    if (attachment) {
+      const docMsg = await inst.socket.sendMessage(targetJid, {
+        document: fs.readFileSync(attachmentPath),
+        fileName: attachment.fileName,
+        mimetype: attachment.mimetype,
+      });
+      if (docMsg?.key?.id) processedMessageIds.add(String(docMsg.key.id));
+    }
 
+    // Riwayat chat mencatat lampiran supaya AI tahu pricelist lengkap sudah dikirim.
     const replyMetrics = await recordOutboundWaReplyForSe({
       seEmail,
       contactPhone: cleanPhone,
-      messageText: text,
+      messageText: attachment ? `${text}\n[Lampiran: ${attachment.label}]` : text,
     });
 
     console.log(

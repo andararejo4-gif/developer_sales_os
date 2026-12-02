@@ -110,6 +110,7 @@ export interface PipelineLeadRecord {
     reply_mode?: 'DIAM' | 'SINGKAT' | 'JAWAB' | 'JELASKAN' | 'TANYA_BALIK' | 'SERAHKAN' | null;
     reply_reason?: string | null;
     strategy_note?: string | null;
+    reply_attachment?: string | null;
     model: string;
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -490,6 +491,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [waMessageText, setWaMessageText] = useState('');
 
   // Editable draft pesan follow-up per lead
+  // Lampiran draf yang dilepas SE (kunci draf -> true); default lampiran AI ikut terkirim.
+  const [droppedAttachments, setDroppedAttachments] = useState<Record<string, boolean>>({});
   const [customDrafts, setCustomDrafts] = useState<Record<string, string>>(() =>
     loadPersistedState<Record<string, string>>(`devos_pl_drafts_${user.email}`, {})
   );
@@ -1117,7 +1120,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       const res = await fetch('/api/wa/send-message', {
         method: 'POST',
         headers: apiHeaders,
-        body: JSON.stringify({ contactPhone: lead.phone_wa, messageText: draft }),
+        body: JSON.stringify({
+          contactPhone: lead.phone_wa,
+          messageText: draft,
+          attachmentKey: lead.latest_analysis?.reply_attachment && !droppedAttachments[draftKey] ? lead.latest_analysis.reply_attachment : undefined,
+        }),
       });
       const data = await res.json();
 
@@ -2844,6 +2851,29 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                     </span>
                                     {analysis.reply_reason ? ` · ${analysis.reply_reason}` : ''}
                                   </p>
+                                )}
+                                {analysis?.reply_attachment && (
+                                  <div className="flex items-center justify-between gap-2 rounded-lg border border-[#c7eab0] bg-white/80 px-2.5 py-1.5 text-[11px]">
+                                    {droppedAttachments[draftKey] ? (
+                                      <span className="text-[#667781]">Lampiran dilepas — hanya teks yang dikirim.</span>
+                                    ) : (
+                                      <a
+                                        href={`/brand/${analysis.reply_attachment}.pdf`}
+                                        target="_blank"
+                                        rel="noreferrer"
+                                        className="font-bold text-[#075E54] hover:underline"
+                                      >
+                                        📎 Lampiran: Pricelist Desember 2026 (PDF)
+                                      </a>
+                                    )}
+                                    <button
+                                      type="button"
+                                      onClick={() => setDroppedAttachments((prev) => ({ ...prev, [draftKey]: !prev[draftKey] }))}
+                                      className="font-bold text-[#075E54] hover:underline cursor-pointer"
+                                    >
+                                      {droppedAttachments[draftKey] ? 'Sertakan lagi' : 'Lepas'}
+                                    </button>
+                                  </div>
                                 )}
                                 {analysis?.strategy_note && (
                                   <p className="text-[10px] leading-snug text-[#54656F]">

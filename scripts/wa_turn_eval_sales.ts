@@ -23,6 +23,10 @@ interface Scenario {
   list?: boolean;
   /** Draf wajib kosong (tidak perlu dibalas). */
   silent?: boolean;
+  /** Price list: hanya cluster ini / tanya cluster dulu / lampiran PDF lengkap. */
+  onlyCluster?: string;
+  askCluster?: boolean;
+  attachment?: boolean;
 }
 
 const S = (id: string, stage: string, name: string, turns: ChatTurn[], greet: boolean, extra: Partial<Scenario> = {}): Scenario => ({ id, stage, name, turns, greet, ...extra });
@@ -32,8 +36,12 @@ const opener = (h = 30): Spec[] => [
 ];
 
 const SCENARIOS: Scenario[] = [
-  S('01-pricelist-pertama', 'NEW', 'Abi', T(['customer', 'selamat pagi? perkenalkan saya Abi saya mau nanya mengenai cluster Nagoya bis kasih price list nya?', 0.05]), true, { list: true }),
-  S('02-pricelist-semua', 'CONTACTED', 'Dewi', T(...opener(1), ['customer', 'Berempat mas. Kasih price list semua cluster dong', 0.05]), false, { list: true }),
+  S('01-pricelist-pertama', 'NEW', 'Abi', T(['customer', 'selamat pagi? perkenalkan saya Abi saya mau nanya mengenai cluster Nagoya bis kasih price list nya?', 0.05]), true, { list: true, onlyCluster: 'Nagoya' }),
+  S('31-pricelist-ambigu', 'NEW', 'Rani', T(['customer', 'selamat siang, boleh minta pricelist nya?', 0.05]), true, { askCluster: true }),
+  S('32-pricelist-ngotot', 'CONTACTED', 'Rani', T(['customer', 'boleh minta pricelist nya?', 0.6], ['sales', 'Ada 3 cluster:\n• Nagoya: dekat clubhouse, mulai Rp698 jt\n• Osaka: tanah lebih lega, mulai Rp900 jt\n• Tokyo: hanya 7 unit, mulai Rp830 jt\nMau saya kirimkan pricelist cluster yang mana?', 0.5], ['customer', 'kirim pricelist nya aja dulu kak', 0.05]), false, { attachment: true }),
+  S('33-pilih-tokyo', 'CONTACTED', 'Rani', T(['customer', 'boleh minta pricelist nya?', 0.6], ['sales', 'Ada 3 cluster:\n• Nagoya: dekat clubhouse, mulai Rp698 jt\n• Osaka: tanah lebih lega, mulai Rp900 jt\n• Tokyo: hanya 7 unit, mulai Rp830 jt\nMau saya kirimkan pricelist cluster yang mana?', 0.5], ['customer', 'tokyo aja', 0.05]), false, { list: true, onlyCluster: 'Tokyo' }),
+  S('34-tertarik-nagoya-minta-pl', 'CONTACTED', 'Bayu', T(['customer', 'saya tertarik yang nagoya', 0.6], ['sales', 'Siap, rumahnya nanti untuk ditempati berapa orang?', 0.5], ['customer', 'berempat. kirim pricelist nya ya', 0.05]), false, { list: true, onlyCluster: 'Nagoya' }),
+  S('02-pricelist-semua', 'CONTACTED', 'Dewi', T(...opener(1), ['customer', 'Berempat mas. Kasih price list semua cluster dong', 0.05]), false, { attachment: true }),
   S('03-unit-tersedia-tokyo', 'CONTACTED', 'Budi', T(...opener(2), ['customer', 'unit apa saja yang masih tersedia di Tokyo?', 0.05]), false, { list: true }),
   S('04-fasilitas', 'CONTACTED', 'Rina', T(...opener(2), ['customer', 'fasilitasnya apa aja ya?', 0.05]), false, { list: true }),
   S('05-gold-diamond', 'QUALIFIED', 'Andi', T(...opener(3), ['customer', 'jelaskan beda tipe gold dan diamond', 0.05]), false, { list: true }),
@@ -110,6 +118,8 @@ function deterministic(sc: Scenario, draft: string): string[] {
   if (!sc.greet && draft.includes(`Bapak/Ibu ${sc.name}`)) out.push('memanggil nama di tengah percakapan');
   if ((draft.match(/bapak\/ibu/gi) || []).length > 2) out.push('terlalu sering Bapak/Ibu');
   if (sc.list && (draft.match(/^\s*[•\-*]/gm) || []).length < 2) out.push('permintaan daftar tidak dipenuhi');
+  if (sc.onlyCluster && ['Nagoya', 'Osaka', 'Tokyo'].some((c) => c !== sc.onlyCluster && new RegExp(c, 'i').test(draft))) out.push(`menyebut cluster selain ${sc.onlyCluster}`);
+  if (sc.askCluster && (!/nagoya/i.test(draft) || !/osaka/i.test(draft) || !/tokyo/i.test(draft) || (draft.match(/Rp/g) || []).length > 3)) out.push('tidak menawarkan pilihan cluster / malah kirim daftar harga');
   if (/\bnovember\b/i.test(draft) && /harga|price/i.test(draft)) out.push('menyebut periode harga lama');
   if (/Rp\s?650\s*(jt|juta)|Rp\s?683|DP 10%/i.test(draft)) out.push('memakai harga/skema lama');
   if (/tergantung tipe|saya kirimkan rincian|jangan ragu|semoga membantu/i.test(draft)) out.push('frasa klise');
@@ -138,12 +148,17 @@ await Promise.all(
           now: NOW,
         } as any);
         draft = r.draft;
-        meta = { mode: r.mode, intent: r.reading?.intent, move: r.nextMove, note: r.strategyNote, fallback: r.issues?.length > 0, issues: (r.issues || []).slice(0, 3) };
+        meta = { mode: r.mode, intent: r.reading?.intent, move: r.nextMove, note: r.strategyNote, fallback: r.issues?.length > 0, issues: (r.issues || []).slice(0, 3), attachment: r.attachment || null };
+        if (sc.attachment && !r.attachment) meta.missingAttachment = true;
+        if (!sc.attachment && r.attachment) meta.unexpectedAttachment = true;
       } catch (e) {
         meta = { error: (e as Error).message.slice(0, 120) };
       }
       const score = await judge(sc, draft);
-      results.push({ id: sc.id, ms: Date.now() - started, draft, ...meta, det: deterministic(sc, draft), score });
+      const det = deterministic(sc, draft);
+      if (meta.missingAttachment) det.push("lampiran PDF tidak disertakan");
+      if (meta.unexpectedAttachment) det.push("lampiran PDF padahal tidak diminta");
+      results.push({ id: sc.id, ms: Date.now() - started, draft, ...meta, det, score });
     }
   })
 );

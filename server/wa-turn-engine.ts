@@ -126,6 +126,8 @@ export interface TurnReply {
   strategyNote?: string;
   /** Info yang belum diketahui + contoh pertanyaan, untuk panel lead WA. */
   gaps?: Array<{ slot: InfoSlot; label: string; question: string }>;
+  /** Kunci lampiran terdaftar yang ikut dikirim bersama draf (mis. PDF pricelist). */
+  attachment?: string;
 }
 
 const ROUTER_URL = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
@@ -485,12 +487,102 @@ const rupiahShort = (idr: number) => (idr >= 1e9 ? `Rp${String(idr / 1e9).replac
 
 const pricelistExpired = (now: Date) => now.getTime() > new Date(`${PRICELIST_PERIOD.validUntil}T23:59:59+07:00`).getTime();
 
+type ClusterName = 'Nagoya' | 'Osaka' | 'Tokyo';
+const CLUSTERS: ClusterName[] = ['Nagoya', 'Osaka', 'Tokyo'];
+
+/**
+ * Keputusan user 2026-12-02 untuk permintaan price list:
+ * - cluster disebut -> price list cluster itu saja;
+ * - ambigu -> tanya cluster dengan kelebihan masing-masing, price list menyusul;
+ * - customer ngotot/minta semua -> pesan marketing + lampiran PDF pricelist lengkap.
+ */
+export type PricelistPlan = { kind: 'CLUSTER'; cluster: ClusterName } | { kind: 'ASK_CLUSTER' } | { kind: 'FULL' };
+export const PRICELIST_ATTACHMENT_KEY = 'pricelist-desember-2026';
+
+const PRICELIST_ASK = /price ?-?list|pricelist|daftar harga|list harga|harga(nya)? (semua|lengkap|per ?unit|tiap unit|unit-unit)|brosur harga|rincian harga/i;
+const WANTS_ALL = /\b(semua|semuanya|lengkap|seluruh|full|all|pokoknya|keseluruhan)\b/i;
+const ASKED_CLUSTER = /cluster (yang )?mana|pilih cluster|nagoya[^?]{0,200}osaka[^?]{0,200}tokyo[^?]{0,200}\?/i;
+
+const clusterIn = (text: string): ClusterName | null => {
+  const found = [...text.matchAll(/\b(nagoya|osaka|tokyo)\b/gi)].pop();
+  return found ? ((found[1][0].toUpperCase() + found[1].slice(1).toLowerCase()) as ClusterName) : null;
+};
+
+export function pricelistPlanFor(turns: ChatTurn[]): PricelistPlan | null {
+  const burstTurns = currentCustomerBurst(turns);
+  const burst = burstTurns.map((t) => t.text).join(' ');
+  const lastSales = [...turns].reverse().find((t) => t.from === 'sales')?.text || '';
+  const salesOfferedChoice = ASKED_CLUSTER.test(lastSales) && /price ?list|pricelist|harga/i.test(lastSales);
+  const inBurst = clusterIn(burst);
+  // Customer menjawab pilihan cluster yang ditawarkan sales -> kirim price list cluster itu.
+  if (salesOfferedChoice && inBurst && !WANTS_ALL.test(burst)) return { kind: 'CLUSTER', cluster: inBurst };
+  if (salesOfferedChoice && WANTS_ALL.test(burst)) return { kind: 'FULL' };
+  if (!PRICELIST_ASK.test(burst) && !/\b(harga|price)\b/i.test(burst)) return null;
+  // "harga nagoya berapa" (tanpa kode unit) = price list cluster itu; "harga B.03" = pertanyaan satu unit.
+  const pricelistTalk = PRICELIST_ASK.test(burst) || (Boolean(inBurst) && /\bharga\b/i.test(burst) && unitCodesIn(burst).length === 0);
+  // "semua cluster" = minta lengkap walau menyebut kata cluster.
+  if (pricelistTalk && WANTS_ALL.test(burst)) return { kind: 'FULL' };
+  if (inBurst) return pricelistTalk ? { kind: 'CLUSTER', cluster: inBurst } : null;
+  if (!pricelistTalk) return null;
+  const recentCustomer = turns.filter((t) => t.from === 'customer').slice(-4 - burstTurns.length, -burstTurns.length || undefined).map((t) => t.text).join(' ');
+  const earlierCluster = clusterIn(recentCustomer);
+  if (earlierCluster) return { kind: 'CLUSTER', cluster: earlierCluster };
+  // Sudah ditanya pilih cluster tapi tetap minta price list tanpa memilih = ngotot.
+  if (salesOfferedChoice) return { kind: 'FULL' };
+  return { kind: 'ASK_CLUSTER' };
+}
+
+const unitsOf = (cluster: ClusterName) => PLAYBOOK_UNIT_CATALOG.filter((u) => u.cluster === cluster);
+const minOf = (xs: number[]) => Math.min(...xs);
+const maxOf = (xs: number[]) => Math.max(...xs);
+
+/** Kelebihan tiap cluster, dihitung dari katalog + fakta lokasi resmi (tanpa klaim tambahan). */
+export function clusterPitch(): Record<ClusterName, string> {
+  const facts = (c: ClusterName) => {
+    const u = unitsOf(c);
+    return { n: u.length, from: rupiahShort(minOf(u.map((x) => x.priceCashIdr))), ltMin: minOf(u.map((x) => x.lt)), ltMax: maxOf(u.map((x) => x.lt)) };
+  };
+  const n = facts('Nagoya');
+  const o = facts('Osaka');
+  const t = facts('Tokyo');
+  return {
+    Nagoya: `Nagoya (Jl. Tentara Pelajar): satu kawasan dengan clubhouse (kolam renang, gym, mini golf), pilihan unit terbanyak (${n.n} unit), harga paling terjangkau mulai ${n.from}`,
+    Osaka: `Osaka (koridor Jl. Jenderal Sudirman): tanah lebih lega LT ${o.ltMin}-${o.ltMax} m², ${o.n} unit, mulai ${o.from}`,
+    Tokyo: `Tokyo (koridor Jl. Jenderal Sudirman): hanya ${t.n} unit, ada tanah terluas LT ${t.ltMax} m², mulai ${t.from}`,
+  };
+}
+
+/** Baris price list satu cluster; unit dengan luas & harga sama digabung ("B.02/B.03/B.04"). */
+export function clusterPriceLines(cluster: ClusterName): string[] {
+  const groups = new Map<string, { codes: string[]; lt: number; lb: number; cash: number; kpr: number }>();
+  for (const u of unitsOf(cluster).sort((a, b) => a.priceCashIdr - b.priceCashIdr || a.label.localeCompare(b.label))) {
+    const key = `${u.lt}|${u.lb}|${u.priceCashIdr}|${u.priceKprIdr}`;
+    const code = u.label.split(' ')[1];
+    const g = groups.get(key) || { codes: [], lt: u.lt, lb: u.lb, cash: u.priceCashIdr, kpr: u.priceKprIdr };
+    g.codes.push(code);
+    groups.set(key, g);
+  }
+  return [...groups.values()].map((g) => `• ${g.codes.join('/')} (LT ${g.lt}/LB ${g.lb}): cash ${rupiahShort(g.cash)} · KPR ${rupiahShort(g.kpr)}`);
+}
+
+/** Cadangan tanpa LLM untuk permintaan price list: tetap memenuhi permintaan, bukan "saya cek dulu". */
+export function pricelistFallback(plan: PricelistPlan, now: Date): string {
+  if (pricelistExpired(now)) return 'Pricelist terbaru saya kirimkan sebentar lagi ya, supaya harganya sesuai periode yang berlaku.';
+  if (plan.kind === 'CLUSTER')
+    return `Ini pricelist ${PRICELIST_PERIOD.label} cluster ${plan.cluster} (berlaku s.d. 31 Desember, harga belum termasuk PPN, biaya balik nama gratis):\n${clusterPriceLines(plan.cluster).join('\n')}\n\n${INFO_SLOT_QUESTION.kebutuhan}`;
+  if (plan.kind === 'ASK_CLUSTER') {
+    const pitch = clusterPitch();
+    return `Ada 3 cluster yang bisa dipilih:\n• ${pitch.Nagoya}\n• ${pitch.Osaka}\n• ${pitch.Tokyo}\n\nMau saya kirimkan pricelist cluster yang mana?`;
+  }
+  return `Pricelist lengkap ${PRICELIST_PERIOD.label} saya lampirkan ya. Ini tahap ${PRICELIST_PERIOD.stage.split('·').pop()?.trim()}, harga mulai ${rupiahShort(minOf(PLAYBOOK_UNIT_CATALOG.map((u) => u.priceCashIdr)))} dan berlaku sampai 31 Desember, plus biaya balik nama (BPHTB, PPJB, AJB) gratis. Dari ketiga cluster, mana yang paling menarik untuk dilihat langsung?`;
+}
+
 /** Daftar harga resmi (Pricelist Desember 2026). Setelah masa berlaku lewat, angka tidak boleh disebut. */
-export function priceListText(now: Date = new Date()): string {
+export function priceListText(now: Date = new Date(), only?: ClusterName): string {
   if (pricelistExpired(now))
     return `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} SUDAH LEWAT MASA BERLAKU: jangan menyebut angka harga; sampaikan pricelist terbaru akan dikirim SE.`;
   const header = `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} (${PRICELIST_PERIOD.stage}), berlaku 1-31 Desember 2026, harga belum termasuk PPN, BPHTB/PPJB/AJB gratis:`;
-  const body = ['Nagoya', 'Osaka', 'Tokyo']
+  const body = (only ? [only] : CLUSTERS)
     .map((cluster) => {
       const rows = PLAYBOOK_UNIT_CATALOG.filter((u) => u.cluster === cluster)
         .sort((a, b) => a.label.localeCompare(b.label))
@@ -560,6 +652,15 @@ const STYLE_GUIDE = `GAYA (wajib): tulis seperti SE berpengalaman mengetik Whats
 CONTOH BURUK (jangan ditiru): "Selamat pagi Bapak/Ibu Abi, untuk price list cluster Nagoya mulai Rp698 juta hingga Rp1,175 miliar tergantung tipe dan luasnya. Kalau ada preferensi, saya kirimkan rincian yang paling sesuai ya." -> tidak memberi yang diminta, klise, menunda.
 CONTOH BAIK (gaya, bukan isi untuk disalin): "Untuk Nagoya, pricelist Desember (berlaku s.d. 31 Des):\n• B.02 / B.03 / B.04 (LT 63/LB 75): cash Rp698 jt · KPR Rp733 jt\n• A.05 / A.06 (LT 88/LB 95): cash Rp860 jt\n...\nHarga belum PPN, biaya balik nama gratis. Rencananya rumah untuk berapa orang yang tinggal?"`;
 
+const PRICELIST_RULE: Record<PricelistPlan['kind'], (p: PricelistPlan) => string> = {
+  CLUSTER: (p) =>
+    `PRICE LIST CLUSTER ${(p as { cluster: string }).cluster.toUpperCase()}: kirim price list cluster ${(p as { cluster: string }).cluster} SAJA (semua unitnya, jangan cluster lain), satu baris per kelompok unit dengan bullet •, tampilkan cash & KPR, gabungkan unit yang luas & harganya sama. Sebut berlaku s.d. 31 Desember, belum termasuk PPN, biaya balik nama gratis. Tutup dengan 1 pertanyaan penggali.`,
+  ASK_CLUSTER: () =>
+    'PERMINTAAN PRICE LIST BELUM MENYEBUT CLUSTER: JANGAN kirim daftar harga dulu. Sampaikan singkat 3 cluster (Nagoya, Osaka, Tokyo) masing-masing dengan kelebihannya dari KELEBIHAN CLUSTER (boleh bullet •, boleh harga mulai), lalu tanyakan cluster mana yang ingin dikirimi pricelist-nya. Nada menawarkan bantuan, bukan menolak.',
+  FULL: () =>
+    'CUSTOMER MINTA PRICELIST LENGKAP: PDF Pricelist Desember 2026 sudah DILAMPIRKAN otomatis bersama pesan ini. Tulis pesan marketing singkat yang hangat & meyakinkan (2-4 kalimat) untuk menyertai lampiran: sebut pricelist terlampir, Tahap 5 Finale Launching berlaku s.d. 31 Desember, harga mulai Rp698 jt, biaya balik nama (BPHTB, PPJB, AJB) gratis. JANGAN menulis daftar harga per unit di pesan. Tutup dengan 1 pertanyaan/ajakan (mis. cluster mana yang paling menarik untuk dilihat langsung).',
+};
+
 const DAFTAR_RULE = `PERMINTAAN DAFTAR: berikan LENGKAP sesuai yang diminta (mis. price list Nagoya = semua unit NAGOYA di DAFTAR HARGA RESMI), satu item per baris dengan bullet •, 1 kalimat pembuka santai, lalu 1 pertanyaan penggali di akhir. Supaya enak dibaca di HP: untuk price list tampilkan cash & KPR saja (CT12/CT24 hanya bila customer menanyakan cash tempo), gabungkan unit yang luas & harganya sama dalam satu baris (mis. "B.02/B.03/B.04"), tanpa mengulang nama cluster di tiap baris. Jangan memotong dan jangan menunda. Sebut bahwa ini pricelist Desember 2026 (berlaku s.d. 31 Desember), harga belum termasuk PPN, dan biaya balik nama gratis. Bila cluster tidak disebut, tampilkan harga mulai per cluster lalu tanyakan cluster/kebutuhannya.`;
 
 function writerPrompt(
@@ -568,9 +669,10 @@ function writerPrompt(
   persona: PersonaCode,
   reading: TurnReading | null,
   goal: string,
-  plan: ReturnType<typeof planNextMove> | null
+  plan: ReturnType<typeof planNextMove> | null,
+  pricelist: PricelistPlan | null = null
 ): string {
-  const limit = maxChars(mode, persona, reading?.intent);
+  const limit = pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, reading?.intent);
   const first = !ctx.turns.some((t) => t.from === 'sales');
   const today = (ctx.now || new Date()).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
   const closingStage = ['VISITED', 'HOT_NEGOTIATION'].includes(ctx.stage.toUpperCase());
@@ -597,7 +699,7 @@ HARI INI: ${today}, pukul ${(ctx.now || new Date()).toLocaleTimeString('id-ID', 
 ${reading ? `YANG DIMINTA CUSTOMER: ${reading.ask || '-'}\nSEDANG MENJAWAB: ${reading.pending || '-'}\nSUDAH PERNAH DIJELASKAN (jangan diulang): ${reading.explained.join('; ') || '-'}\nINFO CUSTOMER YANG SUDAH DIKETAHUI (jangan ditanyakan lagi): ${knownText}` : `TUJUAN FOLLOW-UP (customer belum membalas): ${goal}`}
 ${moveText}
 
-MODE: ${mode}. ${isList ? DAFTAR_RULE : MODE_RULE[mode]}
+MODE: ${mode}. ${pricelist ? PRICELIST_RULE[pricelist.kind](pricelist) : isList ? DAFTAR_RULE : MODE_RULE[mode]}
 ${closingGuidance}${reading ? '' : 'Follow-up: 1-2 kalimat ringan, tanpa perkenalan ulang, tanpa menyebut fakta/harga baru, tanpa ajakan kunjungan bila TUJUAN tidak memintanya.\n'}BATAS: maksimal ${limit} karakter, maksimal SATU tanda tanya, maksimal satu ajakan.
 PERSONA: ${PERSONA_RULE[persona]}
 ${first ? `Ini balasan pertama: perkenalkan diri singkat ("saya ${ctx.seName} dari The Park Townhouse Sukoharjo").` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
@@ -609,7 +711,7 @@ Soal KPR/kelayakan: jangan menyimpulkan customer lolos atau peluangnya besar; se
 ${isList ? '' : 'Jangan menyalin gaya brosur; pilih 1-2 fakta yang paling menjawab, bukan semuanya. '}Jangan memakai kata 'kemarin' kecuali benar kemarin.
 Jadwal kunjungan: tawarkan dua pilihan hanya bila memang perlu. Jangan memakai urgensi stok ("tinggal sekian").
 
-${mode === 'JELASKAN' || mode === 'JAWAB' || !reading ? `${PLAYBOOK_AI_KNOWLEDGE_CONTEXT}\n\n${OBJECTIONS}\n\nDAFTAR HARGA RESMI:\n${priceListText(ctx.now || new Date())}` : ''}
+${mode === 'JELASKAN' || mode === 'JAWAB' || !reading ? `${PLAYBOOK_AI_KNOWLEDGE_CONTEXT}\n\n${OBJECTIONS}\n\n${pricelist?.kind === 'ASK_CLUSTER' ? `KELEBIHAN CLUSTER:\n${Object.values(clusterPitch()).map((x) => `- ${x}`).join('\n')}` : pricelist?.kind === 'FULL' ? '' : `DAFTAR HARGA RESMI:\n${priceListText(ctx.now || new Date(), pricelist?.kind === 'CLUSTER' ? pricelist.cluster : undefined)}`}` : ''}
 
 Balas HANYA JSON: {"pesan":""}`;
 }
@@ -627,7 +729,7 @@ const RISKY =
 /** Nilai rupiah (juta) yang disebut dalam teks. */
 export function moneyInMillions(raw: string): number[] {
   // Satuan luas ("75 m²", "LT 90 m2") bukan "M" (miliar).
-  const text = raw.replace(/(\d)\s*m(?:²|2)/gi, '$1 meter');
+  const text = raw.replace(/(\d)\s*m(?:²|2\b)/gi, '$1 meter');
   const out: number[] = [];
   const num = (s: string) => Number(s.replace(/\./g, '').replace(',', '.'));
   const re = /(\d+(?:[.,]\d+)*)(?:\s*(?:-|–|sampai|s\.?d\.?|hingga)\s*(?:Rp\s*)?(\d+(?:[.,]\d+)*))?\s*(juta|jt|miliar|milyar|M)\b/gi;
@@ -667,9 +769,32 @@ const CLICHE = /tergantung (tipe|luas|unit|pilihan)|jangan ragu|dengan senang ha
 const MONTHS = '(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november)';
 const PRICE_PERIOD = new RegExp(`(harga|price ?list|pricelist)[^.?!\\n]{0,40}\\b${MONTHS}\\b|\\b${MONTHS}\\b[^.?!\\n]{0,25}(harga|price)`, 'i');
 
-export function checkDraft(draft: string, mode: ReplyMode, persona: PersonaCode, ctx: TurnContext, intent: Intent | null = null): string[] {
+export function checkDraft(
+  draft: string,
+  mode: ReplyMode,
+  persona: PersonaCode,
+  ctx: TurnContext,
+  intent: Intent | null = null,
+  pricelist: PricelistPlan | null = null
+): string[] {
   const issues: string[] = [];
-  const limit = maxChars(mode, persona, intent);
+  const limit = pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, intent);
+  // Jumlah kamar tipe 95 tidak ada di pricelist/dokumen resmi.
+  if (/(LB|tipe|T)\s*95\b[^•\n]{0,40}\b\d\s*(KT|kamar)/i.test(draft)) issues.push('jumlah kamar tipe 95 tidak ada di dokumen resmi; jangan sebut angkanya');
+  if (pricelist?.kind === 'CLUSTER' && /\bCT ?(12|24)\b/i.test(draft) && !/tempo|bertahap|ct ?\d/i.test(currentCustomerBurst(ctx.turns).map((t) => t.text).join(' ')))
+    issues.push('price list cukup cash & KPR; CT12/CT24 hanya bila customer menanyakan cash tempo');
+  if (pricelist?.kind === 'CLUSTER') {
+    const others = CLUSTERS.filter((c) => c !== pricelist.cluster && new RegExp(`\\b${c}\\b`, 'i').test(draft));
+    if (others.length) issues.push(`customer hanya minta cluster ${pricelist.cluster}; jangan sertakan ${others.join(', ')}`);
+  }
+  if (pricelist?.kind === 'ASK_CLUSTER') {
+    if (CLUSTERS.some((c) => !new RegExp(`\\b${c}\\b`, 'i').test(draft))) issues.push('sebutkan ketiga cluster (Nagoya, Osaka, Tokyo) beserta kelebihannya');
+    if (moneyInMillions(draft).length > 3) issues.push('jangan kirim daftar harga sebelum customer memilih cluster');
+  }
+  if (pricelist?.kind === 'FULL') {
+    if (!/lampir|pdf|terlampir/i.test(draft)) issues.push('sebutkan bahwa pricelist lengkap dilampirkan');
+    if (moneyInMillions(draft).length > 2) issues.push('jangan menulis daftar harga per unit; sudah ada lampiran PDF');
+  }
   if (!draft.trim()) return ['pesan kosong'];
   if (draft.length > limit * 1.1) issues.push(`terlalu panjang (${draft.length}/${limit})`);
   if ((draft.match(/\?/g) || []).length > 1) issues.push('lebih dari satu pertanyaan');
@@ -801,6 +926,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   let goal = '';
   let reading: TurnReading | null = null;
   let plan: ReturnType<typeof planNextMove> | null = null;
+  let pricelist: PricelistPlan | null = null;
   let persona: PersonaCode = ctx.persona;
 
   if (last.from === 'sales') {
@@ -819,6 +945,23 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     reading = await readTurn(ctx);
     ({ mode, reason } = decideMode(reading, ctx.turns));
     plan = planNextMove(reading, ctx);
+    pricelist = pricelistPlanFor(ctx.turns);
+    if (pricelist) {
+      // Permintaan price list selalu dijawab (bukan diam/serahkan), dengan langkah sesuai jenisnya.
+      mode = 'JELASKAN';
+      reason = pricelist.kind === 'CLUSTER' ? `Minta price list ${pricelist.cluster}: kirim cluster itu saja.` : pricelist.kind === 'ASK_CLUSTER' ? 'Minta price list tanpa cluster: tawarkan pilihan cluster dulu.' : 'Minta price list lengkap: pesan marketing + lampiran PDF.';
+      plan = {
+        ...plan,
+        move: pricelist.kind === 'FULL' ? 'AJAK_SURVEI' : 'GALI_INFO',
+        slot: pricelist.kind === 'CLUSTER' ? plan.slot : undefined,
+        note:
+          pricelist.kind === 'ASK_CLUSTER'
+            ? 'Gali info: tanyakan cluster pilihan dulu, price list menyusul setelah customer memilih.'
+            : pricelist.kind === 'FULL'
+            ? 'Ajak survei: pricelist lengkap terlampir, arahkan ke cluster yang paling menarik untuk dilihat.'
+            : plan.note,
+      };
+    }
     if (reading.persona !== 'LAINNYA' && reading.personaSignals.length >= MIN_PERSONA_SIGNALS) persona = reading.persona;
   }
   const confirmed = persona !== ctx.persona ? persona : null;
@@ -826,11 +969,12 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     nextMove: plan?.move,
     strategyNote: plan?.note || (kind === 'FOLLOW_UP' && goal ? `Follow-up: ${goal}` : undefined),
     gaps: plan?.gaps.map((slot) => ({ slot, label: INFO_SLOT_LABEL[slot], question: INFO_SLOT_QUESTION[slot] })),
+    attachment: pricelist?.kind === 'FULL' && !pricelistExpired(now) ? PRICELIST_ATTACHMENT_KEY : undefined,
   };
   if (mode === 'DIAM') return { kind, mode, reason, draft: '', persona: confirmed, reading, issues: [], ...strategy };
 
   const greet = shouldGreet(ctx.turns, now);
-  const prompt = writerPrompt(ctx, mode, persona, reading, goal, plan);
+  const prompt = writerPrompt(ctx, mode, persona, reading, goal, plan, pricelist);
   let draft = '';
   let issues: string[] = [];
   let feedback = '';
@@ -840,8 +984,8 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   for (let i = 0; i < 3 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
     const raw = await askJson(WRITER_MODELS, prompt + feedback, 0.5).catch(() => ({}) as Record<string, any>);
     draft = applyGreeting(String(raw.pesan || ''), greet, ctx, now);
-    issues = checkDraft(draft, mode, persona, ctx, reading?.intent ?? null);
-    if (issues.length === 0 && reading?.intent !== 'MINTA_DAFTAR' && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
+    issues = checkDraft(draft, mode, persona, ctx, reading?.intent ?? null, pricelist);
+    if (issues.length === 0 && !pricelist && reading?.intent !== 'MINTA_DAFTAR' && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
       // Audit fakta kondisional: bila auditor timeout, tetap pakai draf yang sudah lolos checkDraft deterministik.
       const claims = await unsupportedClaims(draft, ctx).catch(() => [] as string[]);
       issues = claims.map((c) => `tanpa dasar: ${c}`);
@@ -857,7 +1001,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   if (issues.length) issues.push(`draf ditolak: ${draft.slice(0, 300)}`);
   if (issues.length)
     draft = applyGreeting(
-      reading ? safeFallback(mode, reading.intent, ctx, reading.ask) : 'Semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.',
+      pricelist ? pricelistFallback(pricelist, now) : reading ? safeFallback(mode, reading.intent, ctx, reading.ask) : 'Semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.',
       greet,
       ctx,
       now
