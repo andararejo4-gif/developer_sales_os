@@ -8,8 +8,9 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Status: selesai
 - Ubah: merge `origin/IT-kantor` (P-184..P-187), `server/index.ts` (migrasi `projects_registry.project_type`/`total_units`, `ON CONFLICT (tenant_id, project_id)` agar tidak bisa menimpa proyek tenant lain, slug tetap unik dari `generateUniqueSlug`), `progress.md` (nomor branch dinomori ulang P-184..P-187, duplikat P-181 dibuang).
 - Alasan/keputusan: Kode branch memakai kolom yang belum ada di DB server & `ON CONFLICT (project_id)` tanpa constraint yang cocok -> Tambah Proyek & Hierarki Tenant akan 500.
-- Verifikasi: lihat bagian deploy di entri ini (diperbarui setelah deploy).
-- Berikutnya: -
+- Verifikasi: `bun test` 293 (8 gagal = sama dengan baseline), build OK; deploy `hades` 2026-12-02 08:02 WIB: backup `~/db-backup/sales_os-pre-p188-20261202-0801.dump`, `dist-server.mjs.pre-p188-*`, `~/frontend-backup/frontend-pre-p188-*.tgz`; kolom baru ada, `/api/health` ok, 65 GET tanpa sesi = 3x200 + 62x401 (0x5xx), site 200, SQL hierarki & upsert diuji BEGIN/ROLLBACK.
+- Berikutnya: uji per role dengan login asli (sesi sementara via DB ditolak auto-mode); pantau draf WA masuk nyata pertama.
+- Catatan: P-183 ikut live pada deploy ini.
 
 ## P-187 | 2026-12-01 | Sinkronisasi Tambah Proyek (`handleAddProject`) ke PostgreSQL `projects_registry`
 - Oleh: Tim (branch IT-kantor, Retr0desk; ID asli P-183)
@@ -45,7 +46,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 
 ## P-183 | 2026-12-02 | Perbaikan Kualitas Balasan AI WA, Tahap Pipeline Otomatis, Follow-Up Baca Chat, & Tombol Konfirmasi Survei
 - Oleh: Saya (IT-kantor)
-- Status: selesai lokal, BELUM deploy ke `hades` (menunggu izin user)
+- Status: selesai, live di `hades` (deploy bersama P-188) & push `main`
 - Ubah: `server/wa-turn-engine.ts` (glm-5.2 dulu; unit = kode terakhir yang disebut customer via `unitCodesIn`; JADWAL: jam dari customer, AI tanya jam / "cek dulu"; tolak klaim "sudah konfirmasi/terdaftar/estimasi jam", "dana diterima/unit aman", dokumen di luar KTP/NPWP; cadangan pakai `reading.ask`; persona cukup 1 bukti; 3 percobaan/25s), `server/ai-engine.ts` (hapus disclaimer STOP, rantai analisis glm-5.2→glm-5.3-flash→combo, timeout 25s, `reply_intent`), `server/wa-baileys.ts` (`detectLeadAttributesFromMessage` tanpa nilai bawaan Nagoya B.02/KPR & tanpa "Tokyo A.01" palsu; `nextPipelineStage` maju-saja; persona simpan rekomendasi analisis bila masih LAINNYA), `server/wa-nurture.ts` (bug `getTurns(leadId)` → follow-up kini membaca chat; sapaan `buildNaturalSalutation`; `trustedUnit`; `createSurveyConfirmJob` SURVEI_TERSEDIA/SURVEI_PENUH PAUSED), `server/index.ts` (`POST /api/nurture/jobs/survey-confirm`), `src/components/pipeline/FollowupScheduleTab.tsx` (tombol Jadwal Tersedia / Tidak Tersedia), `src/lib/kb/playbook-v1-2-knowledge.ts` (cash keras pelunasan maks 1 bulan; berkas awal KTP/NPWP), `tests/wa-stage-unit.test.ts` (baru), `tests/audit-findings-remediation.test.ts` (tanpa STOP), `scripts/wa_turn_replay_prod.ts`.
 - Alasan/keputusan: Audit DB prod: draf mengarang tindakan, pasif "saya cek dulu", unit tergantikan A.01, turn-engine timeout → draf brosur, follow-up 100% `fallback-error`/buta chat, tahap & persona tidak bergerak. User: STOP dihapus total, sapaan tetap "Bapak/Ibu", lead tidak disaring (nomor khusus), survei tetap "cek dulu" + tombol follow-up ketersediaan.
 - Verifikasi: replay 5 chat nyata di hades (semua lolos, 3–15 dtk), probe follow-up batch lead Jae (glm-5.2, menyambung chat), `bun test` 281: 8 gagal = sama dengan sebelum perubahan, tes baru 11/11, SQL survei diuji BEGIN/ROLLBACK, `bun run build` & bundle server OK.
