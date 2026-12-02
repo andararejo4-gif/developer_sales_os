@@ -5,12 +5,12 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 
 ## P-193 | 2026-12-02 | AI Video Director: 35 Format Soft Selling, Storyboard, Prompt Flow Terkunci Arsitektur
 - Oleh: Saya (IT-kantor)
-- Status: sebagian — kode & eval selesai (lokal), belum deploy; patch flow_engine & pilot menunggu izin user
-- Ubah: `server/video-director/{bible,cinematography,formats,director}.ts` (baru: kunci arsitektur sama dengan carousel, 35 format harian soft selling, 1 gerak kamera/klip, resep cahaya, rotasi 7 hari + kecocokan topik brief, narasi LLM dipoles + diperiksa bahasa, prompt Flow template 157-229 kata), `server/content-media-worker.ts` (video = storyboard Director, render_meta video, referensi fasad dikirim, compose sekali dari narasi storyboard, gagal compose = FAILED; hapus 3 adegan lama + VO harga basi), `server/video-composer.ts` (outro kalimat lembut), `tests/video-director.test.ts`, `scripts/video_director_eval.ts`, `.claude/skills/flow-video-director/SKILL.md`, `docs/poster-engine/plan-video-director.md`, `docs/poster-engine/flow_engine_video_reference.patch`.
-- Alasan/keputusan: user 2026-12-02 — video soft selling, variasi harian >=30, sinematografi profesional, narasi suara bawaan Omni, durasi 18-30 dtk; riset anthropics/skills (pakai pola skill-creator) + panduan Flow/Veo/Omni.
-- Verifikasi: tes video 7/7, `bun test` sama baseline, build OK; eval storyboard 10 brief (tanpa kredit) lama->baru soft selling 1.4->5.0, emosi 1.8->5.0, sinematografi 3.1->5.0, konsistensi 3.0->5.0, fakta 1.3->4.9.
-- Berikutnya: izin deploy kode; pasang patch flow_engine (mode Bahan + referensi); pilot 1 video berbayar kredit; QC frame video; buka jeda media.
-- Catatan: Flow probe read-only memindah panel Flow ke mode Video (job foto mengatur ulang sendiri).
+- Status: selesai (deploy + pilot 1 video OK); generate konten otomatis tetap OFF (`HERMES_MEDIA_PAUSED=true`)
+- Ubah: `server/video-director/{bible,cinematography,formats,director}.ts` (35 format soft selling, kunci arsitektur, 1 gerak kamera/klip, resep cahaya, rotasi 7 hari, narasi dipoles+proofread, referensi fasad hanya shot eksterior), `server/content-media-worker.ts`, `server/video-composer.ts`, `tests/video-director.test.ts`, `scripts/video_director_{eval,pilot}.ts`, skill `flow-video-director`. Server Flow `/opt/flow-service/flow_engine.py` (backup `.bak-p193*`): mode Bahan + referensi, deteksi video baru via kunci thumbnail (grid tervirtualisasi), validasi MP4 decode (blob DOM rusak -> Unduh 720p). Chrome Flow dipindah ke project `ac76e6ca` (punya ref-fasad-*).
+- Alasan/keputusan: video soft selling, variasi >=30, sinematografi profesional, narasi suara Omni, 18-30 dtk.
+- Verifikasi: tes video 7/7, build bersih dari HEAD (tanpa WIP ERP), endpoint 200/401 tanpa 5xx; pilot MOMEN_PASANGAN Nagoya 3 klip -> `docs/poster-engine/video-pilot/director/final.mp4` 25 dtk 720x1280 + audio, fasad sesuai referensi.
+- Berikutnya: user review video; QC frame otomatis; buka jeda media hanya atas izin user.
+- Catatan: jika Chrome Flow restart, pastikan buka project `ac76e6ca` (selain itu REFERENCE_MISSING). Audio narasi Omni belum dicek telinga. WIP `server/index.ts`+`server/erp-sync.ts` milik orang lain, jangan di-commit.
 
 ## P-192 | 2026-12-02 | Opsi 2 Unit Sepintas, Persona di Rekomendasi, & Ruang Bernapas Teks WA
 - Oleh: Saya (IT-kantor)

@@ -3,11 +3,11 @@
 // Tidak menyentuh antrean media_render_queue dan tidak membuka HERMES_MEDIA_PAUSED.
 // Jalankan di server: node pilot.mjs <outDir>
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { askWriter } from '../server/poster-engine';
 import { composeBrandedReelsVideo } from '../server/video-composer';
-import { planVideo, subtitlesFor } from '../server/video-director/director';
+import { planVideo, subtitlesFor, type VideoStoryboard } from '../server/video-director/director';
 
 const OUT = path.resolve(process.argv[2] || 'tmp_video_pilot');
 mkdirSync(OUT, { recursive: true });
@@ -17,7 +17,9 @@ const headers = { 'Content-Type': 'application/json', 'X-API-Key': KEY };
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const log = (...a: unknown[]) => console.log(`[pilot ${new Date().toISOString().slice(11, 19)}]`, ...a);
 
-const sb = await planVideo(
+// Lanjutkan pilot yang terputus: storyboard & klip yang sudah ada dipakai ulang (hemat kredit).
+const sbPath = path.join(OUT, 'storyboard.json');
+const sb: VideoStoryboard = existsSync(sbPath) ? JSON.parse(readFileSync(sbPath, 'utf8')) : await planVideo(
   {
     title: 'Reels harian keluarga muda',
     brief: 'rumah pertama keluarga muda, rasa pulang yang tenang',
@@ -34,6 +36,12 @@ log(`format ${sb.formatId} (${sb.title}), ${sb.clips.length} klip, target ${sb.t
 
 const clipPaths: string[] = [];
 for (const clip of sb.clips) {
+  const file = path.join(OUT, `clip_${clip.index}.mp4`);
+  if (existsSync(file)) {
+    clipPaths.push(file);
+    log(`klip ${clip.index}: sudah ada, dilewati`);
+    continue;
+  }
   let jobId = '';
   for (let tries = 0; tries < 30 && !jobId; tries++) {
     const res = await fetch(`${HERMES}/v1/generate`, {
@@ -59,7 +67,6 @@ for (const clip of sb.clips) {
   }
   if (job.status !== 'done' || !job.files?.length) throw new Error(`klip ${clip.index} gagal: ${job.error || job.status}`);
   const buf = Buffer.from(await (await fetch(`${HERMES}/v1/media/${encodeURIComponent(job.files[0])}`, { headers })).arrayBuffer());
-  const file = path.join(OUT, `clip_${clip.index}.mp4`);
   writeFileSync(file, buf);
   clipPaths.push(file);
   // Satu frame tengah per klip untuk ditinjau (fasad, teks, artefak).
