@@ -84,7 +84,8 @@ async function normalizeClip(inputPath: string, outputPath: string, maxSec: numb
  * Generates an elegant 2.5-second 720x1280 outro video featuring BOTH official logos
  * (The Park Townhouse Sukoharjo + PT. Andara Rejo Makmur) on deep forest green #0B3D2E.
  */
-async function buildTwoLogoOutroClip(outputPath: string, durationSec = 2.5): Promise<void> {
+async function buildTwoLogoOutroClip(outputPath: string, durationSec = 2.5, endLine = 'Ada rumah yang menunggu ceritamu.'): Promise<void> {
+  const safeEnd = endLine.replace(/'/g, '').replace(/:/g, ' ').replace(/,/g, '\\,');
   const filter = [
     // Satu background hijau hutan #0B3D2E yang seragam & transparan untuk kedua logo
     `color=c=#0B3D2E:s=720x1280:d=${durationSec}[bg]`,
@@ -93,7 +94,7 @@ async function buildTwoLogoOutroClip(outputPath: string, durationSec = 2.5): Pro
     `[bg][l1]overlay=(W-w)/2:310[step1]`,
     // Garis pemisah emas tipis + Tagline + CTA
     `[step1]drawbox=x=180:y=565:w=360:h=2:color=#E5C267@0.75:t=fill[step2]`,
-    `[step2]drawtext=${FONT_FILE}text='MORE THAN A HOME':fontcolor=#E5C267:fontsize=28:x=(w-text_w)/2:y=615,drawtext=${FONT_FILE}text='Jadwalkan Survei Privat Anda Hari Ini':fontcolor=white:fontsize=22:x=(w-text_w)/2:y=670[step3]`,
+    `[step2]drawtext=${FONT_FILE}text='MORE THAN A HOME':fontcolor=#E5C267:fontsize=28:x=(w-text_w)/2:y=615,drawtext=${FONT_FILE}text='${safeEnd}':fontcolor=white:fontsize=24:x=(w-text_w)/2:y=670[step3]`,
     // Logo 2 (PT. Andara Rejo Makmur) transparan di atas background #0B3D2E yang sama
     `[step3][l2]overlay=(W-w)/2:810,fade=t=in:st=0:d=0.45[vout]`,
   ].join(';');
@@ -126,6 +127,8 @@ export async function composeBrandedReelsVideo(params: {
   subtitles: SubtitleSegment[];
   outputMp4Path: string;
   targetTotalSec?: number;
+  /** Ajakan lembut di outro (soft selling), dari storyboard. */
+  endLine?: string;
 }): Promise<string> {
   const workDir = path.dirname(params.outputMp4Path);
   const baseName = path.basename(params.outputMp4Path, '.mp4');
@@ -145,7 +148,7 @@ export async function composeBrandedReelsVideo(params: {
     }
 
     const outroPath = path.join(tmpDir, 'outro.mp4');
-    await buildTwoLogoOutroClip(outroPath, outroSec);
+    await buildTwoLogoOutroClip(outroPath, outroSec, params.endLine || undefined);
     normalizedPaths.push(outroPath);
 
     // Concat list

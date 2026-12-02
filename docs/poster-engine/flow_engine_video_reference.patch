@@ -1,0 +1,26 @@
+# Patch (BELUM DIPASANG) untuk /opt/flow-service/flow_engine.py di hades
+# Tujuan: klip video memakai referensi fasad yang SUDAH ada di project Flow (mode "Bahan"/ingredients),
+# sehingga rumah di video sama dengan carousel. Tanpa `reference`, perilaku lama tetap (teks-saja).
+# Pasang hanya dengan izin user + backup: cp flow_engine.py flow_engine.py.bak-<tanggal>
+#
+# Di generate_media(), cabang video, ganti:
+#
+#         elif media_type == "video":
+#             client.clear_references()
+#             client.set_video_mode(aspect=aspect, duration=duration, resolution=resolution, count=x_count, model=model or "Omni 1.2 Flash")
+#
+# menjadi:
+#
+#         elif media_type == "video":
+#             client.clear_references()
+#             client.set_video_mode(aspect=aspect, duration=duration, resolution=resolution, count=x_count, model=model or "Omni 1.2 Flash")
+#             if reference:
+#                 # Sub-mode "Bahan" (ingredients) = referensi gambar; aset harus sudah ada di project (tidak mengunggah file).
+#                 if client.open_settings():
+#                     client.pick_radio("Bahan")
+#                     time.sleep(0.6)
+#                 client.close_popover()
+#                 client.attach_reference(reference)
+#
+# Verifikasi setelah pasang: python -c "import ast;ast.parse(open('flow_engine.py').read())", restart service Hermes,
+# lalu pilot 1 klip (memakai kredit) dengan reference="ref-fasad-potret.jpg" dan periksa fasadnya.
