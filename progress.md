@@ -3,6 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-191 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/projects/projects-data.ts` (`elevasiLahan`, `aksesJalan`, `kondisiLegal`, `updateProjectStatus`), `server/index.ts` (`recordAuditLog` pada `POST /api/tenant/projects`), `src/App.tsx` (peringatan duplikat nama/GPS, toggle `Sold Out`, input kondisi fisik lahan, bar `Kembali ke Jalur Proyek` + sub-menu di sub-halaman, `avgPriceIdr` & `seHeadcount` dinamis ke `SalesTargetViewer`, mount `PlaybookDailyChecklist`), `src/components/JalurProyek.tsx` (sub-menu navigasi cepat, unduh Brosur & Pricelist, animasi `Regen`), `src/components/LoveLetterViewerModal.tsx` (auto-init 99 poin sesuai proyek aktif), `src/components/MarketResearchViewer.tsx` (persona adaptif tipe proyek, filter fungsi fasilitas publik, profil proyek di atas kompetitor + >1 kelebihan/kekurangan, label & kesimpulan dinamis + Analisa Lahan & Appraisal multi-tenant), `src/components/SalesTargetViewer.tsx` (sync state saat ganti proyek), `src/components/ContentCalendarViewer.tsx` (tautan akun medsos Official/Sales/Virtual), & `src/components/PlaybookDailyChecklist.tsx` (baru).
+- Alasan/keputusan: Menyelesaikan seluruh poin F dari feedback QA (isolasi multi-tenant termasuk appraisal lahan).
+- Verifikasi: `rtk bun test tests/projects-data.test.ts tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Push & deploy jika diminta user.
+
+## P-190 | 2026-12-02 | Fase 2 Feedback QA (D, E): Prorata Paket & Kuota Real-Time, Soft-Delete User & Audit Log
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0049_user_soft_delete_archive.sql` (`deleted_at`, `deleted_by` di `sales_os.app_users`), `server/payment-gateway.ts` (konversi prorata sisa hari saat ganti/upgrade paket + hapus stale override agar kuota langsung ikut berubah), `server/auth.ts` (soft-delete `deleteTenantUser`, filter `deleted_at IS NULL`, `listArchivedTenantUsers`), `server/index.ts` (`GET /api/org/users/archived`, `recordAuditLog` pada CRUD user & pembelian paket), `src/components/billing/TransactionsInvoicesPage.tsx` (tampil sisa hari, refresh `fetchSummary()` setelah beli paket agar bar kuota merah/hijau langsung sinkron, promo perpanjangan, pilihan metode bayar & batas 24 jam), & `src/components/OrgUserManagementPage.tsx` (dropdown proyek, hide/show password, arsip user dihapus).
+- Alasan/keputusan: Eksekusi bertahap Fase 2 (`D–E`) dengan konversi prorata sisa hari dan arsip dokumentasi user untuk IT.
+- Verifikasi: Migrasi lokal `0049`, `rtk bun test tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Lanjut Fase 3 (F: Tambah/Jalur Proyek, Riset Pasar, Target, Kalender, Playbook).
+
+## P-189 | 2026-12-02 | Fase 1 Feedback QA (A, B, C): Profil Password/Avatar, Filter Proyek Direksi, & Review Ulang Eskalasi
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0048_profile_avatar_and_escalation_review.sql` (`avatar_url` di `sales_os.app_users`), `server/auth.ts` (`getUserProfile`/`updateUserProfile` dukung `avatarUrl`, `changeUserPassword`), `server/index.ts` (`POST /api/profile/password`, `PATCH /api/profile` & `PATCH /api/escalations` dukung `Menunggu Review` + `recordAuditLog`), `server/partner-access.ts` (`POST /api/profile/password`), `src/components/ProfilePage.tsx` (ganti password + hide/show + upload/hapus foto profil), & `src/App.tsx` (avatar sidebar, `onUpgradeRequest` ke `transactions`, filter proyek Portofolio Direksi, tombol `Review Ulang` eskalasi).
+- Alasan/keputusan: Eksekusi bertahap Fase 1 dari rencana QA (`A–C`) beserta pencatatan log aktivitas tim.
+- Verifikasi: Migrasi lokal `0048`, `rtk bun test tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
+- Berikutnya: Lanjut Fase 2 (D–E: Transaksi & Invoice + Kelola User) setelah review/konfirmasi.
+
 ## P-188 | 2026-12-02 | Merge Branch `IT-kantor` ke `main` + Perbaikan Agar Aman di Server
 - Oleh: Saya (IT-kantor)
 - Status: selesai

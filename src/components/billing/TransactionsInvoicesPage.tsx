@@ -407,6 +407,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     | { kind: 'AIC'; pkg: { code: string; label: string; aicAmount: number; priceIdr: number } }
     | null
   >(null);
+  const [confirmPaymentMethod, setConfirmPaymentMethod] = useState<'MIDTRANS_SNAP' | 'TRANSFER_RESMI'>('MIDTRANS_SNAP');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const canBuyPlan = ['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(userRole);
@@ -522,17 +523,22 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     void fetchSummary();
   }, [fetchSummary]);
 
-  const handleSubscribePlan = async (planCode: 'gold' | 'platinum' | 'diamond') => {
+  const handleSubscribePlan = async (
+    planCode: 'gold' | 'platinum' | 'diamond',
+    opts?: { paymentMethod?: 'MIDTRANS_SNAP' | 'TRANSFER_RESMI'; autoSettle?: boolean }
+  ) => {
     setSubmittingPlan(planCode);
     setFeedback(null);
     try {
       const res = await fetch('/api/billing/subscribe-plan', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
           planCode,
           projectId,
-          autoSettle: true,
+          paymentMethod: opts?.paymentMethod || 'MIDTRANS_SNAP',
+          autoSettle: opts?.autoSettle ?? true,
         }),
       });
       const json = await res.json();
@@ -542,8 +548,12 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         setSelectedInvoice(json.invoice);
         setFeedback({
           type: 'ok',
-          text: `Pembelian paket ${json.planLabel} berhasil. Invoice ${json.invoice.invoice_no} diterbitkan (PAID).`,
+          text:
+            json.invoice.status === 'PAID'
+              ? `Pembelian paket ${json.planLabel} berhasil (PAID). Kuota & masa aktif prorata telah diperbarui.`
+              : `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING · Batas bayar 24 jam).`,
         });
+        void fetchSummary();
       } else {
         setFeedback({ type: 'err', text: json.error || 'Gagal memproses pembelian paket.' });
       }
@@ -621,16 +631,24 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
 
       {renewalReminder !== 'NONE' && (
         <div
-          className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+          className={`p-3.5 rounded-xl border text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
             renewalReminder === 'CRITICAL_H1'
               ? 'bg-rose-50 border-rose-200 text-rose-900'
               : 'bg-amber-50 border-amber-200 text-amber-900'
           }`}
         >
-          <span>
-            {daysRemaining <= 0
-              ? 'Masa aktif paket Anda telah berakhir. Segera perpanjang paket di bawah agar operasional tim tidak terblokir.'
-              : `Pengingat Perpanjangan: Paket ${isTrial ? 'Free Trial ' : ''}tersisa ${daysRemaining} hari lagi.`}
+          <div>
+            <p>
+              {daysRemaining <= 0
+                ? 'Masa aktif paket Anda telah berakhir. Segera perpanjang paket di bawah agar operasional tim tidak terblokir.'
+                : `Pengingat Perpanjangan: Paket ${isTrial ? 'Free Trial ' : ''}tersisa ${daysRemaining} hari lagi.`}
+            </p>
+            <p className="text-[11px] font-medium mt-0.5 opacity-90">
+              Promo Bulan Ini: Perpanjang atau upgrade sekarang — sisa masa aktif dikonversi prorata + langsung dapat bonus kuota AIC paket baru!
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-white/80 border border-current/20 text-[11px] font-extrabold shrink-0">
+            Hemat Prorata + Bonus AIC
           </span>
         </div>
       )}
@@ -658,9 +676,10 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           <p className="text-[11px] text-olive font-semibold mt-1 flex items-center gap-1">
             <ShieldCheck className="size-3.5" />
             <span>
+              {daysRemaining > 0 ? `${daysRemaining} hari tersisa` : 'Masa aktif habis'}
               {planExpiresAt
-                ? `Aktif s.d. ${new Date(planExpiresAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`
-                : 'Langganan 3 Bulan · Terisolasi per Tenant'}
+                ? ` · s.d. ${new Date(planExpiresAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                : ' · Terisolasi per Tenant'}
             </span>
           </p>
         </div>
@@ -1076,32 +1095,82 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                 </div>
               </div>
 
-              <p className="text-[11px] text-warmmuted">
-                Pastikan pilihan sudah sesuai. Setelah disetujui, invoice resmi akan diterbitkan dan transaksi langsung diproses.
-              </p>
+              <div className="space-y-2 text-xs">
+                <label className="block font-bold text-espresso">Metode Pembayaran &amp; Batas Waktu</label>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPaymentMethod('MIDTRANS_SNAP')}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer ${
+                      confirmPaymentMethod === 'MIDTRANS_SNAP'
+                        ? 'border-terracotta bg-amber-50/70 text-espresso'
+                        : 'border-warmborder bg-white text-warmmuted'
+                    }`}
+                  >
+                    <div className="font-bold">Midtrans Snap</div>
+                    <div className="text-[10px]">QRIS / Virtual Account · Batas 24 jam</div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmPaymentMethod('TRANSFER_RESMI')}
+                    className={`p-2.5 rounded-xl border text-left cursor-pointer ${
+                      confirmPaymentMethod === 'TRANSFER_RESMI'
+                        ? 'border-terracotta bg-amber-50/70 text-espresso'
+                        : 'border-warmborder bg-white text-warmmuted'
+                    }`}
+                  >
+                    <div className="font-bold">Transfer Rekening Resmi</div>
+                    <div className="text-[10px]">Invoice Pending · Batas bayar 24 jam</div>
+                  </button>
+                </div>
+                {pendingConfirm.kind === 'PLAN' && !pendingConfirm.isCurrent && daysRemaining > 0 && (
+                  <p className="text-[11px] text-olive font-semibold">
+                    Sisa {daysRemaining} hari paket {activePlanCode.toUpperCase()} akan dikonversi prorata ke paket {pendingConfirm.plan.label}.
+                  </p>
+                )}
+              </div>
 
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                 <button
                   type="button"
                   onClick={() => setPendingConfirm(null)}
-                  className="px-4 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso cursor-pointer"
                 >
                   Batal
                 </button>
+                {pendingConfirm.kind === 'PLAN' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = pendingConfirm;
+                      setPendingConfirm(null);
+                      void handleSubscribePlan(target.plan.code, {
+                        paymentMethod: confirmPaymentMethod,
+                        autoSettle: false,
+                      });
+                    }}
+                    className="px-3.5 py-2 rounded-xl border border-espresso bg-white hover:bg-sandstone text-xs font-bold text-espresso cursor-pointer"
+                  >
+                    Terbitkan Invoice (24 Jam)
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     const target = pendingConfirm;
                     setPendingConfirm(null);
                     if (target.kind === 'PLAN') {
-                      void handleSubscribePlan(target.plan.code);
+                      void handleSubscribePlan(target.plan.code, {
+                        paymentMethod: confirmPaymentMethod,
+                        autoSettle: true,
+                      });
                     } else {
                       void handleTopupAic(target.pkg.code);
                     }
                   }}
                   className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-xs font-bold text-white cursor-pointer"
                 >
-                  Ya, Lanjutkan
+                  Bayar &amp; Lunasi
                 </button>
               </div>
             </div>

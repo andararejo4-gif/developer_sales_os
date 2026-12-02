@@ -144,6 +144,7 @@ import {
   BASIC_ORG_ROLES,
   buildClearSessionCookieHeader,
   buildSessionCookieHeader,
+  changeUserPassword,
   createTenantUser,
   deleteTenantUser,
   disableUserTotp,
@@ -152,6 +153,7 @@ import {
   getOrCreateTeamCode,
   getUserProfile,
   linkSmSeByCode,
+  listArchivedTenantUsers,
   listTenantUsers,
   registerUserAccount,
   revokeSession,
@@ -1614,6 +1616,16 @@ const server = http.createServer(async (req, res) => {
           total_units = EXCLUDED.total_units
         RETURNING *
       `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'PROJECT',
+        targetId: projectId,
+        afterData: { projectName, projectType, totalUnits },
+      });
       sendJson(res, 201, { ok: true, project: inserted[0] });
       return;
     }
@@ -5153,8 +5165,52 @@ const server = http.createServer(async (req, res) => {
       const updated = await updateUserProfile(user.userId, {
         name: body.name ? String(body.name) : undefined,
         phone: body.phone !== undefined ? String(body.phone) : undefined,
+        avatarUrl: body.avatarUrl !== undefined ? String(body.avatarUrl) : undefined,
+      });
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'PROFILE',
+        targetId: user.email,
+        afterData: {
+          name: body.name ? String(body.name) : undefined,
+          phone: body.phone !== undefined ? String(body.phone) : undefined,
+          avatarUpdated: body.avatarUrl !== undefined,
+        },
       });
       sendJson(res, 200, { ok: true, data: updated });
+      return;
+    }
+
+    if (pathname === '/api/profile/password' && req.method === 'POST') {
+      if (!user.userId) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pengguna tidak valid.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const result = await changeUserPassword({
+        userId: user.userId,
+        currentPassword: String(body.currentPassword || ''),
+        newPassword: String(body.newPassword || ''),
+      });
+      if (!result.ok) {
+        sendJson(res, 400, result);
+        return;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'PROFILE_PASSWORD',
+        targetId: user.email,
+        afterData: { changedByUser: true },
+      });
+      sendJson(res, 200, { ok: true });
       return;
     }
 
@@ -5213,6 +5269,16 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/org/users/archived' && req.method === 'GET') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Khusus IT, Admin, atau Direksi.' });
+        return;
+      }
+      const archived = await listArchivedTenantUsers(user);
+      sendJson(res, 200, { ok: true, users: archived });
+      return;
+    }
+
     if (pathname === '/api/org/users' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const result = await createTenantUser(user, {
@@ -5228,6 +5294,16 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, result);
         return;
       }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'ORG_USER',
+        targetId: result.user.email,
+        afterData: { name: result.user.name, role: result.user.role, projectId: result.user.projectId },
+      });
       sendJson(res, 201, result);
       return;
     }
@@ -5252,6 +5328,22 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, result);
         return;
       }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'ORG_USER',
+        targetId: result.user.email,
+        afterData: {
+          name: result.user.name,
+          role: result.user.role,
+          projectId: result.user.projectId,
+          isActive: result.user.isActive,
+          passwordChanged: Boolean(body.password),
+        },
+      });
       sendJson(res, 200, result);
       return;
     }
@@ -5267,6 +5359,16 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, result);
         return;
       }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'DELETE',
+        targetEntity: 'ORG_USER',
+        targetId: result.deletedEmail || targetUserId,
+        afterData: { archived: true, deletedName: result.deletedName, deletedRole: result.deletedRole },
+      });
       sendJson(res, 200, result);
       return;
     }
@@ -5926,13 +6028,18 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const id = String(body.id || '').trim();
       const status = String(body.status || '').trim();
-      if (!id || !['Disetujui', 'Ditolak'].includes(status)) {
-        sendJson(res, 400, { ok: false, error: 'ID dan status valid (Disetujui/Ditolak) wajib diisi.' });
+      if (!id || !['Disetujui', 'Ditolak', 'Menunggu Review'].includes(status)) {
+        sendJson(res, 400, {
+          ok: false,
+          error: 'ID dan status valid (Disetujui / Ditolak / Menunggu Review) wajib diisi.',
+        });
         return;
       }
       const updated = await sql`
         UPDATE sales_os.escalation_requests
-        SET status = ${status}, decided_by = ${user.name}, decided_at = NOW()
+        SET status = ${status},
+            decided_by = ${status === 'Menunggu Review' ? null : user.name},
+            decided_at = ${status === 'Menunggu Review' ? null : sql`NOW()`}
         WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
         RETURNING *
       `;
@@ -5940,6 +6047,21 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { ok: false, error: 'Eskalasi tidak ditemukan.' });
         return;
       }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'ESCALATION_REQUEST',
+        targetId: id,
+        afterData: {
+          status,
+          pembeli: updated[0].pembeli,
+          unit: updated[0].unit,
+          proyek: updated[0].proyek,
+        },
+      });
       sendJson(res, 200, { ok: true, escalation: updated[0] });
       return;
     }
@@ -7642,6 +7764,22 @@ const server = http.createServer(async (req, res) => {
           finalInvoice = settled.invoice;
         }
       }
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'BILLING_PLAN',
+        targetId: String(finalInvoice.invoice_no || planCode),
+        afterData: {
+          planCode,
+          paymentMethod: String(body.paymentMethod || 'MIDTRANS_SNAP'),
+          status: String(finalInvoice.status || 'PENDING'),
+          amountIdr: planMeta.priceIdr,
+        },
+      });
 
       sendJson(res, 201, {
         ok: true,

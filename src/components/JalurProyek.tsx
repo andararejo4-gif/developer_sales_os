@@ -200,6 +200,26 @@ export function JalurProyek({
   }, [project]);
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [regeneratingKey, setRegeneratingKey] = useState<string | null>(null);
+
+  const handleDownloadProjectDoc = (kind: "brosur" | "pricelist") => {
+    const fileName =
+      kind === "brosur"
+        ? project?.katalogFile || `brosur_${projectId}.txt`
+        : project?.pricelistFile || `pricelist_${projectId}.csv`;
+    const content =
+      kind === "brosur"
+        ? `BROSUR RESMI PROYEK\nNama Proyek: ${projectName}\nTipe: ${project?.tipe || "-"}\nLokasi: ${project?.lokasi || "-"}\nTotal Unit: ${project?.totalUnit || 0}\nKisaran Harga: ${project?.kisaranHarga || "-"}\nDeskripsi: ${project?.deskripsi || "-"}\n`
+        : `PRICELIST RESMI PROYEK\nProyek,${projectName}\nTipe,${project?.tipe || "-"}\nLokasi,${project?.lokasi || "-"}\nTotal Unit,${project?.totalUnit || 0}\nKisaran Harga,${project?.kisaranHarga || "-"}\n`;
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = fileName.replace(/\.(pdf|xlsx)$/i, kind === "brosur" ? ".txt" : ".csv");
+    a.click();
+    URL.revokeObjectURL(url);
+    setToastMessage(`Mengunduh ${kind === "brosur" ? "Brosur" : "Pricelist"} ${projectName}...`);
+  };
 
   // Role capability permissions check:
   // proyek.buat, proyek.unggah, proyek.generate are ONLY permitted for OWNER, DIREKSI, SM
@@ -256,16 +276,20 @@ export function JalurProyek({
       return;
     }
 
-    setStages((prev) => {
-      const next = prev.map((s) =>
-        s.key === stageKey
-          ? { ...s, version: s.version + 1, status: "COMPLETED" as const }
-          : s,
-      );
-      savePersistedState(`devos_jalur_stages_${projectId}`, next);
-      return next;
-    });
-    setToastMessage(`Tahap ${stageKey} berhasil di-regenerate ke versi baru!`);
+    setRegeneratingKey(stageKey);
+    window.setTimeout(() => {
+      setStages((prev) => {
+        const next = prev.map((s) =>
+          s.key === stageKey
+            ? { ...s, version: s.version + 1, status: "COMPLETED" as const }
+            : s,
+        );
+        savePersistedState(`devos_jalur_stages_${projectId}`, next);
+        return next;
+      });
+      setRegeneratingKey(null);
+      setToastMessage(`Tahap ${stageKey} berhasil di-regenerate ke versi baru!`);
+    }, 650);
   };
 
   const outerClass =
@@ -402,6 +426,51 @@ export function JalurProyek({
           </div>
         )}
 
+        {/* Sub-menu Navigasi Cepat & Unduh Dokumen */}
+        <div className="px-4 py-2.5 sm:px-6 bg-white border-b border-warmborder flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+            {[
+              { key: "input", label: "Input Dokumen" },
+              { key: "surat_cinta_99", label: "Surat Cinta 99" },
+              { key: "riset_pasar", label: "Riset Pasar" },
+              { key: "target_penjualan", label: "Target Penjualan" },
+              { key: "kalender_konten", label: "Kalender Konten" },
+              { key: "playbook", label: "Playbook" },
+              { key: "rute_harian", label: "Rute Harian" },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() => {
+                  if (item.key === "input") setShowDocumentModal(true);
+                  else onOpenStage?.(item.key);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-sandstone/70 hover:bg-terracotta hover:text-white text-espresso font-bold whitespace-nowrap transition-colors cursor-pointer"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5 text-[11px] shrink-0">
+            <button
+              type="button"
+              onClick={() => handleDownloadProjectDoc("brosur")}
+              className="px-2.5 py-1.5 rounded-lg border border-warmborder bg-sandstone/40 hover:bg-sandstone text-espresso font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="size-3 text-terracotta" />
+              <span>Brosur</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleDownloadProjectDoc("pricelist")}
+              className="px-2.5 py-1.5 rounded-lg border border-warmborder bg-sandstone/40 hover:bg-sandstone text-espresso font-bold inline-flex items-center gap-1 cursor-pointer"
+            >
+              <Download className="size-3 text-olive" />
+              <span>Pricelist</span>
+            </button>
+          </div>
+        </div>
+
         {/* Content Stages Timeline */}
         <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-4">
           {stages.length === 0 ? (
@@ -505,11 +574,16 @@ export function JalurProyek({
                       {canManageProject && isCompleted && (
                         <button
                           onClick={(e) => handleRegenerateStage(stage.key, e)}
+                          disabled={regeneratingKey === stage.key}
                           title="Regenerate Versi Baru"
-                          className="p-2 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border border-warmborder"
+                          className="p-2 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-medium flex items-center gap-1 transition-colors cursor-pointer border border-warmborder disabled:opacity-60"
                         >
-                          <RefreshCw className="size-3.5" />
-                          <span className="hidden sm:inline">Regen</span>
+                          <RefreshCw
+                            className={`size-3.5 ${regeneratingKey === stage.key ? "animate-spin text-terracotta" : ""}`}
+                          />
+                          <span className="hidden sm:inline">
+                            {regeneratingKey === stage.key ? "Proses..." : "Regen"}
+                          </span>
                         </button>
                       )}
 

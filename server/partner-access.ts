@@ -9,6 +9,7 @@ export function isExternalPartnerRole(role: RoleKey): role is ExternalPartnerRol
 const PARTNER_COMMON_ROUTES = new Set([
   'GET /api/profile',
   'PATCH /api/profile',
+  'POST /api/profile/password',
   'POST /api/profile/totp/setup',
   'POST /api/profile/totp/enable',
   'POST /api/profile/totp/disable',

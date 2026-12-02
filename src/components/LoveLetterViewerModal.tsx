@@ -38,8 +38,12 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   onClose,
 }) => {
   const [points, setPoints] = useState<LoveLetterPoint[] | null>(() =>
-    getLoveLetterPoints(projectId)
+    getLoveLetterPoints(projectId) || initProjectLoveLetter(projectId, projectName)
   );
+
+  useEffect(() => {
+    setPoints(getLoveLetterPoints(projectId) || initProjectLoveLetter(projectId, projectName));
+  }, [projectId, projectName]);
 
   const [viewMode, setViewMode] = useState<'narrative' | 'ledger'>(() =>
     loadPersistedState<'narrative' | 'ledger'>(`devos_ll_viewmode_${projectId}`, 'narrative')

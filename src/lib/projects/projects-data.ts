@@ -39,6 +39,9 @@ export interface CompanyProject {
   radiusKm?: number;
   katalogFile?: string;
   pricelistFile?: string;
+  elevasiLahan?: string;
+  aksesJalan?: string;
+  kondisiLegal?: string;
   generatedOutputs?: ProjectGeneratedOutputs;
 }
 
@@ -277,6 +280,9 @@ export function saveNewProject(data: {
   radiusKm?: number;
   katalogFile?: string;
   pricelistFile?: string;
+  elevasiLahan?: string;
+  aksesJalan?: string;
+  kondisiLegal?: string;
   generatedOutputs?: Partial<ProjectGeneratedOutputs>;
 }): CompanyProject {
   const current = loadAllProjects();
@@ -335,6 +341,9 @@ export function saveNewProject(data: {
     radiusKm: data.radiusKm ?? 25,
     katalogFile: data.katalogFile || `katalog_${slug}.pdf`,
     pricelistFile: data.pricelistFile || `pricelist_${slug}.xlsx`,
+    elevasiLahan: data.elevasiLahan || "Rata / Sejajar jalan utama",
+    aksesJalan: data.aksesJalan || "Aspal 2 lajur (lebar >= 6m)",
+    kondisiLegal: data.kondisiLegal || "SHM Induk / Clear & Clean",
     generatedOutputs: {
       suratCinta: true,
       risetPasar: true,
@@ -393,6 +402,24 @@ export function deleteProjectById(projectId: string): CompanyProject[] {
     }
   } catch {
     /* abaikan bila storage penuh */
+  }
+  return next;
+}
+
+export function updateProjectStatus(
+  projectId: string,
+  status: CompanyProject["status"],
+): CompanyProject[] {
+  const next = loadAllProjects().map((p) =>
+    p.id === projectId ? { ...p, status } : p,
+  );
+  inMemoryProjects = next;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(ALL_PROJECTS_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    /* abaikan */
   }
   return next;
 }

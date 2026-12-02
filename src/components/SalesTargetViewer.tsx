@@ -82,6 +82,12 @@ export function SalesTargetViewer({
   const [seCountInput, setSeCountInput] = useState<number>(() =>
     loadPersistedState<number>(`devos_target_se_${projectId}`, seHeadcount)
   );
+
+  useEffect(() => {
+    setUnitsInput(loadPersistedState<number>(`devos_target_units_${projectId}`, totalUnits));
+    setPriceInput(loadPersistedState<number>(`devos_target_price_${projectId}`, avgPriceIdr));
+    setSeCountInput(loadPersistedState<number>(`devos_target_se_${projectId}`, seHeadcount));
+  }, [projectId, totalUnits, avgPriceIdr, seHeadcount]);
   const [isExporting, setIsExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
