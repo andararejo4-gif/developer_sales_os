@@ -11,13 +11,16 @@ describe('pemilih unit rekomendasi', () => {
     expect(parseBudgetIdr('sekitar 900 juta')).toBe(9e8);
     expect(parseBudgetIdr('LB 95 m2')).toBeNull();
   });
-  it('budget lega -> unit terbaik + 1 alternatif, tanpa saran 2 unit', () => {
+  it('budget lega -> unit terbaik utama + 1 alternatif, opsi 2 unit hanya sepintas', () => {
     const r = recommendUnits({ budgetIdr: 4e9, scheme: 'CASH' });
     expect(r.situation).toBe('BUDGET_LEGA');
     expect(`${r.primary.cluster} ${r.primary.code}`).toBe('Osaka A.09');
     expect(r.alternative?.code).toBe('B.07');
-    expect(recommendationFallback(r, 4e9)).not.toMatch(/2 unit|dua unit/);
+    expect(r.twoUnits?.total).toBeLessThanOrEqual(4e9);
+    const text = recommendationFallback(r, 4e9);
+    expect(text.indexOf('Osaka A.09')).toBeLessThan(text.indexOf('2 unit'));
   });
+  it('budget tidak cukup 2 unit -> tanpa opsi 2 unit', () => expect(recommendUnits({ budgetIdr: 9e8, scheme: 'CASH' }).twoUnits).toBeUndefined());
   it('budget pas -> unit dalam budget dengan ruang terbesar', () => {
     const r = recommendUnits({ budgetIdr: 9e8, scheme: 'CASH', cluster: 'Nagoya' });
     expect(r.primary.price).toBeLessThanOrEqual(9e8);

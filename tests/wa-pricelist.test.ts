@@ -31,3 +31,16 @@ describe('permintaan price list (keputusan user 2026-12-02)', () => {
     expect(checkDraft('A.05 (LT 88/LB 95) — 3 KT: cash Rp860 jt', 'JELASKAN', 'LAINNYA', ctx).join()).toContain('tipe 95');
   });
 });
+
+describe('ruang bernapas teks WA (keputusan user 2026-12-02)', () => {
+  it('daftar di baris sendiri, baris kosong di sekitar daftar, pertanyaan penutup terpisah', async () => {
+    const { formatForWa } = await import('../server/wa-turn-engine');
+    expect(formatForWa('Ini pricelist Nagoya: • B.02 (LT 63/LB 75): cash Rp698 jt • A.05: cash Rp860 jt Harga belum termasuk PPN. Rumahnya untuk berapa orang?')).toBe(
+      'Ini pricelist Nagoya:\n\n• B.02 (LT 63/LB 75): cash Rp698 jt\n• A.05: cash Rp860 jt\n\nHarga belum termasuk PPN.\n\nRumahnya untuk berapa orang?'
+    );
+  });
+  it('tidak memecah singkatan "Jl."', async () => {
+    const { formatForWa } = await import('../server/wa-turn-engine');
+    expect(formatForWa('Lokasinya di Jl. Jenderal Sudirman.')).toBe('Lokasinya di Jl. Jenderal Sudirman.');
+  });
+});

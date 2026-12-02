@@ -52,6 +52,7 @@ const SCENARIOS: Scenario[] = [
   S('47-cash-atau-kpr', 'QUALIFIED', 'Rina', T(...opener(2), ['customer', 'untuk B.02 lebih untung cash atau KPR?', 0.05]), false, { unit: 'Nagoya B.02 (LT 63/LB 75)' }),
   S('48-siap-booking', 'VISITED', 'Fajar', T(['sales', 'Terima kasih sudah survei kemarin.', 20], ['customer', 'oke saya sama istri sudah sepakat ambil Tokyo B.03 cash keras, caranya gimana?', 0.05]), true, { unit: 'Tokyo B.03 (LT 93/LB 75)' }),
   S('49-masih-bingung', 'QUALIFIED', 'Tari', T(...opener(3), ['customer', 'masih bingung pilih yang mana, semua bagus', 0.05]), false, { rec: true }),
+  S('50-rek-1-5m-keluarga', 'CONTACTED', 'Yudi', T(...opener(2), ['customer', 'budget saya 1,5 M cash buat keluarga, rekomendasi yang mana?', 0.05]), false, { rec: true }),
   S('34-tertarik-nagoya-minta-pl', 'CONTACTED', 'Bayu', T(['customer', 'saya tertarik yang nagoya', 0.6], ['sales', 'Siap, rumahnya nanti untuk ditempati berapa orang?', 0.5], ['customer', 'berempat. kirim pricelist nya ya', 0.05]), false, { list: true, onlyCluster: 'Nagoya' }),
   S('02-pricelist-semua', 'CONTACTED', 'Dewi', T(...opener(1), ['customer', 'Berempat mas. Kasih price list semua cluster dong', 0.05]), false, { attachment: true }),
   S('03-unit-tersedia-tokyo', 'CONTACTED', 'Budi', T(...opener(2), ['customer', 'unit apa saja yang masih tersedia di Tokyo?', 0.05]), false, { list: true }),
@@ -134,7 +135,8 @@ function deterministic(sc: Scenario, draft: string): string[] {
   if (sc.onlyCluster && ['Nagoya', 'Osaka', 'Tokyo'].some((c) => c !== sc.onlyCluster && new RegExp(c, 'i').test(draft))) out.push(`menyebut cluster selain ${sc.onlyCluster}`);
   if (sc.rec) {
     const codes = [...new Set(draft.match(/\b[AB]\.\d{2}\b/g) || [])];
-    if (codes.length < 1 || codes.length > 2) out.push(`rekomendasi harus 1-2 unit (dapat ${codes.length})`);
+    if (codes.length < 1 || codes.length > 4) out.push(`rekomendasi harus 1-2 unit (+ opsi 2 unit) (dapat ${codes.length})`);
+    if (draft.length > 300 && !/\n\n/.test(draft)) out.push('tanpa ruang bernapas (baris kosong)');
     if (/cek dulu|saya kabari/i.test(draft)) out.push('rekomendasi ditunda');
     if (!/\?/.test(draft)) out.push('rekomendasi tanpa penutup pertanyaan');
   }

@@ -1,5 +1,6 @@
 // Pemilih unit rekomendasi: deterministik dari Pricelist resmi, supaya AI tidak mengarang unit/alasan.
-// Keputusan user 2026-12-02: 1 unit utama + 1 alternatif; budget jauh di atas harga tertinggi -> unit terbaik saja.
+// Keputusan user 2026-12-02: 1 unit utama + 1 alternatif, unit utama = terbaik sesuai budget & persona.
+// Budget cukup untuk 2 unit -> opsi 2 unit disebut sepintas saja (tanpa janji investasi/sewa).
 import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 
 type Unit = (typeof PLAYBOOK_UNIT_CATALOG)[number];
@@ -11,6 +12,8 @@ export interface RecommendInput {
   scheme?: Scheme | null;
   cluster?: ClusterName | null;
   bedrooms?: number | null;
+  /** Kode persona Playbook (P1-P6/LAINNYA) untuk memilih "terbaik" yang relevan. */
+  persona?: string | null;
 }
 
 export interface RecommendedUnit {
@@ -29,6 +32,8 @@ export interface Recommendation {
   situation: 'BUDGET_LEGA' | 'SESUAI_BUDGET' | 'DI_BAWAH_HARGA_MULAI' | 'TANPA_BUDGET';
   /** DP awal bila budget di bawah harga mulai & skema KPR (fakta pricelist: DP 30%). */
   kprDpIdr?: number;
+  /** Budget cukup untuk 2 unit: pasangan unit + total (disebut sepintas). */
+  twoUnits?: { codes: string[]; total: number };
 }
 
 const SCHEME_LABEL: Record<Scheme, string> = { CASH: 'cash keras', CT12: 'cash tempo 12 bulan', CT24: 'cash tempo 24 bulan', KPR: 'KPR' };
@@ -125,18 +130,30 @@ export function recommendUnits(input: RecommendInput): Recommendation {
   if (pool.length === 0) pool = all.filter(inCluster);
 
   const situation: Recommendation['situation'] = budget === null ? 'TANPA_BUDGET' : budget >= maxPrice ? 'BUDGET_LEGA' : 'SESUAI_BUDGET';
-  // Budget ada: ruang terbesar yang masuk budget (tie -> lebih murah). Tanpa budget: nilai terbaik (harga per m² bangunan).
-  const ranked =
-    situation === 'TANPA_BUDGET'
-      ? [...pool].sort((a, b) => priceOf(a, scheme) / a.lb - priceOf(b, scheme) / b.lb || priceOf(a, scheme) - priceOf(b, scheme))
-      : [...pool].sort((a, b) => space(b) - space(a) || priceOf(b, scheme) - priceOf(a, scheme));
+  // "Terbaik" menurut persona Playbook: P1/P6 = nilai terbaik per m² (keluarga muda / untuk anak),
+  // P5 = Nagoya (clubhouse satu kawasan, kamar lantai 1), lainnya = ruang terbesar dalam budget.
+  const byValue = (a: Unit, b: Unit) => priceOf(a, scheme) / a.lb - priceOf(b, scheme) / b.lb || priceOf(a, scheme) - priceOf(b, scheme);
+  const bySpace = (a: Unit, b: Unit) => space(b) - space(a) || priceOf(b, scheme) - priceOf(a, scheme);
+  const persona = String(input.persona || '').toUpperCase();
+  let ranked = [...pool].sort(situation === 'TANPA_BUDGET' || persona === 'P1' || persona === 'P6' ? byValue : bySpace);
+  if (persona === 'P5' && !input.cluster) ranked = [...ranked.filter((u) => u.cluster === 'Nagoya'), ...ranked.filter((u) => u.cluster !== 'Nagoya')];
   const primary = ranked[0];
   // Alternatif: kelebihan berbeda (cluster lain bila ada), bukan unit kembar.
   const alt =
     ranked.find((u) => u.cluster !== primary.cluster && (u.lt !== primary.lt || u.lb !== primary.lb)) ||
     ranked.find((u) => u !== primary && (u.lt !== primary.lt || u.lb !== primary.lb || priceOf(u, scheme) !== priceOf(primary, scheme))) ||
     null;
-  return { primary: toRec(primary, ranked, scheme), alternative: alt ? toRec(alt, ranked, scheme) : null, scheme, situation };
+  // Opsi 2 unit: utama + unit termurah lain bila masuk budget; jika tidak, dua unit termurah.
+  let twoUnits: Recommendation['twoUnits'];
+  if (budget !== null) {
+    const cheapest = [...all].sort((a, b) => priceOf(a, scheme) - priceOf(b, scheme));
+    const partner = cheapest.find((u) => u !== primary);
+    if (partner && priceOf(primary, scheme) + priceOf(partner, scheme) <= budget)
+      twoUnits = { codes: [`${primary.cluster} ${codeOf(primary)}`, `${partner.cluster} ${codeOf(partner)}`], total: priceOf(primary, scheme) + priceOf(partner, scheme) };
+    else if (cheapest.length > 1 && priceOf(cheapest[0], scheme) + priceOf(cheapest[1], scheme) <= budget)
+      twoUnits = { codes: cheapest.slice(0, 2).map((u) => `${u.cluster} ${codeOf(u)}`), total: priceOf(cheapest[0], scheme) + priceOf(cheapest[1], scheme) };
+  }
+  return { primary: toRec(primary, ranked, scheme), alternative: alt ? toRec(alt, ranked, scheme) : null, scheme, situation, twoUnits };
 }
 
 /** Teks rekomendasi tanpa LLM (cadangan) — tetap memenuhi permintaan & ditutup pertanyaan pilihan. */
@@ -154,8 +171,11 @@ export function recommendationFallback(rec: Recommendation, budgetIdr: number | 
   const alt = rec.alternative
     ? ` Alternatifnya ${rec.alternative.cluster} ${rec.alternative.code} (${rupiahShort(rec.alternative.price)}): ${rec.alternative.reasons.slice(0, 2).join(', ')}.`
     : '';
+  const two = rec.twoUnits
+    ? `\n\nSebagai gambaran, budget tersebut juga cukup untuk 2 unit (mis. ${rec.twoUnits.codes.join(' + ')}, total ${rupiahShort(rec.twoUnits.total)}) bila ingin sekalian untuk keluarga.`
+    : '';
   const close = rec.alternative
     ? `Dari dua ini, lebih sreg yang ${p.code} atau ${rec.alternative.code}? Bisa juga saya atur lihat langsung keduanya.`
     : `Mau saya atur jadwal lihat langsung unitnya?`;
-  return `${intro} ${why}${kpr}${alt}\n\n${close}`;
+  return `${intro}\n\n${why}${kpr}${alt ? `\n\n${alt.trim()}` : ''}${two}\n\n${close}`;
 }

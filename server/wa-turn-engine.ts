@@ -595,7 +595,7 @@ export function pricelistFallback(plan: PricelistPlan, now: Date): string {
 export function priceListText(now: Date = new Date(), only?: ClusterName): string {
   if (pricelistExpired(now))
     return `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} SUDAH LEWAT MASA BERLAKU: jangan menyebut angka harga; sampaikan pricelist terbaru akan dikirim SE.`;
-  const header = `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} (${PRICELIST_PERIOD.stage}), berlaku 1-31 Desember 2026, harga belum termasuk PPN, BPHTB/PPJB/AJB gratis:`;
+  const header = `PRICELIST ${PRICELIST_PERIOD.label.toUpperCase()} (${PRICELIST_PERIOD.stage}), berlaku 1-31 Desember 2026, harga belum termasuk PPN, BPHTB/PPJB/AJB gratis. Unit di daftar ini masih tersedia per pricelist Desember (status terbaru hold/terjual dikonfirmasi SE):`;
   const body = (only ? [only] : CLUSTERS)
     .map((cluster) => {
       const rows = PLAYBOOK_UNIT_CATALOG.filter((u) => u.cluster === cluster)
@@ -658,10 +658,79 @@ export function applyGreeting(draft: string, greet: boolean, ctx: TurnContext, n
   return `${opener} ${first}`;
 }
 
+const ABBREVIATION_END = /\b(Jl|Kp|No|s\.d|dr|Dr|H|Hj|Bpk|Sdr|dll|dsb|mis|a\.n)\.$/i;
+
+/**
+ * Keputusan user 2026-12-02: teks WA wajib punya ruang bernapas. Kode (bukan LLM) yang merapikan:
+ * butir daftar di baris sendiri, baris kosong di sekitar daftar, paragraf panjang dipecah per 2 kalimat,
+ * dan pertanyaan penutup menjadi paragraf sendiri.
+ */
+export function formatForWa(text: string): string {
+  let t = text.replace(/\r/g, '').replace(/[ \t]+\n/g, '\n').trim();
+  if (!t) return t;
+  t = t.replace(/[ \t]+•[ \t]*/g, '\n• ');
+  const splitSentences = (para: string): string[] => {
+    const parts = para.split(/(?<=[.!?])\s+(?=[A-Z0-9"“(])/);
+    const out: string[] = [];
+    for (const part of parts) {
+      if (out.length && ABBREVIATION_END.test(out[out.length - 1])) out[out.length - 1] += ` ${part}`;
+      else out.push(part);
+    }
+    return out;
+  };
+  const blocks: string[] = [];
+  for (const raw of t.split(/\n{2,}/)) {
+    const lines = raw.split('\n').map((l) => l.trim()).filter(Boolean);
+    let prose: string[] = [];
+    let list: string[] = [];
+    const flushProse = () => {
+      if (!prose.length) return;
+      const para = prose.join(' ');
+      const sentences = splitSentences(para);
+      if (para.length > 220 && sentences.length > 2) for (let i = 0; i < sentences.length; i += 2) blocks.push(sentences.slice(i, i + 2).join(' '));
+      else blocks.push(para);
+      prose = [];
+    };
+    const flushList = () => {
+      if (list.length) blocks.push(list.join('\n'));
+      list = [];
+    };
+    for (const line of lines) {
+      if (/^[•\-*]\s|^\d+[.)]\s/.test(line)) {
+        flushProse();
+        // Kalimat biasa yang menempel di butir terakhir ("... Rp860 jt Harga belum PPN.") dipisah jadi paragraf.
+        const tail = line.match(/^(.*?(?:[.!?]|\b(?:jt|juta|M|miliar|m²)))\s+([A-Z][a-z]+\b.*)$/);
+        list.push((tail ? tail[1] : line).replace(/^[-*]\s/, '• '));
+        if (tail) {
+          flushList();
+          prose.push(tail[2]);
+        }
+      } else {
+        flushList();
+        prose.push(line);
+      }
+    }
+    flushProse();
+    flushList();
+  }
+  // Pertanyaan/ajakan penutup dipisah dari isi bila berada di paragraf yang sama dengan kalimat lain.
+  const last = blocks[blocks.length - 1];
+  if (last && !last.startsWith('•') && /\?\s*$/.test(last)) {
+    const sentences = splitSentences(last);
+    if (sentences.length > 1 && (blocks.length > 1 || blocks.join(' ').length > 160)) {
+      const question = sentences.pop() as string;
+      blocks[blocks.length - 1] = sentences.join(' ');
+      blocks.push(question);
+    }
+  }
+  return blocks.join('\n\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 const STYLE_GUIDE = `GAYA (wajib): tulis seperti SE berpengalaman mengetik WhatsApp sungguhan: kalimat pendek, langsung ke isi, bahasa sopan sehari-hari, bukan bahasa brosur atau terjemahan.
 - Penuhi dulu yang diminta customer, baru satu langkah maju.
 - Hindari frasa template AI: "tergantung tipe dan luasnya", "saya kirimkan rincian yang paling sesuai", "jangan ragu", "dengan senang hati", "semoga membantu", "berikut informasinya", "tentunya", "kami siap membantu", "untuk informasi lebih lanjut".
 - Jangan menunda isi yang sudah ada di pengetahuan ("nanti saya kirimkan") - langsung berikan.
+- Beri ruang bernapas: pisahkan pembuka, isi/penjelasan, daftar, dan pertanyaan penutup dengan BARIS KOSONG; tiap butir daftar di baris sendiri; paragraf maksimal 2 kalimat.
 - Jangan menulis salam pembuka (selamat pagi/halo) dan jangan memanggil nama customer; sistem menambahkan salam bila perlu. Kata ganti "Bapak/Ibu" paling banyak sekali.
 CONTOH BURUK (jangan ditiru): "Selamat pagi Bapak/Ibu Abi, untuk price list cluster Nagoya mulai Rp698 juta hingga Rp1,175 miliar tergantung tipe dan luasnya. Kalau ada preferensi, saya kirimkan rincian yang paling sesuai ya." -> tidak memberi yang diminta, klise, menunda.
 CONTOH BAIK (gaya, bukan isi untuk disalin): "Untuk Nagoya, pricelist Desember (berlaku s.d. 31 Des):\n• B.02 / B.03 / B.04 (LT 63/LB 75): cash Rp698 jt · KPR Rp733 jt\n• A.05 / A.06 (LT 88/LB 95): cash Rp860 jt\n...\nHarga belum PPN, biaya balik nama gratis. Rencananya rumah untuk berapa orang yang tinggal?"`;
@@ -675,7 +744,7 @@ export interface RecommendationPlan {
 }
 
 /** Rekomendasi dari isi chat (budget, skema, cluster, kamar) bila customer meminta saran unit. */
-export function recommendationPlanFor(turns: ChatTurn[], r: TurnReading | null, ctx: Pick<TurnContext, 'paymentScheme'>): RecommendationPlan | null {
+export function recommendationPlanFor(turns: ChatTurn[], r: TurnReading | null, ctx: Pick<TurnContext, 'paymentScheme' | 'persona'>): RecommendationPlan | null {
   const burst = currentCustomerBurst(turns).map((t) => t.text).join(' ');
   if (r?.intent !== 'MINTA_REKOMENDASI' && !ASKS_RECOMMENDATION.test(burst)) return null;
   const customerText = turns.filter((t) => t.from === 'customer').map((t) => t.text).join(' ');
@@ -690,6 +759,7 @@ export function recommendationPlanFor(turns: ChatTurn[], r: TurnReading | null, 
     scheme,
     cluster: cluster ? ((cluster[0].toUpperCase() + cluster.slice(1)) as 'Nagoya' | 'Osaka' | 'Tokyo') : null,
     bedrooms: bedroomsFromText(`${customerText} ${r?.known.kebutuhan || ''}`),
+    persona: r && r.persona !== 'LAINNYA' ? r.persona : ctx.persona,
   });
   return { rec, budgetIdr };
 }
@@ -698,10 +768,12 @@ const recommendationBlock = (p: RecommendationPlan) => {
   const u = (x: Recommendation['primary']) => `${x.cluster} ${x.code} — ${rp(x.price)} ${schemeLabel(p.rec.scheme)}; alasan: ${x.reasons.join('; ')}`;
   return `REKOMENDASI SISTEM (WAJIB dipakai, jangan mengganti atau menambah unit lain):
 - UTAMA: ${u(p.rec.primary)}${p.rec.alternative ? `\n- ALTERNATIF: ${u(p.rec.alternative)}` : ''}
-- Situasi: ${p.rec.situation}${p.budgetIdr ? ` (budget customer ${rp(p.budgetIdr)})` : ''}${p.rec.kprDpIdr ? `; DP KPR 30% unit utama sekitar ${rp(p.rec.kprDpIdr)}` : ''}`;
+- Situasi: ${p.rec.situation}${p.budgetIdr ? ` (budget customer ${rp(p.budgetIdr)})` : ''}${p.rec.kprDpIdr ? `; DP KPR 30% unit utama sekitar ${rp(p.rec.kprDpIdr)}` : ''}${
+    p.rec.twoUnits ? `\n- OPSI 2 UNIT (sebut sepintas 1 kalimat saja): ${p.rec.twoUnits.codes.join(' + ')}, total ${rp(p.rec.twoUnits.total)}` : ''
+  }`;
 };
 
-const RECOMMENDATION_RULE = `CUSTOMER MINTA REKOMENDASI: langsung sebut unit UTAMA dari REKOMENDASI SISTEM dengan 2-3 alasan, ubah alasan jadi MANFAAT nyata bagi customer ("artinya ..."), lalu 1 kalimat ALTERNATIF dan bedanya. Tutup dengan pertanyaan pilihan ("lebih sreg yang ... atau ...?") atau ajakan lihat langsung keduanya. Natural seperti SE berpengalaman, tanpa bullet panjang, tanpa daftar harga lain. Bila budget jauh di atas harga, JANGAN menyarankan membeli 2 unit dan jangan menjanjikan hasil investasi. Bila budget di bawah harga mulai, jujur bahwa unit terdekat sedikit di atas budget lalu tawarkan skema KPR (DP 30%) tanpa menyimpulkan kelayakan.`;
+const RECOMMENDATION_RULE = `CUSTOMER MINTA REKOMENDASI: langsung sebut unit UTAMA dari REKOMENDASI SISTEM dengan 2-3 alasan, ubah alasan jadi MANFAAT nyata bagi customer ("artinya ..."), lalu 1 kalimat ALTERNATIF dan bedanya. Tutup dengan pertanyaan pilihan ("lebih sreg yang ... atau ...?") atau ajakan lihat langsung keduanya. Natural seperti SE berpengalaman, tanpa bullet panjang, tanpa daftar harga lain. Bila ada OPSI 2 UNIT, sebut sepintas dalam 1 kalimat setelah alternatif (mis. "budget juga cukup untuk 2 unit bila ingin sekalian untuk keluarga"), tetap utamakan unit UTAMA, tanpa janji investasi atau hasil sewa; tanpa OPSI 2 UNIT jangan menyarankan 2 unit. Bila budget di bawah harga mulai, jujur bahwa unit terdekat sedikit di atas budget lalu tawarkan skema KPR (DP 30%) tanpa menyimpulkan kelayakan.`;
 
 const PRICELIST_RULE: Record<PricelistPlan['kind'], (p: PricelistPlan) => string> = {
   CLUSTER: (p) =>
@@ -843,11 +915,15 @@ export function checkDraft(
   const issues: string[] = [];
   const limit = recommendation ? 750 : pricelist?.kind === 'FULL' || pricelist?.kind === 'ASK_CLUSTER' ? 650 : maxChars(mode, persona, intent);
   if (recommendation) {
-    const allowed = [recommendation.rec.primary.code, recommendation.rec.alternative?.code].filter(Boolean) as string[];
+    const allowed = [
+      recommendation.rec.primary.code,
+      recommendation.rec.alternative?.code,
+      ...(recommendation.rec.twoUnits?.codes.map((c) => c.split(' ')[1]) || []),
+    ].filter(Boolean) as string[];
     if (!draft.includes(recommendation.rec.primary.code)) issues.push(`sebut unit utama ${recommendation.rec.primary.cluster} ${recommendation.rec.primary.code}`);
     const extra = [...new Set(unitCodesIn(draft))].filter((c) => !allowed.includes(c));
     if (extra.length) issues.push(`hanya unit rekomendasi sistem (${allowed.join(', ')}); hapus ${extra.join(', ')}`);
-    if (/\b(2|dua) unit\b|unit kedua|sekalian (ambil|beli)/i.test(draft)) issues.push('jangan menyarankan membeli 2 unit');
+    if (!recommendation.rec.twoUnits && /\b(2|dua) unit\b|unit kedua|sekalian (ambil|beli)/i.test(draft)) issues.push('jangan menyarankan membeli 2 unit');
     if (/\bposisi\b|\bsudut\b|\bhook\b|blok (yang )?berbeda|beda blok|hadap (timur|barat|utara|selatan)|lebih (strategis|depan)/i.test(draft))
       issues.push('posisi/hadap unit tidak ada di dokumen resmi; bedakan unit dari luas, harga, dan cluster saja');
   }
@@ -1089,7 +1165,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     /\d/.test(text) || /\b(rp|juta|miliar|kpr|bank|ppn|bphtb|notaris|clubhouse|kolam|garasi|meter|menit|km|booking)\b/i.test(text);
   for (let i = 0; i < 3 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
     const raw = await askJson(WRITER_MODELS, prompt + feedback, 0.5).catch(() => ({}) as Record<string, any>);
-    draft = applyGreeting(String(raw.pesan || ''), greet, ctx, now);
+    draft = formatForWa(applyGreeting(String(raw.pesan || ''), greet, ctx, now));
     issues = checkDraft(draft, mode, persona, ctx, reading?.intent ?? null, pricelist, recommendation);
     if (issues.length === 0 && !pricelist && !recommendation && reading?.intent !== 'MINTA_DAFTAR' && (mode === 'JAWAB' || mode === 'JELASKAN') && needsFactAudit(draft)) {
       // Audit fakta kondisional: bila auditor timeout, tetap pakai draf yang sudah lolos checkDraft deterministik.
@@ -1106,11 +1182,11 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   }
   if (issues.length) issues.push(`draf ditolak: ${draft.slice(0, 300)}`);
   if (issues.length)
-    draft = applyGreeting(
+    draft = formatForWa(applyGreeting(
       recommendation ? recommendationFallback(recommendation.rec, recommendation.budgetIdr) : pricelist ? pricelistFallback(pricelist, now) : reading ? safeFallback(mode, reading.intent, ctx, reading.ask) : 'Semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.',
       greet,
       ctx,
       now
-    );
+    ));
   return { kind, mode, reason, draft, persona: confirmed, reading, issues, ...strategy };
 }
