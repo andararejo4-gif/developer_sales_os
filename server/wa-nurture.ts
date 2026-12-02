@@ -2,6 +2,8 @@ import { sql } from './db';
 import { getTurns } from './wa-conversation';
 import { sendOutboundWaMessageForSe, normalizePhoneWa } from './wa-baileys';
 import { getCentralAiKnowledge } from './truth-engine';
+import { buildNaturalSalutation } from './ai-engine';
+import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 
 export type NurtureTone = 'santai' | 'value' | 'finansial' | 'singkat';
 
@@ -66,6 +68,17 @@ const CLOSING_STEP_ANGLES: Record<string, string> = {
   H14: 'Fokus CLOSING: Check-in sopan & berkelas, tanyakan apakah masih ingin mengamankan unit incaran atau ingin melihat alternatif tipe/cluster lain.',
 };
 
+/**
+ * Unit CRM lama sering nilai bawaan/tebakan ("Nagoya B.02", "Tokyo A.01" yang tidak ada di katalog).
+ * Dipakai hanya bila kodenya muncul di chat atau labelnya label katalog hasil deteksi baru.
+ */
+function trustedUnit(unit: string, chatText: string): string {
+  const code = (unit.match(/[AB]\.\d{2}/) || [])[0];
+  if (code && chatText.includes(code)) return unit;
+  if (unit.startsWith('Cluster ')) return unit;
+  return PLAYBOOK_UNIT_CATALOG.some((u) => u.label === unit) && !unit.startsWith('Nagoya B.02') ? unit : '';
+}
+
 function isClosingStage(stage?: string): boolean {
   return ['VISITED', 'HOT_NEGOTIATION', 'BOOKING'].includes(String(stage || '').toUpperCase());
 }
@@ -80,13 +93,16 @@ export function sanitizeNurtureText(text: string): string {
     .trim();
 }
 
+/** Riwayat chat lead (lama -> baru). Riwayat disimpan per SE + nomor WA, bukan per lead id. */
 export async function getRecentLeadTurnsForNurture(leadId: string, limit = 3) {
   try {
-    const turns = await getTurns(leadId, limit);
-    return turns.map((t: any) => ({
-      direction: String(t.direction || 'IN'),
-      body: String(t.body || ''),
-      createdAt: t.created_at || t.createdAt || null,
+    const rows = await sql`SELECT owner_se_email, phone_wa FROM sales_os.pipeline_leads WHERE id = ${leadId}::uuid LIMIT 1`;
+    if (!rows[0]?.owner_se_email || !rows[0]?.phone_wa) return [];
+    const turns = await getTurns(String(rows[0].owner_se_email).toLowerCase(), String(rows[0].phone_wa));
+    return turns.slice(-limit).map((t) => ({
+      direction: t.from === 'customer' ? 'IN' : 'OUT',
+      body: t.text,
+      createdAt: t.at,
     }));
   } catch {
     return [];
@@ -220,10 +236,8 @@ export async function generateNurtureDraftWithAi(params: {
 
   const rawName = String(params.lead.full_name || params.lead.buyer_name || '').trim();
   const honorificMatch = rawName.match(/^(bapak|ibu|pak|bu|mas|mbak|kak)\s+(.+)/i);
-  const honorific = honorificMatch ? honorificMatch[1] : 'Kak';
-  const cleanFirst = (honorificMatch ? honorificMatch[2] : rawName).split(' ')[0] || '';
-  const greetingName = cleanFirst ? `${honorific} ${cleanFirst}` : 'Kak';
-  const unitInterest = String(params.lead.unit_interest || 'The Park Townhouse Sukoharjo');
+  const { salutation: greetingName } = buildNaturalSalutation(rawName);
+  const unitInterest = trustedUnit(String(params.lead.unit_interest || ''), '') || 'The Park Townhouse Sukoharjo';
   const clusterInterest = String(params.lead.cluster_interest || '');
   const paymentScheme = String(params.lead.payment_scheme || 'Fleksibel (Cash / KPR)');
   const domicile = String(params.lead.domicile || '');
@@ -266,7 +280,7 @@ export async function generateNurtureDraftWithAi(params: {
   let historyText = 'Belum ada riwayat chat.';
   let unitMentionedInChat = false;
   try {
-    const turns = await getTurns(String(params.lead.id), 6);
+    const turns = await getRecentLeadTurnsForNurture(String(params.lead.id), 6);
     if (turns.length > 0) {
       historyText = turns
         .map((t: any) => `${t.direction === 'IN' ? 'Pembeli' : 'SE'}: ${t.body}`)
@@ -337,12 +351,14 @@ Formula 3 Bagian WA Soft-Selling (WAJIB):
 3. Akhiri dengan 1 pertanyaan ringan atau pilihan sederhana (A/B) yang gampang dijawab 1 baris di WA (maksimal SATU tanda tanya).
 
 Aturan Keras:
+- DILARANG menulis instruksi "balas STOP/stop" atau info berhenti berlangganan.
+- Bila riwayat chat menunjukkan pembahasan yang sedang berjalan (jadwal survei, pembayaran, unit tertentu), lanjutkan topik itu; JANGAN kembali ke sapaan perkenalan.
 - DILARANG frasa klise/robot: "izin menindaklanjuti", "tim konsultan", "PT Andara Rejo Makmur", "apakah masih berminat", "jangan ragu menghubungi", "terima kasih telah menghubungi", atau "Kak Bapak/Ibu".
 - Panjang ideal: ${tone === 'singkat' ? '1–2 kalimat (25–38 kata)' : '2–3 paragraf pendek (45–65 kata)'}, tanpa bullet list kaku, maksimal 1 emoji natural (boleh tanpa emoji).
 - DILARANG klaim: bebas banjir, pasti untung, pasti naik, pasti ACC/disetujui KPR. Harga wajib mengacu data resmi di atas (tidak di bawah Rp650 jt).
 - Balas HANYA teks pesan WhatsApp siap kirim (tanpa tanda kutip atau penjelasan).`;
 
-  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.3-flash';
+  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.2';
   const modelsToTry = Array.from(new Set([fastModel, model]));
   for (const m of modelsToTry) {
     try {
@@ -381,14 +397,12 @@ export async function generateAllNurtureDraftsBatchWithAi(params: {
 }): Promise<{ drafts: Record<string, string>; model: string }> {
   const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
   const apiKey = process.env.AI_ROUTER_API_KEY || '';
-  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.3-flash';
+  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.2';
   const fallbackRouterModel = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
   const tone: NurtureTone = params.tone || 'santai';
-  const leadName = String(params.lead.full_name || 'Bapak/Ibu').trim();
-  const greetingName = leadName.toLowerCase().startsWith('bapak') || leadName.toLowerCase().startsWith('ibu')
-    ? leadName
-    : `Kak ${leadName.split(/\s+/)[0]}`;
-  const unitInterest = String(params.lead.unit_interest || 'The Park Townhouse Sukoharjo');
+  const { salutation: greetingName } = buildNaturalSalutation(String(params.lead.full_name || ''));
+  const turns = await getRecentLeadTurnsForNurture(String(params.lead.id), 6);
+  const unitInterest = trustedUnit(String(params.lead.unit_interest || ''), turns.map((t) => t.body).join(' ')) || 'The Park Townhouse Sukoharjo';
   const stage = String(params.lead.stage || 'NEW');
   const closingMode = isClosingStage(stage);
   const angles = closingMode ? CLOSING_STEP_ANGLES : STEP_SOFT_SELLING_ANGLES;
@@ -404,7 +418,6 @@ export async function generateAllNurtureDraftsBatchWithAi(params: {
     return { drafts: fallbackDrafts, model: 'fallback-no-key' };
   }
 
-  const turns = await getRecentLeadTurnsForNurture(String(params.lead.id), 4);
   const turnText = turns.length > 0
     ? turns.map((t) => `${t.direction === 'IN' ? 'Prospek' : 'Sales'}: ${t.body.slice(0, 180)}`).join('\n')
     : '(Belum ada riwayat chat)';
@@ -426,6 +439,8 @@ ${turnText}
 FAKTA RESMI: Harga Cash mulai Rp650 jt, KPR mulai Rp683 jt, Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur, lokasi belakang Alun-alun Sukoharjo (30 unit privat, garasi dalam, one-gate RFID, clubhouse).
 ${TONE_GUIDES[tone]}
 
+Fakta tentang customer HANYA dari riwayat chat: jangan menganggap survei/pembayaran sudah terjadi bila chat tidak menyebutnya, jangan mengarang hari, cuaca, atau suasana.
+Bila riwayat chat menunjukkan pembahasan yang sedang berjalan, setiap pesan melanjutkan topik itu (jangan perkenalan ulang). Sapaan pakai "${greetingName}", jangan "Kak". Jangan tulis instruksi "balas STOP".
 BUATKAN PESAN UNTUK STEP BERIKUT (40–65 kata per pesan, maksimal 1 tanda tanya, tanpa frasa robot "izin menindaklanjuti", dilarang klaim "pasti untung/naik/ACC/bebas banjir"):
 ${stepList}
 
@@ -542,7 +557,7 @@ export async function getNurtureJobsForLead(leadId: string, tenantId: string, au
   `;
 
   if (autoFillDrafts && jobs.length > 0) {
-    const missing = jobs.filter((j: any) => !j.draft_message && !j.is_edited_by_se && j.status !== 'SENT');
+    const missing = jobs.filter((j: any) => !j.draft_message && !j.is_edited_by_se && j.status !== 'SENT' && !String(j.step_code).startsWith('SURVEI_'));
     if (missing.length > 0) {
       const leadRows = await sql`
         SELECT * FROM sales_os.pipeline_leads WHERE id = ${leadId}::uuid LIMIT 1
@@ -681,7 +696,8 @@ export async function regenerateNurtureJobDraft(
     .filter((r: any) => r.draft_message)
     .map((r: any) => ({ stepCode: String(r.step_code), draft: String(r.draft_message) }));
 
-  const gen = await generateNurtureDraftWithAi({
+  const surveyStep = String(job.step_code).startsWith('SURVEI_');
+  const gen = surveyStep ? await writeSurveyConfirmDraft(leadRows[0], job.step_code === 'SURVEI_TERSEDIA') : await generateNurtureDraftWithAi({
     lead: leadRows[0],
     stepCode: String(job.step_code),
     stepLabel: String(job.step_label || job.step_code),
@@ -702,6 +718,82 @@ export async function regenerateNurtureJobDraft(
   return { ok: true as const, job: updated[0] };
 }
 
+const SURVEY_STEPS = { true: 'SURVEI_TERSEDIA', false: 'SURVEI_PENUH' } as const;
+
+/**
+ * Draf konfirmasi ketersediaan jadwal survei. Jam selalu dari customer: AI hanya mengulang hari/jam yang
+ * customer minta (tersedia) atau meminta hari/jam lain (penuh); bila customer belum menyebut jam, tanyakan jamnya.
+ */
+async function writeSurveyConfirmDraft(lead: Record<string, any>, available: boolean): Promise<{ text: string; model: string }> {
+  const { salutation } = buildNaturalSalutation(String(lead.full_name || ''));
+  const turns = await getRecentLeadTurnsForNurture(String(lead.id), 8);
+  const history = turns.map((t) => `${t.direction === 'IN' ? 'CUSTOMER' : 'SALES'}: ${t.body.replace(/\s+/g, ' ').slice(0, 300)}`).join('\n');
+  const fallback = available
+    ? `${salutation}, jadwal survei yang ${salutation} minta tersedia. Saya tunggu di Marketing Gallery The Park Townhouse (RT 1/RW 5, Kp. Duabelasan, Jombor, Bendosari) ya.`
+    : `Mohon maaf ${salutation}, jadwal survei yang diminta belum tersedia. Kira-kira hari dan jam lain yang ${salutation} bisa kapan?`;
+  const apiKey = process.env.AI_ROUTER_API_KEY;
+  if (!apiKey || !history) return { text: fallback, model: 'fallback-template' };
+  const prompt = `Kamu ${String(lead.owner_se_name || 'sales').split(' ')[0]}, sales The Park Townhouse Sukoharjo. Tulis 1 pesan WhatsApp singkat (1-2 kalimat, maks 220 karakter) untuk ${salutation}.
+
+PERCAKAPAN (lama ke baru):
+${history}
+
+KABAR DARI SALES: jadwal survei yang diminta customer ${available ? 'TERSEDIA' : 'TIDAK TERSEDIA'}.
+Aturan:
+- Hari dan jam HANYA dari ucapan CUSTOMER di percakapan. Jangan mengarang atau mengusulkan jam sendiri.
+- ${available ? 'Konfirmasi hari & jam yang customer minta, sebut lokasi bertemu: Marketing Gallery (RT 1/RW 5, Kp. Duabelasan, Jombor, Bendosari). Bila customer belum menyebut jam, tanyakan jam berapa customer bisa datang.' : 'Minta maaf singkat bahwa jadwal itu belum bisa, lalu tanyakan hari dan jam lain yang customer bisa.'}
+- Sapaan "${salutation}" sekali saja, tanpa perkenalan ulang, tanpa info harga, maksimal satu tanda tanya, maksimal 1 emoji.
+Balas HANYA teks pesan.`;
+  const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
+  for (const m of ['cbai/glm-5.2', 'cbai/glm-5.3-flash']) {
+    try {
+      const resp = await fetch(`${apiUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({ model: m, temperature: 0.4, messages: [{ role: 'user', content: prompt }] }),
+        signal: AbortSignal.timeout(15000),
+      });
+      if (!resp.ok) continue;
+      const json = (await resp.json()) as any;
+      const raw = sanitizeNurtureText(String(json?.choices?.[0]?.message?.content || ''));
+      if (raw && raw.length <= 320) return { text: raw, model: m };
+    } catch {
+      /* coba model berikutnya */
+    }
+  }
+  return { text: fallback, model: 'fallback-error' };
+}
+
+/** Tombol "Atur Jadwal Follow-Up": buat draf follow-up apakah jadwal survei tersedia. Dikirim manual oleh SE (PAUSED). */
+export async function createSurveyConfirmJob(params: { leadId: string; tenantId: string; available: boolean }) {
+  const leadRows = await sql`
+    SELECT * FROM sales_os.pipeline_leads WHERE id = ${params.leadId}::uuid AND tenant_id = ${params.tenantId} LIMIT 1
+  `;
+  if (leadRows.length === 0) return { ok: false as const, error: 'Lead tidak ditemukan.' };
+  const lead = leadRows[0];
+  const stepCode = SURVEY_STEPS[String(params.available) as 'true' | 'false'];
+  const gen = await writeSurveyConfirmDraft(lead, params.available);
+  // Hanya satu konfirmasi survei aktif per lead.
+  await sql`
+    DELETE FROM sales_os.wa_nurture_jobs
+    WHERE lead_id = ${lead.id}::uuid AND step_code IN ('SURVEI_TERSEDIA', 'SURVEI_PENUH') AND status <> 'SENT'
+  `;
+  const seEmail = String(lead.owner_se_email || '');
+  const rows = await sql`
+    INSERT INTO sales_os.wa_nurture_jobs (
+      tenant_id, project_id, lead_id, se_email, step_code, step_order, scheduled_at, draft_message, ai_model, status
+    ) VALUES (
+      ${params.tenantId}, ${String(lead.project_id || 'the-park-sukoharjo')}, ${lead.id}::uuid, ${seEmail},
+      ${stepCode}, 0, NOW(), ${gen.text}, ${gen.model}, 'PAUSED'
+    )
+    ON CONFLICT (lead_id, step_code) DO UPDATE
+      SET draft_message = EXCLUDED.draft_message, ai_model = EXCLUDED.ai_model, status = 'PAUSED',
+          scheduled_at = NOW(), is_edited_by_se = FALSE, sent_at = NULL, error_message = NULL, updated_at = NOW()
+    RETURNING *
+  `;
+  return { ok: true as const, job: rows[0] };
+}
+
 export async function regenerateAllNurtureDraftsForLead(
   leadId: string,
   tenantId: string,
@@ -716,7 +808,8 @@ export async function regenerateAllNurtureDraftsForLead(
   const lead = leadRows[0];
 
   const jobs = await getNurtureJobsForLead(leadId, tenantId, false);
-  const targets = jobs.filter((j: any) => j.status !== 'SENT');
+  // Konfirmasi survei ditulis dari tombol tersendiri, bukan bagian cadence H0-H14.
+  const targets = jobs.filter((j: any) => j.status !== 'SENT' && !String(j.step_code).startsWith('SURVEI_'));
   if (targets.length > 0) {
     const batch = await generateAllNurtureDraftsBatchWithAi({
       lead,

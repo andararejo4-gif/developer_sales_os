@@ -187,6 +187,7 @@ import {
 } from './truth-engine';
 import {
   ensureNurtureTablesAndSeeds,
+  createSurveyConfirmJob,
   executeNurtureJobSend,
   getNurtureJobsForLead,
   getRecentLeadTurnsForNurture,
@@ -5040,6 +5041,22 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       sendJson(res, 200, result);
+      return;
+    }
+
+    if (pathname === '/api/nurture/jobs/survey-confirm' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      if (!leadId || typeof body.available !== 'boolean') {
+        sendJson(res, 400, { ok: false, error: 'leadId dan available (true/false) wajib diisi.' });
+        return;
+      }
+      const result = await createSurveyConfirmJob({ leadId, tenantId: user.tenantId, available: body.available });
+      if (!result.ok) {
+        sendJson(res, 404, { ok: false, error: result.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, job: result.job });
       return;
     }
 

@@ -81,8 +81,9 @@ export interface TurnReply {
 const ROUTER_URL = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
 const ROUTER_KEY = process.env.AI_ROUTER_API_KEY || '';
 const ROUTER_MODEL = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
-const READER_MODELS = [process.env.WA_READER_MODEL || 'cbai/glm-5.3-flash', 'cbai/glm-5.2', ROUTER_MODEL];
-const WRITER_MODELS = [process.env.WA_WRITER_MODEL || 'cbai/glm-5.3-flash', 'cbai/glm-5.2', ROUTER_MODEL];
+// glm-5.2 terbukti paling stabil sebagai pembaca & penulis; combo router sering 504/timeout, jadi paling akhir.
+const READER_MODELS = [...new Set([process.env.WA_READER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL])];
+const WRITER_MODELS = [...new Set([process.env.WA_WRITER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL])];
 
 async function askJson(models: string[], content: string, temperature: number): Promise<Record<string, any>> {
   const errors: string[] = [];
@@ -173,9 +174,9 @@ export async function readTurn(ctx: TurnContext): Promise<TurnReading> {
 }
 
 /** Batas waktu menulis ulang; Playbook meminta balasan <= 5 menit, draf ditargetkan jauh lebih cepat. */
-const WRITE_BUDGET_MS = 20_000;
+const WRITE_BUDGET_MS = 25_000;
 const MIN_CONFIDENCE = 0.5;
-const MIN_PERSONA_SIGNALS = 2;
+const MIN_PERSONA_SIGNALS = 1;
 
 export function decideMode(r: TurnReading, turns: ChatTurn[]): { mode: ReplyMode; reason: string } {
   if (r.confidence < MIN_CONFIDENCE) return { mode: 'TANYA_BALIK', reason: 'Maksud pesan belum pasti, tanyakan satu hal dulu.' };
@@ -217,7 +218,7 @@ export function maxChars(mode: ReplyMode, persona: PersonaCode): number {
 }
 
 const MODE_RULE: Record<Exclude<ReplyMode, 'DIAM'>, string> = {
-  SINGKAT: '1-2 kalimat pendek seperti chat biasa. Tanpa info produk, tanpa bullet. Untuk JADWAL: ulangi hari & jam. Untuk TOLAK: doakan/ucapkan terima kasih, jangan membujuk.',
+  SINGKAT: '1-2 kalimat pendek seperti chat biasa. Tanpa info produk, tanpa bullet. Untuk JADWAL: jam ditentukan CUSTOMER, bukan sales. Bila customer baru menyebut hari tanpa jam, tanyakan jam berapa customer bisa datang. Bila sudah menyebut hari & jam, ulangi hari & jam itu lalu bilang ketersediaannya dicek dulu dan segera dikabari. JANGAN menebak/mengusulkan jam atau estimasi sendiri, JANGAN bilang jadwal sudah terdaftar/terjadwal. Untuk TOLAK: doakan/ucapkan terima kasih, jangan membujuk.',
   TANYA_BALIK: '1 kalimat tanggapan + 1 pertanyaan paling penting. Tanpa info produk.',
   SERAHKAN: '1-2 kalimat: tanggapi dengan tulus dan bilang dicek/diajukan dulu ke yang berwenang. JANGAN memberi keputusan, angka, diskon, janji, atau nomor rekening. Untuk KOMPLAIN: minta maaf dulu tanpa membela diri.',
   JAWAB: '1-3 kalimat. Jawab intinya di kalimat pertama. Tanpa bullet. Boleh 1 pertanyaan lanjutan.',
@@ -260,11 +261,33 @@ function followUpPlan(ctx: TurnContext, days: number): { reason: string; goal: s
   return { reason: 'Hari 30+', goal: 'Sapa ringan, kabar perkembangan, tanpa menagih keputusan.' };
 }
 
-/** Unit dari CRM sering nilai bawaan; hanya dipakai bila memang muncul di percakapan. */
+/** Kode unit yang disebut dalam teks ("B.01", "unit B 1", "blok A-3") dinormalkan menjadi "B.01". */
+export function unitCodesIn(text: string): string[] {
+  const out: string[] = [];
+  const re = /(?:\b(?:unit|blok|kavling|kav|no\.?|nomor|tipe)\s*([AB])\s*[.\-]?\s*0?(\d{1,2})\b)|\b([AB])\s*[.\-]\s*0?(\d{1,2})\b/gi;
+  for (const m of text.matchAll(re)) {
+    const letter = (m[1] || m[3]).toUpperCase();
+    const num = Number(m[2] || m[4]);
+    if (num >= 1 && num <= 14) out.push(`${letter}.${String(num).padStart(2, '0')}`);
+  }
+  return out;
+}
+
+/** Unit yang sedang dibahas: kode terakhir yang disebut CUSTOMER menang atas nilai CRM (CRM sering nilai tebakan). */
 function mentionedUnit(ctx: TurnContext): string {
-  const code = (ctx.unitInterest.match(/[AB]\.0\d/) || [])[0];
+  const fromCustomer = ctx.turns.filter((t) => t.from === 'customer').flatMap((t) => unitCodesIn(t.text)).pop();
+  if (fromCustomer) {
+    const cluster = (ctx.unitInterest.match(/nagoya|osaka|tokyo/i) || [''])[0];
+    const label = ctx.unitInterest.includes(fromCustomer) ? ctx.unitInterest : `${cluster ? `${cluster[0].toUpperCase()}${cluster.slice(1).toLowerCase()} ` : ''}${fromCustomer}`;
+    return `${label} (disebut customer; pakai kode ini, jangan ganti ke unit lain)`;
+  }
+  const code = (ctx.unitInterest.match(/[AB]\.\d{2}/) || [])[0];
   const text = ctx.turns.map((t) => t.text).join(' ');
-  return code && text.includes(code) ? ctx.unitInterest : '';
+  if (code && text.includes(code)) return ctx.unitInterest;
+  // Sejak 2026-12-02 unit CRM hanya diisi dari kode yang disebut customer (label katalog). Label bawaan lama
+  // "Nagoya B.02 (LT 63/LB 75 · Gold 3KT)" dan label non-katalog (mis. "Tokyo A.01") tetap dianggap tebakan.
+  const fromCatalog = PLAYBOOK_UNIT_CATALOG.some((u) => u.label === ctx.unitInterest);
+  return fromCatalog && !ctx.unitInterest.startsWith('Nagoya B.02') ? ctx.unitInterest : '';
 }
 
 function writerPrompt(ctx: TurnContext, mode: Exclude<ReplyMode, 'DIAM'>, persona: PersonaCode, reading: TurnReading | null, goal: string): string {
@@ -376,6 +399,22 @@ export function checkDraft(draft: string, mode: ReplyMode, persona: PersonaCode,
   if (/marketing gallery[^.?!]{0,40}tentara pelajar/i.test(draft)) issues.push('alamat Marketing Gallery salah (RT 1/RW 5, Kp. Duabelasan, Jombor)');
   if (/\b(kak|bunda|gan|sis|bosku)\b/i.test(draft)) issues.push('sapaan tidak sesuai');
   if (/wkwk|haha|hehe/i.test(draft)) issues.push('ekspresi tidak profesional');
+  // Draf dikirim SE; AI tidak tahu apa yang sudah benar-benar dilakukan, jadi jangan mengaku sudah mengonfirmasi/meneruskan/menjadwalkan.
+  const claimed = draft.match(
+    /\b(sudah|telah|langsung)\s+(saya\s+|kami\s+)?(konfirmasi|dikonfirmasi|terkonfirmasi|teruskan|diteruskan|verifikasi|diverifikasi|terdaftar|didaftarkan|dijadwalkan|terjadwal|disetujui|ajukan|diajukan)\b|\b(kami|saya)\s+jadwalkan\s+(hari|tanggal|minggu|sabtu|senin|selasa|rabu|kamis|jumat|jam|pukul)|\bestimasi\s+jam/i
+  );
+  // Bukti transfer belum tentu dana masuk; hanya finance yang bisa memastikan, dan unit tidak boleh dijanjikan "aman".
+  const moneyClaim = draft.match(
+    /\b(booking fee|dana|uang|pembayaran|pelunasan|dp)\b[^.?!]{0,30}\b(sudah|telah)\s+(saya\s+|kami\s+)?(terima|diterima|masuk)\b|\b(aman dipegang|sudah aman|sudah terkunci|sudah dikunci|unit terkunci)\b/i
+  );
+  if (moneyClaim) issues.push(`menyimpulkan dana masuk/unit aman: "${moneyClaim[0]}"; cukup bilang bukti diterima dan dicek dulu ke finance`);
+  // Pengetahuan belum memuat daftar dokumen; selain yang disebut di percakapan hanya KTP/NPWP/slip gaji (berkas KPR resmi).
+  const chatText = ctx.turns.map((t) => t.text).join(' ').toLowerCase();
+  const docs = (draft.match(/rekening koran|kartu keluarga|\bKK\b|surat nikah|buku nikah|akta [a-z]+|\bSPT\b|surat keterangan kerja|\bNIB\b|\bSIUP\b/gi) || []).filter(
+    (d) => !chatText.includes(d.toLowerCase())
+  );
+  if (docs.length) issues.push(`dokumen tidak ada di pengetahuan: ${docs.join(', ')}; sebut KTP/NPWP saja atau bilang daftar lengkap dikirim terpisah`);
+  if (claimed) issues.push(`mengaku/menjanjikan tindakan yang belum tentu dilakukan: "${claimed[0]}"; tulis bahwa akan dicek dulu`);
   return issues;
 }
 
@@ -413,12 +452,18 @@ Balas HANYA JSON {"claims":[{"klaim":"","jenis":"FAKTA|TINDAKAN","dasar":""}]}.`
 }
 
 /** Cadangan tanpa LLM: aman, pendek, tidak menyebut fakta produk. */
-export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnContext): string {
+export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnContext, ask = ''): string {
   const s = ctx.salutation;
+  const topic = ask.replace(/[?.!]+$/, '').trim();
   if (mode === 'DIAM') return '';
   if (intent === 'KOMPLAIN') return `Mohon maaf atas ketidaknyamanannya ${s}. Saya cek dulu dan segera saya kabari ya.`;
   if (mode === 'SERAHKAN') return `Baik ${s}, ini saya cek dan ajukan dulu supaya jawabannya pasti. Nanti saya kabari ya.`;
-  if (intent === 'JADWAL') return `Siap ${s}, jadwalnya saya catat ya. Nanti saya konfirmasi lagi sebelum hari-H.`;
+  if (intent === 'JADWAL') {
+    const said = currentCustomerBurst(ctx.turns).map((t) => t.text).join(' ');
+    return /\b(jam|pukul)\s*\d|\d\s*(pagi|siang|sore|malam)|\d[.:]\d{2}/i.test(said)
+      ? `Siap ${s}, jadwal tersebut saya cek dulu ketersediaannya ya, segera saya kabari.`
+      : `Siap ${s}, boleh tahu rencananya datang jam berapa? Nanti ketersediaannya saya cek dulu ya.`;
+  }
   if (intent === 'TUNDA_DISKUSI') return `Tentu ${s}, silakan didiskusikan dulu dengan tenang. Kalau ada yang mau ditanyakan, kabari saya ya.`;
   if (intent === 'TOLAK') return `Baik ${s}, terima kasih sudah mengabari. Semoga betah di rumah barunya ya.`;
   if (mode === 'SINGKAT') return `Siap ${s}, terima kasih. Kabari saya kalau ada yang ingin ditanyakan ya.`;
@@ -426,7 +471,8 @@ export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnCo
     return `Saya paham ${s}, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.`;
   if (intent === 'TERIMA_TAWARAN') return `Baik ${s}, saya siapkan dulu dan segera saya kirim ke sini ya.`;
   if (intent === 'SAPAAN') return `Halo ${s}, saya ${ctx.seName} dari The Park Townhouse Sukoharjo. Boleh tahu rumahnya nanti untuk ditempati sendiri atau keluarga?`;
-  return `Baik ${s}, saya cek dulu supaya jawabannya tepat ya. Bagian mana yang paling ingin diketahui?`;
+  if (topic) return `Baik ${s}, soal ${topic.charAt(0).toLowerCase()}${topic.slice(1)} saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
+  return `Baik ${s}, saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
 }
 
 /** Titik masuk: menentukan balas/diam/follow-up dan menulis draf untuk SE. */
@@ -471,7 +517,7 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
   const startedAt = Date.now();
   const needsFactAudit = (text: string) =>
     /\d/.test(text) || /\b(rp|juta|miliar|kpr|bank|ppn|bphtb|notaris|clubhouse|kolam|garasi|meter|menit|km|booking)\b/i.test(text);
-  for (let i = 0; i < 2 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
+  for (let i = 0; i < 3 && Date.now() - startedAt < WRITE_BUDGET_MS; i++) {
     const raw = await askJson(WRITER_MODELS, prompt + feedback, 0.5).catch(() => ({}) as Record<string, any>);
     draft = String(raw.pesan || '').trim();
     issues = checkDraft(draft, mode, persona, ctx);
@@ -483,9 +529,10 @@ export async function composeTurnReply(ctx: TurnContext): Promise<TurnReply> {
     if (issues.length === 0) break;
     feedback = `\n\nDITOLAK: ${issues.join('; ')}. Draf sebelumnya: "${draft}". Tulis ulang, patuhi semua batas.`;
   }
+  if (issues.length) issues.push(`draf ditolak: ${draft.slice(0, 300)}`);
   if (issues.length)
     draft = reading
-      ? safeFallback(mode, reading.intent, ctx)
+      ? safeFallback(mode, reading.intent, ctx, reading.ask)
       : `Halo ${ctx.salutation}, semoga sehat selalu. Kalau ada yang ingin ditanyakan soal rumahnya, kabari saya kapan saja ya.`;
   return { kind, mode, reason, draft, persona: confirmed, reading, issues };
 }

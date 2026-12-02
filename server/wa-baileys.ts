@@ -21,6 +21,8 @@ import { encryptText, decryptText } from './crypto-util';
 import { analyzeLeadWithAi } from './ai-engine';
 import { getTurns, saveTurn } from './wa-conversation';
 import { isOptOutMessage } from './wa-consent';
+import { currentCustomerBurst, unitCodesIn } from './wa-turn-engine';
+import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 
 interface ActiveWaInstance {
   seEmail: string;
@@ -141,6 +143,31 @@ function resolveBestWaContactName(params: {
   );
 }
 
+const STAGE_ORDER = ['NEW', 'CONTACTED', 'QUALIFIED', 'APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
+
+/**
+ * Tahap pipeline hanya maju (tidak pernah mundur, CLOSED_LOST tidak disentuh) berdasarkan maksud pesan customer.
+ * VISITED, PPJB_AKAD & CLOSED_LOST tetap diputuskan SE karena butuh bukti di luar chat.
+ */
+export function nextPipelineStage(p: { current: string; intent: string; customerText: string; bantTotal: number }): string {
+  const idx = STAGE_ORDER.indexOf(p.current);
+  if (idx < 0) return p.current;
+  const text = p.customerText.toLowerCase();
+  let target = p.current;
+  const raise = (stage: string) => {
+    if (STAGE_ORDER.indexOf(stage) > STAGE_ORDER.indexOf(target)) target = stage;
+  };
+  if (p.current === 'NEW') raise('CONTACTED');
+  if (p.bantTotal >= 7 || ['TANYA_LUAS', 'KEBERATAN', 'CEMAS', 'NEGO'].includes(p.intent)) raise('QUALIFIED');
+  if (p.intent === 'JADWAL' || /\b(survei|survey|lihat\s+lokasi|lihat\s+unit|kunjung|mampir\s+ke\s+(lokasi|gallery|kantor))\b/.test(text)) raise('APPOINTMENT');
+  if (p.intent === 'NEGO' && idx >= STAGE_ORDER.indexOf('VISITED')) raise('HOT_NEGOTIATION');
+  if (p.intent === 'TRANSAKSI') {
+    if (/(bukti|sudah|udah|barusan)\s*(transfer|tf|bayar)|booking\s*fee|\bbooking\b/.test(text)) raise('BOOKING');
+    if (/pelunasan|\blunas|\bdp\b|uang\s+muka/.test(text) && idx >= STAGE_ORDER.indexOf('BOOKING')) raise('DP_KPR_PROCESS');
+  }
+  return target;
+}
+
 function detectLeadAttributesFromMessage(
   text: string,
   currentLead: Record<string, any> | undefined
@@ -151,28 +178,31 @@ function detectLeadAttributesFromMessage(
   paymentScheme: string;
   domicile: string;
 } {
+  // Tanpa nilai tebakan: lead baru tidak diberi unit/cluster bawaan; AI salah mengira customer minat unit itu.
   const lower = (text || '').toLowerCase();
-  let unitInterest = String(
-    currentLead?.unit_interest || 'Nagoya B.02 (LT 63/LB 75 · Gold 3KT)'
-  );
-  let clusterInterest = String(currentLead?.cluster_interest || 'Nagoya');
-  let unitPriceIdr = Number(currentLead?.unit_price_idr || 650000000);
+  let unitInterest = String(currentLead?.unit_interest || '');
+  let clusterInterest = String(currentLead?.cluster_interest || '');
+  let unitPriceIdr = Number(currentLead?.unit_price_idr || 0);
 
-  if (/\btokyo\b/.test(lower)) {
-    unitInterest = 'Tokyo A.01 (LT 72/LB 90 · Signature 3KT)';
-    clusterInterest = 'Tokyo';
-    unitPriceIdr = 950000000;
-  } else if (/\bosaka\b/.test(lower)) {
-    unitInterest = 'Osaka A.01 (LT 66/LB 80 · Titanium 3KT)';
-    clusterInterest = 'Osaka';
-    unitPriceIdr = 775000000;
-  } else if (/\bnagoya\b/.test(lower)) {
-    unitInterest = 'Nagoya B.02 (LT 63/LB 75 · Gold 3KT)';
-    clusterInterest = 'Nagoya';
-    unitPriceIdr = 650000000;
+  const cluster = (lower.match(/\b(nagoya|osaka|tokyo)\b/) || [])[1];
+  if (cluster) {
+    const name = cluster[0].toUpperCase() + cluster.slice(1);
+    if (name !== clusterInterest) {
+      clusterInterest = name;
+      if (!unitInterest.startsWith(name)) {
+        unitInterest = `Cluster ${name} (unit belum dipilih)`;
+        unitPriceIdr = 0;
+      }
+    }
+  }
+  const code = unitCodesIn(text).pop();
+  if (code && clusterInterest) {
+    const unit = PLAYBOOK_UNIT_CATALOG.find((u) => u.cluster === clusterInterest && u.label.startsWith(`${clusterInterest} ${code}`));
+    unitInterest = unit ? unit.label : `${clusterInterest} ${code}`;
+    unitPriceIdr = unit ? unit.priceCashIdr : 0;
   }
 
-  let paymentScheme = String(currentLead?.payment_scheme || 'KPR');
+  let paymentScheme = String(currentLead?.payment_scheme || '');
   if (/cash\s*keras|tunai\s*keras/i.test(text)) {
     paymentScheme = 'CASH_KERAS';
   } else if (/24\s*bulan|ct\s*24|tempo\s*24|bertahap\s*24/i.test(text)) {
@@ -183,7 +213,7 @@ function detectLeadAttributesFromMessage(
     paymentScheme = 'KPR';
   }
 
-  let domicile = String(currentLead?.domicile || 'Sukoharjo / Solo Raya');
+  let domicile = String(currentLead?.domicile || '');
   const domMatch = text.match(
     /(?:domisili|tinggal\s+di|asal\s+dari|saya\s+di|saya\s+dari)\s+([A-ZÀ-ÖØ-Ýa-zà-öø-ÿ][A-ZÀ-ÖØ-Ýa-zà-öø-ÿ ,.-]{2,35}?)(?=\s*(?:,|;|\.|\bmau\b|\bingin\b|\btanya\b|\bminat\b|\bcari\b|$))/i
   );
@@ -476,27 +506,27 @@ export async function processInboundWaMessageForSe(params: {
     const finalClusterInterest = detectedAttrs.clusterInterest;
     const finalUnitPriceIdr = detectedAttrs.unitPriceIdr;
 
-    // Tentukan penyesuaian tahap otomatis jika BANT naik atau prospek minta jadwal survei
-    const wantsAppointment = /\b(survei|survey|lihat\s+lokasi|kunjung|datang|sabtu|minggu|besok|jadwal)\b/i.test(
-      latestCustomerMsg
-    );
     const currentStage = String(currentLead?.stage || 'NEW');
-    const advancedStages = ['VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
-    let nextStage = currentStage;
-    if (!advancedStages.includes(currentStage)) {
-      if (wantsAppointment && recBant.total >= 7) {
-        nextStage = 'APPOINTMENT';
-      } else if (recBant.total >= 7 && (currentStage === 'NEW' || currentStage === 'CONTACTED')) {
-        nextStage = 'QUALIFIED';
-      }
-    }
+    const nextStage = nextPipelineStage({
+      current: currentStage,
+      intent: aiResult.reply_intent || '',
+      customerText: currentCustomerBurst(turns).map((t) => t.text).join(' ') || latestCustomerMsg,
+      bantTotal: recBant.total,
+    });
+    const validPersona = (p: unknown) => (['P1', 'P2', 'P3', 'P4', 'P5', 'P6'].includes(String(p)) ? String(p) : '');
+    // Bukti dari ucapan customer (turn-engine) menang; bila belum ada, pakai rekomendasi analisis agar lead tidak tertahan di LAINNYA.
+    const nextPersona =
+      validPersona(aiResult.confirmed_persona) ||
+      validPersona(currentLead?.persona_code) ||
+      validPersona(aiResult.recommended_persona) ||
+      'LAINNYA';
 
     await sql`
       UPDATE sales_os.pipeline_leads
       SET full_name = ${resolvedContactName},
           domicile = ${finalDomicile},
           stage = ${nextStage},
-          persona_code = ${aiResult.confirmed_persona || currentLead?.persona_code || 'LAINNYA'},
+          persona_code = ${nextPersona},
           bant_b = ${recBant.b},
           bant_a = ${recBant.a},
           bant_n = ${recBant.n},

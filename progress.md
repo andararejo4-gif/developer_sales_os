@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-183 | 2026-12-02 | Perbaikan Kualitas Balasan AI WA, Tahap Pipeline Otomatis, Follow-Up Baca Chat, & Tombol Konfirmasi Survei
+- Oleh: Saya (IT-kantor)
+- Status: selesai lokal, BELUM deploy ke `hades` (menunggu izin user)
+- Ubah: `server/wa-turn-engine.ts` (glm-5.2 dulu; unit = kode terakhir yang disebut customer via `unitCodesIn`; JADWAL: jam dari customer, AI tanya jam / "cek dulu"; tolak klaim "sudah konfirmasi/terdaftar/estimasi jam", "dana diterima/unit aman", dokumen di luar KTP/NPWP; cadangan pakai `reading.ask`; persona cukup 1 bukti; 3 percobaan/25s), `server/ai-engine.ts` (hapus disclaimer STOP, rantai analisis glm-5.2→glm-5.3-flash→combo, timeout 25s, `reply_intent`), `server/wa-baileys.ts` (`detectLeadAttributesFromMessage` tanpa nilai bawaan Nagoya B.02/KPR & tanpa "Tokyo A.01" palsu; `nextPipelineStage` maju-saja; persona simpan rekomendasi analisis bila masih LAINNYA), `server/wa-nurture.ts` (bug `getTurns(leadId)` → follow-up kini membaca chat; sapaan `buildNaturalSalutation`; `trustedUnit`; `createSurveyConfirmJob` SURVEI_TERSEDIA/SURVEI_PENUH PAUSED), `server/index.ts` (`POST /api/nurture/jobs/survey-confirm`), `src/components/pipeline/FollowupScheduleTab.tsx` (tombol Jadwal Tersedia / Tidak Tersedia), `src/lib/kb/playbook-v1-2-knowledge.ts` (cash keras pelunasan maks 1 bulan; berkas awal KTP/NPWP), `tests/wa-stage-unit.test.ts` (baru), `tests/audit-findings-remediation.test.ts` (tanpa STOP), `scripts/wa_turn_replay_prod.ts`.
+- Alasan/keputusan: Audit DB prod: draf mengarang tindakan, pasif "saya cek dulu", unit tergantikan A.01, turn-engine timeout → draf brosur, follow-up 100% `fallback-error`/buta chat, tahap & persona tidak bergerak. User: STOP dihapus total, sapaan tetap "Bapak/Ibu", lead tidak disaring (nomor khusus), survei tetap "cek dulu" + tombol follow-up ketersediaan.
+- Verifikasi: replay 5 chat nyata di hades (semua lolos, 3–15 dtk), probe follow-up batch lead Jae (glm-5.2, menyambung chat), `bun test` 281: 8 gagal = sama dengan sebelum perubahan, tes baru 11/11, SQL survei diuji BEGIN/ROLLBACK, `bun run build` & bundle server OK.
+- Berikutnya: deploy `dist/` + `dist-server.mjs` (izin user), cek draf pesan masuk nyata pertama.
+- Catatan: data lead lama masih berisi unit tebakan ("Tokyo A.01", "Nagoya B.02") & tahap salah (lead Jae nefa = VISITED); engine mengabaikannya, tapi DB tidak dibersihkan.
+
 ## P-182 | 2026-12-01 | Optimasi Pipeline AI Closing, Percepatan Follow-Up Batch 1-Call (H0–H14), & Fix Tombol Atur Jadwal Follow-Up
 - Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades`, & push `main`

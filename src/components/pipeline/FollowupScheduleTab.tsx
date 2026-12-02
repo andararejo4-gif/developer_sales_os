@@ -58,6 +58,11 @@ interface CadenceTemplate {
   is_active: boolean;
 }
 
+const SURVEY_STEP_LABEL: Record<string, string> = {
+  SURVEI_TERSEDIA: 'Konfirmasi Survei · Tersedia',
+  SURVEI_PENUH: 'Konfirmasi Survei · Minta Jam Lain',
+};
+
 function toLocalInput(iso?: string): string {
   const d = iso ? new Date(iso) : new Date();
   if (Number.isNaN(d.getTime())) return '';
@@ -256,6 +261,34 @@ export function FollowupScheduleTab({
     }
   };
 
+  // Balasan AI untuk permintaan survei selalu "dicek dulu"; SE memberi tahu hasilnya lewat draf follow-up ini.
+  const handleSurveyConfirm = async (available: boolean) => {
+    if (!selectedLead) return;
+    setBusy(true);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/nurture/jobs/survey-confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leadId: selectedLead.id, available }),
+      });
+      const json = await res.json();
+      if (json.ok && json.job) {
+        await loadJobsForLead(selectedLead);
+        setSelectedJobId(json.job.id);
+        setNotice(
+          available
+            ? 'Draf konfirmasi "jadwal survei tersedia" siap. Periksa lalu klik kirim.'
+            : 'Draf "jadwal survei belum tersedia, minta hari/jam lain" siap. Periksa lalu klik kirim.'
+        );
+      } else {
+        setNotice(json.error || 'Gagal menyusun draf konfirmasi survei.');
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const handleSendNow = async (jobId: string) => {
     if (!selectedLead) return;
     setBusy(true);
@@ -386,6 +419,26 @@ export function FollowupScheduleTab({
           </div>
         </div>
 
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warmborder bg-sandstone/30 px-3 py-2">
+          <span className="text-xs font-bold text-espresso">Follow-up jadwal survei yang diminta customer:</span>
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => handleSurveyConfirm(true)}
+            className="rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800 disabled:opacity-50"
+          >
+            Jadwal Tersedia
+          </button>
+          <button
+            type="button"
+            disabled={busy || loading}
+            onClick={() => handleSurveyConfirm(false)}
+            className="rounded-xl border border-warmborder bg-white px-3 py-1.5 text-xs font-bold text-espresso hover:bg-sandstone disabled:opacity-50"
+          >
+            Tidak Tersedia · Minta Jam Lain
+          </button>
+        </div>
+
         {notice && (
           <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
             {notice}
@@ -466,7 +519,7 @@ export function FollowupScheduleTab({
                     <div className="flex items-center gap-2">
                       <CalendarClock className="h-4 w-4 text-emerald-800" />
                       <span className="text-xs font-extrabold text-espresso">
-                        {job.step_label || job.step_code}
+                        {job.step_label || SURVEY_STEP_LABEL[job.step_code] || job.step_code}
                       </span>
                     </div>
                     <span
@@ -530,7 +583,7 @@ export function FollowupScheduleTab({
                   <div>
                     <div className="text-sm font-bold">{selectedLead.full_name}</div>
                     <div className="text-[11px] text-white/80">
-                      {selectedLead.phone_wa} · {activeJob.step_label || activeJob.step_code}
+                      {selectedLead.phone_wa} · {activeJob.step_label || SURVEY_STEP_LABEL[activeJob.step_code] || activeJob.step_code}
                     </div>
                   </div>
                 </div>

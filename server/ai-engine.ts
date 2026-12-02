@@ -53,6 +53,8 @@ export interface LeadAiEvaluation {
   /** Keputusan mode balasan WA (kosong untuk lead manual tanpa riwayat chat). */
   reply_mode?: ReplyMode;
   reply_reason?: string;
+  /** Maksud pesan terakhir customer menurut pembaca turn-engine (dipakai untuk memajukan tahap pipeline). */
+  reply_intent?: string;
   /** Persona hanya bila ada bukti cukup dari ucapan customer. */
   confirmed_persona?: PersonaCode;
   model: string;
@@ -232,7 +234,7 @@ export function formatHumanPaymentScheme(rawScheme: string): string {
   if (code === 'CASH_TEMPO_12') return 'cash bertahap 12 bulan (CT12)';
   if (code === 'CASH_TEMPO_24') return 'cash bertahap 24 bulan (CT24)';
   if (code === 'KPR') return 'KPR Bank Partner';
-  return (rawScheme || 'KPR').trim();
+  return (rawScheme || '').trim() || 'Cash / KPR';
 }
 
 export type FollowupReplyMode = 'RINGKAS' | 'FOKUS_JAWAB' | 'LENGKAP_TERSTRUKTUR';
@@ -492,6 +494,7 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
 export function buildContextualFallbackFollowup(input: LeadAnalysisInput): string {
   const { salutation, shortCall } = buildNaturalSalutation(input.fullName, input.personaCode);
   const humanScheme = formatHumanPaymentScheme(input.paymentScheme);
+  const unitText = input.unitInterest || 'unit pilihan di The Park Townhouse';
   const personaRef = PLAYBOOK_BUYER_PERSONAS[input.personaCode] || PLAYBOOK_BUYER_PERSONAS.P1;
   const matchedUnit = PLAYBOOK_UNIT_CATALOG.find((u) => input.unitInterest.includes(u.unitCode));
   const priceText = matchedUnit
@@ -506,10 +509,10 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
   if (guidance.trackType === 'WA_ONGOING_CONVERSATION') {
     if (guidance.replyMode === 'RINGKAS') {
       if (stage === 'APPOINTMENT') {
-        return `Sama-sama ${salutation}, senang dengarnya 🙏 Sampai ketemu di lokasi Jombor ya, nanti saya siapkan unit ${input.unitInterest} untuk dicek langsung.`;
+        return `Sama-sama ${salutation}, senang dengarnya 🙏 Sampai ketemu di lokasi Jombor ya, nanti saya siapkan unit ${unitText} untuk dicek langsung.`;
       }
       if (/\b(booking|ambil|jadi|cocok|lanjut)\b/i.test(lastCust)) {
-        return `Siap ${salutation}, senang sekali dengarnya 🙏 Nanti saya siapkan unit prioritas ${input.unitInterest} agar bisa langsung dicek dan diamankan di lokasi.`;
+        return `Siap ${salutation}, senang sekali dengarnya 🙏 Nanti saya siapkan unit prioritas ${unitText} agar bisa langsung dicek dan diamankan di lokasi.`;
       }
       return `Siap ${salutation}, terima kasih kembali 🙏 Kalau nanti ada yang ingin ditanyakan atau disesuaikan jadwalnya, kabari saya saja ya.`;
     }
@@ -517,20 +520,20 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
     if (guidance.replyMode === 'FOKUS_JAWAB') {
       if (/\b(jam|hari|minggu|sabtu|senin|selasa|rabu|kamis|jumat|survei|kunjung|mampir)\b/i.test(lastCust)) {
         return [
-          `Bisa sekali ${salutation}, jadwalnya sudah saya catat 🙏`,
+          `Siap ${salutation}, jadwal tersebut saya cek dulu ketersediaannya ya, segera saya kabari 🙏`,
           '',
-          `Nanti sekalian saya siapkan simulasi ${humanScheme} untuk ${input.unitInterest} (${priceText}) supaya saat ketemu langsung enak lihat hitungannya.`,
+          `Nanti sekalian saya siapkan simulasi ${humanScheme} untuk ${unitText} (${priceText}) supaya saat ketemu langsung enak lihat hitungannya.`,
         ].join('\n');
       }
       return [
-        `Siap ${salutation}, untuk ${input.unitInterest} saat ini menggunakan skema ${humanScheme} (${priceText}).`,
+        `Siap ${salutation}, untuk ${unitText} saat ini menggunakan skema ${humanScheme} (${priceText}).`,
         '',
         `Ada bagian spesifik yang ingin ${shortCall} pastikan dulu, atau mau langsung saya siapkan simulasinya untuk dicek bersama?`,
       ].join('\n');
     }
 
     return [
-      `Baik ${salutation}, berikut rincian singkat untuk ${input.unitInterest} (${priceText}, skema ${humanScheme}):`,
+      `Baik ${salutation}, berikut rincian singkat untuk ${unitText} (${priceText}, skema ${humanScheme}):`,
       `• Tata ruang 2 lantai Japandi Modern dengan garasi dalam`,
       `• Keamanan one-gate RFID + CCTV 24 jam`,
       `• Akses clubhouse (kolam renang, gym, mini golf) tanpa biaya membership`,
@@ -546,7 +549,7 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
     return [
       `Halo ${salutation}, salam kenal. Saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari).`,
       '',
-      `Menjawab pertanyaan ${shortCall}, untuk ${input.unitInterest} harga resminya ${priceText} (tersedia skema ${humanScheme}). Unitnya sudah 2 lantai Japandi Modern dengan garasi dalam, keamanan one-gate RFID + CCTV 24 jam, dan akses clubhouse tanpa iuran membership.`,
+      `Menjawab pertanyaan ${shortCall}, untuk ${unitText} harga resminya ${priceText} (tersedia skema ${humanScheme}). Unitnya sudah 2 lantai Japandi Modern dengan garasi dalam, keamanan one-gate RFID + CCTV 24 jam, dan akses clubhouse tanpa iuran membership.`,
       '',
       `Rencananya untuk hunian keluarga sendiri atau investasi ya? Kalau berkenan, akhir pekan ini bisa mampir melihat lokasinya langsung.`,
     ].join('\n');
@@ -573,7 +576,7 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
     '',
     `Saya ${input.seName} dari The Park Townhouse Sukoharjo — terima kasih banyak sudah ${meetingPhrase}. Senang sekali bisa mendengar langsung rencana hunian ${shortCall}.`,
     '',
-    `Dari obrolan kita tadi, menurut saya ${input.unitInterest} (skema ${humanScheme}, harga ${priceText}) sangat pas untuk kebutuhan ${shortCall}:`,
+    `Dari obrolan kita tadi, menurut saya ${unitText} (skema ${humanScheme}, harga ${priceText}) sangat pas untuk kebutuhan ${shortCall}:`,
     `• Konsep 2 lantai Japandi Modern dengan garasi dalam yang rapi dan nyaman`,
     `• Keamanan one-gate system RFID & CCTV 24 jam (${personaRef.openingHook.toLowerCase()})`,
     `• Akses penuh fasilitas clubhouse: kolam renang, gym, dan mini golf tanpa biaya membership`,
@@ -611,10 +614,7 @@ function sanitizeFollowupDraft(draft: string, input: LeadAnalysisInput): string 
     clean = buildContextualFallbackFollowup(input);
   }
 
-  // Kepatuhan UU PDP No. 27/2022 (Temuan T3 / F92): Disclaimer Opt-Out eksplisit pada pesan awal
-  if (clean && !clean.includes('STOP') && (input.stage === 'LEAD_BARU' || (input.interactionCount || 1) <= 1)) {
-    clean += '\n\n*(Balas "STOP" jika Bapak/Ibu tidak berkenan menerima info berkala dari kami - UU PDP No. 27/2022)*';
-  }
+  // Keputusan user 2026-12-02: draf tanpa disclaimer "Balas STOP". Deteksi opt-out & suppression list tetap berjalan.
 
   return clean;
 }
@@ -712,6 +712,8 @@ function toStringList(v: unknown): string[] {
  * 4. `cf/@cf/meta/llama-3.3-70b-instruct-fp8-fast`: Fallback cepat Cloudflare Workers AI.
  */
 const PREFERRED_ANDARA_MODELS = [
+  'cbai/glm-5.2',
+  'cbai/glm-5.3-flash',
   'andararejomakmurjosjis',
   'nous/upstage/solar-mini4:free',
   'openrouter/google/gemma-4-31b-it:free',
@@ -796,6 +798,7 @@ export async function analyzeLeadWithAi(input: LeadAnalysisInput): Promise<LeadA
     followup_draft_message: reply.draft ? sanitizeFollowupDraft(reply.draft, input) : '',
     reply_mode: reply.mode,
     reply_reason: reply.reason,
+    reply_intent: reply.reading?.intent,
     confirmed_persona: reply.persona || undefined,
   };
 }
@@ -954,13 +957,14 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
   ].join('\n');
 
   const modelChain = Array.from(
-    new Set([configuredModel, ...PREFERRED_ANDARA_MODELS].filter(Boolean))
+    // AI_ROUTER_MODEL (combo) sering timeout/JSON rusak, jadi glm-5.2 didahulukan; WA_ANALYSIS_MODEL bisa menimpa.
+    new Set([process.env.WA_ANALYSIS_MODEL || '', ...PREFERRED_ANDARA_MODELS, configuredModel].filter(Boolean))
   );
 
   if (apiKey) {
     for (const candidateModel of modelChain) {
       const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 40000);
+      const timer = setTimeout(() => controller.abort(), 25000);
       try {
         const res = await fetch(`${routerUrl}/chat/completions`, {
           method: 'POST',

@@ -381,6 +381,8 @@ FAKTA RESMI THE PARK TOWNHOUSE SUKOHARJO (PLAYBOOK V1.2):
    - >=Rp1 miliar (6 unit): Osaka A.08 (1,005 M), Osaka A.06 (1,025 M), Nagoya B.06 (1,045 M), Tokyo B.07 (1,090 M), Nagoya B.07 (1,095 M), Osaka A.09 (1,150 M).
    - Daftar harga Desember naik ±7-8% dari November.
    - Skema: Cash keras, Cash Tempo 12 bulan (CT12), Cash Tempo 24 bulan (CT24), KPR (DP 10%, pengajuan paralel 2 bank).
+   - Cash keras: jatuh tempo pelunasan maksimal 1 bulan (bukan saat serah terima kunci).
+   - Berkas awal pemesanan: KTP dan NPWP; untuk KPR ditambah slip gaji. Daftar lengkap & formulir pemesanan dikirim SE.
    - Booking fee: Rp5.000.000 (mengurangi DP, hanya transfer ke rekening resmi PT Andara Rejo Makmur).
 7. Positioning vs Kompetitor/Alternatif:
    - vs Rumah second Solo Baru/Grogol (Rp700 jt-1,1 M): The Park bangunan baru tanpa biaya renovasi, desain Japandi, garasi dalam, one-gate RFID, clubhouse lengkap.

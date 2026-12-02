@@ -54,7 +54,8 @@ describe('Audit Remediation - Temuan T3: Privasi WhatsApp & UU PDP No. 27/2022',
     expect(result.model).toBe('PDP-SUPPRESSION-GUARD');
   });
 
-  it('harus menyertakan klausul disclaimer opt-out pada draf pesan awal untuk kepatuhan UU PDP', async () => {
+  // Keputusan user 2026-12-02: draf WA tanpa disclaimer "Balas STOP"; opt-out tetap dideteksi & dihormati lewat suppression list.
+  it('tidak menempelkan disclaimer "Balas STOP" pada draf pesan awal', async () => {
     const origFetch = globalThis.fetch;
     globalThis.fetch = (async () => {
       throw new Error('offline-unit-test');
@@ -78,8 +79,7 @@ describe('Audit Remediation - Temuan T3: Privasi WhatsApp & UU PDP No. 27/2022',
         interactionCount: 1,
       });
 
-      expect(result.followup_draft_message).toContain('STOP');
-      expect(result.followup_draft_message).toContain('UU PDP');
+      expect(result.followup_draft_message).not.toContain('Balas "STOP"');
     } finally {
       globalThis.fetch = origFetch;
     }
