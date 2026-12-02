@@ -64,7 +64,8 @@ describe('storyboard & narasi', () => {
     for (const c of sb.clips) {
       expect(c.prompt).toContain('AVOID: any text');
       expect(c.prompt).toContain(`"${c.vo}"`);
-      expect(['ref-fasad-potret.jpg', 'ref-fasad-baris.jpg']).toContain(c.reference);
+      expect(['ref-fasad-potret.jpg', 'ref-fasad-baris.jpg', '']).toContain(c.reference);
+      if (c.reference === '') expect(c.prompt).not.toContain('HOUSE (match the attached reference');
     }
   });
 });

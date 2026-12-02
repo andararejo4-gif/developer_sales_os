@@ -119,7 +119,7 @@ export function compileClipPrompt(shot: ShotSpec, vo: string, cluster: Cluster, 
   return [
     `SHOT: vertical 9:16 cinematic real-estate film, ${CLIP_SEC} seconds, ${frame.text}. ${clusterNote}`,
     `ACTION: ${shot.action}.`,
-    frame.exterior ? VIDEO_ARCHITECTURE_LOCK : 'Same townhouse as the attached reference image; keep its Japandi materials and slanted trapezoid window.',
+    frame.exterior ? VIDEO_ARCHITECTURE_LOCK : 'Inside the same Japandi townhouse: keep its teak, ivory and black-aluminium materials and the slanted trapezoid window.',
     `CAMERA: ${MOVES[shot.move]}; one move only, verticals straight.`,
     `LIGHT: ${LIGHTS[shot.light]}.`,
     `MOOD: evoke ${shot.emotion}${ctx.first ? '; the opening image must grab attention within the first second' : ''}${ctx.last ? '; end on a calm, lingering frame' : ''}.`,
@@ -194,7 +194,8 @@ Balas HANYA JSON {"janggal":[nomor kalimat yang bermasalah]} (kosongkan bila sem
     shot,
     vo: vos[i],
     prompt: compileClipPrompt(shot, vos[i], cluster, { first: i === 0, last: i === format.shots.length - 1 }),
-    reference: shot.frame === 'STREET_ROW' || shot.frame === 'AERIAL' ? FACADE_REFERENCE.row : FACADE_REFERENCE.portrait,
+    // Referensi fasad hanya untuk shot eksterior; interior/detail tanpa referensi agar Flow tidak memaksakan fasad ke dalam ruangan.
+    reference: !FRAMES[shot.frame].exterior ? '' : shot.frame === 'STREET_ROW' || shot.frame === 'AERIAL' ? FACADE_REFERENCE.row : FACADE_REFERENCE.portrait,
   }));
   return {
     formatId: format.id,

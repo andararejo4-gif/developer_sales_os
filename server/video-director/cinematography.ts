@@ -33,7 +33,7 @@ export type LightId = 'GOLDEN_HOUR' | 'BLUE_HOUR' | 'SOFT_MORNING' | 'BRIGHT_INT
 /** Komposisi & lensa per jenis frame. `exterior` menentukan kunci arsitektur atau interior. */
 export const FRAMES: Record<FrameId, { exterior: boolean; text: string }> = {
   STREET_ROW: { exterior: true, text: 'eye-level 24mm view along the quiet cluster lane with the continuous row of identical townhouses, verticals perfectly straight' },
-  FACADE_HERO: { exterior: true, text: 'low-angle 24mm hero view of one townhouse facade filling the frame, majestic and symmetrical, verticals straight' },
+  FACADE_HERO: { exterior: true, text: 'low-angle 24mm hero view of one townhouse facade filling the frame, majestic and centred, verticals straight' },
   GARAGE_ENTRY: { exterior: true, text: '35mm view of the indoor wooden garage bay and the wood-and-glass entrance door of the townhouse' },
   GATE: { exterior: true, text: '35mm view of the one-gate cluster entrance with a calm security post and a barrier, the townhouse row behind it, no lettering anywhere' },
   AERIAL: { exterior: true, text: 'high aerial drone view of the townhouse rows and the tree-lined lane, all roofs rising the same direction' },
