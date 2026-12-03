@@ -87,7 +87,7 @@ export function initProjectWebsiteConfig(
 
   const heroSubheadline =
     project?.deskripsi ||
-    `Hunian berkualitas dengan sertifikat SHM sudah pecah per kavling, legalitas aman, dan akses strategis di kawasan ${project?.lokasi || 'Sukoharjo'}.`;
+    `Hunian berkualitas dengan sertifikat SHM sudah pecah per kavling, legalitas aman, dan akses strategis di kawasan ${project?.lokasi || 'lokasi strategis'}.`;
 
   const config: ProjectWebsiteConfig = {
     projectId,
@@ -111,7 +111,7 @@ export function initProjectWebsiteConfig(
       },
       {
         question: `Berapa jarak riil dari komplek menuju pusat fasilitas terdekat?`,
-        answer: `${projectName} terletak strategis di ${project?.lokasi || 'Sukoharjo'}, dekat dengan fasilitas pendidikan, pusat perbelanjaan, dan layanan kesehatan umum.`,
+        answer: `${projectName} terletak strategis di ${project?.lokasi || 'lokasi strategis'}, dekat dengan fasilitas pendidikan, pusat perbelanjaan, dan layanan kesehatan umum.`,
       },
       {
         question: `Apakah ada fasilitas cicilan langsung ke pengembang tanpa KPR bank?`,

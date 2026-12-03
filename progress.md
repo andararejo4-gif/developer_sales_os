@@ -3,6 +3,38 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-201 | 2026-12-03 | Dinamisasi Hardcode The Park / Sukoharjo pada UI, CRM, Website, AI & WA Engine
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (dashboard SE/SM & input cluster unit dinamis per proyek aktif), `src/components/JalurProyek.tsx` & `src/lib/website-generator/website-engine.ts` (hapus fallback `'Sukoharjo'`), `src/components/CrmPipelineView.tsx` (dropdown unit dinamis dari `loadUnitsForProject`), `server/ai-engine.ts` & `server/wa-turn-engine.ts` (dukung `projectId`, `projectName`, `projectLocation`, `tenantId`, `tenantName` tanpa hardcode The Park untuk proyek lain; socket Baileys tetap tidak tersentuh).
+- Alasan/keputusan: Memastikan proyek/tenant selain The Park Townhouse Sukoharjo memakai identitas, unit, lokasi, dan konteks AI/WA masing-masing.
+- Verifikasi: `rtk bun test tests/projects-data.test.ts tests/wa-pricelist.test.ts tests/wa-recommend-score.test.ts tests/dev26-and-company-accounts.test.ts` (33 pass, 0 fail), `rtk bun run build` (`✓ built in 1.03s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Push ke `IT-kantor` & komparasi dengan `origin/main`.
+
+## P-200 | 2026-12-03 | Hapus Hardcode `Sukoharjo` pada Proyek Baru & Surat Cinta 99
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/love-letter/love-letter-engine.ts` (`localizeText` mengganti referensi `Sukoharjo`/`Solo Baru`/`Surakarta` dengan `projectLocation` proyek aktif), `src/components/LoveLetterViewerModal.tsx` (terima `projectLocation` & `projectType`, re-generate otomatis bila cache lama masih bertuliskan `Sukoharjo`), & `src/App.tsx` (hapus `defaultValue="Mandan, Sukoharjo"` pada form `+ Tambah Proyek`, hapus akhiran `Sukoharjo` di banner SM, dan kirim `projectLocation`/`projectType` ke `LoveLetterViewerModal`).
+- Alasan/keputusan: Proyek baru di luar Sukoharjo sebelumnya otomatis terisi `Mandan, Sukoharjo` dan menampilkan narasi Surat Cinta 99 bernuansa Sukoharjo.
+- Verifikasi: `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail) & `rtk bun run build` (`✓ built in 1.01s`).
+- Berikutnya: Push ke `IT-kantor` jika diminta user.
+
+## P-199 | 2026-12-03 | Hapus Hardcode Status `Selesai` & Tambah Inisialisasi + Unggah Dokumen Proyek
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/JalurProyek.tsx` (hapus hardcode `COMPLETED` di `PIPELINE_STAGES` & `isPark`, tambah tombol `Inisialisasi Ulang`, serta input unggah Brosur & Pricelist di modal Tahap 1 agar `Selesai` hanya aktif setelah dokumen diunggah), `src/lib/projects/projects-data.ts` (hapus fallback file palsu pada `saveNewProject` & tambah `updateProjectDocuments`), & `src/App.tsx` (kirim string kosong jika tidak ada file saat buat proyek & teruskan `onProjectUpdated` ke `JalurProyek`).
+- Alasan/keputusan: Sebelumnya Tahap 1–4 otomatis berstatus `Selesai` dan menampilkan nama file fallback meski brosur belum diunggah.
+- Verifikasi: `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail) & `rtk bun run build` (`✓ built in 1.07s`).
+- Berikutnya: Push ke `IT-kantor` jika diminta user.
+
+## P-198 | 2026-12-03 | Tampilkan Menu `Jalur Proyek (8 Tahap)` Permanen di Sidebar `DIREKSI`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (tambah item menu `Jalur Proyek (8 Tahap)` pada blok sidebar `role === 'DIREKSI'`).
+- Alasan/keputusan: Sebelumnya `Jalur Proyek (8 Tahap)` tidak ada di sidebar `DIREKSI`, sehingga setelah membuat proyek baru dan berpindah menu lain, Direksi tidak bisa kembali membuka `/jalur-proyek`.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` jika diminta user.
+
 ## P-197 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

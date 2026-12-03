@@ -34,6 +34,7 @@ import {
   type CompanyProject,
   getProjectCoordinates,
   type ProjectGpsLocation,
+  updateProjectDocuments,
 } from "../lib/projects/projects-data";
 import { ManageClusterCoordsModal } from "./projects/ManageClusterCoordsModal";
 
@@ -58,7 +59,7 @@ export const PIPELINE_STAGES: ProjectStageItem[] = [
       "Brosur/katalog, pricelist harga bertahap, koordinat GPS cluster, fasilitas.",
     isFree: true,
     phase: "Fase 1",
-    status: "COMPLETED",
+    status: "READY",
     version: 1,
     icon: UploadCloud,
   },
@@ -70,7 +71,7 @@ export const PIPELINE_STAGES: ProjectStageItem[] = [
       "Narasi editorial emosional & 99 poin faktual terkurasi (Gratis selamanya).",
     isFree: true,
     phase: "Fase 1",
-    status: "COMPLETED",
+    status: "READY",
     version: 1,
     icon: FileText,
   },
@@ -82,7 +83,7 @@ export const PIPELINE_STAGES: ProjectStageItem[] = [
       "5 Persona target, fasilitas publik & kompetitor cincin radius 500m - 25km.",
     isFree: false,
     phase: "Fase 2",
-    status: "COMPLETED",
+    status: "READY",
     version: 1,
     icon: Compass,
   },
@@ -94,7 +95,7 @@ export const PIPELINE_STAGES: ProjectStageItem[] = [
       "Skenario kecepatan jual, reverse funnel leads, dan pembagian kuota per SE.",
     isFree: false,
     phase: "Fase 2",
-    status: "COMPLETED",
+    status: "READY",
     version: 1,
     icon: TrendingUp,
   },
@@ -155,7 +156,19 @@ interface JalurProyekProps {
   variant?: "modal" | "page";
   onOpenStage?: (stageKey: string) => void;
   onOpenNewProject?: () => void;
+  onProjectUpdated?: (projects: CompanyProject[]) => void;
   onClose?: () => void;
+}
+
+function buildInitialStages(
+  katalogFile?: string,
+  pricelistFile?: string,
+): ProjectStageItem[] {
+  const hasDocs = Boolean(katalogFile?.trim() && pricelistFile?.trim());
+  return PIPELINE_STAGES.map((s) => ({
+    ...s,
+    status: s.key === "input" && hasDocs ? ("COMPLETED" as const) : ("READY" as const),
+  }));
 }
 
 export function JalurProyek({
@@ -165,30 +178,36 @@ export function JalurProyek({
   isDemoMode = false,
   variant = "modal",
   onOpenStage,
+  onProjectUpdated,
   onClose,
 }: JalurProyekProps) {
   const projectId = project?.id || "the-park-sukoharjo";
 
-  // Periksa apakah proyek memiliki data jalur proyek
-  // Hanya The Park Sukoharjo yang memiliki jalur proyek awal terisi lengkap secara bawaan
-  const isPark =
-    projectId === "the-park-sukoharjo" || projectId === "proj-the-park-01";
   const [stages, setStages] = useState<ProjectStageItem[]>(() => {
     return loadPersistedState<ProjectStageItem[]>(
       `devos_jalur_stages_${projectId}`,
-      isPark ? PIPELINE_STAGES : [],
+      [],
     );
   });
 
   useEffect(() => {
     const loaded = loadPersistedState<ProjectStageItem[]>(
       `devos_jalur_stages_${projectId}`,
-      isPark ? PIPELINE_STAGES : [],
+      [],
     );
     setStages(loaded);
-  }, [projectId, isPark]);
+  }, [projectId]);
 
   const [showDocumentModal, setShowDocumentModal] = useState(false);
+  const [katalogInput, setKatalogInput] = useState(project?.katalogFile || "");
+  const [pricelistInput, setPricelistInput] = useState(
+    project?.pricelistFile || "",
+  );
+
+  useEffect(() => {
+    setKatalogInput(project?.katalogFile || "");
+    setPricelistInput(project?.pricelistFile || "");
+  }, [project?.id, project?.katalogFile, project?.pricelistFile]);
   const [isClusterCoordsModalOpen, setIsClusterCoordsModalOpen] =
     useState(false);
   const [projectCoords, setProjectCoords] = useState<ProjectGpsLocation[]>(() =>
@@ -253,18 +272,62 @@ export function JalurProyek({
       );
       return;
     }
-    const initialStages = PIPELINE_STAGES.map((s, idx) => ({
-      ...s,
-      status:
-        idx < 4
-          ? ("COMPLETED" as const)
-          : idx < 6
-            ? ("READY" as const)
-            : ("LOCKED" as const),
-    }));
+    const initialStages = buildInitialStages(katalogInput, pricelistInput);
     setStages(initialStages);
     savePersistedState(`devos_jalur_stages_${projectId}`, initialStages);
-    setToastMessage(`Jalur proyek untuk ${projectName} berhasil diaktifkan!`);
+    setToastMessage(
+      katalogInput.trim() && pricelistInput.trim()
+        ? `Jalur proyek untuk ${projectName} berhasil diaktifkan!`
+        : `Jalur proyek ${projectName} diinisialisasi. Unggah Brosur & Pricelist di Tahap 1 untuk menandai Selesai.`,
+    );
+  };
+
+  const handleResetJalur = () => {
+    if (!canManageProject) return;
+    const freshStages = buildInitialStages(katalogInput, pricelistInput);
+    setStages(freshStages);
+    savePersistedState(`devos_jalur_stages_${projectId}`, freshStages);
+    setToastMessage(`Jalur proyek ${projectName} diinisialisasi ulang.`);
+  };
+
+  const handleSaveProjectDocs = () => {
+    if (!canManageProject) {
+      setToastMessage(
+        "Akses ditolak: Hanya Direksi dan Sales Manager yang dapat memperbarui dokumen proyek.",
+      );
+      return;
+    }
+    const nextKatalog = katalogInput.trim();
+    const nextPricelist = pricelistInput.trim();
+    const updatedProjects = updateProjectDocuments(projectId, {
+      katalogFile: nextKatalog,
+      pricelistFile: nextPricelist,
+    });
+    onProjectUpdated?.(updatedProjects);
+
+    const hasBothDocs = Boolean(nextKatalog && nextPricelist);
+    setStages((prev) => {
+      const base =
+        prev.length > 0
+          ? prev
+          : buildInitialStages(nextKatalog, nextPricelist);
+      const next = base.map((s) =>
+        s.key === "input"
+          ? {
+              ...s,
+              status: hasBothDocs ? ("COMPLETED" as const) : ("READY" as const),
+            }
+          : s,
+      );
+      savePersistedState(`devos_jalur_stages_${projectId}`, next);
+      return next;
+    });
+    setShowDocumentModal(false);
+    setToastMessage(
+      hasBothDocs
+        ? "Dokumen brosur & pricelist tersimpan. Tahap 1 ditandai Selesai."
+        : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar Tahap 1 berstatus Selesai.",
+    );
   };
 
   const handleRegenerateStage = (stageKey: string, e: React.MouseEvent) => {
@@ -338,6 +401,17 @@ export function JalurProyek({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            {stages.length > 0 && canManageProject && (
+              <button
+                type="button"
+                onClick={handleResetJalur}
+                className="px-3 py-1.5 rounded-xl bg-white hover:bg-sandstone text-espresso border border-warmborder text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                title="Inisialisasi ulang status tahap proyek"
+              >
+                <RefreshCw className="size-3.5" />
+                <span>Inisialisasi Ulang</span>
+              </button>
+            )}
             {variant === "modal" && onClose && (
               <button
                 onClick={onClose}
@@ -379,13 +453,27 @@ export function JalurProyek({
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div className="p-2 rounded-lg bg-surface border border-warmborder flex items-center gap-2">
-                <span className="size-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                <span
+                  className={`size-2 rounded-full shrink-0 ${
+                    stages[0]?.status === "COMPLETED"
+                      ? "bg-emerald-500 animate-pulse"
+                      : "bg-amber-400"
+                  }`}
+                />
                 <div>
                   <p className="font-bold text-xs text-espresso">
                     G0 · Draft-ready
                   </p>
-                  <p className="text-[10px] text-emerald-700 font-medium">
-                    Lolos (6 Draf Aktif)
+                  <p
+                    className={`text-[10px] font-medium ${
+                      stages[0]?.status === "COMPLETED"
+                        ? "text-emerald-700"
+                        : "text-warmmuted"
+                    }`}
+                  >
+                    {stages[0]?.status === "COMPLETED"
+                      ? "Lolos (Dokumen Lengkap)"
+                      : "Menunggu Brosur & Pricelist"}
                   </p>
                 </div>
               </div>
@@ -634,31 +722,52 @@ export function JalurProyek({
                       <FileText className="size-4 text-terracotta" />
                       <span>Brosur / Katalog Proyek</span>
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lime-100 text-olive flex items-center gap-1">
-                      <ShieldCheck className="size-3" /> Terverifikasi
-                    </span>
+                    {katalogInput.trim() ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lime-100 text-olive flex items-center gap-1">
+                        <ShieldCheck className="size-3" /> Terunggah
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 flex items-center gap-1">
+                        <Clock className="size-3" /> Belum diunggah
+                      </span>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-warmborder">
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-white rounded-xl border border-warmborder">
                     <div className="min-w-0 pr-2">
                       <p className="font-bold text-espresso truncate font-mono text-[11px]">
-                        {project?.katalogFile || "e-katalog_resmi.pdf"}
+                        {katalogInput.trim() || "Belum ada berkas brosur"}
                       </p>
                       <p className="text-[10px] text-warmmuted mt-0.5">
                         Denah arsitektur, visual fasad 3D, dan spesifikasi
                         material
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setToastMessage(
-                          `Mengunduh berkas ${project?.katalogFile || "katalog"}...`,
-                        )
-                      }
-                      className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-bold text-[10px] flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <Download className="size-3" /> Unduh
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {canManageProject && (
+                        <label className="px-2.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer">
+                          <UploadCloud className="size-3" />
+                          <span>{katalogInput.trim() ? "Ganti" : "Unggah"}</span>
+                          <input
+                            type="file"
+                            accept=".pdf,.png,.jpg,.jpeg,.webp"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file?.name) setKatalogInput(file.name);
+                            }}
+                          />
+                        </label>
+                      )}
+                      {katalogInput.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadProjectDoc("brosur")}
+                          className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-bold text-[10px] flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <Download className="size-3" /> Unduh
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -669,33 +778,55 @@ export function JalurProyek({
                       <TrendingUp className="size-4 text-terracotta" />
                       <span>Pricelist &amp; Skema Bertahap</span>
                     </span>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lime-100 text-olive flex items-center gap-1">
-                      <ShieldCheck className="size-3" />{" "}
-                      {project?.totalUnit || 30} Unit Terdaftar
-                    </span>
+                    {pricelistInput.trim() ? (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-lime-100 text-olive flex items-center gap-1">
+                        <ShieldCheck className="size-3" />{" "}
+                        {project?.totalUnit || 30} Unit Terdaftar
+                      </span>
+                    ) : (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 flex items-center gap-1">
+                        <Clock className="size-3" /> Belum diunggah
+                      </span>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between p-2.5 bg-white rounded-xl border border-warmborder">
+                  <div className="flex items-center justify-between gap-2 p-2.5 bg-white rounded-xl border border-warmborder">
                     <div className="min-w-0 pr-2">
                       <p className="font-bold text-espresso truncate font-mono text-[11px]">
-                        {project?.pricelistFile ||
-                          "pricelist_skema_bertahap.xlsx"}
+                        {pricelistInput.trim() || "Belum ada berkas pricelist"}
                       </p>
                       <p className="text-[10px] text-warmmuted mt-0.5">
                         Harga: {project?.kisaranHarga || "Rp 450 Jt - Rp 1 M"}{" "}
                         (Cash Keras, Tempo 6/12/24 Bulan)
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setToastMessage(
-                          `Mengunduh berkas ${project?.pricelistFile || "pricelist"}...`,
-                        )
-                      }
-                      className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-bold text-[10px] flex items-center gap-1 shrink-0 cursor-pointer"
-                    >
-                      <Download className="size-3" /> Unduh
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {canManageProject && (
+                        <label className="px-2.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer">
+                          <UploadCloud className="size-3" />
+                          <span>
+                            {pricelistInput.trim() ? "Ganti" : "Unggah"}
+                          </span>
+                          <input
+                            type="file"
+                            accept=".xlsx,.xls,.csv,.pdf"
+                            className="hidden"
+                            onChange={(e) => {
+                              const file = e.target.files?.[0];
+                              if (file?.name) setPricelistInput(file.name);
+                            }}
+                          />
+                        </label>
+                      )}
+                      {pricelistInput.trim() && (
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadProjectDoc("pricelist")}
+                          className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-bold text-[10px] flex items-center gap-1 shrink-0 cursor-pointer"
+                        >
+                          <Download className="size-3" /> Unduh
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
 
@@ -794,7 +925,7 @@ export function JalurProyek({
                     <div>
                       <span className="text-warmmuted">Lokasi Wilayah: </span>
                       <strong className="text-espresso">
-                        {project?.lokasi || "Sukoharjo, Jawa Tengah"}
+                        {project?.lokasi || "Belum diatur"}
                       </strong>
                     </div>
                     <div>
@@ -807,25 +938,46 @@ export function JalurProyek({
                 </div>
 
                 {/* 4. Readiness Summary */}
-                <div className="p-3 rounded-xl bg-lime-50 border border-lime-200 text-olive flex items-start gap-2 text-[11px]">
-                  <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
-                  <span>
-                    Seluruh dokumen proyek telah memenuhi{" "}
-                    <strong>Gerbang G0 (Draft-ready)</strong> dan{" "}
-                    <strong>G1 (Publish-ready)</strong>. Siap dilanjutkan ke
-                    tahap Surat Cinta, Riset Pasar, dan Target Penjualan.
-                  </span>
-                </div>
+                {katalogInput.trim() && pricelistInput.trim() ? (
+                  <div className="p-3 rounded-xl bg-lime-50 border border-lime-200 text-olive flex items-start gap-2 text-[11px]">
+                    <CheckCircle2 className="size-4 shrink-0 mt-0.5" />
+                    <span>
+                      Seluruh dokumen proyek telah diunggah dan memenuhi{" "}
+                      <strong>Gerbang G0 (Draft-ready)</strong>. Siap
+                      dilanjutkan ke tahap Surat Cinta, Riset Pasar, dan Target
+                      Penjualan.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 flex items-start gap-2 text-[11px]">
+                    <AlertCircle className="size-4 shrink-0 mt-0.5" />
+                    <span>
+                      Unggah <strong>Brosur / Katalog</strong> dan{" "}
+                      <strong>Pricelist</strong> lalu klik{" "}
+                      <strong>Simpan Dokumen</strong> agar Tahap 1 berstatus{" "}
+                      <strong>Selesai</strong>.
+                    </span>
+                  </div>
+                )}
               </div>
 
-              <div className="pt-2 flex justify-end">
+              <div className="pt-2 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowDocumentModal(false)}
-                  className="px-4 py-2 rounded-xl bg-espresso hover:bg-espresso/90 text-white font-bold text-xs cursor-pointer shadow-sm"
+                  className="px-4 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-espresso font-bold text-xs cursor-pointer"
                 >
-                  Tutup Dokumen
+                  Tutup
                 </button>
+                {canManageProject && (
+                  <button
+                    type="button"
+                    onClick={handleSaveProjectDocs}
+                    className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white font-bold text-xs cursor-pointer shadow-sm"
+                  >
+                    Simpan Dokumen
+                  </button>
+                )}
               </div>
             </div>
           </div>

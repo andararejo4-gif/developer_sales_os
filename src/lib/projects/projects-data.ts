@@ -339,8 +339,8 @@ export function saveNewProject(data: {
     koordinatGps: primaryCoord,
     titikKoordinatList: initialCoordinatesList,
     radiusKm: data.radiusKm ?? 25,
-    katalogFile: data.katalogFile || `katalog_${slug}.pdf`,
-    pricelistFile: data.pricelistFile || `pricelist_${slug}.xlsx`,
+    katalogFile: data.katalogFile ?? "",
+    pricelistFile: data.pricelistFile ?? "",
     elevasiLahan: data.elevasiLahan || "Rata / Sejajar jalan utama",
     aksesJalan: data.aksesJalan || "Aspal 2 lajur (lebar >= 6m)",
     kondisiLegal: data.kondisiLegal || "SHM Induk / Clear & Clean",
@@ -421,6 +421,31 @@ export function updateProjectStatus(
   } catch {
     /* abaikan */
   }
+  return next;
+}
+
+export function updateProjectDocuments(
+  projectId: string,
+  docs: { katalogFile?: string; pricelistFile?: string },
+): CompanyProject[] {
+  const next = loadAllProjects().map((p) =>
+    p.id === projectId
+      ? {
+          ...p,
+          ...(docs.katalogFile !== undefined ? { katalogFile: docs.katalogFile } : {}),
+          ...(docs.pricelistFile !== undefined ? { pricelistFile: docs.pricelistFile } : {}),
+        }
+      : p,
+  );
+  inMemoryProjects = next;
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(ALL_PROJECTS_STORAGE_KEY, JSON.stringify(next));
+    }
+  } catch {
+    /* abaikan */
+  }
+  void saveRemoteState(ALL_PROJECTS_STORAGE_KEY, next);
   return next;
 }
 

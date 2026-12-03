@@ -95,6 +95,11 @@ export interface LeadAnalysisInput {
   /** Riwayat percakapan (lama -> baru), maks 10 giliran. */
   turns?: ChatTurn[];
   seName: string;
+  tenantId?: string;
+  tenantName?: string;
+  projectId?: string;
+  projectName?: string;
+  projectLocation?: string;
   isReanalyze?: boolean;
   isSuppressed?: boolean;
   waConsent?: 'PENDING' | 'GRANTED' | 'REVOKED';
@@ -424,10 +429,12 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
       };
     }
 
+    const projectName = input.projectName?.trim() || 'The Park Townhouse Sukoharjo';
+    const projectLocation = input.projectLocation?.trim() || 'Jombor, Bendosari';
     const { mode, reason } = classifyFollowupReplyMode('WA_FIRST_RESPONSE', lastCust);
     const firstTurnRule =
       mode === 'FOKUS_JAWAB'
-        ? '  - MODE BALASAN: FOKUS_JAWAB (2–3 kalimat singkat & ramah, tanpa bullet panjang). Sapa hangat, perkenalkan diri + The Park Townhouse Sukoharjo, lalu tanya kebutuhan hunian/unit yang dicari.'
+        ? `  - MODE BALASAN: FOKUS_JAWAB (2–3 kalimat singkat & ramah, tanpa bullet panjang). Sapa hangat, perkenalkan diri + ${projectName}, lalu tanya kebutuhan hunian/unit yang dicari.`
         : '  - MODE BALASAN: LENGKAP_TERSTRUKTUR (2–3 paragraf singkat, boleh 2–3 bullet • keunggulan yang paling relevan). Jawab langsung inti pertanyaan customer + sisipkan 1 pertanyaan BANT natural.';
 
     return {
@@ -440,17 +447,20 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
         `- Alasan Mode Balasan (${mode}): ${reason}`,
         '- ATURAN WAJIB:',
         firstTurnRule,
-        '  1. Sapa customer dengan hangat dan sebut nama SE + The Park Townhouse Sukoharjo.',
+        `  1. Sapa customer dengan hangat dan sebut nama SE + ${projectName}.`,
         '  2. Jawab LANGSUNG inti pertanyaan customer tanpa bertele-tele.',
       ].join('\n'),
     };
   }
 
+  const projectNameManual = input.projectName?.trim() || 'The Park Townhouse';
+  const projectLocationManual = input.projectLocation?.trim() || 'Jombor, Bendosari';
+
   // JALUR A: LEAD MANUAL (Sudah pernah bertemu / berinteraksi sebelumnya)
   const srcLower = (input.source || '').toLowerCase();
   let meetingContext = 'diskusi dan pertemuan kita sebelumnya';
   if (srcLower.includes('walk-in') || srcLower.includes('gallery')) {
-    meetingContext = 'kunjungan dan diskusi langsung saat mampir ke Marketing Gallery kami di Jombor, Bendosari hari ini';
+    meetingContext = `kunjungan dan diskusi langsung saat mampir ke Marketing Gallery ${projectNameManual} di ${projectLocationManual} hari ini`;
   } else if (srcLower.includes('canvassing')) {
     meetingContext = 'pertemuan dan obrolan singkat kita saat kegiatan kunjungan lapangan (canvassing) tadi';
   } else if (srcLower.includes('ott') || srcLower.includes('cfd') || srcLower.includes('mal') || srcLower.includes('gelora')) {
@@ -551,14 +561,23 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
     ].join('\n');
   }
 
+  const projectName = input.projectName?.trim() || 'The Park Townhouse Sukoharjo';
+  const projectLocation = input.projectLocation?.trim() || 'Jombor, Bendosari';
+  const isDefaultThePark =
+    !input.projectId ||
+    input.projectId === 'the-park-sukoharjo' ||
+    input.projectId === 'proj-the-park-01';
+
   if (guidance.trackType === 'WA_FIRST_RESPONSE') {
     if (guidance.replyMode === 'FOKUS_JAWAB') {
-      return `Selamat ${partOfDay(new Date())} ${salutation}, saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari). Ada rencana cari rumah di kisaran tipe atau skema pembayaran seperti apa ya?`;
+      return `Selamat ${partOfDay(new Date())} ${salutation}, saya ${input.seName} dari ${projectName} (${projectLocation}). Ada rencana cari rumah di kisaran tipe atau skema pembayaran seperti apa ya?`;
     }
     return [
-      `Selamat ${partOfDay(new Date())} ${salutation}, saya ${input.seName} dari The Park Townhouse Sukoharjo (Jombor, Bendosari).`,
+      `Selamat ${partOfDay(new Date())} ${salutation}, saya ${input.seName} dari ${projectName} (${projectLocation}).`,
       '',
-      `Menjawab pertanyaan ${shortCall}, untuk ${unitText} harga resminya ${priceText} (tersedia skema ${humanScheme}). Unitnya sudah 2 lantai Japandi Modern dengan garasi dalam, keamanan one-gate RFID + CCTV 24 jam, dan akses clubhouse tanpa iuran membership.`,
+      isDefaultThePark
+        ? `Menjawab pertanyaan ${shortCall}, untuk ${unitText} harga resminya ${priceText} (tersedia skema ${humanScheme}). Unitnya sudah 2 lantai Japandi Modern dengan garasi dalam, keamanan one-gate RFID + CCTV 24 jam, dan akses clubhouse tanpa iuran membership.`
+        : `Menjawab pertanyaan ${shortCall}, untuk ${unitText} harga resminya ${priceText} (tersedia skema ${humanScheme}). Spesifikasi lengkap tersedia di brosur & pricelist resmi ${projectName}.`,
       '',
       `Rencananya untuk hunian keluarga sendiri atau investasi ya? Kalau berkenan, akhir pekan ini bisa mampir melihat lokasinya langsung.`,
     ].join('\n');
@@ -568,27 +587,37 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
   const srcLower = (input.source || '').toLowerCase();
   const meetingPhrase =
     srcLower.includes('walk-in') || srcLower.includes('gallery')
-      ? 'meluangkan waktu mampir ke Marketing Gallery kami di Jombor, Bendosari hari ini'
+      ? `meluangkan waktu mampir ke Marketing Gallery ${projectName} di ${projectLocation} hari ini`
       : srcLower.includes('canvassing')
       ? 'meluangkan waktu berbincang saat kunjungan kami tadi'
       : srcLower.includes('ott') || srcLower.includes('mal') || srcLower.includes('cfd')
-      ? 'mampir dan berdiskusi di booth The Park Townhouse tadi'
-      : 'berdiskusi bersama saya mengenai rencana hunian di The Park Townhouse Sukoharjo';
+      ? `mampir dan berdiskusi di booth ${projectName} tadi`
+      : `berdiskusi bersama saya mengenai rencana hunian di ${projectName}`;
 
   const inviteSpouseNote =
     input.bantA < 2
-      ? `Karena keputusan rumah biasanya jauh lebih mantap bila dilihat bersama pasangan/keluarga, bagaimana jika akhir pekan ini (Sabtu atau Minggu) ${shortCall} mengajak keluarga untuk melihat langsung lokasi unit dan area clubhouse-nya?`
+      ? `Karena keputusan rumah biasanya jauh lebih mantap bila dilihat bersama pasangan/keluarga, bagaimana jika akhir pekan ini (Sabtu atau Minggu) ${shortCall} mengajak keluarga untuk melihat langsung lokasi unitnya?`
       : `Bagaimana jika akhir pekan ini (Sabtu atau Minggu) kita jadwalkan melihat langsung fisik lokasi unit beserta simulasi lengkap skema ${humanScheme}-nya, ${shortCall}?`;
+
+  const highlightBullets = isDefaultThePark
+    ? [
+        `• Konsep 2 lantai Japandi Modern dengan garasi dalam yang rapi dan nyaman`,
+        `• Keamanan one-gate system RFID & CCTV 24 jam (${personaRef.openingHook.toLowerCase()})`,
+        `• Akses penuh fasilitas clubhouse: kolam renang, gym, dan mini golf tanpa biaya membership`,
+      ]
+    : [
+        `• Spesifikasi hunian sesuai brosur resmi ${projectName} (${projectLocation})`,
+        `• Kesesuaian kebutuhan keluarga (${personaRef.openingHook.toLowerCase()})`,
+        `• Simulasi pembayaran skema ${humanScheme} sesuai pricelist resmi`,
+      ];
 
   return [
     `Selamat sore, ${salutation} 🙏`,
     '',
-    `Saya ${input.seName} dari The Park Townhouse Sukoharjo — terima kasih banyak sudah ${meetingPhrase}. Senang sekali bisa mendengar langsung rencana hunian ${shortCall}.`,
+    `Saya ${input.seName} dari ${projectName} — terima kasih banyak sudah ${meetingPhrase}. Senang sekali bisa mendengar langsung rencana hunian ${shortCall}.`,
     '',
     `Dari obrolan kita tadi, menurut saya ${unitText} (skema ${humanScheme}, harga ${priceText}) sangat pas untuk kebutuhan ${shortCall}:`,
-    `• Konsep 2 lantai Japandi Modern dengan garasi dalam yang rapi dan nyaman`,
-    `• Keamanan one-gate system RFID & CCTV 24 jam (${personaRef.openingHook.toLowerCase()})`,
-    `• Akses penuh fasilitas clubhouse: kolam renang, gym, dan mini golf tanpa biaya membership`,
+    ...highlightBullets,
     '',
     inviteSpouseNote,
     '',
@@ -596,7 +625,7 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
     '',
     `Salam hangat,`,
     `${input.seName}`,
-    `Sales Executive — The Park Townhouse Sukoharjo`,
+    `Sales Executive — ${projectName}`,
   ].join('\n');
 }
 
@@ -797,6 +826,8 @@ export async function analyzeLeadWithAi(input: LeadAnalysisInput): Promise<LeadA
       unitInterest: input.unitInterest,
       paymentScheme: input.paymentScheme,
       domicile: input.domicile,
+      projectName: input.projectName,
+      projectLocation: input.projectLocation,
     }).catch((err): TurnReply | null => {
       console.warn('[wa-turn] gagal, pakai draf analisis:', err instanceof Error ? err.message : String(err));
       return null;
@@ -903,17 +934,31 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
       ? `REKENING RESMI SAH DEVELOPER: Segala transaksi booking atau DP HANYA BOLEH diarahkan ke rekening resmi berikut: ${input.companyBankAccounts.map((b) => `${b.bankName} ${b.accountNumber} a.n ${b.accountHolder}`).join(' | ')}. DILARANG MENYEBUT REKENING PRIBADI ATAU REKENING LAIN!`
       : 'REKENING RESMI SAH DEVELOPER: Booking fee resmi Rp5.000.000 hanya transfer ke rekening BCA 0158829100 a.n PT Andara Rejo Makmur. DILARANG MENYEBUT REKENING PRIBADI!';
 
+  const activeTenantId = input.tenantId || 'andara_rejo_makmur';
+  const activeProjectId = input.projectId || 'the-park-sukoharjo';
+  const activeProjectName = input.projectName?.trim() || 'The Park Townhouse Sukoharjo';
+  const activeProjectLocation = input.projectLocation?.trim() || 'Jombor, Bendosari';
+  const activeTenantName = input.tenantName?.trim() || 'PT Andara Rejo Makmur';
+  const isDefaultThePark =
+    !input.projectId ||
+    input.projectId === 'the-park-sukoharjo' ||
+    input.projectId === 'proj-the-park-01';
+
   const centralKnowledge = await getCentralAiKnowledge(
-    (input as any).tenantId || 'andara_rejo_makmur',
-    (input as any).projectId || 'the-park-sukoharjo'
+    activeTenantId,
+    activeProjectId
   ).catch(() => null);
   const centralKnowledgeSnippet = centralKnowledge?.masterMarkdown?.trim()
     ? `\n[MASTER KNOWLEDGE AI TERPUSAT - DIVISI IT (v${centralKnowledge.version})]:\n${centralKnowledge.masterMarkdown.trim().slice(0, 6000)}`
     : '';
 
+  const projectFactsLine = isDefaultThePark
+    ? 'Fakta Proyek & Ketentuan Resmi: 30 unit boutique 2 lantai Japandi Modern, garasi dalam, one-gate RFID + CCTV 4K 24 jam + smart door lock, clubhouse di Cluster Nagoya (kolam renang, gym, cafe, mini golf 9 hole, game station) TANPA biaya membership. Cluster Nagoya (Jl. Tentara Pelajar, mulai Rp698 jt), Tokyo (mulai Rp830 jt) & Osaka (mulai Rp900 jt) di Koridor Jl. Jenderal Sudirman, tertinggi Rp1,235 M. Skema: Cash Keras (DP 40%, sisa 60% lunas 1 bulan), Cash Tempo 12/24 bln (DP 40%), KPR (DP 30%). Pricelist Desember 2026 (berlaku s.d. 31 Des, belum PPN, BPHTB/PPJB/AJB gratis). Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".'
+    : `Fakta Proyek & Ketentuan Resmi: Proyek ${activeProjectName} (${activeProjectLocation}). Gunakan hanya fakta dari Master Knowledge AI Terpusat atau data proyek aktif; JANGAN menyebut cluster, harga, atau lokasi proyek lain (seperti Nagoya/Osaka/Tokyo/Sukoharjo) jika tidak tercantum di data proyek ini. Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".`;
+
   const systemPrompt = [
-    'Kamu adalah Analis Senior Properti & Copywriter Sales WhatsApp Terbaik untuk PT Andara Rejo Makmur (Proyek: The Park Townhouse Sukoharjo, Jombor, Bendosari).',
-    'Fakta Proyek & Ketentuan Resmi: 30 unit boutique 2 lantai Japandi Modern, garasi dalam, one-gate RFID + CCTV 4K 24 jam + smart door lock, clubhouse di Cluster Nagoya (kolam renang, gym, cafe, mini golf 9 hole, game station) TANPA biaya membership. Cluster Nagoya (Jl. Tentara Pelajar, mulai Rp698 jt), Tokyo (mulai Rp830 jt) & Osaka (mulai Rp900 jt) di Koridor Jl. Jenderal Sudirman, tertinggi Rp1,235 M. Skema: Cash Keras (DP 40%, sisa 60% lunas 1 bulan), Cash Tempo 12/24 bln (DP 40%), KPR (DP 30%). Pricelist Desember 2026 (berlaku s.d. 31 Des, belum PPN, BPHTB/PPJB/AJB gratis). Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".',
+    `Kamu adalah Analis Senior Properti & Copywriter Sales WhatsApp Terbaik untuk ${activeTenantName} (Proyek: ${activeProjectName}, ${activeProjectLocation}).`,
+    projectFactsLine,
     bankWhitelistInfo,
     centralKnowledgeSnippet,
     'ATURAN EFISIENSI: Jangan bertele-tele di internal reasoning; langsung hasilkan objek JSON final yang ringkas, akurat, dan pesan `followup_draft_message` Bahasa Indonesia yang sangat hangat, manusiawi, persuasif, dan TIDAK KAKU SEPERTI BOT.',

@@ -16,6 +16,8 @@ interface ViewerProps {
   variant?: 'modal' | 'page';
   projectId?: string;
   projectName?: string;
+  projectLocation?: string;
+  projectType?: string;
   onClose: () => void;
 }
 
@@ -35,15 +37,29 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   variant = 'modal',
   projectId = 'the-park-sukoharjo',
   projectName = 'The Park Townhouse Sukoharjo',
+  projectLocation = '',
+  projectType = 'Menengah',
   onClose,
 }) => {
-  const [points, setPoints] = useState<LoveLetterPoint[] | null>(() =>
-    getLoveLetterPoints(projectId) || initProjectLoveLetter(projectId, projectName)
-  );
+  const effectiveLocation = projectLocation.trim() || 'Lokasi Proyek';
+  const resolvePoints = () => {
+    const existing = getLoveLetterPoints(projectId);
+    const isStaleSukoharjo =
+      existing &&
+      existing.length > 0 &&
+      !/sukoharjo|solo baru/i.test(effectiveLocation) &&
+      /sukoharjo/i.test(existing[0]?.title || '');
+    if (!existing || isStaleSukoharjo) {
+      return initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
+    }
+    return existing;
+  };
+
+  const [points, setPoints] = useState<LoveLetterPoint[] | null>(resolvePoints);
 
   useEffect(() => {
-    setPoints(getLoveLetterPoints(projectId) || initProjectLoveLetter(projectId, projectName));
-  }, [projectId, projectName]);
+    setPoints(resolvePoints());
+  }, [projectId, projectName, effectiveLocation, projectType]);
 
   const [viewMode, setViewMode] = useState<'narrative' | 'ledger'>(() =>
     loadPersistedState<'narrative' | 'ledger'>(`devos_ll_viewmode_${projectId}`, 'narrative')
@@ -68,7 +84,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       if (p.chapter.includes('Bab I') || p.chapter.includes('Bab VI')) {
         grade = 'GRADE_A';
         verifiedBy = 'Legal PT Andara Rejo Makmur';
-        evidenceRef = 'SHM No. 491 / PBG Induk Sukoharjo';
+        evidenceRef = `SHM & PBG Induk ${effectiveLocation}`;
       } else if (p.chapter.includes('Bab II') || p.chapter.includes('Bab V')) {
         grade = 'GRADE_B';
         verifiedBy = 'Arsitek & Tim Sipil';
@@ -134,7 +150,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   }, [searchQuery, projectId]);
 
   const handleInitLoveLetter = () => {
-    const newPoints = initProjectLoveLetter(projectId, projectName);
+    const newPoints = initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
     setPoints(newPoints);
   };
 
@@ -166,7 +182,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       const blob = await generateLoveLetterDocx(
         projectName,
         "PT Andara Rejo Makmur",
-        "Sukoharjo",
+        effectiveLocation,
         points
       );
       const url = URL.createObjectURL(blob);
@@ -189,7 +205,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     const html = generateLoveLetterHtml(
       projectName,
       "PT Andara Rejo Makmur",
-      "Sukoharjo",
+      effectiveLocation,
       points
     );
     const win = window.open('', '_blank');

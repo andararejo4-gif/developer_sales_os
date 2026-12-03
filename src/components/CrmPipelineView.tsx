@@ -20,6 +20,7 @@ import {
   getFollowUpChecklist,
 } from '../lib/crm/crm-store';
 import { formatRupiah } from '../lib/sales-target/calculator';
+import { loadUnitsForProject } from '../lib/projects/projects-data';
 import {
   getQueryParam,
   setQueryParam,
@@ -574,9 +575,19 @@ export function CrmPipelineView({
                   <div>
                     <label className="font-bold text-espresso block mb-1">Unit Diminati</label>
                     <select name="unit" className="w-full px-3 py-2 rounded-xl border border-warmborder bg-sandstone">
-                      <option value="Nagoya Deluxe 2 Lantai">Nagoya Deluxe</option>
-                      <option value="Osaka Premiere 2 Lantai">Osaka Premiere</option>
-                      <option value="Tokyo Executive Hook 2 Lantai">Tokyo Executive</option>
+                      {(() => {
+                        const unitList = loadUnitsForProject(projectId);
+                        const uniqueLabels = Array.from(
+                          new Set(unitList.map((u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})`))
+                        ).slice(0, 20);
+                        return uniqueLabels.length > 0 ? (
+                          uniqueLabels.map((label) => (
+                            <option key={label} value={label}>{label}</option>
+                          ))
+                        ) : (
+                          <option value={`${projectName} — Unit Utama`}>{projectName} — Unit Utama</option>
+                        );
+                      })()}
                     </select>
                   </div>
                 </div>

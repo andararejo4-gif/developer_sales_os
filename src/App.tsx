@@ -492,7 +492,7 @@ export default function App() {
 
     const kode = (fd.get('kodeProyek') as string)?.trim();
     const tipe = (fd.get('tipeProyek') as 'Mewah' | 'Menengah' | 'Subsidi') || 'Menengah';
-    const lokasi = (fd.get('lokasiProyek') as string)?.trim() || 'Sukoharjo';
+    const lokasi = (fd.get('lokasiProyek') as string)?.trim() || 'Lokasi Proyek';
     const koordinatGps = (fd.get('koordinatGps') as string)?.trim() || '-7.673872, 110.843978';
     const normCoord = (c?: string) => (c || '').replace(/\s+/g, '');
     const dupProj = projects.find(
@@ -558,8 +558,8 @@ export default function App() {
       elevasiLahan,
       aksesJalan,
       kondisiLegal,
-      katalogFile: katalogFileObj && katalogFileObj.name ? katalogFileObj.name : 'e-katalog_resmi.pdf',
-      pricelistFile: pricelistFileObj && pricelistFileObj.name ? pricelistFileObj.name : 'pricelist_skema_bertahap.xlsx',
+      katalogFile: katalogFileObj && katalogFileObj.name ? katalogFileObj.name : '',
+      pricelistFile: pricelistFileObj && pricelistFileObj.name ? pricelistFileObj.name : '',
       generatedOutputs: {
         suratCinta: true,
         risetPasar: true,
@@ -1547,6 +1547,18 @@ export default function App() {
             >
               <FileText className="size-4 shrink-0" />
               <span>Transaksi &amp; Invoice</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('jalur'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'jalur'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Layers className="size-4 shrink-0" />
+              <span>Jalur Proyek (8 Tahap)</span>
             </button>
           </>
         )}
@@ -2624,6 +2636,7 @@ export default function App() {
               projectName={activeProject.nama}
               project={activeProject}
               userRole={role}
+              onProjectUpdated={(updatedProjects) => setProjects(updatedProjects)}
               onOpenStage={(stageKey) => {
                 if (stageKey === 'surat_cinta_99') openView('surat_cinta');
                 else if (stageKey === 'riset_pasar') openView('riset');
@@ -2769,6 +2782,8 @@ export default function App() {
               isOpen={true}
               projectId={activeProject.id}
               projectName={activeProject.nama}
+              projectLocation={activeProject.lokasi}
+              projectType={activeProject.tipe}
               onClose={() => openView('dashboard')}
             />
           )}
@@ -3266,7 +3281,7 @@ export default function App() {
                   <h2 className="text-lg font-extrabold text-white">Briefing Otomatis ke Tim 3 SE Hari Ini</h2>
                   <p className="text-xs text-white/70 max-w-2xl leading-relaxed">
                     AI TL telah mengirim pesan briefing pukul 07.25: Target hari ini 2 Prospek BANT ≥7 per SE,
-                    prioritas follow-up 4 Hot Prospek, dan monitoring 30 unit (Nagoya A.01 terjual, B.04 hold).
+                    prioritas follow-up Hot Prospek, dan monitoring {units.length} unit pada {activeProject.nama}.
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
@@ -3400,11 +3415,13 @@ export default function App() {
                     </span>
                     <h2 className="text-lg font-bold text-espresso">Dashboard Sales Manager</h2>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-terracotta border border-amber-200">
-                      {isPlatformSuperadmin ? 'Developer Sales OS Platform' : activeProject.nama} Sukoharjo
+                      {isPlatformSuperadmin
+                        ? 'Developer Sales OS Platform'
+                        : `${activeProject.nama}${activeProject.lokasi ? ` — ${activeProject.lokasi}` : ''}`}
                     </span>
                   </div>
                   <p className="text-xs text-warmmuted mt-1">
-                    Ringkasan eksekutif penjualan 30 unit (Nagoya, Osaka, Tokyo), supervisi kinerja tim SE binaan, dan monitoring pipeline WhatsApp AI.
+                    Ringkasan eksekutif penjualan {units.length} unit ({activeProject.nama}), supervisi kinerja tim SE binaan, dan monitoring pipeline WhatsApp AI.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -4869,15 +4886,26 @@ export default function App() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-warmmuted mb-1">Cluster</label>
-                  <select
+                  <input
                     name="cluster"
-                    defaultValue={editingUnit?.cluster || 'Nagoya'}
+                    list="project-cluster-options"
+                    defaultValue={editingUnit?.cluster || units[0]?.cluster || 'Cluster Utama'}
+                    placeholder="Contoh: Cluster Utama"
+                    required
                     className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-sandstone"
-                  >
-                    <option value="Nagoya">Nagoya (Diamond)</option>
-                    <option value="Osaka">Osaka (Gold)</option>
-                    <option value="Tokyo">Tokyo (Emerald)</option>
-                  </select>
+                  />
+                  <datalist id="project-cluster-options">
+                    {Array.from(
+                      new Set(
+                        [
+                          ...units.map((u) => u.cluster),
+                          ...(activeProject.titikKoordinatList?.map((c) => c.namaCluster) || []),
+                        ].filter(Boolean),
+                      ),
+                    ).map((clusterName) => (
+                      <option key={clusterName} value={clusterName} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-warmmuted mb-1">Nama Unit</label>
@@ -5485,8 +5513,7 @@ export default function App() {
                   <input
                     required
                     name="lokasiProyek"
-                    placeholder="Contoh: Sukoharjo (Koridor Solo Baru)"
-                    defaultValue="Mandan, Sukoharjo"
+                    placeholder="Contoh: Sleman, Yogyakarta"
                     className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso focus:outline-none focus:border-terracotta"
                   />
                 </div>
