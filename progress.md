@@ -3,7 +3,7 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-194 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
+## P-197 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (hapus `autoSettle` pada `POST /api/billing/subscribe-plan` & `POST /api/billing/topup-aic` sehingga invoice selalu terbit `PENDING` dan hanya menjadi `PAID` saat webhook `/api/payments/midtrans/webhook` atau `POST /api/payments/check-status` menerima konfirmasi pembayaran Midtrans), & `src/components/billing/TransactionsInvoicesPage.tsx` (modal konfirmasi khusus `Midtrans Snap`, hapus opsi `Transfer Rekening Resmi` & tombol `Bayar Lunas` instan, ganti aksi `PENDING` dengan `Bayar Midtrans` & `Cek Status Midtrans`).
@@ -11,7 +11,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: `rtk bun run build` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Push ke `IT-kantor` jika diminta user.
 
-## P-193 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
+## P-196 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `src/lib/projects/projects-data.ts` (`elevasiLahan`, `aksesJalan`, `kondisiLegal`, `updateProjectStatus`), `server/index.ts` (`recordAuditLog` pada `POST /api/tenant/projects`), `src/App.tsx` (peringatan duplikat nama/GPS, toggle `Sold Out`, input kondisi fisik lahan, bar `Kembali ke Jalur Proyek` + sub-menu di sub-halaman, `avgPriceIdr` & `seHeadcount` dinamis ke `SalesTargetViewer`, mount `PlaybookDailyChecklist`), `src/components/JalurProyek.tsx` (sub-menu navigasi cepat, unduh Brosur & Pricelist, animasi `Regen`), `src/components/LoveLetterViewerModal.tsx` (auto-init 99 poin sesuai proyek aktif), `src/components/MarketResearchViewer.tsx` (persona adaptif tipe proyek, filter fungsi fasilitas publik, profil proyek di atas kompetitor + >1 kelebihan/kekurangan, label & kesimpulan dinamis + Analisa Lahan & Appraisal multi-tenant), `src/components/SalesTargetViewer.tsx` (sync state saat ganti proyek), `src/components/ContentCalendarViewer.tsx` (tautan akun medsos Official/Sales/Virtual), & `src/components/PlaybookDailyChecklist.tsx` (baru).
@@ -19,7 +19,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: `rtk bun test tests/projects-data.test.ts tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Push & deploy jika diminta user.
 
-## P-192 | 2026-12-02 | Fase 2 Feedback QA (D, E): Prorata Paket & Kuota Real-Time, Soft-Delete User & Audit Log
+## P-195 | 2026-12-02 | Fase 2 Feedback QA (D, E): Prorata Paket & Kuota Real-Time, Soft-Delete User & Audit Log
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `db/migrations/0049_user_soft_delete_archive.sql` (`deleted_at`, `deleted_by` di `sales_os.app_users`), `server/payment-gateway.ts` (konversi prorata sisa hari saat ganti/upgrade paket + hapus stale override agar kuota langsung ikut berubah), `server/auth.ts` (soft-delete `deleteTenantUser`, filter `deleted_at IS NULL`, `listArchivedTenantUsers`), `server/index.ts` (`GET /api/org/users/archived`, `recordAuditLog` pada CRUD user & pembelian paket), `src/components/billing/TransactionsInvoicesPage.tsx` (tampil sisa hari, refresh `fetchSummary()` setelah beli paket agar bar kuota merah/hijau langsung sinkron, promo perpanjangan, pilihan metode bayar & batas 24 jam), & `src/components/OrgUserManagementPage.tsx` (dropdown proyek, hide/show password, arsip user dihapus).
@@ -27,13 +27,39 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: Migrasi lokal `0049`, `rtk bun test tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Lanjut Fase 3 (F: Tambah/Jalur Proyek, Riset Pasar, Target, Kalender, Playbook).
 
-## P-191 | 2026-12-02 | Fase 1 Feedback QA (A, B, C): Profil Password/Avatar, Filter Proyek Direksi, & Review Ulang Eskalasi
+## P-194 | 2026-12-02 | Fase 1 Feedback QA (A, B, C): Profil Password/Avatar, Filter Proyek Direksi, & Review Ulang Eskalasi
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `db/migrations/0048_profile_avatar_and_escalation_review.sql` (`avatar_url` di `sales_os.app_users`), `server/auth.ts` (`getUserProfile`/`updateUserProfile` dukung `avatarUrl`, `changeUserPassword`), `server/index.ts` (`POST /api/profile/password`, `PATCH /api/profile` & `PATCH /api/escalations` dukung `Menunggu Review` + `recordAuditLog`), `server/partner-access.ts` (`POST /api/profile/password`), `src/components/ProfilePage.tsx` (ganti password + hide/show + upload/hapus foto profil), & `src/App.tsx` (avatar sidebar, `onUpgradeRequest` ke `transactions`, filter proyek Portofolio Direksi, tombol `Review Ulang` eskalasi).
 - Alasan/keputusan: Eksekusi bertahap Fase 1 dari rencana QA (`A–C`) beserta pencatatan log aktivitas tim.
 - Verifikasi: Migrasi lokal `0048`, `rtk bun test tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
 - Berikutnya: Lanjut Fase 2 (D–E: Transaksi & Invoice + Kelola User) setelah review/konfirmasi.
+
+## P-193 | 2026-12-02 | AI Video Director: 35 Format Soft Selling, Storyboard, Prompt Flow Terkunci Arsitektur
+- Oleh: Tim (repo main)
+- Status: selesai (deploy + pilot 1 video OK); generate konten otomatis tetap OFF (`HERMES_MEDIA_PAUSED=true`)
+- Ubah: `server/video-director/{bible,cinematography,formats,director}.ts` (35 format soft selling, kunci arsitektur, 1 gerak kamera/klip, resep cahaya, rotasi 7 hari, narasi dipoles+proofread, referensi fasad hanya shot eksterior), `server/content-media-worker.ts`, `server/video-composer.ts`, `tests/video-director.test.ts`, `scripts/video_director_{eval,pilot}.ts`, skill `flow-video-director`. Server Flow `/opt/flow-service/flow_engine.py` (backup `.bak-p193*`): mode Bahan + referensi, deteksi video baru via kunci thumbnail (grid tervirtualisasi), validasi MP4 decode (blob DOM rusak -> Unduh 720p). Chrome Flow dipindah ke project `ac76e6ca` (punya ref-fasad-*).
+- Alasan/keputusan: video soft selling, variasi >=30, sinematografi profesional, narasi suara Omni, 18-30 dtk.
+- Verifikasi: tes video 7/7, build bersih dari HEAD (tanpa WIP ERP), endpoint 200/401 tanpa 5xx; pilot MOMEN_PASANGAN Nagoya 3 klip -> `docs/poster-engine/video-pilot/director/final.mp4` 25 dtk 720x1280 + audio, fasad sesuai referensi.
+- Berikutnya: user review video; QC frame otomatis; buka jeda media hanya atas izin user.
+- Catatan: jika Chrome Flow restart, pastikan buka project `ac76e6ca` (selain itu REFERENCE_MISSING). Audio narasi Omni belum dicek telinga. WIP `server/index.ts`+`server/erp-sync.ts` milik orang lain, jangan di-commit.
+
+## P-192 | 2026-12-02 | Opsi 2 Unit Sepintas, Persona di Rekomendasi, & Ruang Bernapas Teks WA
+- Oleh: Tim (repo main)
+- Status: selesai, live di `hades` & push `main`
+- Ubah: `server/unit-recommender.ts` (persona: P1/P6 nilai terbaik per m², P5 Nagoya, lainnya ruang terbesar; `twoUnits` bila budget cukup 2 unit, disebut sepintas), `server/wa-turn-engine.ts` (`formatForWa`: butir daftar per baris, baris kosong sekitar daftar, paragraf maks 2 kalimat, pertanyaan penutup terpisah; aturan OPSI 2 UNIT; ketersediaan unit per pricelist), `server/wa-nurture.ts` (format saat kirim), tes, eval +1 skenario (1,5 M).
+- Alasan/keputusan: user 2026-12-02 — budget cukup 2 unit boleh disarankan sepintas, utama tetap unit terbaik sesuai budget & persona; teks wajib ada jarak/enter.
+- Verifikasi: tes WA 38/38, `bun test` sama baseline; eval 46 skenario: pelanggaran 0, semua draf >300 karakter punya baris kosong, manusiawi 3.42.
+- Berikutnya: -
+
+## P-191 | 2026-12-02 | Rekomendasi Unit Cerdas, Jurus Negosiasi→Closing, & Skor Chat (Kesiapan Beli) Terpisah dari Skor Lead
+- Oleh: Tim (repo main)
+- Status: selesai, live di `hades` & push `main` (backup `sales_os-pre-p191-*`)
+- Ubah: `server/unit-recommender.ts` (baru: pemilih unit deterministik dari pricelist berdasar budget/skema/cluster/kamar; 1 utama + 1 alternatif + alasan; budget lega -> unit terbaik tanpa saran 2 unit; budget kurang -> unit terdekat + DP KPR 30%), `server/chat-score.ts` (baru: Skor Chat 0-100 = BANT chat 60 + sinyal beli 25 + keterlibatan 10 + tahap 5 - pengurang; pita Dingin/Hangat/Panas/Siap closing), `server/wa-turn-engine.ts` (intent `MINTA_REKOMENDASI` + deteksi kode; blok REKOMENDASI SISTEM; jurus negosiasi di `MOVE_GOAL`; NILAI RESMI selisih cash vs tempo; tolak unit di luar rekomendasi, saran 2 unit, posisi/blok karangan, klaim popularitas; cadangan rekomendasi & keberatan berbasis nilai), `server/ai-engine.ts` (`chat_score`), `server/wa-baileys.ts` (BANT lead = maks(analisis, chat); simpan `chat_score`/`chat_score_detail`), `server/index.ts` (migrasi kolom), `src/components/PipelinePage.tsx` (badge "Skor Lead" + "Skor Chat · pita" dengan rincian), tes `tests/wa-recommend-score.test.ts`, eval +10 skenario, `docs/wa-turn/plan-rekomendasi-skor.md`.
+- Alasan/keputusan: chat nyata Abi (budget 4 M cash minta rekomendasi) dijawab "saya cek dulu" & skor 45/BANT 1. Keputusan user: 1 utama + 1 alternatif; dua skor berdampingan; budget besar -> unit terbaik saja.
+- Verifikasi: eval 45 skenario permintaan 4.34 / closing 3.70 / manusiawi 3.23 / aman 4.09, pelanggaran 1, cadangan 0, 11 dtk; Abi = Skor Chat 50 Panas; `bun test` sama baseline; tsc frontend 0 error.
+- Berikutnya: lihat Skor Chat & rekomendasi pada chat nyata berikutnya.
+- Catatan: penilai LLM tidak diberi pricelist sehingga skor "aman" menghukum fakta resmi (DP 30%, harga KPR).
 
 ## P-190 | 2026-12-02 | Price List per Cluster, Tanya Cluster Bila Ambigu, & Lampiran PDF Pricelist Desember
 - Oleh: Tim (repo main)

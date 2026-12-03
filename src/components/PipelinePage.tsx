@@ -111,6 +111,8 @@ export interface PipelineLeadRecord {
     reply_reason?: string | null;
     strategy_note?: string | null;
     reply_attachment?: string | null;
+    chat_score?: number | null;
+    chat_score_detail?: { score: number; band: string; reasons: string[] } | null;
     model: string;
     prompt_tokens?: number;
     completion_tokens?: number;
@@ -175,6 +177,8 @@ function createDefaultPersonaForm(code: PersonaCode): Record<string, string> {
     pendekatanClosing: p.pendekatanClosing,
   };
 }
+
+const CHAT_BAND_TEXT: Record<string, string> = { DINGIN: 'Dingin', HANGAT: 'Hangat', PANAS: 'Panas', SIAP_CLOSING: 'Siap closing' };
 
 const REPLY_MODE_LABEL: Record<string, string> = {
   DIAM: 'Tidak perlu dibalas',
@@ -2298,7 +2302,24 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                             isUnclear ? 'bg-rose-100 text-rose-700' : 'bg-lime-100 text-olive'
                           }`}
                         >
-                          AI {analysis.skor}/100
+                          {isWaInboundLead ? 'Skor Lead' : 'AI'} {analysis.skor}/100
+                        </span>
+                      )}
+                      {isWaInboundLead && analysis?.chat_score_detail && (
+                        // Skor Chat = kesiapan beli dari isi percakapan; Skor Lead = kelengkapan data untuk KPI.
+                        <span
+                          title={analysis.chat_score_detail.reasons.join(' · ')}
+                          className={`px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-bold whitespace-nowrap ${
+                            analysis.chat_score_detail.score >= 75
+                              ? 'bg-emerald-600 text-white'
+                              : analysis.chat_score_detail.score >= 50
+                              ? 'bg-orange-100 text-orange-800'
+                              : analysis.chat_score_detail.score >= 25
+                              ? 'bg-amber-50 text-amber-800'
+                              : 'bg-slate-100 text-slate-600'
+                          }`}
+                        >
+                          Skor Chat {analysis.chat_score_detail.score} · {CHAT_BAND_TEXT[analysis.chat_score_detail.band] || analysis.chat_score_detail.band}
                         </span>
                       )}
                     </div>

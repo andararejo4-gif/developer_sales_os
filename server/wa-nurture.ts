@@ -3,7 +3,7 @@ import { getTurns } from './wa-conversation';
 import { sendOutboundWaMessageForSe, normalizePhoneWa } from './wa-baileys';
 import { getCentralAiKnowledge } from './truth-engine';
 import { buildNaturalSalutation } from './ai-engine';
-import { applyGreeting, shouldGreet, type ChatTurn } from './wa-turn-engine';
+import { applyGreeting, formatForWa, shouldGreet, type ChatTurn } from './wa-turn-engine';
 import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 
 export type NurtureTone = 'santai' | 'value' | 'finansial' | 'singkat';
@@ -901,12 +901,12 @@ export async function executeNurtureJobSend(jobId: string, tenantId: string, seN
   const chatTurns: ChatTurn[] = recent.map((t) => ({ from: t.direction === 'IN' ? 'customer' : 'sales', text: t.body, at: String(t.createdAt || new Date(0).toISOString()) }));
   const sendNow = new Date();
   const { salutation } = buildNaturalSalutation(String(lead.full_name || ''));
-  messageText = applyGreeting(
+  messageText = formatForWa(applyGreeting(
     messageText,
     shouldGreet(chatTurns, sendNow),
     { turns: chatTurns, salutation, seName, stage: String(lead.stage || ''), persona: 'LAINNYA', unitInterest: '', paymentScheme: '' },
     sendNow
-  );
+  ));
 
   const sendRes = await sendOutboundWaMessageForSe({
     seEmail: String(job.se_email),

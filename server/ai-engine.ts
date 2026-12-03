@@ -18,6 +18,7 @@ import {
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
 import { composeTurnReply, partOfDay, type ChatTurn, type ReplyMode, type TurnReply } from './wa-turn-engine';
+import { computeChatScore, type ChatScore } from './chat-score';
 import { getCentralAiKnowledge } from './truth-engine';
 
 export interface UnclearFieldFeedback {
@@ -59,6 +60,8 @@ export interface LeadAiEvaluation {
   strategy_note?: string;
   /** Kunci lampiran (WA_ATTACHMENTS) yang ikut dikirim bersama draf. */
   reply_attachment?: string;
+  /** Skor Chat / Kesiapan Beli (lead WA), terpisah dari Skor Lead (`skor`). */
+  chat_score?: ChatScore;
   /** Info kualifikasi yang sudah disebut customer di chat (untuk mengisi field lead otomatis). */
   known_info?: Record<string, string>;
   /** Persona hanya bila ada bukti cukup dari ucapan customer. */
@@ -799,7 +802,8 @@ export async function analyzeLeadWithAi(input: LeadAnalysisInput): Promise<LeadA
       return null;
     }),
   ]);
-  if (!reply) return evaluation;
+  const chatScore = computeChatScore({ turns: input.turns || [], stage: input.stage, intent: reply?.reading?.intent, known: reply?.reading?.known });
+  if (!reply) return { ...evaluation, chat_score: chatScore };
   const chatGaps = input.leadOrigin === 'WA_BAILEYS' && reply.gaps ? waInfoGaps(input, evaluation, reply) : null;
   return {
     ...evaluation,
@@ -811,6 +815,7 @@ export async function analyzeLeadWithAi(input: LeadAnalysisInput): Promise<LeadA
     reply_intent: reply.reading?.intent,
     strategy_note: reply.strategyNote,
     reply_attachment: reply.attachment,
+    chat_score: chatScore,
     known_info: reply.reading?.known,
     confirmed_persona: reply.persona || undefined,
   };

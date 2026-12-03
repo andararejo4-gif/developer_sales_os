@@ -1,0 +1,68 @@
+{
+  "formatId": "MOMEN_PASANGAN",
+  "title": "Rumah Pertama Berdua",
+  "meaning": "merencanakan masa depan bersama",
+  "cluster": "Nagoya",
+  "persona": "P1",
+  "funnel": "TOFU",
+  "clips": [
+    {
+      "index": 1,
+      "shot": {
+        "frame": "FACADE_HERO",
+        "move": "PULL_BACK_REVEAL",
+        "light": "GOLDEN_HOUR",
+        "action": "a young couple walks hand in hand toward the door, seen from behind",
+        "emotion": "romance",
+        "vo": "Rumah pertama selalu punya cerita sendiri."
+      },
+      "vo": "Rumah pertama selalu punya cerita sendiri.",
+      "prompt": "SHOT: vertical 9:16 cinematic real-estate film, 8 seconds, low-angle 24mm hero view of one townhouse facade filling the frame, majestic and centred, verticals straight. Cluster Nagoya, Jl. Tentara Pelajar, Sukoharjo, Indonesia.\nACTION: a young couple walks hand in hand toward the door, seen from behind.\nHOUSE (match the attached reference exactly, same in every shot): Japandi 2-storey townhouses; mono-pitch roofs all rising low-left to high-right, parallel, teak soffit, charcoal fascia; facade: slanted trapezoid window, ivory stucco panel, tall narrow window, vertical teak louvers, slim white blade wall; ground floor charcoal stone, indoor wooden garage on the left, wood-and-glass door. Never alter design, colours or roof direction.\nCAMERA: slow pull-back that gradually reveals the wider scene; one move only, verticals straight.\nLIGHT: late golden-hour backlight, warm low sun grazing the teak and ivory surfaces, long soft shadows, gentle haze.\nMOOD: evoke romance; the opening image must grab attention within the first second.\nAUDIO: a warm, calm Indonesian narrator voice says exactly: \"Rumah pertama selalu punya cerita sendiri.\" Soft birdsong and a soft breeze, gentle cinematic piano underneath. No other speech.\nAVOID: any text, letters, numbers, signage, logos or subtitles; close-up faces (people only from behind, silhouette or hands); bent building lines; fisheye; design changes between shots; other house styles; neon; cartoon look; shaky camera.",
+      "reference": "ref-fasad-potret.jpg"
+    },
+    {
+      "index": 2,
+      "shot": {
+        "frame": "INTERIOR_LIVING",
+        "move": "LOCKED_OFF",
+        "light": "WARM_EVENING",
+        "action": "two cups on the coffee table, the couple’s silhouettes on the sofa",
+        "emotion": "intimacy",
+        "vo": "Merencanakan masa depan dari ruang ini."
+      },
+      "vo": "Dua cangkir hangat, satu perjalanan panjang yang baru saja dimulai.",
+      "prompt": "SHOT: vertical 9:16 cinematic real-estate film, 8 seconds, 35mm view of the double-height living room. INTERIOR LOCK: Japandi modern interior of the same townhouse: warm teak accents, off-white walls, large black-framed window with the slanted trapezoid top, soft beige furniture, indoor plants, warm ambient light, tidy and spacious.. Cluster Nagoya, Jl. Tentara Pelajar, Sukoharjo, Indonesia.\nACTION: two cups on the coffee table, the couple’s silhouettes on the sofa.\nInside the same Japandi townhouse: keep its teak, ivory and black-aluminium materials and the slanted trapezoid window.\nCAMERA: locked-off tripod shot, the camera does not move; only the light, air and subject move; one move only, verticals straight.\nLIGHT: warm evening interior lamps and pendant light, cosy amber tones, soft contrast.\nMOOD: evoke intimacy.\nAUDIO: a warm, calm Indonesian narrator voice says exactly: \"Dua cangkir hangat, satu perjalanan panjang yang baru saja dimulai.\" Soft soft cosy room tone, gentle cinematic piano underneath. No other speech.\nAVOID: any text, letters, numbers, signage, logos or subtitles; close-up faces (people only from behind, silhouette or hands); bent building lines; fisheye; design changes between shots; other house styles; neon; cartoon look; shaky camera.",
+      "reference": ""
+    },
+    {
+      "index": 3,
+      "shot": {
+        "frame": "INTERIOR_BEDROOM",
+        "move": "SLOW_DOLLY_IN",
+        "light": "NIGHT_AMBIENT",
+        "action": "a calm bedroom with a soft lamp",
+        "emotion": "hope",
+        "vo": "Tempat semua mimpi dimulai."
+      },
+      "vo": "Lampu ini seperti bisikan bahwa kita sudah ada di rumah.",
+      "prompt": "SHOT: vertical 9:16 cinematic real-estate film, 8 seconds, 35mm view of the upstairs bedroom with the large slanted trapezoid window. INTERIOR LOCK: Japandi modern interior of the same townhouse: warm teak accents, off-white walls, large black-framed window with the slanted trapezoid top, soft beige furniture, indoor plants, warm ambient light, tidy and spacious.. Cluster Nagoya, Jl. Tentara Pelajar, Sukoharjo, Indonesia.\nACTION: a calm bedroom with a soft lamp.\nInside the same Japandi townhouse: keep its teak, ivory and black-aluminium materials and the slanted trapezoid window.\nCAMERA: slow continuous dolly-in toward the subject over the whole shot, gimbal-smooth; one move only, verticals straight.\nLIGHT: quiet night, warm street lamps and window glow, clean dark sky, calm low contrast.\nMOOD: evoke hope; end on a calm, lingering frame.\nAUDIO: a warm, calm Indonesian narrator voice says exactly: \"Lampu ini seperti bisikan bahwa kita sudah ada di rumah.\" Soft gentle crickets and a quiet night, gentle cinematic piano underneath. No other speech.\nAVOID: any text, letters, numbers, signage, logos or subtitles; close-up faces (people only from behind, silhouette or hands); bent building lines; fisheye; design changes between shots; other house styles; neon; cartoon look; shaky camera.",
+      "reference": ""
+    }
+  ],
+  "endLine": "Tempat cerita keluargamu dimulai.",
+  "targetSec": 25,
+  "signature": {
+    "format": "MOMEN_PASANGAN",
+    "lights": [
+      "GOLDEN_HOUR",
+      "WARM_EVENING",
+      "NIGHT_AMBIENT"
+    ],
+    "moves": [
+      "PULL_BACK_REVEAL",
+      "LOCKED_OFF",
+      "SLOW_DOLLY_IN"
+    ],
+    "persona": "P1"
+  }
+}

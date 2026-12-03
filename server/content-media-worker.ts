@@ -66,7 +66,9 @@ import {
   ENTRY_PRICE_LABEL,
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
-import { composeBrandedReelsVideo, type SubtitleSegment } from './video-composer';
+import { composeBrandedReelsVideo } from './video-composer';
+import { planVideo, subtitlesFor, type VideoStoryboard } from './video-director/director';
+import { askWriter } from './poster-engine';
 import { inspectPoster, type CardSignature, type PosterConcept } from './poster-engine';
 import { CAROUSEL_SLIDES, planBanner, planCarousel, writeCaption, type PlannedImage, type RenderMeta } from './poster-planner';
 import {
@@ -289,11 +291,6 @@ export async function getHermesHealth(): Promise<HermesHealthInfo> {
   }
 }
 
-/**
- * Generates 3 unique AI slots (TOFU, MOFU, BOFU) for a specific SE & day.
- */
-const BRAND_VISUAL_DNA =
-  'ULTRA-LUXURY ARCHITECTURAL PHOTOGRAPHY OF THE PARK TOWNHOUSE SUKOHARJO (ZERO HALLUCINATION): grand, majestic, magazine-cover tropical Japandi 2-story townhouses at peak golden-to-blue-hour twilight. SIGNATURE REPEATING ARCHITECTURE: (1) crisp matte warm-white architectural stucco 2nd-floor walls framed by subtle concrete edges (NEVER dark stone on 2nd floor), (2) dramatic deep-overhanging asymmetric single-pitch slanted dark charcoal roof rising sharply to the right peak with rich vertical warm teak-wood louver slats recessed under the eaves, (3) 2ND FLOOR WINDOWS: large slanted trapezoidal black-framed glass window on the left and tall narrow vertical glass window on the right, BOTH brightly illuminated from within showing cozy warm amber living-room interiors (soft sofas, sheer curtains, warm chandeliers, indoor plants), (4) 1ST FLOOR: dark textured stone & warm timber cladding, recessed ceiling downlights, warm lit wood-and-glass entrance door, recessed indoor wooden garage bay with luxury SUVs parked cleanly on sunlit stone paving, subtle warm wet-road golden reflections on the foreground street, (5) LUSH LUXURY ATMOSPHERE: manicured tropical palms & tall greenery behind the roofs, warm garden bollard uplights and pink-flowering shrubs between units, soft out-of-focus sunlit emerald tropical leaves delicately framing the outer upper-left and upper-right corners. Shot on medium-format architectural camera, ultra-sharp 8k, rich contrast, dramatic twilight sky.';
 
 const UNIT_LAYOUT_TRAINING_CONTEXT = `
 SPESIFIKASI VISUAL & DENAH ASLI THE PARK TOWNHOUSE SUKOHARJO (WAJIB AKURAT — ANTI-HALUSINASI):
@@ -1150,30 +1147,9 @@ export async function enqueueSlotMediaViaHermes(params: {
   const isSinglePoster =
     !isVideo && (fmtLower.includes('single') || fmtLower.includes('poster') || fmtLower.includes('quote'));
 
-  // Video = 3 klip Omni @8 detik + outro 2 logo; Single Poster = 1 poster megah; Carousel = flat 5 lembar (4 slide carousel + 1 poster closing)
-  const targetCount = isVideo ? 3 : isSinglePoster ? 1 : CAROUSEL_SLIDES;
-  const basePrompt = sanitizeVisualPrompt(params.visualPrompt || params.brief || params.title);
-
-  const videoScenes = [
-    {
-      visual:
-        'Scene 1 (0-8s): Smooth cinematic drone-to-eye-level walkthrough entering the grand one-gate entrance with subtle lettering "The Park Townhouse" and cobblestone street lined with matching white 2-story modern tropical Japandi townhouses in Sukoharjo Indonesia, warm golden hour sunlight, lush greenery',
-      voiceover:
-        'Selamat datang di The Park Townhouse Sukoharjo, hunian boutique dua lantai bergaya Japandi Modern.',
-    },
-    {
-      visual:
-        'Scene 2 (8-16s): Smooth continuous interior walkthrough inside the exact same white modern tropical townhouse, bright airy living room, warm teak wood accents, indoor garage, and smart living details',
-      voiceover:
-        'Dilengkapi garasi dalam, smart door lock, keamanan one-gate RFID dua puluh empat jam, dan clubhouse lengkap.',
-    },
-    {
-      visual:
-        'Scene 3 (16-24s): Warm golden-hour lifestyle walkthrough at the private residential clubhouse pool and serene garden pathway of the exact same townhouse cluster, inviting family atmosphere',
-      voiceover:
-        'Tersedia mulai enam ratus lima puluh jutaan dengan booking fee lima juta. Jadwalkan survei privat sekarang.',
-    },
-  ];
+  // Video = storyboard Video Director (2-4 klip, 18-30 dtk, soft selling); Single Poster = 1 poster; Carousel = flat 5 lembar.
+  const storyboard = isVideo ? await planVideoForSlot(params) : null;
+  const targetCount = storyboard ? storyboard.clips.length : isSinglePoster ? 1 : CAROUSEL_SLIDES;
 
   // Batalkan antrean lama yang masih PENDING untuk slot ini agar tidak dobel
   await sql`
@@ -1206,9 +1182,22 @@ export async function enqueueSlotMediaViaHermes(params: {
   }
 
   for (let i = 0; i < targetCount; i++) {
-    const slidePrompt = isVideo
-      ? `${videoScenes[i % videoScenes.length].visual}. Context: ${basePrompt}. ${BRAND_VISUAL_DNA} Natural warm Indonesian human voiceover speaking clearly in conversational Bahasa Indonesia: "${videoScenes[i % videoScenes.length].voiceover}". Vertical 9:16 real estate video.`
-      : planned[i].prompt;
+    const clip = storyboard?.clips[i];
+    const slidePrompt = clip ? clip.prompt : planned[i].prompt;
+    // Meta video: narasi & storyboard untuk subtitle/rotasi; referensi fasad yang sudah ada di project Flow.
+    const videoMeta = clip && storyboard
+      ? {
+          video: true,
+          videoFormat: storyboard.formatId,
+          clipIndex: clip.index,
+          vo: clip.vo,
+          reference: clip.reference,
+          endLine: storyboard.endLine,
+          targetSec: storyboard.targetSec,
+          signature: storyboard.signature,
+          attempt: 0,
+        }
+      : null;
     await sql`
       INSERT INTO sales_os.media_render_queue (
         se_email, slot_id, slide_index, media_type, aspect_ratio, prompt, priority, status, render_meta
@@ -1221,7 +1210,7 @@ export async function enqueueSlotMediaViaHermes(params: {
         ${slidePrompt},
         ${priority},
         'PENDING',
-        ${isVideo ? null : sql.json(planned[i].meta as any)}
+        ${videoMeta ? sql.json(videoMeta as any) : sql.json(planned[i].meta as any)}
       )
     `;
 
@@ -1233,6 +1222,34 @@ export async function enqueueSlotMediaViaHermes(params: {
   }
 
   return { ok: true, targetCount, jobs };
+}
+
+/** Storyboard Video Director untuk slot Reels (persona & cluster dari slot, rotasi format 7 hari). */
+async function planVideoForSlot(params: { seEmail: string; slotId: string; title: string; brief: string; funnelStage?: string }): Promise<VideoStoryboard> {
+  const text = `${params.title} ${params.brief}`;
+  const named = CLUSTER_NAMES.filter((c) => text.toLowerCase().includes(c.toLowerCase()));
+  const personaRows = await sql`
+    SELECT persona_code FROM sales_os.se_content_slots
+    WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId} LIMIT 1
+  `.catch(() => [] as any[]);
+  const recentRows = await sql`
+    SELECT render_meta->>'videoFormat' AS f FROM sales_os.media_render_queue
+    WHERE render_meta ? 'videoFormat' AND created_at > NOW() - INTERVAL '7 days'
+    ORDER BY id ASC
+  `.catch(() => [] as any[]);
+  const stage = (params.funnelStage || '').toUpperCase();
+  return planVideo(
+    {
+      title: params.title,
+      brief: params.brief,
+      cluster: (named.length === 1 ? named[0] : 'ALL') as 'Nagoya' | 'Osaka' | 'Tokyo' | 'ALL',
+      persona: (personaRows[0]?.persona_code || 'LAINNYA') as PersonaCode,
+      funnel: (['TOFU', 'MOFU', 'BOFU'].includes(stage) ? stage : 'TOFU') as 'TOFU' | 'MOFU' | 'BOFU',
+      recentFormatIds: [...new Set(recentRows.map((r: any) => String(r.f)))],
+      seed: `${params.seEmail}:${params.slotId}`,
+    },
+    (prompt) => askWriter([{ role: 'user', content: prompt }], 0.5)
+  );
 }
 
 let isQueueTickBusy = false;
@@ -1574,7 +1591,7 @@ export async function getQueuePositionInfo(
 
 async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void> {
   const qRows = await sql`
-    SELECT slide_index, media_type, status, hermes_job_id, local_url, error, render_meta->>'layout' AS layout
+    SELECT slide_index, media_type, status, hermes_job_id, local_url, error, render_meta->>'layout' AS layout, render_meta
     FROM sales_os.media_render_queue
     WHERE se_email = ${seEmail} AND slot_id = ${slotId} AND status <> 'CANCELLED'
     ORDER BY slide_index ASC, id DESC
@@ -1614,41 +1631,37 @@ async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void>
     (r) => r.status === 'PENDING' || r.status === 'PROCESSING' || r.status === 'LOCAL_PENDING'
   );
 
-  if (!anyActive && isVideo && readyUrls.length > 0) {
+  let composeError = '';
+  const allClipsDone = isVideo && latestRows.every((r) => r.status === 'DONE');
+  if (!anyActive && allClipsDone && readyUrls.length > 0) {
+    const finalName = `${seScope}_${safeSlot}_final.mp4`;
+    const finalPath = path.join(MEDIA_OUTPUT_DIR, finalName);
+    const already = await fs.stat(finalPath).then(() => true).catch(() => false);
     try {
-      const clipPaths = readyUrls
-        .filter((u) => u.startsWith('/api/se/media/'))
-        .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
-      if (clipPaths.length > 0) {
-        const finalName = `${seScope}_${safeSlot}_final_25s.mp4`;
-        const finalPath = path.join(MEDIA_OUTPUT_DIR, finalName);
-        const subtitles: SubtitleSegment[] = [
-          {
-            startSec: 0.4,
-            endSec: 7.4,
-            text: 'Selamat datang di The Park Townhouse Sukoharjo,\nhunian boutique 2 lantai Japandi Modern.',
-          },
-          {
-            startSec: 7.8,
-            endSec: 15.0,
-            text: 'Garasi dalam, smart door lock, one-gate RFID 24 jam,\ndan clubhouse lengkap tanpa biaya member.',
-          },
-          {
-            startSec: 15.4,
-            endSec: 22.3,
-            text: `Mulai ${ENTRY_PRICE_LABEL} · Booking Fee Rp5 Juta.\nJadwalkan survei privat sekarang!`,
-          },
-        ];
+      if (!already) {
+        const clipPaths = readyUrls
+          .filter((u) => u.startsWith('/api/se/media/'))
+          .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
+        // Subtitle = narasi storyboard yang sama dengan suara Omni (penonton Reels sering tanpa suara).
+        const metas = latestRows.map((r) => (r.render_meta || {}) as Record<string, any>);
+        const targetSec = Number(metas[0]?.targetSec || 25);
+        const sb = {
+          clips: metas.map((m, i) => ({ index: i + 1, vo: String(m.vo || '') })),
+          targetSec,
+        } as unknown as VideoStoryboard;
         await composeBrandedReelsVideo({
           clipPaths,
-          subtitles,
+          subtitles: subtitlesFor(sb).filter((x) => x.text.trim()),
           outputMp4Path: finalPath,
-          targetTotalSec: 25,
+          targetTotalSec: targetSec,
+          endLine: String(metas[0]?.endLine || ''),
         });
-        readyUrls = [`/api/se/media/${finalName}`];
       }
-    } catch {
-      /* fallback to raw clips */
+      readyUrls = [`/api/se/media/${finalName}`];
+    } catch (err) {
+      // Tidak diam-diam mengirim klip mentah: video gagal dirakit = FAILED untuk ditinjau.
+      composeError = `Perakitan video gagal: ${err instanceof Error ? err.message.slice(0, 160) : 'ffmpeg'}`;
+      readyUrls = [];
     }
   }
 
@@ -1659,7 +1672,7 @@ async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void>
     : readyUrls.length > 0 && !posterMissing
     ? 'READY'
     : 'FAILED';
-  const firstErr = latestRows.find((r) => r.status === 'FAILED')?.error || null;
+  const firstErr = composeError || latestRows.find((r) => r.status === 'FAILED')?.error || null;
 
   await sql`
     UPDATE sales_os.se_content_slots
@@ -1890,6 +1903,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
           resolution: '720p',
           lane: Number(nextItem.priority) === SCHEDULED_PRIORITY ? 'scheduled' : 'manual',
           ...(nextMeta ? { model: nextMeta.model, reference: nextMeta.reference } : {}),
+          ...(nextItem.media_type === 'video' && nextItem.render_meta?.reference ? { reference: String(nextItem.render_meta.reference) } : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
