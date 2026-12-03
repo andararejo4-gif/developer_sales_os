@@ -45,6 +45,7 @@ const BASIC_ROLE_LABELS: Record<string, string> = {
   DIGITAL_MARKETING: 'Digital Marketing',
   SALES_PARTNER: 'Sales Partner / Agen',
   REFERRAL_PARTNER: 'Referral Partner',
+  CLIPPER: 'Afiliator Clipper',
 };
 
 function getAuthHeaders(): HeadersInit {
@@ -70,6 +71,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
     'DIGITAL_MARKETING',
     'SALES_PARTNER',
     'REFERRAL_PARTNER',
+    'CLIPPER',
   ]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);

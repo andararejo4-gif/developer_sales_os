@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-207 | 2026-12-03 | Tambah Role & Portal Login `CLIPPER` (`Afiliator Clipper`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/data.ts` (tambah `CLIPPER` ke `RoleKey` & `USERS_BY_ROLE`), `server/partner-access.ts` (tambah `CLIPPER` ke `ExternalPartnerRole` & izinkan `/api/creators`), `server/auth.ts` & `src/components/OrgUserManagementPage.tsx` (dukung pembuatan/kelola user `CLIPPER`), `src/components/creator/ClipperPortalPage.tsx` (baru — generator kode `AC-xxxx`, smart link tracking, klik, & plafon bulanan), `src/App.tsx` & `src/components/mobile/MobileMoreSheet.tsx` (routing & sidebar `Portal Clipper`).
+- Alasan/keputusan: Memberikan akun login khusus bagi Afiliator Clipper agar bisa mengambil smart tracking link dan memantau klik/insentifnya mandiri.
+- Verifikasi: Seed `reza.clipper@gmail.com` (`CLIPPER`) ke PostgreSQL, `rtk bun test tests/developer-user-management.test.ts` (7 pass, 0 fail), `rtk bun run build` (`✓ built in 1.17s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-206 | 2026-12-03 | Ubah Skema Komisi Referral Partner Menjadi 2% (Hapus Flat Fee Rp 5 Jt)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

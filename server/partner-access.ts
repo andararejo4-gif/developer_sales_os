@@ -1,9 +1,9 @@
 import type { RoleKey } from '../src/data';
 
-export type ExternalPartnerRole = 'REFERRAL_PARTNER' | 'SALES_PARTNER';
+export type ExternalPartnerRole = 'REFERRAL_PARTNER' | 'SALES_PARTNER' | 'CLIPPER';
 
 export function isExternalPartnerRole(role: RoleKey): role is ExternalPartnerRole {
-  return role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER';
+  return role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER' || role === 'CLIPPER';
 }
 
 const PARTNER_COMMON_ROUTES = new Set([
@@ -20,6 +20,8 @@ const PARTNER_COMMON_ROUTES = new Set([
   'GET /api/partner-config',
   'GET /api/smart-links',
   'POST /api/smart-links',
+  'GET /api/creators',
+  'POST /api/creators',
 ]);
 
 const SALES_PARTNER_ROUTES = new Set(['GET /api/pipeline/leads', 'POST /api/pipeline/leads']);

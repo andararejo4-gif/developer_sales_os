@@ -142,6 +142,7 @@ import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-ove
 
 const SecureDocumentVaultPage = lazy(() => import('./components/SecureDocumentVaultPage').then((m) => ({ default: m.SecureDocumentVaultPage })));
 const ReferralProgramPage = lazy(() => import('./components/ReferralProgramPage').then((m) => ({ default: m.ReferralProgramPage })));
+const ClipperPortalPage = lazy(() => import('./components/creator/ClipperPortalPage').then((m) => ({ default: m.ClipperPortalPage })));
 const CustomerComplaintsPage = lazy(() => import('./components/CustomerComplaintsPage').then((m) => ({ default: m.CustomerComplaintsPage })));
 const BankSubmissionWorkflowPage = lazy(() => import('./components/BankSubmissionWorkflowPage').then((m) => ({ default: m.BankSubmissionWorkflowPage })));
 const OrgUserManagementModal = lazy(() => import('./components/OrgUserManagementModal').then((m) => ({ default: m.OrgUserManagementModal })));
@@ -1430,12 +1431,14 @@ export default function App() {
               ? 'Dashboard Referral'
               : role === 'SALES_PARTNER'
               ? 'Dashboard Sales Mitra'
+              : role === 'CLIPPER'
+              ? 'Portal Clipper'
               : `Dashboard ${role}`}
           </span>
         </button>
 
-        {/* Tampilan Sidebar Khusus Mitra Eksternal (Referral Partner & Sales Partner) */}
-        {(role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER') && (
+        {/* Tampilan Sidebar Khusus Mitra Eksternal (Referral Partner, Sales Partner & Clipper) */}
+        {(role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER' || role === 'CLIPPER') && (
           <div className="pt-3 border-t border-warmborder space-y-1">
             <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-warmmuted mb-1.5">
               Portal Mitra Eksternal
@@ -1467,7 +1470,7 @@ export default function App() {
           </div>
         )}
 
-        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && (
+        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'CLIPPER' && (
           <button
             type="button"
             onClick={() => handleItemClick(() => openView('pipeline'))}
@@ -1932,7 +1935,7 @@ export default function App() {
         )}
 
         {/* Unified Project & Workflow Navigation Items (Role Non-SE, Disembunyikan untuk Direksi, Mitra & Platform Superadmin) */}
-        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && (
+        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
           <>
             <button
               type="button"
@@ -2451,6 +2454,8 @@ export default function App() {
                   ? 'Portal Referral Partner'
                   : role === 'SALES_PARTNER'
                   ? 'Portal Sales Partner'
+                  : role === 'CLIPPER'
+                  ? 'Portal Afiliator Clipper'
                   : `Dashboard ${role}`} · {user.roleLabel}
               </span>
             </div>
@@ -2893,6 +2898,15 @@ export default function App() {
           {/* ========================================================================= */}
           {/* ROLE: REFERRAL PARTNER & SALES PARTNER DASHBOARD VIEW */}
           {/* ========================================================================= */}
+          {activeView === 'dashboard' && role === 'CLIPPER' && (
+            <ClipperPortalPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              userName={user.name}
+              userPhone={user.noWa}
+            />
+          )}
+
           {activeView === 'dashboard' && (role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER') && (
             <ReferralProgramPage
               projectName={activeProject.nama}
