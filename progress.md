@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-205 | 2026-12-03 | Otomatisasi Identitas Pengirim pada Portal Mitra (`SALES_PARTNER` & `REFERRAL_PARTNER`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (saat login sebagai `SALES_PARTNER`/`REFERRAL_PARTNER`, sembunyikan input ganda Model Kemitraan, Nama Pengirim, WA Pengirim, & Kategori Rekanan karena otomatis diambil dari akun login; perbaiki `landingTargetUrl` & placeholder unit agar dinamis sesuai proyek), & `src/App.tsx` (kirim `userName` & `userPhone` ke `ReferralProgramPage`).
+- Alasan/keputusan: Mencegah mitra eksternal menginput ulang data dirinya saat mendaftarkan calon pembeli.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.12s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-204 | 2026-12-03 | Aktifkan Seed Password Partner di `.env` & Role `SALES_PARTNER` / `REFERRAL_PARTNER` di Kelola User
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -53,6 +53,8 @@ interface ReferralProgramPageProps {
   projectName?: string;
   projectId?: string;
   userRole?: string;
+  userName?: string;
+  userPhone?: string;
 }
 
 const formatNominalId = (val: number): string =>
@@ -67,7 +69,12 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   projectName = 'The Park Townhouse Sukoharjo',
   projectId = 'the-park-sukoharjo',
   userRole,
+  userName,
+  userPhone,
 }) => {
+  const authSession = loadAuthSession();
+  const loggedInPartnerName = (userName || authSession?.name || '').trim();
+  const loggedInPartnerPhone = (userPhone || (authSession as any)?.phone || (authSession as any)?.noWa || '').trim();
   const [referrals, setReferrals] = useState<ReferralLeadRecord[]>([]);
 
   // Kustomisasi Skema Mitra (DB PostgreSQL)
@@ -167,10 +174,14 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [isCopied, setIsCopied] = useState(false);
 
   // Form states
-  const [advocateName, setAdvocateName] = useState('');
-  const [advocatePhone, setAdvocatePhone] = useState('');
-  const [advocateType, setAdvocateType] = useState<ReferralLeadRecord['advocateType']>('KONSUMEN_PEMILIK');
-  const [partnerRoleInput, setPartnerRoleInput] = useState<'REFERRAL_PARTNER' | 'SALES_PARTNER'>('REFERRAL_PARTNER');
+  const [advocateName, setAdvocateName] = useState(() => loggedInPartnerName);
+  const [advocatePhone, setAdvocatePhone] = useState(() => loggedInPartnerPhone);
+  const [advocateType, setAdvocateType] = useState<ReferralLeadRecord['advocateType']>(() =>
+    userRole === 'SALES_PARTNER' ? 'AGENT_EXTERNAL' : 'KONSUMEN_PEMILIK'
+  );
+  const [partnerRoleInput, setPartnerRoleInput] = useState<'REFERRAL_PARTNER' | 'SALES_PARTNER'>(() =>
+    userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER'
+  );
   const [friendName, setFriendName] = useState('');
   const [friendPhone, setFriendPhone] = useState('');
   const [unitInterest, setUnitInterest] = useState('');
@@ -189,7 +200,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [shortCodeUrl, setShortCodeUrl] = useState<string | null>(null);
   const [creatingShortLink, setCreatingShortLink] = useState(false);
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
-  const landingTargetUrl = `https://theparktownhouse.com/?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
+  const landingTargetUrl = `${currentOrigin}/p/${encodeURIComponent(projectId)}?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
   const referralUrl = shortCodeUrl || landingTargetUrl;
 
   const showToastMsg = (msg: string) => {
@@ -245,13 +256,22 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
   const handleAddReferral = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!advocateName.trim() || !friendName.trim()) {
-      showToastMsg('Nama pemberi referral dan nama teman wajib diisi');
+    const effectiveAdvocateName = isExternalPartner ? (loggedInPartnerName || advocateName.trim()) : advocateName.trim();
+    const effectiveAdvocatePhone = isExternalPartner ? (loggedInPartnerPhone || advocatePhone.trim()) : advocatePhone.trim();
+    const effectivePartnerRole = isExternalPartner
+      ? (userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER')
+      : partnerRoleInput;
+    const effectiveAdvocateType = isExternalPartner
+      ? (userRole === 'SALES_PARTNER' ? 'AGENT_EXTERNAL' : 'KONSUMEN_PEMILIK')
+      : advocateType;
+
+    if (!effectiveAdvocateName || !friendName.trim()) {
+      showToastMsg('Nama calon pembeli wajib diisi');
       return;
     }
 
     const rewardCalculated =
-      partnerRoleInput === 'SALES_PARTNER'
+      effectivePartnerRole === 'SALES_PARTNER'
         ? 500000000 * (partnerConfig.salesPartner.commissionPercent / 100)
         : partnerConfig.referralPartner.defaultAmount;
 
@@ -262,26 +282,28 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         headers: getAuthHeaders(),
         body: JSON.stringify({
           projectId,
-          advocateName: advocateName.trim(),
-          advocatePhone: advocatePhone.trim(),
-          advocateType,
-          partnerRole: partnerRoleInput,
+          advocateName: effectiveAdvocateName,
+          advocatePhone: effectiveAdvocatePhone,
+          advocateType: effectiveAdvocateType,
+          partnerRole: effectivePartnerRole,
           referredFriendName: friendName.trim(),
           referredFriendPhone: friendPhone.trim(),
-          unitInterest: unitInterest.trim() || 'Nagoya Townhouse',
+          unitInterest: unitInterest.trim() || projectName,
           rewardAmount: rewardCalculated,
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok) {
         await loadReferralData();
-        setAdvocateName('');
-        setAdvocatePhone('');
+        if (!isExternalPartner) {
+          setAdvocateName('');
+          setAdvocatePhone('');
+        }
         setFriendName('');
         setFriendPhone('');
         setUnitInterest('');
         setShowAddForm(false);
-        showToastMsg(`Data ${partnerRoleInput === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`);
+        showToastMsg(`Data ${effectivePartnerRole === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`);
       } else {
         showToastMsg(json.error || 'Gagal menyimpan data referral.');
       }
@@ -556,50 +578,67 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Model Kemitraan</label>
-              <select
-                value={partnerRoleInput}
-                onChange={(e) => setPartnerRoleInput(e.target.value as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-semibold"
-              >
-                <option value="REFERRAL_PARTNER">Referral Partner (Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt)</option>
-                <option value="SALES_PARTNER">Sales Partner / Agen ({partnerConfig.salesPartner.commissionPercent}%)</option>
-              </select>
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Nama Pengirim (Mitra)</label>
-              <input
-                type="text"
-                value={advocateName}
-                onChange={(e) => setAdvocateName(e.target.value)}
-                placeholder="Contoh: Ibu Anita Wijaya"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                required
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">WhatsApp Pengirim</label>
-              <input
-                type="text"
-                value={advocatePhone}
-                onChange={(e) => setAdvocatePhone(e.target.value)}
-                placeholder="Contoh: 0812-9876-5432"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Kategori Rekanan</label>
-              <select
-                value={advocateType}
-                onChange={(e) => setAdvocateType(e.target.value as ReferralLeadRecord['advocateType'])}
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
-              >
-                <option value="KONSUMEN_PEMILIK">Konsumen Pemilik Unit</option>
-                <option value="AGENT_EXTERNAL">Agen Properti Eksternal</option>
-                <option value="KARYAWAN">Sales Executive (SE) / Karyawan</option>
-              </select>
-            </div>
+            {isExternalPartner ? (
+              <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-lg bg-sandstone/70 border border-warmborder flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-warmmuted">Pengirim Otomatis: </span>
+                  <strong className="text-espresso">{loggedInPartnerName || 'Akun Mitra'}</strong>
+                  {loggedInPartnerPhone ? <span className="text-warmmuted"> ({loggedInPartnerPhone})</span> : null}
+                </div>
+                <span className="font-bold text-terracotta">
+                  {userRole === 'SALES_PARTNER'
+                    ? `Sales Partner / Agen (${partnerConfig.salesPartner.commissionPercent}%)`
+                    : `Referral Partner (Rp ${formatNominalId(partnerConfig.referralPartner.defaultAmount)})`}
+                </span>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Model Kemitraan</label>
+                  <select
+                    value={partnerRoleInput}
+                    onChange={(e) => setPartnerRoleInput(e.target.value as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-semibold"
+                  >
+                    <option value="REFERRAL_PARTNER">Referral Partner (Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt)</option>
+                    <option value="SALES_PARTNER">Sales Partner / Agen ({partnerConfig.salesPartner.commissionPercent}%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Nama Pengirim (Mitra)</label>
+                  <input
+                    type="text"
+                    value={advocateName}
+                    onChange={(e) => setAdvocateName(e.target.value)}
+                    placeholder="Contoh: Ibu Anita Wijaya"
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">WhatsApp Pengirim</label>
+                  <input
+                    type="text"
+                    value={advocatePhone}
+                    onChange={(e) => setAdvocatePhone(e.target.value)}
+                    placeholder="Contoh: 0812-9876-5432"
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Kategori Rekanan</label>
+                  <select
+                    value={advocateType}
+                    onChange={(e) => setAdvocateType(e.target.value as ReferralLeadRecord['advocateType'])}
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+                  >
+                    <option value="KONSUMEN_PEMILIK">Konsumen Pemilik Unit</option>
+                    <option value="AGENT_EXTERNAL">Agen Properti Eksternal</option>
+                    <option value="KARYAWAN">Sales Executive (SE) / Karyawan</option>
+                  </select>
+                </div>
+              </>
+            )}
             <div>
               <label className="font-semibold text-espresso block mb-1">Nama Calon Pembeli</label>
               <input
@@ -627,7 +666,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 type="text"
                 value={unitInterest}
                 onChange={(e) => setUnitInterest(e.target.value)}
-                placeholder="Contoh: Nagoya A-03"
+                placeholder="Contoh: Tipe 75 / Blok A-03"
                 className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
               />
             </div>

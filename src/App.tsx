@@ -2848,6 +2848,8 @@ export default function App() {
               projectName={activeProject.nama}
               projectId={activeProject.id}
               userRole={role}
+              userName={user.name}
+              userPhone={user.noWa}
             />
           )}
 
@@ -2896,6 +2898,8 @@ export default function App() {
               projectName={activeProject.nama}
               projectId={activeProject.id}
               userRole={role}
+              userName={user.name}
+              userPhone={user.noWa}
             />
           )}
 
