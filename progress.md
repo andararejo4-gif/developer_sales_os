@@ -6,7 +6,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 ## P-202 | 2026-12-03 | Ganti Data Hardcoded Dashboard Direksi, TL, ADMIN, DM, & Dropdown SE ke DB
 - Oleh: Saya (IT-kantor)
 - Status: selesai
-- Ubah: `server/index.ts` (`/api/dashboard/summary` menghitung `portfolioProjects` dari `projects_registry`, `project_units`, dan `pipeline_leads`), `src/App.tsx` (hapus `DIREKSI_PROJECTS`, `ESCALATION_DATA`, `IT_AUDIT_LOGS`, `LIVE_SLA_LEADS`, `SE_LEAD_FEEDBACKS`, `AI_AD_INSIGHTS`; hubungkan Portofolio Direksi, KPI TL/ADMIN/DM, serta feed eskalasi/SLA/audit/kampanye/feedback ke `realSummary` + `projects`), `src/components/CrmPipelineView.tsx` & `src/components/DailyRouteViewer.tsx` (dropdown SE membaca `seTeamPerformance` dari `/api/dashboard/summary`).
+- Ubah: `server/index.ts` (`/api/dashboard/summary` menghitung `portfolioProjects` dari `projects_registry`, `project_units`, dan `pipeline_leads`), `src/App.tsx` (hapus `DIREKSI_PROJECTS`, `ESCALATION_DATA`, `IT_AUDIT_LOGS`, `LIVE_SLA_LEADS`, `SE_LEAD_FEEDBACKS`, `AI_AD_INSIGHTS`; hubungkan Portofolio Direksi, KPI TL/ADMIN/DM, tombol `Tim SE (...)` Admin, serta feed eskalasi/SLA/audit/kampanye/feedback ke `realSummary` + `projects`), `src/components/CrmPipelineView.tsx` & `src/components/DailyRouteViewer.tsx` (dropdown SE membaca `seTeamPerformance` dari `/api/dashboard/summary`).
 - Alasan/keputusan: Menghilangkan angka & nama user/proyek dummy agar seluruh role menampilkan data tenant/proyek aktual dari PostgreSQL.
 - Verifikasi: `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail), `rtk bun run build` (`✓ built in 1.00s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
 - Berikutnya: Push ke `IT-kantor` selesai.

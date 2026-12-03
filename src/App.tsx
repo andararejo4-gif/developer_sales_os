@@ -4232,7 +4232,7 @@ export default function App() {
                       onClick={() => openView('kinerja_se')}
                       className="px-3.5 py-2 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                      <Users className="size-3.5" /> Tim SE ({seTeamState.length})
+                      <Users className="size-3.5" /> Tim SE ({Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length})
                     </button>
                     <button
                       type="button"
