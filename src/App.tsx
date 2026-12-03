@@ -442,7 +442,7 @@ export default function App() {
   }, [activeProjectId]);
 
   // Manajemen Pengguna Tim Developer oleh IT Developer (Tenant Scoped: SE s.d. Direksi)
-  const currentDevCompany = user?.proyek || 'PT Andara Rejo Makmur';
+  const currentDevCompany = user?.proyek || 'Developer Properti';
   const [developerUsersList, setDeveloperUsersList] = useState<DeveloperTeamUser[]>(() =>
     loadDeveloperUsers(currentDevCompany)
   );
@@ -2830,6 +2830,7 @@ export default function App() {
               projectName={activeProject.nama}
               projectLocation={activeProject.lokasi}
               projectType={activeProject.tipe}
+              developerName={currentDevCompany}
               onClose={() => openView('dashboard')}
             />
           )}
@@ -4303,7 +4304,7 @@ export default function App() {
                           <td className="py-3 px-4">{b.skema}</td>
                           <td className="py-3 px-4">
                             <span className="inline-flex items-center gap-1 text-olive font-bold">
-                              <CheckCircle2 className="size-3.5" /> PT Andara
+                              <CheckCircle2 className="size-3.5" /> {currentDevCompany}
                             </span>
                           </td>
                           <td className="py-3 px-4">

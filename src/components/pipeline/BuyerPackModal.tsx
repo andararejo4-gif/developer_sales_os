@@ -184,7 +184,7 @@ export const BuyerPackModal: React.FC<BuyerPackModalProps> = ({
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" defaultChecked className="accent-terracotta size-3.5" />
-                <span>Brosur fisik mewah &amp; lembar simulasi cicilan KPR resmi PT Andara Rejo Makmur telah dicetak.</span>
+                <span>Brosur fisik &amp; lembar simulasi cicilan KPR resmi pengembang telah dicetak.</span>
               </label>
               <label className="flex items-center gap-2 cursor-pointer">
                 <input type="checkbox" defaultChecked className="accent-terracotta size-3.5" />
@@ -201,7 +201,7 @@ export const BuyerPackModal: React.FC<BuyerPackModalProps> = ({
         {/* Footer */}
         <div className="p-4 border-t border-warmborder bg-sandstone/60 flex items-center justify-between gap-3 shrink-0">
           <span className="text-[11px] text-warmmuted">
-            *Dokumen ini bersifat rahasia operasional internal PT Andara Rejo Makmur.
+            *Dokumen ini bersifat rahasia operasional internal pengembang.
           </span>
           <div className="flex items-center gap-2">
             <button

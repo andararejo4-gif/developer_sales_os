@@ -18,6 +18,7 @@ interface ViewerProps {
   projectName?: string;
   projectLocation?: string;
   projectType?: string;
+  developerName?: string;
   onClose: () => void;
 }
 
@@ -39,6 +40,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   projectName = 'The Park Townhouse Sukoharjo',
   projectLocation = '',
   projectType = 'Menengah',
+  developerName = 'Developer Properti',
   onClose,
 }) => {
   const effectiveLocation = projectLocation.trim() || 'Lokasi Proyek';
@@ -83,7 +85,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
 
       if (p.chapter.includes('Bab I') || p.chapter.includes('Bab VI')) {
         grade = 'GRADE_A';
-        verifiedBy = 'Legal PT Andara Rejo Makmur';
+        verifiedBy = `Legal ${developerName}`;
         evidenceRef = `SHM & PBG Induk ${effectiveLocation}`;
       } else if (p.chapter.includes('Bab II') || p.chapter.includes('Bab V')) {
         grade = 'GRADE_B';
@@ -181,7 +183,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     try {
       const blob = await generateLoveLetterDocx(
         projectName,
-        "PT Andara Rejo Makmur",
+        developerName,
         effectiveLocation,
         points
       );
@@ -204,7 +206,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     if (!points || points.length === 0) return;
     const html = generateLoveLetterHtml(
       projectName,
-      "PT Andara Rejo Makmur",
+      developerName,
       effectiveLocation,
       points
     );

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-203 | 2026-12-03 | Ganti Hardcode `PT Andara Rejo Makmur` di Admin, Ekspor Surat Cinta, Landing & Buyer Pack
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (kolom Rekening Valid Admin & `currentDevCompany` memakai nama perusahaan/proyek aktif), `src/components/LoveLetterViewerModal.tsx` (terima prop `developerName` untuk ekspor DOCX/PDF & claim ledger), `src/components/PublicProjectSitePage.tsx` (hapus fallback `The Park Townhouse Sukoharjo` & `PT Andara Rejo Makmur`), & `src/components/pipeline/BuyerPackModal.tsx` (ganti teks statis `PT Andara Rejo Makmur` dengan istilah netral pengembang).
+- Alasan/keputusan: Mencegah nama PT/proyek lama muncul di dokumen/tabel tenant lain.
+- Verifikasi: `rtk bun run build` (`✓ built in 975ms`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-202 | 2026-12-03 | Ganti Data Hardcoded Dashboard Direksi, TL, ADMIN, DM, & Dropdown SE ke DB
 - Oleh: Saya (IT-kantor)
 - Status: selesai
