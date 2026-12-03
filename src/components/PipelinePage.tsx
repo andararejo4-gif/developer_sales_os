@@ -218,6 +218,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   initialFilter,
   onDataChanged,
 }) => {
+  const isSalesPartner = role === 'SALES_PARTNER';
   const [leads, setLeads] = useState<PipelineLeadRecord[]>([]);
   const [waStatus, setWaStatus] = useState<WaStatusData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -650,13 +651,13 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     try {
       const [leadsRes, waRes] = await Promise.all([
         fetch('/api/pipeline/leads', { headers: apiHeaders }),
-        fetch('/api/wa/status', { headers: apiHeaders }),
+        isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }),
       ]);
       if (leadsRes.ok) {
         const lJson = await leadsRes.json();
         applyIncomingLeadsWithSkeletonCheck(lJson.leads || [], isInitial);
       }
-      if (waRes.ok) {
+      if (waRes && waRes.ok) {
         const wJson = await waRes.json();
         setWaStatus(wJson.data || null);
       }
@@ -681,7 +682,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const timer = setInterval(async () => {
       try {
         const [waRes, leadsRes] = await Promise.all([
-          fetch('/api/wa/status', { headers: apiHeaders }),
+          isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }),
           fetch('/api/pipeline/leads', { headers: apiHeaders }),
         ]);
 
@@ -693,7 +694,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           applyIncomingLeadsWithSkeletonCheck(rows, false);
         }
 
-        if (!waRes.ok) return;
+        if (!waRes || !waRes.ok) return;
         const wJson = await waRes.json();
         const nextWa: WaStatusData | null = wJson.data || null;
         if (!nextWa) return;
@@ -1250,55 +1251,59 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0 pt-2 lg:pt-0 border-t lg:border-t-0 border-warmborder/60">
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => {
-              document.getElementById('wa-integration-section')?.scrollIntoView({ behavior: 'smooth' });
-              if (!waStatus || waStatus.status === 'DISCONNECTED') {
-                handleConnectWa(false);
-              }
-            }}
-            className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer border transition-colors shrink-0 ${
-              waStatus?.status === 'CONNECTED'
-                ? 'bg-lime-100 hover:bg-lime-200 text-olive border-lime-300'
-                : waStatus?.status === 'QR_READY' || waStatus?.status === 'CONNECTING'
-                ? 'bg-amber-50 hover:bg-amber-100 text-terracotta border-amber-300'
-                : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
-            }`}
-          >
-            <QrCode className="size-4 shrink-0" />
-            <span className="truncate">
-              {waStatus?.status === 'CONNECTED'
-                ? `WA Terhubung (${waStatus.phoneNumber})`
-                : waStatus?.status === 'QR_READY'
-                ? 'Scan QR WA'
-                : waStatus?.status === 'CONNECTING'
-                ? 'Menyambungkan...'
-                : 'Hubungkan WA (QR)'}
-            </span>
-          </button>
+          {!isSalesPartner && (
+            <>
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => {
+                  document.getElementById('wa-integration-section')?.scrollIntoView({ behavior: 'smooth' });
+                  if (!waStatus || waStatus.status === 'DISCONNECTED') {
+                    handleConnectWa(false);
+                  }
+                }}
+                className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer border transition-colors shrink-0 ${
+                  waStatus?.status === 'CONNECTED'
+                    ? 'bg-lime-100 hover:bg-lime-200 text-olive border-lime-300'
+                    : waStatus?.status === 'QR_READY' || waStatus?.status === 'CONNECTING'
+                    ? 'bg-amber-50 hover:bg-amber-100 text-terracotta border-amber-300'
+                    : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border-rose-200'
+                }`}
+              >
+                <QrCode className="size-4 shrink-0" />
+                <span className="truncate">
+                  {waStatus?.status === 'CONNECTED'
+                    ? `WA Terhubung (${waStatus.phoneNumber})`
+                    : waStatus?.status === 'QR_READY'
+                    ? 'Scan QR WA'
+                    : waStatus?.status === 'CONNECTING'
+                    ? 'Menyambungkan...'
+                    : 'Hubungkan WA (QR)'}
+                </span>
+              </button>
 
-          {waStatus && waStatus.status !== 'DISCONNECTED' && (
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={handleDisconnectWa}
-              className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
-            >
-              <X className="size-4 shrink-0" />
-              <span>Diskonek WA</span>
-            </button>
+              {waStatus && waStatus.status !== 'DISCONNECTED' && (
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={handleDisconnectWa}
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+                >
+                  <X className="size-4 shrink-0" />
+                  <span>Diskonek WA</span>
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setShowWaIngestModal(true)}
+                className="min-h-[40px] px-3 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-espresso border border-warmborder text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Smartphone className="size-4 text-olive shrink-0" />
+                <span>Proses Pesan WA</span>
+              </button>
+            </>
           )}
-
-          <button
-            type="button"
-            onClick={() => setShowWaIngestModal(true)}
-            className="min-h-[40px] px-3 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-espresso border border-warmborder text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
-          >
-            <Smartphone className="size-4 text-olive shrink-0" />
-            <span>Proses Pesan WA</span>
-          </button>
 
           <button
             type="button"
@@ -1342,7 +1347,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         </div>
       </div>
 
-      {/* Panel Integrasi WhatsApp Baileys (Isolasi 1 Nomor = 1 Akun SE, Tanpa Menampilkan Chat Mentah) */}
+      {/* Panel Integrasi WhatsApp Baileys (Khusus Internal SE, disembunyikan untuk Sales Partner) */}
+      {!isSalesPartner && (
       <section
         id="wa-integration-section"
         className={`bg-white border rounded-2xl p-4 sm:p-5 space-y-4 transition-colors ${
@@ -1571,6 +1577,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* Form Input / Edit Lead + Persona 7 Dimensi + Opsi Lainnya */}
       {isLeadFormOpen && (

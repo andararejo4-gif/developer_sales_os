@@ -1481,7 +1481,7 @@ export default function App() {
             }`}
           >
             <Users className="size-4 shrink-0" />
-            <span>{role === 'SE' ? 'Pipeline' : 'Pipeline & WA AI'}</span>
+            <span>{role === 'SE' ? 'Pipeline' : role === 'SALES_PARTNER' ? 'Pipeline Lead' : 'Pipeline & WA AI'}</span>
           </button>
         )}
 

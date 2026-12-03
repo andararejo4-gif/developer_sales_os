@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-210 | 2026-12-03 | Sembunyikan Fitur WA Baileys pada Portal `SALES_PARTNER`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (ubah label sidebar `SALES_PARTNER` dari `Pipeline & WA AI` menjadi `Pipeline Lead`), & `src/components/PipelinePage.tsx` (ketika `role === 'SALES_PARTNER'`, sembunyikan tombol `Hubungkan WA (QR)`, `Diskonek WA`, `Proses Pesan WA`, panel `Integrasi WhatsApp Khusus SE (Baileys Engine)`, serta lewati fetch `/api/wa/status`).
+- Alasan/keputusan: Sales Partner eksternal hanya mengelola pipeline lead miliknya dan tidak memakai WhatsApp Baileys internal.
+- Verifikasi: `rtk bun run build` (`✓ built in 950ms`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-209 | 2026-12-03 | Deteksi Views Otomatis dari URL Video Konten Clipper (Tanpa Input Manual)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
