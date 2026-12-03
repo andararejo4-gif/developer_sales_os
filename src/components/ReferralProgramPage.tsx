@@ -24,6 +24,7 @@ import {
   type PartnerSchemeCustomConfig,
 } from '../lib/foundations/partner-scheme-config';
 import { loadUnitsForProject } from '../lib/projects/projects-data';
+import { PartnerWalletSection } from './creator/PartnerWalletSection';
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
@@ -1130,6 +1131,37 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </table>
         </div>
       </div>
+
+      {/* Saldo & Penarikan Dana Mitra (Rp 3.000/visit untuk Referral + 2% Komisi Akad) */}
+      {(() => {
+        const isSalesTab = activePartnerTab === 'SALES_PARTNER';
+        const visitedReferralCount = referrals.filter(
+          (r) =>
+            r.partnerRole !== 'SALES_PARTNER' &&
+            ['SURVEI_LOKASI', 'BOOKING', 'AKAD_SELESAI'].includes(r.status)
+        ).length;
+        const visitBonusIdr = isSalesTab ? 0 : visitedReferralCount * 3000;
+        const readyCommissionIdr = referrals
+          .filter(
+            (r) =>
+              (isSalesTab ? r.partnerRole === 'SALES_PARTNER' : r.partnerRole !== 'SALES_PARTNER') &&
+              (r.rewardStatus === 'SIAP_CAIR' || r.rewardStatus === 'SUDAH_DITRANSFER')
+          )
+          .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+        return (
+          <PartnerWalletSection
+            projectId={projectId}
+            userName={loggedInPartnerName}
+            earnedLabel={
+              isSalesTab
+                ? `Komisi Sales Partner: ${partnerConfig.salesPartner.commissionPercent}% saat akad selesai`
+                : `Bonus Visit: Rp 3.000 × ${visitedReferralCount} lead visit + Komisi ${partnerConfig.referralPartner.defaultAmount}% siap cair`
+            }
+            totalEarnedIdr={visitBonusIdr + readyCommissionIdr}
+            canApprove={!isExternalPartner}
+          />
+        );
+      })()}
 
       {/* Modal Kustomisasi Skema Mitra */}
       {showConfigModal && !isExternalPartner && (

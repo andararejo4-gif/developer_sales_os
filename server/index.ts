@@ -7108,6 +7108,124 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // PENARIKAN SALDO MITRA (CLIPPER, REFERRAL_PARTNER, SALES_PARTNER)
+    if (pathname === '/api/partner-withdrawals' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || '').trim();
+      const isPartner = isExternalPartnerRole(user.role);
+      const rows = isPartner
+        ? await sql`
+            SELECT * FROM sales_os.partner_withdrawals
+            WHERE tenant_id = ${user.tenantId}
+              AND LOWER(user_email) = LOWER(${user.email})
+              ${projectId ? sql`AND project_id = ${projectId}` : sql``}
+            ORDER BY created_at DESC
+          `
+        : await sql`
+            SELECT * FROM sales_os.partner_withdrawals
+            WHERE tenant_id = ${user.tenantId}
+              ${projectId ? sql`AND project_id = ${projectId}` : sql``}
+            ORDER BY created_at DESC
+          `;
+      sendJson(res, 200, { ok: true, withdrawals: rows });
+      return;
+    }
+
+    if (pathname === '/api/partner-withdrawals' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const amountIdr = Math.floor(Number(body.amountIdr || 0));
+      const bankName = String(body.bankName || '').trim();
+      const accountNumber = String(body.accountNumber || '').trim();
+      const accountHolder = String(body.accountHolder || user.name || '').trim();
+      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
+      if (!Number.isFinite(amountIdr) || amountIdr < 1000) {
+        sendJson(res, 400, { ok: false, error: 'Nominal penarikan minimal Rp 1.000.' });
+        return;
+      }
+      if (!bankName || !accountNumber || !accountHolder) {
+        sendJson(res, 400, { ok: false, error: 'Nama bank/e-wallet, nomor rekening, dan atas nama wajib diisi.' });
+        return;
+      }
+      const inserted = await sql`
+        INSERT INTO sales_os.partner_withdrawals (
+          tenant_id, project_id, user_email, user_name, partner_role,
+          amount_idr, bank_name, account_number, account_holder, status
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${user.email}, ${user.name}, ${user.role},
+          ${amountIdr}, ${bankName}, ${accountNumber}, ${accountHolder}, 'MENUNGGU'
+        )
+        RETURNING *
+      `;
+      sendJson(res, 201, { ok: true, withdrawal: inserted[0] });
+      return;
+    }
+
+    if (pathname === '/api/partner-withdrawals' && req.method === 'PATCH') {
+      if (!['DIREKSI', 'ADMIN', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Direksi/Admin yang dapat memverifikasi penarikan dana.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const id = String(body.id || '').trim();
+      const status = String(body.status || 'DITRANSFER').toUpperCase();
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: 'ID penarikan wajib diisi.' });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.partner_withdrawals
+        SET status = ${status}, updated_at = NOW()
+        WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
+        RETURNING *
+      `;
+      sendJson(res, 200, { ok: true, withdrawal: updated[0] || null });
+      return;
+    }
+
+    // LOG VIEWS CLIPPER (Rp 3.000 PER 1.000 VIEWS)
+    if (pathname === '/api/clipper-views' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || '').trim();
+      const isPartner = isExternalPartnerRole(user.role);
+      const rows = isPartner
+        ? await sql`
+            SELECT * FROM sales_os.clipper_view_logs
+            WHERE tenant_id = ${user.tenantId}
+              AND LOWER(user_email) = LOWER(${user.email})
+              ${projectId ? sql`AND project_id = ${projectId}` : sql``}
+            ORDER BY created_at DESC
+          `
+        : await sql`
+            SELECT * FROM sales_os.clipper_view_logs
+            WHERE tenant_id = ${user.tenantId}
+              ${projectId ? sql`AND project_id = ${projectId}` : sql``}
+            ORDER BY created_at DESC
+          `;
+      sendJson(res, 200, { ok: true, viewLogs: rows });
+      return;
+    }
+
+    if (pathname === '/api/clipper-views' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
+      const videoUrl = String(body.videoUrl || '').trim();
+      const viewsCount = Math.max(0, Math.floor(Number(body.viewsCount || 0)));
+      if (!videoUrl || viewsCount < 1000) {
+        sendJson(res, 400, { ok: false, error: 'URL video wajib diisi dan minimal 1.000 views.' });
+        return;
+      }
+      // Rp 3.000 per 1.000 views
+      const rewardIdr = Math.floor(viewsCount / 1000) * 3000;
+      const inserted = await sql`
+        INSERT INTO sales_os.clipper_view_logs (
+          tenant_id, project_id, user_email, user_name, video_url, views_count, reward_idr
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${user.email}, ${user.name}, ${videoUrl}, ${viewsCount}, ${rewardIdr}
+        )
+        RETURNING *
+      `;
+      sendJson(res, 201, { ok: true, viewLog: inserted[0] });
+      return;
+    }
+
     // ATURAN KOMISI PENJUALAN MULTI-TENANT (DESIMAL + PER CARA PEMBAYARAN)
     if (pathname === '/api/commission-rules' && req.method === 'GET') {
       const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '_default').trim() || '_default';
@@ -10412,6 +10530,36 @@ async function ensureSeOpsTables(): Promise<void> {
       config_json JSONB NOT NULL,
       updated_by TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.partner_withdrawals (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      user_email TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      partner_role TEXT NOT NULL,
+      amount_idr BIGINT NOT NULL,
+      bank_name TEXT NOT NULL,
+      account_number TEXT NOT NULL,
+      account_holder TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'MENUNGGU',
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.clipper_view_logs (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      user_email TEXT NOT NULL,
+      user_name TEXT NOT NULL,
+      video_url TEXT NOT NULL,
+      views_count INTEGER NOT NULL DEFAULT 0,
+      reward_idr BIGINT NOT NULL DEFAULT 0,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
   `;
   await sql`

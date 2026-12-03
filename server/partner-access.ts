@@ -22,6 +22,10 @@ const PARTNER_COMMON_ROUTES = new Set([
   'POST /api/smart-links',
   'GET /api/creators',
   'POST /api/creators',
+  'GET /api/partner-withdrawals',
+  'POST /api/partner-withdrawals',
+  'GET /api/clipper-views',
+  'POST /api/clipper-views',
 ]);
 
 const SALES_PARTNER_ROUTES = new Set(['GET /api/pipeline/leads', 'POST /api/pipeline/leads']);

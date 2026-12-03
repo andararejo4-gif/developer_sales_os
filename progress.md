@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-208 | 2026-12-03 | Daftar Link Clipper, Saldo & Penarikan Dana Mitra (3rb/1000 Views & 3rb/Visit)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` & `server/partner-access.ts` (tabel & endpoint `/api/partner-withdrawals` dan `/api/clipper-views` dengan tarif Rp 3.000/1.000 views), `src/components/creator/PartnerWalletSection.tsx` (baru — komponen Saldo Tersedia, pengajuan Tarik Saldo, & riwayat transfer), `src/components/creator/ClipperPortalPage.tsx` (tampilkan daftar seluruh link pelacakan + form lapor views + wallet), & `src/components/ReferralProgramPage.tsx` (panel saldo Rp 3.000/lead visit + komisi 2% siap cair + penarikan dana).
+- Alasan/keputusan: Memberikan transparansi daftar link Clipper dan fitur saldo/penarikan uang untuk seluruh mitra (`CLIPPER`, `REFERRAL_PARTNER`, `SALES_PARTNER`).
+- Verifikasi: `rtk bun run build` (`✓ built in 1.05s`) & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Restart backend lokal bila ingin langsung menguji endpoint baru `/api/partner-withdrawals` & `/api/clipper-views`.
+
 ## P-207 | 2026-12-03 | Tambah Role & Portal Login `CLIPPER` (`Afiliator Clipper`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
