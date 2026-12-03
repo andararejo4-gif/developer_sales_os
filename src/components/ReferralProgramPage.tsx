@@ -465,40 +465,44 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         {/* Dual Tab Navigator: Hanya Referral Partner & Sales Partner */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warmborder/60">
           <div className="flex items-center gap-1.5 p-1 bg-sandstone/60 border border-warmborder rounded-xl overflow-x-auto no-scrollbar max-w-full w-full lg:w-auto">
-            <button
-              type="button"
-              onClick={() => setActivePartnerTab('REFERRAL_PARTNER')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activePartnerTab === 'REFERRAL_PARTNER'
-                  ? 'bg-white text-espresso shadow-xs'
-                  : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Share2 className="size-3.5 text-terracotta shrink-0" />
-              <span>Referral Partner</span>
-              {referralPartnerCount > 0 && (
-                <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
-                  {referralPartnerCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePartnerTab('SALES_PARTNER')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activePartnerTab === 'SALES_PARTNER'
-                  ? 'bg-white text-espresso shadow-xs'
-                  : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Briefcase className="size-3.5 text-olive shrink-0" />
-              <span>Sales Partner</span>
-              {salesPartnerCount > 0 && (
-                <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
-                  {salesPartnerCount}
-                </span>
-              )}
-            </button>
+            {(!isExternalPartner || userRole === 'REFERRAL_PARTNER') && (
+              <button
+                type="button"
+                onClick={() => setActivePartnerTab('REFERRAL_PARTNER')}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  activePartnerTab === 'REFERRAL_PARTNER'
+                    ? 'bg-white text-espresso shadow-xs'
+                    : 'text-warmmuted hover:text-espresso'
+                }`}
+              >
+                <Share2 className="size-3.5 text-terracotta shrink-0" />
+                <span>Referral Partner</span>
+                {referralPartnerCount > 0 && (
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
+                    {referralPartnerCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {(!isExternalPartner || userRole === 'SALES_PARTNER') && (
+              <button
+                type="button"
+                onClick={() => setActivePartnerTab('SALES_PARTNER')}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  activePartnerTab === 'SALES_PARTNER'
+                    ? 'bg-white text-espresso shadow-xs'
+                    : 'text-warmmuted hover:text-espresso'
+                }`}
+              >
+                <Briefcase className="size-3.5 text-olive shrink-0" />
+                <span>Sales Partner</span>
+                {salesPartnerCount > 0 && (
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
+                    {salesPartnerCount}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
           <div className="flex items-center gap-2 text-xs sm:text-sm text-warmmuted">
