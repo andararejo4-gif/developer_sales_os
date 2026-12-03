@@ -42,6 +42,9 @@ const BASIC_ROLE_LABELS: Record<string, string> = {
   DIREKSI: 'Owner / Direksi',
   ADMIN: 'Admin Sales & Transaksi',
   TL: 'Team Leader (TL)',
+  DIGITAL_MARKETING: 'Digital Marketing',
+  SALES_PARTNER: 'Sales Partner / Agen',
+  REFERRAL_PARTNER: 'Referral Partner',
 };
 
 function getAuthHeaders(): HeadersInit {
@@ -64,6 +67,9 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
     'DIREKSI',
     'ADMIN',
     'TL',
+    'DIGITAL_MARKETING',
+    'SALES_PARTNER',
+    'REFERRAL_PARTNER',
   ]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);

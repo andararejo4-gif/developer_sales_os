@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-204 | 2026-12-03 | Aktifkan Seed Password Partner di `.env` & Role `SALES_PARTNER` / `REFERRAL_PARTNER` di Kelola User
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `.env` (tambah `DEVOS_PARTNER_SEED_PASSWORD`, gitignored), `server/auth.ts` (tambah `DIGITAL_MARKETING`, `SALES_PARTNER`, `REFERRAL_PARTNER` ke `BASIC_ORG_ROLES`), & `src/components/OrgUserManagementPage.tsx` (tampilkan opsi `SALES_PARTNER` & `REFERRAL_PARTNER` di form & filter Kelola User).
+- Alasan/keputusan: Memungkinkan seed akun mitra (`dimas.property.solo@gmail.com` & `anita.wijaya92@gmail.com`) serta pembuatan/reset password akun mitra lewat Kelola User tanpa hardcode password di kode.
+- Verifikasi: `rtk bun test tests/developer-user-management.test.ts` (7 pass, 0 fail), `rtk bun run build` (`✓ built in 1.01s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Restart server lokal agar seed akun partner dari `DEVOS_PARTNER_SEED_PASSWORD` terproses.
+
 ## P-203 | 2026-12-03 | Ganti Hardcode `PT Andara Rejo Makmur` di Admin, Ekspor Surat Cinta, Landing & Buyer Pack
 - Oleh: Saya (IT-kantor)
 - Status: selesai
