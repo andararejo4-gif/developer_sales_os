@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { askWriter } from '../server/poster-engine';
 import { composeBrandedReelsVideo } from '../server/video-composer';
-import { planVideo, subtitlesFor, type VideoStoryboard } from '../server/video-director/director';
+import { endCardFor, planVideo, type VideoStoryboard } from '../server/video-director/director';
 
 const OUT = path.resolve(process.argv[2] || 'tmp_video_pilot');
 mkdirSync(OUT, { recursive: true });
@@ -76,6 +76,14 @@ for (const clip of sb.clips) {
 }
 
 const finalPath = path.join(OUT, 'final.mp4');
-await composeBrandedReelsVideo({ clipPaths, subtitles: subtitlesFor(sb), outputMp4Path: finalPath, targetTotalSec: sb.targetSec, endLine: sb.endLine });
+await composeBrandedReelsVideo({
+  clipPaths,
+  narrations: sb.clips.map((c) => c.vo),
+  transitions: sb.clips.map((c) => c.transitionIn),
+  bgmMood: sb.bgmMood,
+  outputMp4Path: finalPath,
+  endLine: sb.endLine,
+  endCard: sb.funnel ? endCardFor(sb.funnel, sb.cluster, sb.endLine) : [],
+});
 log('SELESAI', finalPath);
 process.exit(0);

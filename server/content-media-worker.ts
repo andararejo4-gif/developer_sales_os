@@ -66,8 +66,8 @@ import {
   ENTRY_PRICE_LABEL,
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
-import { composeBrandedReelsVideo } from './video-composer';
-import { planVideo, subtitlesFor, type VideoStoryboard } from './video-director/director';
+import { BGM_TRACKS, composeBrandedReelsVideo, type BgmMood, type ClipTransition } from './video-composer';
+import { endCardFor, planVideo, type VideoStoryboard } from './video-director/director';
 import { askWriter } from './poster-engine';
 import { inspectPoster, type CardSignature, type PosterConcept } from './poster-engine';
 import { CAROUSEL_SLIDES, planBanner, planCarousel, writeCaption, type PlannedImage, type RenderMeta } from './poster-planner';
@@ -546,11 +546,11 @@ ${shotMenu}
 2. Slot 2 (14:00 WIB, MOFU — Consideration, Pertimbangan & Bukti Nyata, format "${slot2Format}", platform "${slot2Format === 'Carousel Edukasi' ? 'Instagram' : 'TikTok'}", durationSeconds=${slot2Format === 'Carousel Edukasi' ? 0 : reelsDur1}):
    - TUJUAN MOFU: Membantu audiens membandingkan & percaya pada kualitas ${unitFocus.label} (vs rumah second / bangun sendiri).
    - "hook" (baris 1 caption, maks 14 kata): Gunakan *Comparison / Myth-Busting / Proof Hook* (contoh pola: "Beli rumah second siap huni vs townhouse Japandi baru: mana yang lebih hemat biaya tak terduga?").
-   - ${slot2Format === 'Carousel Edukasi' ? 'WAJIB sertakan "slideDeck" tepat 5 slide yang nyambung (Slide 1 Cover Bedah Unit -> Slide 2 Bukti Lokasi -> Slide 3 Bukti Tata Ruang & Garasi -> Slide 4 Bukti Clubhouse & Smart Living -> Slide 5 CTA Survei Privat), kicker 2-3 kata, headline 3-5 kata, subheadline 4-7 kata.' : `Sertakan "brief" skrip per detik yang KETAT (0-3d: Visual+Text Hook scroll-stopper | 4-11d: Tur & Bukti spesifikasi ${unitFocus.label} | 12-${reelsDur1}d: CTA Survei Privat) + visualPrompt sinematik vertikal 9:16.`}
+   - ${slot2Format === 'Carousel Edukasi' ? 'WAJIB sertakan "slideDeck" tepat 5 slide yang nyambung (Slide 1 Cover Bedah Unit -> Slide 2 Bukti Lokasi -> Slide 3 Bukti Tata Ruang & Garasi -> Slide 4 Bukti Clubhouse & Smart Living -> Slide 5 CTA Survei Privat), kicker 2-3 kata, headline 3-5 kata, subheadline 4-7 kata.' : `Sertakan "brief" Reels SOFT SELLING (MOFU: bukti dibungkus cerita): tema momen hidup yang memperlihatkan bukti nyata ${unitFocus.label} (ruang, garasi, keamanan, lokasi) tanpa angka/harga di narasi; sutradara video memilih alur 3 klip & hook otomatis, kartu akhir "survei privat via WhatsApp" dari sistem. Caption boleh memuat fakta & CTA.`}
 3. Slot 3 (19:30 WIB, BOFU — Conversion, Penawaran & Closing, format "${slot3Format}", platform "Instagram", durationSeconds=${slot3Format === 'Single Image + Visual Quote' ? 0 : reelsDur2}):
    - TUJUAN BOFU: Mendorong aksi nyata (DM/WA/Survei/Booking) dengan penawaran spesifik unit ${unitFocus.label} (Cash ${unitCashLabel} / KPR ${unitKprLabel} / CT12 / CT24, Booking Fee Rp5 Juta, momentum penyesuaian harga Desember ±7–8%).
    - "hook" (baris 1 caption, maks 14 kata): Gunakan *Specific Offer / Price-Anchor Hook* (contoh pola: "Mulai ${unitKprLabel} (KPR) — 3 kamar tidur + garasi dalam + akses clubhouse seumur hidup, unit boutique terbatas."). Dilarang sapaan chat kaku seperti "Malam Bapak/Ibu".
-   - ${slot3Format === 'Single Image + Visual Quote' ? `WAJIB sertakan "slideDeck" berisi tepat 1 objek poster flagship [{"kicker":"2-3 kata","headline":"3-5 kata","subheadline":"4-7 kata","visualPrompt":"sweeping diagonal cluster street at golden hour...","badgePrice":"${unitBadge}"}]` : `Sertakan "brief" skrip per detik yang KETAT (0-3d: Offer Hook dengan angka resmi | 4-11d: Skema bayar Cash/KPR/CT24 & keunggulan inti | 12-${reelsDur2}d: CTA WA & Booking Rp5 Juta) + visualPrompt sinematik vertikal 9:16.`}
+   - ${slot3Format === 'Single Image + Visual Quote' ? `WAJIB sertakan "slideDeck" berisi tepat 1 objek poster flagship [{"kicker":"2-3 kata","headline":"3-5 kata","subheadline":"4-7 kata","visualPrompt":"sweeping diagonal cluster street at golden hour...","badgePrice":"${unitBadge}"}]` : `Sertakan "brief" Reels SOFT SELLING (BOFU: undangan lembut melihat langsung, rasa memiliki): narasi video TANPA angka/harga; harga mulai & Booking Rp5 Juta ditampilkan sistem di kartu akhir video. Angka resmi (harga, skema Cash/KPR/CT24, Booking Rp5 Juta) dan CTA WA ditulis di CAPTION.`}
 
 Setiap objek dalam JSON array WAJIB memiliki field: "hook", "title", "brief", "visualPrompt", "caption", "hashtags", "cta", "platform", "durationSeconds", dan "slideDeck" (bila Carousel/Single Image), plus "storySpine" untuk Carousel. Tiap item slideDeck: "kicker", "headline", "subheadline", "bullets" (Slide 2-5), "shotId", "unitType" (hanya bila shotId "DENAH"), "visualPrompt", "isClosingPoster". Carousel MOFU juga memakai aturan benang merah & shotId yang sama (Slide 1 janji, slide 2-4 pemenuhan, slide 5 CTA).
 
@@ -885,7 +885,7 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
       brief:
         slot3Format === 'Single Image + Visual Quote'
           ? `Poster BOFU penawaran unit ${cleanUnitName}: skema Cash Keras (${unitCashLabel}), CT12, CT24, dan KPR DP 30% (${unitKprLabel}) + Booking Fee Rp5 Juta.`
-          : `0–3d Offer Hook: Mulai ${unitKprLabel} KPR / ${unitCashLabel} Cash | 4–11d Skema bayar & keunggulan inti | 12–${reelsDur2}d CTA WA & Booking Rp5 Juta.`,
+          : `Reels BOFU soft selling: undangan lembut melihat langsung ${cleanUnitName}, rasa memiliki; narasi tanpa angka. Harga mulai & Booking Rp5 Juta tampil di kartu akhir sistem dan caption.`,
       visualPrompt:
         slot3Format === 'Single Image + Visual Quote'
           ? bofuPosterDeck[0].visualPrompt
@@ -1193,6 +1193,10 @@ export async function enqueueSlotMediaViaHermes(params: {
           vo: clip.vo,
           reference: clip.reference,
           endLine: storyboard.endLine,
+          transition: clip.transitionIn,
+          bgmMood: storyboard.bgmMood,
+          funnel: storyboard.funnel,
+          cluster: storyboard.cluster,
           targetSec: storyboard.targetSec,
           signature: storyboard.signature,
           attempt: 0,
@@ -1233,7 +1237,7 @@ async function planVideoForSlot(params: { seEmail: string; slotId: string; title
     WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId} LIMIT 1
   `.catch(() => [] as any[]);
   const recentRows = await sql`
-    SELECT render_meta->>'videoFormat' AS f FROM sales_os.media_render_queue
+    SELECT render_meta->>'videoFormat' AS f, render_meta->'signature'->>'hook' AS h FROM sales_os.media_render_queue
     WHERE render_meta ? 'videoFormat' AND created_at > NOW() - INTERVAL '7 days'
     ORDER BY id ASC
   `.catch(() => [] as any[]);
@@ -1246,6 +1250,7 @@ async function planVideoForSlot(params: { seEmail: string; slotId: string; title
       persona: (personaRows[0]?.persona_code || 'LAINNYA') as PersonaCode,
       funnel: (['TOFU', 'MOFU', 'BOFU'].includes(stage) ? stage : 'TOFU') as 'TOFU' | 'MOFU' | 'BOFU',
       recentFormatIds: [...new Set(recentRows.map((r: any) => String(r.f)))],
+      recentHookTypes: [...new Set(recentRows.map((r: any) => String(r.h || '')).filter(Boolean))],
       seed: `${params.seEmail}:${params.slotId}`,
     },
     (prompt) => askWriter([{ role: 'user', content: prompt }], 0.5)
@@ -1589,7 +1594,7 @@ export async function getQueuePositionInfo(
   }
 }
 
-async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void> {
+export async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void> {
   const qRows = await sql`
     SELECT slide_index, media_type, status, hermes_job_id, local_url, error, render_meta->>'layout' AS layout, render_meta
     FROM sales_os.media_render_queue
@@ -1642,19 +1647,18 @@ async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void>
         const clipPaths = readyUrls
           .filter((u) => u.startsWith('/api/se/media/'))
           .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
-        // Subtitle = narasi storyboard yang sama dengan suara Omni (penonton Reels sering tanpa suara).
+        // Subtitle = narasi storyboard yang sama dengan suara Omni, diselaraskan composer dengan suara narator.
+        // Keputusan user 2026-12-03: tanpa musik BGM (cukup suara manusia + suasana sekitar) + outro video resmi.
         const metas = latestRows.map((r) => (r.render_meta || {}) as Record<string, any>);
-        const targetSec = Number(metas[0]?.targetSec || 25);
-        const sb = {
-          clips: metas.map((m, i) => ({ index: i + 1, vo: String(m.vo || '') })),
-          targetSec,
-        } as unknown as VideoStoryboard;
         await composeBrandedReelsVideo({
           clipPaths,
-          subtitles: subtitlesFor(sb).filter((x) => x.text.trim()),
+          narrations: metas.map((m) => String(m.vo || '')),
+          transitions: metas.map((m) => (String(m.transition || 'fade') as ClipTransition)),
           outputMp4Path: finalPath,
-          targetTotalSec: targetSec,
           endLine: String(metas[0]?.endLine || ''),
+          endCard: metas[0]?.funnel
+            ? endCardFor(metas[0].funnel, String(metas[0].cluster || ''), String(metas[0].endLine || ''))
+            : [],
         });
       }
       readyUrls = [`/api/se/media/${finalName}`];
