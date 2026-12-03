@@ -23,6 +23,7 @@ import {
   DEFAULT_PARTNER_CONFIG,
   type PartnerSchemeCustomConfig,
 } from '../lib/foundations/partner-scheme-config';
+import { loadUnitsForProject } from '../lib/projects/projects-data';
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
@@ -662,13 +663,34 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </div>
             <div>
               <label className="font-semibold text-espresso block mb-1">Tipe Unit Minat</label>
-              <input
-                type="text"
+              <select
                 value={unitInterest}
                 onChange={(e) => setUnitInterest(e.target.value)}
-                placeholder="Contoh: Tipe 75 / Blok A-03"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-              />
+                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+              >
+                <option value="">Pilih Tipe / Unit...</option>
+                {(() => {
+                  const projectUnits = loadUnitsForProject(projectId);
+                  const options = Array.from(
+                    new Set(
+                      projectUnits.map(
+                        (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})`
+                      )
+                    )
+                  );
+                  return options.length > 0 ? (
+                    options.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={`${projectName} — Unit Utama`}>
+                      {projectName} — Unit Utama
+                    </option>
+                  );
+                })()}
+              </select>
             </div>
             <div className="flex items-center pt-5">
               <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
