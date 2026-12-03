@@ -112,6 +112,20 @@ export function DailyRouteViewer({
   const [skipFormOrder, setSkipFormOrder] = useState<number | null>(null);
   const [skipReasonInput, setSkipReasonInput] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [dbSeNames, setDbSeNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/dashboard/summary?projectId=${encodeURIComponent(projectId)}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.seTeamPerformance)) return;
+        const names = json.seTeamPerformance.map((s: any) => String(s.nama || '').trim()).filter(Boolean);
+        setDbSeNames(Array.from(new Set(names)));
+      })
+      .catch(() => { /* ignore */ });
+    return () => { active = false; };
+  }, [projectId]);
 
   // F62: Rain, absence & route replanning states
   const [isRainMode, setIsRainMode] = useState<boolean>(() =>
@@ -398,9 +412,10 @@ export function DailyRouteViewer({
                 onChange={(e) => handleSetSubstitute(e.target.value ? e.target.value : null)}
                 className="h-8 px-2 rounded-lg border border-warmborder bg-sandstone/30 text-xs font-bold text-espresso cursor-pointer focus:outline-none"
               >
-                <option value="">Raka Pratama (SE Utama)</option>
-                <option value="Budi Santoso">Budi Santoso (SE Piket / Pengganti)</option>
-                <option value="Siti Rahma">Siti Rahma (SE Cadangan)</option>
+                <option value="">SE Utama (Default)</option>
+                {dbSeNames.map((name) => (
+                  <option key={name} value={name}>{name}</option>
+                ))}
               </select>
             </div>
           </div>

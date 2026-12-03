@@ -5883,11 +5883,13 @@ const server = http.createServer(async (req, res) => {
     // DASHBOARD SUMMARY AGREGASI NYATA
     if (pathname === '/api/dashboard/summary' && req.method === 'GET') {
       const projectIdParam = String(parsedUrl.searchParams.get('projectId') || '').trim();
-      const [usersRows, leadsRows, unitsRows, kprRows, vaultRows, fieldRows, escRows, auditRows, campaignRows] =
+      const [usersRows, leadsRows, unitsRows, allTenantUnits, projectsRows, kprRows, vaultRows, fieldRows, escRows, auditRows, campaignRows] =
         await Promise.all([
           sql`SELECT id, name, email, role, supervisor_email, is_active FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}`,
           sql`SELECT id, owner_se_email, owner_se_name, full_name, phone_wa, stage, grade, unit_interest, unit_price_idr, payment_scheme, lead_quality, spam_reason, is_in_pool, response_time_seconds, created_at, updated_at FROM sales_os.pipeline_leads WHERE tenant_id = ${user.tenantId} ORDER BY created_at DESC`,
           sql`SELECT id, unit_code, cluster, status, price_cash AS price_idr FROM sales_os.project_units WHERE tenant_id = ${user.tenantId} ${projectIdParam ? sql`AND project_id = ${projectIdParam}` : sql``}`,
+          sql`SELECT project_id, unit_code, cluster, status, price_cash FROM sales_os.project_units WHERE tenant_id = ${user.tenantId}`,
+          sql`SELECT project_id, project_name, project_type, location_label, total_units FROM sales_os.projects_registry WHERE tenant_id = ${user.tenantId} ORDER BY created_at DESC`,
           sql`SELECT id, applicant_name, unit_code, target_bank, plafond_amount, status, created_at FROM sales_os.bank_applications WHERE tenant_id = ${user.tenantId}`,
           sql`SELECT id, lead_name, doc_type, status FROM sales_os.vault_documents WHERE tenant_id = ${user.tenantId}`,
           sql`SELECT l.id, l.se_email, l.se_name, l.log_type, l.location_label, l.created_at FROM sales_os.se_field_logs l WHERE EXISTS (SELECT 1 FROM sales_os.app_users u WHERE LOWER(u.email) = LOWER(l.se_email) AND u.tenant_id = ${user.tenantId}) ORDER BY l.created_at DESC LIMIT 200`,
@@ -5966,6 +5968,59 @@ const server = http.createServer(async (req, res) => {
           reason: String(l.spam_reason || l.unit_interest || 'Kualitas sesuai target'),
         }));
 
+      const portfolioProjects = projectsRows.map((p: any) => {
+        const pid = String(p.project_id);
+        const pUnits = allTenantUnits.filter((u: any) => String(u.project_id) === pid);
+        const unitTersedia = pUnits.filter((u: any) => u.status === 'tersedia').length;
+        const unitHold = pUnits.filter((u: any) => u.status === 'hold').length;
+        const unitBooking = pUnits.filter((u: any) => u.status === 'booking').length;
+        const unitTerjual = pUnits.filter((u: any) => u.status === 'terjual').length;
+        const totalUnit = Math.max(Number(p.total_units || 0), pUnits.length);
+        const rawType = String(p.project_type || '').toLowerCase();
+        const tipe = rawType.includes('subsidi') ? 'subsidi' : rawType.includes('mewah') ? 'mewah' : 'menengah';
+        const avgPrice = pUnits.length > 0
+          ? Math.round(pUnits.reduce((acc: number, u: any) => acc + Number(u.price_cash || 0), 0) / pUnits.length)
+          : tipe === 'subsidi' ? 166000000 : tipe === 'mewah' ? 900000000 : 550000000;
+        const aktualOmzet = pUnits
+          .filter((u: any) => u.status === 'terjual' || u.status === 'booking')
+          .reduce((acc: number, u: any) => acc + Number(u.price_cash || 0), 0);
+        const pNameLower = String(p.project_name || '').toLowerCase();
+        const pClusters = new Set(pUnits.map((u: any) => String(u.cluster || '').toLowerCase()).filter(Boolean));
+        const pLeads = leadsRows.filter((l: any) => {
+          const ui = String(l.unit_interest || '').toLowerCase();
+          if (!ui) return projectsRows.length === 1;
+          if (ui.includes(pNameLower)) return true;
+          for (const cl of pClusters) {
+            if (cl && ui.includes(cl)) return true;
+          }
+          return false;
+        });
+        const targetLead = Math.max(10, totalUnit * 4);
+        const targetBooking = Math.max(2, Math.ceil(totalUnit * 0.25));
+        const targetNetSales = Math.max(1, Math.ceil(totalUnit * 0.2));
+        const targetOmzet = targetNetSales * avgPrice;
+        return {
+          id: pid,
+          kode: pid.slice(0, 8).toUpperCase(),
+          nama: String(p.project_name),
+          tipe,
+          lokasi: String(p.location_label || '-'),
+          totalUnit,
+          unitTersedia: pUnits.length > 0 ? unitTersedia : totalUnit,
+          unitHold,
+          unitBooking,
+          unitTerjual,
+          targetLead,
+          aktualLead: pLeads.length,
+          targetBooking,
+          aktualBooking: pLeads.filter((l: any) => ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(l.stage)).length + unitBooking,
+          targetNetSales,
+          aktualNetSales: pLeads.filter((l: any) => l.stage === 'PPJB_AKAD').length + unitTerjual,
+          targetOmzet,
+          aktualOmzet,
+        };
+      });
+
       sendJson(res, 200, {
         ok: true,
         seTeamPerformance,
@@ -5975,6 +6030,7 @@ const server = http.createServer(async (req, res) => {
         auditLogs: auditRows,
         campaigns: campaignRows,
         leadFeedbacks,
+        portfolioProjects,
         counts: {
           totalUnits: unitsRows.length,
           availableUnits: unitsRows.filter((u: any) => u.status === 'tersedia').length,

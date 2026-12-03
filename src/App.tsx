@@ -152,13 +152,7 @@ const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
 import {
   DEFAULT_ITEMS,
-  DIREKSI_PROJECTS,
-  ESCALATION_DATA,
-  IT_AUDIT_LOGS,
-  LIVE_SLA_LEADS,
   PERIODS,
-  SE_LEAD_FEEDBACKS,
-  AI_AD_INSIGHTS,
   USERS_BY_ROLE,
   evalStatus,
   type Category,
@@ -646,7 +640,7 @@ export default function App() {
   const [editingUnit, setEditingUnit] = useState<UnitProperty | null>(null);
 
   // Direksi States
-  const [escalations, setEscalations] = useState(ESCALATION_DATA);
+  const [escalations, setEscalations] = useState<any[]>([]);
   const [tipeFilter, setTipeFilter] = useState<string>('all');
   const [direksiProjectFilter, setDireksiProjectFilter] = useState<string>('all');
 
@@ -760,7 +754,7 @@ export default function App() {
         const sJson = await sumRes.json();
         if (sJson.ok) {
           setRealSummary(sJson);
-          if (Array.isArray(sJson.escalations) && sJson.escalations.length > 0) {
+          if (Array.isArray(sJson.escalations)) {
             setEscalations(
               sJson.escalations.map((e: any) => ({
                 id: String(e.id),
@@ -1225,13 +1219,65 @@ export default function App() {
     });
   }, [units, clusterFilter, statusFilter]);
 
+  const direksiPortfolioProjects = useMemo(() => {
+    const dbPortfolio = Array.isArray(realSummary?.portfolioProjects)
+      ? realSummary.portfolioProjects
+      : [];
+    const byId = new Map<string, any>();
+    for (const dp of dbPortfolio) {
+      byId.set(String(dp.id), dp);
+    }
+
+    // Gabungkan semua proyek aktif dari state/DB agar proyek baru langsung tampil di Dashboard Direksi
+    for (const p of projects) {
+      if (byId.has(p.id)) continue;
+      const pUnits = loadUnitsForProject(p.id);
+      const unitTersedia = pUnits.filter((u) => u.status === 'tersedia').length;
+      const unitHold = pUnits.filter((u) => u.status === 'hold').length;
+      const unitBooking = pUnits.filter((u) => u.status === 'booking').length;
+      const unitTerjual = pUnits.filter((u) => u.status === 'terjual').length;
+      const totalUnit = Math.max(p.totalUnit || 0, pUnits.length);
+      const rawType = String(p.tipe || '').toLowerCase();
+      const tipe = rawType.includes('subsidi') ? 'subsidi' : rawType.includes('mewah') ? 'mewah' : 'menengah';
+      const avgPrice = pUnits.length > 0
+        ? Math.round(pUnits.reduce((acc, u) => acc + Number(u.hargaCashKeras || 0), 0) / pUnits.length)
+        : tipe === 'subsidi' ? 166000000 : tipe === 'mewah' ? 900000000 : 550000000;
+      const aktualOmzet = pUnits
+        .filter((u) => u.status === 'terjual' || u.status === 'booking')
+        .reduce((acc, u) => acc + Number(u.hargaCashKeras || 0), 0);
+      const targetNetSales = Math.max(1, Math.ceil(totalUnit * 0.2));
+      byId.set(p.id, {
+        id: p.id,
+        kode: (p.kode || p.id.slice(0, 6)).toUpperCase(),
+        nama: p.nama,
+        tipe,
+        lokasi: p.lokasi || '-',
+        totalUnit,
+        unitTersedia: pUnits.length > 0 ? unitTersedia : totalUnit,
+        unitHold,
+        unitBooking,
+        unitTerjual,
+        targetLead: Math.max(10, totalUnit * 4),
+        aktualLead: 0,
+        targetBooking: Math.max(2, Math.ceil(totalUnit * 0.25)),
+        aktualBooking: unitBooking,
+        targetNetSales,
+        aktualNetSales: unitTerjual,
+        targetOmzet: targetNetSales * avgPrice,
+        aktualOmzet,
+      });
+    }
+
+    return Array.from(byId.values());
+  }, [realSummary, projects]);
+
   const filteredProjects = useMemo(() => {
-    return DIREKSI_PROJECTS.filter((p) => {
+    return direksiPortfolioProjects.filter((p) => {
       if (tipeFilter !== 'all' && p.tipe !== tipeFilter) return false;
       if (direksiProjectFilter !== 'all' && p.kode !== direksiProjectFilter) return false;
       return true;
     });
-  }, [tipeFilter, direksiProjectFilter]);
+  }, [direksiPortfolioProjects, tipeFilter, direksiProjectFilter]);
 
   const direksiSummary = useMemo(() => {
     const list = filteredProjects;
@@ -3320,7 +3366,7 @@ export default function App() {
                     assignedSe: l.seNama,
                     menitBerjalan: l.durasiMenit,
                     status: l.statusSla === 'aman' ? 'Aman' : l.statusSla === 'warning_sla' ? 'Peringatan 5 Mnt' : 'Dialihkan Pool',
-                  })) : LIVE_SLA_LEADS).map((l: any) => (
+                  })) : []).map((l: any) => (
                     <div key={l.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-2">
@@ -3379,21 +3425,33 @@ export default function App() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
-                    <p className="text-xs text-warmmuted">Lead Terancam 72 Jam</p>
-                    <p className="text-2xl font-extrabold text-terracotta mt-1">3 Lead</p>
-                    <p className="text-[11px] text-warmmuted mt-1">Budi Santoso (2), Dian Lestari (1)</p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
-                    <p className="text-xs text-warmmuted">Lead Dikembalikan ke Pool Bulan Ini</p>
-                    <p className="text-2xl font-extrabold text-espresso mt-1">5 Lead</p>
-                    <p className="text-[11px] text-warmmuted mt-1">Otomatis didistribusikan ulang</p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
-                    <p className="text-xs text-warmmuted">Kepatuhan Lead Response</p>
-                    <p className="text-2xl font-extrabold text-olive mt-1">94.2%</p>
-                    <p className="text-[11px] text-warmmuted mt-1">Sesuai standar KPI tim</p>
-                  </div>
+                  {(() => {
+                    const slaList = Array.isArray(realSummary?.liveSlaLeads) ? realSummary.liveSlaLeads : [];
+                    const warningList = slaList.filter((l: any) => l.statusSla === 'warning_sla');
+                    const poolList = slaList.filter((l: any) => l.statusSla === 'dialihkan_pool');
+                    const compliantCount = Math.max(0, slaList.length - warningList.length - poolList.length);
+                    const compliancePct = slaList.length > 0 ? ((compliantCount / slaList.length) * 100).toFixed(1) : '100.0';
+                    const warningNames = Array.from(new Set(warningList.map((l: any) => l.seNama).filter(Boolean))).slice(0, 3).join(', ');
+                    return (
+                      <>
+                        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
+                          <p className="text-xs text-warmmuted">Lead Terancam SLA</p>
+                          <p className="text-2xl font-extrabold text-terracotta mt-1">{warningList.length} Lead</p>
+                          <p className="text-[11px] text-warmmuted mt-1">{warningNames || 'Tidak ada lead melewati batas SLA'}</p>
+                        </div>
+                        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
+                          <p className="text-xs text-warmmuted">Lead Dikembalikan ke Pool</p>
+                          <p className="text-2xl font-extrabold text-espresso mt-1">{poolList.length} Lead</p>
+                          <p className="text-[11px] text-warmmuted mt-1">Otomatis didistribusikan ulang</p>
+                        </div>
+                        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
+                          <p className="text-xs text-warmmuted">Kepatuhan Lead Response</p>
+                          <p className="text-2xl font-extrabold text-olive mt-1">{compliancePct}%</p>
+                          <p className="text-[11px] text-warmmuted mt-1">Berdasarkan {slaList.length} lead tercatat di DB</p>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </section>
 
@@ -3931,8 +3989,8 @@ export default function App() {
                       className="min-h-[34px] px-3 rounded-lg text-xs font-semibold bg-sandstone text-espresso border border-warmborder cursor-pointer"
                     >
                       <option value="all">Semua Proyek</option>
-                      {DIREKSI_PROJECTS.map((p) => (
-                        <option key={p.kode} value={p.kode}>
+                      {direksiPortfolioProjects.map((p) => (
+                        <option key={p.id || p.kode} value={p.kode}>
                           {p.nama}
                         </option>
                       ))}
@@ -4131,18 +4189,24 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Konfirmasi Booking H+1</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">3 Transaksi</p>
+                  <p className="text-2xl font-extrabold text-espresso mt-1">
+                    {Array.isArray(realSummary?.bookingTransactions) ? realSummary.bookingTransactions.length : 0} Transaksi
+                  </p>
                   <p className="text-[11px] text-olive font-semibold mt-1">Wajib Rekening Resmi Developer</p>
                 </div>
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Pemberkasan KPR H+7</p>
-                  <p className="text-2xl font-extrabold text-terracotta mt-1">2 Berkas Menunggu</p>
+                  <p className="text-2xl font-extrabold text-terracotta mt-1">
+                    {Number(realSummary?.counts?.vaultPending || 0)} Berkas Menunggu
+                  </p>
                   <p className="text-[11px] text-warmmuted mt-1">Checklist KTP, NPWP, Rekening Koran</p>
                 </div>
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Pengajuan Multi-Bank H+10</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">2 Bank Paralel</p>
-                  <p className="text-[11px] text-warmmuted mt-1">Bank BTN &amp; Bank Mandiri</p>
+                  <p className="text-2xl font-extrabold text-espresso mt-1">
+                    {Number(realSummary?.counts?.kprApplications || 0)} Pengajuan Aktif
+                  </p>
+                  <p className="text-[11px] text-warmmuted mt-1">Terhubung ke proses SLIK &amp; SP3K DB</p>
                 </div>
               </div>
 
@@ -4503,7 +4567,7 @@ export default function App() {
                         dataPerubahan: String(a.summary || ''),
                         oleh: `${a.actor_name || 'System'} (${a.actor_role || ''})`,
                         waktu: a.created_at ? new Date(a.created_at).toLocaleTimeString('id-ID') : '-',
-                      })) : IT_AUDIT_LOGS).map((a: any) => (
+                      })) : []).map((a: any) => (
                         <tr key={a.id} className="hover:bg-sandstone/40">
                           <td className="py-3 px-4 font-mono font-bold text-warmmuted">{a.id}</td>
                           <td className="py-3 px-3 font-bold text-espresso font-mono">{a.tabel}</td>
@@ -4541,36 +4605,54 @@ export default function App() {
             <div className="space-y-6">
               {/* Summary Cards Digital Marketing */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Belanja Iklan</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">Rp 22.000.000</p>
-                  <p className="text-[11px] text-warmmuted mt-1">Alokasi Budget: Rp 32 Juta (68.7%)</p>
-                </div>
+                {(() => {
+                  const campaignsList = Array.isArray(realSummary?.campaigns) ? realSummary.campaigns : [];
+                  const totalSpend = campaignsList.reduce((acc: number, c: any) => acc + Number(c.spend_idr || 0), 0);
+                  const totalBudget = campaignsList.reduce((acc: number, c: any) => acc + Number(c.budget_idr || 0), 0);
+                  const totalLeads = Number(realSummary?.counts?.totalLeads ?? 0);
+                  const targetLeads = Math.max(100, (activeProject.totalUnit || 10) * 10);
+                  const leadProgress = Math.min(100, Math.round((totalLeads / targetLeads) * 100));
+                  const avgCpl = totalLeads > 0 ? Math.round(totalSpend / totalLeads) : 0;
+                  const bookingCount = Array.isArray(realSummary?.bookingTransactions) ? realSummary.bookingTransactions.length : 0;
+                  const costPerBooking = bookingCount > 0 ? Math.round(totalSpend / bookingCount) : 0;
+                  const budgetPct = totalBudget > 0 ? ((totalSpend / totalBudget) * 100).toFixed(1) : '0';
+                  return (
+                    <>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Belanja Iklan</p>
+                        <p className="text-2xl font-extrabold text-espresso mt-1">{rupiah(totalSpend)}</p>
+                        <p className="text-[11px] text-warmmuted mt-1">Alokasi Budget: {rupiah(totalBudget)} ({budgetPct}%)</p>
+                      </div>
 
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Leads Digital</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">
-                    491 <span className="text-sm font-normal text-warmmuted">/ 600 Leads</span>
-                  </p>
-                  <div className="mt-2 h-1.5 rounded-full bg-sandstone overflow-hidden">
-                    <div className="h-full bg-olive rounded-full" style={{ width: '81.8%' }}></div>
-                  </div>
-                </div>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Leads Digital</p>
+                        <p className="text-2xl font-extrabold text-espresso mt-1">
+                          {totalLeads} <span className="text-sm font-normal text-warmmuted">/ {targetLeads} Leads</span>
+                        </p>
+                        <div className="mt-2 h-1.5 rounded-full bg-sandstone overflow-hidden">
+                          <div className="h-full bg-olive rounded-full" style={{ width: `${leadProgress}%` }}></div>
+                        </div>
+                      </div>
 
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Rata-Rata CPL</p>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-lime-100 text-olive">Optimal</span>
-                  </div>
-                  <p className="text-2xl font-extrabold text-olive mt-1">Rp 44.806</p>
-                  <p className="text-[11px] text-warmmuted mt-1">SOP Target: ≤ Rp 60.000 / lead</p>
-                </div>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Rata-Rata CPL</p>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-lime-100 text-olive">
+                            {avgCpl <= 60000 ? 'Optimal' : 'Perlu Optimasi'}
+                          </span>
+                        </div>
+                        <p className="text-2xl font-extrabold text-olive mt-1">{rupiah(avgCpl)}</p>
+                        <p className="text-[11px] text-warmmuted mt-1">SOP Target: ≤ Rp 60.000 / lead</p>
+                      </div>
 
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Biaya Per Booking</p>
-                  <p className="text-2xl font-extrabold text-terracotta mt-1">Rp 2.750.000</p>
-                  <p className="text-[11px] text-olive font-semibold mt-1">Efisien (Target ≤ Rp 4 Jt)</p>
-                </div>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Biaya Per Booking</p>
+                        <p className="text-2xl font-extrabold text-terracotta mt-1">{rupiah(costPerBooking)}</p>
+                        <p className="text-[11px] text-olive font-semibold mt-1">{bookingCount} Booking tercatat di DB</p>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Tabel Kampanye & Kinerja Iklan */}
@@ -4691,7 +4773,13 @@ export default function App() {
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  {AI_AD_INSIGHTS.map((ai) => (
+                  {(realSummary?.campaigns?.length ? realSummary.campaigns.map((c: any) => ({
+                    id: String(c.campaign_code || c.id || '').slice(0, 12),
+                    tipe: String(c.platform || c.status || 'Kampanye Iklan'),
+                    pesan: `${c.campaign_name || c.title || 'Kampanye'} — ${Number(c.leads_count || 0)} lead masuk`,
+                    rekomendasi: String(c.ai_recommendation || 'Pantau CPL dan konversi lead ke booking secara berkala.'),
+                    dampak: `CPL Rp ${Number(c.cpl_idr || 0).toLocaleString('id-ID')}`,
+                  })) : []).map((ai: any) => (
                     <div key={ai.id} className="p-4 rounded-xl bg-white/10 border border-white/15 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-amber-300">{ai.tipe}</span>
@@ -4728,7 +4816,7 @@ export default function App() {
                       seName: fb.seName,
                       waktu: 'Terbaru',
                       label: fb.quality === 'SPAM' || fb.quality === 'INVALID' ? 'Tidak Valid' : 'Valid',
-                    })) : SE_LEAD_FEEDBACKS).map((fb: any) => (
+                    })) : []).map((fb: any) => (
                       <div key={fb.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
                         <div>
                           <div className="flex items-center gap-2">

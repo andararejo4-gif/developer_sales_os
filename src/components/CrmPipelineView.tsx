@@ -70,6 +70,20 @@ export function CrmPipelineView({
   const [showAddLeadModal, setShowAddLeadModal] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [dataSourceMode, setDataSourceMode] = useState<'db' | 'local'>('local');
+  const [dbSeNames, setDbSeNames] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    fetch(`/api/dashboard/summary?projectId=${encodeURIComponent(projectId)}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.seTeamPerformance)) return;
+        const names = json.seTeamPerformance.map((s: any) => String(s.nama || '').trim()).filter(Boolean);
+        setDbSeNames(Array.from(new Set(names)));
+      })
+      .catch(() => { /* ignore */ });
+    return () => { active = false; };
+  }, [projectId]);
 
   useEffect(() => {
     let active = true;
@@ -595,9 +609,21 @@ export function CrmPipelineView({
                 <div>
                   <label className="font-bold text-espresso block mb-1">Sales Executive Ditugaskan</label>
                   <select name="se" className="w-full px-3 py-2 rounded-xl border border-warmborder bg-sandstone">
-                    <option value="SE 001 Budi Santoso">SE 001 Budi Santoso</option>
-                    <option value="SE 002 Denny Pratama">SE 002 Denny Pratama</option>
-                    <option value="SE 003 Maya Anggraini">SE 003 Maya Anggraini</option>
+                    {(() => {
+                      const seOptions = Array.from(
+                        new Set([
+                          ...dbSeNames,
+                          ...leads.map((l) => l.assignedSeName).filter((n) => n && n !== 'SE'),
+                        ])
+                      );
+                      return seOptions.length > 0 ? (
+                        seOptions.map((name) => (
+                          <option key={name} value={name}>{name}</option>
+                        ))
+                      ) : (
+                        <option value="Sales Executive">Sales Executive (Belum ada data SE di DB)</option>
+                      );
+                    })()}
                   </select>
                 </div>
 
