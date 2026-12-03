@@ -271,10 +271,21 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       return;
     }
 
+    const projectUnits = loadUnitsForProject(projectId);
+    const matchedUnit = projectUnits.find(
+      (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})` === unitInterest.trim()
+    );
+    const baseUnitPrice = Number(matchedUnit?.hargaCashKeras || 500000000);
+    const referralPercent =
+      partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+        ? partnerConfig.referralPartner.defaultAmount
+        : partnerConfig.salesPartner.commissionPercent;
     const rewardCalculated =
       effectivePartnerRole === 'SALES_PARTNER'
-        ? 500000000 * (partnerConfig.salesPartner.commissionPercent / 100)
-        : partnerConfig.referralPartner.defaultAmount;
+        ? Math.round(baseUnitPrice * (partnerConfig.salesPartner.commissionPercent / 100))
+        : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+          ? Math.round(baseUnitPrice * (referralPercent / 100))
+          : partnerConfig.referralPartner.defaultAmount;
 
     try {
       const res = await fetch('/api/referrals', {
@@ -420,7 +431,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   Program Mitra &amp; Rekanan Penjualan
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sandstone text-espresso/85 border border-warmborder">
-                  Referral: Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt &middot; Sales Partner: {partnerConfig.salesPartner.commissionPercent}%
+                  Referral: {partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`} &middot; Sales Partner: {partnerConfig.salesPartner.commissionPercent}%
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-warmmuted mt-0.5">
@@ -589,7 +600,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 <span className="font-bold text-terracotta">
                   {userRole === 'SALES_PARTNER'
                     ? `Sales Partner / Agen (${partnerConfig.salesPartner.commissionPercent}%)`
-                    : `Referral Partner (Rp ${formatNominalId(partnerConfig.referralPartner.defaultAmount)})`}
+                    : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                      ? `Referral Partner (${partnerConfig.referralPartner.defaultAmount}%)`
+                      : `Referral Partner (Rp ${formatNominalId(partnerConfig.referralPartner.defaultAmount)})`}
                 </span>
               </div>
             ) : (
@@ -601,7 +614,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     onChange={(e) => setPartnerRoleInput(e.target.value as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
                     className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-semibold"
                   >
-                    <option value="REFERRAL_PARTNER">Referral Partner (Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt)</option>
+                    <option value="REFERRAL_PARTNER">
+                      Referral Partner ({partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`})
+                    </option>
                     <option value="SALES_PARTNER">Sales Partner / Agen ({partnerConfig.salesPartner.commissionPercent}%)</option>
                   </select>
                 </div>
@@ -696,7 +711,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
                 {partnerRoleInput === 'SALES_PARTNER'
                   ? `SLA Respon: <${partnerConfig.salesPartner.slaFirstResponseMinutes} mnt · Override Inhouse: ${partnerConfig.salesPartner.inhouseOverridePercent}%`
-                  : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
+                  : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                    ? `Komisi Referral: ${partnerConfig.referralPartner.defaultAmount}% dari harga unit saat akad`
+                    : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
               </div>
             </div>
           </div>
@@ -1146,24 +1163,30 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="font-medium text-espresso block mb-1">Fee Tetap per Akad (Rp)</label>
+                    <label className="font-medium text-espresso block mb-1">
+                      {partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                        ? 'Komisi Referral per Akad (%)'
+                        : 'Fee Tetap per Akad (Rp)'}
+                    </label>
                     <input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatNominalId(partnerConfig.referralPartner.defaultAmount)}
+                      type="number"
+                      step={partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? '0.5' : '100000'}
+                      value={partnerConfig.referralPartner.defaultAmount}
                       onChange={(e) =>
                         setPartnerConfig({
                           ...partnerConfig,
                           referralPartner: {
                             ...partnerConfig.referralPartner,
-                            defaultAmount: parseNominalId(e.target.value),
+                            defaultAmount: Number(e.target.value) || 0,
                           },
                         })
                       }
                       className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold font-mono"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
-                      Rekomendasi blueprint: Rp 2.500.000 – Rp 5.000.000
+                      {partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                        ? 'Standar persentase komisi referral: 2% saat akad'
+                        : 'Rekomendasi blueprint: Rp 2.500.000 – Rp 5.000.000'}
                     </span>
                   </div>
                   <div>

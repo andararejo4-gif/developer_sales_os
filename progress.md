@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-206 | 2026-12-03 | Ubah Skema Komisi Referral Partner Menjadi 2% (Hapus Flat Fee Rp 5 Jt)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/foundations/partner-scheme-config.ts` (`DEFAULT_PARTNER_CONFIG.referralPartner` diubah menjadi `feeType: 'PERCENTAGE'`, `defaultAmount: 2.0`), & `src/components/ReferralProgramPage.tsx` (tampilkan `2%`, hitung komisi `2%` dari harga unit proyek terpilih saat akad, perbarui label form & modal konfigurasi).
+- Alasan/keputusan: Menyamakan skema komisi Referral Partner dan Sales Partner menjadi 2% tanpa nominal flat Rp 5 juta.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.42s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-205 | 2026-12-03 | Otomatisasi Identitas Pengirim pada Portal Mitra (`SALES_PARTNER` & `REFERRAL_PARTNER`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

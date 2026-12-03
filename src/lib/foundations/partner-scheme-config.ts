@@ -48,11 +48,11 @@ export const DEFAULT_PARTNER_CONFIG: PartnerSchemeCustomConfig = {
   projectName: 'The Park Townhouse Sukoharjo',
   updatedAt: new Date().toISOString(),
   referralPartner: {
-    feeType: 'FIXED',
-    defaultAmount: 5000000,
-    minFee: 2500000,
-    maxFee: 5000000,
-    description: 'Ringan, hanya share link/QR/form consent, tanpa urusan teknis KPR/closing.',
+    feeType: 'PERCENTAGE',
+    defaultAmount: 2.0,
+    minFee: 1,
+    maxFee: 5,
+    description: 'Ringan, hanya share link/QR/form consent, komisi persentase 2% saat akad.',
     autoApprovePayoutThreshold: 5000000,
   },
   salesPartner: {
