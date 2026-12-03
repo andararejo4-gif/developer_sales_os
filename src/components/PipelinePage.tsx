@@ -2578,7 +2578,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                     {/* Grid Kiri: Analisis AI · Grid Kanan: Preview Tampilan Chat WhatsApp */}
                     {(analysis || isAiWorking) && (
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-                        <div className="lg:col-span-7 space-y-2.5 text-xs">
+                        <div className={isSalesPartner ? 'lg:col-span-12 space-y-2.5 text-xs' : 'lg:col-span-7 space-y-2.5 text-xs'}>
                           {isAiWorking ? (
                             /* ANIMASI SKELETON TEMPAT 1: HASIL ANALISIS AI, POIN KUAT, SARAN TAKTIS & PERTANYAAN BANT */
                             <div className="space-y-2.5" aria-busy="true" aria-live="polite">
@@ -2678,7 +2678,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                           )}
                         </div>
 
-                        {/* Sisi Kanan: Preview Tampilan Pesan WhatsApp */}
+                        {/* Sisi Kanan: Preview Tampilan Pesan WhatsApp (Khusus Internal SE) */}
+                        {!isSalesPartner && (
                         <div className="lg:col-span-5 rounded-2xl overflow-hidden border border-warmborder flex flex-col justify-between bg-[#ECE5DD]">
                           {/* Top Bar WhatsApp */}
                           <div className="px-3.5 py-2.5 bg-[#075E54] text-white flex items-center justify-between gap-2">
@@ -2984,8 +2985,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                             )}
                           </div>
                         </div>
+                        )}
                       </div>
                     )}
+                    {!isSalesPartner && (
                     <div className="mt-2 flex justify-end">
                       <button
                         type="button"
@@ -3016,6 +3019,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                         Atur Jadwal Follow-Up AI →
                       </button>
                     </div>
+                    )}
                   </div>
                 )}
               </article>
