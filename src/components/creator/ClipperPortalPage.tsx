@@ -9,6 +9,7 @@ import {
   Sparkles,
   Eye,
   Plus,
+  RefreshCw,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { buildShortTrackLink } from '../../lib/creator/creator-desk-store';
@@ -46,8 +47,8 @@ export const ClipperPortalPage: React.FC<ClipperPortalPageProps> = ({
   const [creatingLink, setCreatingLink] = useState(false);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [videoUrl, setVideoUrl] = useState('');
-  const [viewsCount, setViewsCount] = useState('');
   const [submittingViews, setSubmittingViews] = useState(false);
+  const [refreshingId, setRefreshingId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
   const currentOrigin =
@@ -141,9 +142,8 @@ export const ClipperPortalPage: React.FC<ClipperPortalPageProps> = ({
 
   const handleSubmitViews = async (e: React.FormEvent) => {
     e.preventDefault();
-    const numericViews = Math.floor(Number(viewsCount.replace(/\D/g, '')) || 0);
-    if (!videoUrl.trim() || numericViews < 1000) {
-      setToast('Isi URL video dan minimal 1.000 views.');
+    if (!videoUrl.trim() || !/^https?:\/\//i.test(videoUrl.trim())) {
+      setToast('Masukkan URL video valid (https://...).');
       return;
     }
     setSubmittingViews(true);
@@ -155,21 +155,45 @@ export const ClipperPortalPage: React.FC<ClipperPortalPageProps> = ({
         body: JSON.stringify({
           projectId,
           videoUrl: videoUrl.trim(),
-          viewsCount: numericViews,
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok) {
         setVideoUrl('');
-        setViewsCount('');
         await loadClipperData();
-        setToast(`Views tercatat! Insentif Rp ${Number(json.viewLog?.reward_idr || 0).toLocaleString('id-ID')} masuk saldo.`);
-        setTimeout(() => setToast(null), 3500);
+        const detectedViews = Number(json.viewLog?.views_count || 0);
+        const reward = Number(json.viewLog?.reward_idr || 0);
+        setToast(
+          detectedViews > 0
+            ? `Views terdeteksi otomatis: ${detectedViews.toLocaleString('id-ID')} views (+Rp ${reward.toLocaleString('id-ID')}).`
+            : 'Konten tersimpan. Platform membatasi baca views otomatis — klik Cek Ulang atau tunggu verifikasi Admin.'
+        );
+        setTimeout(() => setToast(null), 4000);
       } else {
-        setToast(json.error || 'Gagal mencatat views.');
+        setToast(json.error || 'Gagal membaca views konten.');
       }
     } finally {
       setSubmittingViews(false);
+    }
+  };
+
+  const handleRefreshViews = async (id: string) => {
+    setRefreshingId(id);
+    try {
+      const res = await fetch('/api/clipper-views', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ id }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        await loadClipperData();
+        setToast(`Views diperbarui: ${Number(json.viewLog?.views_count || 0).toLocaleString('id-ID')} views.`);
+        setTimeout(() => setToast(null), 3000);
+      }
+    } finally {
+      setRefreshingId(null);
     }
   };
 
@@ -314,40 +338,27 @@ export const ClipperPortalPage: React.FC<ClipperPortalPageProps> = ({
         </div>
       </div>
 
-      {/* Lapor Konten & Views (Rp 3.000 / 1.000 views) */}
+      {/* Konten Video & Deteksi Views Otomatis (Rp 3.000 / 1.000 views) */}
       <section className="bg-white border border-warmborder rounded-2xl p-5 sm:p-6 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-warmborder">
           <div>
             <h2 className="text-sm sm:text-base font-bold text-espresso flex items-center gap-2">
-              <Eye className="size-4 text-terracotta" /> Lapor Views Konten (Rp 3.000 / 1.000 Views)
+              <Eye className="size-4 text-terracotta" /> Daftarkan Konten Video (Rp 3.000 / 1.000 Views)
             </h2>
             <p className="text-xs text-warmmuted mt-0.5">
-              Masukkan tautan video TikTok / Reels / Shorts dan jumlah views untuk menambah saldo Anda.
+              Masukkan URL video TikTok / Reels / YouTube Shorts Anda — sistem akan membaca jumlah views langsung dari kontennya.
             </p>
           </div>
         </div>
 
         <form onSubmit={handleSubmitViews} className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
-          <div className="sm:col-span-6">
+          <div className="sm:col-span-9">
             <label className="font-semibold text-espresso block mb-1">URL Video Konten</label>
             <input
               type="url"
               value={videoUrl}
               onChange={(e) => setVideoUrl(e.target.value)}
-              placeholder="https://www.tiktok.com/@username/video/..."
-              required
-              className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/40 text-espresso"
-            />
-          </div>
-          <div className="sm:col-span-3">
-            <label className="font-semibold text-espresso block mb-1">Jumlah Views</label>
-            <input
-              type="number"
-              min={1000}
-              step={1000}
-              value={viewsCount}
-              onChange={(e) => setViewsCount(e.target.value)}
-              placeholder="Contoh: 10000"
+              placeholder="https://www.tiktok.com/@username/video/... atau https://youtube.com/shorts/..."
               required
               className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/40 text-espresso"
             />
@@ -359,7 +370,7 @@ export const ClipperPortalPage: React.FC<ClipperPortalPageProps> = ({
               className="w-full h-9 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white font-bold flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <Plus className="size-3.5" />
-              <span>{submittingViews ? 'Menyimpan...' : 'Klaim Views'}</span>
+              <span>{submittingViews ? 'Membaca Views...' : 'Cek & Simpan Konten'}</span>
             </button>
           </div>
         </form>
@@ -368,21 +379,35 @@ export const ClipperPortalPage: React.FC<ClipperPortalPageProps> = ({
           <div className="divide-y divide-warmborder border border-warmborder rounded-xl overflow-hidden text-xs">
             {viewLogs.map((v) => (
               <div key={v.id} className="p-3 flex flex-wrap items-center justify-between gap-2 bg-white">
-                <a
-                  href={v.video_url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="font-mono text-terracotta hover:underline truncate max-w-md"
-                >
-                  {v.video_url}
-                </a>
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="min-w-0">
+                  <a
+                    href={v.video_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-mono text-terracotta hover:underline truncate block max-w-md"
+                  >
+                    {v.video_url}
+                  </a>
+                  <span className="text-[10px] text-warmmuted">
+                    Status: {v.verification_status === 'TERVERIFIKASI' ? 'Terverifikasi Otomatis' : 'Menunggu Verifikasi / Cek Ulang'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2.5 shrink-0">
                   <span className="font-semibold text-espresso">
                     {Number(v.views_count || 0).toLocaleString('id-ID')} views
                   </span>
                   <span className="font-bold text-olive">
                     +Rp {Number(v.reward_idr || 0).toLocaleString('id-ID')}
                   </span>
+                  <button
+                    type="button"
+                    onClick={() => handleRefreshViews(v.id)}
+                    disabled={refreshingId === v.id}
+                    className="h-7 px-2.5 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-semibold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                  >
+                    <RefreshCw className={`size-3 ${refreshingId === v.id ? 'animate-spin' : ''}`} />
+                    <span>Cek Ulang</span>
+                  </button>
                 </div>
               </div>
             ))}

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-209 | 2026-12-03 | Deteksi Views Otomatis dari URL Video Konten Clipper (Tanpa Input Manual)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` & `server/partner-access.ts` (`POST/PATCH /api/clipper-views` otomatis mengambil jumlah views dari metadata publik URL video YouTube/Shorts/TikTok/Instagram Reels dan menghitung Rp 3.000/1.000 views; jika platform membatasi akses publik, status `PERLU_VERIFIKASI_ADMIN`), & `src/components/creator/ClipperPortalPage.tsx` (hapus input manual `Jumlah Views`, ganti dengan **URL Video Konten** + tombol **Cek Ulang**).
+- Alasan/keputusan: Mencegah input jumlah views manual oleh Clipper; views dibaca langsung dari kontennya.
+- Verifikasi: `rtk bun run build` (`✓ built in 965ms`) & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Restart backend lokal agar endpoint baru & auto-fetch views aktif.
+
 ## P-208 | 2026-12-03 | Daftar Link Clipper, Saldo & Penarikan Dana Mitra (3rb/1000 Views & 3rb/Visit)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

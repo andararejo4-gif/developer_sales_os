@@ -7207,22 +7207,130 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
       const videoUrl = String(body.videoUrl || '').trim();
-      const viewsCount = Math.max(0, Math.floor(Number(body.viewsCount || 0)));
-      if (!videoUrl || viewsCount < 1000) {
-        sendJson(res, 400, { ok: false, error: 'URL video wajib diisi dan minimal 1.000 views.' });
+      if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) {
+        sendJson(res, 400, { ok: false, error: 'URL video valid (https://...) wajib diisi.' });
         return;
       }
+
+      const fetchPublicVideoViews = async (urlStr: string): Promise<{ views: number; status: string }> => {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 7000);
+          const resp = await fetch(urlStr, {
+            signal: ctrl.signal,
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+              'Accept-Language': 'id-ID,id;q=0.9,en;q=0.8',
+            },
+          });
+          clearTimeout(timer);
+          if (!resp.ok) return { views: 0, status: 'PERLU_VERIFIKASI_ADMIN' };
+          const html = await resp.text();
+          // YouTube / Shorts
+          const ytMatch =
+            html.match(/"viewCount"\s*:\s*"(\d+)"/) ||
+            html.match(/itemprop="interactionCount"\s+content="(\d+)"/i);
+          if (ytMatch?.[1]) {
+            return { views: Math.max(0, Number(ytMatch[1]) || 0), status: 'TERVERIFIKASI' };
+          }
+          // TikTok
+          const ttMatch = html.match(/"playCount"\s*:\s*(\d+)/);
+          if (ttMatch?.[1]) {
+            return { views: Math.max(0, Number(ttMatch[1]) || 0), status: 'TERVERIFIKASI' };
+          }
+          // Instagram Reels
+          const igMatch =
+            html.match(/"video_view_count"\s*:\s*(\d+)/) ||
+            html.match(/"play_count"\s*:\s*(\d+)/);
+          if (igMatch?.[1]) {
+            return { views: Math.max(0, Number(igMatch[1]) || 0), status: 'TERVERIFIKASI' };
+          }
+          return { views: 0, status: 'PERLU_VERIFIKASI_ADMIN' };
+        } catch {
+          return { views: 0, status: 'PERLU_VERIFIKASI_ADMIN' };
+        }
+      };
+
+      const detected = await fetchPublicVideoViews(videoUrl);
       // Rp 3.000 per 1.000 views
-      const rewardIdr = Math.floor(viewsCount / 1000) * 3000;
+      const rewardIdr = Math.floor(detected.views / 1000) * 3000;
       const inserted = await sql`
         INSERT INTO sales_os.clipper_view_logs (
-          tenant_id, project_id, user_email, user_name, video_url, views_count, reward_idr
+          tenant_id, project_id, user_email, user_name, video_url, views_count, reward_idr, verification_status
         ) VALUES (
-          ${user.tenantId}, ${projectId}, ${user.email}, ${user.name}, ${videoUrl}, ${viewsCount}, ${rewardIdr}
+          ${user.tenantId}, ${projectId}, ${user.email}, ${user.name}, ${videoUrl}, ${detected.views}, ${rewardIdr}, ${detected.status}
         )
         RETURNING *
       `;
       sendJson(res, 201, { ok: true, viewLog: inserted[0] });
+      return;
+    }
+
+    if (pathname === '/api/clipper-views' && req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const id = String(body.id || '').trim();
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: 'ID konten wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT * FROM sales_os.clipper_view_logs
+        WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      if (rows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Konten tidak ditemukan.' });
+        return;
+      }
+      const existing = rows[0];
+      const isInternalAdmin = ['DIREKSI', 'ADMIN', 'SM', 'DIGITAL_MARKETING', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isInternalAdmin && String(existing.user_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Tidak berhak memperbarui konten ini.' });
+        return;
+      }
+
+      let nextViews = Number(existing.views_count || 0);
+      let nextStatus = String(existing.verification_status || 'PERLU_VERIFIKASI_ADMIN');
+      if (isInternalAdmin && body.viewsCount !== undefined) {
+        nextViews = Math.max(0, Math.floor(Number(body.viewsCount || 0)));
+        nextStatus = 'TERVERIFIKASI';
+      } else {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 7000);
+          const resp = await fetch(String(existing.video_url), {
+            signal: ctrl.signal,
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+            },
+          });
+          clearTimeout(timer);
+          if (resp.ok) {
+            const html = await resp.text();
+            const m =
+              html.match(/"viewCount"\s*:\s*"(\d+)"/) ||
+              html.match(/itemprop="interactionCount"\s+content="(\d+)"/i) ||
+              html.match(/"playCount"\s*:\s*(\d+)/) ||
+              html.match(/"video_view_count"\s*:\s*(\d+)/) ||
+              html.match(/"play_count"\s*:\s*(\d+)/);
+            if (m?.[1]) {
+              nextViews = Math.max(nextViews, Number(m[1]) || 0);
+              nextStatus = 'TERVERIFIKASI';
+            }
+          }
+        } catch {
+          /* biarkan status tetap */
+        }
+      }
+
+      const nextReward = Math.floor(nextViews / 1000) * 3000;
+      const updated = await sql`
+        UPDATE sales_os.clipper_view_logs
+        SET views_count = ${nextViews}, reward_idr = ${nextReward}, verification_status = ${nextStatus}
+        WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
+        RETURNING *
+      `;
+      sendJson(res, 200, { ok: true, viewLog: updated[0] });
       return;
     }
 
@@ -10559,8 +10667,13 @@ async function ensureSeOpsTables(): Promise<void> {
       video_url TEXT NOT NULL,
       views_count INTEGER NOT NULL DEFAULT 0,
       reward_idr BIGINT NOT NULL DEFAULT 0,
+      verification_status TEXT NOT NULL DEFAULT 'TERVERIFIKASI',
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE sales_os.clipper_view_logs
+      ADD COLUMN IF NOT EXISTS verification_status TEXT NOT NULL DEFAULT 'TERVERIFIKASI'
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.complaint_tickets (
