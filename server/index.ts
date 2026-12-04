@@ -6469,6 +6469,11 @@ const server = http.createServer(async (req, res) => {
       const rows = await sql`
         SELECT
           r.*,
+          pl.stage AS pipeline_stage,
+          pl.bant_total,
+          pl.grade,
+          pl.domicile,
+          pl.next_action,
           CASE
             WHEN r.first_response_at IS NULL AND r.status = 'TERDAFTAR'
               THEN GREATEST(0, ROUND(EXTRACT(EPOCH FROM (NOW() - r.created_at)) / 60))::int
@@ -6480,6 +6485,7 @@ const server = http.createServer(async (req, res) => {
             ELSE r.sla_breach
           END AS effective_sla_breach
         FROM sales_os.referral_leads r
+        LEFT JOIN sales_os.pipeline_leads pl ON pl.id = r.lead_id
         WHERE r.tenant_id = ${user.tenantId}
           ${projectIdParam ? sql`AND r.project_id = ${projectIdParam}` : sql``}
           ${isExternalPartnerRole(user.role)
@@ -6489,7 +6495,63 @@ const server = http.createServer(async (req, res) => {
             : sql``}
         ORDER BY r.created_at DESC
       `;
-      sendJson(res, 200, { ok: true, referrals: rows });
+
+      let combinedRows: any[] = rows as any[];
+      if (user.role === 'SALES_PARTNER') {
+        const linkedLeadIds = new Set(
+          rows.map((r: any) => (r.lead_id ? String(r.lead_id) : '')).filter(Boolean)
+        );
+        const spPipelineRows = await sql`
+          SELECT id, owner_se_name, full_name, phone_wa, domicile, stage, bant_total, grade,
+                 unit_interest, unit_price_idr, next_action, created_at, updated_at
+          FROM sales_os.pipeline_leads
+          WHERE tenant_id = ${user.tenantId}
+            AND LOWER(owner_se_email) = LOWER(${user.email})
+          ORDER BY created_at DESC
+        `;
+        const extraFromPipeline = spPipelineRows
+          .filter((pl: any) => !linkedLeadIds.has(String(pl.id)))
+          .map((pl: any) => {
+            const st = String(pl.stage || 'NEW');
+            const mappedStatus =
+              st === 'PPJB_AKAD'
+                ? 'AKAD_SELESAI'
+                : ['BOOKING', 'DP_KPR_PROCESS'].includes(st)
+                ? 'BOOKING'
+                : ['APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION'].includes(st)
+                ? 'SURVEI_LOKASI'
+                : st === 'CLOSED_LOST'
+                ? 'BATAL'
+                : 'TERDAFTAR';
+            const unitPrice = Number(pl.unit_price_idr || 650000000);
+            return {
+              id: String(pl.id),
+              lead_id: String(pl.id),
+              advocate_name: String(pl.owner_se_name || user.name),
+              advocate_phone: user.phone || '',
+              advocate_type: 'AGENT_EXTERNAL',
+              referred_friend_name: String(pl.full_name || '-'),
+              referred_friend_phone: String(pl.phone_wa || ''),
+              unit_interest: String(pl.unit_interest || ''),
+              status: mappedStatus,
+              reward_amount: Math.round(unitPrice * 0.0175),
+              reward_status: st === 'PPJB_AKAD' ? 'SIAP_CAIR' : 'PENDING_AKAD',
+              registered_at: pl.created_at ? new Date(pl.created_at).toISOString().slice(0, 10) : '-',
+              partner_role: 'SALES_PARTNER',
+              lead_response_minutes: null,
+              sla_breach: false,
+              pipeline_stage: st,
+              bant_total: pl.bant_total !== null && pl.bant_total !== undefined ? Number(pl.bant_total) : undefined,
+              grade: pl.grade ? String(pl.grade) : undefined,
+              domicile: pl.domicile ? String(pl.domicile) : undefined,
+              next_action: pl.next_action ? String(pl.next_action) : undefined,
+              from_pipeline: true,
+            };
+          });
+        combinedRows = [...rows, ...extraFromPipeline];
+      }
+
+      sendJson(res, 200, { ok: true, referrals: combinedRows });
       return;
     }
 

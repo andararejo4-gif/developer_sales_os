@@ -49,6 +49,10 @@ export interface ReferralLeadRecord {
   partnerRole?: 'REFERRAL_PARTNER' | 'SALES_PARTNER';
   leadResponseMinutes?: number;
   slaBreach?: boolean;
+  pipelineStage?: string;
+  bantTotal?: number;
+  grade?: string;
+  fromPipeline?: boolean;
 }
 
 interface ReferralProgramPageProps {
@@ -188,6 +192,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   ? Number(r.lead_response_minutes)
                   : undefined,
             slaBreach: Boolean(r.effective_sla_breach ?? r.sla_breach),
+            pipelineStage: r.pipeline_stage ? String(r.pipeline_stage) : undefined,
+            bantTotal: r.bant_total !== null && r.bant_total !== undefined ? Number(r.bant_total) : undefined,
+            grade: r.grade ? String(r.grade) : undefined,
+            fromPipeline: Boolean(r.from_pipeline),
           }))
         );
       }
@@ -1423,8 +1431,8 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </div>
           ) : (
             filteredReferrals.map((item) => {
-              const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
-              const display = isExternalPartner
+              const shouldMaskPii = userRole === 'REFERRAL_PARTNER';
+              const display = shouldMaskPii
                 ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
                 : { maskedName: item.referredFriendName, maskedPhone: item.referredFriendPhone };
               return (
@@ -1558,16 +1566,21 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     </td>
                     <td className="py-3 px-4">
                       {(() => {
-                        const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
-                        const display = isExternalPartner
+                        const shouldMaskPii = userRole === 'REFERRAL_PARTNER';
+                        const display = shouldMaskPii
                           ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
                           : { maskedName: item.referredFriendName, maskedPhone: item.referredFriendPhone };
                         return (
                           <>
                             <div className="font-semibold text-espresso">
                               {display.maskedName}
-                              {isExternalPartner && (
+                              {shouldMaskPii && (
                                 <span className="ml-1.5 text-[9px] font-normal text-warmmuted">(E6 Terlindungi)</span>
+                              )}
+                              {item.bantTotal !== undefined && (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sandstone border border-warmborder text-[10px] font-semibold text-espresso">
+                                  BANT {item.bantTotal}/12{item.grade ? ` · ${item.grade}` : ''}
+                                </span>
                               )}
                             </div>
                             <div className="text-[11px] text-warmmuted mt-0.5">{display.maskedPhone}</div>
@@ -1591,6 +1604,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                         {item.status === 'AKAD_SELESAI' && <CheckCircle2 className="size-3" />}
                         {item.status.replace('_', ' ')}
                       </span>
+                      {item.pipelineStage && (
+                        <div className="text-[10px] text-terracotta font-semibold mt-0.5">
+                          Pipeline: {item.pipelineStage.replace(/_/g, ' ')}
+                        </div>
+                      )}
                       <div className="text-[10px] text-warmmuted flex items-center gap-1 mt-1">
                         <Calendar className="size-3" /> {item.registeredAt}
                       </div>
@@ -1616,6 +1634,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
+                      {item.fromPipeline ? (
+                        <span className="inline-flex items-center px-2 py-1 rounded bg-sandstone border border-warmborder text-[10px] font-semibold text-espresso/80">
+                          Sinkron Pipeline
+                        </span>
+                      ) : (
                       <div className="inline-flex items-center justify-end gap-1.5">
                         {item.rewardStatus === 'SIAP_CAIR' && (
                           <button
@@ -1660,6 +1683,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                           <Trash2 className="size-3.5" />
                         </button>
                       </div>
+                      )}
                     </td>
                   </tr>
                   {editingId === item.id && (

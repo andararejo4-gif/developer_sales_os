@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-223 | 2026-12-04 | Sinkronkan Lead Pipeline Milik `SALES_PARTNER` ke Tabel Dashboard Sales Mitra
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/referrals` untuk `SALES_PARTNER` ikut menggabungkan lead dari `sales_os.pipeline_leads` milik `owner_se_email = user.email` yang belum tercatat di `referral_leads`, lengkap dengan `pipeline_stage`, `bant_total`, dan `grade`), & `src/components/ReferralProgramPage.tsx` (tampilkan `BANT` & `Pipeline` stage di tabel dashboard, serta nonaktifkan masking PII untuk `SALES_PARTNER` agar bisa memantau leadnya sendiri).
+- Alasan/keputusan: Sebelumnya lead `SALES_PARTNER` yang sudah ada di `/pipeline` tidak muncul di tabel Dashboard Sales Mitra.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-222 | 2026-12-04 | Sembunyikan Switcher `Proyek Aktif` & `+ Tambah Proyek` untuk `SP`, `Referral`, dan `Clipper`
 - Oleh: Saya (IT-kantor)
 - Status: selesai
