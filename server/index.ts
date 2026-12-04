@@ -6249,16 +6249,65 @@ const server = http.createServer(async (req, res) => {
         ORDER BY u.role DESC, u.name ASC
       `;
       const supervisorRows = await sql`
-        SELECT email, name, phone
+        SELECT email, name, phone, team_code
         FROM sales_os.app_users
         WHERE tenant_id = ${user.tenantId} AND role = 'SE' AND is_active = TRUE
         ORDER BY name ASC
       `;
+      const seTeamInfo = user.role === 'SE' ? await getOrCreateTeamCode(user) : null;
       sendJson(res, 200, {
         ok: true,
         partners: partnerRows,
         supervisors: supervisorRows,
         supervisor: null,
+        seTeamCode: seTeamInfo?.teamCode || null,
+      });
+      return;
+    }
+
+    if (pathname === '/api/partners/link-se-code' && req.method === 'POST') {
+      if (user.role !== 'SALES_PARTNER' && user.role !== 'REFERRAL_PARTNER') {
+        sendJson(res, 403, { ok: false, error: 'Hanya Sales Partner atau Referral Partner yang dapat menautkan kode SE.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const seCode = String(body.seCode || '').trim().toUpperCase();
+      if (!seCode) {
+        sendJson(res, 400, { ok: false, error: 'Kode SE pembina wajib diisi.' });
+        return;
+      }
+      const seRows = await sql`
+        SELECT email, name, phone
+        FROM sales_os.app_users
+        WHERE tenant_id = ${user.tenantId}
+          AND role = 'SE'
+          AND is_active = TRUE
+          AND UPPER(COALESCE(team_code, '')) = ${seCode}
+        LIMIT 1
+      `;
+      if (seRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: `Kode SE "${seCode}" tidak ditemukan atau akun SE sedang nonaktif.` });
+        return;
+      }
+      const se = seRows[0];
+      const seEmail = String(se.email).trim().toLowerCase();
+      await sql`
+        UPDATE sales_os.app_users
+        SET supervisor_se_email = ${seEmail}, updated_at = NOW()
+        WHERE LOWER(email) = LOWER(${user.email}) AND tenant_id = ${user.tenantId}
+      `;
+      await sql`
+        UPDATE sales_os.referral_leads
+        SET supervisor_se_email = ${seEmail}, updated_at = NOW()
+        WHERE LOWER(partner_email) = LOWER(${user.email}) AND tenant_id = ${user.tenantId}
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        supervisor: {
+          supervisor_se_email: seEmail,
+          supervisor_se_name: String(se.name),
+          supervisor_se_phone: se.phone ? String(se.phone) : null,
+        },
       });
       return;
     }
@@ -6313,7 +6362,7 @@ const server = http.createServer(async (req, res) => {
           ${isExternalPartnerRole(user.role)
             ? sql`AND (LOWER(r.partner_email) = LOWER(${user.email}) OR (r.partner_email IS NULL AND LOWER(r.advocate_name) = LOWER(${user.name})))`
             : user.role === 'SE'
-            ? sql`AND (LOWER(r.supervisor_se_email) = LOWER(${user.email}) OR r.supervisor_se_email IS NULL OR r.supervisor_se_email = '')`
+            ? sql`AND LOWER(COALESCE(r.supervisor_se_email, '')) = LOWER(${user.email})`
             : sql``}
         ORDER BY r.created_at DESC
       `;

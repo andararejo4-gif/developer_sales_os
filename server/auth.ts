@@ -196,9 +196,13 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
     }
   }
 
-  // Tautkan mitra eksternal yang belum punya SE pembina ke SE default di tenant yang sama
+  // Tautkan hanya akun demo seed mitra eksternal ke SE demo default jika belum punya SE pembina
   const defaultSeEmail = USERS_BY_ROLE.SE?.email?.trim().toLowerCase();
-  if (defaultSeEmail) {
+  const demoPartnerEmails = [
+    USERS_BY_ROLE.SALES_PARTNER?.email?.trim().toLowerCase(),
+    USERS_BY_ROLE.REFERRAL_PARTNER?.email?.trim().toLowerCase(),
+  ].filter(Boolean) as string[];
+  if (defaultSeEmail && demoPartnerEmails.length > 0) {
     await sql`
       UPDATE sales_os.app_users p
       SET supervisor_se_email = se.email,
@@ -206,7 +210,7 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
       FROM sales_os.app_users se
       WHERE se.email = ${defaultSeEmail}
         AND se.tenant_id = p.tenant_id
-        AND p.role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
+        AND LOWER(p.email) = ANY(${demoPartnerEmails})
         AND (p.supervisor_se_email IS NULL OR p.supervisor_se_email = '')
     `;
   }
@@ -869,12 +873,16 @@ export async function createTenantUser(
     password: string;
     projectId?: string;
     supervisorEmail?: string;
+    supervisorSeEmail?: string;
   }
 ) {
-  if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+  const targetRole = String(params.role || '').trim().toUpperCase();
+  const isSeCreatingPartner =
+    actor.role === 'SE' && (targetRole === 'SALES_PARTNER' || targetRole === 'REFERRAL_PARTNER');
+  if (!isSeCreatingPartner && !['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
     return { ok: false as const, error: 'Hanya role Admin, Sales Manager, Direksi, dan IT yang berhak menambahkan user baru.' };
   }
-  const role = String(params.role || '').trim().toUpperCase();
+  const role = targetRole;
   if (!BASIC_ORG_ROLES.includes(role as BasicOrgRole)) {
     return {
       ok: false as const,
@@ -902,13 +910,19 @@ export async function createTenantUser(
     actor.role === 'SM'
       ? actor.email.toLowerCase()
       : String(params.supervisorEmail || '').trim().toLowerCase();
+  const supervisorSeEmail =
+    role === 'SALES_PARTNER' || role === 'REFERRAL_PARTNER'
+      ? actor.role === 'SE'
+        ? actor.email.toLowerCase()
+        : String(params.supervisorSeEmail || '').trim().toLowerCase() || null
+      : null;
   const teamCode = generateTeamCode(role);
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
-      email, name, role, tenant_id, project_id, phone, supervisor_email, team_code, password_hash, is_active
+      email, name, role, tenant_id, project_id, phone, supervisor_email, supervisor_se_email, team_code, password_hash, is_active
     ) VALUES (
       ${email}, ${name}, ${role}, ${actor.tenantId}, ${projectId},
-      ${params.phone?.trim() || null}, ${supervisorEmail}, ${teamCode}, ${passwordHash}, TRUE
+      ${params.phone?.trim() || null}, ${supervisorEmail}, ${supervisorSeEmail}, ${teamCode}, ${passwordHash}, TRUE
     )
     RETURNING id, email, name, role, tenant_id, project_id, phone, supervisor_email, team_code, is_active, totp_enabled, created_at
   `;

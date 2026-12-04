@@ -106,6 +106,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     supervisor_se_name?: string | null;
     supervisor_se_phone?: string | null;
   } | null>(null);
+  const [seTeamCode, setSeTeamCode] = useState<string>('');
+  const [seCodeInput, setSeCodeInput] = useState<string>('');
+  const [linkingSeCode, setLinkingSeCode] = useState(false);
 
   const partnerSlug =
     userRole === 'REFERRAL_PARTNER'
@@ -187,6 +190,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         setRosterPartners(Array.isArray(roJson.partners) ? roJson.partners : []);
         setRosterSupervisors(Array.isArray(roJson.supervisors) ? roJson.supervisors : []);
         setAssignedSupervisor(roJson.supervisor || null);
+        if (roJson.seTeamCode) setSeTeamCode(String(roJson.seTeamCode));
       }
     } catch {
       /* abaikan error jaringan sementara */
@@ -602,10 +606,48 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-warmmuted">
-            {isExternalPartner && assignedSupervisor?.supervisor_se_name && (
-              <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-espresso text-xs font-medium">
-                SE Pembina: <strong>{assignedSupervisor.supervisor_se_name}</strong>
-              </span>
+            {isExternalPartner && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-espresso text-xs font-medium">
+                  SE Pembina:{' '}
+                  <strong>{assignedSupervisor?.supervisor_se_name || 'Belum ditautkan'}</strong>
+                </span>
+                <input
+                  type="text"
+                  value={seCodeInput}
+                  onChange={(e) => setSeCodeInput(e.target.value.toUpperCase())}
+                  placeholder="Kode SE (mis. SE-A1B2C3)"
+                  className="h-7 w-36 px-2 rounded-lg border border-warmborder bg-white text-xs text-espresso focus:outline-none focus:border-terracotta"
+                />
+                <button
+                  type="button"
+                  disabled={linkingSeCode || !seCodeInput.trim()}
+                  onClick={async () => {
+                    setLinkingSeCode(true);
+                    try {
+                      const res = await fetch('/api/partners/link-se-code', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify({ seCode: seCodeInput.trim() }),
+                      });
+                      const json = await res.json();
+                      if (res.ok && json.ok) {
+                        setSeCodeInput('');
+                        showToastMsg(`Berhasil tertaut ke SE Pembina: ${json.supervisor?.supervisor_se_name}`);
+                        await loadReferralData();
+                      } else {
+                        showToastMsg(json.error || 'Kode SE tidak valid.');
+                      }
+                    } finally {
+                      setLinkingSeCode(false);
+                    }
+                  }}
+                  className="h-7 px-2.5 rounded-lg bg-espresso text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {linkingSeCode ? '...' : 'Tautkan SE'}
+                </button>
+              </div>
             )}
             <div className="flex items-center gap-1.5">
               <ShieldCheck className="size-4 text-olive shrink-0" />
@@ -646,7 +688,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       </div>
 
       {/* Daftar Mitra di Bawah Pengawasan SE / Internal */}
-      {!isExternalPartner && rosterPartners.length > 0 && (
+      {!isExternalPartner && (rosterPartners.length > 0 || userRole === 'SE') && (
         <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -657,10 +699,34 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 Lead yang diinput mitra otomatis masuk ke Pipeline SE pembina dan statusnya tersinkronisasi balik.
               </p>
             </div>
-            <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
-              {rosterPartners.length} Mitra Aktif
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              {userRole === 'SE' && seTeamCode && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(seTeamCode);
+                      showToastMsg(`Kode SE ${seTeamCode} disalin — bagikan ke SP / Referral baru Anda.`);
+                    } catch {
+                      showToastMsg(`Kode SE Anda: ${seTeamCode}`);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-terracotta/10 border border-terracotta/25 text-xs font-semibold text-terracotta flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="size-3" />
+                  <span>Kode SE Anda: <strong>{seTeamCode}</strong></span>
+                </button>
+              )}
+              <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
+                {rosterPartners.length} Mitra Aktif
+              </span>
+            </div>
           </div>
+          {rosterPartners.length === 0 ? (
+            <div className="text-xs text-warmmuted bg-sandstone/40 border border-warmborder rounded-xl p-3">
+              Belum ada SP atau Referral yang tertaut ke Anda. Bagikan <strong>Kode SE ({seTeamCode || '-'})</strong> ke mitra baru Anda agar mereka otomatis masuk ke pengawasan Anda.
+            </div>
+          ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {rosterPartners.map((p) => (
               <div key={p.email} className="p-3 rounded-xl border border-warmborder bg-sandstone/30 flex flex-col justify-between gap-2">
@@ -733,6 +799,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               </div>
             ))}
           </div>
+          )}
         </div>
       )}
 

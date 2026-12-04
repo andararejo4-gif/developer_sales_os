@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-217 | 2026-12-04 | Pemetaan Multi-SE Dinamis via Kode SE (`SE-XXXXXX`) untuk SP & Referral Baru
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (batasi auto-link default hanya untuk akun demo seed agar SP/Referral baru tidak otomatis masuk ke SE Raka, serta dukung `supervisorSeEmail` saat `createTenantUser`), `server/partner-access.ts` (izinkan `POST /api/partners/link-se-code`), `server/index.ts` (kembalikan `seTeamCode` pada `GET /api/partners/roster`, tambah `POST /api/partners/link-se-code`, dan batasi `GET /api/referrals` milik `SE` hanya ke `supervisor_se_email` miliknya), & `src/components/ReferralProgramPage.tsx` (tampilkan `Kode SE Anda` pada portal `SE` dan input `Tautkan SE` pada portal `SP`/`Referral`).
+- Alasan/keputusan: Mendukung banyak `SE` berbeda sehingga setiap `SP`/`Referral` baru terhubung ke `SE` pembinanya masing-masing via kode tim `SE`.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-216 | 2026-12-04 | Sembunyikan Tombol `Tarik Saldo` untuk `SE` / Role Internal
 - Oleh: Saya (IT-kantor)
 - Status: selesai
