@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-219 | 2026-12-04 | Sesuaikan Modal `Kustomisasi Skema` Mengikuti Tab Aktif (`Referral Partner` vs `Sales Partner`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (tampilkan Skema Referral Partner saat tab `Referral Partner` aktif dan Skema Sales Partner saat tab `Sales Partner` aktif, termasuk untuk `SE`).
+- Alasan/keputusan: Sebelumnya `Skema 2: Sales Partner` disembunyikan untuk `SE` dan `Skema 1: Referral Partner` selalu tampil di tab mana pun.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-218 | 2026-12-04 | Tampilkan Daftar SE per Tenant & Seluruh SP/Referral yang Bisa Dipilih `SE`
 - Oleh: Saya (IT-kantor)
 - Status: selesai

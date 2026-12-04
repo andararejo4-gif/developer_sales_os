@@ -1675,7 +1675,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   <Sliders className="size-4.5 text-terracotta" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold text-espresso">Kustomisasi Skema Kemitraan</h2>
+                  <h2 className="text-sm sm:text-base font-bold text-espresso">
+                    Kustomisasi Skema {activePartnerTab === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral Partner'}
+                  </h2>
                   <p className="text-[11px] text-warmmuted">
                     Atur besaran komisi, SLA, dan aturan anti-konflik inhouse per proyek
                   </p>
@@ -1692,6 +1694,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
             <div className="space-y-4 text-xs">
               {/* Bagian 1: Referral Partner (Konsumen / Advokat) */}
+              {activePartnerTab === 'REFERRAL_PARTNER' && (
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-espresso flex items-center gap-1.5">
@@ -1750,9 +1753,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   </div>
                 </div>
               </div>
+              )}
 
-              {/* Bagian 2: Sales Partner / Agen Eksternal (Disembunyikan untuk SE) */}
-              {userRole !== 'SE' && (
+              {/* Bagian 2: Sales Partner / Agen Eksternal */}
+              {activePartnerTab === 'SALES_PARTNER' && (
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-espresso flex items-center gap-1.5">
@@ -1779,7 +1783,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
-                      Rekomendasi: 1,5% – 2,5%
+                      Rekomendasi: 1,5% – 2,5% (Default: 1,75%)
                     </span>
                   </div>
                   <div>
