@@ -14,11 +14,13 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 
 ## P-205 | 2026-12-04 | Video jualan: nada ajakan naik + bank hook baru, kalimat selalu beda
 - Oleh: Saya (IT-kantor)
-- Status: sebagian (pilot generate berjalan)
+- Status: selesai (pilot jadi 14:04, `Downloads/video_v5_promo_nada_naik.mp4`, 32,7 dtk)
 - Ubah: `server/video-director/selling.ts` (10 hook: HARGA, TEBAK, LOKASI, BALIK_NAMA, PROMO, BOOKING, CLUBHOUSE, KELUARGA, AMAN, BAYAR; banyak varian per ketukan dipilih menghindari kalimat 30 hari terakhir; narasi per frasa + arahan nada `DELIVERY:` (fact/tease/cta/wow/close) + gestur ajakan; clubhouse Nagoya sah untuk semua cluster), `server/content-media-worker.ts` (`recentLines` dari render_meta.vo 30 hari), `tests/selling-video.test.ts` (41 tes).
 - Alasan/keputusan: user: "Yuk, lihat" pilot P-203 datar; minta hook lebih menjual soft selling dari data resmi; kalimat harus selalu beda; langsung 1 video penuh.
 - Verifikasi: bun test selling+director 41/41, tsc bersih. Pilot: slot-d28-s3 presenter Veo Lite (40 kredit), hook PROMO.
 - Catatan: batas prompt 320 kata, cakupan suara min 65% (composer potong setelah ucapan). Cek nada otomatis (pitch) belum ada di sistem.
+- Hasil pilot: ucapan persis naskah ("AC" terbaca benar); nada ajakan "lihat langsung" +4,0/+5,6 semitone vs pilot lama +2,4. Klip 3 timeout Flow 1x lalu diulang otomatis. Prioritas job 133-136 di-set 10 (izin user) agar jalan di jam kunci 13-14.
+- Bug diperbaiki: `syncSlotFromQueue` tidak merakit ulang bila `_final.mp4` lama sudah ada (generate ulang slot tetap kirim video lama); kini rakit ulang bila final lebih tua dari klip terbaru. Final pilot dirakit ulang tanpa generate baru.
 
 ## P-204 | 2026-12-04 | Knowledge Base & kuis SE pakai fakta resmi
 - Oleh: Saya (IT-kantor)

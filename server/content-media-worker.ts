@@ -1648,12 +1648,15 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
   if (!anyActive && allClipsDone && readyUrls.length > 0) {
     const finalName = `${seScope}_${safeSlot}_final.mp4`;
     const finalPath = path.join(MEDIA_OUTPUT_DIR, finalName);
-    const already = await fs.stat(finalPath).then(() => true).catch(() => false);
+    const clipPaths = readyUrls
+      .filter((u) => u.startsWith('/api/se/media/'))
+      .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
+    // Slot yang di-generate ulang memakai nama final yang sama: rakit ulang bila final lebih tua dari klip terbaru.
+    const mtime = (p: string) => fs.stat(p).then((s) => s.mtimeMs).catch(() => 0);
+    const finalMtime = await mtime(finalPath);
+    const newestClip = Math.max(0, ...(await Promise.all(clipPaths.map(mtime))));
     try {
-      if (!already) {
-        const clipPaths = readyUrls
-          .filter((u) => u.startsWith('/api/se/media/'))
-          .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
+      if (!finalMtime || finalMtime < newestClip) {
         // Subtitle = narasi storyboard yang sama dengan suara Omni, diselaraskan composer dengan suara narator.
         // Keputusan user 2026-12-03: tanpa musik BGM (cukup suara manusia + suasana sekitar) + outro video resmi.
         const metas = latestRows.map((r) => (r.render_meta || {}) as Record<string, any>);
