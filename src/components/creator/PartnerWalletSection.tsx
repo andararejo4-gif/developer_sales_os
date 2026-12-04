@@ -124,17 +124,19 @@ export const PartnerWalletSection: React.FC<PartnerWalletSectionProps> = ({
           </h2>
           <p className="text-xs text-warmmuted mt-0.5">{earnedLabel}</p>
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setShowForm(!showForm);
-            if (!amountIdr && availableBalance > 0) setAmountIdr(String(availableBalance));
-          }}
-          className="h-9 px-4 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
-        >
-          <ArrowDownToLine className="size-3.5" />
-          <span>{showForm ? 'Tutup Form' : 'Tarik Saldo'}</span>
-        </button>
+        {!canApprove && (
+          <button
+            type="button"
+            onClick={() => {
+              setShowForm(!showForm);
+              if (!amountIdr && availableBalance > 0) setAmountIdr(String(availableBalance));
+            }}
+            className="h-9 px-4 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+          >
+            <ArrowDownToLine className="size-3.5" />
+            <span>{showForm ? 'Tutup Form' : 'Tarik Saldo'}</span>
+          </button>
+        )}
       </div>
 
       {message && (

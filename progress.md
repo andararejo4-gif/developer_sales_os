@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-216 | 2026-12-04 | Sembunyikan Tombol `Tarik Saldo` untuk `SE` / Role Internal
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/creator/PartnerWalletSection.tsx` (sembunyikan tombol `Tarik Saldo` ketika `canApprove` bernilai `true` agar hanya mitra eksternal yang bisa mengajukan penarikan saldo, bukan `SE`/internal).
+- Alasan/keputusan: `SE` tidak menarik saldo mitra melainkan hanya memantau/memvalidasi pencairan.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-215 | 2026-12-04 | Jembatan Sistem `SE` ↔ `SP` ↔ `Referral` (Hirarki Pembina, Auto-Sync, Anti-Konflik 30 Hari & SLA)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
