@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-206 | 2026-12-04 | Sinkron branch IT-kantor ke main + deploy hades
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: merge `origin/IT-kantor` (30 commit Retr0desk: partner/SP/Referral/Clipper, wallet, proyek dinamis) ke `feat/video-v4-fakta-resmi`, fast-forward `main` = 46ef889, push. Konflik hanya `progress.md` (dipakai versi kita, keputusan user; ID P-194..P-222 di IT-kantor tumpang tindih dengan milik kita).
+- Server: pg_dump `~/db-backup/sales_os-pre-p205-20261204-1350.dump`; migrasi 0048 (avatar_url) + 0049 (deleted_at/by); bundle dari 46ef889 (WIP ERP `server/index.ts` TIDAK ikut), backup `dist-server.mjs.pre-p205-*`; frontend backup `~/www-backup-pre-p205-20261204-1352.tgz`.
+- Verifikasi: tsc bersih; bun test 354 lolos / 8 gagal (sama persis sebelum merge, DB lokal kurang kolom `subtotal_idr`); health 200; 70 endpoint GET tanpa login 0x 5xx; situs publik + aset 200; log error bersih.
+- Berikutnya: uji GET per role dengan login asli (sesi buatan ditolak guard); tim IT-kantor sebaiknya pull main.
+- Catatan: HERMES_MEDIA_PAUSED tetap true.
+
 ## P-205 | 2026-12-04 | Video jualan: nada ajakan naik + bank hook baru, kalimat selalu beda
 - Oleh: Saya (IT-kantor)
 - Status: sebagian (pilot generate berjalan)
