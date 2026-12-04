@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-226 | 2026-12-04 | Fitur Lepas & Alihkan Relasi `SE` ↔ `SM` dalam Satu Tenant
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (perkaya `getOrCreateTeamCode` dengan `seMembers`, `otherSms`, `availableSms` per tenant, dan tambah `unlinkOrReassignSeFromSm`), `server/index.ts` (tambah endpoint `POST /api/org/unlink-sm` + audit log), & `src/components/OrgTeamCodeCard.tsx` (tombol `Lepas dari SM` + dropdown `Pindah ke SM lain` untuk `SE`, serta daftar `SE` tim lengkap dengan `Alihkan ke SM...` & `Lepas SE` untuk `SM` beserta dialog peringatan konfirmasi).
+- Alasan/keputusan: Memungkinkan `SE` dan `SM` dalam satu tenant memutus, mengganti, atau mengalihkan pembinaan antar-`SM`.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -160,6 +160,7 @@ import {
   revokeSession,
   setupUserTotp,
   startLogin,
+  unlinkOrReassignSeFromSm,
   updateTenantUser,
   updateTenantUserStatus,
   updateUserProfile,
@@ -5520,6 +5521,31 @@ const server = http.createServer(async (req, res) => {
         targetEntity: 'TEAM_HIERARCHY',
         targetId: result.seEmail,
         afterData: { seEmail: result.seEmail, smEmail: result.smEmail, code: result.targetCode },
+      });
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (pathname === '/api/org/unlink-sm' && req.method === 'POST') {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const result = await unlinkOrReassignSeFromSm({
+        actor: user,
+        seEmail: body.seEmail ? String(body.seEmail) : undefined,
+        nextSmEmail: body.nextSmEmail ? String(body.nextSmEmail) : undefined,
+      });
+      if (!result.ok) {
+        sendJson(res, 400, result);
+        return;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'TEAM_HIERARCHY',
+        targetId: result.seEmail,
+        afterData: { seEmail: result.seEmail, nextSmEmail: result.nextSmEmail || null },
       });
       sendJson(res, 200, result);
       return;
