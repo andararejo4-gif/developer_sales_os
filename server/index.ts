@@ -6333,7 +6333,9 @@ const server = http.createServer(async (req, res) => {
       await sql`
         UPDATE sales_os.referral_leads
         SET supervisor_se_email = ${seEmail}, updated_at = NOW()
-        WHERE LOWER(partner_email) = LOWER(${user.email}) AND tenant_id = ${user.tenantId}
+        WHERE LOWER(partner_email) = LOWER(${user.email})
+          AND tenant_id = ${user.tenantId}
+          AND (supervisor_se_email IS NULL OR supervisor_se_email = '')
       `;
       sendJson(res, 200, {
         ok: true,
@@ -6490,9 +6492,99 @@ const server = http.createServer(async (req, res) => {
       await sql`
         UPDATE sales_os.referral_leads
         SET supervisor_se_email = ${supervisorSeEmail}, updated_at = NOW()
-        WHERE LOWER(partner_email) = ${partnerEmail} AND tenant_id = ${user.tenantId}
+        WHERE LOWER(partner_email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND (supervisor_se_email IS NULL OR supervisor_se_email = '')
       `;
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/partners/unlink-se' && req.method === 'POST') {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const isPartnerInitiated = user.role === 'SALES_PARTNER' || user.role === 'REFERRAL_PARTNER';
+
+      if (isPartnerInitiated) {
+        // Mitra memutus tautan: lead lama TETAP ditangani oleh SE lama
+        await sql`
+          UPDATE sales_os.app_users
+          SET supervisor_se_email = NULL, updated_at = NOW()
+          WHERE LOWER(email) = LOWER(${user.email})
+            AND tenant_id = ${user.tenantId}
+        `;
+        sendJson(res, 200, {
+          ok: true,
+          initiatedBy: 'PARTNER',
+          message: 'Tautan SE Pembina dilepas. Lead sebelumnya tetap ditangani oleh SE lama.',
+        });
+        return;
+      }
+
+      if (isExternalPartnerRole(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan melepas mitra.' });
+        return;
+      }
+
+      const partnerEmail = String(body.partnerEmail || '').trim().toLowerCase();
+      if (!partnerEmail) {
+        sendJson(res, 400, { ok: false, error: 'partnerEmail wajib diisi.' });
+        return;
+      }
+
+      const partnerRows = await sql`
+        SELECT email, name, supervisor_se_email
+        FROM sales_os.app_users
+        WHERE LOWER(email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
+        LIMIT 1
+      `;
+      if (partnerRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Mitra tidak ditemukan di tenant ini.' });
+        return;
+      }
+      const partner = partnerRows[0];
+      if (
+        user.role === 'SE' &&
+        String(partner.supervisor_se_email || '').trim().toLowerCase() !== user.email.trim().toLowerCase()
+      ) {
+        sendJson(res, 403, { ok: false, error: 'Anda hanya dapat melepas mitra yang berada di bawah pengawasan Anda.' });
+        return;
+      }
+
+      // SE memutuskan mitra: relasi dilepas & lead aktif dibawa kembali oleh mitra
+      await sql`
+        UPDATE sales_os.app_users
+        SET supervisor_se_email = NULL, updated_at = NOW()
+        WHERE LOWER(email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+      `;
+      await sql`
+        UPDATE sales_os.referral_leads
+        SET supervisor_se_email = NULL, updated_at = NOW()
+        WHERE LOWER(partner_email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND status NOT IN ('AKAD_SELESAI', 'BATAL')
+      `;
+      await sql`
+        UPDATE sales_os.pipeline_leads pl
+        SET owner_se_email = ${partnerEmail},
+            owner_se_name = ${String(partner.name)},
+            updated_at = NOW()
+        FROM sales_os.referral_leads rl
+        WHERE rl.lead_id = pl.id
+          AND rl.tenant_id = ${user.tenantId}
+          AND pl.tenant_id = ${user.tenantId}
+          AND LOWER(rl.partner_email) = ${partnerEmail}
+          AND rl.status NOT IN ('AKAD_SELESAI', 'BATAL')
+          AND LOWER(pl.owner_se_email) <> ${partnerEmail}
+      `;
+
+      sendJson(res, 200, {
+        ok: true,
+        initiatedBy: 'SE',
+        message: `Mitra ${String(partner.name)} dilepas. Lead aktif dibawa kembali oleh mitra.`,
+      });
       return;
     }
 

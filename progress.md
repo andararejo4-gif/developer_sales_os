@@ -1,7 +1,15 @@
-﻿# Progress Handover Log
+# Progress Handover Log
 
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
+
+## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (izinkan `POST /api/partners/unlink-se`), `server/index.ts` (tambah `POST /api/partners/unlink-se`: jika diputus mitra, lead lama tetap ditangani SE lama; jika diputus `SE`, lead aktif dibawa kembali oleh mitra ke `owner_se_email` & `supervisor_se_email = NULL`; serta `assign-se`/`link-se-code` hanya menautkan `referral_leads` yang belum punya pembina), & `src/components/ReferralProgramPage.tsx` (tombol `Lepas SE` di portal mitra & `Lepas Mitra` di portal `SE` lengkap dengan dialog peringatan konfirmasi).
+- Alasan/keputusan: Memberikan kendali dua arah untuk memutus tautan mitra dengan aturan kepemilikan lead sesuai pihak pemutus.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-224 | 2026-12-04 | Kunci Kuota User, Paket UI Per-Tenant & Automasi WA untuk Paket Gold
 - Oleh: Saya (IT-kantor)

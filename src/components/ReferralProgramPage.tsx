@@ -650,6 +650,39 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   SE Pembina:{' '}
                   <strong>{assignedSupervisor?.supervisor_se_name || 'Belum ditautkan'}</strong>
                 </span>
+                {assignedSupervisor?.supervisor_se_email && (
+                  <button
+                    type="button"
+                    disabled={linkingSeCode}
+                    onClick={async () => {
+                      const ok = window.confirm(
+                        `Peringatan: Anda akan memutus tautan dengan SE Pembina ${assignedSupervisor.supervisor_se_name || assignedSupervisor.supervisor_se_email}.\n\nLead yang sudah terlanjur masuk sebelumnya akan TETAP ditangani oleh SE lama. Lanjutkan?`
+                      );
+                      if (!ok) return;
+                      setLinkingSeCode(true);
+                      try {
+                        const res = await fetch('/api/partners/unlink-se', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: getAuthHeaders(),
+                          body: JSON.stringify({}),
+                        });
+                        const json = await res.json();
+                        if (res.ok && json.ok) {
+                          showToastMsg(json.message || 'Tautan SE Pembina berhasil dilepas.');
+                          await loadReferralData();
+                        } else {
+                          showToastMsg(json.error || 'Gagal melepas tautan SE.');
+                        }
+                      } finally {
+                        setLinkingSeCode(false);
+                      }
+                    }}
+                    className="h-7 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    Lepas SE
+                  </button>
+                )}
                 <input
                   type="text"
                   value={seCodeInput}
@@ -1006,9 +1039,36 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     </select>
                   ) : userRole === 'SE' ? (
                     String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase() ? (
-                      <span className="px-2 py-0.5 rounded-md bg-olive/10 text-olive border border-olive/25 text-[10px] font-semibold">
-                        Di Bawah Anda
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-olive/10 text-olive border border-olive/25 text-[10px] font-semibold">
+                          Di Bawah Anda
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = window.confirm(
+                              `Peringatan: Anda akan melepas mitra ${p.name} dari pengawasan Anda.\n\nLead aktif milik mitra ini akan dibawa kembali oleh mitra dan tidak lagi tampil di Pipeline Anda. Lanjutkan?`
+                            );
+                            if (!ok) return;
+                            const res = await fetch('/api/partners/unlink-se', {
+                              method: 'POST',
+                              credentials: 'include',
+                              headers: getAuthHeaders(),
+                              body: JSON.stringify({ partnerEmail: p.email }),
+                            });
+                            const json = await res.json();
+                            if (res.ok && json.ok) {
+                              showToastMsg(json.message || `${p.name} dilepas dari pengawasan Anda.`);
+                              await loadReferralData();
+                            } else {
+                              showToastMsg(json.error || 'Gagal melepas mitra.');
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-semibold cursor-pointer"
+                        >
+                          Lepas Mitra
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
