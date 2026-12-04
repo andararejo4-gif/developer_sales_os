@@ -168,9 +168,9 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
             <Building2 className="h-6 w-6 text-[#1E4D3B]" />
             <div>
               <h1 className="text-lg font-bold text-[#1E4D3B]">
-                {site?.projectName || 'The Park Townhouse Sukoharjo'}
+                {site?.projectName || 'Website Proyek'}
               </h1>
-              <p className="text-xs text-[#6B5E53]">{site?.developer || 'PT Andara Rejo Makmur'}</p>
+              <p className="text-xs text-[#6B5E53]">{site?.developer || 'Pengembang Resmi'}</p>
             </div>
           </div>
           <a
@@ -370,7 +370,7 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
                   className="mt-0.5"
                 />
                 <span>
-                  Saya menyetujui konsultan resmi PT Andara Rejo Makmur menghubungi saya via WhatsApp terkait informasi unit & jadwal survei (Anda dapat berhenti kapan saja).
+                  Saya menyetujui konsultan resmi {site?.developer || 'pengembang proyek'} menghubungi saya via WhatsApp terkait informasi unit & jadwal survei (Anda dapat berhenti kapan saja).
                 </span>
               </label>
 

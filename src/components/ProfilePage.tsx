@@ -1,12 +1,16 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  Camera,
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   Lock,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   User,
 } from 'lucide-react';
 import { loadAuthSession, saveAuthSession } from '../lib/auth/dummy-accounts';
@@ -19,20 +23,40 @@ interface ProfileData {
   tenantId: string;
   projectId: string;
   phone: string;
+  avatarUrl?: string;
   totpEnabled: boolean;
   totpVerifiedAt?: string | null;
 }
 
+const getProfileHeaders = (withJson = false): Record<string, string> => {
+  const sess = loadAuthSession();
+  const headers: Record<string, string> = {};
+  if (withJson) headers['Content-Type'] = 'application/json';
+  if (sess?.token) headers.Authorization = `Bearer ${sess.token}`;
+  return headers;
+};
+
 export function ProfilePage({
   onTotpStatusChanged,
+  onProfileUpdated,
 }: {
   onTotpStatusChanged?: (enabled: boolean) => void;
+  onProfileUpdated?: (data: { name: string; avatarUrl?: string }) => void;
 }) {
   const [profile, setProfile] = useState<ProfileData | null>(null);
   const [loading, setLoading] = useState(true);
   const [nameInput, setNameInput] = useState('');
   const [phoneInput, setPhoneInput] = useState('');
+  const [avatarInput, setAvatarInput] = useState('');
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // State Ganti Password
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [showConfirmPw, setShowConfirmPw] = useState(false);
 
   // State Setup TOTP
   const [setupSecret, setSetupSecret] = useState<string | null>(null);
@@ -45,17 +69,27 @@ export function ProfilePage({
   const fetchProfile = async () => {
     setLoading(true);
     try {
-      const res = await fetch('/api/profile');
+      const res = await fetch('/api/profile', {
+        credentials: 'include',
+        headers: getProfileHeaders(),
+      });
       const json = await res.json();
       if (json.ok && json.data) {
         setProfile(json.data);
         setNameInput(json.data.name || '');
         setPhoneInput(json.data.phone || '');
+        setAvatarInput(json.data.avatarUrl || '');
         const sess = loadAuthSession();
-        if (sess && sess.totpEnabled !== json.data.totpEnabled) {
-          saveAuthSession({ ...sess, totpEnabled: Boolean(json.data.totpEnabled) });
+        if (sess) {
+          const nextName = String(json.data.name || sess.name);
+          const nextTotp = Boolean(json.data.totpEnabled);
+          const nextAvatar = String(json.data.avatarUrl || '');
+          if (sess.totpEnabled !== nextTotp || sess.name !== nextName || (sess as { avatarUrl?: string }).avatarUrl !== nextAvatar) {
+            saveAuthSession({ ...sess, name: nextName, totpEnabled: nextTotp, avatarUrl: nextAvatar } as typeof sess & { avatarUrl?: string });
+          }
         }
         onTotpStatusChanged?.(Boolean(json.data.totpEnabled));
+        onProfileUpdated?.({ name: String(json.data.name || ''), avatarUrl: String(json.data.avatarUrl || '') });
       }
     } catch {
       setNotice({ ok: false, text: 'Gagal memuat profil dari server.' });
@@ -68,6 +102,22 @@ export function ProfilePage({
     fetchProfile();
   }, []);
 
+  const handleAvatarFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 1_200_000) {
+      setNotice({ ok: false, text: 'Ukuran foto profil maksimal 1,2 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setAvatarInput(reader.result);
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
   const handleSaveInfo = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
@@ -75,16 +125,52 @@ export function ProfilePage({
     try {
       const res = await fetch('/api/profile', {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: nameInput, phone: phoneInput }),
+        credentials: 'include',
+        headers: getProfileHeaders(true),
+        body: JSON.stringify({ name: nameInput, phone: phoneInput, avatarUrl: avatarInput }),
       });
       const json = await res.json();
       if (json.ok) {
-        setNotice({ ok: true, text: 'Informasi profil berhasil diperbarui.' });
+        setNotice({ ok: true, text: 'Informasi & foto profil berhasil diperbarui.' });
         await fetchProfile();
       } else {
         setNotice({ ok: false, text: json.error || 'Gagal memperbarui profil.' });
       }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setNotice(null);
+    if (newPassword.length < 6) {
+      setNotice({ ok: false, text: 'Password baru minimal 6 karakter.' });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setNotice({ ok: false, text: 'Konfirmasi password baru tidak cocok.' });
+      return;
+    }
+    setBusy(true);
+    try {
+      const res = await fetch('/api/profile/password', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getProfileHeaders(true),
+        body: JSON.stringify({ currentPassword, newPassword }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok) {
+        setCurrentPassword('');
+        setNewPassword('');
+        setConfirmPassword('');
+        setNotice({ ok: true, text: 'Password akun berhasil diubah & tercatat di log aktivitas.' });
+      } else {
+        setNotice({ ok: false, text: json.error || 'Gagal mengubah password.' });
+      }
+    } catch {
+      setNotice({ ok: false, text: 'Gagal menghubungi server.' });
     } finally {
       setBusy(false);
     }
@@ -202,6 +288,39 @@ export function ProfilePage({
           className="rounded-2xl border border-warmborder bg-white p-6 shadow-xs space-y-4"
         >
           <h3 className="text-sm font-extrabold text-espresso">Informasi Akun</h3>
+          <div className="flex items-center gap-4 pb-2">
+            <div className="size-16 rounded-2xl border border-warmborder bg-sandstone/40 overflow-hidden flex items-center justify-center shrink-0">
+              {avatarInput ? (
+                <img src={avatarInput} alt="Foto Profil" className="w-full h-full object-cover" />
+              ) : (
+                <User className="size-7 text-warmmuted" />
+              )}
+            </div>
+            <div className="space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-warmborder bg-sandstone/50 hover:bg-sandstone text-espresso font-bold cursor-pointer">
+                  <Camera className="size-3.5 text-terracotta" />
+                  <span>Ganti Foto Profil</span>
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,image/gif"
+                    onChange={handleAvatarFile}
+                    className="hidden"
+                  />
+                </label>
+                {avatarInput && (
+                  <button
+                    type="button"
+                    onClick={() => setAvatarInput('')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 font-semibold cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" /> Hapus Foto
+                  </button>
+                )}
+              </div>
+              <p className="text-[11px] text-warmmuted">PNG/JPG/WEBP maks. 1,2 MB. Klik Simpan untuk menerapkan.</p>
+            </div>
+          </div>
           <div className="space-y-3 text-xs">
             <div>
               <label className="block font-bold text-warmmuted">Email (Identitas Login)</label>
@@ -259,10 +378,90 @@ export function ProfilePage({
           <button
             type="submit"
             disabled={busy}
-            className="rounded-xl bg-espresso px-4 py-2.5 text-xs font-bold text-white hover:bg-espresso/90 disabled:opacity-50"
+            className="rounded-xl bg-espresso px-4 py-2.5 text-xs font-bold text-white hover:bg-espresso/90 disabled:opacity-50 cursor-pointer"
           >
             Simpan Informasi Profil
           </button>
+
+          {/* Ganti Password */}
+          <div className="pt-4 mt-4 border-t border-warmborder space-y-3">
+            <h4 className="flex items-center gap-2 text-xs font-extrabold text-espresso">
+              <Lock className="size-3.5 text-terracotta" />
+              Ubah Password Akun
+            </h4>
+            <div className="space-y-2.5 text-xs">
+              <div>
+                <label className="block font-bold text-warmmuted mb-1">Password Lama</label>
+                <div className="relative">
+                  <input
+                    type={showCurrentPw ? 'text' : 'password'}
+                    value={currentPassword}
+                    onChange={(e) => setCurrentPassword(e.target.value)}
+                    placeholder="Masukkan password saat ini"
+                    className="w-full rounded-xl border border-warmborder px-3 py-2 pr-9 font-semibold text-espresso"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowCurrentPw((v) => !v)}
+                    aria-label="Toggle password lama"
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+                  >
+                    {showCurrentPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-bold text-warmmuted mb-1">Password Baru</label>
+                  <div className="relative">
+                    <input
+                      type={showNewPw ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => setNewPassword(e.target.value)}
+                      placeholder="Min. 6 karakter"
+                      className="w-full rounded-xl border border-warmborder px-3 py-2 pr-9 font-semibold text-espresso"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowNewPw((v) => !v)}
+                      aria-label="Toggle password baru"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+                    >
+                      {showNewPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </div>
+                <div>
+                  <label className="block font-bold text-warmmuted mb-1">Konfirmasi Password Baru</label>
+                  <div className="relative">
+                    <input
+                      type={showConfirmPw ? 'text' : 'password'}
+                      value={confirmPassword}
+                      onChange={(e) => setConfirmPassword(e.target.value)}
+                      placeholder="Ulangi password baru"
+                      className="w-full rounded-xl border border-warmborder px-3 py-2 pr-9 font-semibold text-espresso"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPw((v) => !v)}
+                      aria-label="Toggle konfirmasi password"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+                    >
+                      {showConfirmPw ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={busy || !currentPassword || !newPassword}
+                onClick={(e) => void handleChangePassword(e)}
+                className="rounded-xl bg-terracotta px-4 py-2 text-xs font-bold text-white hover:bg-terracotta/90 disabled:opacity-50 cursor-pointer"
+              >
+                Simpan Password Baru
+              </button>
+            </div>
+          </div>
         </form>
 
         {/* KANAN: Konfigurasi 2FA TOTP */}

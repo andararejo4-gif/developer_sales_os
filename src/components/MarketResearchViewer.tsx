@@ -30,41 +30,102 @@ import {
   savePersistedState,
 } from '../lib/navigation/router';
 import type { MarketResearchReport, TargetPersona, RadiusDistanceMeters } from '../lib/market-research/types';
+import type { CompanyProject } from '../lib/projects/projects-data';
 
 type ResearchTab = 'personas' | 'facilities' | 'competitors' | 'market_share';
+type FacilityCategoryFilter = 'all' | 'market' | 'education' | 'health' | 'transport' | 'lifestyle';
 const VALID_RESEARCH_TABS: ResearchTab[] = ['personas', 'facilities', 'competitors', 'market_share'];
 
 interface MarketResearchViewerProps {
   projectId?: string;
   projectName?: string;
+  project?: CompanyProject;
   userRole?: string;
   isDemoMode?: boolean;
   variant?: 'modal' | 'page';
   onClose?: () => void;
 }
 
+const adaptReportToProject = (
+  base: MarketResearchReport | null,
+  projectName: string,
+  project?: CompanyProject
+): MarketResearchReport | null => {
+  if (!base) return null;
+  const tipe = project?.tipe || (/subsidi|flpp/i.test(projectName) ? 'Subsidi' : /menengah/i.test(projectName) ? 'Menengah' : 'Mewah');
+  const isSubsidi = tipe === 'Subsidi';
+  const isMenengah = tipe === 'Menengah';
+
+  const adaptedPersonas: TargetPersona[] = isSubsidi
+    ? base.personas.map((p, idx) => ({
+        ...p,
+        title: idx === 0 ? 'Pekerja Pabrik & Karyawan Swasta Lokal' : idx === 1 ? 'ASN Muda & Guru Honorer/PPPK' : 'Pasangan Muda Wirausaha Mikro',
+        incomeRange: 'Rp 4 Juta – Rp 8 Juta / bln',
+        currentResidence: `Kontrak / Kost di sekitar ${project?.lokasi || 'area proyek'}`,
+        buyingMotivation: 'Cicilan KPR Subsidi FLPP tetap ±Rp 1 Jt/bln, lebih hemat daripada sewa rumah.',
+        objections: ['Khawatir BI Checking / SLIK OJK & ketersediaan kuota FLPP'],
+      }))
+    : isMenengah
+    ? base.personas.map((p, idx) => ({
+        ...p,
+        title: idx === 0 ? 'Keluarga Muda Profesional & Manajer Menengah' : idx === 1 ? 'ASN Golongan III & Pegawai BUMN' : 'Pengusaha UMKM Lokal',
+        incomeRange: 'Rp 10 Juta – Rp 25 Juta / bln',
+        currentResidence: `Rumah orang tua / sewa rumah di ${project?.lokasi || 'area sekitar'}`,
+        buyingMotivation: 'Upgrade hunian keluarga dengan akses jalan utama & skema KPR / bertahap ringan.',
+      }))
+    : base.personas;
+
+  return {
+    ...base,
+    personas: adaptedPersonas,
+    marketShare: {
+      ...base.marketShare,
+      slices: base.marketShare.slices.map((s) =>
+        s.isOurProject
+          ? {
+              ...s,
+              name: projectName,
+              unitsAvailable: project?.unitTersedia ?? project?.totalUnit ?? s.unitsAvailable,
+            }
+          : s
+      ),
+      priceBenchmarks: base.marketShare.priceBenchmarks.map((bm) =>
+        bm.isOurProject
+          ? {
+              ...bm,
+              propertyName: projectName,
+              pricePerM2: isSubsidi ? 3_100_000 : isMenengah ? 6_200_000 : bm.pricePerM2,
+            }
+          : bm
+      ),
+    },
+  };
+};
+
 export function MarketResearchViewer({
   projectId = 'proj-the-park-01',
   projectName = 'The Park Townhouse Sukoharjo',
+  project,
   userRole = 'DIREKSI',
   isDemoMode = false,
   variant = 'modal',
   onClose,
 }: MarketResearchViewerProps) {
   const [report, setReport] = useState<MarketResearchReport | null>(() => {
-    return loadPersistedState<MarketResearchReport | null>(
+    const raw = loadPersistedState<MarketResearchReport | null>(
       `devos_market_research_${projectId}`,
       getMarketResearchReport({ projectId, isDemoMode })
     );
+    return adaptReportToProject(raw, projectName, project);
   });
 
   useEffect(() => {
-    const loaded = loadPersistedState<MarketResearchReport | null>(
+    const raw = loadPersistedState<MarketResearchReport | null>(
       `devos_market_research_${projectId}`,
       getMarketResearchReport({ projectId, isDemoMode })
     );
-    setReport(loaded);
-  }, [projectId, isDemoMode]);
+    setReport(adaptReportToProject(raw, projectName, project));
+  }, [projectId, projectName, project, isDemoMode]);
 
   const [activeTab, setActiveTab] = useState<ResearchTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
@@ -89,6 +150,7 @@ export function MarketResearchViewer({
   const [selectedRadiusRing, setSelectedRadiusRing] = useState<number | 'all'>(() =>
     loadPersistedState<number | 'all'>(`devos_research_radius_${projectId}`, 'all')
   );
+  const [selectedFacilityFunc, setSelectedFacilityFunc] = useState<FacilityCategoryFilter>('all');
   const [isExporting, setIsExporting] = useState(false);
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -158,10 +220,23 @@ export function MarketResearchViewer({
     window.print();
   };
 
+  const matchesFacilityFunc = (cat: string, name: string, fn: FacilityCategoryFilter): boolean => {
+    if (fn === 'all') return true;
+    const text = `${cat} ${name}`.toLowerCase();
+    if (fn === 'market') return /pasar|mall|minimarket|indomaret|alfamart|supermarket|pusat belanja|plaza/.test(text);
+    if (fn === 'education') return /sekolah|sd|smp|sma|smk|universitas|kampus|pendidikan|pondok/.test(text);
+    if (fn === 'health') return /rs|rumah sakit|klinik|puskesmas|dokter|kesehatan|apotek/.test(text);
+    if (fn === 'transport') return /stasiun|terminal|bandara|tol|gerbang|transportasi|halte/.test(text);
+    if (fn === 'lifestyle') return /gym|karaoke|bar|club|kafe|cafe|resto|kuliner|skincare|taman|rekreasi|olahraga|lifestyle/.test(text);
+    return true;
+  };
+
   const filteredFacilities = report
-    ? selectedRadiusRing === 'all'
-      ? report.facilities
-      : report.facilities.filter((f) => f.radiusRing <= (selectedRadiusRing as RadiusDistanceMeters))
+    ? report.facilities.filter((f) => {
+        const okRadius =
+          selectedRadiusRing === 'all' || f.radiusRing <= (selectedRadiusRing as RadiusDistanceMeters);
+        return okRadius && matchesFacilityFunc(f.category, f.name, selectedFacilityFunc);
+      })
     : [];
 
   const filteredCompetitors = report
@@ -512,22 +587,52 @@ export function MarketResearchViewer({
           {/* TAB 2: FACILITIES */}
           {activeTab === 'facilities' && (
             <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-warmborder">
-                <span className="text-xs font-bold text-espresso">Filter Cincin Radius dari Lokasi Proyek:</span>
-                <div className="flex flex-wrap gap-1">
-                  {(['all', 500, 1000, 2000, 3000, 5000, 10000, 15000, 20000, 25000] as (number | 'all')[]).map((r) => (
-                    <button
-                      key={String(r)}
-                      onClick={() => setSelectedRadiusRing(r)}
-                      className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                        selectedRadiusRing === r
-                          ? 'bg-terracotta text-white shadow-sm'
-                          : 'bg-sandstone text-warmmuted hover:text-espresso'
-                      }`}
-                    >
-                      {r === 'all' ? 'Semua Ring' : r >= 1000 ? `${r / 1000} km` : `${r} m`}
-                    </button>
-                  ))}
+              <div className="space-y-2.5 bg-white p-4 rounded-2xl border border-warmborder">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="text-xs font-bold text-espresso">Filter Cincin Radius dari Lokasi Proyek:</span>
+                  <div className="flex flex-wrap gap-1">
+                    {(['all', 500, 1000, 2000, 3000, 5000, 10000, 15000, 20000, 25000] as (number | 'all')[]).map((r) => (
+                      <button
+                        key={String(r)}
+                        onClick={() => setSelectedRadiusRing(r)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          selectedRadiusRing === r
+                            ? 'bg-terracotta text-white shadow-sm'
+                            : 'bg-sandstone text-warmmuted hover:text-espresso'
+                        }`}
+                      >
+                        {r === 'all' ? 'Semua Ring' : r >= 1000 ? `${r / 1000} km` : `${r} m`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warmborder/60">
+                  <span className="text-xs font-bold text-espresso">Filter Fungsi Fasilitas Publik:</span>
+                  <div className="flex flex-wrap gap-1">
+                    {(
+                      [
+                        { id: 'all', label: 'Semua Fungsi' },
+                        { id: 'market', label: 'Pasar / Minimarket' },
+                        { id: 'education', label: 'Pendidikan' },
+                        { id: 'health', label: 'Kesehatan (RS/Klinik)' },
+                        { id: 'transport', label: 'Transportasi Massal' },
+                        { id: 'lifestyle', label: 'Lifestyle / Kuliner' },
+                      ] as const
+                    ).map((fn) => (
+                      <button
+                        key={fn.id}
+                        type="button"
+                        onClick={() => setSelectedFacilityFunc(fn.id)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
+                          selectedFacilityFunc === fn.id
+                            ? 'bg-espresso text-white shadow-sm'
+                            : 'bg-sandstone text-warmmuted hover:text-espresso'
+                        }`}
+                      >
+                        {fn.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               </div>
 
@@ -558,8 +663,33 @@ export function MarketResearchViewer({
           {/* TAB 3: COMPETITORS */}
           {activeTab === 'competitors' && (
             <div className="space-y-4">
+              {/* Review Singkat Proyek Aktif */}
+              <div className="bg-white rounded-2xl p-4 border border-warmborder shadow-2xs flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-black uppercase tracking-wider text-terracotta">
+                    Profil Proyek Kita (Benchmark Utama)
+                  </span>
+                  <h4 className="text-sm font-extrabold text-espresso">{projectName}</h4>
+                  <p className="text-xs text-warmmuted">
+                    Tipe: <strong>{project?.tipe || 'Mewah'}</strong> · Lokasi: <strong>{project?.lokasi || '-'}</strong> · Total: <strong>{project?.totalUnit ?? 30} Unit</strong>
+                  </p>
+                </div>
+                <div className="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-extrabold text-terracotta">
+                  {project?.kisaranHarga || 'Sesuai Pricelist'}
+                </div>
+              </div>
+
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredCompetitors.map((comp) => (
+                {filteredCompetitors.map((comp) => {
+                  const strengthsList =
+                    comp.strengths.length > 1
+                      ? comp.strengths
+                      : [...comp.strengths, `Akses radius ${comp.distanceKm} km dari pusat aktivitas`];
+                  const weaknessesList =
+                    comp.weaknesses.length > 1
+                      ? comp.weaknesses
+                      : [...comp.weaknesses, `Fleksibilitas skema bayar & layanan purna jual terbatas`];
+                  return (
                   <div key={comp.id} className="bg-white rounded-3xl p-5 border border-warmborder shadow-sm flex flex-col justify-between">
                     <div>
                       <div className="flex items-center justify-between gap-2">
@@ -581,29 +711,38 @@ export function MarketResearchViewer({
 
                       <div className="mt-4 space-y-2 text-xs">
                         <div className="p-2.5 rounded-xl bg-sandstone/50 border border-warmborder">
-                          <span className="font-bold text-espresso block mb-0.5">Kelebihan Kompetitor:</span>
-                          <span className="text-warmmuted">{comp.strengths.join(', ')}</span>
+                          <span className="font-bold text-espresso block mb-1">Kelebihan Kompetitor ({strengthsList.length}):</span>
+                          <ul className="list-disc pl-4 space-y-0.5 text-warmmuted">
+                            {strengthsList.map((st, idx) => (
+                              <li key={idx}>{st}</li>
+                            ))}
+                          </ul>
                         </div>
                         <div className="p-2.5 rounded-xl bg-rose-50/50 border border-rose-100">
-                          <span className="font-bold text-rose-800 block mb-0.5">Kelemahan Kompetitor:</span>
-                          <span className="text-rose-700">{comp.weaknesses.join(', ')}</span>
+                          <span className="font-bold text-rose-800 block mb-1">Kelemahan Kompetitor ({weaknessesList.length}):</span>
+                          <ul className="list-disc pl-4 space-y-0.5 text-rose-700">
+                            {weaknessesList.map((wk, idx) => (
+                              <li key={idx}>{wk}</li>
+                            ))}
+                          </ul>
                         </div>
                       </div>
                     </div>
 
                     <div className="mt-4 p-3 rounded-2xl bg-amber-50 border border-terracotta/30">
                       <span className="text-[11px] font-extrabold text-terracotta uppercase tracking-wider block">
-                        Keunggulan Menang The Park Townhouse:
+                        Keunggulan Menang {projectName}:
                       </span>
                       <p className="text-xs font-bold text-espresso mt-1 leading-snug">
-                        {comp.theParkAdvantage}
+                        {comp.theParkAdvantage.replace(/The Park Townhouse|The Park/g, projectName)}
                       </p>
                       <span className="text-[10px] font-mono font-bold text-warmmuted mt-1 block">
                         Sitasi: {comp.advantageFactId}
                       </span>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           )}
@@ -646,9 +785,11 @@ export function MarketResearchViewer({
                       });
                     })()}
                   </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none px-4 text-center">
                     <span className="text-2xl font-black text-espresso">{report.marketShare.slices[0]?.sharePercent}%</span>
-                    <span className="text-[10px] font-bold text-warmmuted uppercase">The Park</span>
+                    <span className="text-[10px] font-bold text-warmmuted uppercase truncate max-w-[110px]">
+                      {projectName}
+                    </span>
                   </div>
                 </div>
 
@@ -678,7 +819,11 @@ export function MarketResearchViewer({
                     Perbandingan Harga per m² (Benchmark)
                   </h4>
                   <p className="text-xs text-warmmuted mb-4">
-                    The Park Townhouse menempati posisi paling kompetitif untuk townhouse 2 lantai berkualitas.
+                    {project?.tipe === 'Subsidi'
+                      ? `${projectName} menyasar segmen Subsidi FLPP (${project?.kisaranHarga || '≤Rp 166 Jt'}) dengan fokus volume serapan tinggi & cicilan terjangkau.`
+                      : project?.tipe === 'Menengah'
+                      ? `${projectName} menempati segmen komersil menengah (${project?.kisaranHarga || 'Rp 450–700 Jt'}) dengan keseimbangan harga dan aksesibilitas kawasan.`
+                      : `${projectName} bersaing di segmen ${project?.tipe || 'hunian berkualitas'} (${project?.kisaranHarga || 'kompetitif'}) berdasarkan perbandingan harga per m² area sekitar.`}
                   </p>
 
                   <div className="space-y-3">
@@ -710,8 +855,66 @@ export function MarketResearchViewer({
                 </div>
 
                 <div className="mt-6 p-4 rounded-2xl bg-amber-50/70 border border-terracotta/20 text-xs text-espresso leading-relaxed">
-                  <span className="font-bold text-terracotta block mb-1">Kesimpulan Posisi Pasar:</span>
-                  {report.marketShare.competitiveEdgeSummary}
+                  <span className="font-bold text-terracotta block mb-1">Kesimpulan Posisi Pasar ({projectName}):</span>
+                  {project?.tipe === 'Subsidi'
+                    ? `${projectName} berada di segmen Rumah Subsidi FLPP (${project?.kisaranHarga || '±Rp 166 Jt'}) dengan fokus volume serapan MBR, akad cepat, dan efisiensi biaya pematangan.`
+                    : project?.tipe === 'Menengah'
+                    ? `${projectName} menempati segmen Komersil Menengah (${project?.kisaranHarga || 'Rp 450–700 Jt'}) yang bersaing di value-for-money akses & skema bertahap.`
+                    : report.marketShare.competitiveEdgeSummary.replace(/The Park Townhouse|The Park/g, projectName)}
+                </div>
+              </div>
+
+              {/* Analisa Kondisi Lahan & Appraisal (Multi-Tenant, Terisolasi per Tenant) */}
+              <div className="lg:col-span-12 bg-white rounded-3xl p-5 sm:p-6 border border-warmborder shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-extrabold text-espresso uppercase tracking-wider">
+                      Analisa Kondisi Fisik Lokasi &amp; Appraisal Lahan ({projectName})
+                    </h4>
+                    <p className="text-[11px] text-warmmuted">
+                      Estimasi pematangan lahan, appraisal harga tanah/m², dan kesiapan legalitas untuk negosiasi akuisisi.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-sandstone text-[11px] font-bold text-espresso">
+                    Tipe: {project?.tipe || 'Mewah'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                  <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder space-y-1">
+                    <span className="font-bold text-terracotta block">1. Kebutuhan Pematangan Lahan</span>
+                    <p className="font-semibold text-espresso">{project?.elevasiLahan || 'Rata / Sejajar jalan utama'}</p>
+                    <p className="text-[11px] text-warmmuted">
+                      {/urugan|rendah|sawah|rawa/i.test(project?.elevasiLahan || '')
+                        ? 'Perlu RAB urugan/pemadatan tanah & drainase keliling sebelum cut-and-fill kavling.'
+                        : /bukit|cut/i.test(project?.elevasiLahan || '')
+                        ? 'Perlu pekerjaan cut & fill terasering serta dinding penahan tanah (talud).'
+                        : 'Topografi relatif siap bangun; biaya pematangan lahan & pembersihan minimal.'}
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder space-y-1">
+                    <span className="font-bold text-olive block">2. Appraisal Harga Lahan &amp; Akses</span>
+                    <p className="font-semibold text-espresso">{project?.aksesJalan || 'Aspal 2 lajur (lebar >= 6m)'}</p>
+                    <p className="text-[11px] text-warmmuted">
+                      Estimasi pagu negosiasi lahan mentah:{' '}
+                      <strong>
+                        {project?.tipe === 'Subsidi'
+                          ? 'Rp 350 rb – Rp 700 rb/m²'
+                          : project?.tipe === 'Menengah'
+                          ? 'Rp 900 rb – Rp 1,8 Jt/m²'
+                          : 'Rp 2,0 Jt – Rp 4,0 Jt/m²'}
+                      </strong>{' '}
+                      (menyesuaikan kelas jalan &amp; NJOP setempat).
+                    </p>
+                  </div>
+                  <div className="p-3.5 rounded-2xl bg-sandstone/40 border border-warmborder space-y-1">
+                    <span className="font-bold text-espresso block">3. Kondisi Legal Tanah</span>
+                    <p className="font-semibold text-espresso">{project?.kondisiLegal || 'SHM Induk / Clear & Clean'}</p>
+                    <p className="text-[11px] text-warmmuted">
+                      {/letter c|girik/i.test(project?.kondisiLegal || '')
+                        ? 'Perlu waktu & anggaran konversi sertifikat induk + pengukuran BPN sebelum akad KPR.'
+                        : 'Siap proses pemecahan kavling, PBG/IMB, dan kerjasama PKS perbankan.'}
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>

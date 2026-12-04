@@ -90,6 +90,29 @@ export function ContentCalendarViewer({
       userRole === 'SE' ? 'SALES_IN_HOUSE' : 'OFFICIAL'
     )
   );
+  const [projectSocialLinks, setProjectSocialLinks] = useState<{
+    official: string;
+    sales: string;
+    virtual: string;
+  }>(() =>
+    loadPersistedState(`devos_cal_social_links_${projectId}`, {
+      official: '',
+      sales: '',
+      virtual: '',
+    })
+  );
+  const [showSocialLinksBar, setShowSocialLinksBar] = useState(false);
+
+  useEffect(() => {
+    setProjectSocialLinks(
+      loadPersistedState(`devos_cal_social_links_${projectId}`, {
+        official: '',
+        sales: '',
+        virtual: '',
+      })
+    );
+  }, [projectId]);
+
   const [calendar, setCalendar] = useState<ContentCalendarPlan | null>(() => {
     const saved = loadPersistedState<ContentCalendarPlan | null>(
       `devos_cal_plan_${userScope}`,
@@ -841,6 +864,63 @@ export function ContentCalendarViewer({
               </button>
             )}
           </div>
+        </div>
+
+        {/* Tautan Akun Medsos Proyek (Official / Sales / Virtual) */}
+        <div className="px-4 sm:px-6 py-2.5 bg-white border-b border-warmborder text-xs shrink-0 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-espresso font-bold">
+              <Link2 className="size-3.5 text-terracotta" />
+              <span>Tautan Akun Medsos Proyek (Official / Sales / Virtual):</span>
+              <span className="text-[11px] font-medium text-warmmuted">
+                {[projectSocialLinks.official, projectSocialLinks.sales, projectSocialLinks.virtual].filter(Boolean).length}/3 terisi
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowSocialLinksBar((v) => !v)}
+              className="px-2.5 py-1 rounded-lg bg-sandstone hover:bg-warmborder text-[11px] font-bold text-espresso cursor-pointer"
+            >
+              {showSocialLinksBar ? 'Tutup Tautan' : 'Atur Link Medsos'}
+            </button>
+          </div>
+          {showSocialLinksBar && (
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+              <input
+                type="url"
+                value={projectSocialLinks.official}
+                onChange={(e) => {
+                  const next = { ...projectSocialLinks, official: e.target.value };
+                  setProjectSocialLinks(next);
+                  savePersistedState(`devos_cal_social_links_${projectId}`, next);
+                }}
+                placeholder="Link Akun Official (IG / TikTok / YT)"
+                className="h-8 px-2.5 rounded-lg border border-warmborder bg-sandstone/30 text-xs text-espresso"
+              />
+              <input
+                type="url"
+                value={projectSocialLinks.sales}
+                onChange={(e) => {
+                  const next = { ...projectSocialLinks, sales: e.target.value };
+                  setProjectSocialLinks(next);
+                  savePersistedState(`devos_cal_social_links_${projectId}`, next);
+                }}
+                placeholder="Link Akun Sales In-House"
+                className="h-8 px-2.5 rounded-lg border border-warmborder bg-sandstone/30 text-xs text-espresso"
+              />
+              <input
+                type="url"
+                value={projectSocialLinks.virtual}
+                onChange={(e) => {
+                  const next = { ...projectSocialLinks, virtual: e.target.value };
+                  setProjectSocialLinks(next);
+                  savePersistedState(`devos_cal_social_links_${projectId}`, next);
+                }}
+                placeholder="Link Akun Virtual / Partner"
+                className="h-8 px-2.5 rounded-lg border border-warmborder bg-sandstone/30 text-xs text-espresso"
+              />
+            </div>
+          )}
         </div>
 
         {/* Pengingat Jadwal Unggah Hari Ini (Berdasarkan Tanggal Asli WIB) */}

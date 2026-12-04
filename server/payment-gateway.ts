@@ -123,14 +123,38 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
       if (inv.invoice_type === 'PLAN_SUBSCRIPTION') {
         const ref = String(inv.reference_code || '').toUpperCase();
         const planCode = ref.includes('DIAMOND') ? 'diamond' : ref.includes('GOLD') ? 'gold' : 'platinum';
+        const PLAN_PRICES: Record<string, number> = {
+          gold: 4_900_000,
+          platinum: 9_900_000,
+          diamond: 19_900_000,
+        };
+        const currentTenantRows = await sql`
+          SELECT plan_code, plan_expires_at FROM sales_os.tenants WHERE tenant_id = ${params.tenantId} LIMIT 1
+        `;
+        const oldPlan = String(currentTenantRows[0]?.plan_code || planCode).toLowerCase();
+        const oldExpires = currentTenantRows[0]?.plan_expires_at ? new Date(currentTenantRows[0].plan_expires_at) : null;
+        const remainingDays = oldExpires
+          ? Math.max(0, Math.ceil((oldExpires.getTime() - Date.now()) / 86_400_000))
+          : 0;
+        const oldPrice = PLAN_PRICES[oldPlan] || PLAN_PRICES.platinum;
+        const newPrice = PLAN_PRICES[planCode] || PLAN_PRICES.platinum;
+        const convertedDays =
+          oldPlan === planCode ? remainingDays : Math.round(remainingDays * (oldPrice / newPrice));
+        const totalDays = 90 + Math.max(0, convertedDays);
+
         await sql`
           UPDATE sales_os.tenants
           SET plan_code = ${planCode},
               status = 'ACTIVE',
-              plan_expires_at = NOW() + INTERVAL '90 days',
+              is_trial = FALSE,
+              plan_expires_at = NOW() + (${totalDays} * INTERVAL '1 day'),
               updated_at = NOW()
           WHERE tenant_id = ${params.tenantId}
         `;
+        await sql`
+          DELETE FROM sales_os.developer_plan_overrides
+          WHERE developer_id = ${params.tenantId}
+        `.catch(() => {});
         if (Number(inv.aic_amount || 0) > 0) {
           const exp = new Date();
           exp.setMonth(exp.getMonth() + 3);

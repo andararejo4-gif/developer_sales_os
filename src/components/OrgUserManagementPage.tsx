@@ -10,8 +10,12 @@ import {
   Search,
   KeyRound,
   RefreshCw,
+  Eye,
+  EyeOff,
+  Archive,
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { loadAllProjects } from '../lib/projects/projects-data';
 
 interface OrgUserRow {
   id: string;
@@ -38,6 +42,10 @@ const BASIC_ROLE_LABELS: Record<string, string> = {
   DIREKSI: 'Owner / Direksi',
   ADMIN: 'Admin Sales & Transaksi',
   TL: 'Team Leader (TL)',
+  DIGITAL_MARKETING: 'Digital Marketing',
+  SALES_PARTNER: 'Sales Partner / Agen',
+  REFERRAL_PARTNER: 'Referral Partner',
+  CLIPPER: 'Afiliator Clipper',
 };
 
 function getAuthHeaders(): HeadersInit {
@@ -60,6 +68,10 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
     'DIREKSI',
     'ADMIN',
     'TL',
+    'DIGITAL_MARKETING',
+    'SALES_PARTNER',
+    'REFERRAL_PARTNER',
+    'CLIPPER',
   ]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -87,6 +99,12 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   const [editProjectId, setEditProjectId] = useState('');
   const [editIsActive, setEditIsActive] = useState(true);
   const [editPassword, setEditPassword] = useState('');
+  const [showAddPassword, setShowAddPassword] = useState(false);
+  const [showEditPassword, setShowEditPassword] = useState(false);
+  const [archivedUsers, setArchivedUsers] = useState<
+    Array<{ id: string; email: string; name: string; role: string; projectId: string; deletedAt: string; deletedBy: string }>
+  >([]);
+  const projectOptions = useMemo(() => loadAllProjects(), []);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -112,6 +130,16 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
       );
       if (Array.isArray(json.allowedRoles) && json.allowedRoles.length > 0) {
         setAllowedRoles(json.allowedRoles);
+      }
+      const archRes = await fetch('/api/org/users/archived', {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      }).catch(() => null);
+      if (archRes && archRes.ok) {
+        const archJson = await archRes.json().catch(() => null);
+        if (archJson?.ok && Array.isArray(archJson.users)) {
+          setArchivedUsers(archJson.users);
+        }
       }
     } catch {
       setError('Gagal terhubung ke server.');
@@ -432,26 +460,43 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
               />
             </div>
             <div>
-              <label className="font-bold text-espresso block mb-1">ID Proyek Default</label>
-              <input
-                type="text"
+              <label className="font-bold text-espresso block mb-1">Proyek Default</label>
+              <select
                 value={userProjectId}
                 onChange={(e) => setUserProjectId(e.target.value)}
-                placeholder="the-park-sukoharjo"
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso"
-              />
+                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-semibold"
+              >
+                {projectOptions.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nama} ({p.id})
+                  </option>
+                ))}
+                {userProjectId && !projectOptions.some((p) => p.id === userProjectId) && (
+                  <option value={userProjectId}>{userProjectId}</option>
+                )}
+              </select>
             </div>
             <div>
               <label className="font-bold text-espresso block mb-1">Kata Sandi Awal (min. 8 karakter) *</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Minimal 8 karakter"
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso"
-              />
+              <div className="relative">
+                <input
+                  type={showAddPassword ? 'text' : 'password'}
+                  required
+                  minLength={8}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Minimal 8 karakter"
+                  className="w-full h-10 px-3 pr-10 rounded-xl border border-warmborder bg-sandstone text-espresso"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowAddPassword((v) => !v)}
+                  aria-label="Toggle kata sandi awal"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+                >
+                  {showAddPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                </button>
+              </div>
             </div>
           </div>
 
@@ -661,13 +706,21 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                                 </select>
                               </div>
                               <div>
-                                <label className="font-bold text-espresso block mb-1">ID Proyek</label>
-                                <input
-                                  type="text"
+                                <label className="font-bold text-espresso block mb-1">Penugasan Proyek</label>
+                                <select
                                   value={editProjectId}
                                   onChange={(e) => setEditProjectId(e.target.value)}
-                                  className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso"
-                                />
+                                  className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
+                                >
+                                  {projectOptions.map((p) => (
+                                    <option key={p.id} value={p.id}>
+                                      {p.nama} ({p.id})
+                                    </option>
+                                  ))}
+                                  {editProjectId && !projectOptions.some((p) => p.id === editProjectId) && (
+                                    <option value={editProjectId}>{editProjectId}</option>
+                                  )}
+                                </select>
                               </div>
                               <div>
                                 <label className="font-bold text-espresso block mb-1">Status Akun</label>
@@ -684,13 +737,23 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                                 <label className="font-bold text-espresso flex items-center gap-1 mb-1">
                                   <KeyRound className="size-3 text-terracotta" /> Ubah Kata Sandi Baru (opsional, min. 8 karakter)
                                 </label>
-                                <input
-                                  type="password"
-                                  value={editPassword}
-                                  onChange={(e) => setEditPassword(e.target.value)}
-                                  placeholder="Kosongkan jika tidak ingin mengubah kata sandi"
-                                  className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso"
-                                />
+                                <div className="relative">
+                                  <input
+                                    type={showEditPassword ? 'text' : 'password'}
+                                    value={editPassword}
+                                    onChange={(e) => setEditPassword(e.target.value)}
+                                    placeholder="Kosongkan jika tidak ingin mengubah kata sandi"
+                                    className="w-full h-9 px-2.5 pr-9 rounded-lg border border-warmborder bg-white text-espresso"
+                                  />
+                                  <button
+                                    type="button"
+                                    onClick={() => setShowEditPassword((v) => !v)}
+                                    aria-label="Toggle kata sandi baru"
+                                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+                                  >
+                                    {showEditPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                                  </button>
+                                </div>
                               </div>
                               <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-1">
                                 <button
@@ -721,6 +784,26 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
           </table>
         </div>
       </div>
+
+      {archivedUsers.length > 0 && (
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 shadow-xs space-y-2.5">
+          <div className="flex items-center gap-2 text-xs font-extrabold text-espresso">
+            <Archive className="size-4 text-warmmuted" />
+            <span>Arsip User Dihapus (Dokumentasi Audit IT · {archivedUsers.length} akun)</span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 text-xs">
+            {archivedUsers.map((au) => (
+              <div key={au.id} className="p-3 rounded-xl border border-warmborder bg-sandstone/30 space-y-1">
+                <div className="font-bold text-espresso">{au.name}</div>
+                <div className="text-[11px] text-warmmuted">{au.email} · {BASIC_ROLE_LABELS[au.role] || au.role}</div>
+                <div className="text-[10px] text-rose-700 font-semibold">
+                  Dihapus {new Date(au.deletedAt).toLocaleDateString('id-ID')} oleh {au.deletedBy || 'Admin/IT'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

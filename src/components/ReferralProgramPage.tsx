@@ -23,6 +23,8 @@ import {
   DEFAULT_PARTNER_CONFIG,
   type PartnerSchemeCustomConfig,
 } from '../lib/foundations/partner-scheme-config';
+import { loadUnitsForProject } from '../lib/projects/projects-data';
+import { PartnerWalletSection } from './creator/PartnerWalletSection';
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
@@ -53,6 +55,8 @@ interface ReferralProgramPageProps {
   projectName?: string;
   projectId?: string;
   userRole?: string;
+  userName?: string;
+  userPhone?: string;
 }
 
 const formatNominalId = (val: number): string =>
@@ -67,7 +71,12 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   projectName = 'The Park Townhouse Sukoharjo',
   projectId = 'the-park-sukoharjo',
   userRole,
+  userName,
+  userPhone,
 }) => {
+  const authSession = loadAuthSession();
+  const loggedInPartnerName = (userName || authSession?.name || '').trim();
+  const loggedInPartnerPhone = (userPhone || (authSession as any)?.phone || (authSession as any)?.noWa || '').trim();
   const [referrals, setReferrals] = useState<ReferralLeadRecord[]>([]);
 
   // Kustomisasi Skema Mitra (DB PostgreSQL)
@@ -79,6 +88,45 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
   const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
   const [totalLinkClicks, setTotalLinkClicks] = useState(0);
+  const [rosterPartners, setRosterPartners] = useState<Array<{
+    email: string;
+    name: string;
+    role: string;
+    phone?: string | null;
+    supervisor_se_email?: string | null;
+    supervisor_se_name?: string | null;
+    total_leads: number;
+    active_leads: number;
+    closed_leads: number;
+    total_reward_idr: number;
+  }>>([]);
+  const [rosterSupervisors, setRosterSupervisors] = useState<Array<{
+    email: string;
+    name: string;
+    phone?: string | null;
+    team_code?: string | null;
+    tenant_id?: string | null;
+  }>>([]);
+  const [rosterTenantId, setRosterTenantId] = useState<string>('');
+  const [rosterScope, setRosterScope] = useState<'ALL' | 'MINE'>('ALL');
+  const [assignedSupervisor, setAssignedSupervisor] = useState<{
+    supervisor_se_email?: string | null;
+    supervisor_se_name?: string | null;
+    supervisor_se_phone?: string | null;
+  } | null>(null);
+  const [seTeamCode, setSeTeamCode] = useState<string>('');
+  const [seCodeInput, setSeCodeInput] = useState<string>('');
+  const [linkingSeCode, setLinkingSeCode] = useState(false);
+  const [marketplaceTenants, setMarketplaceTenants] = useState<Array<{
+    tenant_id: string;
+    company_name: string;
+    status: string;
+    projects: Array<{ project_id: string; project_name: string; unit_count: number }>;
+    supervisors: Array<{ email: string; name: string; team_code?: string | null }>;
+  }>>([]);
+  const [currentTenantId, setCurrentTenantId] = useState<string>('');
+  const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
+  const [selectedProjectByTenant, setSelectedProjectByTenant] = useState<Record<string, string>>({});
 
   const partnerSlug =
     userRole === 'REFERRAL_PARTNER'
@@ -92,7 +140,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const loadReferralData = useCallback(async () => {
     try {
       const headers = getAuthHeaders();
-      const [refRes, cfgRes, linkRes] = await Promise.all([
+      const [refRes, cfgRes, linkRes, rosterRes, marketRes] = await Promise.all([
         fetch(`/api/referrals?projectId=${encodeURIComponent(projectId)}`, {
           credentials: 'include',
           headers,
@@ -105,6 +153,16 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           credentials: 'include',
           headers,
         }),
+        fetch('/api/partners/roster', {
+          credentials: 'include',
+          headers,
+        }),
+        isExternalPartner
+          ? fetch('/api/partners/marketplace-tenants', {
+              credentials: 'include',
+              headers,
+            })
+          : Promise.resolve(null),
       ]);
       if (refRes.ok) {
         const rJson = await refRes.json();
@@ -123,8 +181,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             rewardStatus: (r.reward_status || 'PENDING_AKAD') as ReferralLeadRecord['rewardStatus'],
             registeredAt: r.registered_at ? String(r.registered_at).slice(0, 10) : '-',
             partnerRole: (r.partner_role || 'REFERRAL_PARTNER') as 'REFERRAL_PARTNER' | 'SALES_PARTNER',
-            leadResponseMinutes: r.lead_response_minutes !== null ? Number(r.lead_response_minutes) : undefined,
-            slaBreach: Boolean(r.sla_breach),
+            leadResponseMinutes:
+              r.effective_response_minutes !== null && r.effective_response_minutes !== undefined
+                ? Number(r.effective_response_minutes)
+                : r.lead_response_minutes !== null && r.lead_response_minutes !== undefined
+                  ? Number(r.lead_response_minutes)
+                  : undefined,
+            slaBreach: Boolean(r.effective_sla_breach ?? r.sla_breach),
           }))
         );
       }
@@ -145,6 +208,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           const origin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
           setShortCodeUrl(buildShortTrackLink(origin, String(matched[0].short_code)));
         }
+      }
+      if (rosterRes.ok) {
+        const roJson = await rosterRes.json();
+        setRosterPartners(Array.isArray(roJson.partners) ? roJson.partners : []);
+        setRosterSupervisors(Array.isArray(roJson.supervisors) ? roJson.supervisors : []);
+        setAssignedSupervisor(roJson.supervisor || null);
+        if (roJson.tenantId) setRosterTenantId(String(roJson.tenantId));
+        if (roJson.seTeamCode) setSeTeamCode(String(roJson.seTeamCode));
+      }
+      if (marketRes && marketRes.ok) {
+        const mJson = await marketRes.json();
+        setMarketplaceTenants(Array.isArray(mJson.tenants) ? mJson.tenants : []);
+        if (mJson.currentTenantId) setCurrentTenantId(String(mJson.currentTenantId));
       }
     } catch {
       /* abaikan error jaringan sementara */
@@ -167,13 +243,27 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [isCopied, setIsCopied] = useState(false);
 
   // Form states
-  const [advocateName, setAdvocateName] = useState('');
-  const [advocatePhone, setAdvocatePhone] = useState('');
-  const [advocateType, setAdvocateType] = useState<ReferralLeadRecord['advocateType']>('KONSUMEN_PEMILIK');
-  const [partnerRoleInput, setPartnerRoleInput] = useState<'REFERRAL_PARTNER' | 'SALES_PARTNER'>('REFERRAL_PARTNER');
+  const [advocateName, setAdvocateName] = useState(() => loggedInPartnerName);
+  const [advocatePhone, setAdvocatePhone] = useState(() => loggedInPartnerPhone);
+  const [advocateType, setAdvocateType] = useState<ReferralLeadRecord['advocateType']>(() =>
+    userRole === 'SALES_PARTNER' ? 'AGENT_EXTERNAL' : 'KONSUMEN_PEMILIK'
+  );
+  const [partnerRoleInput, setPartnerRoleInput] = useState<'REFERRAL_PARTNER' | 'SALES_PARTNER'>(() =>
+    userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER'
+  );
   const [friendName, setFriendName] = useState('');
   const [friendPhone, setFriendPhone] = useState('');
   const [unitInterest, setUnitInterest] = useState('');
+  const [domicile, setDomicile] = useState('');
+  const [leadSource, setLeadSource] = useState('Manual');
+  const [contentCode, setContentCode] = useState('');
+  const [paymentScheme, setPaymentScheme] = useState('KPR');
+  const [bantB, setBantB] = useState(2);
+  const [bantA, setBantA] = useState(2);
+  const [bantN, setBantN] = useState(2);
+  const [bantT, setBantT] = useState(1);
+  const [salesNotes, setSalesNotes] = useState('');
+  const [submittingLead, setSubmittingLead] = useState(false);
 
   // Edit inline state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -189,7 +279,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [shortCodeUrl, setShortCodeUrl] = useState<string | null>(null);
   const [creatingShortLink, setCreatingShortLink] = useState(false);
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
-  const landingTargetUrl = `https://theparktownhouse.com/?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
+  const landingTargetUrl = `${currentOrigin}/p/${encodeURIComponent(projectId)}?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
   const referralUrl = shortCodeUrl || landingTargetUrl;
 
   const showToastMsg = (msg: string) => {
@@ -245,48 +335,120 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
   const handleAddReferral = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!advocateName.trim() || !friendName.trim()) {
-      showToastMsg('Nama pemberi referral dan nama teman wajib diisi');
+    const effectiveAdvocateName = isExternalPartner ? (loggedInPartnerName || advocateName.trim()) : advocateName.trim();
+    const effectiveAdvocatePhone = isExternalPartner ? (loggedInPartnerPhone || advocatePhone.trim()) : advocatePhone.trim();
+    const effectivePartnerRole = isExternalPartner
+      ? (userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER')
+      : partnerRoleInput;
+    const effectiveAdvocateType = isExternalPartner
+      ? (userRole === 'SALES_PARTNER' ? 'AGENT_EXTERNAL' : 'KONSUMEN_PEMILIK')
+      : advocateType;
+
+    if (!effectiveAdvocateName || !friendName.trim()) {
+      showToastMsg('Nama calon pembeli wajib diisi');
       return;
     }
 
-    const rewardCalculated =
-      partnerRoleInput === 'SALES_PARTNER'
-        ? 500000000 * (partnerConfig.salesPartner.commissionPercent / 100)
-        : partnerConfig.referralPartner.defaultAmount;
+    if (userRole === 'SALES_PARTNER' && (!friendPhone.trim() || !domicile.trim() || !salesNotes.trim())) {
+      showToastMsg('Nomor WhatsApp, Domisili, dan Catatan Kebutuhan wajib diisi');
+      return;
+    }
 
+    const projectUnits = loadUnitsForProject(projectId);
+    const matchedUnit = projectUnits.find(
+      (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})` === unitInterest.trim()
+    );
+    const baseUnitPrice = Number(matchedUnit?.hargaCashKeras || 500000000);
+    const referralPercent =
+      partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+        ? partnerConfig.referralPartner.defaultAmount
+        : partnerConfig.salesPartner.commissionPercent;
+    const rewardCalculated =
+      effectivePartnerRole === 'SALES_PARTNER'
+        ? Math.round(baseUnitPrice * (partnerConfig.salesPartner.commissionPercent / 100))
+        : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+          ? Math.round(baseUnitPrice * (referralPercent / 100))
+          : partnerConfig.referralPartner.defaultAmount;
+
+    setSubmittingLead(true);
     try {
+      if (userRole === 'SALES_PARTNER') {
+        const resPipeline = await fetch('/api/pipeline/leads', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            fullName: friendName.trim(),
+            phoneWa: friendPhone.trim(),
+            domicile: domicile.trim(),
+            source: leadSource,
+            contentCode: contentCode.trim(),
+            stage: 'LEAD_BARU',
+            unitInterest: unitInterest.trim() || projectName,
+            paymentScheme,
+            bantB,
+            bantA,
+            bantN,
+            bantT,
+            salesNotes: salesNotes.trim(),
+            reanalyze: true,
+          }),
+        });
+        const jsonPipeline = await resPipeline.json();
+        if (!resPipeline.ok || !jsonPipeline.ok) {
+          showToastMsg(jsonPipeline.error || 'Gagal menyimpan lead ke Pipeline.');
+          return;
+        }
+      }
+
       const res = await fetch('/api/referrals', {
         method: 'POST',
         credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
           projectId,
-          advocateName: advocateName.trim(),
-          advocatePhone: advocatePhone.trim(),
-          advocateType,
-          partnerRole: partnerRoleInput,
+          advocateName: effectiveAdvocateName,
+          advocatePhone: effectiveAdvocatePhone,
+          advocateType: effectiveAdvocateType,
+          partnerRole: effectivePartnerRole,
           referredFriendName: friendName.trim(),
           referredFriendPhone: friendPhone.trim(),
-          unitInterest: unitInterest.trim() || 'Nagoya Townhouse',
+          unitInterest: unitInterest.trim() || projectName,
           rewardAmount: rewardCalculated,
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok) {
         await loadReferralData();
-        setAdvocateName('');
-        setAdvocatePhone('');
+        if (!isExternalPartner) {
+          setAdvocateName('');
+          setAdvocatePhone('');
+        }
         setFriendName('');
         setFriendPhone('');
         setUnitInterest('');
+        setDomicile('');
+        setLeadSource('Manual');
+        setContentCode('');
+        setPaymentScheme('KPR');
+        setBantB(2);
+        setBantA(2);
+        setBantN(2);
+        setBantT(1);
+        setSalesNotes('');
         setShowAddForm(false);
-        showToastMsg(`Data ${partnerRoleInput === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`);
+        showToastMsg(
+          userRole === 'SALES_PARTNER'
+            ? 'Lead mitra tersimpan, dianalisis AI, dan masuk ke Pipeline Follow-up.'
+            : `Data ${effectivePartnerRole === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`
+        );
       } else {
         showToastMsg(json.error || 'Gagal menyimpan data referral.');
       }
     } catch {
       showToastMsg('Gagal menghubungi server.');
+    } finally {
+      setSubmittingLead(false);
     }
   };
 
@@ -397,7 +559,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   Program Mitra &amp; Rekanan Penjualan
                 </h1>
                 <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-sandstone text-espresso/85 border border-warmborder">
-                  Referral: Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt &middot; Sales Partner: {partnerConfig.salesPartner.commissionPercent}%
+                  Referral: {partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`} &middot; Sales Partner: {partnerConfig.salesPartner.commissionPercent}%
                 </span>
               </div>
               <p className="text-xs sm:text-sm text-warmmuted mt-0.5">
@@ -417,59 +579,110 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 <span>Kustomisasi Skema</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowAddForm(!showAddForm)}
-              className="h-10 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
-            >
-              <Plus className="size-4 shrink-0" />
-              <span>{showAddForm ? 'Tutup Form' : 'Input Lead Mitra'}</span>
-            </button>
+            {userRole !== 'SE' && (
+              <button
+                type="button"
+                onClick={() => setShowAddForm(!showAddForm)}
+                className="h-10 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
+              >
+                <Plus className="size-4 shrink-0" />
+                <span>{showAddForm ? 'Tutup Form' : 'Input Lead Mitra'}</span>
+              </button>
+            )}
           </div>
         </div>
 
         {/* Dual Tab Navigator: Hanya Referral Partner & Sales Partner */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-warmborder/60">
           <div className="flex items-center gap-1.5 p-1 bg-sandstone/60 border border-warmborder rounded-xl overflow-x-auto no-scrollbar max-w-full w-full lg:w-auto">
-            <button
-              type="button"
-              onClick={() => setActivePartnerTab('REFERRAL_PARTNER')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activePartnerTab === 'REFERRAL_PARTNER'
-                  ? 'bg-white text-espresso shadow-xs'
-                  : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Share2 className="size-3.5 text-terracotta shrink-0" />
-              <span>Referral Partner</span>
-              {referralPartnerCount > 0 && (
-                <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
-                  {referralPartnerCount}
-                </span>
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActivePartnerTab('SALES_PARTNER')}
-              className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
-                activePartnerTab === 'SALES_PARTNER'
-                  ? 'bg-white text-espresso shadow-xs'
-                  : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Briefcase className="size-3.5 text-olive shrink-0" />
-              <span>Sales Partner</span>
-              {salesPartnerCount > 0 && (
-                <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
-                  {salesPartnerCount}
-                </span>
-              )}
-            </button>
+            {(!isExternalPartner || userRole === 'REFERRAL_PARTNER') && (
+              <button
+                type="button"
+                onClick={() => setActivePartnerTab('REFERRAL_PARTNER')}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  activePartnerTab === 'REFERRAL_PARTNER'
+                    ? 'bg-white text-espresso shadow-xs'
+                    : 'text-warmmuted hover:text-espresso'
+                }`}
+              >
+                <Share2 className="size-3.5 text-terracotta shrink-0" />
+                <span>Referral Partner</span>
+                {referralPartnerCount > 0 && (
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
+                    {referralPartnerCount}
+                  </span>
+                )}
+              </button>
+            )}
+            {(!isExternalPartner || userRole === 'SALES_PARTNER') && (
+              <button
+                type="button"
+                onClick={() => setActivePartnerTab('SALES_PARTNER')}
+                className={`px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                  activePartnerTab === 'SALES_PARTNER'
+                    ? 'bg-white text-espresso shadow-xs'
+                    : 'text-warmmuted hover:text-espresso'
+                }`}
+              >
+                <Briefcase className="size-3.5 text-olive shrink-0" />
+                <span>Sales Partner</span>
+                {salesPartnerCount > 0 && (
+                  <span className="text-xs px-1.5 py-0.5 rounded-full bg-sandstone text-espresso">
+                    {salesPartnerCount}
+                  </span>
+                )}
+              </button>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-warmmuted">
-            <ShieldCheck className="size-4 text-olive shrink-0" />
-            <span>Anti-Konflik: Inhouse Protected ({partnerConfig.antiConflictGuard.inhouseProtectionWindowDays} hari)</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-warmmuted">
+            {isExternalPartner && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-espresso text-xs font-medium">
+                  SE Pembina:{' '}
+                  <strong>{assignedSupervisor?.supervisor_se_name || 'Belum ditautkan'}</strong>
+                </span>
+                <input
+                  type="text"
+                  value={seCodeInput}
+                  onChange={(e) => setSeCodeInput(e.target.value.toUpperCase())}
+                  placeholder="Kode SE (mis. SE-A1B2C3)"
+                  className="h-7 w-36 px-2 rounded-lg border border-warmborder bg-white text-xs text-espresso focus:outline-none focus:border-terracotta"
+                />
+                <button
+                  type="button"
+                  disabled={linkingSeCode || !seCodeInput.trim()}
+                  onClick={async () => {
+                    setLinkingSeCode(true);
+                    try {
+                      const res = await fetch('/api/partners/link-se-code', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: getAuthHeaders(),
+                        body: JSON.stringify({ seCode: seCodeInput.trim() }),
+                      });
+                      const json = await res.json();
+                      if (res.ok && json.ok) {
+                        setSeCodeInput('');
+                        showToastMsg(`Berhasil tertaut ke SE Pembina: ${json.supervisor?.supervisor_se_name}`);
+                        await loadReferralData();
+                      } else {
+                        showToastMsg(json.error || 'Kode SE tidak valid.');
+                      }
+                    } finally {
+                      setLinkingSeCode(false);
+                    }
+                  }}
+                  className="h-7 px-2.5 rounded-lg bg-espresso text-white text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                >
+                  {linkingSeCode ? '...' : 'Tautkan SE'}
+                </button>
+              </div>
+            )}
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="size-4 text-olive shrink-0" />
+              <span>Anti-Konflik: Inhouse Protected ({partnerConfig.antiConflictGuard.inhouseProtectionWindowDays} hari)</span>
+            </div>
           </div>
         </div>
 
@@ -503,6 +716,319 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Daftar Developer / Tenant & Proyek Tersedia untuk SP & Referral */}
+      {isExternalPartner && marketplaceTenants.length > 0 && (
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-espresso flex items-center gap-2">
+                <Building2 className="size-4 text-terracotta shrink-0" />
+                <span>Daftar Developer &amp; Proyek Tersedia</span>
+              </h2>
+              <p className="text-xs text-warmmuted">
+                Pilih developer / tenant yang ingin Anda bantu pasarkan. Proyek, unit, dan SE pembina otomatis menyesuaikan developer aktif.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
+              {marketplaceTenants.length} Developer Aktif
+            </span>
+          </div>
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-1">
+            {marketplaceTenants.map((t) => {
+              const isCurrent = t.tenant_id === currentTenantId;
+              const projects = Array.isArray(t.projects) ? t.projects : [];
+              const supervisors = Array.isArray(t.supervisors) ? t.supervisors : [];
+              const selectedProjId =
+                selectedProjectByTenant[t.tenant_id] ??
+                (isCurrent ? projectId : projects[0]?.project_id || '');
+              const isCurrentProjectSelected = isCurrent && selectedProjId === projectId;
+              return (
+                <div
+                  key={t.tenant_id}
+                  className={`min-w-[280px] sm:min-w-[320px] shrink-0 p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
+                    isCurrent
+                      ? 'border-terracotta/40 bg-terracotta/5'
+                      : 'border-warmborder bg-sandstone/30'
+                  }`}
+                >
+                  <div className="space-y-2">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-espresso truncate">{t.company_name}</div>
+                        <div className="text-[11px] font-mono text-warmmuted truncate">{t.tenant_id}</div>
+                      </div>
+                      {isCurrent && (
+                        <span className="px-2 py-0.5 rounded-md bg-olive/15 text-olive border border-olive/30 text-[10px] font-semibold shrink-0">
+                          Aktif
+                        </span>
+                      )}
+                    </div>
+                    <div className="space-y-1 pt-1.5 border-t border-warmborder/50">
+                      <label className="text-[11px] font-semibold text-warmmuted block">
+                        Pilih Proyek ({projects.length})
+                      </label>
+                      {projects.length === 0 ? (
+                        <div className="text-[11px] text-warmmuted italic">Belum ada proyek terdaftar</div>
+                      ) : (
+                        <select
+                          value={selectedProjId}
+                          onChange={(e) =>
+                            setSelectedProjectByTenant((prev) => ({
+                              ...prev,
+                              [t.tenant_id]: e.target.value,
+                            }))
+                          }
+                          className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-xs font-medium text-espresso focus:outline-none focus:border-terracotta"
+                        >
+                          {projects.map((pr) => (
+                            <option key={pr.project_id} value={pr.project_id}>
+                              {pr.project_name} ({pr.unit_count} unit)
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                    </div>
+                    {supervisors.length > 0 && (
+                      <div className="text-[11px] text-warmmuted truncate">
+                        SE: <strong className="text-espresso">{supervisors.map((s) => s.name).join(', ')}</strong>
+                      </div>
+                    )}
+                  </div>
+                  {(!isCurrent || !isCurrentProjectSelected) && (
+                    <button
+                      type="button"
+                      disabled={switchingTenantId === t.tenant_id}
+                      onClick={async () => {
+                        setSwitchingTenantId(t.tenant_id);
+                        try {
+                          const res = await fetch('/api/partners/switch-tenant', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: getAuthHeaders(),
+                            body: JSON.stringify({
+                              targetTenantId: t.tenant_id,
+                              targetProjectId: selectedProjId,
+                              supervisorSeEmail: supervisors[0]?.email || '',
+                            }),
+                          });
+                          const json = await res.json();
+                          if (res.ok && json.ok) {
+                            showToastMsg(`Berhasil pindah ke ${json.companyName}. Memuat ulang...`);
+                            setTimeout(() => window.location.reload(), 600);
+                          } else {
+                            showToastMsg(json.error || 'Gagal berpindah developer.');
+                          }
+                        } finally {
+                          setSwitchingTenantId(null);
+                        }
+                      }}
+                      className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {switchingTenantId === t.tenant_id
+                        ? 'Memindahkan...'
+                        : isCurrent
+                          ? 'Terapkan Proyek Ini'
+                          : 'Jualkan Developer Ini'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Daftar Mitra di Bawah Pengawasan SE / Internal */}
+      {!isExternalPartner && (rosterPartners.length > 0 || userRole === 'SE') && (
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-espresso">
+                {userRole === 'SE' ? 'Mitra di Bawah Pengawasan Anda (SP & Referral)' : 'Daftar Mitra & Pemetaan SE Pembina'}
+              </h2>
+              <p className="text-xs text-warmmuted">
+                Lead yang diinput mitra otomatis masuk ke Pipeline SE pembina dan statusnya tersinkronisasi balik.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              {rosterTenantId && (
+                <span className="px-2.5 py-1 rounded-full bg-sandstone/70 border border-warmborder text-xs font-medium text-warmmuted">
+                  Tenant: <strong className="text-espresso">{rosterTenantId}</strong>
+                </span>
+              )}
+              {userRole === 'SE' && seTeamCode && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    try {
+                      await navigator.clipboard.writeText(seTeamCode);
+                      showToastMsg(`Kode SE ${seTeamCode} disalin — bagikan ke SP / Referral baru Anda.`);
+                    } catch {
+                      showToastMsg(`Kode SE Anda: ${seTeamCode}`);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-terracotta/10 border border-terracotta/25 text-xs font-semibold text-terracotta flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Copy className="size-3" />
+                  <span>Kode SE Anda: <strong>{seTeamCode}</strong></span>
+                </button>
+              )}
+              <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
+                {rosterPartners.length} Mitra Aktif
+              </span>
+            </div>
+          </div>
+
+          {/* Daftar SE Aktif di Tenant */}
+          {rosterSupervisors.length > 0 && (
+            <div className="p-3 rounded-xl bg-sandstone/40 border border-warmborder space-y-2">
+              <div className="text-xs font-semibold text-espresso flex items-center justify-between gap-2">
+                <span>Daftar SE di Tenant ({rosterTenantId || 'Aktif'})</span>
+                <span className="text-[11px] font-normal text-warmmuted">{rosterSupervisors.length} SE Terdaftar</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {rosterSupervisors.map((se) => {
+                  const countUnderSe = rosterPartners.filter(
+                    (p) => String(p.supervisor_se_email || '').toLowerCase() === se.email.toLowerCase()
+                  ).length;
+                  return (
+                    <div
+                      key={se.email}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-warmborder text-xs flex items-center gap-2"
+                    >
+                      <span className="font-semibold text-espresso">{se.name}</span>
+                      {se.team_code && (
+                        <span className="px-1.5 py-0.5 rounded bg-sandstone text-[10px] font-mono text-espresso/85">
+                          {se.team_code}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-warmmuted">({countUnderSe} mitra)</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {userRole === 'SE' && rosterPartners.length > 0 && (
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setRosterScope('ALL')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                  rosterScope === 'ALL'
+                    ? 'bg-espresso text-white border-espresso'
+                    : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
+                }`}
+              >
+                Semua SP &amp; Referral ({rosterPartners.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRosterScope('MINE')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                  rosterScope === 'MINE'
+                    ? 'bg-espresso text-white border-espresso'
+                    : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
+                }`}
+              >
+                Mitra Saya ({rosterPartners.filter((p) => String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase()).length})
+              </button>
+            </div>
+          )}
+
+          {rosterPartners.length === 0 ? (
+            <div className="text-xs text-warmmuted bg-sandstone/40 border border-warmborder rounded-xl p-3">
+              Belum ada SP atau Referral yang terdaftar di tenant ini. Bagikan <strong>Kode SE ({seTeamCode || '-'})</strong> ke mitra baru Anda agar mereka otomatis masuk ke pengawasan Anda.
+            </div>
+          ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {rosterPartners
+              .filter((p) => {
+                if (userRole !== 'SE' || rosterScope === 'ALL') return true;
+                return String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase();
+              })
+              .map((p) => (
+              <div key={p.email} className="p-3 rounded-xl border border-warmborder bg-sandstone/30 flex flex-col justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-espresso truncate">{p.name}</div>
+                    <div className="text-[11px] text-warmmuted truncate">{p.email}</div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 border ${
+                    p.role === 'SALES_PARTNER'
+                      ? 'bg-olive/10 text-olive border-olive/25'
+                      : 'bg-terracotta/10 text-terracotta border-terracotta/25'
+                  }`}>
+                    {p.role === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-espresso/85 pt-1 border-t border-warmborder/50">
+                  <span>Prospek: <strong>{p.total_leads}</strong> (Aktif: {p.active_leads})</span>
+                  <span>Akad: <strong>{p.closed_leads}</strong></span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-warmmuted truncate">
+                    SE Pembina: <strong className="text-espresso">{p.supervisor_se_name || 'Belum ditautkan'}</strong>
+                  </span>
+                  {rosterSupervisors.length > 0 && userRole !== 'SE' ? (
+                    <select
+                      value={p.supervisor_se_email || ''}
+                      onChange={async (e) => {
+                        const nextSe = e.target.value;
+                        if (!nextSe) return;
+                        const res = await fetch('/api/partners/assign-se', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: getAuthHeaders(),
+                          body: JSON.stringify({ partnerEmail: p.email, supervisorSeEmail: nextSe }),
+                        });
+                        if (res.ok) {
+                          showToastMsg(`SE pembina untuk ${p.name} diperbarui.`);
+                          await loadReferralData();
+                        }
+                      }}
+                      className="h-7 px-2 rounded-lg border border-warmborder bg-white text-[11px] text-espresso"
+                    >
+                      <option value="">Pilih SE...</option>
+                      {rosterSupervisors.map((se) => (
+                        <option key={se.email} value={se.email}>{se.name}</option>
+                      ))}
+                    </select>
+                  ) : userRole === 'SE' ? (
+                    String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase() ? (
+                      <span className="px-2 py-0.5 rounded-md bg-olive/10 text-olive border border-olive/25 text-[10px] font-semibold">
+                        Di Bawah Anda
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch('/api/partners/assign-se', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: getAuthHeaders(),
+                            body: JSON.stringify({ partnerEmail: p.email }),
+                          });
+                          if (res.ok) {
+                            showToastMsg(`${p.name} ditautkan ke pengawasan Anda.`);
+                            await loadReferralData();
+                          }
+                        }}
+                        className="px-2 py-1 rounded-md bg-terracotta text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        Pilih &amp; Tautkan
+                      </button>
+                    )
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+          )}
+        </div>
+      )}
 
       {/* Stat Cards (disembunyikan jika semua bernilai 0) */}
       {(referrals.length > 0 || closedCount > 0 || readyToDisburseCount > 0 || totalRewardsDisbursed > 0) && (
@@ -556,52 +1082,75 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
+            {isExternalPartner ? (
+              <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-lg bg-sandstone/70 border border-warmborder flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span className="text-warmmuted">Pengirim Otomatis: </span>
+                  <strong className="text-espresso">{loggedInPartnerName || 'Akun Mitra'}</strong>
+                  {loggedInPartnerPhone ? <span className="text-warmmuted"> ({loggedInPartnerPhone})</span> : null}
+                </div>
+                <span className="font-bold text-terracotta">
+                  {userRole === 'SALES_PARTNER'
+                    ? `Sales Partner / Agen (${partnerConfig.salesPartner.commissionPercent}%)`
+                    : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                      ? `Referral Partner (${partnerConfig.referralPartner.defaultAmount}%)`
+                      : `Referral Partner (Rp ${formatNominalId(partnerConfig.referralPartner.defaultAmount)})`}
+                </span>
+              </div>
+            ) : (
+              <>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Model Kemitraan</label>
+                  <select
+                    value={partnerRoleInput}
+                    onChange={(e) => setPartnerRoleInput(e.target.value as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-semibold"
+                  >
+                    <option value="REFERRAL_PARTNER">
+                      Referral Partner ({partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`})
+                    </option>
+                    <option value="SALES_PARTNER">Sales Partner / Agen ({partnerConfig.salesPartner.commissionPercent}%)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Nama Pengirim (Mitra)</label>
+                  <input
+                    type="text"
+                    value={advocateName}
+                    onChange={(e) => setAdvocateName(e.target.value)}
+                    placeholder="Contoh: Ibu Anita Wijaya"
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                    required
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">WhatsApp Pengirim</label>
+                  <input
+                    type="text"
+                    value={advocatePhone}
+                    onChange={(e) => setAdvocatePhone(e.target.value)}
+                    placeholder="Contoh: 0812-9876-5432"
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  />
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Kategori Rekanan</label>
+                  <select
+                    value={advocateType}
+                    onChange={(e) => setAdvocateType(e.target.value as ReferralLeadRecord['advocateType'])}
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+                  >
+                    <option value="KONSUMEN_PEMILIK">Konsumen Pemilik Unit</option>
+                    <option value="AGENT_EXTERNAL">Agen Properti Eksternal</option>
+                    <option value="KARYAWAN">Sales Executive (SE) / Karyawan</option>
+                  </select>
+                </div>
+              </>
+            )}
             <div>
-              <label className="font-semibold text-espresso block mb-1">Model Kemitraan</label>
-              <select
-                value={partnerRoleInput}
-                onChange={(e) => setPartnerRoleInput(e.target.value as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-semibold"
-              >
-                <option value="REFERRAL_PARTNER">Referral Partner (Rp {(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt)</option>
-                <option value="SALES_PARTNER">Sales Partner / Agen ({partnerConfig.salesPartner.commissionPercent}%)</option>
-              </select>
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Nama Pengirim (Mitra)</label>
-              <input
-                type="text"
-                value={advocateName}
-                onChange={(e) => setAdvocateName(e.target.value)}
-                placeholder="Contoh: Ibu Anita Wijaya"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                required
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">WhatsApp Pengirim</label>
-              <input
-                type="text"
-                value={advocatePhone}
-                onChange={(e) => setAdvocatePhone(e.target.value)}
-                placeholder="Contoh: 0812-9876-5432"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Kategori Rekanan</label>
-              <select
-                value={advocateType}
-                onChange={(e) => setAdvocateType(e.target.value as ReferralLeadRecord['advocateType'])}
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
-              >
-                <option value="KONSUMEN_PEMILIK">Konsumen Pemilik Unit</option>
-                <option value="AGENT_EXTERNAL">Agen Properti Eksternal</option>
-                <option value="KARYAWAN">Sales Executive (SE) / Karyawan</option>
-              </select>
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Nama Calon Pembeli</label>
+              <label className="font-semibold text-espresso block mb-1">
+                Nama Calon Pembeli {userRole === 'SALES_PARTNER' && <span className="text-red-500">*</span>}
+              </label>
               <input
                 type="text"
                 value={friendName}
@@ -612,33 +1161,207 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               />
             </div>
             <div>
-              <label className="font-semibold text-espresso block mb-1">WhatsApp Calon Pembeli</label>
+              <label className="font-semibold text-espresso block mb-1">
+                {userRole === 'SALES_PARTNER' ? 'Nomor WhatsApp Aktif' : 'WhatsApp Calon Pembeli'}{' '}
+                {userRole === 'SALES_PARTNER' && <span className="text-red-500">*</span>}
+              </label>
               <input
                 type="text"
                 value={friendPhone}
                 onChange={(e) => setFriendPhone(e.target.value)}
-                placeholder="Contoh: 0813-1122-3344"
+                placeholder="Contoh: 081311223344"
                 className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                required={userRole === 'SALES_PARTNER'}
               />
             </div>
+            {userRole === 'SALES_PARTNER' && (
+              <div>
+                <label className="font-semibold text-espresso block mb-1">
+                  Domisili (Kecamatan / Kota) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={domicile}
+                  onChange={(e) => setDomicile(e.target.value)}
+                  placeholder="Contoh: Jombor, Bendosari, Sukoharjo"
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  required
+                />
+              </div>
+            )}
+            {userRole === 'SALES_PARTNER' && (
+              <>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Sumber Lead</label>
+                  <select
+                    value={leadSource}
+                    onChange={(e) => setLeadSource(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+                  >
+                    <option value="Manual">Input Langsung / Kanvasing</option>
+                    <option value="Iklan Meta CTWA (FB/IG)">Iklan Meta CTWA (FB/IG)</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Referral">Referral</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Kode Konten / Iklan (Opsional)</label>
+                  <input
+                    type="text"
+                    value={contentCode}
+                    onChange={(e) => setContentCode(e.target.value)}
+                    placeholder="Kosongkan jika tidak ada"
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  />
+                </div>
+              </>
+            )}
             <div>
-              <label className="font-semibold text-espresso block mb-1">Tipe Unit Minat</label>
-              <input
-                type="text"
+              <label className="font-semibold text-espresso block mb-1">Unit & Cluster Minat</label>
+              <select
                 value={unitInterest}
                 onChange={(e) => setUnitInterest(e.target.value)}
-                placeholder="Contoh: Nagoya A-03"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-              />
+                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+              >
+                <option value="">Pilih Tipe / Unit...</option>
+                {(() => {
+                  const projectUnits = loadUnitsForProject(projectId);
+                  const options = Array.from(
+                    new Set(
+                      projectUnits.map(
+                        (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})`
+                      )
+                    )
+                  );
+                  return options.length > 0 ? (
+                    options.map((opt) => (
+                      <option key={opt} value={opt}>
+                        {opt}
+                      </option>
+                    ))
+                  ) : (
+                    <option value={`${projectName} — Unit Utama`}>
+                      {projectName} — Unit Utama
+                    </option>
+                  );
+                })()}
+              </select>
             </div>
-            <div className="flex items-center pt-5">
-              <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
-                {partnerRoleInput === 'SALES_PARTNER'
-                  ? `SLA Respon: <${partnerConfig.salesPartner.slaFirstResponseMinutes} mnt · Override Inhouse: ${partnerConfig.salesPartner.inhouseOverridePercent}%`
-                  : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
+            {userRole === 'SALES_PARTNER' ? (
+              <div>
+                <label className="font-semibold text-espresso block mb-1">Skema Pembayaran</label>
+                <select
+                  value={paymentScheme}
+                  onChange={(e) => setPaymentScheme(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+                >
+                  <option value="KPR">KPR Bank Partner (DP 30%)</option>
+                  <option value="CASH_KERAS">Cash Keras</option>
+                  <option value="CASH_TEMPO_12">Cash Tempo 12 Bulan</option>
+                  <option value="CASH_TEMPO_24">Cash Tempo 24 Bulan</option>
+                </select>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center pt-5">
+                <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
+                  {partnerRoleInput === 'SALES_PARTNER'
+                    ? `SLA Respon: <${partnerConfig.salesPartner.slaFirstResponseMinutes} mnt · Override Inhouse: ${partnerConfig.salesPartner.inhouseOverridePercent}%`
+                    : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                      ? `Komisi Referral: ${partnerConfig.referralPartner.defaultAmount}% dari harga unit saat akad`
+                      : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
+                </div>
+              </div>
+            )}
           </div>
+
+          {userRole === 'SALES_PARTNER' && (
+            <>
+              <div className="p-3 rounded-lg border border-warmborder bg-sandstone/40 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-espresso">
+                    Kualifikasi Skor BANT (0–3 per dimensi, Total 0–12)
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-terracotta/10 text-terracotta border border-terracotta/20">
+                    Total: {bantB + bantA + bantN + bantT}/12 —{' '}
+                    {bantB + bantA + bantN + bantT >= 10
+                      ? 'Grade A (Hot)'
+                      : bantB + bantA + bantN + bantT >= 7
+                        ? 'Grade B (Warm)'
+                        : 'Grade C (Nurture)'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">B — Budget (0–3)</label>
+                    <select
+                      value={bantB}
+                      onChange={(e) => setBantB(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Dana / SLIK siap</option>
+                      <option value={2}>2: Sesuai unit, DP belum siap penuh</option>
+                      <option value={1}>1: Masih menjajaki</option>
+                      <option value={0}>0: Belum sesuai</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">A — Authority (0–3)</label>
+                    <select
+                      value={bantA}
+                      onChange={(e) => setBantA(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Pengambil keputusan tunggal</option>
+                      <option value={2}>2: Pengambil keputusan, pasangan</option>
+                      <option value={1}>1: Perantara / keluarga</option>
+                      <option value={0}>0: Tidak jelas</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">N — Need (0–3)</label>
+                    <select
+                      value={bantN}
+                      onChange={(e) => setBantN(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Sangat mendesak / spesifik</option>
+                      <option value={2}>2: Kebutuhan kamar/lokasi jelas</option>
+                      <option value={1}>1: Masih eksplorasi</option>
+                      <option value={0}>0: Sekadar tanya</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">T — Timeline (0–3)</label>
+                    <select
+                      value={bantT}
+                      onChange={(e) => setBantT(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Bulan ini / &lt; 3 bulan</option>
+                      <option value={2}>2: 3–6 bulan</option>
+                      <option value={1}>1: 6–12 bulan</option>
+                      <option value={0}>0: &gt; 1 tahun / belum ada</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="text-xs">
+                <label className="font-semibold text-espresso block mb-1">
+                  Catatan Kebutuhan, Anggaran &amp; Konteks Prospek <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={salesNotes}
+                  onChange={(e) => setSalesNotes(e.target.value)}
+                  placeholder="Contoh: Pasangan keluarga muda, mencari rumah 3 kamar, tertarik unit dengan KPR, berencana survei Sabtu pagi."
+                  className="w-full px-3 py-2 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  required
+                />
+              </div>
+            </>
+          )}
 
           <div className="pt-2 flex justify-end gap-2 border-t border-warmborder">
             <button
@@ -650,9 +1373,14 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </button>
             <button
               type="submit"
-              className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold cursor-pointer"
+              disabled={submittingLead}
+              className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
             >
-              Simpan Referral
+              {submittingLead
+                ? 'Menyimpan...'
+                : userRole === 'SALES_PARTNER'
+                  ? 'Simpan & Analisis dengan AI'
+                  : 'Simpan Referral'}
             </button>
           </div>
         </form>
@@ -1049,6 +1777,37 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         </div>
       </div>
 
+      {/* Saldo & Penarikan Dana Mitra (Rp 3.000/visit untuk Referral + 2% Komisi Akad) */}
+      {(() => {
+        const isSalesTab = activePartnerTab === 'SALES_PARTNER';
+        const visitedReferralCount = referrals.filter(
+          (r) =>
+            r.partnerRole !== 'SALES_PARTNER' &&
+            ['SURVEI_LOKASI', 'BOOKING', 'AKAD_SELESAI'].includes(r.status)
+        ).length;
+        const visitBonusIdr = isSalesTab ? 0 : visitedReferralCount * 3000;
+        const readyCommissionIdr = referrals
+          .filter(
+            (r) =>
+              (isSalesTab ? r.partnerRole === 'SALES_PARTNER' : r.partnerRole !== 'SALES_PARTNER') &&
+              (r.rewardStatus === 'SIAP_CAIR' || r.rewardStatus === 'SUDAH_DITRANSFER')
+          )
+          .reduce((sum, r) => sum + Number(r.rewardAmount || 0), 0);
+        return (
+          <PartnerWalletSection
+            projectId={projectId}
+            userName={loggedInPartnerName}
+            earnedLabel={
+              isSalesTab
+                ? `Komisi Sales Partner: ${partnerConfig.salesPartner.commissionPercent}% saat akad selesai`
+                : `Bonus Visit: Rp 3.000 × ${visitedReferralCount} lead visit + Komisi ${partnerConfig.referralPartner.defaultAmount}% siap cair`
+            }
+            totalEarnedIdr={visitBonusIdr + readyCommissionIdr}
+            canApprove={!isExternalPartner}
+          />
+        );
+      })()}
+
       {/* Modal Kustomisasi Skema Mitra */}
       {showConfigModal && !isExternalPartner && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/40 backdrop-blur-xs animate-in fade-in duration-150">
@@ -1059,7 +1818,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   <Sliders className="size-4.5 text-terracotta" />
                 </div>
                 <div>
-                  <h2 className="text-sm sm:text-base font-bold text-espresso">Kustomisasi Skema Kemitraan</h2>
+                  <h2 className="text-sm sm:text-base font-bold text-espresso">
+                    Kustomisasi Skema {activePartnerTab === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral Partner'}
+                  </h2>
                   <p className="text-[11px] text-warmmuted">
                     Atur besaran komisi, SLA, dan aturan anti-konflik inhouse per proyek
                   </p>
@@ -1076,6 +1837,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
             <div className="space-y-4 text-xs">
               {/* Bagian 1: Referral Partner (Konsumen / Advokat) */}
+              {activePartnerTab === 'REFERRAL_PARTNER' && (
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-espresso flex items-center gap-1.5">
@@ -1085,24 +1847,30 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="font-medium text-espresso block mb-1">Fee Tetap per Akad (Rp)</label>
+                    <label className="font-medium text-espresso block mb-1">
+                      {partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                        ? 'Komisi Referral per Akad (%)'
+                        : 'Fee Tetap per Akad (Rp)'}
+                    </label>
                     <input
-                      type="text"
-                      inputMode="numeric"
-                      value={formatNominalId(partnerConfig.referralPartner.defaultAmount)}
+                      type="number"
+                      step={partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? '0.25' : '100000'}
+                      value={partnerConfig.referralPartner.defaultAmount}
                       onChange={(e) =>
                         setPartnerConfig({
                           ...partnerConfig,
                           referralPartner: {
                             ...partnerConfig.referralPartner,
-                            defaultAmount: parseNominalId(e.target.value),
+                            defaultAmount: Number(e.target.value) || 0,
                           },
                         })
                       }
                       className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold font-mono"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
-                      Rekomendasi blueprint: Rp 2.500.000 – Rp 5.000.000
+                      {partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                        ? 'Standar persentase komisi referral: 0,5% saat akad'
+                        : 'Rekomendasi blueprint: Rp 2.500.000 – Rp 5.000.000'}
                     </span>
                   </div>
                   <div>
@@ -1128,9 +1896,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   </div>
                 </div>
               </div>
+              )}
 
-              {/* Bagian 2: Sales Partner / Agen Eksternal (Disembunyikan untuk SE) */}
-              {userRole !== 'SE' && (
+              {/* Bagian 2: Sales Partner / Agen Eksternal */}
+              {activePartnerTab === 'SALES_PARTNER' && (
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-espresso flex items-center gap-1.5">
@@ -1157,7 +1926,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
-                      Rekomendasi: 1,5% – 2,5%
+                      Rekomendasi: 1,5% – 2,5% (Default: 1,75%)
                     </span>
                   </div>
                   <div>

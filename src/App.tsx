@@ -63,6 +63,7 @@ import {
 } from './lib/exporters/daily-report-exporter';
 const SmDailyReportPanel = lazy(() => import('./components/SmDailyReportPanel').then((m) => ({ default: m.SmDailyReportPanel })));
 const SeDailyReportDetailPanel = lazy(() => import('./components/SeDailyReportDetailPanel').then((m) => ({ default: m.SeDailyReportDetailPanel })));
+import { PlaybookDailyChecklist } from './components/PlaybookDailyChecklist';
 import { OrgTeamCodeCard } from './components/OrgTeamCodeCard';
 import {
   loadAuthSession,
@@ -90,6 +91,7 @@ import {
   loadAllProjects,
   saveNewProject,
   deleteProjectById,
+  updateProjectStatus,
   type CompanyProject,
 } from './lib/projects/projects-data';
 import {
@@ -140,6 +142,7 @@ import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-ove
 
 const SecureDocumentVaultPage = lazy(() => import('./components/SecureDocumentVaultPage').then((m) => ({ default: m.SecureDocumentVaultPage })));
 const ReferralProgramPage = lazy(() => import('./components/ReferralProgramPage').then((m) => ({ default: m.ReferralProgramPage })));
+const ClipperPortalPage = lazy(() => import('./components/creator/ClipperPortalPage').then((m) => ({ default: m.ClipperPortalPage })));
 const CustomerComplaintsPage = lazy(() => import('./components/CustomerComplaintsPage').then((m) => ({ default: m.CustomerComplaintsPage })));
 const BankSubmissionWorkflowPage = lazy(() => import('./components/BankSubmissionWorkflowPage').then((m) => ({ default: m.BankSubmissionWorkflowPage })));
 const OrgUserManagementModal = lazy(() => import('./components/OrgUserManagementModal').then((m) => ({ default: m.OrgUserManagementModal })));
@@ -150,13 +153,7 @@ const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
 import {
   DEFAULT_ITEMS,
-  DIREKSI_PROJECTS,
-  ESCALATION_DATA,
-  IT_AUDIT_LOGS,
-  LIVE_SLA_LEADS,
   PERIODS,
-  SE_LEAD_FEEDBACKS,
-  AI_AD_INSIGHTS,
   USERS_BY_ROLE,
   evalStatus,
   type Category,
@@ -446,7 +443,7 @@ export default function App() {
   }, [activeProjectId]);
 
   // Manajemen Pengguna Tim Developer oleh IT Developer (Tenant Scoped: SE s.d. Direksi)
-  const currentDevCompany = user?.proyek || 'PT Andara Rejo Makmur';
+  const currentDevCompany = user?.proyek || 'Developer Properti';
   const [developerUsersList, setDeveloperUsersList] = useState<DeveloperTeamUser[]>(() =>
     loadDeveloperUsers(currentDevCompany)
   );
@@ -490,8 +487,20 @@ export default function App() {
 
     const kode = (fd.get('kodeProyek') as string)?.trim();
     const tipe = (fd.get('tipeProyek') as 'Mewah' | 'Menengah' | 'Subsidi') || 'Menengah';
-    const lokasi = (fd.get('lokasiProyek') as string)?.trim() || 'Sukoharjo';
+    const lokasi = (fd.get('lokasiProyek') as string)?.trim() || 'Lokasi Proyek';
     const koordinatGps = (fd.get('koordinatGps') as string)?.trim() || '-7.673872, 110.843978';
+    const normCoord = (c?: string) => (c || '').replace(/\s+/g, '');
+    const dupProj = projects.find(
+      (p) =>
+        p.nama.trim().toLowerCase() === nama.toLowerCase() ||
+        (normCoord(p.koordinatGps) && normCoord(p.koordinatGps) === normCoord(koordinatGps))
+    );
+    if (dupProj) {
+      const ok = window.confirm(
+        `Peringatan Duplikat: Nama proyek atau koordinat GPS sama persis dengan proyek "${dupProj.nama}" (${dupProj.koordinatGps || '-'}). Tetap lanjutkan membuat proyek ini?`
+      );
+      if (!ok) return;
+    }
     const cluster1Nama = (fd.get('cluster1Nama') as string)?.trim() || 'Gerbang Utama & Cluster 1';
     const cluster2Nama = (fd.get('cluster2Nama') as string)?.trim();
     const cluster2Gps = (fd.get('cluster2Gps') as string)?.trim();
@@ -526,6 +535,9 @@ export default function App() {
     const deskripsi = (fd.get('deskripsi') as string)?.trim();
     const katalogFileObj = fd.get('katalogFile') as File | null;
     const pricelistFileObj = fd.get('pricelistFile') as File | null;
+    const elevasiLahan = (fd.get('elevasiLahan') as string)?.trim() || 'Rata / Sejajar jalan utama';
+    const aksesJalan = (fd.get('aksesJalan') as string)?.trim() || 'Aspal 2 lajur (lebar >= 6m)';
+    const kondisiLegal = (fd.get('kondisiLegal') as string)?.trim() || 'SHM Induk / Clear & Clean';
 
     const created = saveNewProject({
       nama,
@@ -538,8 +550,11 @@ export default function App() {
       totalUnit,
       kisaranHarga,
       deskripsi,
-      katalogFile: katalogFileObj && katalogFileObj.name ? katalogFileObj.name : 'e-katalog_resmi.pdf',
-      pricelistFile: pricelistFileObj && pricelistFileObj.name ? pricelistFileObj.name : 'pricelist_skema_bertahap.xlsx',
+      elevasiLahan,
+      aksesJalan,
+      kondisiLegal,
+      katalogFile: katalogFileObj && katalogFileObj.name ? katalogFileObj.name : '',
+      pricelistFile: pricelistFileObj && pricelistFileObj.name ? pricelistFileObj.name : '',
       generatedOutputs: {
         suratCinta: true,
         risetPasar: true,
@@ -626,8 +641,9 @@ export default function App() {
   const [editingUnit, setEditingUnit] = useState<UnitProperty | null>(null);
 
   // Direksi States
-  const [escalations, setEscalations] = useState(ESCALATION_DATA);
+  const [escalations, setEscalations] = useState<any[]>([]);
   const [tipeFilter, setTipeFilter] = useState<string>('all');
+  const [direksiProjectFilter, setDireksiProjectFilter] = useState<string>('all');
 
   // Active Page View (URL-synced, menggantikan modal agar semua fitur jadi halaman penuh)
   const [activeView, setActiveView] = useState<DashboardView>(() =>
@@ -739,7 +755,7 @@ export default function App() {
         const sJson = await sumRes.json();
         if (sJson.ok) {
           setRealSummary(sJson);
-          if (Array.isArray(sJson.escalations) && sJson.escalations.length > 0) {
+          if (Array.isArray(sJson.escalations)) {
             setEscalations(
               sJson.escalations.map((e: any) => ({
                 id: String(e.id),
@@ -1168,7 +1184,10 @@ export default function App() {
     setEditingUnit(null);
   };
 
-  const handleEscalationDecision = async (id: string, decision: 'Disetujui' | 'Ditolak') => {
+  const handleEscalationDecision = async (
+    id: string,
+    decision: 'Disetujui' | 'Ditolak' | 'Menunggu Review'
+  ) => {
     setEscalations((prev) =>
       prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
     );
@@ -1186,7 +1205,11 @@ export default function App() {
     } catch {
       /* fallback state lokal */
     }
-    setToast(`Pengajuan ${id} ${decision}`);
+    setToast(
+      decision === 'Menunggu Review'
+        ? `Pengajuan ${id} dibuka kembali untuk Review Ulang`
+        : `Pengajuan ${id} ${decision}`
+    );
   };
 
   const filteredUnits = useMemo(() => {
@@ -1197,10 +1220,65 @@ export default function App() {
     });
   }, [units, clusterFilter, statusFilter]);
 
+  const direksiPortfolioProjects = useMemo(() => {
+    const dbPortfolio = Array.isArray(realSummary?.portfolioProjects)
+      ? realSummary.portfolioProjects
+      : [];
+    const byId = new Map<string, any>();
+    for (const dp of dbPortfolio) {
+      byId.set(String(dp.id), dp);
+    }
+
+    // Gabungkan semua proyek aktif dari state/DB agar proyek baru langsung tampil di Dashboard Direksi
+    for (const p of projects) {
+      if (byId.has(p.id)) continue;
+      const pUnits = loadUnitsForProject(p.id);
+      const unitTersedia = pUnits.filter((u) => u.status === 'tersedia').length;
+      const unitHold = pUnits.filter((u) => u.status === 'hold').length;
+      const unitBooking = pUnits.filter((u) => u.status === 'booking').length;
+      const unitTerjual = pUnits.filter((u) => u.status === 'terjual').length;
+      const totalUnit = Math.max(p.totalUnit || 0, pUnits.length);
+      const rawType = String(p.tipe || '').toLowerCase();
+      const tipe = rawType.includes('subsidi') ? 'subsidi' : rawType.includes('mewah') ? 'mewah' : 'menengah';
+      const avgPrice = pUnits.length > 0
+        ? Math.round(pUnits.reduce((acc, u) => acc + Number(u.hargaCashKeras || 0), 0) / pUnits.length)
+        : tipe === 'subsidi' ? 166000000 : tipe === 'mewah' ? 900000000 : 550000000;
+      const aktualOmzet = pUnits
+        .filter((u) => u.status === 'terjual' || u.status === 'booking')
+        .reduce((acc, u) => acc + Number(u.hargaCashKeras || 0), 0);
+      const targetNetSales = Math.max(1, Math.ceil(totalUnit * 0.2));
+      byId.set(p.id, {
+        id: p.id,
+        kode: (p.kode || p.id.slice(0, 6)).toUpperCase(),
+        nama: p.nama,
+        tipe,
+        lokasi: p.lokasi || '-',
+        totalUnit,
+        unitTersedia: pUnits.length > 0 ? unitTersedia : totalUnit,
+        unitHold,
+        unitBooking,
+        unitTerjual,
+        targetLead: Math.max(10, totalUnit * 4),
+        aktualLead: 0,
+        targetBooking: Math.max(2, Math.ceil(totalUnit * 0.25)),
+        aktualBooking: unitBooking,
+        targetNetSales,
+        aktualNetSales: unitTerjual,
+        targetOmzet: targetNetSales * avgPrice,
+        aktualOmzet,
+      });
+    }
+
+    return Array.from(byId.values());
+  }, [realSummary, projects]);
+
   const filteredProjects = useMemo(() => {
-    if (tipeFilter === 'all') return DIREKSI_PROJECTS;
-    return DIREKSI_PROJECTS.filter((p) => p.tipe === tipeFilter);
-  }, [tipeFilter]);
+    return direksiPortfolioProjects.filter((p) => {
+      if (tipeFilter !== 'all' && p.tipe !== tipeFilter) return false;
+      if (direksiProjectFilter !== 'all' && p.kode !== direksiProjectFilter) return false;
+      return true;
+    });
+  }, [direksiPortfolioProjects, tipeFilter, direksiProjectFilter]);
 
   const direksiSummary = useMemo(() => {
     const list = filteredProjects;
@@ -1295,6 +1373,8 @@ export default function App() {
     else if (tab === 'pipeline') openView('pipeline');
     else if (tab === 'rute') openView('rute');
     else if (tab === 'lapangan') openView('lapangan');
+    else if (tab === 'kb') openView('kb');
+    else if (tab === 'surat_cinta') openView('surat_cinta');
   };
 
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/daftar')) {
@@ -1353,12 +1433,14 @@ export default function App() {
               ? 'Dashboard Referral'
               : role === 'SALES_PARTNER'
               ? 'Dashboard Sales Mitra'
+              : role === 'CLIPPER'
+              ? 'Portal Clipper'
               : `Dashboard ${role}`}
           </span>
         </button>
 
-        {/* Tampilan Sidebar Khusus Mitra Eksternal (Referral Partner & Sales Partner) */}
-        {(role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER') && (
+        {/* Tampilan Sidebar Khusus Mitra Eksternal (Referral Partner, Sales Partner & Clipper) */}
+        {(role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER' || role === 'CLIPPER') && (
           <div className="pt-3 border-t border-warmborder space-y-1">
             <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-warmmuted mb-1.5">
               Portal Mitra Eksternal
@@ -1390,7 +1472,7 @@ export default function App() {
           </div>
         )}
 
-        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && (
+        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'CLIPPER' && (
           <button
             type="button"
             onClick={() => handleItemClick(() => openView('pipeline'))}
@@ -1401,7 +1483,7 @@ export default function App() {
             }`}
           >
             <Users className="size-4 shrink-0" />
-            <span>{role === 'SE' ? 'Pipeline' : 'Pipeline & WA AI'}</span>
+            <span>{role === 'SE' ? 'Pipeline' : role === 'SALES_PARTNER' ? 'Pipeline Lead' : 'Pipeline & WA AI'}</span>
           </button>
         )}
 
@@ -1516,6 +1598,18 @@ export default function App() {
             >
               <FileText className="size-4 shrink-0" />
               <span>Transaksi &amp; Invoice</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('jalur'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'jalur'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Layers className="size-4 shrink-0" />
+              <span>Jalur Proyek (8 Tahap)</span>
             </button>
           </>
         )}
@@ -1843,7 +1937,7 @@ export default function App() {
         )}
 
         {/* Unified Project & Workflow Navigation Items (Role Non-SE, Disembunyikan untuk Direksi, Mitra & Platform Superadmin) */}
-        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && (
+        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
           <>
             <button
               type="button"
@@ -2122,7 +2216,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin */}
+          {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
+          {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
           <div className="mt-3">
             {!isPlatformSuperadmin ? (
               <>
@@ -2131,6 +2226,26 @@ export default function App() {
                     Proyek Aktif
                   </label>
                   <div className="flex items-center gap-2">
+                    {canDeleteProject && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const nextStatus = activeProject.status === 'sold_out' ? 'aktif' : 'sold_out';
+                          setProjects(updateProjectStatus(activeProject.id, nextStatus));
+                          setToast(
+                            nextStatus === 'sold_out'
+                              ? `Proyek "${activeProject.nama}" ditandai SOLD OUT / Arsip.`
+                              : `Proyek "${activeProject.nama}" diaktifkan kembali.`
+                          );
+                        }}
+                        className={`text-[10px] font-bold hover:underline cursor-pointer ${
+                          activeProject.status === 'sold_out' ? 'text-olive' : 'text-amber-700'
+                        }`}
+                        title="Tandai Proyek Selesai / Sold Out"
+                      >
+                        {activeProject.status === 'sold_out' ? 'Aktifkan' : 'Sold Out'}
+                      </button>
+                    )}
                     {canDeleteProject && projects.length > 1 && (
                       <button
                         type="button"
@@ -2160,7 +2275,7 @@ export default function App() {
                   >
                     {projects.map((proj) => (
                       <option key={proj.id} value={proj.id}>
-                        {proj.nama} ({proj.tipe})
+                        {proj.nama} ({proj.tipe}){proj.status === 'sold_out' ? ' [SOLD OUT]' : ''}
                       </option>
                     ))}
                   </select>
@@ -2185,6 +2300,7 @@ export default function App() {
               </div>
             )}
           </div>
+          )}
 
           {/* Quick Action Button */}
           {role === 'SE' && (
@@ -2259,8 +2375,16 @@ export default function App() {
               className="w-full text-left flex items-center gap-2.5 rounded-xl p-1 -m-1 hover:bg-white/70 transition-colors cursor-pointer"
               title="Buka Pengaturan Profil & 2FA TOTP"
             >
-              <div className="size-8 rounded-lg bg-espresso text-white grid place-items-center text-xs font-bold shrink-0">
-                {displayAvatarText}
+              <div className="size-8 rounded-lg bg-espresso text-white grid place-items-center text-xs font-bold shrink-0 overflow-hidden">
+                {(authSession as (AuthSession & { avatarUrl?: string }) | null)?.avatarUrl ? (
+                  <img
+                    src={(authSession as AuthSession & { avatarUrl?: string }).avatarUrl}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  displayAvatarText
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-espresso truncate">{displayName}</p>
@@ -2334,6 +2458,8 @@ export default function App() {
                   ? 'Portal Referral Partner'
                   : role === 'SALES_PARTNER'
                   ? 'Portal Sales Partner'
+                  : role === 'CLIPPER'
+                  ? 'Portal Afiliator Clipper'
                   : `Dashboard ${role}`} · {user.roleLabel}
               </span>
             </div>
@@ -2352,8 +2478,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 lg:gap-3 shrink-0">
-            {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin) */}
-            {!isPlatformSuperadmin ? (
+            {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin), disembunyikan untuk SP/Referral/Clipper */}
+            {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (!isPlatformSuperadmin ? (
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div className="relative">
                   <select
@@ -2364,7 +2490,7 @@ export default function App() {
                   >
                     {projects.map((proj) => (
                       <option key={proj.id} value={proj.id}>
-                        {proj.nama} ({proj.tipe})
+                        {proj.nama} ({proj.tipe}){proj.status === 'sold_out' ? ' [SOLD OUT]' : ''}
                       </option>
                     ))}
                   </select>
@@ -2393,7 +2519,7 @@ export default function App() {
                 <ShieldCheck className="size-4 text-terracotta shrink-0" />
                 <span className="hidden sm:inline">Panel Multi-Tenant Core</span>
               </button>
-            )}
+            ))}
             <button
               type="button"
               onClick={(e) => toggleTheme(e)}
@@ -2496,11 +2622,57 @@ export default function App() {
         </header>
 
         <div id="dashboard-main" className="max-w-6xl mx-auto px-4 pt-4 md:px-8 md:pt-8 space-y-6">
+          {['surat_cinta', 'riset', 'target', 'kalender', 'playbook', 'rute'].includes(activeView) && (
+            <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-warmborder rounded-2xl px-4 py-2.5 shadow-2xs">
+              <button
+                type="button"
+                onClick={() => openView('jalur')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-extrabold cursor-pointer transition-colors"
+              >
+                <ArrowRight className="size-3.5 rotate-180 text-terracotta" />
+                <span>Kembali ke Jalur Proyek</span>
+              </button>
+              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
+                {[
+                  { id: 'surat_cinta' as const, label: 'Surat Cinta 99' },
+                  { id: 'riset' as const, label: 'Riset Pasar' },
+                  { id: 'target' as const, label: 'Target Penjualan' },
+                  { id: 'kalender' as const, label: 'Kalender Konten' },
+                  { id: 'playbook' as const, label: 'Playbook' },
+                  { id: 'rute' as const, label: 'Rute Harian' },
+                ].map((sub) => (
+                  <button
+                    key={sub.id}
+                    type="button"
+                    onClick={() => openView(sub.id)}
+                    className={`px-2.5 py-1 rounded-lg font-bold whitespace-nowrap cursor-pointer transition-colors ${
+                      activeView === sub.id
+                        ? 'bg-terracotta text-white'
+                        : 'bg-sandstone/60 hover:bg-sandstone text-espresso'
+                    }`}
+                  >
+                    {sub.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           {/* HALAMAN PENUH UNTUK SETIAP MODUL (Bukan Modal/Popup) */}
           {activeView === 'profile' && (
             <ProfilePage
               onTotpStatusChanged={(enabled) =>
                 setAuthSession((prev) => (prev ? { ...prev, totpEnabled: enabled } : prev))
+              }
+              onProfileUpdated={({ name, avatarUrl }) =>
+                setAuthSession((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        ...(name ? { name } : {}),
+                        ...(avatarUrl !== undefined ? { avatarUrl } : {}),
+                      }
+                    : prev
+                )
               }
             />
           )}
@@ -2519,6 +2691,7 @@ export default function App() {
               projectName={activeProject.nama}
               project={activeProject}
               userRole={role}
+              onProjectUpdated={(updatedProjects) => setProjects(updatedProjects)}
               onOpenStage={(stageKey) => {
                 if (stageKey === 'surat_cinta_99') openView('surat_cinta');
                 else if (stageKey === 'riset_pasar') openView('riset');
@@ -2537,6 +2710,7 @@ export default function App() {
               variant="page"
               projectId={activeProject.id}
               projectName={activeProject.nama}
+              project={activeProject}
               userRole={role}
             />
           )}
@@ -2547,14 +2721,21 @@ export default function App() {
               projectId={activeProject.id}
               projectName={activeProject.nama}
               totalUnits={activeProject.totalUnit}
-              avgPriceIdr={
-                activeProject.id === 'andara-village'
-                  ? 550000000
-                  : activeProject.id === 'griya-andara-asri'
-                  ? 185000000
-                  : 900000000
-              }
-              seHeadcount={3}
+              avgPriceIdr={(() => {
+                if (activeProject.id === 'andara-village') return 550000000;
+                if (activeProject.id === 'griya-andara-asri') return 185000000;
+                const matches = activeProject.kisaranHarga.match(/\d+(?:[.,]\d+)?/g);
+                if (matches && matches.length > 0) {
+                  const nums = matches.map((m) => Number(m.replace(',', '.'))).filter((n) => Number.isFinite(n));
+                  const avg = nums.reduce((a, b) => a + b, 0) / nums.length;
+                  if (/m\b|miliar/i.test(activeProject.kisaranHarga)) return Math.round(avg * 1_000_000_000);
+                  if (/jt|juta/i.test(activeProject.kisaranHarga)) return Math.round(avg * 1_000_000);
+                }
+                if (activeProject.tipe === 'Subsidi') return 166000000;
+                if (activeProject.tipe === 'Menengah') return 550000000;
+                return 900000000;
+              })()}
+              seHeadcount={Math.max(1, Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length)}
               userRole={role}
               onScenarioChange={(newScenario) => {
                 setActiveScenario(newScenario);
@@ -2607,8 +2788,8 @@ export default function App() {
               planCode={effectivePlanCode}
               onDataChanged={fetchSeRealDashboard}
               onUpgradeRequest={() => {
-                setViewMode('homepage');
-                setToast('Beralih ke halaman paket untuk konsultasi upgrade Platinum / Diamond');
+                openView('transaksi');
+                setToast('Buka Transaksi & Invoice untuk melihat atau upgrade paket langganan');
               }}
             />
           )}
@@ -2656,6 +2837,9 @@ export default function App() {
               isOpen={true}
               projectId={activeProject.id}
               projectName={activeProject.nama}
+              projectLocation={activeProject.lokasi}
+              projectType={activeProject.tipe}
+              developerName={currentDevCompany}
               onClose={() => openView('dashboard')}
             />
           )}
@@ -2673,6 +2857,8 @@ export default function App() {
               projectName={activeProject.nama}
               projectId={activeProject.id}
               userRole={role}
+              userName={user.name}
+              userPhone={user.noWa}
             />
           )}
 
@@ -2716,11 +2902,22 @@ export default function App() {
           {/* ========================================================================= */}
           {/* ROLE: REFERRAL PARTNER & SALES PARTNER DASHBOARD VIEW */}
           {/* ========================================================================= */}
+          {activeView === 'dashboard' && role === 'CLIPPER' && (
+            <ClipperPortalPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              userName={user.name}
+              userPhone={user.noWa}
+            />
+          )}
+
           {activeView === 'dashboard' && (role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER') && (
             <ReferralProgramPage
               projectName={activeProject.nama}
               projectId={activeProject.id}
               userRole={role}
+              userName={user.name}
+              userPhone={user.noWa}
             />
           )}
 
@@ -3128,6 +3325,9 @@ export default function App() {
                 </div>
               </section>
 
+              {/* Checklist Kegiatan Harian Playbook */}
+              <PlaybookDailyChecklist userEmail={user.email} />
+
               {/* Rincian Laporan Harian & Riwayat Aktivitas SE (Absen, GPS, Call, Canvassing, Lead) */}
               <SeDailyReportDetailPanel projectName={activeProject.nama} />
             </>
@@ -3150,7 +3350,7 @@ export default function App() {
                   <h2 className="text-lg font-extrabold text-white">Briefing Otomatis ke Tim 3 SE Hari Ini</h2>
                   <p className="text-xs text-white/70 max-w-2xl leading-relaxed">
                     AI TL telah mengirim pesan briefing pukul 07.25: Target hari ini 2 Prospek BANT ≥7 per SE,
-                    prioritas follow-up 4 Hot Prospek, dan monitoring 30 unit (Nagoya A.01 terjual, B.04 hold).
+                    prioritas follow-up Hot Prospek, dan monitoring {units.length} unit pada {activeProject.nama}.
                   </p>
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
@@ -3189,7 +3389,7 @@ export default function App() {
                     assignedSe: l.seNama,
                     menitBerjalan: l.durasiMenit,
                     status: l.statusSla === 'aman' ? 'Aman' : l.statusSla === 'warning_sla' ? 'Peringatan 5 Mnt' : 'Dialihkan Pool',
-                  })) : LIVE_SLA_LEADS).map((l: any) => (
+                  })) : []).map((l: any) => (
                     <div key={l.id} className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
                       <div>
                         <div className="flex items-center gap-2">
@@ -3248,21 +3448,33 @@ export default function App() {
                 </div>
 
                 <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
-                    <p className="text-xs text-warmmuted">Lead Terancam 72 Jam</p>
-                    <p className="text-2xl font-extrabold text-terracotta mt-1">3 Lead</p>
-                    <p className="text-[11px] text-warmmuted mt-1">Budi Santoso (2), Dian Lestari (1)</p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
-                    <p className="text-xs text-warmmuted">Lead Dikembalikan ke Pool Bulan Ini</p>
-                    <p className="text-2xl font-extrabold text-espresso mt-1">5 Lead</p>
-                    <p className="text-[11px] text-warmmuted mt-1">Otomatis didistribusikan ulang</p>
-                  </div>
-                  <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
-                    <p className="text-xs text-warmmuted">Kepatuhan Lead Response</p>
-                    <p className="text-2xl font-extrabold text-olive mt-1">94.2%</p>
-                    <p className="text-[11px] text-warmmuted mt-1">Sesuai standar KPI tim</p>
-                  </div>
+                  {(() => {
+                    const slaList = Array.isArray(realSummary?.liveSlaLeads) ? realSummary.liveSlaLeads : [];
+                    const warningList = slaList.filter((l: any) => l.statusSla === 'warning_sla');
+                    const poolList = slaList.filter((l: any) => l.statusSla === 'dialihkan_pool');
+                    const compliantCount = Math.max(0, slaList.length - warningList.length - poolList.length);
+                    const compliancePct = slaList.length > 0 ? ((compliantCount / slaList.length) * 100).toFixed(1) : '100.0';
+                    const warningNames = Array.from(new Set(warningList.map((l: any) => l.seNama).filter(Boolean))).slice(0, 3).join(', ');
+                    return (
+                      <>
+                        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
+                          <p className="text-xs text-warmmuted">Lead Terancam SLA</p>
+                          <p className="text-2xl font-extrabold text-terracotta mt-1">{warningList.length} Lead</p>
+                          <p className="text-[11px] text-warmmuted mt-1">{warningNames || 'Tidak ada lead melewati batas SLA'}</p>
+                        </div>
+                        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
+                          <p className="text-xs text-warmmuted">Lead Dikembalikan ke Pool</p>
+                          <p className="text-2xl font-extrabold text-espresso mt-1">{poolList.length} Lead</p>
+                          <p className="text-[11px] text-warmmuted mt-1">Otomatis didistribusikan ulang</p>
+                        </div>
+                        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder">
+                          <p className="text-xs text-warmmuted">Kepatuhan Lead Response</p>
+                          <p className="text-2xl font-extrabold text-olive mt-1">{compliancePct}%</p>
+                          <p className="text-[11px] text-warmmuted mt-1">Berdasarkan {slaList.length} lead tercatat di DB</p>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               </section>
 
@@ -3284,11 +3496,13 @@ export default function App() {
                     </span>
                     <h2 className="text-lg font-bold text-espresso">Dashboard Sales Manager</h2>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-terracotta border border-amber-200">
-                      {isPlatformSuperadmin ? 'Developer Sales OS Platform' : activeProject.nama} Sukoharjo
+                      {isPlatformSuperadmin
+                        ? 'Developer Sales OS Platform'
+                        : `${activeProject.nama}${activeProject.lokasi ? ` — ${activeProject.lokasi}` : ''}`}
                     </span>
                   </div>
                   <p className="text-xs text-warmmuted mt-1">
-                    Ringkasan eksekutif penjualan 30 unit (Nagoya, Osaka, Tokyo), supervisi kinerja tim SE binaan, dan monitoring pipeline WhatsApp AI.
+                    Ringkasan eksekutif penjualan {units.length} unit ({activeProject.nama}), supervisi kinerja tim SE binaan, dan monitoring pipeline WhatsApp AI.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -3790,7 +4004,20 @@ export default function App() {
                       Dikelompokkan berdasarkan Tipe Proyek: Mewah, Subsidi, dan Menengah.
                     </p>
                   </div>
-                  <div className="flex items-center gap-2 overflow-x-auto">
+                  <div className="flex flex-wrap items-center gap-2 overflow-x-auto">
+                    <select
+                      aria-label="Filter Proyek Portofolio Direksi"
+                      value={direksiProjectFilter}
+                      onChange={(e) => setDireksiProjectFilter(e.target.value)}
+                      className="min-h-[34px] px-3 rounded-lg text-xs font-semibold bg-sandstone text-espresso border border-warmborder cursor-pointer"
+                    >
+                      <option value="all">Semua Proyek</option>
+                      {direksiPortfolioProjects.map((p) => (
+                        <option key={p.id || p.kode} value={p.kode}>
+                          {p.nama}
+                        </option>
+                      ))}
+                    </select>
                     {[
                       { key: 'all', label: 'Semua Tipe' },
                       { key: 'mewah', label: 'Mewah' },
@@ -3941,7 +4168,7 @@ export default function App() {
                         {item.rekomendasiAi}
                       </div>
 
-                      {item.status === 'Menunggu Review' && (
+                      {item.status === 'Menunggu Review' ? (
                         <div className="flex items-center justify-end gap-2 pt-2">
                           <button
                             onClick={() => handleEscalationDecision(item.id, 'Ditolak')}
@@ -3954,6 +4181,16 @@ export default function App() {
                             className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-xs font-bold text-white cursor-pointer"
                           >
                             Setujui Pengajuan
+                          </button>
+                        </div>
+                      ) : (
+                        <div className="flex items-center justify-end gap-2 pt-2">
+                          <button
+                            type="button"
+                            onClick={() => handleEscalationDecision(item.id, 'Menunggu Review')}
+                            className="px-3.5 py-1.5 rounded-xl border border-warmborder bg-sandstone/60 hover:bg-sandstone text-xs font-bold text-espresso cursor-pointer"
+                          >
+                            Review Ulang
                           </button>
                         </div>
                       )}
@@ -3975,18 +4212,24 @@ export default function App() {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Konfirmasi Booking H+1</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">3 Transaksi</p>
+                  <p className="text-2xl font-extrabold text-espresso mt-1">
+                    {Array.isArray(realSummary?.bookingTransactions) ? realSummary.bookingTransactions.length : 0} Transaksi
+                  </p>
                   <p className="text-[11px] text-olive font-semibold mt-1">Wajib Rekening Resmi Developer</p>
                 </div>
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Pemberkasan KPR H+7</p>
-                  <p className="text-2xl font-extrabold text-terracotta mt-1">2 Berkas Menunggu</p>
+                  <p className="text-2xl font-extrabold text-terracotta mt-1">
+                    {Number(realSummary?.counts?.vaultPending || 0)} Berkas Menunggu
+                  </p>
                   <p className="text-[11px] text-warmmuted mt-1">Checklist KTP, NPWP, Rekening Koran</p>
                 </div>
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
                   <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Pengajuan Multi-Bank H+10</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">2 Bank Paralel</p>
-                  <p className="text-[11px] text-warmmuted mt-1">Bank BTN &amp; Bank Mandiri</p>
+                  <p className="text-2xl font-extrabold text-espresso mt-1">
+                    {Number(realSummary?.counts?.kprApplications || 0)} Pengajuan Aktif
+                  </p>
+                  <p className="text-[11px] text-warmmuted mt-1">Terhubung ke proses SLIK &amp; SP3K DB</p>
                 </div>
               </div>
 
@@ -4012,7 +4255,7 @@ export default function App() {
                       onClick={() => openView('kinerja_se')}
                       className="px-3.5 py-2 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                      <Users className="size-3.5" /> Tim SE ({seTeamState.length})
+                      <Users className="size-3.5" /> Tim SE ({Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length})
                     </button>
                     <button
                       type="button"
@@ -4083,7 +4326,7 @@ export default function App() {
                           <td className="py-3 px-4">{b.skema}</td>
                           <td className="py-3 px-4">
                             <span className="inline-flex items-center gap-1 text-olive font-bold">
-                              <CheckCircle2 className="size-3.5" /> PT Andara
+                              <CheckCircle2 className="size-3.5" /> {currentDevCompany}
                             </span>
                           </td>
                           <td className="py-3 px-4">
@@ -4347,7 +4590,7 @@ export default function App() {
                         dataPerubahan: String(a.summary || ''),
                         oleh: `${a.actor_name || 'System'} (${a.actor_role || ''})`,
                         waktu: a.created_at ? new Date(a.created_at).toLocaleTimeString('id-ID') : '-',
-                      })) : IT_AUDIT_LOGS).map((a: any) => (
+                      })) : []).map((a: any) => (
                         <tr key={a.id} className="hover:bg-sandstone/40">
                           <td className="py-3 px-4 font-mono font-bold text-warmmuted">{a.id}</td>
                           <td className="py-3 px-3 font-bold text-espresso font-mono">{a.tabel}</td>
@@ -4385,36 +4628,54 @@ export default function App() {
             <div className="space-y-6">
               {/* Summary Cards Digital Marketing */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Belanja Iklan</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">Rp 22.000.000</p>
-                  <p className="text-[11px] text-warmmuted mt-1">Alokasi Budget: Rp 32 Juta (68.7%)</p>
-                </div>
+                {(() => {
+                  const campaignsList = Array.isArray(realSummary?.campaigns) ? realSummary.campaigns : [];
+                  const totalSpend = campaignsList.reduce((acc: number, c: any) => acc + Number(c.spend_idr || 0), 0);
+                  const totalBudget = campaignsList.reduce((acc: number, c: any) => acc + Number(c.budget_idr || 0), 0);
+                  const totalLeads = Number(realSummary?.counts?.totalLeads ?? 0);
+                  const targetLeads = Math.max(100, (activeProject.totalUnit || 10) * 10);
+                  const leadProgress = Math.min(100, Math.round((totalLeads / targetLeads) * 100));
+                  const avgCpl = totalLeads > 0 ? Math.round(totalSpend / totalLeads) : 0;
+                  const bookingCount = Array.isArray(realSummary?.bookingTransactions) ? realSummary.bookingTransactions.length : 0;
+                  const costPerBooking = bookingCount > 0 ? Math.round(totalSpend / bookingCount) : 0;
+                  const budgetPct = totalBudget > 0 ? ((totalSpend / totalBudget) * 100).toFixed(1) : '0';
+                  return (
+                    <>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Belanja Iklan</p>
+                        <p className="text-2xl font-extrabold text-espresso mt-1">{rupiah(totalSpend)}</p>
+                        <p className="text-[11px] text-warmmuted mt-1">Alokasi Budget: {rupiah(totalBudget)} ({budgetPct}%)</p>
+                      </div>
 
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Leads Digital</p>
-                  <p className="text-2xl font-extrabold text-espresso mt-1">
-                    491 <span className="text-sm font-normal text-warmmuted">/ 600 Leads</span>
-                  </p>
-                  <div className="mt-2 h-1.5 rounded-full bg-sandstone overflow-hidden">
-                    <div className="h-full bg-olive rounded-full" style={{ width: '81.8%' }}></div>
-                  </div>
-                </div>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Total Leads Digital</p>
+                        <p className="text-2xl font-extrabold text-espresso mt-1">
+                          {totalLeads} <span className="text-sm font-normal text-warmmuted">/ {targetLeads} Leads</span>
+                        </p>
+                        <div className="mt-2 h-1.5 rounded-full bg-sandstone overflow-hidden">
+                          <div className="h-full bg-olive rounded-full" style={{ width: `${leadProgress}%` }}></div>
+                        </div>
+                      </div>
 
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Rata-Rata CPL</p>
-                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-lime-100 text-olive">Optimal</span>
-                  </div>
-                  <p className="text-2xl font-extrabold text-olive mt-1">Rp 44.806</p>
-                  <p className="text-[11px] text-warmmuted mt-1">SOP Target: ≤ Rp 60.000 / lead</p>
-                </div>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <div className="flex items-center justify-between">
+                          <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Rata-Rata CPL</p>
+                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-lime-100 text-olive">
+                            {avgCpl <= 60000 ? 'Optimal' : 'Perlu Optimasi'}
+                          </span>
+                        </div>
+                        <p className="text-2xl font-extrabold text-olive mt-1">{rupiah(avgCpl)}</p>
+                        <p className="text-[11px] text-warmmuted mt-1">SOP Target: ≤ Rp 60.000 / lead</p>
+                      </div>
 
-                <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Biaya Per Booking</p>
-                  <p className="text-2xl font-extrabold text-terracotta mt-1">Rp 2.750.000</p>
-                  <p className="text-[11px] text-olive font-semibold mt-1">Efisien (Target ≤ Rp 4 Jt)</p>
-                </div>
+                      <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                        <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Biaya Per Booking</p>
+                        <p className="text-2xl font-extrabold text-terracotta mt-1">{rupiah(costPerBooking)}</p>
+                        <p className="text-[11px] text-olive font-semibold mt-1">{bookingCount} Booking tercatat di DB</p>
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
 
               {/* Tabel Kampanye & Kinerja Iklan */}
@@ -4535,7 +4796,13 @@ export default function App() {
                 </p>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
-                  {AI_AD_INSIGHTS.map((ai) => (
+                  {(realSummary?.campaigns?.length ? realSummary.campaigns.map((c: any) => ({
+                    id: String(c.campaign_code || c.id || '').slice(0, 12),
+                    tipe: String(c.platform || c.status || 'Kampanye Iklan'),
+                    pesan: `${c.campaign_name || c.title || 'Kampanye'} — ${Number(c.leads_count || 0)} lead masuk`,
+                    rekomendasi: String(c.ai_recommendation || 'Pantau CPL dan konversi lead ke booking secara berkala.'),
+                    dampak: `CPL Rp ${Number(c.cpl_idr || 0).toLocaleString('id-ID')}`,
+                  })) : []).map((ai: any) => (
                     <div key={ai.id} className="p-4 rounded-xl bg-white/10 border border-white/15 space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-amber-300">{ai.tipe}</span>
@@ -4572,7 +4839,7 @@ export default function App() {
                       seName: fb.seName,
                       waktu: 'Terbaru',
                       label: fb.quality === 'SPAM' || fb.quality === 'INVALID' ? 'Tidak Valid' : 'Valid',
-                    })) : SE_LEAD_FEEDBACKS).map((fb: any) => (
+                    })) : []).map((fb: any) => (
                       <div key={fb.id} className="py-2.5 flex items-start justify-between gap-3 text-xs">
                         <div>
                           <div className="flex items-center gap-2">
@@ -4730,15 +4997,26 @@ export default function App() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-bold text-warmmuted mb-1">Cluster</label>
-                  <select
+                  <input
                     name="cluster"
-                    defaultValue={editingUnit?.cluster || 'Nagoya'}
+                    list="project-cluster-options"
+                    defaultValue={editingUnit?.cluster || units[0]?.cluster || 'Cluster Utama'}
+                    placeholder="Contoh: Cluster Utama"
+                    required
                     className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-sandstone"
-                  >
-                    <option value="Nagoya">Nagoya (Diamond)</option>
-                    <option value="Osaka">Osaka (Gold)</option>
-                    <option value="Tokyo">Tokyo (Emerald)</option>
-                  </select>
+                  />
+                  <datalist id="project-cluster-options">
+                    {Array.from(
+                      new Set(
+                        [
+                          ...units.map((u) => u.cluster),
+                          ...(activeProject.titikKoordinatList?.map((c) => c.namaCluster) || []),
+                        ].filter(Boolean),
+                      ),
+                    ).map((clusterName) => (
+                      <option key={clusterName} value={clusterName} />
+                    ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-warmmuted mb-1">Nama Unit</label>
@@ -5085,6 +5363,19 @@ export default function App() {
               activeView === 'lapangan'
               ? activeView
               : 'lainnya'
+            : role === 'SALES_PARTNER'
+            ? activeView === 'dashboard' ||
+              activeView === 'kb' ||
+              activeView === 'surat_cinta' ||
+              activeView === 'pipeline'
+              ? activeView
+              : 'lainnya'
+            : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
+            ? activeView === 'dashboard' ||
+              activeView === 'kb' ||
+              activeView === 'surat_cinta'
+              ? activeView
+              : 'lainnya'
             : activeView === 'dashboard' ||
               activeView === 'jalur' ||
               activeView === 'riset' ||
@@ -5099,6 +5390,15 @@ export default function App() {
               activeView !== 'pipeline' &&
               activeView !== 'rute' &&
               activeView !== 'lapangan'
+            : role === 'SALES_PARTNER'
+            ? activeView !== 'dashboard' &&
+              activeView !== 'kb' &&
+              activeView !== 'surat_cinta' &&
+              activeView !== 'pipeline'
+            : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
+            ? activeView !== 'dashboard' &&
+              activeView !== 'kb' &&
+              activeView !== 'surat_cinta'
             : activeView !== 'dashboard' &&
               activeView !== 'jalur' &&
               activeView !== 'riset' &&
@@ -5346,8 +5646,7 @@ export default function App() {
                   <input
                     required
                     name="lokasiProyek"
-                    placeholder="Contoh: Sukoharjo (Koridor Solo Baru)"
-                    defaultValue="Mandan, Sukoharjo"
+                    placeholder="Contoh: Sleman, Yogyakarta"
                     className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso focus:outline-none focus:border-terracotta"
                   />
                 </div>
@@ -5383,6 +5682,50 @@ export default function App() {
                   <div className="flex items-center gap-2 p-2 bg-white rounded-xl border border-warmborder/80">
                     <CheckCircle2 className="size-4 text-olive shrink-0" />
                     <span><strong>Rute Harian Kanvasing SE</strong> (GPS gerbang)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Kondisi Fisik Lokasi & Legal (Appraisal Lahan Multi-Tenant) */}
+              <div className="p-4 rounded-2xl border border-warmborder bg-sandstone/30 space-y-3 text-xs">
+                <p className="font-extrabold text-espresso">Kondisi Fisik Lokasi &amp; Legalitas Lahan (Opsional)</p>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <label className="font-bold text-warmmuted block mb-1">Elevasi Muka Tanah</label>
+                    <select
+                      name="elevasiLahan"
+                      defaultValue="Rata / Sejajar jalan utama"
+                      className="w-full h-9 px-2.5 rounded-xl border border-warmborder bg-white text-espresso font-semibold"
+                    >
+                      <option value="Rata / Sejajar jalan utama">Rata / Sejajar jalan</option>
+                      <option value="Lebih rendah 0.5-1.5m (Perlu urugan)">Lebih rendah (Perlu urugan)</option>
+                      <option value="Lebih tinggi / Berbukit (Cut & Fill)">Berbukit (Cut &amp; Fill)</option>
+                      <option value="Lahan sawah / rawa (Pematangan ekstra)">Sawah / Pematangan ekstra</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-warmmuted block mb-1">Akses Jalan Utama</label>
+                    <select
+                      name="aksesJalan"
+                      defaultValue="Aspal 2 lajur (lebar >= 6m)"
+                      className="w-full h-9 px-2.5 rounded-xl border border-warmborder bg-white text-espresso font-semibold"
+                    >
+                      <option value="Jalan Raya / Provinsi (Lebar >= 10m)">Jalan Raya / Provinsi</option>
+                      <option value="Aspal 2 lajur (lebar >= 6m)">Aspal 2 Lajur (&ge;6m)</option>
+                      <option value="Jalan lingkungan / paving (4-5m)">Jalan Lingkungan (4–5m)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-bold text-warmmuted block mb-1">Kondisi Legal Tanah</label>
+                    <select
+                      name="kondisiLegal"
+                      defaultValue="SHM Induk / Clear & Clean"
+                      className="w-full h-9 px-2.5 rounded-xl border border-warmborder bg-white text-espresso font-semibold"
+                    >
+                      <option value="SHM Induk / Clear & Clean">SHM Induk / Clear</option>
+                      <option value="SHGB / Proses Pecah Sertifikat">SHGB / Proses Pecah</option>
+                      <option value="Letter C / Girik (Proses Konversi)">Letter C / Girik</option>
+                    </select>
                   </div>
                 </div>
               </div>

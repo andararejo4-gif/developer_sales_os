@@ -12,7 +12,8 @@ export type RoleKey =
   | 'SUPERADMIN'
   | 'SUPERADMIN_IT'
   | 'REFERRAL_PARTNER'
-  | 'SALES_PARTNER';
+  | 'SALES_PARTNER'
+  | 'CLIPPER';
 
 export interface UserProfile {
   name: string;
@@ -134,6 +135,16 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     noWa: '+6285722334455',
     avatarText: 'DA',
     badge: 'Sales Partner · Mandat Resmi',
+    proyek: 'The Park Townhouse Sukoharjo',
+  },
+  CLIPPER: {
+    name: 'Reza Alamsyah',
+    role: 'CLIPPER',
+    roleLabel: 'Afiliator Clipper / Konten Video',
+    email: 'reza.clipper@gmail.com',
+    noWa: '+6285811223344',
+    avatarText: 'RA',
+    badge: 'Clipper · Afiliator Konten',
     proyek: 'The Park Townhouse Sukoharjo',
   },
 };

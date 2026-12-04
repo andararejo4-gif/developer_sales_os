@@ -69,6 +69,8 @@ export interface TurnContext {
   paymentScheme: string;
   /** Domisili dari CRM (hanya bila sudah pasti). */
   domicile?: string;
+  projectName?: string;
+  projectLocation?: string;
   isSuppressed?: boolean;
   now?: Date;
 }
@@ -821,7 +823,8 @@ function writerPrompt(
   const moveText = plan
     ? `LANGKAH MAJU (${plan.move}): ${MOVE_GOAL[plan.move]}${plan.slot ? `\nPERTANYAAN PENGGALI (ubah kalimatnya agar nyambung): "${INFO_SLOT_QUESTION[plan.slot]}"` : ''}`
     : '';
-  return `Kamu ${ctx.seName}, Sales Executive senior The Park Townhouse Sukoharjo yang ahli closing: konsultatif, tegas, peka sinyal beli, tidak memaksa. Kamu sedang mengetik balasan WhatsApp sungguhan.
+  const activeProjectName = ctx.projectName?.trim() || 'The Park Townhouse Sukoharjo';
+  return `Kamu ${ctx.seName}, Sales Executive senior ${activeProjectName} yang ahli closing: konsultatif, tegas, peka sinyal beli, tidak memaksa. Kamu sedang mengetik balasan WhatsApp sungguhan.
 
 PERCAKAPAN (lama ke baru):
 ${transcript(ctx.turns)}
@@ -834,7 +837,7 @@ MODE: ${mode}. ${recommendation ? `${RECOMMENDATION_RULE}\n${recommendationBlock
 ${valueText}
 ${closingGuidance}${reading ? '' : 'Follow-up: 1-2 kalimat ringan, tanpa perkenalan ulang, tanpa menyebut fakta/harga baru, tanpa ajakan kunjungan bila TUJUAN tidak memintanya.\n'}BATAS: maksimal ${limit} karakter, maksimal SATU tanda tanya, maksimal satu ajakan.
 PERSONA: ${PERSONA_RULE[persona]}
-${first ? `Ini balasan pertama: perkenalkan diri singkat ("saya ${ctx.seName} dari The Park Townhouse Sukoharjo").` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
+${first ? `Ini balasan pertama: perkenalkan diri singkat ("saya ${ctx.seName} dari ${ctx.projectName?.trim() || 'The Park Townhouse Sukoharjo'}").` : 'JANGAN perkenalan ulang, jangan "terima kasih sudah menghubungi".'}
 ${STYLE_GUIDE}
 Jangan menulis "wkwk/haha". Maksimal 1 emoji, boleh tanpa emoji.
 Bila customer menerima tawaran, LANGSUNG berikan isinya di pesan ini, jangan menawarkan lagi.
@@ -1074,7 +1077,7 @@ export function safeFallback(mode: ReplyMode, intent: Intent | null, ctx: TurnCo
   if (intent === 'KEBERATAN') return objectionFallback(ctx);
   if (intent === 'CEMAS') return 'Saya paham, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.';
   if (intent === 'TERIMA_TAWARAN') return 'Baik, saya siapkan dulu dan segera saya kirim ke sini ya.';
-  if (intent === 'SAPAAN') return `saya ${ctx.seName} dari The Park Townhouse Sukoharjo. ${INFO_SLOT_QUESTION.kebutuhan}`;
+  if (intent === 'SAPAAN') return `saya ${ctx.seName} dari ${ctx.projectName?.trim() || 'The Park Townhouse Sukoharjo'}. ${INFO_SLOT_QUESTION.kebutuhan}`;
   if (topic) return `Soal ${topic.charAt(0).toLowerCase()}${topic.slice(1)} saya cek dulu supaya jawabannya tepat, segera saya kabari ya.`;
   return 'Saya cek dulu supaya jawabannya tepat, segera saya kabari ya.';
 }

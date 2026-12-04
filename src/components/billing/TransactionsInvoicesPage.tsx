@@ -497,16 +497,20 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     try {
       const res = await fetch('/api/billing/topup-aic', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ packageCode, projectId, autoSettle: true }),
+        body: JSON.stringify({ packageCode, projectId }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.invoice) {
         setInvoices((prev) => [json.invoice, ...prev.filter((i) => i.invoice_no !== json.invoice.invoice_no)]);
         setSelectedInvoice(json.invoice);
+        if (String(json.invoice.checkout_url || '').startsWith('http')) {
+          window.open(String(json.invoice.checkout_url), '_blank', 'noopener,noreferrer');
+        }
         setFeedback({
           type: 'ok',
-          text: `Top-up ${json.package?.label || packageCode} berhasil. Invoice ${json.invoice.invoice_no} diterbitkan (PAID).`,
+          text: `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING). Status otomatis PAID setelah Midtrans menerima pembayaran.`,
         });
       } else {
         setFeedback({ type: 'err', text: json.error || 'Gagal memproses top-up AIC.' });
@@ -528,22 +532,26 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     try {
       const res = await fetch('/api/billing/subscribe-plan', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
           planCode,
           projectId,
-          autoSettle: true,
+          paymentMethod: 'MIDTRANS_SNAP',
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.invoice) {
-        setActivePlanCode(String(json.planCode || planCode));
         setInvoices((prev) => [json.invoice, ...prev.filter((i) => i.invoice_no !== json.invoice.invoice_no)]);
         setSelectedInvoice(json.invoice);
+        if (String(json.invoice.checkout_url || '').startsWith('http')) {
+          window.open(String(json.invoice.checkout_url), '_blank', 'noopener,noreferrer');
+        }
         setFeedback({
           type: 'ok',
-          text: `Pembelian paket ${json.planLabel} berhasil. Invoice ${json.invoice.invoice_no} diterbitkan (PAID).`,
+          text: `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING · batas bayar 24 jam). Paket & kuota aktif otomatis setelah Midtrans menerima pembayaran.`,
         });
+        void fetchSummary();
       } else {
         setFeedback({ type: 'err', text: json.error || 'Gagal memproses pembelian paket.' });
       }
@@ -554,23 +562,32 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     }
   };
 
-  const handleDummySettle = async (invoiceNo: string) => {
+  const handleCheckMidtransStatus = async (invoiceNo: string) => {
     setSettlingNo(invoiceNo);
     setFeedback(null);
     try {
-      const res = await fetch('/api/payments/dummy-settle', {
+      const res = await fetch('/api/payments/check-status', {
         method: 'POST',
+        credentials: 'include',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ invoiceNo, targetStatus: 'PAID' }),
+        body: JSON.stringify({ invoiceNo }),
       });
       const json = await res.json();
-      if (res.ok && json.ok && json.invoice) {
-        setInvoices((prev) => prev.map((inv) => (inv.invoice_no === invoiceNo ? json.invoice : inv)));
-        setSelectedInvoice(json.invoice);
-        setFeedback({ type: 'ok', text: `Invoice ${invoiceNo} berhasil ditandai PAID.` });
+      if (res.ok && json.ok) {
+        if (json.invoice) {
+          setInvoices((prev) => prev.map((inv) => (inv.invoice_no === invoiceNo ? json.invoice : inv)));
+          setSelectedInvoice(json.invoice);
+        }
+        setFeedback({
+          type: 'ok',
+          text:
+            json.invoice?.status === 'PAID'
+              ? `Pembayaran Midtrans untuk ${invoiceNo} diterima (PAID). Paket & kuota diperbarui.`
+              : `Status Midtrans ${invoiceNo}: ${json.midtransStatus || json.invoice?.status || 'PENDING'}.`,
+        });
         void fetchSummary();
       } else {
-        setFeedback({ type: 'err', text: json.error || 'Gagal menyelesaikan pembayaran invoice.' });
+        setFeedback({ type: 'err', text: json.error || 'Belum ada pembayaran masuk di Midtrans untuk invoice ini.' });
       }
     } catch {
       setFeedback({ type: 'err', text: 'Gagal menghubungi server pembayaran.' });
@@ -621,16 +638,24 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
 
       {renewalReminder !== 'NONE' && (
         <div
-          className={`p-3.5 rounded-xl border text-xs font-bold flex items-center justify-between ${
+          className={`p-3.5 rounded-xl border text-xs font-bold flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
             renewalReminder === 'CRITICAL_H1'
               ? 'bg-rose-50 border-rose-200 text-rose-900'
               : 'bg-amber-50 border-amber-200 text-amber-900'
           }`}
         >
-          <span>
-            {daysRemaining <= 0
-              ? 'Masa aktif paket Anda telah berakhir. Segera perpanjang paket di bawah agar operasional tim tidak terblokir.'
-              : `Pengingat Perpanjangan: Paket ${isTrial ? 'Free Trial ' : ''}tersisa ${daysRemaining} hari lagi.`}
+          <div>
+            <p>
+              {daysRemaining <= 0
+                ? 'Masa aktif paket Anda telah berakhir. Segera perpanjang paket di bawah agar operasional tim tidak terblokir.'
+                : `Pengingat Perpanjangan: Paket ${isTrial ? 'Free Trial ' : ''}tersisa ${daysRemaining} hari lagi.`}
+            </p>
+            <p className="text-[11px] font-medium mt-0.5 opacity-90">
+              Promo Bulan Ini: Perpanjang atau upgrade sekarang — sisa masa aktif dikonversi prorata + langsung dapat bonus kuota AIC paket baru!
+            </p>
+          </div>
+          <span className="px-2.5 py-1 rounded-lg bg-white/80 border border-current/20 text-[11px] font-extrabold shrink-0">
+            Hemat Prorata + Bonus AIC
           </span>
         </div>
       )}
@@ -658,9 +683,10 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           <p className="text-[11px] text-olive font-semibold mt-1 flex items-center gap-1">
             <ShieldCheck className="size-3.5" />
             <span>
+              {daysRemaining > 0 ? `${daysRemaining} hari tersisa` : 'Masa aktif habis'}
               {planExpiresAt
-                ? `Aktif s.d. ${new Date(planExpiresAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`
-                : 'Langganan 3 Bulan · Terisolasi per Tenant'}
+                ? ` · s.d. ${new Date(planExpiresAt).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })}`
+                : ' · Terisolasi per Tenant'}
             </span>
           </p>
         </div>
@@ -1000,10 +1026,10 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                         <button
                           type="button"
                           disabled={settlingNo === inv.invoice_no}
-                          onClick={() => void handleDummySettle(inv.invoice_no)}
-                          className="px-2.5 py-1.5 rounded-lg bg-olive hover:bg-olive/90 text-white font-bold cursor-pointer disabled:opacity-60"
+                          onClick={() => void handleCheckMidtransStatus(inv.invoice_no)}
+                          className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder border border-warmborder text-espresso font-bold cursor-pointer disabled:opacity-60"
                         >
-                          {settlingNo === inv.invoice_no ? 'Proses...' : 'Bayar Lunas'}
+                          {settlingNo === inv.invoice_no ? 'Mengecek...' : 'Cek Status Midtrans'}
                         </button>
                       )}
                       <button
@@ -1076,9 +1102,20 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                 </div>
               </div>
 
-              <p className="text-[11px] text-warmmuted">
-                Pastikan pilihan sudah sesuai. Setelah disetujui, invoice resmi akan diterbitkan dan transaksi langsung diproses.
-              </p>
+              <div className="space-y-2 text-xs">
+                <label className="block font-bold text-espresso">Metode Pembayaran &amp; Batas Waktu</label>
+                <div className="p-3 rounded-xl border border-terracotta bg-amber-50/70 text-espresso">
+                  <div className="font-bold">Midtrans Snap (QRIS / Virtual Account / E-Wallet)</div>
+                  <div className="text-[11px] text-warmmuted mt-0.5">
+                    Invoice diterbitkan berstatus <strong>PENDING</strong> dengan batas pembayaran 24 jam. Paket &amp; kuota aktif otomatis (<strong>PAID</strong>) setelah Midtrans menerima pembayaran.
+                  </div>
+                </div>
+                {pendingConfirm.kind === 'PLAN' && !pendingConfirm.isCurrent && daysRemaining > 0 && (
+                  <p className="text-[11px] text-olive font-semibold">
+                    Sisa {daysRemaining} hari paket {activePlanCode.toUpperCase()} akan dikonversi prorata ke paket {pendingConfirm.plan.label}.
+                  </p>
+                )}
+              </div>
 
               <div className="flex items-center justify-end gap-2 pt-1">
                 <button
@@ -1101,7 +1138,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   }}
                   className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-xs font-bold text-white cursor-pointer"
                 >
-                  Ya, Lanjutkan
+                  Lanjutkan ke Midtrans
                 </button>
               </div>
             </div>

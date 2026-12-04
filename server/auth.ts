@@ -141,6 +141,7 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
       totp_verified_at TIMESTAMPTZ,
       totp_last_used_step BIGINT,
       recovery_codes_hash JSONB NOT NULL DEFAULT '[]'::jsonb,
+      supervisor_se_email TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
@@ -152,7 +153,8 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
       ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS totp_verified_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS totp_last_used_step BIGINT,
-      ADD COLUMN IF NOT EXISTS recovery_codes_hash JSONB NOT NULL DEFAULT '[]'::jsonb
+      ADD COLUMN IF NOT EXISTS recovery_codes_hash JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT
   `;
 
   await sql`
@@ -192,6 +194,25 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
         ON CONFLICT (email) DO NOTHING
       `;
     }
+  }
+
+  // Tautkan hanya akun demo seed mitra eksternal ke SE demo default jika belum punya SE pembina
+  const defaultSeEmail = USERS_BY_ROLE.SE?.email?.trim().toLowerCase();
+  const demoPartnerEmails = [
+    USERS_BY_ROLE.SALES_PARTNER?.email?.trim().toLowerCase(),
+    USERS_BY_ROLE.REFERRAL_PARTNER?.email?.trim().toLowerCase(),
+  ].filter(Boolean) as string[];
+  if (defaultSeEmail && demoPartnerEmails.length > 0) {
+    await sql`
+      UPDATE sales_os.app_users p
+      SET supervisor_se_email = se.email,
+          updated_at = NOW()
+      FROM sales_os.app_users se
+      WHERE se.email = ${defaultSeEmail}
+        AND se.tenant_id = p.tenant_id
+        AND LOWER(p.email) = ANY(${demoPartnerEmails})
+        AND (p.supervisor_se_email IS NULL OR p.supervisor_se_email = '')
+    `;
   }
 }
 
@@ -479,7 +500,7 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
 
 export async function getUserProfile(userId: string) {
   const rows = await sql`
-    SELECT id, email, name, role, tenant_id, project_id, phone, totp_enabled, totp_verified_at
+    SELECT id, email, name, role, tenant_id, project_id, phone, avatar_url, totp_enabled, totp_verified_at
     FROM sales_os.app_users
     WHERE id = ${userId}::uuid
     LIMIT 1
@@ -494,21 +515,77 @@ export async function getUserProfile(userId: string) {
     tenantId: String(row.tenant_id),
     projectId: String(row.project_id),
     phone: row.phone ? String(row.phone) : '',
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : '',
     totpEnabled: Boolean(row.totp_enabled),
     totpVerifiedAt: row.totp_verified_at || null,
   };
 }
 
-export async function updateUserProfile(userId: string, params: { name?: string; phone?: string }) {
+export async function updateUserProfile(
+  userId: string,
+  params: { name?: string; phone?: string; avatarUrl?: string }
+) {
+  let cleanAvatar: string | null = null;
+  if (params.avatarUrl !== undefined) {
+    const raw = String(params.avatarUrl || '').trim();
+    if (
+      raw === '' ||
+      /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(raw) ||
+      /^https?:\/\//i.test(raw)
+    ) {
+      if (raw.length <= 2_000_000) {
+        cleanAvatar = raw;
+      }
+    }
+  }
   const rows = await sql`
     UPDATE sales_os.app_users
     SET name = COALESCE(${params.name?.trim() || null}, name),
         phone = COALESCE(${params.phone?.trim() ?? null}, phone),
+        avatar_url = CASE WHEN ${cleanAvatar !== null}::boolean THEN ${cleanAvatar ?? ''} ELSE avatar_url END,
         updated_at = NOW()
     WHERE id = ${userId}::uuid
-    RETURNING id, email, name, role, tenant_id, project_id, phone, totp_enabled, totp_verified_at
+    RETURNING id, email, name, role, tenant_id, project_id, phone, avatar_url, totp_enabled, totp_verified_at
   `;
-  return rows[0] || null;
+  const row = rows[0];
+  if (!row) return null;
+  return {
+    id: String(row.id),
+    email: String(row.email),
+    name: String(row.name),
+    role: String(row.role),
+    tenantId: String(row.tenant_id),
+    projectId: String(row.project_id),
+    phone: row.phone ? String(row.phone) : '',
+    avatarUrl: row.avatar_url ? String(row.avatar_url) : '',
+    totpEnabled: Boolean(row.totp_enabled),
+    totpVerifiedAt: row.totp_verified_at || null,
+  };
+}
+
+export async function changeUserPassword(params: {
+  userId: string;
+  currentPassword: string;
+  newPassword: string;
+}) {
+  const newPass = String(params.newPassword || '');
+  if (newPass.length < 6) {
+    return { ok: false as const, error: 'Password baru minimal 6 karakter.' };
+  }
+  const rows = await sql`
+    SELECT id, password_hash FROM sales_os.app_users WHERE id = ${params.userId}::uuid LIMIT 1
+  `;
+  const user = rows[0];
+  if (!user) return { ok: false as const, error: 'Akun tidak ditemukan.' };
+  if (!verifyPassword(String(params.currentPassword || ''), String(user.password_hash || ''))) {
+    return { ok: false as const, error: 'Password lama tidak sesuai.' };
+  }
+  await sql`
+    UPDATE sales_os.app_users
+    SET password_hash = ${hashPassword(newPass)}, updated_at = NOW()
+    WHERE id = ${params.userId}::uuid
+  `;
+  return { ok: true as const };
 }
 
 export async function setupUserTotp(userId: string) {
@@ -636,6 +713,10 @@ export const BASIC_ORG_ROLES = [
   'DIREKSI',
   'ADMIN',
   'TL',
+  'DIGITAL_MARKETING',
+  'SALES_PARTNER',
+  'REFERRAL_PARTNER',
+  'CLIPPER',
 ] as const;
 
 export type BasicOrgRole = (typeof BASIC_ORG_ROLES)[number];
@@ -650,6 +731,7 @@ export async function listTenantUsers(
         SELECT id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at
         FROM sales_os.app_users
         WHERE tenant_id = ${tenantId}
+          AND deleted_at IS NULL
           AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
           AND LOWER(email) NOT LIKE '%@developersalesos.com'
           AND (
@@ -662,6 +744,7 @@ export async function listTenantUsers(
         SELECT id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at
         FROM sales_os.app_users
         WHERE tenant_id = ${tenantId}
+          AND deleted_at IS NULL
           AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
           AND LOWER(email) NOT LIKE '%@developersalesos.com'
         ORDER BY created_at DESC
@@ -790,12 +873,16 @@ export async function createTenantUser(
     password: string;
     projectId?: string;
     supervisorEmail?: string;
+    supervisorSeEmail?: string;
   }
 ) {
-  if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+  const targetRole = String(params.role || '').trim().toUpperCase();
+  const isSeCreatingPartner =
+    actor.role === 'SE' && (targetRole === 'SALES_PARTNER' || targetRole === 'REFERRAL_PARTNER');
+  if (!isSeCreatingPartner && !['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
     return { ok: false as const, error: 'Hanya role Admin, Sales Manager, Direksi, dan IT yang berhak menambahkan user baru.' };
   }
-  const role = String(params.role || '').trim().toUpperCase();
+  const role = targetRole;
   if (!BASIC_ORG_ROLES.includes(role as BasicOrgRole)) {
     return {
       ok: false as const,
@@ -823,13 +910,19 @@ export async function createTenantUser(
     actor.role === 'SM'
       ? actor.email.toLowerCase()
       : String(params.supervisorEmail || '').trim().toLowerCase();
+  const supervisorSeEmail =
+    role === 'SALES_PARTNER' || role === 'REFERRAL_PARTNER'
+      ? actor.role === 'SE'
+        ? actor.email.toLowerCase()
+        : String(params.supervisorSeEmail || '').trim().toLowerCase() || null
+      : null;
   const teamCode = generateTeamCode(role);
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
-      email, name, role, tenant_id, project_id, phone, supervisor_email, team_code, password_hash, is_active
+      email, name, role, tenant_id, project_id, phone, supervisor_email, supervisor_se_email, team_code, password_hash, is_active
     ) VALUES (
       ${email}, ${name}, ${role}, ${actor.tenantId}, ${projectId},
-      ${params.phone?.trim() || null}, ${supervisorEmail}, ${teamCode}, ${passwordHash}, TRUE
+      ${params.phone?.trim() || null}, ${supervisorEmail}, ${supervisorSeEmail}, ${teamCode}, ${passwordHash}, TRUE
     )
     RETURNING id, email, name, role, tenant_id, project_id, phone, supervisor_email, team_code, is_active, totp_enabled, created_at
   `;
@@ -981,8 +1074,8 @@ export async function deleteTenantUser(actor: AuthenticatedUser, targetUserId: s
     return { ok: false as const, error: 'Tidak dapat menghapus akun Anda sendiri.' };
   }
   const existingRows = await sql`
-    SELECT id, role FROM sales_os.app_users
-    WHERE id = ${targetUserId}::uuid AND tenant_id = ${actor.tenantId}
+    SELECT id, email, name, role FROM sales_os.app_users
+    WHERE id = ${targetUserId}::uuid AND tenant_id = ${actor.tenantId} AND deleted_at IS NULL
     LIMIT 1
   `;
   if (existingRows.length === 0) {
@@ -992,8 +1085,43 @@ export async function deleteTenantUser(actor: AuthenticatedUser, targetUserId: s
     return { ok: false as const, error: 'Akun Superadmin platform tidak dapat dihapus.' };
   }
   await sql`
-    DELETE FROM sales_os.app_users
+    UPDATE sales_os.app_users
+    SET is_active = FALSE,
+        deleted_at = NOW(),
+        deleted_by = ${actor.email},
+        updated_at = NOW()
     WHERE id = ${targetUserId}::uuid AND tenant_id = ${actor.tenantId}
   `;
-  return { ok: true as const, id: targetUserId };
+  return {
+    ok: true as const,
+    id: targetUserId,
+    deletedEmail: String(existingRows[0].email || ''),
+    deletedName: String(existingRows[0].name || ''),
+    deletedRole: String(existingRows[0].role || ''),
+  };
+}
+
+export async function listArchivedTenantUsers(actor: AuthenticatedUser) {
+  if (!['IT', 'ADMIN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+    return [];
+  }
+  const rows = await sql`
+    SELECT id, email, name, role, tenant_id, project_id, phone, deleted_at, deleted_by, created_at
+    FROM sales_os.app_users
+    WHERE tenant_id = ${actor.tenantId}
+      AND deleted_at IS NOT NULL
+    ORDER BY deleted_at DESC
+    LIMIT 100
+  `;
+  return rows.map((r: any) => ({
+    id: String(r.id),
+    email: String(r.email),
+    name: String(r.name),
+    role: String(r.role),
+    projectId: String(r.project_id || ''),
+    phone: r.phone ? String(r.phone) : '',
+    deletedAt: r.deleted_at,
+    deletedBy: String(r.deleted_by || ''),
+    createdAt: r.created_at,
+  }));
 }
