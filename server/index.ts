@@ -43,6 +43,7 @@ import {
   generateUniqueTenantId,
   CrossTenantViolationError,
   PLAN_CATALOG_CONFIG,
+  resolveEffectiveTenantPlan,
   resolveStrictTenantId,
   resolveTenantByProjectSlug,
   runOnboardingExtraction,
@@ -3057,6 +3058,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/wa/connect' && req.method === 'POST') {
+      const { planCode } = await resolveEffectiveTenantPlan(user.tenantId);
+      if (planCode === 'gold') {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Automasi WhatsApp & AI Copilot tersedia mulai paket Platinum & Diamond. Upgrade paket di /transaksi.',
+          planRequired: 'platinum',
+        });
+        return;
+      }
       const body = await readJsonBody(req).catch(() => ({}));
       const conn = await startBaileysForSe(user.email, user.name, Boolean(body.forceFresh));
       const status = await getWaStatusForSe(user.email, user.name);
@@ -3073,6 +3083,15 @@ const server = http.createServer(async (req, res) => {
 
     // Webhook / Ingest Pesan Masuk ke Nomor WA SE (untuk integrasi Baileys & pengujian pesan masuk)
     if (pathname === '/api/wa/ingest-inbound' && req.method === 'POST') {
+      const { planCode } = await resolveEffectiveTenantPlan(user.tenantId);
+      if (planCode === 'gold') {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Automasi WhatsApp & AI Copilot tersedia mulai paket Platinum & Diamond. Upgrade paket di /transaksi.',
+          planRequired: 'platinum',
+        });
+        return;
+      }
       const body = await readJsonBody(req);
       const messages = Array.isArray(body.messages)
         ? body.messages
@@ -3104,6 +3123,15 @@ const server = http.createServer(async (req, res) => {
 
     // Kirim Pesan Follow-Up Otomatis Langsung melalui Nomor WA SE yang Terhubung (Baileys)
     if (pathname === '/api/wa/send-message' && req.method === 'POST') {
+      const { planCode } = await resolveEffectiveTenantPlan(user.tenantId);
+      if (planCode === 'gold') {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Automasi WhatsApp & AI Copilot tersedia mulai paket Platinum & Diamond. Upgrade paket di /transaksi.',
+          planRequired: 'platinum',
+        });
+        return;
+      }
       const body = await readJsonBody(req);
       const sendRes = await sendOutboundWaMessageForSe({
         seEmail: user.email,
@@ -5366,6 +5394,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/org/users' && req.method === 'POST') {
+      const userQuota = await checkTenantUserQuota(user.tenantId);
+      if (!userQuota.allowed) {
+        sendJson(res, 403, { ok: false, error: userQuota.error, quotaExceeded: true });
+        return;
+      }
       const body = await readJsonBody(req);
       const result = await createTenantUser(user, {
         name: String(body.name || ''),

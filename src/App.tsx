@@ -222,13 +222,46 @@ export default function App() {
 
   useEffect(() => {
     if (!authSession) return;
-    fetchPlanOverridesFromDb().then((map) => {
-      const nextPlan = (map['dev-001']?.overriddenPlan || 'Platinum').toLowerCase() as
-        | 'gold'
-        | 'platinum'
-        | 'diamond';
-      setEffectivePlanCode(nextPlan);
-    });
+    let cancelled = false;
+    const tenantKey = authSession.tenantId || 'dev-001';
+    const fallbackFromOverrides = () =>
+      fetchPlanOverridesFromDb().then((map) => {
+        if (cancelled) return;
+        const nextPlan = (map[tenantKey]?.overriddenPlan || map['dev-001']?.overriddenPlan || 'Platinum').toLowerCase() as
+          | 'gold'
+          | 'platinum'
+          | 'diamond';
+        setEffectivePlanCode(nextPlan);
+      });
+
+    if (role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER' || role === 'CLIPPER') {
+      void fallbackFromOverrides();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    fetch('/api/billing/summary', {
+      credentials: 'include',
+      headers: authSession.token ? { Authorization: `Bearer ${authSession.token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const rawPlan = String(json?.summary?.planCode || '').toLowerCase();
+        if (rawPlan === 'gold' || rawPlan === 'platinum' || rawPlan === 'diamond') {
+          setEffectivePlanCode(rawPlan);
+        } else {
+          void fallbackFromOverrides();
+        }
+      })
+      .catch(() => {
+        void fallbackFromOverrides();
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [authSession, role]);
 
   const isPlatformSuperadmin = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';

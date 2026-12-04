@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-224 | 2026-12-04 | Kunci Kuota User, Paket UI Per-Tenant & Automasi WA untuk Paket Gold
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (panggil `checkTenantUserQuota` pada `POST /api/org/users` dengan respons `403`, serta guard `resolveEffectiveTenantPlan` pada `/api/wa/connect`, `/api/wa/ingest-inbound`, `/api/wa/send-message` agar paket `gold` terkunci dengan `403`), & `src/App.tsx` (ubah `effectivePlanCode` agar mengambil `planCode` aktual dari `GET /api/billing/summary` per `tenantId`, bukan hardcode `dev-001`).
+- Alasan/keputusan: Memastikan pengubahan paket tenant ke `gold`/`platinum`/`diamond` benar-benar mengunci kuota user, AI Activity Guide, dan automasi WA secara end-to-end.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Siap di-push ke `IT-kantor` bila diminta.
+
 ## P-223 | 2026-12-04 | Sinkronkan Lead Pipeline Milik `SALES_PARTNER` ke Tabel Dashboard Sales Mitra
 - Oleh: Saya (IT-kantor)
 - Status: selesai
