@@ -1373,6 +1373,8 @@ export default function App() {
     else if (tab === 'pipeline') openView('pipeline');
     else if (tab === 'rute') openView('rute');
     else if (tab === 'lapangan') openView('lapangan');
+    else if (tab === 'kb') openView('kb');
+    else if (tab === 'surat_cinta') openView('surat_cinta');
   };
 
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/daftar')) {
@@ -5359,6 +5361,19 @@ export default function App() {
               activeView === 'lapangan'
               ? activeView
               : 'lainnya'
+            : role === 'SALES_PARTNER'
+            ? activeView === 'dashboard' ||
+              activeView === 'kb' ||
+              activeView === 'surat_cinta' ||
+              activeView === 'pipeline'
+              ? activeView
+              : 'lainnya'
+            : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
+            ? activeView === 'dashboard' ||
+              activeView === 'kb' ||
+              activeView === 'surat_cinta'
+              ? activeView
+              : 'lainnya'
             : activeView === 'dashboard' ||
               activeView === 'jalur' ||
               activeView === 'riset' ||
@@ -5373,6 +5388,15 @@ export default function App() {
               activeView !== 'pipeline' &&
               activeView !== 'rute' &&
               activeView !== 'lapangan'
+            : role === 'SALES_PARTNER'
+            ? activeView !== 'dashboard' &&
+              activeView !== 'kb' &&
+              activeView !== 'surat_cinta' &&
+              activeView !== 'pipeline'
+            : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
+            ? activeView !== 'dashboard' &&
+              activeView !== 'kb' &&
+              activeView !== 'surat_cinta'
             : activeView !== 'dashboard' &&
               activeView !== 'jalur' &&
               activeView !== 'riset' &&

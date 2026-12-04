@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-211 | 2026-12-04 | Samakan Menu Mobile (`MobileBottomNav` & `MobileMoreSheet`) Mitra Eksternal dengan Desktop
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/mobile/MobileMoreSheet.tsx` (kosongkan `projectMenuItems` untuk `SALES_PARTNER`, `REFERRAL_PARTNER`, & `CLIPPER` agar modul internal seperti Control Tower, Vault KPR, Playbook, Target Penjualan tidak tampil; tambah `Pipeline Lead` di `roleQuickActions` `SALES_PARTNER`), `src/components/mobile/MobileBottomNav.tsx` (tambah navigasi khusus `SALES_PARTNER_NAV_ITEMS` & `PARTNER_NAV_ITEMS` sesuai sidebar desktop), & `src/App.tsx` (hubungkan tab `kb` & `surat_cinta` pada `handleMobileTabSelect` & `MobileBottomNav`).
+- Alasan/keputusan: Sebelumnya menu mobile mitra eksternal menampilkan seluruh modul internal proyek yang seharusnya tersembunyi seperti di desktop.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.16s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-210 | 2026-12-03 | Sembunyikan Fitur WA Baileys pada Portal `SALES_PARTNER`
 - Oleh: Saya (IT-kantor)
 - Status: selesai

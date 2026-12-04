@@ -7,6 +7,8 @@ import {
   LayoutGrid,
   MapPin,
   PhoneCall,
+  Database,
+  HeartHandshake,
 } from 'lucide-react';
 
 export type MobileNavTab =
@@ -16,6 +18,8 @@ export type MobileNavTab =
   | 'pipeline'
   | 'rute'
   | 'lapangan'
+  | 'kb'
+  | 'surat_cinta'
   | 'lainnya';
 
 interface MobileBottomNavProps {
@@ -50,6 +54,29 @@ const SE_NAV_ITEMS: {
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
+const SALES_PARTNER_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'kb', label: 'Brosur', icon: Database },
+  { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+  { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
+const PARTNER_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'kb', label: 'Brosur', icon: Database },
+  { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   isMoreOpen,
@@ -57,13 +84,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   role,
   onSelectTab,
 }) => {
-  const navItems = role === 'SE' ? SE_NAV_ITEMS : DEFAULT_NAV_ITEMS;
+  const navItems =
+    role === 'SE'
+      ? SE_NAV_ITEMS
+      : role === 'SALES_PARTNER'
+      ? SALES_PARTNER_NAV_ITEMS
+      : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
+      ? PARTNER_NAV_ITEMS
+      : DEFAULT_NAV_ITEMS;
   return (
     <nav
       aria-label="Navigasi Bawah Mobile"
       className="fixed inset-x-0 bottom-0 z-30 md:hidden bg-white border-t border-warmborder pb-[env(safe-area-inset-bottom)]"
     >
-      <div className="grid grid-cols-5 h-16 max-w-lg mx-auto px-1">
+      <div className={`grid ${navItems.length === 4 ? 'grid-cols-4' : 'grid-cols-5'} h-16 max-w-lg mx-auto px-1`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =

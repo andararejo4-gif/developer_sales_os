@@ -156,8 +156,9 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
     ],
     SALES_PARTNER: [
-      { label: 'Brosur & Spesifikasi Unit', onClick: actions.onOpenKb, href: '#kb', icon: Database },
+      { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
       { label: '99 Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
+      { label: 'Pipeline Lead', onClick: actions.onOpenCrm, href: '#pipeline', icon: Users },
     ],
     CLIPPER: [
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
@@ -198,10 +199,13 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Control Tower Portofolio', subtitle: 'Cashflow multi-proyek level direksi', icon: TrendingUp, onClick: actions.onOpenControlTower, tone: 'terracotta' },
   ];
 
+  const isExternalPartner =
+    role === 'SALES_PARTNER' || role === 'REFERRAL_PARTNER' || role === 'CLIPPER';
+
   const projectMenuItems: SheetActionItem[] =
     role === 'SE'
       ? seMenuItems
-      : role === 'DIREKSI' || isPlatformInternal
+      : role === 'DIREKSI' || isPlatformInternal || isExternalPartner
       ? []
       : defaultProjectMenuItems;
 
