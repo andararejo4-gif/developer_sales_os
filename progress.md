@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-218 | 2026-12-04 | Tampilkan Daftar SE per Tenant & Seluruh SP/Referral yang Bisa Dipilih `SE`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/partners/roster` kini mengembalikan `tenantId`, daftar seluruh `SP`/`Referral` di tenant beserta status pembina saat ini, dan daftar `SE` aktif lengkap dengan `team_code` & `tenant_id`), & `src/components/ReferralProgramPage.tsx` (tampilkan badge `Tenant`, panel **Daftar SE di Tenant**, filter `Semua SP & Referral` vs `Mitra Saya`, serta tombol `Pilih & Tautkan` pada setiap kartu mitra agar `SE` bisa memilih mitra binaannya).
+- Alasan/keputusan: Memudahkan `SE` melihat seluruh `SE`, `SP`, dan `Referral` di tenant aktif serta memilih/menautkan mitra ke pengawasannya.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-217 | 2026-12-04 | Pemetaan Multi-SE Dinamis via Kode SE (`SE-XXXXXX`) untuk SP & Referral Baru
 - Oleh: Saya (IT-kantor)
 - Status: selesai

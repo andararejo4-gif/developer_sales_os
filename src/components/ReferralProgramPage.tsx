@@ -100,7 +100,15 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     closed_leads: number;
     total_reward_idr: number;
   }>>([]);
-  const [rosterSupervisors, setRosterSupervisors] = useState<Array<{ email: string; name: string; phone?: string | null }>>([]);
+  const [rosterSupervisors, setRosterSupervisors] = useState<Array<{
+    email: string;
+    name: string;
+    phone?: string | null;
+    team_code?: string | null;
+    tenant_id?: string | null;
+  }>>([]);
+  const [rosterTenantId, setRosterTenantId] = useState<string>('');
+  const [rosterScope, setRosterScope] = useState<'ALL' | 'MINE'>('ALL');
   const [assignedSupervisor, setAssignedSupervisor] = useState<{
     supervisor_se_email?: string | null;
     supervisor_se_name?: string | null;
@@ -190,6 +198,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         setRosterPartners(Array.isArray(roJson.partners) ? roJson.partners : []);
         setRosterSupervisors(Array.isArray(roJson.supervisors) ? roJson.supervisors : []);
         setAssignedSupervisor(roJson.supervisor || null);
+        if (roJson.tenantId) setRosterTenantId(String(roJson.tenantId));
         if (roJson.seTeamCode) setSeTeamCode(String(roJson.seTeamCode));
       }
     } catch {
@@ -700,6 +709,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              {rosterTenantId && (
+                <span className="px-2.5 py-1 rounded-full bg-sandstone/70 border border-warmborder text-xs font-medium text-warmmuted">
+                  Tenant: <strong className="text-espresso">{rosterTenantId}</strong>
+                </span>
+              )}
               {userRole === 'SE' && seTeamCode && (
                 <button
                   type="button"
@@ -722,13 +736,77 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               </span>
             </div>
           </div>
+
+          {/* Daftar SE Aktif di Tenant */}
+          {rosterSupervisors.length > 0 && (
+            <div className="p-3 rounded-xl bg-sandstone/40 border border-warmborder space-y-2">
+              <div className="text-xs font-semibold text-espresso flex items-center justify-between gap-2">
+                <span>Daftar SE di Tenant ({rosterTenantId || 'Aktif'})</span>
+                <span className="text-[11px] font-normal text-warmmuted">{rosterSupervisors.length} SE Terdaftar</span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {rosterSupervisors.map((se) => {
+                  const countUnderSe = rosterPartners.filter(
+                    (p) => String(p.supervisor_se_email || '').toLowerCase() === se.email.toLowerCase()
+                  ).length;
+                  return (
+                    <div
+                      key={se.email}
+                      className="px-2.5 py-1.5 rounded-lg bg-white border border-warmborder text-xs flex items-center gap-2"
+                    >
+                      <span className="font-semibold text-espresso">{se.name}</span>
+                      {se.team_code && (
+                        <span className="px-1.5 py-0.5 rounded bg-sandstone text-[10px] font-mono text-espresso/85">
+                          {se.team_code}
+                        </span>
+                      )}
+                      <span className="text-[11px] text-warmmuted">({countUnderSe} mitra)</span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {userRole === 'SE' && rosterPartners.length > 0 && (
+            <div className="flex items-center gap-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setRosterScope('ALL')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                  rosterScope === 'ALL'
+                    ? 'bg-espresso text-white border-espresso'
+                    : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
+                }`}
+              >
+                Semua SP &amp; Referral ({rosterPartners.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setRosterScope('MINE')}
+                className={`px-3 py-1.5 rounded-lg border font-semibold cursor-pointer ${
+                  rosterScope === 'MINE'
+                    ? 'bg-espresso text-white border-espresso'
+                    : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
+                }`}
+              >
+                Mitra Saya ({rosterPartners.filter((p) => String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase()).length})
+              </button>
+            </div>
+          )}
+
           {rosterPartners.length === 0 ? (
             <div className="text-xs text-warmmuted bg-sandstone/40 border border-warmborder rounded-xl p-3">
-              Belum ada SP atau Referral yang tertaut ke Anda. Bagikan <strong>Kode SE ({seTeamCode || '-'})</strong> ke mitra baru Anda agar mereka otomatis masuk ke pengawasan Anda.
+              Belum ada SP atau Referral yang terdaftar di tenant ini. Bagikan <strong>Kode SE ({seTeamCode || '-'})</strong> ke mitra baru Anda agar mereka otomatis masuk ke pengawasan Anda.
             </div>
           ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {rosterPartners.map((p) => (
+            {rosterPartners
+              .filter((p) => {
+                if (userRole !== 'SE' || rosterScope === 'ALL') return true;
+                return String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase();
+              })
+              .map((p) => (
               <div key={p.email} className="p-3 rounded-xl border border-warmborder bg-sandstone/30 flex flex-col justify-between gap-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
@@ -775,25 +853,31 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                         <option key={se.email} value={se.email}>{se.name}</option>
                       ))}
                     </select>
-                  ) : userRole === 'SE' && !p.supervisor_se_email ? (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        const res = await fetch('/api/partners/assign-se', {
-                          method: 'POST',
-                          credentials: 'include',
-                          headers: getAuthHeaders(),
-                          body: JSON.stringify({ partnerEmail: p.email }),
-                        });
-                        if (res.ok) {
-                          showToastMsg(`${p.name} ditautkan ke pengawasan Anda.`);
-                          await loadReferralData();
-                        }
-                      }}
-                      className="px-2 py-1 rounded-md bg-terracotta text-white text-[10px] font-semibold cursor-pointer"
-                    >
-                      Tautkan ke Saya
-                    </button>
+                  ) : userRole === 'SE' ? (
+                    String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase() ? (
+                      <span className="px-2 py-0.5 rounded-md bg-olive/10 text-olive border border-olive/25 text-[10px] font-semibold">
+                        Di Bawah Anda
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const res = await fetch('/api/partners/assign-se', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: getAuthHeaders(),
+                            body: JSON.stringify({ partnerEmail: p.email }),
+                          });
+                          if (res.ok) {
+                            showToastMsg(`${p.name} ditautkan ke pengawasan Anda.`);
+                            await loadReferralData();
+                          }
+                        }}
+                        className="px-2 py-1 rounded-md bg-terracotta text-white text-[10px] font-semibold cursor-pointer"
+                      >
+                        Pilih &amp; Tautkan
+                      </button>
+                    )
                   ) : null}
                 </div>
               </div>

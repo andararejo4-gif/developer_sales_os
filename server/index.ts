@@ -6230,7 +6230,7 @@ const server = http.createServer(async (req, res) => {
 
       const partnerRows = await sql`
         SELECT
-          u.email, u.name, u.role, u.phone, u.supervisor_se_email, u.is_active,
+          u.email, u.name, u.role, u.phone, u.tenant_id, u.project_id, u.supervisor_se_email, u.is_active,
           se.name AS supervisor_se_name,
           COUNT(r.id)::int AS total_leads,
           COUNT(r.id) FILTER (WHERE r.status NOT IN ('AKAD_SELESAI', 'BATAL'))::int AS active_leads,
@@ -6244,19 +6244,20 @@ const server = http.createServer(async (req, res) => {
           AND (LOWER(r.partner_email) = LOWER(u.email) OR (r.partner_email IS NULL AND LOWER(r.advocate_name) = LOWER(u.name)))
         WHERE u.tenant_id = ${user.tenantId}
           AND u.role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
-          ${user.role === 'SE' ? sql`AND (LOWER(u.supervisor_se_email) = LOWER(${user.email}) OR u.supervisor_se_email IS NULL OR u.supervisor_se_email = '')` : sql``}
-        GROUP BY u.email, u.name, u.role, u.phone, u.supervisor_se_email, u.is_active, se.name
+          AND u.deleted_at IS NULL
+        GROUP BY u.email, u.name, u.role, u.phone, u.tenant_id, u.project_id, u.supervisor_se_email, u.is_active, se.name
         ORDER BY u.role DESC, u.name ASC
       `;
       const supervisorRows = await sql`
-        SELECT email, name, phone, team_code
+        SELECT email, name, phone, team_code, tenant_id, project_id
         FROM sales_os.app_users
-        WHERE tenant_id = ${user.tenantId} AND role = 'SE' AND is_active = TRUE
+        WHERE tenant_id = ${user.tenantId} AND role = 'SE' AND is_active = TRUE AND deleted_at IS NULL
         ORDER BY name ASC
       `;
       const seTeamInfo = user.role === 'SE' ? await getOrCreateTeamCode(user) : null;
       sendJson(res, 200, {
         ok: true,
+        tenantId: user.tenantId,
         partners: partnerRows,
         supervisors: supervisorRows,
         supervisor: null,
