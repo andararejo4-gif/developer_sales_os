@@ -20,6 +20,8 @@ const PARTNER_COMMON_ROUTES = new Set([
   'GET /api/partner-config',
   'GET /api/partners/roster',
   'POST /api/partners/link-se-code',
+  'GET /api/partners/marketplace-tenants',
+  'POST /api/partners/switch-tenant',
   'GET /api/smart-links',
   'POST /api/smart-links',
   'GET /api/creators',

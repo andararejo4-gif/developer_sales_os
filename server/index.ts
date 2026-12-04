@@ -6313,6 +6313,128 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/partners/marketplace-tenants' && req.method === 'GET') {
+      const tenantRows = await sql`
+        SELECT
+          t.tenant_id,
+          t.company_name,
+          t.status,
+          COALESCE(
+            (
+              SELECT json_agg(
+                json_build_object(
+                  'project_id', p.project_id,
+                  'project_name', p.project_name,
+                  'unit_count', COALESCE((SELECT COUNT(*)::int FROM sales_os.project_units u WHERE u.tenant_id = p.tenant_id AND u.project_id = p.project_id), 0)
+                )
+                ORDER BY p.created_at DESC
+              )
+              FROM sales_os.projects_registry p
+              WHERE p.tenant_id = t.tenant_id
+            ),
+            '[]'::json
+          ) AS projects,
+          COALESCE(
+            (
+              SELECT json_agg(
+                json_build_object(
+                  'email', se.email,
+                  'name', se.name,
+                  'team_code', se.team_code
+                )
+                ORDER BY se.name ASC
+              )
+              FROM sales_os.app_users se
+              WHERE se.tenant_id = t.tenant_id
+                AND se.role = 'SE'
+                AND se.is_active = TRUE
+                AND se.deleted_at IS NULL
+            ),
+            '[]'::json
+          ) AS supervisors
+        FROM sales_os.tenants t
+        WHERE t.status = 'ACTIVE'
+        ORDER BY (t.tenant_id = ${user.tenantId}) DESC, t.company_name ASC
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        currentTenantId: user.tenantId,
+        currentProjectId: user.projectId,
+        tenants: tenantRows,
+      });
+      return;
+    }
+
+    if (pathname === '/api/partners/switch-tenant' && req.method === 'POST') {
+      if (user.role !== 'SALES_PARTNER' && user.role !== 'REFERRAL_PARTNER') {
+        sendJson(res, 403, { ok: false, error: 'Hanya Sales Partner atau Referral Partner yang dapat berpindah tenant developer.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const targetTenantId = String(body.targetTenantId || '').trim();
+      const requestedProjectId = String(body.targetProjectId || '').trim();
+      const requestedSeEmail = String(body.supervisorSeEmail || '').trim().toLowerCase();
+      if (!targetTenantId) {
+        sendJson(res, 400, { ok: false, error: 'targetTenantId wajib diisi.' });
+        return;
+      }
+
+      const tenantCheck = await sql`
+        SELECT tenant_id, company_name FROM sales_os.tenants
+        WHERE tenant_id = ${targetTenantId} AND status = 'ACTIVE'
+        LIMIT 1
+      `;
+      if (tenantCheck.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Developer / tenant tidak ditemukan atau sedang nonaktif.' });
+        return;
+      }
+
+      let resolvedProjectId = requestedProjectId;
+      if (!resolvedProjectId) {
+        const projRows = await sql`
+          SELECT project_id FROM sales_os.projects_registry
+          WHERE tenant_id = ${targetTenantId}
+          ORDER BY created_at DESC
+          LIMIT 1
+        `;
+        resolvedProjectId = projRows[0]?.project_id ? String(projRows[0].project_id) : 'the-park-sukoharjo';
+      }
+
+      let nextSeEmail: string | null = null;
+      let nextSeName: string | null = null;
+      if (requestedSeEmail) {
+        const seCheck = await sql`
+          SELECT email, name FROM sales_os.app_users
+          WHERE tenant_id = ${targetTenantId} AND LOWER(email) = ${requestedSeEmail} AND role = 'SE' AND is_active = TRUE
+          LIMIT 1
+        `;
+        if (seCheck[0]) {
+          nextSeEmail = String(seCheck[0].email).toLowerCase();
+          nextSeName = String(seCheck[0].name);
+        }
+      }
+
+      await sql`
+        UPDATE sales_os.app_users
+        SET
+          tenant_id = ${targetTenantId},
+          project_id = ${resolvedProjectId},
+          supervisor_se_email = ${nextSeEmail},
+          updated_at = NOW()
+        WHERE LOWER(email) = LOWER(${user.email})
+      `;
+
+      sendJson(res, 200, {
+        ok: true,
+        tenantId: targetTenantId,
+        companyName: String(tenantCheck[0].company_name),
+        projectId: resolvedProjectId,
+        supervisorSeEmail: nextSeEmail,
+        supervisorSeName: nextSeName,
+      });
+      return;
+    }
+
     if (pathname === '/api/partners/assign-se' && req.method === 'POST') {
       if (isExternalPartnerRole(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Hanya SE / Manajer internal yang dapat mengatur pembina mitra.' });

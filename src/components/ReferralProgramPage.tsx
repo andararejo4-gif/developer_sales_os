@@ -117,6 +117,15 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [seTeamCode, setSeTeamCode] = useState<string>('');
   const [seCodeInput, setSeCodeInput] = useState<string>('');
   const [linkingSeCode, setLinkingSeCode] = useState(false);
+  const [marketplaceTenants, setMarketplaceTenants] = useState<Array<{
+    tenant_id: string;
+    company_name: string;
+    status: string;
+    projects: Array<{ project_id: string; project_name: string; unit_count: number }>;
+    supervisors: Array<{ email: string; name: string; team_code?: string | null }>;
+  }>>([]);
+  const [currentTenantId, setCurrentTenantId] = useState<string>('');
+  const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
 
   const partnerSlug =
     userRole === 'REFERRAL_PARTNER'
@@ -130,7 +139,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const loadReferralData = useCallback(async () => {
     try {
       const headers = getAuthHeaders();
-      const [refRes, cfgRes, linkRes, rosterRes] = await Promise.all([
+      const [refRes, cfgRes, linkRes, rosterRes, marketRes] = await Promise.all([
         fetch(`/api/referrals?projectId=${encodeURIComponent(projectId)}`, {
           credentials: 'include',
           headers,
@@ -147,6 +156,12 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           credentials: 'include',
           headers,
         }),
+        isExternalPartner
+          ? fetch('/api/partners/marketplace-tenants', {
+              credentials: 'include',
+              headers,
+            })
+          : Promise.resolve(null),
       ]);
       if (refRes.ok) {
         const rJson = await refRes.json();
@@ -200,6 +215,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         setAssignedSupervisor(roJson.supervisor || null);
         if (roJson.tenantId) setRosterTenantId(String(roJson.tenantId));
         if (roJson.seTeamCode) setSeTeamCode(String(roJson.seTeamCode));
+      }
+      if (marketRes && marketRes.ok) {
+        const mJson = await marketRes.json();
+        setMarketplaceTenants(Array.isArray(mJson.tenants) ? mJson.tenants : []);
+        if (mJson.currentTenantId) setCurrentTenantId(String(mJson.currentTenantId));
       }
     } catch {
       /* abaikan error jaringan sementara */
@@ -695,6 +715,112 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Daftar Developer / Tenant & Proyek Tersedia untuk SP & Referral */}
+      {isExternalPartner && marketplaceTenants.length > 0 && (
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-espresso flex items-center gap-2">
+                <Building2 className="size-4 text-terracotta shrink-0" />
+                <span>Daftar Developer &amp; Proyek Tersedia</span>
+              </h2>
+              <p className="text-xs text-warmmuted">
+                Pilih developer / tenant yang ingin Anda bantu pasarkan. Proyek, unit, dan SE pembina otomatis menyesuaikan developer aktif.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
+              {marketplaceTenants.length} Developer Aktif
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {marketplaceTenants.map((t) => {
+              const isCurrent = t.tenant_id === currentTenantId;
+              const projects = Array.isArray(t.projects) ? t.projects : [];
+              const supervisors = Array.isArray(t.supervisors) ? t.supervisors : [];
+              return (
+                <div
+                  key={t.tenant_id}
+                  className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
+                    isCurrent
+                      ? 'border-terracotta/40 bg-terracotta/5'
+                      : 'border-warmborder bg-sandstone/30'
+                  }`}
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="font-bold text-espresso truncate">{t.company_name}</div>
+                        <div className="text-[11px] font-mono text-warmmuted truncate">{t.tenant_id}</div>
+                      </div>
+                      {isCurrent && (
+                        <span className="px-2 py-0.5 rounded-md bg-olive/15 text-olive border border-olive/30 text-[10px] font-semibold shrink-0">
+                          Aktif
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-espresso/85 space-y-1 pt-1 border-t border-warmborder/50">
+                      <div className="text-[11px] font-semibold text-warmmuted">Proyek ({projects.length}):</div>
+                      {projects.length === 0 ? (
+                        <div className="text-[11px] text-warmmuted italic">Belum ada proyek terdaftar</div>
+                      ) : (
+                        <div className="flex flex-wrap gap-1">
+                          {projects.map((pr) => (
+                            <span
+                              key={pr.project_id}
+                              className="px-2 py-0.5 rounded bg-white border border-warmborder text-[11px] text-espresso"
+                            >
+                              {pr.project_name} ({pr.unit_count} unit)
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {supervisors.length > 0 && (
+                      <div className="text-[11px] text-warmmuted">
+                        SE: <strong className="text-espresso">{supervisors.map((s) => s.name).join(', ')}</strong>
+                      </div>
+                    )}
+                  </div>
+                  {!isCurrent && (
+                    <button
+                      type="button"
+                      disabled={switchingTenantId === t.tenant_id}
+                      onClick={async () => {
+                        setSwitchingTenantId(t.tenant_id);
+                        try {
+                          const res = await fetch('/api/partners/switch-tenant', {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: getAuthHeaders(),
+                            body: JSON.stringify({
+                              targetTenantId: t.tenant_id,
+                              targetProjectId: projects[0]?.project_id || '',
+                              supervisorSeEmail: supervisors[0]?.email || '',
+                            }),
+                          });
+                          const json = await res.json();
+                          if (res.ok && json.ok) {
+                            showToastMsg(`Berhasil pindah ke developer ${json.companyName}. Memuat ulang...`);
+                            setTimeout(() => window.location.reload(), 600);
+                          } else {
+                            showToastMsg(json.error || 'Gagal berpindah developer.');
+                          }
+                        } finally {
+                          setSwitchingTenantId(null);
+                        }
+                      }}
+                      className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
+                    >
+                      {switchingTenantId === t.tenant_id ? 'Memindahkan...' : 'Jualkan Developer Ini'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Daftar Mitra di Bawah Pengawasan SE / Internal */}
       {!isExternalPartner && (rosterPartners.length > 0 || userRole === 'SE') && (

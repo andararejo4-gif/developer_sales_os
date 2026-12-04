@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-220 | 2026-12-04 | Daftar Developer / Tenant & Proyek Tersedia untuk `SP` & `Referral`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (izinkan `GET /api/partners/marketplace-tenants` & `POST /api/partners/switch-tenant`), `server/index.ts` (endpoint daftar tenant/developer aktif beserta proyek & `SE`-nya, serta endpoint pindah tenant aktif untuk `SP`/`Referral`), & `src/components/ReferralProgramPage.tsx` (tampilkan panel **Daftar Developer & Proyek Tersedia** dengan tombol `Jualkan Developer Ini` pada portal `SP` & `Referral`).
+- Alasan/keputusan: Memungkinkan `Sales Partner` dan `Referral Partner` melihat serta memilih developer/proyek lain untuk dipasarkan.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-219 | 2026-12-04 | Sesuaikan Modal `Kustomisasi Skema` Mengikuti Tab Aktif (`Referral Partner` vs `Sales Partner`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
