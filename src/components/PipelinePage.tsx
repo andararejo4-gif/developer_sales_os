@@ -410,7 +410,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   );
 
   const [formCode, setFormCode] = useState(() =>
-    loadPersistedState(`devos_pl_code_${user.email}`, 'ADS-META-CTWA-01')
+    loadPersistedState(`devos_pl_code_${user.email}`, '')
   );
   const [formStage, setFormStage] = useState<PipelineStageCode>(() =>
     loadPersistedState<PipelineStageCode>(`devos_pl_stage_${user.email}`, 'NEW')
@@ -750,7 +750,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     setFormDomicile('');
     setFormSourceSelect(LEAD_SOURCES[1]);
     setFormSourceCustom('');
-    setFormCode('ADS-META-CTWA-01');
+    setFormCode('');
     setFormStage('NEW');
     setFormUnitSelect(PLAYBOOK_UNIT_CATALOG[0].label);
     setFormUnitCustom('');
@@ -1305,6 +1305,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             </>
           )}
 
+          {!isSalesPartner && (
           <button
             type="button"
             onClick={() => {
@@ -1316,6 +1317,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             <Plus className="size-4 shrink-0" />
             <span>+ Input Lead Baru</span>
           </button>
+          )}
         </div>
       </div>
 
@@ -1668,11 +1670,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-espresso mb-1.5">Kode Konten / Iklan</label>
+                <label className="block text-xs font-bold text-espresso mb-1.5">Kode Konten / Iklan (Opsional)</label>
                 <input
                   value={formCode}
                   onChange={(e) => setFormCode(e.target.value)}
-                  placeholder="TP1122C / ADS-META-01"
+                  placeholder="Kosongkan jika tidak ada"
                   className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs"
                 />
               </div>

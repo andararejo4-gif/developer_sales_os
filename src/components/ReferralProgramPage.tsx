@@ -187,6 +187,16 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [friendName, setFriendName] = useState('');
   const [friendPhone, setFriendPhone] = useState('');
   const [unitInterest, setUnitInterest] = useState('');
+  const [domicile, setDomicile] = useState('');
+  const [leadSource, setLeadSource] = useState('Manual');
+  const [contentCode, setContentCode] = useState('');
+  const [paymentScheme, setPaymentScheme] = useState('KPR');
+  const [bantB, setBantB] = useState(2);
+  const [bantA, setBantA] = useState(2);
+  const [bantN, setBantN] = useState(2);
+  const [bantT, setBantT] = useState(1);
+  const [salesNotes, setSalesNotes] = useState('');
+  const [submittingLead, setSubmittingLead] = useState(false);
 
   // Edit inline state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -272,6 +282,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       return;
     }
 
+    if (userRole === 'SALES_PARTNER' && (!friendPhone.trim() || !domicile.trim() || !salesNotes.trim())) {
+      showToastMsg('Nomor WhatsApp, Domisili, dan Catatan Kebutuhan wajib diisi');
+      return;
+    }
+
     const projectUnits = loadUnitsForProject(projectId);
     const matchedUnit = projectUnits.find(
       (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})` === unitInterest.trim()
@@ -288,7 +303,37 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           ? Math.round(baseUnitPrice * (referralPercent / 100))
           : partnerConfig.referralPartner.defaultAmount;
 
+    setSubmittingLead(true);
     try {
+      if (userRole === 'SALES_PARTNER') {
+        const resPipeline = await fetch('/api/pipeline/leads', {
+          method: 'POST',
+          credentials: 'include',
+          headers: getAuthHeaders(),
+          body: JSON.stringify({
+            fullName: friendName.trim(),
+            phoneWa: friendPhone.trim(),
+            domicile: domicile.trim(),
+            source: leadSource,
+            contentCode: contentCode.trim(),
+            stage: 'LEAD_BARU',
+            unitInterest: unitInterest.trim() || projectName,
+            paymentScheme,
+            bantB,
+            bantA,
+            bantN,
+            bantT,
+            salesNotes: salesNotes.trim(),
+            reanalyze: true,
+          }),
+        });
+        const jsonPipeline = await resPipeline.json();
+        if (!resPipeline.ok || !jsonPipeline.ok) {
+          showToastMsg(jsonPipeline.error || 'Gagal menyimpan lead ke Pipeline.');
+          return;
+        }
+      }
+
       const res = await fetch('/api/referrals', {
         method: 'POST',
         credentials: 'include',
@@ -315,13 +360,28 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         setFriendName('');
         setFriendPhone('');
         setUnitInterest('');
+        setDomicile('');
+        setLeadSource('Manual');
+        setContentCode('');
+        setPaymentScheme('KPR');
+        setBantB(2);
+        setBantA(2);
+        setBantN(2);
+        setBantT(1);
+        setSalesNotes('');
         setShowAddForm(false);
-        showToastMsg(`Data ${effectivePartnerRole === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`);
+        showToastMsg(
+          userRole === 'SALES_PARTNER'
+            ? 'Lead mitra tersimpan, dianalisis AI, dan masuk ke Pipeline Follow-up.'
+            : `Data ${effectivePartnerRole === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`
+        );
       } else {
         showToastMsg(json.error || 'Gagal menyimpan data referral.');
       }
     } catch {
       showToastMsg('Gagal menghubungi server.');
+    } finally {
+      setSubmittingLead(false);
     }
   };
 
@@ -661,7 +721,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               </>
             )}
             <div>
-              <label className="font-semibold text-espresso block mb-1">Nama Calon Pembeli</label>
+              <label className="font-semibold text-espresso block mb-1">
+                Nama Calon Pembeli {userRole === 'SALES_PARTNER' && <span className="text-red-500">*</span>}
+              </label>
               <input
                 type="text"
                 value={friendName}
@@ -672,17 +734,64 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               />
             </div>
             <div>
-              <label className="font-semibold text-espresso block mb-1">WhatsApp Calon Pembeli</label>
+              <label className="font-semibold text-espresso block mb-1">
+                {userRole === 'SALES_PARTNER' ? 'Nomor WhatsApp Aktif' : 'WhatsApp Calon Pembeli'}{' '}
+                {userRole === 'SALES_PARTNER' && <span className="text-red-500">*</span>}
+              </label>
               <input
                 type="text"
                 value={friendPhone}
                 onChange={(e) => setFriendPhone(e.target.value)}
-                placeholder="Contoh: 0813-1122-3344"
+                placeholder="Contoh: 081311223344"
                 className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                required={userRole === 'SALES_PARTNER'}
               />
             </div>
+            {userRole === 'SALES_PARTNER' && (
+              <div>
+                <label className="font-semibold text-espresso block mb-1">
+                  Domisili (Kecamatan / Kota) <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={domicile}
+                  onChange={(e) => setDomicile(e.target.value)}
+                  placeholder="Contoh: Jombor, Bendosari, Sukoharjo"
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  required
+                />
+              </div>
+            )}
+            {userRole === 'SALES_PARTNER' && (
+              <>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Sumber Lead</label>
+                  <select
+                    value={leadSource}
+                    onChange={(e) => setLeadSource(e.target.value)}
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+                  >
+                    <option value="Manual">Input Langsung / Kanvasing</option>
+                    <option value="Iklan Meta CTWA (FB/IG)">Iklan Meta CTWA (FB/IG)</option>
+                    <option value="TikTok">TikTok</option>
+                    <option value="Walk-in">Walk-in</option>
+                    <option value="Referral">Referral</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold text-espresso block mb-1">Kode Konten / Iklan (Opsional)</label>
+                  <input
+                    type="text"
+                    value={contentCode}
+                    onChange={(e) => setContentCode(e.target.value)}
+                    placeholder="Kosongkan jika tidak ada"
+                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  />
+                </div>
+              </>
+            )}
             <div>
-              <label className="font-semibold text-espresso block mb-1">Tipe Unit Minat</label>
+              <label className="font-semibold text-espresso block mb-1">Unit & Cluster Minat</label>
               <select
                 value={unitInterest}
                 onChange={(e) => setUnitInterest(e.target.value)}
@@ -712,16 +821,120 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 })()}
               </select>
             </div>
-            <div className="flex items-center pt-5">
-              <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
-                {partnerRoleInput === 'SALES_PARTNER'
-                  ? `SLA Respon: <${partnerConfig.salesPartner.slaFirstResponseMinutes} mnt · Override Inhouse: ${partnerConfig.salesPartner.inhouseOverridePercent}%`
-                  : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
-                    ? `Komisi Referral: ${partnerConfig.referralPartner.defaultAmount}% dari harga unit saat akad`
-                    : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
+            {userRole === 'SALES_PARTNER' ? (
+              <div>
+                <label className="font-semibold text-espresso block mb-1">Skema Pembayaran</label>
+                <select
+                  value={paymentScheme}
+                  onChange={(e) => setPaymentScheme(e.target.value)}
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
+                >
+                  <option value="KPR">KPR Bank Partner (DP 30%)</option>
+                  <option value="CASH_KERAS">Cash Keras</option>
+                  <option value="CASH_TEMPO_12">Cash Tempo 12 Bulan</option>
+                  <option value="CASH_TEMPO_24">Cash Tempo 24 Bulan</option>
+                </select>
               </div>
-            </div>
+            ) : (
+              <div className="flex items-center pt-5">
+                <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
+                  {partnerRoleInput === 'SALES_PARTNER'
+                    ? `SLA Respon: <${partnerConfig.salesPartner.slaFirstResponseMinutes} mnt · Override Inhouse: ${partnerConfig.salesPartner.inhouseOverridePercent}%`
+                    : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
+                      ? `Komisi Referral: ${partnerConfig.referralPartner.defaultAmount}% dari harga unit saat akad`
+                      : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
+                </div>
+              </div>
+            )}
           </div>
+
+          {userRole === 'SALES_PARTNER' && (
+            <>
+              <div className="p-3 rounded-lg border border-warmborder bg-sandstone/40 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-espresso">
+                    Kualifikasi Skor BANT (0–3 per dimensi, Total 0–12)
+                  </span>
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-terracotta/10 text-terracotta border border-terracotta/20">
+                    Total: {bantB + bantA + bantN + bantT}/12 —{' '}
+                    {bantB + bantA + bantN + bantT >= 10
+                      ? 'Grade A (Hot)'
+                      : bantB + bantA + bantN + bantT >= 7
+                        ? 'Grade B (Warm)'
+                        : 'Grade C (Nurture)'}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">B — Budget (0–3)</label>
+                    <select
+                      value={bantB}
+                      onChange={(e) => setBantB(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Dana / SLIK siap</option>
+                      <option value={2}>2: Sesuai unit, DP belum siap penuh</option>
+                      <option value={1}>1: Masih menjajaki</option>
+                      <option value={0}>0: Belum sesuai</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">A — Authority (0–3)</label>
+                    <select
+                      value={bantA}
+                      onChange={(e) => setBantA(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Pengambil keputusan tunggal</option>
+                      <option value={2}>2: Pengambil keputusan, pasangan</option>
+                      <option value={1}>1: Perantara / keluarga</option>
+                      <option value={0}>0: Tidak jelas</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">N — Need (0–3)</label>
+                    <select
+                      value={bantN}
+                      onChange={(e) => setBantN(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Sangat mendesak / spesifik</option>
+                      <option value={2}>2: Kebutuhan kamar/lokasi jelas</option>
+                      <option value={1}>1: Masih eksplorasi</option>
+                      <option value={0}>0: Sekadar tanya</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-medium text-espresso block mb-1">T — Timeline (0–3)</label>
+                    <select
+                      value={bantT}
+                      onChange={(e) => setBantT(Number(e.target.value))}
+                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
+                    >
+                      <option value={3}>3: Bulan ini / &lt; 3 bulan</option>
+                      <option value={2}>2: 3–6 bulan</option>
+                      <option value={1}>1: 6–12 bulan</option>
+                      <option value={0}>0: &gt; 1 tahun / belum ada</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <div className="text-xs">
+                <label className="font-semibold text-espresso block mb-1">
+                  Catatan Kebutuhan, Anggaran &amp; Konteks Prospek <span className="text-red-500">*</span>
+                </label>
+                <textarea
+                  rows={3}
+                  value={salesNotes}
+                  onChange={(e) => setSalesNotes(e.target.value)}
+                  placeholder="Contoh: Pasangan keluarga muda, mencari rumah 3 kamar, tertarik unit dengan KPR, berencana survei Sabtu pagi."
+                  className="w-full px-3 py-2 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
+                  required
+                />
+              </div>
+            </>
+          )}
 
           <div className="pt-2 flex justify-end gap-2 border-t border-warmborder">
             <button
@@ -733,9 +946,14 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </button>
             <button
               type="submit"
-              className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold cursor-pointer"
+              disabled={submittingLead}
+              className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
             >
-              Simpan Referral
+              {submittingLead
+                ? 'Menyimpan...'
+                : userRole === 'SALES_PARTNER'
+                  ? 'Simpan & Analisis dengan AI'
+                  : 'Simpan Referral'}
             </button>
           </div>
         </form>

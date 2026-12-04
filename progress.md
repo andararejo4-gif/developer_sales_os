@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-213 | 2026-12-04 | Satukan Form Input Lead `SALES_PARTNER` di Dashboard & Opsionalkan Kode Konten
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (lengkapi form `+ Input Lead Mitra` untuk `SALES_PARTNER` dengan Domisili, Sumber Lead, Kode Konten/Iklan opsional, Skema Pembayaran, Skor BANT 0–3, Catatan Kebutuhan, dan simpan ke `/api/pipeline/leads` + `/api/referrals`), & `src/components/PipelinePage.tsx` (sembunyikan tombol `+ Input Lead Baru` untuk `SALES_PARTNER` agar `/pipeline` khusus follow-up, serta kosongkan default `Kode Konten / Iklan` menjadi opsional).
+- Alasan/keputusan: Menghilangkan duplikasi input lead antara Dashboard Sales Mitra dan Pipeline Lead, sekaligus memastikan kode konten bisa dikosongkan.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.22s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-212 | 2026-12-04 | Set Default Fee Referral `0,5%` & Sales Partner `1,75%`
 - Oleh: Saya (IT-kantor)
 - Status: selesai
