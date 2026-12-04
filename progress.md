@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-214 | 2026-12-04 | Sembunyikan `+ Input Lead Mitra` pada Portal `SE` di Program Referral
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (sembunyikan tombol `+ Input Lead Mitra` ketika `userRole === 'SE'` karena `SE` membawahi/mengawasi `SALES_PARTNER` dan `REFERRAL_PARTNER`).
+- Alasan/keputusan: `SE` tidak menginput lead mitra, melainkan menerima/mengawasi prospek dari `SP` & `Referral`.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-213 | 2026-12-04 | Satukan Form Input Lead `SALES_PARTNER` di Dashboard & Opsionalkan Kode Konten
 - Oleh: Saya (IT-kantor)
 - Status: selesai

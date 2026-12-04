@@ -512,14 +512,16 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 <span>Kustomisasi Skema</span>
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowAddForm(!showAddForm)}
-              className="h-10 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
-            >
-              <Plus className="size-4 shrink-0" />
-              <span>{showAddForm ? 'Tutup Form' : 'Input Lead Mitra'}</span>
-            </button>
+            {userRole !== 'SE' && (
+              <button
+                type="button"
+                onClick={() => setShowAddForm(!showAddForm)}
+                className="h-10 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs sm:text-sm font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer w-full sm:w-auto"
+              >
+                <Plus className="size-4 shrink-0" />
+                <span>{showAddForm ? 'Tutup Form' : 'Input Lead Mitra'}</span>
+              </button>
+            )}
           </div>
         </div>
 
