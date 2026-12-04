@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-212 | 2026-12-04 | Set Default Fee Referral `0,5%` & Sales Partner `1,75%`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/foundations/partner-scheme-config.ts` (`referralPartner.defaultAmount: 0.5`, `salesPartner.commissionPercent: 1.75`), & `src/components/ReferralProgramPage.tsx` (ubah `step` input persentase ke `0.25` dan keterangan default `0,5%`).
+- Alasan/keputusan: Menyesuaikan besaran komisi mitra sesuai kebijakan terbaru (0,5% Referral & 1,75% Sales Partner).
+- Verifikasi: `rtk bun run build` (`✓ built in 1.20s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-211 | 2026-12-04 | Samakan Menu Mobile (`MobileBottomNav` & `MobileMoreSheet`) Mitra Eksternal dengan Desktop
 - Oleh: Saya (IT-kantor)
 - Status: selesai

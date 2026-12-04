@@ -1206,7 +1206,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     </label>
                     <input
                       type="number"
-                      step={partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? '0.5' : '100000'}
+                      step={partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? '0.25' : '100000'}
                       value={partnerConfig.referralPartner.defaultAmount}
                       onChange={(e) =>
                         setPartnerConfig({
@@ -1221,7 +1221,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
                       {partnerConfig.referralPartner.feeType === 'PERCENTAGE'
-                        ? 'Standar persentase komisi referral: 2% saat akad'
+                        ? 'Standar persentase komisi referral: 0,5% saat akad'
                         : 'Rekomendasi blueprint: Rp 2.500.000 – Rp 5.000.000'}
                     </span>
                   </div>
