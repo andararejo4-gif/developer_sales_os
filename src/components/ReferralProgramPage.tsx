@@ -88,6 +88,24 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
 
   const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
   const [totalLinkClicks, setTotalLinkClicks] = useState(0);
+  const [rosterPartners, setRosterPartners] = useState<Array<{
+    email: string;
+    name: string;
+    role: string;
+    phone?: string | null;
+    supervisor_se_email?: string | null;
+    supervisor_se_name?: string | null;
+    total_leads: number;
+    active_leads: number;
+    closed_leads: number;
+    total_reward_idr: number;
+  }>>([]);
+  const [rosterSupervisors, setRosterSupervisors] = useState<Array<{ email: string; name: string; phone?: string | null }>>([]);
+  const [assignedSupervisor, setAssignedSupervisor] = useState<{
+    supervisor_se_email?: string | null;
+    supervisor_se_name?: string | null;
+    supervisor_se_phone?: string | null;
+  } | null>(null);
 
   const partnerSlug =
     userRole === 'REFERRAL_PARTNER'
@@ -101,7 +119,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const loadReferralData = useCallback(async () => {
     try {
       const headers = getAuthHeaders();
-      const [refRes, cfgRes, linkRes] = await Promise.all([
+      const [refRes, cfgRes, linkRes, rosterRes] = await Promise.all([
         fetch(`/api/referrals?projectId=${encodeURIComponent(projectId)}`, {
           credentials: 'include',
           headers,
@@ -111,6 +129,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           headers,
         }),
         fetch(`/api/smart-links?projectId=${encodeURIComponent(projectId)}`, {
+          credentials: 'include',
+          headers,
+        }),
+        fetch('/api/partners/roster', {
           credentials: 'include',
           headers,
         }),
@@ -132,8 +154,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             rewardStatus: (r.reward_status || 'PENDING_AKAD') as ReferralLeadRecord['rewardStatus'],
             registeredAt: r.registered_at ? String(r.registered_at).slice(0, 10) : '-',
             partnerRole: (r.partner_role || 'REFERRAL_PARTNER') as 'REFERRAL_PARTNER' | 'SALES_PARTNER',
-            leadResponseMinutes: r.lead_response_minutes !== null ? Number(r.lead_response_minutes) : undefined,
-            slaBreach: Boolean(r.sla_breach),
+            leadResponseMinutes:
+              r.effective_response_minutes !== null && r.effective_response_minutes !== undefined
+                ? Number(r.effective_response_minutes)
+                : r.lead_response_minutes !== null && r.lead_response_minutes !== undefined
+                  ? Number(r.lead_response_minutes)
+                  : undefined,
+            slaBreach: Boolean(r.effective_sla_breach ?? r.sla_breach),
           }))
         );
       }
@@ -154,6 +181,12 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           const origin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
           setShortCodeUrl(buildShortTrackLink(origin, String(matched[0].short_code)));
         }
+      }
+      if (rosterRes.ok) {
+        const roJson = await rosterRes.json();
+        setRosterPartners(Array.isArray(roJson.partners) ? roJson.partners : []);
+        setRosterSupervisors(Array.isArray(roJson.supervisors) ? roJson.supervisors : []);
+        setAssignedSupervisor(roJson.supervisor || null);
       }
     } catch {
       /* abaikan error jaringan sementara */
@@ -568,9 +601,16 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-xs sm:text-sm text-warmmuted">
-            <ShieldCheck className="size-4 text-olive shrink-0" />
-            <span>Anti-Konflik: Inhouse Protected ({partnerConfig.antiConflictGuard.inhouseProtectionWindowDays} hari)</span>
+          <div className="flex flex-wrap items-center gap-2 text-xs sm:text-sm text-warmmuted">
+            {isExternalPartner && assignedSupervisor?.supervisor_se_name && (
+              <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-espresso text-xs font-medium">
+                SE Pembina: <strong>{assignedSupervisor.supervisor_se_name}</strong>
+              </span>
+            )}
+            <div className="flex items-center gap-1.5">
+              <ShieldCheck className="size-4 text-olive shrink-0" />
+              <span>Anti-Konflik: Inhouse Protected ({partnerConfig.antiConflictGuard.inhouseProtectionWindowDays} hari)</span>
+            </div>
           </div>
         </div>
 
@@ -604,6 +644,97 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
         </div>
       </div>
+
+      {/* Daftar Mitra di Bawah Pengawasan SE / Internal */}
+      {!isExternalPartner && rosterPartners.length > 0 && (
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm sm:text-base font-bold text-espresso">
+                {userRole === 'SE' ? 'Mitra di Bawah Pengawasan Anda (SP & Referral)' : 'Daftar Mitra & Pemetaan SE Pembina'}
+              </h2>
+              <p className="text-xs text-warmmuted">
+                Lead yang diinput mitra otomatis masuk ke Pipeline SE pembina dan statusnya tersinkronisasi balik.
+              </p>
+            </div>
+            <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
+              {rosterPartners.length} Mitra Aktif
+            </span>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+            {rosterPartners.map((p) => (
+              <div key={p.email} className="p-3 rounded-xl border border-warmborder bg-sandstone/30 flex flex-col justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-espresso truncate">{p.name}</div>
+                    <div className="text-[11px] text-warmmuted truncate">{p.email}</div>
+                  </div>
+                  <span className={`px-2 py-0.5 rounded-md text-[10px] font-semibold shrink-0 border ${
+                    p.role === 'SALES_PARTNER'
+                      ? 'bg-olive/10 text-olive border-olive/25'
+                      : 'bg-terracotta/10 text-terracotta border-terracotta/25'
+                  }`}>
+                    {p.role === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs text-espresso/85 pt-1 border-t border-warmborder/50">
+                  <span>Prospek: <strong>{p.total_leads}</strong> (Aktif: {p.active_leads})</span>
+                  <span>Akad: <strong>{p.closed_leads}</strong></span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-warmmuted truncate">
+                    SE Pembina: <strong className="text-espresso">{p.supervisor_se_name || 'Belum ditautkan'}</strong>
+                  </span>
+                  {rosterSupervisors.length > 0 && userRole !== 'SE' ? (
+                    <select
+                      value={p.supervisor_se_email || ''}
+                      onChange={async (e) => {
+                        const nextSe = e.target.value;
+                        if (!nextSe) return;
+                        const res = await fetch('/api/partners/assign-se', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: getAuthHeaders(),
+                          body: JSON.stringify({ partnerEmail: p.email, supervisorSeEmail: nextSe }),
+                        });
+                        if (res.ok) {
+                          showToastMsg(`SE pembina untuk ${p.name} diperbarui.`);
+                          await loadReferralData();
+                        }
+                      }}
+                      className="h-7 px-2 rounded-lg border border-warmborder bg-white text-[11px] text-espresso"
+                    >
+                      <option value="">Pilih SE...</option>
+                      {rosterSupervisors.map((se) => (
+                        <option key={se.email} value={se.email}>{se.name}</option>
+                      ))}
+                    </select>
+                  ) : userRole === 'SE' && !p.supervisor_se_email ? (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await fetch('/api/partners/assign-se', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: getAuthHeaders(),
+                          body: JSON.stringify({ partnerEmail: p.email }),
+                        });
+                        if (res.ok) {
+                          showToastMsg(`${p.name} ditautkan ke pengawasan Anda.`);
+                          await loadReferralData();
+                        }
+                      }}
+                      className="px-2 py-1 rounded-md bg-terracotta text-white text-[10px] font-semibold cursor-pointer"
+                    >
+                      Tautkan ke Saya
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Stat Cards (disembunyikan jika semua bernilai 0) */}
       {(referrals.length > 0 || closedCount > 0 || readyToDisburseCount > 0 || totalRewardsDisbursed > 0) && (

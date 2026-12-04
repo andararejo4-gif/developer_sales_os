@@ -141,6 +141,7 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
       totp_verified_at TIMESTAMPTZ,
       totp_last_used_step BIGINT,
       recovery_codes_hash JSONB NOT NULL DEFAULT '[]'::jsonb,
+      supervisor_se_email TEXT,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
@@ -152,7 +153,8 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
       ADD COLUMN IF NOT EXISTS totp_enabled BOOLEAN NOT NULL DEFAULT FALSE,
       ADD COLUMN IF NOT EXISTS totp_verified_at TIMESTAMPTZ,
       ADD COLUMN IF NOT EXISTS totp_last_used_step BIGINT,
-      ADD COLUMN IF NOT EXISTS recovery_codes_hash JSONB NOT NULL DEFAULT '[]'::jsonb
+      ADD COLUMN IF NOT EXISTS recovery_codes_hash JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT
   `;
 
   await sql`
@@ -192,6 +194,21 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
         ON CONFLICT (email) DO NOTHING
       `;
     }
+  }
+
+  // Tautkan mitra eksternal yang belum punya SE pembina ke SE default di tenant yang sama
+  const defaultSeEmail = USERS_BY_ROLE.SE?.email?.trim().toLowerCase();
+  if (defaultSeEmail) {
+    await sql`
+      UPDATE sales_os.app_users p
+      SET supervisor_se_email = se.email,
+          updated_at = NOW()
+      FROM sales_os.app_users se
+      WHERE se.email = ${defaultSeEmail}
+        AND se.tenant_id = p.tenant_id
+        AND p.role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
+        AND (p.supervisor_se_email IS NULL OR p.supervisor_se_email = '')
+    `;
   }
 }
 

@@ -18,6 +18,7 @@ const PARTNER_COMMON_ROUTES = new Set([
   'POST /api/referrals',
   'PATCH /api/referrals',
   'GET /api/partner-config',
+  'GET /api/partners/roster',
   'GET /api/smart-links',
   'POST /api/smart-links',
   'GET /api/creators',

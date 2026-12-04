@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-215 | 2026-12-04 | Jembatan Sistem `SE` ↔ `SP` ↔ `Referral` (Hirarki Pembina, Auto-Sync, Anti-Konflik 30 Hari & SLA)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambah `supervisor_se_email` di `app_users` + auto-tautkan mitra eksternal ke `SE` default), `server/partner-access.ts` (izinkan `GET /api/partners/roster`), `server/index.ts` (tambah `GET /api/partners/roster` & `POST /api/partners/assign-se`, perluas `GET`/`PATCH /api/pipeline/leads` agar `SE` bisa melihat & mengupdate lead mitra binaannya, auto-sync stage Pipeline ke `referral_leads` + `SIAP_CAIR` + `lead_response_minutes` / `sla_breach`, validasi anti-konflik WA 30 hari, serta scope `GET`/`POST /api/referrals` per mitra & `SE` pembina), & `src/components/ReferralProgramPage.tsx` (tampilkan badge `SE Pembina` di portal mitra & panel daftar mitra binaan di portal `SE`/manajer).
+- Alasan/keputusan: Menjembatani alur pengawasan `SE` atas `SALES_PARTNER` dan `REFERRAL_PARTNER` secara end-to-end tanpa isolasi data.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.59s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-214 | 2026-12-04 | Sembunyikan `+ Input Lead Mitra` pada Portal `SE` di Program Referral
 - Oleh: Saya (IT-kantor)
 - Status: selesai

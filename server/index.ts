@@ -2313,7 +2313,19 @@ const server = http.createServer(async (req, res) => {
               ) AS latest_analysis
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
-              AND (l.owner_se_email = ${user.email} OR (l.is_in_pool = true AND ${!isExternalPartnerRole(user.role)}::boolean))
+              AND (
+                l.owner_se_email = ${user.email}
+                OR (l.is_in_pool = true AND ${!isExternalPartnerRole(user.role)}::boolean)
+                OR (
+                  ${user.role === 'SE'}::boolean
+                  AND EXISTS (
+                    SELECT 1 FROM sales_os.app_users pu
+                    WHERE LOWER(pu.email) = LOWER(l.owner_se_email)
+                      AND pu.tenant_id = l.tenant_id
+                      AND LOWER(pu.supervisor_se_email) = LOWER(${user.email})
+                  )
+                )
+              )
             ORDER BY l.created_at DESC
           `;
 
@@ -2338,6 +2350,26 @@ const server = http.createServer(async (req, res) => {
       if (!phoneWa) {
         sendJson(res, 400, { ok: false, error: 'Nomor WhatsApp wajib diisi dengan format yang benar.' });
         return;
+      }
+
+      if (isExternalPartnerRole(user.role)) {
+        const conflictLeads = await sql`
+          SELECT owner_se_email, owner_se_name
+          FROM sales_os.pipeline_leads
+          WHERE tenant_id = ${user.tenantId}
+            AND phone_wa = ${phoneWa}
+            AND LOWER(owner_se_email) <> LOWER(${user.email})
+            AND COALESCE(last_activity_at, created_at) >= NOW() - INTERVAL '30 days'
+          ORDER BY created_at DESC
+          LIMIT 1
+        `;
+        if (conflictLeads[0]) {
+          sendJson(res, 409, {
+            ok: false,
+            error: `Konflik Proteksi 30 Hari: Nomor WhatsApp ini sudah ditangani aktif oleh ${conflictLeads[0].owner_se_name || conflictLeads[0].owner_se_email} dalam 30 hari terakhir.`,
+          });
+          return;
+        }
       }
 
       const domicile = String(body.domicile || '').trim();
@@ -2625,7 +2657,18 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak: Lead ini milik tenant lain.' });
         return;
       }
-      if (prev.owner_se_email !== user.email && !['TL', 'SM', 'DIREKSI'].includes(user.role)) {
+      let isSupervisedPartnerLead = false;
+      if (user.role === 'SE' && prev.owner_se_email !== user.email) {
+        const supCheck = await sql`
+          SELECT 1 FROM sales_os.app_users
+          WHERE LOWER(email) = LOWER(${String(prev.owner_se_email)})
+            AND tenant_id = ${user.tenantId}
+            AND LOWER(supervisor_se_email) = LOWER(${user.email})
+          LIMIT 1
+        `;
+        isSupervisedPartnerLead = supCheck.length > 0;
+      }
+      if (prev.owner_se_email !== user.email && !isSupervisedPartnerLead && !['TL', 'SM', 'DIREKSI'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak: Lead ini milik SE lain.' });
         return;
       }
@@ -2935,6 +2978,44 @@ const server = http.createServer(async (req, res) => {
           }
         }
       }
+
+      // Sinkronisasi otomatis status Pipeline -> Dashboard Mitra (sales_os.referral_leads) + SLA respon SE
+      const mappedReferralStatus =
+        nextStage === 'PPJB_AKAD'
+          ? 'AKAD_SELESAI'
+          : ['BOOKING', 'DP_KPR_PROCESS'].includes(nextStage)
+          ? 'BOOKING'
+          : ['APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION'].includes(nextStage)
+          ? 'SURVEI_LOKASI'
+          : nextStage === 'CLOSED_LOST'
+          ? 'BATAL'
+          : 'TERDAFTAR';
+      const isInternalResponder = !isExternalPartnerRole(user.role);
+      await sql`
+        UPDATE sales_os.referral_leads
+        SET
+          status = ${mappedReferralStatus},
+          reward_status = CASE
+            WHEN ${mappedReferralStatus} = 'AKAD_SELESAI' AND reward_status = 'PENDING_AKAD' THEN 'SIAP_CAIR'
+            ELSE reward_status
+          END,
+          first_response_at = CASE
+            WHEN ${isInternalResponder}::boolean AND first_response_at IS NULL THEN NOW()
+            ELSE first_response_at
+          END,
+          lead_response_minutes = CASE
+            WHEN ${isInternalResponder}::boolean AND first_response_at IS NULL
+              THEN GREATEST(0, ROUND(EXTRACT(EPOCH FROM (NOW() - created_at)) / 60))::int
+            ELSE lead_response_minutes
+          END,
+          sla_breach = CASE
+            WHEN ${isInternalResponder}::boolean AND first_response_at IS NULL
+              THEN (EXTRACT(EPOCH FROM (NOW() - created_at)) / 60) > 15
+            ELSE sla_breach
+          END,
+          updated_at = NOW()
+        WHERE lead_id = ${leadId}::uuid AND tenant_id = ${user.tenantId}
+      `;
 
       sendJson(res, 200, {
         ok: true,
@@ -6127,14 +6208,114 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ROSTER MITRA & PEMETAAN SE PEMBINA
+    if (pathname === '/api/partners/roster' && req.method === 'GET') {
+      if (isExternalPartnerRole(user.role)) {
+        const selfRows = await sql`
+          SELECT p.supervisor_se_email, se.name AS supervisor_se_name, se.phone AS supervisor_se_phone
+          FROM sales_os.app_users p
+          LEFT JOIN sales_os.app_users se
+            ON LOWER(se.email) = LOWER(p.supervisor_se_email) AND se.tenant_id = p.tenant_id
+          WHERE LOWER(p.email) = LOWER(${user.email}) AND p.tenant_id = ${user.tenantId}
+          LIMIT 1
+        `;
+        sendJson(res, 200, {
+          ok: true,
+          partners: [],
+          supervisors: [],
+          supervisor: selfRows[0] || null,
+        });
+        return;
+      }
+
+      const partnerRows = await sql`
+        SELECT
+          u.email, u.name, u.role, u.phone, u.supervisor_se_email, u.is_active,
+          se.name AS supervisor_se_name,
+          COUNT(r.id)::int AS total_leads,
+          COUNT(r.id) FILTER (WHERE r.status NOT IN ('AKAD_SELESAI', 'BATAL'))::int AS active_leads,
+          COUNT(r.id) FILTER (WHERE r.status = 'AKAD_SELESAI')::int AS closed_leads,
+          COALESCE(SUM(r.reward_amount) FILTER (WHERE r.status = 'AKAD_SELESAI'), 0)::bigint AS total_reward_idr
+        FROM sales_os.app_users u
+        LEFT JOIN sales_os.app_users se
+          ON LOWER(se.email) = LOWER(u.supervisor_se_email) AND se.tenant_id = u.tenant_id
+        LEFT JOIN sales_os.referral_leads r
+          ON r.tenant_id = u.tenant_id
+          AND (LOWER(r.partner_email) = LOWER(u.email) OR (r.partner_email IS NULL AND LOWER(r.advocate_name) = LOWER(u.name)))
+        WHERE u.tenant_id = ${user.tenantId}
+          AND u.role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
+          ${user.role === 'SE' ? sql`AND (LOWER(u.supervisor_se_email) = LOWER(${user.email}) OR u.supervisor_se_email IS NULL OR u.supervisor_se_email = '')` : sql``}
+        GROUP BY u.email, u.name, u.role, u.phone, u.supervisor_se_email, u.is_active, se.name
+        ORDER BY u.role DESC, u.name ASC
+      `;
+      const supervisorRows = await sql`
+        SELECT email, name, phone
+        FROM sales_os.app_users
+        WHERE tenant_id = ${user.tenantId} AND role = 'SE' AND is_active = TRUE
+        ORDER BY name ASC
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        partners: partnerRows,
+        supervisors: supervisorRows,
+        supervisor: null,
+      });
+      return;
+    }
+
+    if (pathname === '/api/partners/assign-se' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SE / Manajer internal yang dapat mengatur pembina mitra.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const partnerEmail = String(body.partnerEmail || '').trim().toLowerCase();
+      const supervisorSeEmail = String(body.supervisorSeEmail || (user.role === 'SE' ? user.email : '')).trim().toLowerCase();
+      if (!partnerEmail || !supervisorSeEmail) {
+        sendJson(res, 400, { ok: false, error: 'partnerEmail dan supervisorSeEmail wajib diisi.' });
+        return;
+      }
+      await sql`
+        UPDATE sales_os.app_users
+        SET supervisor_se_email = ${supervisorSeEmail}, updated_at = NOW()
+        WHERE LOWER(email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
+      `;
+      await sql`
+        UPDATE sales_os.referral_leads
+        SET supervisor_se_email = ${supervisorSeEmail}, updated_at = NOW()
+        WHERE LOWER(partner_email) = ${partnerEmail} AND tenant_id = ${user.tenantId}
+      `;
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
     // REFERRAL PROGRAM & PARTNER SCHEME CONFIG
     if (pathname === '/api/referrals' && req.method === 'GET') {
       const projectIdParam = String(parsedUrl.searchParams.get('projectId') || '').trim();
       const rows = await sql`
-        SELECT * FROM sales_os.referral_leads
-        WHERE tenant_id = ${user.tenantId}
-          ${projectIdParam ? sql`AND project_id = ${projectIdParam}` : sql``}
-        ORDER BY created_at DESC
+        SELECT
+          r.*,
+          CASE
+            WHEN r.first_response_at IS NULL AND r.status = 'TERDAFTAR'
+              THEN GREATEST(0, ROUND(EXTRACT(EPOCH FROM (NOW() - r.created_at)) / 60))::int
+            ELSE r.lead_response_minutes
+          END AS effective_response_minutes,
+          CASE
+            WHEN r.first_response_at IS NULL AND r.status = 'TERDAFTAR'
+              THEN (EXTRACT(EPOCH FROM (NOW() - r.created_at)) / 60) > 15
+            ELSE r.sla_breach
+          END AS effective_sla_breach
+        FROM sales_os.referral_leads r
+        WHERE r.tenant_id = ${user.tenantId}
+          ${projectIdParam ? sql`AND r.project_id = ${projectIdParam}` : sql``}
+          ${isExternalPartnerRole(user.role)
+            ? sql`AND (LOWER(r.partner_email) = LOWER(${user.email}) OR (r.partner_email IS NULL AND LOWER(r.advocate_name) = LOWER(${user.name})))`
+            : user.role === 'SE'
+            ? sql`AND (LOWER(r.supervisor_se_email) = LOWER(${user.email}) OR r.supervisor_se_email IS NULL OR r.supervisor_se_email = '')`
+            : sql``}
+        ORDER BY r.created_at DESC
       `;
       sendJson(res, 200, { ok: true, referrals: rows });
       return;
@@ -6151,24 +6332,63 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const partnerEmail = isExternalPartnerRole(user.role)
+        ? user.email.trim().toLowerCase()
+        : String(body.partnerEmail || '').trim().toLowerCase() || null;
+
+      let supervisorSeEmail: string | null = null;
+      let supervisorSeName: string | null = null;
+      if (partnerEmail) {
+        const supRows = await sql`
+          SELECT p.supervisor_se_email, se.name AS supervisor_se_name
+          FROM sales_os.app_users p
+          LEFT JOIN sales_os.app_users se
+            ON LOWER(se.email) = LOWER(p.supervisor_se_email) AND se.tenant_id = p.tenant_id
+          WHERE LOWER(p.email) = ${partnerEmail} AND p.tenant_id = ${user.tenantId}
+          LIMIT 1
+        `;
+        supervisorSeEmail = supRows[0]?.supervisor_se_email ? String(supRows[0].supervisor_se_email) : null;
+        supervisorSeName = supRows[0]?.supervisor_se_name ? String(supRows[0].supervisor_se_name) : null;
+      }
+      if (!supervisorSeEmail && user.role === 'SE') {
+        supervisorSeEmail = user.email;
+        supervisorSeName = user.name;
+      }
+
       let linkedLeadId: string | null = null;
       if (referredFriendPhone) {
         const normalizedPhone = normalizePhoneWa(referredFriendPhone);
         if (normalizedPhone) {
           const existingLead = await sql`
-            SELECT id FROM sales_os.pipeline_leads
+            SELECT id, owner_se_email, owner_se_name, created_at, last_activity_at
+            FROM sales_os.pipeline_leads
             WHERE tenant_id = ${user.tenantId} AND phone_wa = ${normalizedPhone}
+            ORDER BY created_at DESC
             LIMIT 1
           `;
           if (existingLead[0]) {
+            const isOwnPartnerLead =
+              String(existingLead[0].owner_se_email || '').trim().toLowerCase() === user.email.trim().toLowerCase();
+            const within30Days =
+              Date.now() - new Date(existingLead[0].last_activity_at || existingLead[0].created_at).getTime() <=
+              30 * 24 * 60 * 60 * 1000;
+            if (isExternalPartnerRole(user.role) && !isOwnPartnerLead && within30Days) {
+              sendJson(res, 409, {
+                ok: false,
+                error: `Konflik Proteksi 30 Hari: Nomor WhatsApp ini sudah terdaftar aktif di Pipeline ${existingLead[0].owner_se_name || existingLead[0].owner_se_email} dalam 30 hari terakhir.`,
+              });
+              return;
+            }
             linkedLeadId = String(existingLead[0].id);
           } else {
+            const assignSeEmail = supervisorSeEmail || user.email;
+            const assignSeName = supervisorSeName || user.name;
             const newLead = await sql`
               INSERT INTO sales_os.pipeline_leads (
                 tenant_id, project_id, owner_se_email, owner_se_name, full_name, phone_wa,
                 source, stage, unit_interest, lead_origin
               ) VALUES (
-                ${user.tenantId}, ${projectId}, ${user.email}, ${user.name},
+                ${user.tenantId}, ${projectId}, ${assignSeEmail}, ${assignSeName},
                 ${referredFriendName}, ${normalizedPhone},
                 ${`Referral: ${advocateName}`}, 'NEW', ${String(body.unitInterest || 'Unit Pilihan')}, 'REFERRAL'
               )
@@ -6182,12 +6402,14 @@ const server = http.createServer(async (req, res) => {
       const inserted = await sql`
         INSERT INTO sales_os.referral_leads (
           tenant_id, project_id, lead_id, advocate_name, advocate_phone, advocate_type,
-          referred_friend_name, referred_friend_phone, unit_interest, reward_amount, partner_role
+          referred_friend_name, referred_friend_phone, unit_interest, reward_amount, partner_role,
+          supervisor_se_email, partner_email
         ) VALUES (
           ${user.tenantId}, ${projectId}, ${linkedLeadId}::uuid, ${advocateName},
           ${String(body.advocatePhone || '')}, ${String(body.advocateType || 'KONSUMEN_PEMILIK')},
           ${referredFriendName}, ${referredFriendPhone}, ${String(body.unitInterest || '')},
-          ${Number(body.rewardAmount || 5000000)}, ${String(body.partnerRole || 'REFERRAL_PARTNER')}
+          ${Number(body.rewardAmount || 5000000)}, ${String(body.partnerRole || 'REFERRAL_PARTNER')},
+          ${supervisorSeEmail}, ${partnerEmail}
         )
         RETURNING *
       `;
@@ -10385,6 +10607,13 @@ async function ensureSeOpsTables(): Promise<void> {
     )
   `;
   await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
+  `;
+  await sql`
     CREATE TABLE IF NOT EXISTS sales_os.wa_suppression_list (
       id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
       phone_number TEXT NOT NULL UNIQUE,
@@ -10486,6 +10715,13 @@ async function ensureSeOpsTables(): Promise<void> {
     )
   `;
   await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
+  `;
+  await sql`
     ALTER TABLE sales_os.payment_invoices
       DROP CONSTRAINT IF EXISTS payment_invoices_invoice_type_check
   `;
@@ -10562,6 +10798,13 @@ async function ensureSeOpsTables(): Promise<void> {
     )
   `;
   await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
+  `;
+  await sql`
     ALTER TABLE sales_os.vault_documents
       ADD COLUMN IF NOT EXISTS file_data_url TEXT,
       ADD COLUMN IF NOT EXISTS mime_type TEXT
@@ -10588,6 +10831,13 @@ async function ensureSeOpsTables(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.escalation_requests (
@@ -10632,6 +10882,13 @@ async function ensureSeOpsTables(): Promise<void> {
     )
   `;
   await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
+  `;
+  await sql`
     CREATE TABLE IF NOT EXISTS sales_os.partner_scheme_configs (
       project_id TEXT PRIMARY KEY,
       tenant_id TEXT NOT NULL,
@@ -10656,6 +10913,13 @@ async function ensureSeOpsTables(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.clipper_view_logs (
@@ -10709,6 +10973,13 @@ async function ensureSeOpsTables(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE sales_os.referral_leads
+      ADD COLUMN IF NOT EXISTS supervisor_se_email TEXT,
+      ADD COLUMN IF NOT EXISTS partner_email TEXT,
+      ADD COLUMN IF NOT EXISTS conflict_warning TEXT,
+      ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.project_module_configs (
