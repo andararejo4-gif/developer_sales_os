@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-222 | 2026-12-04 | Sembunyikan Switcher `Proyek Aktif` & `+ Tambah Proyek` untuk `SP`, `Referral`, dan `Clipper`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (sembunyikan switcher `Proyek Aktif` + `+ Tambah` di sidebar serta dropdown proyek + `+ Tambah Proyek` di topbar untuk `SALES_PARTNER`, `REFERRAL_PARTNER`, dan `CLIPPER` karena fitur tersebut khusus internal per tenant).
+- Alasan/keputusan: Mitra eksternal memilih developer/proyek lewat panel **Daftar Developer & Proyek Tersedia**, bukan switcher/pembuat proyek internal tenant.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-221 | 2026-12-04 | Ubah Daftar Developer & Proyek `SP`/`Referral` Menjadi List Horizontal dengan Dropdown Proyek
 - Oleh: Saya (IT-kantor)
 - Status: selesai

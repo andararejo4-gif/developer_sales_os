@@ -2216,7 +2216,8 @@ export default function App() {
             </div>
           </div>
 
-          {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin */}
+          {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
+          {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
           <div className="mt-3">
             {!isPlatformSuperadmin ? (
               <>
@@ -2299,6 +2300,7 @@ export default function App() {
               </div>
             )}
           </div>
+          )}
 
           {/* Quick Action Button */}
           {role === 'SE' && (
@@ -2476,8 +2478,8 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-2 lg:gap-3 shrink-0">
-            {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin) */}
-            {!isPlatformSuperadmin ? (
+            {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin), disembunyikan untuk SP/Referral/Clipper */}
+            {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (!isPlatformSuperadmin ? (
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div className="relative">
                   <select
@@ -2517,7 +2519,7 @@ export default function App() {
                 <ShieldCheck className="size-4 text-terracotta shrink-0" />
                 <span className="hidden sm:inline">Panel Multi-Tenant Core</span>
               </button>
-            )}
+            ))}
             <button
               type="button"
               onClick={(e) => toggleTheme(e)}
