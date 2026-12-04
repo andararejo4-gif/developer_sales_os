@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-221 | 2026-12-04 | Ubah Daftar Developer & Proyek `SP`/`Referral` Menjadi List Horizontal dengan Dropdown Proyek
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (ubah grid kartu **Daftar Developer & Proyek Tersedia** menjadi list horizontal scrollable dan ganti daftar chip proyek menjadi dropdown `<select>` proyek agar mudah dipilih per developer).
+- Alasan/keputusan: Tampilan lebih ringkas saat jumlah developer & proyek bertambah banyak.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
 ## P-220 | 2026-12-04 | Daftar Developer / Tenant & Proyek Tersedia untuk `SP` & `Referral`
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -126,6 +126,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   }>>([]);
   const [currentTenantId, setCurrentTenantId] = useState<string>('');
   const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
+  const [selectedProjectByTenant, setSelectedProjectByTenant] = useState<Record<string, string>>({});
 
   const partnerSlug =
     userRole === 'REFERRAL_PARTNER'
@@ -733,21 +734,25 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               {marketplaceTenants.length} Developer Aktif
             </span>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="flex items-stretch gap-3 overflow-x-auto pb-1">
             {marketplaceTenants.map((t) => {
               const isCurrent = t.tenant_id === currentTenantId;
               const projects = Array.isArray(t.projects) ? t.projects : [];
               const supervisors = Array.isArray(t.supervisors) ? t.supervisors : [];
+              const selectedProjId =
+                selectedProjectByTenant[t.tenant_id] ??
+                (isCurrent ? projectId : projects[0]?.project_id || '');
+              const isCurrentProjectSelected = isCurrent && selectedProjId === projectId;
               return (
                 <div
                   key={t.tenant_id}
-                  className={`p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
+                  className={`min-w-[280px] sm:min-w-[320px] shrink-0 p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
                     isCurrent
                       ? 'border-terracotta/40 bg-terracotta/5'
                       : 'border-warmborder bg-sandstone/30'
                   }`}
                 >
-                  <div className="space-y-1.5">
+                  <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <div className="font-bold text-espresso truncate">{t.company_name}</div>
@@ -759,30 +764,38 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="text-xs text-espresso/85 space-y-1 pt-1 border-t border-warmborder/50">
-                      <div className="text-[11px] font-semibold text-warmmuted">Proyek ({projects.length}):</div>
+                    <div className="space-y-1 pt-1.5 border-t border-warmborder/50">
+                      <label className="text-[11px] font-semibold text-warmmuted block">
+                        Pilih Proyek ({projects.length})
+                      </label>
                       {projects.length === 0 ? (
                         <div className="text-[11px] text-warmmuted italic">Belum ada proyek terdaftar</div>
                       ) : (
-                        <div className="flex flex-wrap gap-1">
+                        <select
+                          value={selectedProjId}
+                          onChange={(e) =>
+                            setSelectedProjectByTenant((prev) => ({
+                              ...prev,
+                              [t.tenant_id]: e.target.value,
+                            }))
+                          }
+                          className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-xs font-medium text-espresso focus:outline-none focus:border-terracotta"
+                        >
                           {projects.map((pr) => (
-                            <span
-                              key={pr.project_id}
-                              className="px-2 py-0.5 rounded bg-white border border-warmborder text-[11px] text-espresso"
-                            >
+                            <option key={pr.project_id} value={pr.project_id}>
                               {pr.project_name} ({pr.unit_count} unit)
-                            </span>
+                            </option>
                           ))}
-                        </div>
+                        </select>
                       )}
                     </div>
                     {supervisors.length > 0 && (
-                      <div className="text-[11px] text-warmmuted">
+                      <div className="text-[11px] text-warmmuted truncate">
                         SE: <strong className="text-espresso">{supervisors.map((s) => s.name).join(', ')}</strong>
                       </div>
                     )}
                   </div>
-                  {!isCurrent && (
+                  {(!isCurrent || !isCurrentProjectSelected) && (
                     <button
                       type="button"
                       disabled={switchingTenantId === t.tenant_id}
@@ -795,13 +808,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                             headers: getAuthHeaders(),
                             body: JSON.stringify({
                               targetTenantId: t.tenant_id,
-                              targetProjectId: projects[0]?.project_id || '',
+                              targetProjectId: selectedProjId,
                               supervisorSeEmail: supervisors[0]?.email || '',
                             }),
                           });
                           const json = await res.json();
                           if (res.ok && json.ok) {
-                            showToastMsg(`Berhasil pindah ke developer ${json.companyName}. Memuat ulang...`);
+                            showToastMsg(`Berhasil pindah ke ${json.companyName}. Memuat ulang...`);
                             setTimeout(() => window.location.reload(), 600);
                           } else {
                             showToastMsg(json.error || 'Gagal berpindah developer.');
@@ -812,7 +825,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       }}
                       className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
                     >
-                      {switchingTenantId === t.tenant_id ? 'Memindahkan...' : 'Jualkan Developer Ini'}
+                      {switchingTenantId === t.tenant_id
+                        ? 'Memindahkan...'
+                        : isCurrent
+                          ? 'Terapkan Proyek Ini'
+                          : 'Jualkan Developer Ini'}
                     </button>
                   )}
                 </div>
