@@ -3,6 +3,59 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-205 | 2026-12-04 | Video jualan: nada ajakan naik + bank hook baru, kalimat selalu beda
+- Oleh: Saya (IT-kantor)
+- Status: sebagian (pilot generate berjalan)
+- Ubah: `server/video-director/selling.ts` (10 hook: HARGA, TEBAK, LOKASI, BALIK_NAMA, PROMO, BOOKING, CLUBHOUSE, KELUARGA, AMAN, BAYAR; banyak varian per ketukan dipilih menghindari kalimat 30 hari terakhir; narasi per frasa + arahan nada `DELIVERY:` (fact/tease/cta/wow/close) + gestur ajakan; clubhouse Nagoya sah untuk semua cluster), `server/content-media-worker.ts` (`recentLines` dari render_meta.vo 30 hari), `tests/selling-video.test.ts` (41 tes).
+- Alasan/keputusan: user: "Yuk, lihat" pilot P-203 datar; minta hook lebih menjual soft selling dari data resmi; kalimat harus selalu beda; langsung 1 video penuh.
+- Verifikasi: bun test selling+director 41/41, tsc bersih. Pilot: slot-d28-s3 presenter Veo Lite (40 kredit), hook PROMO.
+- Catatan: batas prompt 320 kata, cakupan suara min 65% (composer potong setelah ucapan). Cek nada otomatis (pitch) belum ada di sistem.
+
+## P-204 | 2026-12-04 | Knowledge Base & kuis SE pakai fakta resmi
+- Oleh: Saya (IT-kantor)
+- Status: selesai (lokal, belum deploy/commit)
+- Ubah: `src/lib/kb/the-park-facts.ts` (tulis ulang: pricelist Des berlaku s.d. 31-12, brosur, keterangan unit, 99 Keunggulan), `src/lib/kb/qa-engine.ts` (rute kata kunci -> fakta, fakta kedaluwarsa disaring, SHM/PBG/stasiun/mal = "belum ada"), `src/lib/kb/quiz-engine.ts` (10 soal baru), `tests/knowledge-base.test.ts`.
+- Alasan/keputusan: data lama salah (Diamond/Gold/Emerald, harga 580-830 jt, jarak OSM, plafon 3,8, SHM, listrik 2200, bank BTN). User: yang ambigu jangan disebut. AI WA tidak terdampak (pakai `PLAYBOOK_UNIT_CATALOG`).
+- Verifikasi: bun test knowledge-base + 2 checklist + video = 55/55; tsc file KB bersih.
+- Berikutnya: deploy bersama P-203.
+- Catatan: backup versi lama di `docs/backup/*.2026-12-04.ts.bak`.
+
+## P-203 | 2026-12-04 | Video Jualan v4: Presenter / POV, Fakta Resmi, 20–30 dtk (lokal, belum deploy)
+- Oleh: Saya (IT-kantor)
+- Status: sebagian (kode lokal + tes; belum deploy, belum pilot berbayar)
+- Ubah: `server/video-director/selling.ts` (baru: kerangka 4 klip HOOK->bukti luar->interior->lokasi/legal+ajakan, rotasi PRESENTER/POV, hook HARGA/LOKASI/LEGAL/BAYAR, angka dari `PLAYBOOK_UNIT_CATALOG` + jarak KB, angka diucapkan sebagai kata, pemeriksa jualan), `server/video-composer.ts` (klip 7 dtk, dissolve 0,35, kapsul fakta di layar, subtitle bergiliran, outro resmi dipotong 2,6–5,1 dtk), `server/content-media-worker.ts` (slot Reels pakai planner v4, kirim `model` video ke Hermes), `tests/selling-video.test.ts`.
+- Alasan/keputusan: analisis user 4 Des — v3 "no selling" (larangan angka/harga, 12 kata/klip, wajah dilarang, outro 31%). User ACC: presenter AI wajah penuh, harga di layar & suara, fakta lokasi dari KB, rotasi presenter/POV.
+- Verifikasi: `bun test tests/selling-video.test.ts tests/video-director.test.ts` 31/31 (504 kombinasi lolos pemeriksa); tsc file berubah bersih; `bun build` OK; uji compose lokal 0 kredit OK. Probe UI Flow (tanpa submit): `Veo 3.1 - Lite` 10 kredit/klip, `Omni 1.2 Flash` 24 kredit/klip, Bahan tersedia di keduanya; status Flow dikembalikan ke Nano Banana Pro.
+- Tambahan (permintaan user): outro 4 dtk TANPA suara bawaan outro, diganti sound logo sintetis `outroSfxFilter` (whoosh lembut + chime Cmaj7 bergema + pad, fade halus; dicek spektrum & level); klip 6,8 dtk -> total 29,8 dtk; unit yang disebut judul slot dipakai video; `VIDEO_FORCE_DELIVERY` (hanya proses pemicu pilot). Tes 32/32.
+- Server (izin user): `/opt/flow-service/flow_engine.py` dipatch (multi-referensi `a|b`, `MODEL_NOT_SELECTED` bila model tak terpilih; backup `flow_engine.py.bak-p203-1121`), flow-api restart sehat. Presenter dibuat Nano Banana Pro (0 kredit) -> diunggah sebagai aset `presenter-andara-01.jpg` di project `ac76e6ca-a6eb-4b34-9654-a71d87ed42c0` (salinan `/opt/flow-service/refs/`). Chrome Flow kini membuka project itu (pagi ini engine sempat membuat project baru `6c26423e` tanpa aset rv2).
+- Pilot (izin user, 40 kredit): `slot-d28-s3` presenter Veo 3.1 Lite via `trigger_slot_video.ts` -> 4 klip DONE 11:35-11:43 WIB, READY. QC: presenter konsisten 4 klip, rumah sesuai render, ucapan persis naskah. `Downloads\video_v4_presenter_veo_lite.mp4` (1080x1920, -14 LUFS, 32,4 dtk karena naskah lama 13-15 kata).
+- Perbaikan dari pilot: composer potong klip mengikuti akhir ucapan (`trimToSpeech`) + audio per klip ikut dipotong (sebelumnya suara bergeser ±2 dtk); `detectSpeech` salah anggap jeda antarkalimat sebagai akhir (kalimat terakhir hilang) -> hanya hening di ujung klip; naskah dipadatkan maks 13 kata, selesai < 6 dtk (target total ±28 dtk); kecepatan bicara terukur 2,2 kata/dtk. Re-compose 0 kredit OK.
+- Catatan: bug lama engine gambar — job gambar presenter mengunduh tile lama (poster), bukan tile baru; gambar benar diambil manual dari grid.
+- Review user: "baru kali ini puas". Permintaan: teks fakta di atas layar DIHAPUS, cukup subtitle bawah -> `chip`/`factChips` dibuang dari planner, composer, worker, tes; re-compose 0 kredit `Downloads\video_v4_presenter_tanpa_teks_atas.mp4`.
+- Audit sumber fakta (pertanyaan user): TERVERIFIKASI dari `public/brand/pricelist-desember-2026.pdf` = harga cash, LT, tipe (= LB), cash tempo 12/24 bln (DP 40%). BELUM TERVERIFIKASI (hanya `the-park-facts.ts` 19 Nov oleh tim, sitasi "Brosur Hal. x" tanpa dokumen di repo, file yang sama salah tipe/harga) = plafon 3,8 m, SHM pecah per unit, PBG, one gate/security 24 jam, jarak menit ("Analisis OpenStreetMap"), carport.
+- Data resmi dari user (keterangan unit + 3 gambar brosur) -> `docs/fakta-resmi-2026-12.md`. `selling.ts`: semua video Veo 3.1 - Lite (POV juga, keputusan user); jarak lama (stasiun 7, alun 8, RSUD 6, mal 12) diganti brosur (pusat kota 1, Solo 15, alun 3, RSUD 4); plafon 3,8/SHM/gerbang dijaga/carport dibuang; hook LEGAL -> PROMO (balik nama ditanggung + bonus 2 AC); kamar & garasi per tipe; promo/bayar/harga hilang setelah pricelist kedaluwarsa. Tes 36/36, tsc bersih.
+- Catatan: `the-park-facts.ts` TIDAK dipakai AI WA (WA pakai `PLAYBOOK_UNIT_CATALOG` = pricelist Desember); file lama itu hanya dipakai halaman Knowledge Base, `/api/faq/grounded`, `/api/knowledge/scoped-search` dan masih memuat jarak/plafon/SHM/tipe-harga lama.
+- "Surat Cinta 99 Keunggulan" (user) -> `docs/fakta-resmi-2026-12.md` (clubhouse, keamanan, Gold/Diamond, konflik). LB pricelist ("Tipe") vs 99 Keunggulan beda di 8 unit (mis. Nagoya A.06 T95 vs LB 70; pilot menyebut 95!) -> user: LB ikut pricelist (`LB_CONFLICT` dibuang, pilot A.06 "95" benar), listrik 1300 VA bisa upgrade, jalan 8 m, yang ambigu jangan disebut; penutup bergantian sekolah/masjid vs clubhouse+kolam renang. Tes 38/38.
+- Berikutnya: deploy bundle API (tanpa WIP ERP `server/index.ts`); judul/caption slot kalender masih harga November.
+- Catatan: nama model wajib persis teks menu (`Veo 3.1 - Lite`, bukan `Veo 3.1 Lite`; salah nama = diam-diam tetap model lama). `the-park-facts.ts` tipe/harga (Diamond 75/90, Osaka Gold 60/72, Tokyo Emerald) BERTENTANGAN dengan pricelist Desember — v4 hanya pakai pricelist. Planner soft-selling lama (`director.ts planVideo`) tidak dipakai worker lagi; hapus setelah pilot v4 disetujui.
+
+## P-202 | 2026-12-04 | Blueprint Arsitektur v2.0: 100 Cloudphone + Stateless Video Clipper (Hermes + 9Router + Contabo VPS 8 vs VPS 12)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `docs/cloudphone/arsitektur-server-100-cloudphone-contabo.md` & `Downloads\Blueprint_Arsitektur_100_Cloudphone_VPS8_vs_VPS12_Abiyyu.pdf` (blueprint v2.0 dirancang oleh Abiyyu Abdiffatir Al Majid: topologi 2-node Hermes + 9Router di `hades` ↔ Contabo Worker EU via Tailscale, penghematan & isolasi server `developer_sales_os`, Stateless Google Drive Media Pipeline + *on-the-fly hash variation* memangkas disk ke ~135–165 GB, jadwal 100 akun/hari Rolling Queue 2 HP + *Adaptive Rest* maks 1×/minggu saat traffic padat, perbandingan komprehensif Contabo Cloud VPS 8 `$18,65/bln` `300 GB SSD` vs Cloud VPS 12 `$33,30/bln` `400 GB SSD` No Setup Fee, 9 pilar optimasi ultra-ringan, BEP & roadmap).
+- Alasan/keputusan: User memilih orkestrator Hermes + AI 9Router (bukan n8n), Stateless GDrive Pipeline agar disk sangat ringan, 100 akun/hari + Adaptive Rest (maks 1×/minggu saat traffic padat), perbandingan final Contabo Cloud VPS 8 (`$18,65`, pemenang 100 akun) vs Cloud VPS 12 (`$33,30`, ekspansi 150–200 akun) Region EU (`$0` tambahan, No Setup Fee) bayar bulanan, dan kredit perancang Abiyyu Abdiffatir Al Majid.
+- Verifikasi: Pengukuran live `hades` + render PDF Edge headless & QC visual seluruh halaman.
+- Berikutnya: Uji template *Headless-Lite* (`540x960 @10fps`) + sidecar proxy `sing-box` + `uiautomator2` di `hades` sebelum provisioning Contabo.
+
+## P-201 | 2026-12-04 | Audit Arsitektur Cloudphone `hades` & Uji Live Otomasi Instagram (`phone-01`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai (uji coba live di `hades`, tanpa perubahan kode repo)
+- Ubah: tidak ada file repo diubah; aktivasi live kontainer `phone-01` (`redroid/redroid:11.0.0_houdini`, `Samsung SM-A546E`) di `hades` via `/opt/redroid/phones.sh start phone-01` (`127.0.0.1:5551`).
+- Temuan arsitektur: `hades` (4 vCPU / 7.8 GB RAM / 58 GB disk, tanpa GPU) menampung 5 Redroid (`phone-01..05`, limit 1.8 GB/2 vCPU, APK IG+TikTok terinstal, data ~4.15 GB) + `rustdesk-server` baru + stack produksi (PM2, Postgres, Flow, n8n). Kapasitas aman 1 phone aktif bergantian; celah utama: tanpa proxy residential per device (1 IP VPS), UFW inactive (port 3000/3050/5678/8000/21115-21119 terbuka `0.0.0.0`), dan 2 image Redroid tak terpakai (~6 GB).
+- Verifikasi: `phone-01` stabil (`OOM=false`, CPU ~1.3–5.6%, RAM ~1.0/1.76 GiB, host free 4.5 GiB); akses layar via SSH tunnel + `scrcpy --tcpip=127.0.0.1:5551 --no-audio` sukses (tanpa audio karena Redroid Android 11 tanpa encoder `opus`); uji otomasi ADB + UI hierarchy berhasil login IG, like post terbaru `@Alexanderr__iii` (`Liked`, `selected=true`), dan kirim komentar `"keren bang"` di post terbaru `@fadiljaidi` (`VERIFY=OK`, 33 dtk).
+- Berikutnya: pertimbangkan daemon `uiautomator2` (pangkas durasi dump UI), tambah proxy residential per phone, hardening UFW, dan hapus 2 image Redroid tak terpakai.
+- Catatan: `phone-01` masih dalam keadaan menyala (`Up`) di `hades`; matikan dengan `sudo /opt/redroid/phones.sh stop phone-01` jika tidak dipakai.
+
 ## P-200 | 2026-12-03 | Video v3.1: Tanpa Musik BGM (Suara Manusia + Suasana Saja) & Outro Resmi `outro-the-park.mp4`
 - Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades` (`dist-server.mjs.pre-p200` backup, PM2 online), `HERMES_MEDIA_PAUSED=true` tetap aktif
