@@ -157,8 +157,11 @@ async function detectSpeech(clipPath: string, dur: number): Promise<{ start: num
     const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
     // Suara mulai di akhir hening pertama yang dimulai ~0; berakhir di awal hening terakhir yang menyentuh ujung klip.
     const start = starts.length && starts[0] < 0.2 && ends.length ? ends[0] : 0.3;
+    // Hanya hening yang menyentuh ujung klip (tanpa silence_end, atau berakhir di ujung) = akhir ucapan;
+    // jeda di antara dua kalimat bukan akhir (bug pilot P-203: "Yuk, jadwalkan survei" terpotong).
     const lastStart = starts.length ? starts[starts.length - 1] : dur;
-    const end = lastStart > start + 0.8 && ends.length <= starts.length ? lastStart : dur - 0.6;
+    const trailing = starts.length > 0 && (ends.length < starts.length || ends[ends.length - 1] >= dur - 0.3);
+    const end = trailing && lastStart > start + 0.8 ? lastStart : dur - 0.3;
     if (end - start < 1) return fallback;
     return { start: r2(Math.max(0.2, start)), end: r2(Math.min(dur - 0.2, end)) };
   } catch {
@@ -170,15 +173,43 @@ async function detectSpeech(clipPath: string, dur: number): Promise<{ start: num
  * Normalisasi video outro resmi (public/brand/outro-the-park.mp4) ke 1080x1920 30fps + audio -16 LUFS
  * tanpa mengubah warna asli outro.
  */
-async function normalizeOutroVideo(inputPath: string, outputPath: string): Promise<number> {
-  const dur = await probeDuration(inputPath, 9.97);
+/**
+ * Sound logo outro sintetis (keputusan user 2026-12-04: tanpa suara bawaan outro, efek halus ala outro brand besar):
+ * whoosh lembut (pink noise tersaring, naik-turun) -> chime akord Cmaj7 dengan gema -> pad hangat C3/G3,
+ * semuanya fade-out mulus di ujung. Dibangkitkan ffmpeg (deterministik, tanpa berkas/lisensi musik).
+ */
+export function outroSfxFilter(dur: number): string {
+  const S = 'sample_rate=44100';
+  const chime = [523.25, 659.25, 783.99, 987.77, 1046.5].map(
+    (f, i) => `sine=frequency=${f}:duration=${r2(dur)}:${S},volume=${i === 4 ? 0.08 : 0.16},afade=t=in:d=0.02,afade=t=out:st=0.03:d=${r2(dur - 0.8)}:curve=exp[c${i}]`
+  );
+  return [
+    `anoisesrc=color=pink:amplitude=0.6:duration=1.4:${S},highpass=f=300,lowpass=f=1800,afade=t=in:d=0.8:curve=qsin,afade=t=out:st=0.75:d=0.65:curve=qsin,volume=0.09[wh]`,
+    ...chime,
+    `sine=frequency=2093:duration=${r2(dur)}:${S},tremolo=f=5:d=0.6,volume=0.04,afade=t=in:d=0.3,afade=t=out:st=0.4:d=${r2(dur - 1.2)}:curve=exp[sh]`,
+    '[c0][c1][c2][c3][c4][sh]amix=inputs=6:normalize=0,aecho=0.8:0.6:90|180|300:0.35|0.22|0.12,adelay=700:all=1[ch]',
+    `sine=frequency=130.81:duration=${r2(dur)}:${S},volume=0.06[p0]`,
+    `sine=frequency=196:duration=${r2(dur)}:${S},volume=0.04[p1]`,
+    `[p0][p1]amix=inputs=2:normalize=0,afade=t=in:st=0.4:d=0.8:curve=qsin,afade=t=out:st=${r2(dur - 1.6)}:d=1.5:curve=qsin[pd]`,
+    `[wh][ch][pd]amix=inputs=3:normalize=0:duration=longest,atrim=0:${r2(dur)},aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,` +
+      `loudnorm=I=-20:TP=-3:LRA=11,aresample=44100,afade=t=out:st=${r2(dur - 0.8)}:d=0.8:curve=qsin[a]`,
+  ].join(';');
+}
+
+async function normalizeOutroVideo(
+  inputPath: string,
+  outputPath: string,
+  trim?: { startSec: number; durSec: number; sfx?: boolean }
+): Promise<number> {
+  const full = await probeDuration(inputPath, 9.97);
+  const dur = trim ? Math.min(trim.durSec, Math.max(0.5, full - trim.startSec)) : full;
   const vFilter = `scale=${OUT_W}:${OUT_H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${OUT_W}:${OUT_H},fps=30,setsar=1,format=yuv420p`;
   const aFilter = `aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,loudnorm=I=-16:TP=-2:LRA=9,aresample=44100,afade=t=out:st=${r2(Math.max(0.5, dur - 0.35))}:d=0.35`;
   await execFileAsync(
     FFMPEG_BIN,
     [
-      '-y', '-i', inputPath,
-      '-filter_complex', `[0:v]${vFilter}[v];[0:a]${aFilter}[a]`,
+      '-y', ...(trim ? ['-ss', String(trim.startSec), '-t', String(r2(dur))] : []), '-i', inputPath,
+      '-filter_complex', `[0:v]${vFilter}[v];${trim?.sfx ? outroSfxFilter(dur) : `[0:a]${aFilter}[a]`}`,
       '-map', '[v]', '-map', '[a]',
       '-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p',
       '-c:a', 'aac', '-b:a', '160k', '-ar', '44100',
@@ -248,6 +279,12 @@ export async function composeBrandedReelsVideo(params: {
   endLine?: string;
   /** Baris kartu akhir dari sistem (bukan AI), mis. harga resmi BOFU. */
   endCard?: string[];
+  /** Video jualan v4: potong tiap klip tepat setelah ucapan selesai (maks 8 dtk). */
+  trimToSpeech?: boolean;
+  /** Video jualan v4: durasi dissolve antarklip (default per jenis transisi). */
+  transitionSec?: number;
+  /** Video jualan v4: potongan outro resmi (bagian kartu kontak); `sfx` = ganti suara outro dengan sound logo sintetis. */
+  outroTrim?: { startSec: number; durSec: number; sfx?: boolean };
 }): Promise<string> {
   const workDir = path.dirname(params.outputMp4Path);
   const baseName = path.basename(params.outputMp4Path, '.mp4');
@@ -266,8 +303,12 @@ export async function composeBrandedReelsVideo(params: {
     const clips: Array<{ path: string; dur: number; speech: { start: number; end: number } }> = [];
     for (let i = 0; i < n; i++) {
       const p = path.join(tmpDir, `clip_${i + 1}.mp4`);
+      // Video jualan: klip dipotong tepat setelah ucapan selesai (+0,35 dtk sebelum dissolve), maks 8 dtk,
+      // agar kata terakhir tidak tertelan transisi dan ritme tetap rapat (pilot P-203).
       const dur = await normalizeClip(params.clipPaths[i], p, 8.0, i === 0);
-      clips.push({ path: p, dur, speech: await detectSpeech(p, dur) });
+      const speech = await detectSpeech(p, dur);
+      const used = params.trimToSpeech ? Math.min(dur, Math.max(4.5, r2(speech.end + 0.35 + (params.transitionSec ?? 0)))) : dur;
+      clips.push({ path: p, dur: used, speech });
     }
 
     // 2) Sambung klip dengan xfade (gambar) + acrossfade (suara); catat awal tiap klip di timeline.
@@ -277,16 +318,17 @@ export async function composeBrandedReelsVideo(params: {
     if (n > 1) {
       const inputs = clips.flatMap((c) => ['-i', c.path]);
       let vCur = '[0:v]';
-      let aCur = '[0:a]';
+      // Audio tiap klip dipotong sepanjang gambar yang dipakai (trimToSpeech), agar suara tidak bergeser.
+      const chain: string[] = clips.map((c, i) => `[${i}:a]atrim=end=${c.dur},asetpts=PTS-STARTPTS[ta${i}]`);
+      let aCur = '[ta0]';
       let acc = clips[0].dur;
-      const chain: string[] = [];
       for (let i = 1; i < n; i++) {
         const tr = params.transitions?.[i] && params.transitions[i] !== 'none' ? (params.transitions[i] as 'fade' | 'fadeblack') : 'fade';
-        const d = TRANSITION_SEC[tr];
+        const d = params.transitionSec ?? TRANSITION_SEC[tr];
         const off = r2(acc - d);
         starts.push(off);
         chain.push(`${vCur}[${i}:v]xfade=transition=${tr}:duration=${d}:offset=${off}[xv${i}]`);
-        chain.push(`${aCur}[${i}:a]acrossfade=d=${d}:c1=qsin:c2=qsin[xa${i}]`);
+        chain.push(`${aCur}[ta${i}]acrossfade=d=${d}:c1=qsin:c2=qsin[xa${i}]`);
         vCur = `[xv${i}]`;
         aCur = `[xa${i}]`;
         acc = off + clips[i].dur;
@@ -308,8 +350,8 @@ export async function composeBrandedReelsVideo(params: {
     const useOfficialOutro = existsSync(OUTRO_VIDEO_PATH);
     let totalSec: number;
     if (useOfficialOutro) {
-      const officialDur = await normalizeOutroVideo(OUTRO_VIDEO_PATH, outroPath);
-      const trDur = 0.6;
+      const officialDur = await normalizeOutroVideo(OUTRO_VIDEO_PATH, outroPath, params.outroTrim);
+      const trDur = params.outroTrim ? 0.35 : 0.6;
       const off = r2(Math.max(0.1, clipsEnd - trDur));
       await execFileAsync(
         FFMPEG_BIN,
@@ -349,13 +391,26 @@ export async function composeBrandedReelsVideo(params: {
       : (params.subtitles || []).filter((s) => s.text.trim());
 
     const draw: string[] = [];
-    for (const sub of subs) {
-      const lines = wrapLines(sub.text.replace(/\n/g, ' '), 28);
-      const alpha = `min(1,min((t-${sub.startSec})/0.2,(${sub.endSec}-t)/0.2))`;
-      lines.forEach((line, idx) => {
-        const y = Math.round(OUT_H * 0.7) + idx * 64 - (lines.length - 1) * 32;
+    // Narasi panjang (video jualan) dipecah per 2 baris dan ditampilkan bergiliran, waktu sebanding jumlah huruf.
+    const pages = subs.flatMap((sub) => {
+      const all = wrapLines(sub.text.replace(/\n/g, ' '), 28, Infinity);
+      const groups: string[][] = [];
+      for (let k = 0; k < all.length; k += 2) groups.push(all.slice(k, k + 2));
+      const total = all.join('').length || 1;
+      let t = sub.startSec;
+      return groups.map((g) => {
+        const len = ((sub.endSec - sub.startSec) * g.join('').length) / total;
+        const page = { startSec: r2(t), endSec: r2(t + len), lines: g };
+        t += len;
+        return page;
+      });
+    });
+    for (const page of pages) {
+      const alpha = `min(1,min((t-${page.startSec})/0.15,(${page.endSec}-t)/0.15))`;
+      page.lines.forEach((line, idx) => {
+        const y = Math.round(OUT_H * 0.7) + idx * 64 - (page.lines.length - 1) * 32;
         draw.push(
-          `drawtext=${FONT_SUB}text='${dt(line)}':fontcolor=white:fontsize=48:shadowx=0:shadowy=2:shadowcolor=black@0.75:borderw=1:bordercolor=black@0.35:x=(w-text_w)/2:y=${y}:alpha='${alpha}':enable='between(t,${sub.startSec},${sub.endSec})'`
+          `drawtext=${FONT_SUB}text='${dt(line)}':fontcolor=white:fontsize=48:shadowx=0:shadowy=2:shadowcolor=black@0.75:borderw=1:bordercolor=black@0.35:x=(w-text_w)/2:y=${y}:alpha='${alpha}':enable='between(t,${page.startSec},${page.endSec})'`
         );
       });
     }

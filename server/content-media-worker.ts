@@ -67,8 +67,8 @@ import {
   type PersonaCode,
 } from '../src/lib/kb/playbook-v1-2-knowledge';
 import { BGM_TRACKS, composeBrandedReelsVideo, type BgmMood, type ClipTransition } from './video-composer';
-import { endCardFor, planVideo, type VideoStoryboard } from './video-director/director';
-import { askWriter } from './poster-engine';
+import { endCardFor, resolveCluster } from './video-director/director';
+import { planSellingVideo, SELL_OUTRO_SEC, SELL_TRANSITION_SEC, type Delivery, type SellingHook, type SellingStoryboard } from './video-director/selling';
 import { inspectPoster, type CardSignature, type PosterConcept } from './poster-engine';
 import { CAROUSEL_SLIDES, planBanner, planCarousel, writeCaption, type PlannedImage, type RenderMeta } from './poster-planner';
 import {
@@ -1147,7 +1147,7 @@ export async function enqueueSlotMediaViaHermes(params: {
   const isSinglePoster =
     !isVideo && (fmtLower.includes('single') || fmtLower.includes('poster') || fmtLower.includes('quote'));
 
-  // Video = storyboard Video Director (2-4 klip, 18-30 dtk, soft selling); Single Poster = 1 poster; Carousel = flat 5 lembar.
+  // Video = video jualan v4 (4 klip presenter/POV, 20-30 dtk); Single Poster = 1 poster; Carousel = flat 5 lembar.
   const storyboard = isVideo ? await planVideoForSlot(params) : null;
   const targetCount = storyboard ? storyboard.clips.length : isSinglePoster ? 1 : CAROUSEL_SLIDES;
 
@@ -1184,17 +1184,16 @@ export async function enqueueSlotMediaViaHermes(params: {
   for (let i = 0; i < targetCount; i++) {
     const clip = storyboard?.clips[i];
     const slidePrompt = clip ? clip.prompt : planned[i].prompt;
-    // Meta video: narasi & storyboard untuk subtitle/rotasi; referensi fasad yang sudah ada di project Flow.
+    // Meta video: narasi, teks fakta, model & render arsitek (+ presenter) untuk perakitan dan rotasi.
     const videoMeta = clip && storyboard
       ? {
           video: true,
           videoFormat: storyboard.formatId,
+          delivery: storyboard.delivery,
+          model: storyboard.model,
           clipIndex: clip.index,
           vo: clip.vo,
           reference: clip.reference,
-          endLine: storyboard.endLine,
-          transition: clip.transitionIn,
-          bgmMood: storyboard.bgmMood,
           funnel: storyboard.funnel,
           cluster: storyboard.cluster,
           targetSec: storyboard.targetSec,
@@ -1228,8 +1227,8 @@ export async function enqueueSlotMediaViaHermes(params: {
   return { ok: true, targetCount, jobs };
 }
 
-/** Storyboard Video Director untuk slot Reels (persona & cluster dari slot, rotasi format 7 hari). */
-async function planVideoForSlot(params: { seEmail: string; slotId: string; title: string; brief: string; funnelStage?: string }): Promise<VideoStoryboard> {
+/** Video jualan v4 untuk slot Reels: persona & cluster dari slot; presenter/POV & hook dirotasi dari video sebelumnya. */
+async function planVideoForSlot(params: { seEmail: string; slotId: string; title: string; brief: string; funnelStage?: string }): Promise<SellingStoryboard> {
   const text = `${params.title} ${params.brief}`;
   const named = CLUSTER_NAMES.filter((c) => text.toLowerCase().includes(c.toLowerCase()));
   const personaRows = await sql`
@@ -1237,24 +1236,32 @@ async function planVideoForSlot(params: { seEmail: string; slotId: string; title
     WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId} LIMIT 1
   `.catch(() => [] as any[]);
   const recentRows = await sql`
-    SELECT render_meta->>'videoFormat' AS f, render_meta->'signature'->>'hook' AS h FROM sales_os.media_render_queue
-    WHERE render_meta ? 'videoFormat' AND created_at > NOW() - INTERVAL '7 days'
+    SELECT DISTINCT ON (slot_id) render_meta->'signature'->>'delivery' AS d, render_meta->'signature'->>'hook' AS h, id
+    FROM sales_os.media_render_queue
+    WHERE se_email = ${params.seEmail} AND render_meta->>'videoFormat' LIKE 'SELL_%' AND created_at > NOW() - INTERVAL '14 days'
+    ORDER BY slot_id, id DESC
+  `.catch(() => [] as any[]);
+  recentRows.sort((a: any, b: any) => Number(a.id) - Number(b.id));
+  // Kalimat video jualan 30 hari terakhir (semua SE, lama -> baru) agar narasi selalu beda.
+  const lineRows = await sql`
+    SELECT render_meta->>'vo' AS vo FROM sales_os.media_render_queue
+    WHERE render_meta->>'videoFormat' LIKE 'SELL_%' AND created_at > NOW() - INTERVAL '30 days'
     ORDER BY id ASC
   `.catch(() => [] as any[]);
   const stage = (params.funnelStage || '').toUpperCase();
-  return planVideo(
-    {
-      title: params.title,
-      brief: params.brief,
-      cluster: (named.length === 1 ? named[0] : 'ALL') as 'Nagoya' | 'Osaka' | 'Tokyo' | 'ALL',
-      persona: (personaRows[0]?.persona_code || 'LAINNYA') as PersonaCode,
-      funnel: (['TOFU', 'MOFU', 'BOFU'].includes(stage) ? stage : 'TOFU') as 'TOFU' | 'MOFU' | 'BOFU',
-      recentFormatIds: [...new Set(recentRows.map((r: any) => String(r.f)))],
-      recentHookTypes: [...new Set(recentRows.map((r: any) => String(r.h || '')).filter(Boolean))],
-      seed: `${params.seEmail}:${params.slotId}`,
-    },
-    (prompt) => askWriter([{ role: 'user', content: prompt }], 0.5)
-  );
+  const seed = `${params.seEmail}:${params.slotId}`;
+  return planSellingVideo({
+    cluster: resolveCluster((named.length === 1 ? named[0] : 'ALL') as 'Nagoya' | 'Osaka' | 'Tokyo' | 'ALL', seed),
+    persona: (personaRows[0]?.persona_code || 'LAINNYA') as PersonaCode,
+    funnel: (['TOFU', 'MOFU', 'BOFU'].includes(stage) ? stage : 'TOFU') as 'TOFU' | 'MOFU' | 'BOFU',
+    recentDeliveries: recentRows.map((r: any) => String(r.d)).filter((d: string) => d === 'PRESENTER' || d === 'POV') as Delivery[],
+    recentHooks: recentRows.map((r: any) => String(r.h || '')).filter(Boolean) as SellingHook[],
+    seed,
+    topic: text,
+    recentLines: lineRows.map((r: any) => String(r.vo || '')).filter(Boolean),
+    // Uji/pilot saja (proses pemicu), bukan .env produksi.
+    delivery: (['PRESENTER', 'POV'].includes(String(process.env.VIDEO_FORCE_DELIVERY)) ? process.env.VIDEO_FORCE_DELIVERY : undefined) as Delivery | undefined,
+  });
 }
 
 let isQueueTickBusy = false;
@@ -1650,15 +1657,24 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
         // Subtitle = narasi storyboard yang sama dengan suara Omni, diselaraskan composer dengan suara narator.
         // Keputusan user 2026-12-03: tanpa musik BGM (cukup suara manusia + suasana sekitar) + outro video resmi.
         const metas = latestRows.map((r) => (r.render_meta || {}) as Record<string, any>);
+        // Video jualan v4: klip dipotong setelah ucapan, dissolve cepat, subtitle saja, outro resmi 4 dtk + sound logo.
+        const selling = Boolean(metas[0]?.delivery);
         await composeBrandedReelsVideo({
           clipPaths,
           narrations: metas.map((m) => String(m.vo || '')),
           transitions: metas.map((m) => (String(m.transition || 'fade') as ClipTransition)),
           outputMp4Path: finalPath,
           endLine: String(metas[0]?.endLine || ''),
-          endCard: metas[0]?.funnel
+          endCard: !selling && metas[0]?.funnel
             ? endCardFor(metas[0].funnel, String(metas[0].cluster || ''), String(metas[0].endLine || ''))
             : [],
+          ...(selling
+            ? {
+                trimToSpeech: true,
+                transitionSec: SELL_TRANSITION_SEC,
+                outroTrim: { startSec: 2.6, durSec: SELL_OUTRO_SEC, sfx: true },
+              }
+            : {}),
         });
       }
       readyUrls = [`/api/se/media/${finalName}`];
@@ -1908,6 +1924,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
           lane: Number(nextItem.priority) === SCHEDULED_PRIORITY ? 'scheduled' : 'manual',
           ...(nextMeta ? { model: nextMeta.model, reference: nextMeta.reference } : {}),
           ...(nextItem.media_type === 'video' && nextItem.render_meta?.reference ? { reference: String(nextItem.render_meta.reference) } : {}),
+          ...(nextItem.media_type === 'video' && nextItem.render_meta?.model ? { model: String(nextItem.render_meta.model) } : {}),
         }),
         signal: AbortSignal.timeout(15000),
       });
