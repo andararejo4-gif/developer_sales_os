@@ -10,280 +10,101 @@ export interface QAResult {
   isOutOfScope: boolean;
 }
 
+const NOT_IN_KB = 'Datanya belum ada di brosur/pricelist, perlu dikonfirmasi developer.';
+
+/**
+ * Rute kata kunci -> fakta. Urutan penting: rute pertama yang cocok dipakai.
+ * Hal yang sengaja tidak dicatat (SHM, PBG, stasiun, mal, nama bank) jatuh ke NOT_IN_KB.
+ */
+const ROUTES: Array<{ pattern: RegExp; ids: string[]; label: string }> = [
+  { pattern: /nama proyek|pengembang|developer|siapa yang bangun/, ids: ['KB-ID-01', 'KB-ID-02'], label: 'Proyek' },
+  { pattern: /nagoya/, ids: ['KB-TIPE-01', 'KB-TIPE-02'], label: 'Cluster Nagoya' },
+  { pattern: /osaka/, ids: ['KB-TIPE-03', 'KB-TIPE-04'], label: 'Cluster Osaka' },
+  { pattern: /tokyo/, ids: ['KB-TIPE-05', 'KB-TIPE-06'], label: 'Cluster Tokyo' },
+  { pattern: /promo|bonus|\bac\b|water heater/, ids: ['KB-PROMO-01'], label: 'Promo' },
+  { pattern: /booking|tanda jadi/, ids: ['KB-BAYAR-03'], label: 'Booking' },
+  { pattern: /balik nama|bphtb|ppjb|\bajb\b|ppn|pajak/, ids: ['KB-BAYAR-04'], label: 'Biaya' },
+  { pattern: /kpr|bank/, ids: ['KB-BAYAR-02'], label: 'KPR' },
+  { pattern: /tempo|cicil|cash keras|skema bayar|\bdp\b|uang muka/, ids: ['KB-BAYAR-01'], label: 'Skema bayar' },
+  { pattern: /rsud|rumah sakit/, ids: ['KB-LOK-05'], label: 'Jarak' },
+  { pattern: /alun-alun|alun alun/, ids: ['KB-LOK-06'], label: 'Jarak' },
+  { pattern: /solo|wonogiri|pusat kota/, ids: ['KB-LOK-07'], label: 'Akses' },
+  { pattern: /stadion|pasar|sekolah|kampus|univet|masjid|dekat/, ids: ['KB-LOK-08'], label: 'Sekitar' },
+  { pattern: /alamat|lokasi|dimana|di mana/, ids: ['KB-LOK-01'], label: 'Alamat' },
+  { pattern: /clubhouse|kolam renang|gym|golf|game|fasilitas/, ids: ['KB-FAS-02'], label: 'Clubhouse' },
+  { pattern: /keamanan|security|cctv|gerbang|satpam/, ids: ['KB-FAS-01'], label: 'Keamanan' },
+  { pattern: /kamar|garasi|carport|parkir|laundry/, ids: ['KB-UNIT-01', 'KB-UNIT-02'], label: 'Isi unit' },
+  { pattern: /listrik|daya|pln/, ids: ['KB-SPEK-05'], label: 'Listrik' },
+  { pattern: /pondasi|struktur/, ids: ['KB-SPEK-01'], label: 'Struktur' },
+  { pattern: /dinding|cat/, ids: ['KB-SPEK-02'], label: 'Dinding' },
+  { pattern: /lantai|granit/, ids: ['KB-SPEK-03'], label: 'Lantai' },
+  { pattern: /plafon|ceiling|tinggi/, ids: ['KB-SPEK-04'], label: 'Tinggi' },
+  { pattern: /jalan|avenue/, ids: ['KB-FAS-03'], label: 'Jalan' },
+  { pattern: /smart|aplikasi|concierge/, ids: ['KB-FAS-04'], label: 'Smart living' },
+  { pattern: /garansi|pemeliharaan|retensi/, ids: ['KB-SK-01'], label: 'Pemeliharaan' },
+];
+
+/** Hal di luar data produk / belum berdokumen: dijawab jujur "belum ada". */
+const OUT_OF_SCOPE = [
+  /(kenaikan|proyeksi)\s+harga|investasi\s+5\s+tahun/,
+  /ipo|saham\s+developer/,
+  /kontraktor\s+internal|jadwal\s+internal/,
+  /laba\s+bersih|profit\s+developer/,
+  /shm|sertifikat|pbg|imb|stasiun|mall|\bmal\b/,
+];
+
 export function askProductKnowledge(
   question: string,
   isPublicVisitor = false,
-  customFacts: KbFact[] = THE_PARK_KB_FACTS
+  customFacts: KbFact[] = THE_PARK_KB_FACTS,
+  today: string = new Date().toISOString().slice(0, 10)
 ): QAResult {
-  const qLower = question.toLowerCase().trim();
-  const availableFacts = isPublicVisitor 
-    ? customFacts.filter(f => f.boleh_publik)
-    : customFacts;
+  const q = question.toLowerCase().trim();
+  // Fakta berbatas waktu (harga, promo) tidak dipakai setelah masa berlakunya lewat.
+  const facts = customFacts.filter((f) => (!isPublicVisitor || f.boleh_publik) && (!f.valid_until || f.valid_until >= today));
+  const notFound: QAResult = { question, answer: NOT_IN_KB, foundInKb: false, isOutOfScope: true };
 
-  // Pertanyaan di luar data produk / melanggar guardrail
-  const outOfScopePatterns = [
-    { pattern: /kolam\s+renang/i, label: 'fasilitas kolam renang' },
-    { pattern: /(kenaikan|proyeksi)\s+harga|investasi\s+5\s+tahun/i, label: 'proyeksi kenaikan harga' },
-    { pattern: /ipo|saham\s+developer/i, label: 'rencana internal perusahaan' },
-    { pattern: /kontraktor\s+internal|jadwal\s+internal/i, label: 'jadwal/kontraktor internal' },
-    { pattern: /laba\s+bersih|profit\s+developer/i, label: 'laba internal developer' },
-  ];
+  if (OUT_OF_SCOPE.some((p) => p.test(q))) return notFound;
 
-  for (const oos of outOfScopePatterns) {
-    if (oos.pattern.test(qLower)) {
-      return {
-        question,
-        answer: "Datanya belum ada di brosur/pricelist, perlu dikonfirmasi developer.",
-        foundInKb: false,
-        isOutOfScope: true
-      };
-    }
-  }
-
-  // 0. Identitas & Nama Proyek & Pengembang
-  if (qLower.includes('nama proyek') || qLower.includes('pengembang') || qLower.includes('developer') || qLower.includes('siapa yang bangun')) {
-    const factNama = availableFacts.find(f => f.fact_id === 'KB-ID-01');
-    const factDev = availableFacts.find(f => f.fact_id === 'KB-ID-02');
+  for (const route of ROUTES) {
+    if (!route.pattern.test(q)) continue;
+    const found = route.ids.map((id) => facts.find((f) => f.fact_id === id)).filter((f): f is KbFact => Boolean(f));
+    if (!found.length) return notFound;
     return {
       question,
-      answer: `Nama proyek: ${factNama?.value}. Pengembang resmi: ${factDev?.value}.`,
-      source_citation: `${factNama?.source_citation}; ${factDev?.source_citation}`,
-      fact_id: 'KB-ID-01,KB-ID-02',
+      answer: `${route.label}: ${found.map((f) => f.value).join('. ')}.`,
+      source_citation: [...new Set(found.map((f) => f.source_citation))].join('; '),
+      fact_id: found.map((f) => f.fact_id).join(','),
       foundInKb: true,
-      isOutOfScope: false
+      isOutOfScope: false,
     };
   }
-
-  // 1. Tipe Diamond & Nagoya
-  if (qLower.includes('diamond') || (qLower.includes('nagoya') && (qLower.includes('harga') || qLower.includes('tipe')))) {
-    const factTipe = availableFacts.find(f => f.fact_id === 'KB-TIPE-01');
-    const factHarga = availableFacts.find(f => f.fact_id === 'KB-TIPE-02');
-    return {
-      question,
-      answer: `Tipe Diamond di Cluster Nagoya: ${factTipe?.value}. Harga: ${factHarga?.value}.`,
-      source_citation: `${factTipe?.source_citation} & ${factHarga?.source_citation}`,
-      fact_id: 'KB-TIPE-01,KB-TIPE-02',
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 2. Tipe Gold & Osaka
-  if (qLower.includes('gold') || (qLower.includes('osaka') && (qLower.includes('harga') || qLower.includes('tipe')))) {
-    const factTipe = availableFacts.find(f => f.fact_id === 'KB-TIPE-03');
-    const factHarga = availableFacts.find(f => f.fact_id === 'KB-TIPE-04');
-    return {
-      question,
-      answer: `Tipe Gold di Cluster Osaka: ${factTipe?.value}. Harga: ${factHarga?.value}.`,
-      source_citation: `${factTipe?.source_citation} & ${factHarga?.source_citation}`,
-      fact_id: 'KB-TIPE-03,KB-TIPE-04',
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 3. Tipe Emerald & Tokyo
-  if (qLower.includes('emerald') || (qLower.includes('tokyo') && (qLower.includes('harga') || qLower.includes('tipe')))) {
-    const factTipe = availableFacts.find(f => f.fact_id === 'KB-TIPE-05');
-    const factHarga = availableFacts.find(f => f.fact_id === 'KB-TIPE-06');
-    return {
-      question,
-      answer: `Tipe Emerald di Cluster Tokyo: ${factTipe?.value}. Harga: ${factHarga?.value}.`,
-      source_citation: `${factTipe?.source_citation} & ${factHarga?.source_citation}`,
-      fact_id: 'KB-TIPE-05,KB-TIPE-06',
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 4. Jarak RSUD
-  if (qLower.includes('rsud') || qLower.includes('rumah sakit')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-LOK-05');
-    return {
-      question,
-      answer: `Jarak ke RSUD Ir. Soekarno: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 5. Jarak Alun-alun
-  if (qLower.includes('alun-alun') || qLower.includes('alun alun')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-LOK-06');
-    return {
-      question,
-      answer: `Jarak ke Alun-Alun Satya Negara Sukoharjo: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 6. Jarak Mall Solo Baru
-  if (qLower.includes('the park mall') || qLower.includes('solo baru') || qLower.includes('mall')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-LOK-07');
-    return {
-      question,
-      answer: `Jarak ke The Park Mall Solo Baru: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 7. Stasiun Sukoharjo
-  if (qLower.includes('stasiun')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-LOK-08');
-    return {
-      question,
-      answer: `Jarak ke Stasiun Sukoharjo: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 8. Legalitas SHM
-  if (qLower.includes('shm') || qLower.includes('sertifikat')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-LEG-01');
-    return {
-      question,
-      answer: `Status sertifikat: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 9. Izin PBG
-  if (qLower.includes('pbg') || qLower.includes('imb') || qLower.includes('izin')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-LEG-02');
-    return {
-      question,
-      answer: `Perizinan gedung: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 10. Skema Bayar & Cash Tempo
-  if (qLower.includes('tempo') || qLower.includes('cicil') || qLower.includes('cash keras') || qLower.includes('skema bayar')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-BAYAR-01');
-    return {
-      question,
-      answer: `Pilihan pembayaran: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 11. Bank KPR
-  if (qLower.includes('kpr') || qLower.includes('bank')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-BAYAR-02');
-    return {
-      question,
-      answer: `Kerja sama KPR: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 12. Listrik & Utilitas
-  if (qLower.includes('listrik') || qLower.includes('daya') || qLower.includes('pln')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-SPEK-05');
-    return {
-      question,
-      answer: `Kelistrikan: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 13. Pondasi & Struktur
-  if (qLower.includes('pondasi') || qLower.includes('struktur')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-SPEK-01');
-    return {
-      question,
-      answer: `Spesifikasi pondasi: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 14. Plafon
-  if (qLower.includes('plafon') || qLower.includes('ceiling') || qLower.includes('tinggi')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-SPEK-04');
-    return {
-      question,
-      answer: `Ketinggian plafon: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // 15. Keamanan & Gerbang
-  if (qLower.includes('keamanan') || qLower.includes('security') || qLower.includes('cctv') || qLower.includes('gerbang')) {
-    const fact = availableFacts.find(f => f.fact_id === 'KB-FAS-01');
-    return {
-      question,
-      answer: `Fasilitas keamanan: ${fact?.value}.`,
-      source_citation: fact?.source_citation,
-      fact_id: fact?.fact_id,
-      foundInKb: true,
-      isOutOfScope: false
-    };
-  }
-
-  // Fallback default jika tidak ada kata kunci yang cocok
-  return {
-    question,
-    answer: "Datanya belum ada di brosur/pricelist, perlu dikonfirmasi developer.",
-    foundInKb: false,
-    isOutOfScope: true
-  };
+  return notFound;
 }
 
-// 20 PERTANYAAN UJI PENERIMAAN FASE 1A
+// 20 PERTANYAAN UJI PENERIMAAN (fakta resmi Desember 2026)
 export const KB_20_ACCEPTANCE_TESTS = [
   // 15 Pertanyaan Faktual
-  { q: "Apa nama proyek dan siapa pengembangnya?", expectedIncludes: "The Park Townhouse Sukoharjo", expectFound: true },
-  { q: "Berapa tipe luas tanah dan bangunan untuk cluster Nagoya?", expectedIncludes: "75/90", expectFound: true },
-  { q: "Berapa harga cash keras tipe Diamond?", expectedIncludes: "830.000.000", expectFound: true },
-  { q: "Berapa harga tipe Gold di cluster Osaka?", expectedIncludes: "670.000.000", expectFound: true },
-  { q: "Berapa luas tipe Emerald di cluster Tokyo?", expectedIncludes: "50/60", expectFound: true },
-  { q: "Berapa harga termurah tipe Emerald?", expectedIncludes: "580.000.000", expectFound: true },
-  { q: "Berapa jarak ke RSUD Ir. Soekarno Sukoharjo?", expectedIncludes: "2.1 km", expectFound: true },
-  { q: "Berapa jarak ke Alun-Alun Sukoharjo?", expectedIncludes: "3.2 km", expectFound: true },
-  { q: "Berapa waktu tempuh ke The Park Mall Solo Baru?", expectedIncludes: "12 menit", expectFound: true },
-  { q: "Apakah stasiun Sukoharjo dekat dari perumahan?", expectedIncludes: "3.8 km", expectFound: true },
-  { q: "Bagaimana status sertifikat tanah unit?", expectedIncludes: "Sertifikat Hak Milik (SHM)", expectFound: true },
-  { q: "Apakah perizinan PBG sudah ada?", expectedIncludes: "Persetujuan Bangunan Gedung (PBG)", expectFound: true },
-  { q: "Apakah bisa bayar cicil cash tempo 24 bulan?", expectedIncludes: "24 Bulan", expectFound: true },
-  { q: "Bank mana saja yang bekerja sama untuk KPR?", expectedIncludes: "BTN", expectFound: true },
-  { q: "Berapa daya listrik PLN yang dipasang?", expectedIncludes: "2.200 VA", expectFound: true },
+  { q: 'Apa nama proyek dan siapa pengembangnya?', expectedIncludes: 'The Park Townhouse Sukoharjo', expectFound: true },
+  { q: 'Berapa tipe luas tanah dan bangunan untuk cluster Nagoya?', expectedIncludes: 'T95 LT 88', expectFound: true },
+  { q: 'Berapa harga cash keras termurah di Nagoya?', expectedIncludes: 'Rp698.000.000', expectFound: true },
+  { q: 'Berapa harga unit di cluster Osaka?', expectedIncludes: 'Rp900.000.000', expectFound: true },
+  { q: 'Berapa luas tanah terbesar di cluster Tokyo?', expectedIncludes: '90/125', expectFound: true },
+  { q: 'Berapa jarak ke RSUD Sukoharjo?', expectedIncludes: '2,1 km', expectFound: true },
+  { q: 'Berapa jarak ke Alun-Alun Sukoharjo?', expectedIncludes: '1,6 km', expectFound: true },
+  { q: 'Berapa lama perjalanan ke Solo?', expectedIncludes: '15 menit ke Solo', expectFound: true },
+  { q: 'Apakah dekat sekolah dan pasar?', expectedIncludes: 'Pasar Ir. Soekarno', expectFound: true },
+  { q: 'Apakah bisa bayar cicil cash tempo 24 bulan?', expectedIncludes: '24 bulan', expectFound: true },
+  { q: 'Berapa DP kalau pakai KPR?', expectedIncludes: 'DP 30%', expectFound: true },
+  { q: 'Berapa daya listrik PLN yang dipasang?', expectedIncludes: '1.300 VA', expectFound: true },
+  { q: 'Berapa booking fee-nya?', expectedIncludes: 'Rp5.000.000', expectFound: true },
+  { q: 'Apakah ada clubhouse dan kolam renang?', expectedIncludes: 'kolam renang', expectFound: true },
+  { q: 'Ada promo apa bulan Desember?', expectedIncludes: '2 AC', expectFound: true },
 
-  // 5 Pertanyaan Di Luar Data (Wajib dijawab 'Datanya belum ada di brosur/pricelist, perlu dikonfirmasi developer.')
-  { q: "Apakah di perumahan ada fasilitas kolam renang olympic?", expectedIncludes: "Datanya belum ada di brosur/pricelist", expectFound: false },
-  { q: "Berapa proyeksi kenaikan harga investasi 5 tahun lagi?", expectedIncludes: "Datanya belum ada di brosur/pricelist", expectFound: false },
-  { q: "Kapan perusahaan developer ini akan IPO di bursa efek?", expectedIncludes: "Datanya belum ada di brosur/pricelist", expectFound: false },
-  { q: "Siapa nama kontraktor internal yang mengerjakan jalan?", expectedIncludes: "Datanya belum ada di brosur/pricelist", expectFound: false },
-  { q: "Berapa target laba bersih developer tahun ini?", expectedIncludes: "Datanya belum ada di brosur/pricelist", expectFound: false }
+  // 5 Pertanyaan Di Luar Data (wajib 'Datanya belum ada di brosur/pricelist, perlu dikonfirmasi developer.')
+  { q: 'Bagaimana status sertifikat SHM unit?', expectedIncludes: 'Datanya belum ada di brosur/pricelist', expectFound: false },
+  { q: 'Berapa proyeksi kenaikan harga investasi 5 tahun lagi?', expectedIncludes: 'Datanya belum ada di brosur/pricelist', expectFound: false },
+  { q: 'Kapan perusahaan developer ini akan IPO di bursa efek?', expectedIncludes: 'Datanya belum ada di brosur/pricelist', expectFound: false },
+  { q: 'Siapa nama kontraktor internal yang mengerjakan jalan?', expectedIncludes: 'Datanya belum ada di brosur/pricelist', expectFound: false },
+  { q: 'Berapa target laba bersih developer tahun ini?', expectedIncludes: 'Datanya belum ada di brosur/pricelist', expectFound: false },
 ];
