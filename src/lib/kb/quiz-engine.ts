@@ -9,137 +9,88 @@ export interface QuizQuestion {
   source_citation: string;
 }
 
+/** Fakta resmi Desember 2026 (docs/fakta-resmi-2026-12.md). Versi lama: docs/backup/quiz-engine.2026-12-04.ts.bak. */
 export const PRODUCT_QUIZ_QUESTIONS: QuizQuestion[] = [
   {
     id: 1,
-    question: "Apa konsep arsitektur utama yang diusung oleh The Park Townhouse Sukoharjo?",
-    options: [
-      "Modern Klasik Eropa Mediterania",
-      "Modern Kontemporer Jepang Zen Tropis",
-      "Minimalis Industri Bata Ekspos",
-      "Rumah Joglo Tradisional Jawa"
-    ],
+    question: "Apa konsep desain rumah The Park Townhouse Sukoharjo?",
+    options: ["Modern Klasik Eropa", "Japandi Modern 2 lantai", "Minimalis Industri 1 lantai", "Joglo Tradisional Jawa"],
     correctOptionIndex: 1,
-    explanation: "Sesuai Brosur Hal. 2, perumahan mengadopsi konsep Modern Kontemporer Jepang Bernuansa Zen Tropis.",
-    source_citation: "Brosur Resmi Hal. 2"
+    explanation: "Rumah 2 lantai bergaya Japandi Modern dengan garasi dalam.",
+    source_citation: "Keterangan unit & 99 Keunggulan",
   },
   {
     id: 2,
-    question: "Berapa tipe unit dan jumlah lantai pada Cluster Nagoya?",
-    options: [
-      "Tipe Gold 60/72 (1 Lantai)",
-      "Tipe Emerald 50/60 (1 Lantai)",
-      "Tipe Diamond 75/90 (2 Lantai, 3 Kamar Tidur)",
-      "Tipe Villa 120/150 (3 Lantai)"
-    ],
+    question: "Tipe apa saja yang tersedia di Cluster Nagoya?",
+    options: ["Hanya T95", "T60 dan T70", "T75, T95, dan T110", "T120 dan T150"],
     correctOptionIndex: 2,
-    explanation: "Cluster Nagoya mengusung Tipe Diamond 75/90 dengan 2 lantai dan 3 kamar tidur.",
-    source_citation: "Pricelist Hal. 1 & Denah Arsitektur"
+    explanation: "Nagoya: T75 (LT 63), T95 (LT 88), T110 (LT 99).",
+    source_citation: "Pricelist Konsumen Desember 2026",
   },
   {
     id: 3,
-    question: "Berapa harga tunai (cash keras) untuk Tipe Emerald di Cluster Tokyo?",
-    options: [
-      "Rp 450.000.000",
-      "Rp 580.000.000",
-      "Rp 670.000.000",
-      "Rp 830.000.000"
-    ],
-    correctOptionIndex: 1,
-    explanation: "Harga cash keras Tipe Emerald 50/60 tercatat Rp 580.000.000.",
-    source_citation: "Pricelist Resmi Hal. 1"
+    question: "Berapa harga cash keras termurah di The Park Townhouse (Desember 2026)?",
+    options: ["Rp580.000.000", "Rp650.000.000", "Rp698.000.000", "Rp830.000.000"],
+    correctOptionIndex: 2,
+    explanation: "Nagoya B.02/B.03/B.04 (T75, LT 63) cash keras Rp698.000.000, belum PPN.",
+    source_citation: "Pricelist Konsumen Desember 2026",
   },
   {
     id: 4,
-    question: "Berapa estimasi jarak dan waktu tempuh menuju RSUD Ir. Soekarno Sukoharjo?",
-    options: [
-      "sekitar 12 km (25 menit)",
-      "sekitar 7.5 km (15 menit)",
-      "sekitar 2.1 km (sekitar 6 menit berkendara)",
-      "sekitar 500 meter (jalan kaki 2 menit)"
-    ],
-    correctOptionIndex: 2,
-    explanation: "RSUD Ir. Soekarno berada di radius sekitar 2.1 km atau 6 menit berkendara dari gerbang perumahan.",
-    source_citation: "Brosur Hal. 4 & OpenStreetMap"
+    question: "Berapa jarak dan waktu tempuh ke RSUD Sukoharjo?",
+    options: ["12 km / 25 menit", "2,1 km / ±4 menit", "7,5 km / 15 menit", "500 m / 2 menit"],
+    correctOptionIndex: 1,
+    explanation: "RSUD Sukoharjo 2,1 km, sekitar 4 menit.",
+    source_citation: "Brosur Lokasi",
   },
   {
     id: 5,
-    question: "Berapa lama pilihan cash bertahap (cash tempo) yang difasilitasi langsung oleh developer tanpa bank?",
-    options: [
-      "Hanya 3 bulan",
-      "6, 12, hingga 24 bulan",
-      "Maksimal 5 tahun",
-      "Tidak ada opsi cash tempo"
-    ],
+    question: "Bagaimana skema cash tempo dari developer?",
+    options: ["DP 30%, cicil 6 bulan", "DP 40%, sisa dicicil rata 12 atau 24 bulan", "Tanpa DP, cicil 5 tahun", "Tidak ada cash tempo"],
     correctOptionIndex: 1,
-    explanation: "Developer memfasilitasi cicilan cash tempo 6, 12, hingga 24 bulan langsung tanpa pihak bank.",
-    source_citation: "Pricelist Resmi Ketentuan Pembayaran"
+    explanation: "Cash tempo 12/24 bulan: DP 40%, sisa dicicil sama rata.",
+    source_citation: "Pricelist Konsumen Desember 2026",
   },
   {
     id: 6,
-    question: "Bagaimana kepastian status legalitas sertifikat per unit di The Park Townhouse Sukoharjo?",
-    options: [
-      "Masih sertifikat induk belum terbagi",
-      "Sertifikat Hak Milik (SHM) sudah pecah per unit",
-      "Hanya Hak Guna Bangunan (HGB) kawasan",
-      "Surat Girik Letter C"
-    ],
+    question: "Berapa booking fee dan bagaimana statusnya?",
+    options: ["Rp1.000.000, hangus", "Rp5.000.000, bagian dari DP", "Rp10.000.000, terpisah dari DP", "Gratis"],
     correctOptionIndex: 1,
-    explanation: "Setiap kavling sudah memiliki Sertifikat Hak Milik (SHM) yang sudah pecah per unit.",
-    source_citation: "Dokumen Legalitas Pengembang"
+    explanation: "Booking fee Rp5.000.000 per unit dan merupakan bagian dari DP.",
+    source_citation: "Pricelist Konsumen Desember 2026",
   },
   {
     id: 7,
-    question: "Berapa ketinggian plafon (high ceiling) di ruang utama?",
-    options: [
-      "2,8 meter",
-      "3,0 meter",
-      "3,8 meter",
-      "4,5 meter"
-    ],
+    question: "Berapa kamar tidur dan kamar mandi pada tipe T110?",
+    options: ["2 KT, 1 KM", "3 KT, 2 KM", "4 KT, 3 KM", "5 KT, 4 KM"],
     correctOptionIndex: 2,
-    explanation: "Ketinggian plafon ruang utama mencapai 3,8 meter untuk sirkulasi udara dingin optimal.",
-    source_citation: "Brosur Arsitektur Hal. 3"
+    explanation: "T110: 4 kamar tidur, 3 kamar mandi, garasi 2 mobil. T75/T95: 3 KT, 2 KM.",
+    source_citation: "Keterangan unit (user)",
   },
   {
     id: 8,
-    question: "Bagaimana penataan instalasi utilitas kelistrikan dan drainase di perumahan?",
-    options: [
-      "Tiang listrik kabel udara di sepanjang jalan",
-      "Underground utilities (kabel listrik & drainase tertutup)",
-      "Drainase terbuka di pinggir jalan paving",
-      "Generator komunal diesel"
-    ],
-    correctOptionIndex: 1,
-    explanation: "Kawasan menggunakan sistem underground utilities sehingga rapi bebas kabel menggantung.",
-    source_citation: "Brosur Kawasan Hal. 6"
+    question: "Biaya apa yang ditanggung developer pada pricelist Desember?",
+    options: ["PPN", "Biaya KPR", "Biaya balik nama (BPHTB, PPJB, AJB)", "Tidak ada"],
+    correctOptionIndex: 2,
+    explanation: "Biaya balik nama (BPHTB, PPJB, AJB) ditanggung developer; harga belum termasuk PPN.",
+    source_citation: "Pricelist Konsumen Desember 2026",
   },
   {
     id: 9,
-    question: "Berapa kapasitas daya listrik PLN standar per unit?",
-    options: [
-      "900 VA",
-      "1.300 VA",
-      "2.200 VA",
-      "3.500 VA"
-    ],
-    correctOptionIndex: 2,
-    explanation: "Setiap unit disuplai daya listrik PLN 2.200 VA saluran bawah tanah.",
-    source_citation: "Brosur Spesifikasi Teknis Hal. 5"
+    question: "Berapa daya listrik PLN per unit?",
+    options: ["900 VA", "1.300 VA, siap upgrade 2.200/4.400 VA", "3.500 VA", "5.500 VA"],
+    correctOptionIndex: 1,
+    explanation: "PLN 1.300 VA dan siap upgrade ke 2.200 atau 4.400 VA.",
+    source_citation: "Brosur Spesifikasi",
   },
   {
     id: 10,
-    question: "Berapa jarak tempuh menuju pusat gaya hidup Solo Baru (The Park Mall & Pakuwon Mall)?",
-    options: [
-      "sekitar 8.5 km (sekitar 12-13 menit berkendara)",
-      "sekitar 25 km (45 menit)",
-      "sekitar 1.5 km (3 menit)",
-      "sekitar 18 km (30 menit)"
-    ],
+    question: "Fasilitas apa yang ada di clubhouse?",
+    options: ["Kolam renang, gym, F&B, mini golf, game center", "Hanya taman bermain", "Lapangan futsal dan masjid", "Belum ada fasilitas"],
     correctOptionIndex: 0,
-    explanation: "The Park Mall dan Pakuwon Mall Solo Baru dapat dicapai dalam waktu sekitar 12 menit (8.5 km).",
-    source_citation: "Brosur Hal. 4 & OpenStreetMap"
-  }
+    explanation: "Clubhouse (di Nagoya, untuk semua penghuni): kolam renang, gym, F&B, mini golf 9 hole, game center.",
+    source_citation: "Brosur Clubhouse & 99 Keunggulan",
+  },
 ];
 
 export function gradeQuiz(answers: { [questionId: number]: number }): {

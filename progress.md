@@ -1,4 +1,4 @@
-# Progress Handover Log
+﻿# Progress Handover Log
 
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
@@ -139,112 +139,152 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Verifikasi: Seed `reza.clipper@gmail.com` (`CLIPPER`) ke PostgreSQL, `rtk bun test tests/developer-user-management.test.ts` (7 pass, 0 fail), `rtk bun run build` (`✓ built in 1.17s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
 - Berikutnya: Push ke `IT-kantor` selesai.
 
-## P-206 | 2026-12-03 | Ubah Skema Komisi Referral Partner Menjadi 2% (Hapus Flat Fee Rp 5 Jt)
+## P-206 | 2026-12-04 | Sinkron branch IT-kantor ke main + deploy hades
 - Oleh: Saya (IT-kantor)
 - Status: selesai
-- Ubah: `src/lib/foundations/partner-scheme-config.ts` (`DEFAULT_PARTNER_CONFIG.referralPartner` diubah menjadi `feeType: 'PERCENTAGE'`, `defaultAmount: 2.0`), & `src/components/ReferralProgramPage.tsx` (tampilkan `2%`, hitung komisi `2%` dari harga unit proyek terpilih saat akad, perbarui label form & modal konfigurasi, serta kunci tab hanya 1 sesuai role untuk `SALES_PARTNER`/`REFERRAL_PARTNER`).
-- Alasan/keputusan: Menyamakan skema komisi Referral Partner dan Sales Partner menjadi 2% tanpa nominal flat Rp 5 juta.
-- Verifikasi: `rtk bun run build` (`✓ built in 1.42s`).
-- Berikutnya: Push ke `IT-kantor` selesai.
+- Ubah: merge `origin/IT-kantor` (30 commit Retr0desk: partner/SP/Referral/Clipper, wallet, proyek dinamis) ke `feat/video-v4-fakta-resmi`, fast-forward `main` = 46ef889, push. Konflik hanya `progress.md` (dipakai versi kita, keputusan user; ID P-194..P-222 di IT-kantor tumpang tindih dengan milik kita).
+- Server: pg_dump `~/db-backup/sales_os-pre-p205-20261204-1350.dump`; migrasi 0048 (avatar_url) + 0049 (deleted_at/by); bundle dari 46ef889 (WIP ERP `server/index.ts` TIDAK ikut), backup `dist-server.mjs.pre-p205-*`; frontend backup `~/www-backup-pre-p205-20261204-1352.tgz`.
+- Verifikasi: tsc bersih; bun test 354 lolos / 8 gagal (sama persis sebelum merge, DB lokal kurang kolom `subtotal_idr`); health 200; 70 endpoint GET tanpa login 0x 5xx; situs publik + aset 200; log error bersih.
+- Berikutnya: uji GET per role dengan login asli (sesi buatan ditolak guard); tim IT-kantor sebaiknya pull main.
+- Catatan: HERMES_MEDIA_PAUSED tetap true.
 
-## P-205 | 2026-12-03 | Otomatisasi Identitas Pengirim pada Portal Mitra (`SALES_PARTNER` & `REFERRAL_PARTNER`)
+## P-205 | 2026-12-04 | Video jualan: nada ajakan naik + bank hook baru, kalimat selalu beda
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `src/components/ReferralProgramPage.tsx` (saat login sebagai `SALES_PARTNER`/`REFERRAL_PARTNER`, sembunyikan input ganda Model Kemitraan, Nama Pengirim, WA Pengirim, & Kategori Rekanan karena otomatis diambil dari akun login; ubah input **Tipe Unit Minat** menjadi dropdown dinamis dari `loadUnitsForProject(projectId)`; perbaiki `landingTargetUrl` agar dinamis sesuai proyek), & `src/App.tsx` (kirim `userName` & `userPhone` ke `ReferralProgramPage`).
-- Alasan/keputusan: Mencegah mitra eksternal menginput ulang data dirinya saat mendaftarkan calon pembeli.
-- Verifikasi: `rtk bun run build` (`✓ built in 1.12s`).
-- Berikutnya: Push ke `IT-kantor` selesai.
+- Status: sebagian (pilot generate berjalan)
+- Ubah: `server/video-director/selling.ts` (10 hook: HARGA, TEBAK, LOKASI, BALIK_NAMA, PROMO, BOOKING, CLUBHOUSE, KELUARGA, AMAN, BAYAR; banyak varian per ketukan dipilih menghindari kalimat 30 hari terakhir; narasi per frasa + arahan nada `DELIVERY:` (fact/tease/cta/wow/close) + gestur ajakan; clubhouse Nagoya sah untuk semua cluster), `server/content-media-worker.ts` (`recentLines` dari render_meta.vo 30 hari), `tests/selling-video.test.ts` (41 tes).
+- Alasan/keputusan: user: "Yuk, lihat" pilot P-203 datar; minta hook lebih menjual soft selling dari data resmi; kalimat harus selalu beda; langsung 1 video penuh.
+- Verifikasi: bun test selling+director 41/41, tsc bersih. Pilot: slot-d28-s3 presenter Veo Lite (40 kredit), hook PROMO.
+- Catatan: batas prompt 320 kata, cakupan suara min 65% (composer potong setelah ucapan). Cek nada otomatis (pitch) belum ada di sistem.
 
-## P-204 | 2026-12-03 | Aktifkan Seed Password Partner di `.env` & Role `SALES_PARTNER` / `REFERRAL_PARTNER` di Kelola User
+## P-204 | 2026-12-04 | Knowledge Base & kuis SE pakai fakta resmi
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `.env` (tambah `DEVOS_PARTNER_SEED_PASSWORD`, gitignored), `server/auth.ts` (tambah `DIGITAL_MARKETING`, `SALES_PARTNER`, `REFERRAL_PARTNER` ke `BASIC_ORG_ROLES`), & `src/components/OrgUserManagementPage.tsx` (tampilkan opsi `SALES_PARTNER` & `REFERRAL_PARTNER` di form & filter Kelola User).
-- Alasan/keputusan: Memungkinkan seed akun mitra (`dimas.property.solo@gmail.com` & `anita.wijaya92@gmail.com`) serta pembuatan/reset password akun mitra lewat Kelola User tanpa hardcode password di kode.
-- Verifikasi: `rtk bun test tests/developer-user-management.test.ts` (7 pass, 0 fail), `rtk bun run build` (`✓ built in 1.01s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
-- Berikutnya: Restart server lokal agar seed akun partner dari `DEVOS_PARTNER_SEED_PASSWORD` terproses.
+- Status: selesai (lokal, belum deploy/commit)
+- Ubah: `src/lib/kb/the-park-facts.ts` (tulis ulang: pricelist Des berlaku s.d. 31-12, brosur, keterangan unit, 99 Keunggulan), `src/lib/kb/qa-engine.ts` (rute kata kunci -> fakta, fakta kedaluwarsa disaring, SHM/PBG/stasiun/mal = "belum ada"), `src/lib/kb/quiz-engine.ts` (10 soal baru), `tests/knowledge-base.test.ts`.
+- Alasan/keputusan: data lama salah (Diamond/Gold/Emerald, harga 580-830 jt, jarak OSM, plafon 3,8, SHM, listrik 2200, bank BTN). User: yang ambigu jangan disebut. AI WA tidak terdampak (pakai `PLAYBOOK_UNIT_CATALOG`).
+- Verifikasi: bun test knowledge-base + 2 checklist + video = 55/55; tsc file KB bersih.
+- Berikutnya: deploy bersama P-203.
+- Catatan: backup versi lama di `docs/backup/*.2026-12-04.ts.bak`.
 
-## P-203 | 2026-12-03 | Ganti Hardcode `PT Andara Rejo Makmur` di Admin, Ekspor Surat Cinta, Landing & Buyer Pack
+## P-203 | 2026-12-04 | Video Jualan v4: Presenter / POV, Fakta Resmi, 20–30 dtk (lokal, belum deploy)
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `src/App.tsx` (kolom Rekening Valid Admin & `currentDevCompany` memakai nama perusahaan/proyek aktif), `src/components/LoveLetterViewerModal.tsx` (terima prop `developerName` untuk ekspor DOCX/PDF & claim ledger), `src/components/PublicProjectSitePage.tsx` (hapus fallback `The Park Townhouse Sukoharjo` & `PT Andara Rejo Makmur`), & `src/components/pipeline/BuyerPackModal.tsx` (ganti teks statis `PT Andara Rejo Makmur` dengan istilah netral pengembang).
-- Alasan/keputusan: Mencegah nama PT/proyek lama muncul di dokumen/tabel tenant lain.
-- Verifikasi: `rtk bun run build` (`✓ built in 975ms`).
-- Berikutnya: Push ke `IT-kantor` selesai.
+- Status: sebagian (kode lokal + tes; belum deploy, belum pilot berbayar)
+- Ubah: `server/video-director/selling.ts` (baru: kerangka 4 klip HOOK->bukti luar->interior->lokasi/legal+ajakan, rotasi PRESENTER/POV, hook HARGA/LOKASI/LEGAL/BAYAR, angka dari `PLAYBOOK_UNIT_CATALOG` + jarak KB, angka diucapkan sebagai kata, pemeriksa jualan), `server/video-composer.ts` (klip 7 dtk, dissolve 0,35, kapsul fakta di layar, subtitle bergiliran, outro resmi dipotong 2,6–5,1 dtk), `server/content-media-worker.ts` (slot Reels pakai planner v4, kirim `model` video ke Hermes), `tests/selling-video.test.ts`.
+- Alasan/keputusan: analisis user 4 Des — v3 "no selling" (larangan angka/harga, 12 kata/klip, wajah dilarang, outro 31%). User ACC: presenter AI wajah penuh, harga di layar & suara, fakta lokasi dari KB, rotasi presenter/POV.
+- Verifikasi: `bun test tests/selling-video.test.ts tests/video-director.test.ts` 31/31 (504 kombinasi lolos pemeriksa); tsc file berubah bersih; `bun build` OK; uji compose lokal 0 kredit OK. Probe UI Flow (tanpa submit): `Veo 3.1 - Lite` 10 kredit/klip, `Omni 1.2 Flash` 24 kredit/klip, Bahan tersedia di keduanya; status Flow dikembalikan ke Nano Banana Pro.
+- Tambahan (permintaan user): outro 4 dtk TANPA suara bawaan outro, diganti sound logo sintetis `outroSfxFilter` (whoosh lembut + chime Cmaj7 bergema + pad, fade halus; dicek spektrum & level); klip 6,8 dtk -> total 29,8 dtk; unit yang disebut judul slot dipakai video; `VIDEO_FORCE_DELIVERY` (hanya proses pemicu pilot). Tes 32/32.
+- Server (izin user): `/opt/flow-service/flow_engine.py` dipatch (multi-referensi `a|b`, `MODEL_NOT_SELECTED` bila model tak terpilih; backup `flow_engine.py.bak-p203-1121`), flow-api restart sehat. Presenter dibuat Nano Banana Pro (0 kredit) -> diunggah sebagai aset `presenter-andara-01.jpg` di project `ac76e6ca-a6eb-4b34-9654-a71d87ed42c0` (salinan `/opt/flow-service/refs/`). Chrome Flow kini membuka project itu (pagi ini engine sempat membuat project baru `6c26423e` tanpa aset rv2).
+- Pilot (izin user, 40 kredit): `slot-d28-s3` presenter Veo 3.1 Lite via `trigger_slot_video.ts` -> 4 klip DONE 11:35-11:43 WIB, READY. QC: presenter konsisten 4 klip, rumah sesuai render, ucapan persis naskah. `Downloads\video_v4_presenter_veo_lite.mp4` (1080x1920, -14 LUFS, 32,4 dtk karena naskah lama 13-15 kata).
+- Perbaikan dari pilot: composer potong klip mengikuti akhir ucapan (`trimToSpeech`) + audio per klip ikut dipotong (sebelumnya suara bergeser ±2 dtk); `detectSpeech` salah anggap jeda antarkalimat sebagai akhir (kalimat terakhir hilang) -> hanya hening di ujung klip; naskah dipadatkan maks 13 kata, selesai < 6 dtk (target total ±28 dtk); kecepatan bicara terukur 2,2 kata/dtk. Re-compose 0 kredit OK.
+- Catatan: bug lama engine gambar — job gambar presenter mengunduh tile lama (poster), bukan tile baru; gambar benar diambil manual dari grid.
+- Review user: "baru kali ini puas". Permintaan: teks fakta di atas layar DIHAPUS, cukup subtitle bawah -> `chip`/`factChips` dibuang dari planner, composer, worker, tes; re-compose 0 kredit `Downloads\video_v4_presenter_tanpa_teks_atas.mp4`.
+- Audit sumber fakta (pertanyaan user): TERVERIFIKASI dari `public/brand/pricelist-desember-2026.pdf` = harga cash, LT, tipe (= LB), cash tempo 12/24 bln (DP 40%). BELUM TERVERIFIKASI (hanya `the-park-facts.ts` 19 Nov oleh tim, sitasi "Brosur Hal. x" tanpa dokumen di repo, file yang sama salah tipe/harga) = plafon 3,8 m, SHM pecah per unit, PBG, one gate/security 24 jam, jarak menit ("Analisis OpenStreetMap"), carport.
+- Data resmi dari user (keterangan unit + 3 gambar brosur) -> `docs/fakta-resmi-2026-12.md`. `selling.ts`: semua video Veo 3.1 - Lite (POV juga, keputusan user); jarak lama (stasiun 7, alun 8, RSUD 6, mal 12) diganti brosur (pusat kota 1, Solo 15, alun 3, RSUD 4); plafon 3,8/SHM/gerbang dijaga/carport dibuang; hook LEGAL -> PROMO (balik nama ditanggung + bonus 2 AC); kamar & garasi per tipe; promo/bayar/harga hilang setelah pricelist kedaluwarsa. Tes 36/36, tsc bersih.
+- Catatan: `the-park-facts.ts` TIDAK dipakai AI WA (WA pakai `PLAYBOOK_UNIT_CATALOG` = pricelist Desember); file lama itu hanya dipakai halaman Knowledge Base, `/api/faq/grounded`, `/api/knowledge/scoped-search` dan masih memuat jarak/plafon/SHM/tipe-harga lama.
+- "Surat Cinta 99 Keunggulan" (user) -> `docs/fakta-resmi-2026-12.md` (clubhouse, keamanan, Gold/Diamond, konflik). LB pricelist ("Tipe") vs 99 Keunggulan beda di 8 unit (mis. Nagoya A.06 T95 vs LB 70; pilot menyebut 95!) -> user: LB ikut pricelist (`LB_CONFLICT` dibuang, pilot A.06 "95" benar), listrik 1300 VA bisa upgrade, jalan 8 m, yang ambigu jangan disebut; penutup bergantian sekolah/masjid vs clubhouse+kolam renang. Tes 38/38.
+- Berikutnya: deploy bundle API (tanpa WIP ERP `server/index.ts`); judul/caption slot kalender masih harga November.
+- Catatan: nama model wajib persis teks menu (`Veo 3.1 - Lite`, bukan `Veo 3.1 Lite`; salah nama = diam-diam tetap model lama). `the-park-facts.ts` tipe/harga (Diamond 75/90, Osaka Gold 60/72, Tokyo Emerald) BERTENTANGAN dengan pricelist Desember — v4 hanya pakai pricelist. Planner soft-selling lama (`director.ts planVideo`) tidak dipakai worker lagi; hapus setelah pilot v4 disetujui.
 
-## P-202 | 2026-12-03 | Ganti Data Hardcoded Dashboard Direksi, TL, ADMIN, DM, & Dropdown SE ke DB
+## P-202 | 2026-12-04 | Blueprint Arsitektur v2.0: 100 Cloudphone + Stateless Video Clipper (Hermes + 9Router + Contabo VPS 8 vs VPS 12)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
-- Ubah: `server/index.ts` (`/api/dashboard/summary` menghitung `portfolioProjects` dari `projects_registry`, `project_units`, dan `pipeline_leads`), `src/App.tsx` (hapus `DIREKSI_PROJECTS`, `ESCALATION_DATA`, `IT_AUDIT_LOGS`, `LIVE_SLA_LEADS`, `SE_LEAD_FEEDBACKS`, `AI_AD_INSIGHTS`; hubungkan Portofolio Direksi, KPI TL/ADMIN/DM, tombol `Tim SE (...)` Admin, serta feed eskalasi/SLA/audit/kampanye/feedback ke `realSummary` + `projects`), `src/components/CrmPipelineView.tsx` & `src/components/DailyRouteViewer.tsx` (dropdown SE membaca `seTeamPerformance` dari `/api/dashboard/summary`).
-- Alasan/keputusan: Menghilangkan angka & nama user/proyek dummy agar seluruh role menampilkan data tenant/proyek aktual dari PostgreSQL.
-- Verifikasi: `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail), `rtk bun run build` (`✓ built in 1.00s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
-- Berikutnya: Push ke `IT-kantor` selesai.
+- Ubah: `docs/cloudphone/arsitektur-server-100-cloudphone-contabo.md` & `Downloads\Blueprint_Arsitektur_100_Cloudphone_VPS8_vs_VPS12_Abiyyu.pdf` (blueprint v2.0 dirancang oleh Abiyyu Abdiffatir Al Majid: topologi 2-node Hermes + 9Router di `hades` ↔ Contabo Worker EU via Tailscale, penghematan & isolasi server `developer_sales_os`, Stateless Google Drive Media Pipeline + *on-the-fly hash variation* memangkas disk ke ~135–165 GB, jadwal 100 akun/hari Rolling Queue 2 HP + *Adaptive Rest* maks 1×/minggu saat traffic padat, perbandingan komprehensif Contabo Cloud VPS 8 `$18,65/bln` `300 GB SSD` vs Cloud VPS 12 `$33,30/bln` `400 GB SSD` No Setup Fee, 9 pilar optimasi ultra-ringan, BEP & roadmap).
+- Alasan/keputusan: User memilih orkestrator Hermes + AI 9Router (bukan n8n), Stateless GDrive Pipeline agar disk sangat ringan, 100 akun/hari + Adaptive Rest (maks 1×/minggu saat traffic padat), perbandingan final Contabo Cloud VPS 8 (`$18,65`, pemenang 100 akun) vs Cloud VPS 12 (`$33,30`, ekspansi 150–200 akun) Region EU (`$0` tambahan, No Setup Fee) bayar bulanan, dan kredit perancang Abiyyu Abdiffatir Al Majid.
+- Verifikasi: Pengukuran live `hades` + render PDF Edge headless & QC visual seluruh halaman.
+- Berikutnya: Uji template *Headless-Lite* (`540x960 @10fps`) + sidecar proxy `sing-box` + `uiautomator2` di `hades` sebelum provisioning Contabo.
 
-## P-201 | 2026-12-03 | Dinamisasi Hardcode The Park / Sukoharjo pada UI, CRM, Website, AI & WA Engine
+## P-201 | 2026-12-04 | Audit Arsitektur Cloudphone `hades` & Uji Live Otomasi Instagram (`phone-01`)
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `src/App.tsx` (dashboard SE/SM & input cluster unit dinamis per proyek aktif), `src/components/JalurProyek.tsx` & `src/lib/website-generator/website-engine.ts` (hapus fallback `'Sukoharjo'`), `src/components/CrmPipelineView.tsx` (dropdown unit dinamis dari `loadUnitsForProject`), `server/ai-engine.ts` & `server/wa-turn-engine.ts` (dukung `projectId`, `projectName`, `projectLocation`, `tenantId`, `tenantName` tanpa hardcode The Park untuk proyek lain; socket Baileys tetap tidak tersentuh).
-- Alasan/keputusan: Memastikan proyek/tenant selain The Park Townhouse Sukoharjo memakai identitas, unit, lokasi, dan konteks AI/WA masing-masing.
-- Verifikasi: `rtk bun test tests/projects-data.test.ts tests/wa-pricelist.test.ts tests/wa-recommend-score.test.ts tests/dev26-and-company-accounts.test.ts` (33 pass, 0 fail), `rtk bun run build` (`✓ built in 1.03s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
-- Berikutnya: Push ke `IT-kantor` & komparasi dengan `origin/main`.
+- Status: selesai (uji coba live di `hades`, tanpa perubahan kode repo)
+- Ubah: tidak ada file repo diubah; aktivasi live kontainer `phone-01` (`redroid/redroid:11.0.0_houdini`, `Samsung SM-A546E`) di `hades` via `/opt/redroid/phones.sh start phone-01` (`127.0.0.1:5551`).
+- Temuan arsitektur: `hades` (4 vCPU / 7.8 GB RAM / 58 GB disk, tanpa GPU) menampung 5 Redroid (`phone-01..05`, limit 1.8 GB/2 vCPU, APK IG+TikTok terinstal, data ~4.15 GB) + `rustdesk-server` baru + stack produksi (PM2, Postgres, Flow, n8n). Kapasitas aman 1 phone aktif bergantian; celah utama: tanpa proxy residential per device (1 IP VPS), UFW inactive (port 3000/3050/5678/8000/21115-21119 terbuka `0.0.0.0`), dan 2 image Redroid tak terpakai (~6 GB).
+- Verifikasi: `phone-01` stabil (`OOM=false`, CPU ~1.3–5.6%, RAM ~1.0/1.76 GiB, host free 4.5 GiB); akses layar via SSH tunnel + `scrcpy --tcpip=127.0.0.1:5551 --no-audio` sukses (tanpa audio karena Redroid Android 11 tanpa encoder `opus`); uji otomasi ADB + UI hierarchy berhasil login IG, like post terbaru `@Alexanderr__iii` (`Liked`, `selected=true`), dan kirim komentar `"keren bang"` di post terbaru `@fadiljaidi` (`VERIFY=OK`, 33 dtk).
+- Berikutnya: pertimbangkan daemon `uiautomator2` (pangkas durasi dump UI), tambah proxy residential per phone, hardening UFW, dan hapus 2 image Redroid tak terpakai.
+- Catatan: `phone-01` masih dalam keadaan menyala (`Up`) di `hades`; matikan dengan `sudo /opt/redroid/phones.sh stop phone-01` jika tidak dipakai.
 
-## P-200 | 2026-12-03 | Hapus Hardcode `Sukoharjo` pada Proyek Baru & Surat Cinta 99
+## P-200 | 2026-12-03 | Video v3.1: Tanpa Musik BGM (Suara Manusia + Suasana Saja) & Outro Resmi `outro-the-park.mp4`
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `src/lib/love-letter/love-letter-engine.ts` (`localizeText` mengganti referensi `Sukoharjo`/`Solo Baru`/`Surakarta` dengan `projectLocation` proyek aktif), `src/components/LoveLetterViewerModal.tsx` (terima `projectLocation` & `projectType`, re-generate otomatis bila cache lama masih bertuliskan `Sukoharjo`), & `src/App.tsx` (hapus `defaultValue="Mandan, Sukoharjo"` pada form `+ Tambah Proyek`, hapus akhiran `Sukoharjo` di banner SM, dan kirim `projectLocation`/`projectType` ke `LoveLetterViewerModal`).
-- Alasan/keputusan: Proyek baru di luar Sukoharjo sebelumnya otomatis terisi `Mandan, Sukoharjo` dan menampilkan narasi Surat Cinta 99 bernuansa Sukoharjo.
-- Verifikasi: `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail) & `rtk bun run build` (`✓ built in 1.01s`).
-- Berikutnya: Push ke `IT-kantor` jika diminta user.
+- Status: selesai, live di `hades` (`dist-server.mjs.pre-p200` backup, PM2 online), `HERMES_MEDIA_PAUSED=true` tetap aktif
+- Ubah:
+  - Aset baru `public/brand/outro-the-park.mp4` (4.1 MB, `9.97s`, video outro resmi The Park Townhouse Sukoharjo + kontak Marketing Gallery, WA Mr. Andara `0882-0073-92379`, FB/IG/TikTok) disalin ke repo lokal & `hades:/home/Hades01/developer-sales-os-api/public/brand/outro-the-park.mp4`.
+  - `server/video-composer.ts`: tambah `normalizeOutroVideo` (`1080x1920` 30fps, audio `-16 LUFS` + fade-out ujung `0.35s`) dan sambung klip terakhir ke `outro-the-park.mp4` lewat `xfade=transition=fade:duration=0.6` + `acrossfade=d=0.6:c1=qsin:c2=qsin`; nonaktifkan teks `endCard` saat memakai outro resmi (agar tidak menabrak info kontak outro); matikan seluruh BGM musik & `outro_pad.wav` sehingga audio klip murni suara manusia + suasana sekitar (loudnorm akhir `-14 LUFS`, `alimiter`).
+  - `server/content-media-worker.ts`: berhenti mengirim `bgmMood` ke composer & hapus penambahan kredit CC BY BGM ke caption.
+- Alasan/keputusan: Permintaan user 2026-12-03 — video tanpa musik (cukup suara manusia + suasana sekitar) & ganti outro dengan video outro resmi yang diberikan user.
+- Verifikasi: `rtk bun test tests/video-director.test.ts` (`21/21 pass, 3924 expect`); build bersih `dist-server.mjs` (`8.90 MB`, `pushSalesEventToErp=0`, tanpa WIP ERP `server/index.ts`); deploy ke `hades` + test re-compose **0 kredit Flow** pada `raka@andararejomakmur.co.id slot-d27-s2-sales_in_house` -> `READY` (`1080x1920` H.264+AAC, `31.97s`, `25.67 MB`), disalin ke `Downloads\video_v3_tanpa_musik_outro_resmi.mp4` & lolos QC visual 5-frame.
+- Berikutnya: Review user atas `video_v3_tanpa_musik_outro_resmi.mp4`; commit & push perubahan video (tanpa WIP ERP); buka `HERMES_MEDIA_PAUSED=false` hanya atas izin user.
 
-## P-199 | 2026-12-03 | Hapus Hardcode Status `Selesai` & Tambah Inisialisasi + Unggah Dokumen Proyek
+## P-199 | 2026-12-03 | Laporan Harian IT 3 Des (Video v3 + Agents Clipper + Analisis Server & 5 Cloudphone)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
-- Ubah: `src/components/JalurProyek.tsx` (hapus hardcode `COMPLETED` di `PIPELINE_STAGES` & `isPark`, tambah tombol `Inisialisasi Ulang`, serta input unggah Brosur & Pricelist di modal Tahap 1 agar `Selesai` hanya aktif setelah dokumen diunggah), `src/lib/projects/projects-data.ts` (hapus fallback file palsu pada `saveNewProject` & tambah `updateProjectDocuments`), & `src/App.tsx` (kirim string kosong jika tidak ada file saat buat proyek & teruskan `onProjectUpdated` ke `JalurProyek`).
-- Alasan/keputusan: Sebelumnya Tahap 1–4 otomatis berstatus `Selesai` dan menampilkan nama file fallback meski brosur belum diunggah.
-- Verifikasi: `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail) & `rtk bun run build` (`✓ built in 1.07s`).
-- Berikutnya: Push ke `IT-kantor` jika diminta user.
+- Ubah: `Downloads\Laporan_Harian_Divisi_IT_3_Desember_2026_ABIYYU.pdf` (23 hlm, gaya IT-LH-02; sumber HTML di scratchpad, render Edge headless). Rangkum P-193..P-198 + P-194 clipper.
+- Temuan server (read-only, tanpa ubah): 5 redroid `phone-01..05` (`redroid/redroid:11.0.0_houdini`, privileged, 1800m/2 CPU, ADB 127.0.0.1:5551-5555, profil merek palsu, data `/opt/redroid/devices/*/data`, `/opt/redroid/phones.sh` start|stop|install|status, APK IG+TikTok) semua Exited(137) sejak 2 Des 09:12; hades 4 vCPU/7,8 GB -> aman 1 ponsel, 2 batas, 5 mustahil. Port 3000/3050/5678/8000 listen 0.0.0.0 (cek firewall). Image `11.0.0-latest`/`_ndk` tak terpakai 3,6 GB.
+- Clipper: `agents.json` tanpa kunci `video-clipper-agy` (default ON); stok "sisa 13 unit" statis di `product_facts.md`; output ±35 MB tanpa retensi; 5/5 job ok.
+- Berikutnya: keputusan manajemen kebijakan buzzer + opsi kapasitas; fakta clipper dari DB; R5 QC.
 
-## P-198 | 2026-12-03 | Tampilkan Menu `Jalur Proyek (8 Tahap)` Permanen di Sidebar `DIREKSI`
+## P-198 | 2026-12-03 | Video v3: Katalog Render Arsitek Wajib per Klip, Interior Siang, Suara Terkunci, Penutup Undangan
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `src/App.tsx` (tambah item menu `Jalur Proyek (8 Tahap)` pada blok sidebar `role === 'DIREKSI'`).
-- Alasan/keputusan: Sebelumnya `Jalur Proyek (8 Tahap)` tidak ada di sidebar `DIREKSI`, sehingga setelah membuat proyek baru dan berpindah menu lain, Direksi tidak bisa kembali membuka `/jalur-proyek`.
-- Verifikasi: `rtk bun run build`.
-- Berikutnya: Push ke `IT-kantor` jika diminta user.
+- Status: sebagian (live di hades 12:40 WIB, backup `dist-server.mjs.pre-p198-1240`, health 200, media tetap PAUSED; pilot 1 READY)
+- Ubah: `server/video-director/ref-catalog.ts` (baru, 66 render bertag cluster/frame/cahaya/potret/tipe/komposisi), `director.ts` (`resolveReferences` per video: cluster->frame->cahaya->tipe->potret, tanpa ulang, waktu maju; `lightFromReference`; FRAME = komposisi render; `NARRATOR_VOICE`; `SOFT_INVITE` cek klip akhir + fallback VO), `formats.ts` (interior hanya siang, 20+ format alur diubah, semua klip akhir undangan lembut), `tests/video-director.test.ts`, `docs/poster-engine/ref-v2/{manifest.json,tag-sheet/}`, `plan-video-v3-konsistensi.md`; backsound baru tanpa drum (ACC user): `public/brand/bgm/{mellow_touching_moments,haru_bittersweet,hangat_heartwarming,tenang_meditation_02}.mp3`, `BGM_TRACKS` warm/haru/fresh/tenang, `bgmMoodFor(shots, seed)` siang hangat|tenang, senja mellow|haru.
+- Alasan/keputusan user: tetap suara Omni (dikunci wanita hangat), interior siang, klip 3 boleh undangan lembut. Temuan: render eksterior SEMUA senja/golden/blue (tidak ada siang) -> cerita pagi diubah jadi siang-dalam -> sore-luar.
+- Verifikasi: `bun test tests/video-director.test.ts` 21/21; 44 format x cluster x tipe x 3 seed = 1062 kombinasi lolos pemeriksa; tsc file video bersih.
+- Unggah Flow: 66/66 `rv2-<key>.jpg` di project `ac76e6ca` via skrip CDP (`Upload media` + `Page.setInterceptFileChooserDialog` + `DOM.setFileInputFiles`, tanpa dialog hak pakai; kadang file chooser tak terbuka -> ulang); attach rv2 diuji OK (0 kredit). File: hades `public/brand/ref-pack-v2/rv2/`.
+- Pilot (izin user, 72 kredit): raka `slot-d27-s2` Nagoya SORE_CLUBHOUSE, ref N15/N10/N38, bgm haru -> READY 26,4 dtk 1080x1920 -14,6 LUFS (`Downloadsideo_sistem_d27s2_Nagoya_SORE_CLUBHOUSE.mp4`). Klip 1 unduhan Flow rusak (NAL error) -> diunduh ulang via tombol Unduh 720p (0 kredit) + `scripts/recompose_slot_video.ts` (`syncSlotFromQueue` diekspor). Akar: jalur unduh/carving flow_engine tanpa cek decode -> dipatch `_mp4_decodes` (backup `flow_engine.py.bak-p198-1255`, flow-api restart, 8090 health 200).
+- Temuan QC: arsitektur sama dengan render; klip 1 Omni menambah kolam & tulisan clubhouse di dinding (dari render); subtitle memuat tanda pisah panjang dari LLM.
+- Berikutnya: review user; R5 QC otomatis + QC suara belum; ganti `—` di VO.
+- Catatan: aset lama `ref-*.jpg` tak dipakai director lagi; lagu lama ber-drum (luxury_warm_01 dkk.) masih di disk, tak dipakai. Jangan `pkill -f` pola yang ada di perintah ssh sendiri (membunuh sesi).
 
-## P-197 | 2026-12-02 | Billing Hanya Midtrans (Invoice Selalu PENDING Hingga Pembayaran Diterima Midtrans)
+## P-197 | 2026-12-03 | Video v2.1: Hook via Narasi, Subtitle Saja (Poppins), Dissolve+Fadeblack, Backsound Sistem + Ducking
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `server/index.ts` (hapus `autoSettle` pada `POST /api/billing/subscribe-plan` & `POST /api/billing/topup-aic` sehingga invoice selalu terbit `PENDING` dan hanya menjadi `PAID` saat webhook `/api/payments/midtrans/webhook` atau `POST /api/payments/check-status` menerima konfirmasi pembayaran Midtrans), & `src/components/billing/TransactionsInvoicesPage.tsx` (modal konfirmasi khusus `Midtrans Snap`, hapus opsi `Transfer Rekening Resmi` & tombol `Bayar Lunas` instan, ganti aksi `PENDING` dengan `Bayar Midtrans` & `Cek Status Midtrans`).
-- Alasan/keputusan: Mencegah status invoice langsung berubah `PAID` sebelum Midtrans benar-benar menerima uang pembayaran.
-- Verifikasi: `rtk bun run build` & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
-- Berikutnya: Push ke `IT-kantor` jika diminta user.
+- Status: sebagian (DEPLOYED 2026-12-03 11:09 & 11:25 WIB, `HERMES_MEDIA_PAUSED=true` tetap; pilot sistem 1 video OK dengan 2 temuan)
+- Ubah: `server/video-composer.ts` (ditulis ulang: grading 1080x1920 per klip, loudnorm per klip -16, `xfade` fade 0.7/fadeblack 0.9 + `acrossfade`, subtitle Poppins SemiBold disinkron `silencedetect` pita suara, tanpa teks hook & logo atas, outro 1080 + kartu akhir Poppins Medium putih, BGM `stream_loop` + `sidechaincompress` kunci pita suara+agate, naik di outro, `loudnorm -14` + `alimiter`), `server/video-director/{director,formats,bible,cinematography}.ts` (narasi klip 1 = hook konkret di 44 format, hookText dihapus, maks 12 kata, AUDIO "NO music", `transitionBetween`, `bgmMoodFor`), `server/content-media-worker.ts` (meta transition/bgmMood, narrations, kredit CC BY ke caption), `scripts/video_director_pilot.ts`, `tests/video-director.test.ts`, aset baru `public/brand/fonts/Poppins-{SemiBold,Medium}.ttf` + `OFL-Poppins.txt`, `public/brand/bgm/{luxury_warm_01,chill_tour_01,corporate_clean_01}.mp3` (Incompetech CC BY dari `/opt/video-clipper-agy`).
+- Alasan/keputusan: user tolak teks hook & font; setuju dissolve + fadeblack dari contoh (fadeblack = luar<->dalam atau lompatan waktu >=2); Omni hanya narator+suasana, musik oleh sistem.
+- Verifikasi: `rtk bun test tests/video-director.test.ts` 17/17 (1023 expect); tsc file video bersih; re-compose 0 kredit klip pilot -> `Downloads\pilot_v2.1_transisi_backsound.mp4` (1080x1920, 26.2 dtk, -14.6 LUFS, LRA 7.9; QC 6 frame OK). Contoh transisi: `Downloads\contoh_transisi_{A_dissolve,B_fadeblack,C_blur}.mp4`.
+- Outro (revisi user: tanpa drum): lagu utama fade 1,5 dtk di awal outro, diganti `public/brand/bgm/outro_pad.wav` (pad akor hangat + denting saat logo tajam, dibuat ffmpeg `aevalsrc`, bebas lisensi). Uji: energi >3 kHz outro turun -40 ke -60 dB, total -14.5 LUFS -> `Downloads\pilot_v2.1_outro_smooth.mp4`.
+- Deploy: bundel dari worktree HEAD + file video (ERP WIP `server/index.ts` TIDAK ikut, cek `pushSalesEventToErp`=0); backup `dist-server.mjs.pre-p197-*`, `pre-p197b-*`; aset `public/brand/{fonts,bgm}` disalin.
+- Pilot sistem (72 kredit): `scripts/trigger_slot_video.ts` (enqueue+poll worker asli, jeda dibuka hanya di proses itu) slot `raka slot-d3-s2` MOFU Osaka -> GOLDEN_KE_BLUE, READY 11:19 WIB, 26.2 dtk, -15.5 LUFS. Terbukti: Omni tanpa musik (sisa non-narasi -40 dB vs -25 dB piano lama), narator bicara detik 0.5-5.8, transisi fade/fadeblack, subtitle/outro/kartu MOFU benar. LLM VO jalan, editor bahasa menolak -> narasi bawaan.
+- Temuan: (1) Omni menulis "Cluster Osaka, koridor Jl..." di klip 1 -> nama diri dihapus dari prompt (deploy 11:25, tes 18/18); (2) klip interior WARM_EVENING tetap terang siang (referensi interior siang mendominasi) -> belum diperbaiki.
+- Berikutnya: user dengar backsound → deploy (salin `public/brand/{fonts,bgm}` juga) → pilot video v2.1 (72 kredit, izin).
+- Catatan: klip pilot lama masih membawa piano Omni → di uji ini musik bertumpuk; bersih baru terbukti di klip baru. Worker hanya menambah BGM bila meta punya `bgmMood` (klip lama tidak). Jumlah format = 44 (bukan 45 seperti laporan P-196).
 
-## P-196 | 2026-12-02 | Fase 3 Feedback QA (F): Jalur Proyek, Riset Pasar Adaptif, Target Dinamis, Link Medsos & Checklist Playbook
+## P-196 | 2026-12-03 | Video v2: Cahaya Megah, Alur 3 Babak, Funnel+Hook, Kartu Akhir (di atas jalur Bahan+Ref Arsitek P-195)
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `src/lib/projects/projects-data.ts` (`elevasiLahan`, `aksesJalan`, `kondisiLegal`, `updateProjectStatus`), `server/index.ts` (`recordAuditLog` pada `POST /api/tenant/projects`), `src/App.tsx` (peringatan duplikat nama/GPS, toggle `Sold Out`, input kondisi fisik lahan, bar `Kembali ke Jalur Proyek` + sub-menu di sub-halaman, `avgPriceIdr` & `seHeadcount` dinamis ke `SalesTargetViewer`, mount `PlaybookDailyChecklist`), `src/components/JalurProyek.tsx` (sub-menu navigasi cepat, unduh Brosur & Pricelist, animasi `Regen`), `src/components/LoveLetterViewerModal.tsx` (auto-init 99 poin sesuai proyek aktif), `src/components/MarketResearchViewer.tsx` (persona adaptif tipe proyek, filter fungsi fasilitas publik, profil proyek di atas kompetitor + >1 kelebihan/kekurangan, label & kesimpulan dinamis + Analisa Lahan & Appraisal multi-tenant), `src/components/SalesTargetViewer.tsx` (sync state saat ganti proyek), `src/components/ContentCalendarViewer.tsx` (tautan akun medsos Official/Sales/Virtual), & `src/components/PlaybookDailyChecklist.tsx` (baru).
-- Alasan/keputusan: Menyelesaikan seluruh poin F dari feedback QA (isolasi multi-tenant termasuk appraisal lahan).
-- Verifikasi: `rtk bun test tests/projects-data.test.ts tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
-- Berikutnya: Push & deploy jika diminta user.
+- Status: sebagian (kode lokal selesai & teruji; BELUM deploy, BELUM pilot kredit — menunggu izin user)
+- Ubah: `server/video-director/cinematography.ts` (LIGHTS dari kosakata tuning visual-bible, `VIDEO_GRADE`, `scale` per frame, `LIGHT_ORDER`), `formats.ts` (hookType/hookText 45 format, +9 BOFU, 22 format diperbaiki), `director.ts` (prompt CAMERA dulu, pemeriksa alur: frame/ref unik, waktu maju, ≥2 skala; pickFormat wajib funnel; rotasi hook; VO writer per peran klip & funnel; `endCardFor`), `video-composer.ts` (grading vibrance/kontras/unsharp + upscale 1080x1920, logo kecil sejak dtk 0, teks hook 0-3 dtk, subtitle 46px di zona aman 70%, kartu akhir per funnel), `content-media-worker.ts` (meta hook/funnel/cluster, recentHookTypes, brief Reels MOFU/BOFU soft selling), `scripts/video_director_pilot.ts`, `tests/video-director.test.ts`, `docs/poster-engine/plan-video-v2-megah.md`.
+- Alasan/keputusan: pilot GOLDEN_KE_BLUE klip 1 & 3 kembar (frame+ref sama), golden hour pucat; audit: 29/35 format lama melanggar aturan alur; video kalender hanya slot MOFU/BOFU tapi BOFU cuma 1 format; brief BOFU minta angka di video. Jalur Bahan + `ARCHITECT_REFERENCES` + lock arsitektur TIDAK diubah (keputusan user).
+- Verifikasi: `rtk bun test tests/video-director.test.ts` 14/14 (877 expect; semua 45 format × 3 cluster × 3 tipe lolos); tsc file video bersih; re-compose 0 kredit klip pilot asli -> `Downloads\pilot_MAX_GOLDEN_KE_BLUE_v2_recompose.mp4` (1080x1920, 25.97 dtk, QC frame: hook/logo/subtitle/kartu BOFU terbaca); UI Flow: gambar 0 kredit, Omni 24 kredit.
+- Berikutnya: user review re-compose → izin deploy hades (media tetap PAUSED) → pilot video v2 3 klip (72 kredit, izin user). Opsi terbuka: video di slot TOFU.
+- Catatan: lock P-195 berisi "Animate only camera, light and atmosphere" → aksi orang/pintu bisa diabaikan Omni; ukur di pilot. Grading tidak bisa mengganti langit pucat; itu tugas prompt LIGHT baru.
 
-## P-195 | 2026-12-02 | Fase 2 Feedback QA (D, E): Prorata Paket & Kuota Real-Time, Soft-Delete User & Audit Log
+## P-195 | 2026-12-03 | Master Reference Pack Arsitek Asli (16 Aset Drive -> Flow), Reference Matrix, Subtitle Tanpa Background, Outro Opsi A (Seamless Blur + Audio Fade), & Uji Render Penuh
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `db/migrations/0049_user_soft_delete_archive.sql` (`deleted_at`, `deleted_by` di `sales_os.app_users`), `server/payment-gateway.ts` (konversi prorata sisa hari saat ganti/upgrade paket + hapus stale override agar kuota langsung ikut berubah), `server/auth.ts` (soft-delete `deleteTenantUser`, filter `deleted_at IS NULL`, `listArchivedTenantUsers`), `server/index.ts` (`GET /api/org/users/archived`, `recordAuditLog` pada CRUD user & pembelian paket), `src/components/billing/TransactionsInvoicesPage.tsx` (tampil sisa hari, refresh `fetchSummary()` setelah beli paket agar bar kuota merah/hijau langsung sinkron, promo perpanjangan, pilihan metode bayar & batas 24 jam), & `src/components/OrgUserManagementPage.tsx` (dropdown proyek, hide/show password, arsip user dihapus).
-- Alasan/keputusan: Eksekusi bertahap Fase 2 (`D–E`) dengan konversi prorata sisa hari dan arsip dokumentasi user untuk IT.
-- Verifikasi: Migrasi lokal `0049`, `rtk bun test tests/developer-user-management.test.ts tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
-- Berikutnya: Lanjut Fase 3 (F: Tambah/Jalur Proyek, Riset Pasar, Target, Kalender, Playbook).
+- Status: selesai, live di `hades` (`dist-server.mjs.pre-p195` backup, PM2 online), `HERMES_MEDIA_PAUSED=true` tetap aktif
+- Ubah:
+  - **Master Reference Pack (16 aset arsitek asli):** Unduh dari Google Drive `11jYy2OCgx6hdNKJ3uyr1L_DU4YNw1IzD` ke `hades:/home/Hades01/developer-sales-os-api/public/brand/ref-pack/` & unggah ke project Flow `ac76e6ca` (Nagoya: `ref-nagoya-{gold,plat,diamond,row,gate,clubhouse}.jpg`; Osaka/Tokyo: `ref-osaka-{unit,gate}.jpg`, `ref-tokyo-{unit,gate}.jpg`, `ref-osaka-tokyo-boulevard.jpg`; Interior: `ref-int-{living,kitchen,dining,bedroom,garden}.jpg`).
+  - **AI Video Director:** `server/video-director/bible.ts` (`ARCHITECT_REFERENCES`, `HouseType`, selaraskan `VIDEO_ARCHITECTURE_LOCK` & `VIDEO_INTERIOR_LOCK` dengan render arsitek asli), `server/video-director/cinematography.ts` (hapus duplikasi lock interior), `server/video-director/director.ts` (`resolveHouseType`, `resolveReference` matriks `cluster × tipe × shot` agar eksterior/gate/clubhouse/interior memakai render asli; hanya `DETAIL` tanpa referensi), `tests/video-director.test.ts`.
+  - **Video Composer:** `server/video-composer.ts` (hapus background kotak subtitle -> outline `borderw=2` + soft shadow; Opsi A `buildSeamlessBlurOutroClip`: klip terakhir penuh maks `8s` + audio `afade` lembut `1.4s curve=qsin`, frame terakhir klip melarut mem-blur ke emerald gelap `#0B3D2E@0.78`, lalu hanya logo The Park Townhouse di tengah muncul kosong->blur->tajam tanpa logo Andara).
+- Alasan/keputusan: Meningkatkan konsistensi & akurasi visual video Reels terhadap desain arsitek asli per cluster/tipe/ruangan, menghilangkan kotak background subtitle, dan memperbaiki hard-cut audio/visual pada outro (Opsi A disetujui user 2026-12-03).
+- Verifikasi & Percobaan (model `Omni 1.2 Flash`, `720p · 8 dtk · 9:16`, biaya `24 kredit/klip` = `72 kredit/video`, total sesi `144 kredit`):
+  1. **Uji 1 (sebelum upgrade aset, 72 kredit):** `KUNCI_PERTAMA` Nagoya 3 klip (`DETAIL` tanpa ref, `GARAGE_ENTRY` ref lama, `INTERIOR_LIVING` tanpa ref) -> `docs/poster-engine/video-pilot/pilot-20261203/final.mp4` (`25.01s`, `4.4 MB`, disalin ke `Downloads\pilot_KUNCI_PERTAMA_20261203.mp4`). Catatan: temuan lock jendela `08:00–09:00 WIB` di `/opt/flow-service/app.py` (`423` untuk `lane: manual`, lolos via `lane: scheduled`).
+  2. **Uji 2 (re-compose 0 kredit):** uji subtitle tanpa background + outro logo The Park blur-in pada klip `KUNCI_PERTAMA` -> `Downloads\pilot_KUNCI_PERTAMA_v2_outro_blur.mp4` + QC 5-frame. Temuan user: audio/visual masih hard-cut di ujung klip 3 -> diperbaiki ke Opsi A.
+  3. **Uji 3 (maksimal dengan 16 aset arsitek + Opsi A, 72 kredit):** `GOLDEN_KE_BLUE` Nagoya Diamond 3 klip (`STREET_ROW` `ref-nagoya-row.jpg`, `FACADE_HERO` `ref-nagoya-diamond.jpg`, `STREET_ROW` `ref-nagoya-row.jpg`) -> `docs/poster-engine/video-pilot/pilot-max-20261203/final.mp4` (`25.57s`, `5.18 MB`, `720x1280` H.264+AAC, disalin ke `Downloads\pilot_MAX_GOLDEN_KE_BLUE_20261203.mp4`) + lulus QC visual 6-frame.
+  4. **Tes & Build:** `rtk bun test tests/video-director.test.ts` (`7/7 pass, 292 expect`); build bersih `dist-server.mjs` (`8.87 MB` via worktree `HEAD`, tanpa WIP ERP `server/index.ts`), deploy ke `hades` & PM2 restart `online`.
+- Berikutnya: Commit & push perubahan video (tanpa WIP ERP); buka `HERMES_MEDIA_PAUSED=false` hanya atas izin user.
+- Catatan: `server/index.ts` lokal masih memiliki WIP ERP milik orang lain -> jangan di-commit/deploy bersama perubahan video.
 
-## P-194 | 2026-12-02 | Fase 1 Feedback QA (A, B, C): Profil Password/Avatar, Filter Proyek Direksi, & Review Ulang Eskalasi
+## P-194 | 2026-12-02 | AI Video Director v5 (Hermes + Native AGY CLI + FFmpeg + GDrive Watcher + Panel AGY Usage) — [BELUM TERCATAT DI LAPORAN HARIAN, CATAT 3 DESEMBER 2026]
 - Oleh: Saya (IT-kantor)
-- Status: selesai
-- Ubah: `db/migrations/0048_profile_avatar_and_escalation_review.sql` (`avatar_url` di `sales_os.app_users`), `server/auth.ts` (`getUserProfile`/`updateUserProfile` dukung `avatarUrl`, `changeUserPassword`), `server/index.ts` (`POST /api/profile/password`, `PATCH /api/profile` & `PATCH /api/escalations` dukung `Menunggu Review` + `recordAuditLog`), `server/partner-access.ts` (`POST /api/profile/password`), `src/components/ProfilePage.tsx` (ganti password + hide/show + upload/hapus foto profil), & `src/App.tsx` (avatar sidebar, `onUpgradeRequest` ke `transactions`, filter proyek Portofolio Direksi, tombol `Review Ulang` eskalasi).
-- Alasan/keputusan: Eksekusi bertahap Fase 1 dari rencana QA (`A–C`) beserta pencatatan log aktivitas tim.
-- Verifikasi: Migrasi lokal `0048`, `rtk bun test tests/totp-2fa-guardrails.test.ts`, `rtk bun run build`, & `bun build server/index.ts --outfile dist-server.mjs --target=node`.
-- Berikutnya: Lanjut Fase 2 (D–E: Transaksi & Invoice + Kelola User) setelah review/konfirmasi.
+- Status: selesai, live di `hades` (`video-clipper-watcher.service` + `hermes-dashboard.service` active) · **Belum tercatat di laporan harian (akan dicatat 2026-12-03)**
+- Ubah (timeline 19:56–22:46 WIB):
+  - **20:00–20:39 WIB:** Analisa `heygen-com/hyperframes`, kompatibilitas `hades`, & prototipe FFmpeg v1–v3 (`IMG_0529_edited_reels_v3.mp4`: Portrait 9:16, header Emerald-Gold, subtitle 5–10% bawah, BGM ducking `normalize=0`, outro putih animasi logo The Park Townhouse).
+  - **20:41–21:03 WIB:** Audit `9router.giivepro.com` (161 model), verifikasi ToS resmi Google Antigravity, instalasi binary resmi `agy` CLI `v1.5.22` di `/home/Hades01/.local/bin/agy`, deploy `/opt/video-clipper-agy/{clipper_worker.py,gdrive_watcher.py,edit_plan_schema.json}` + skill `~/.hermes/skills/video-clipper-agy/SKILL.md`, daftarkan agent `video-clipper-agy` di `/opt/hermes-dashboard/{config.py,usage.py,app.py,agents.py,static/js/pages/usage.js}` (backup `.bak-agy-20261202`) dengan panel **AGY Usage terpisah dari 9Router** (`/api/usage/agy`, `agy_usage.db`), dan aktifkan `video-clipper-watcher.service`.
+  - **21:11–21:45 WIB:** Verifikasi login native `agy` (`--output-format json`), integrasi `GOOGLE_DRIVE_API_KEY` Bank Konten ke `/opt/video-clipper-agy/.env` + folder induk GDrive `1pZR62aB_WmI60DkqlEBO_HJ-JaqDo7WX`, uji E2E live `IMG_0529.MOV` & auto-edit GDrive `IMG_0527.MOV`, pasang hard limit `CPUQuota=150%` & `MemoryMax=1800M` pada `video-clipper-watcher.service`.
+  - **21:53–23:05 WIB:** Analisa 3 video referensi (`data_train`) + `nanoskill.ai`, bangun **AI Video Director v5 Final** di `/opt/video-clipper-agy/` (`product_facts.md` dari Playbook v1.2 Rp698 Jutaan, `editorial_rulebook.md` v5, font `Poppins ExtraBold`/`Bebas Neue`, 14 mastered SFX di `assets/sfx/`, 5 BGM studio asli Incompetech di `assets/bgm/`, auto-sync subfolder foto GDrive `bank foto (asset video)` `1BaS7hU-ZhmB-QeuNbLZs_jI94tnh6MG-` ke `assets/broll/` dengan auto-hide PiP jika kosong & foto dummy dibersihkan, header Emerald-Gold dikunci wajib aktif by default, hapus kotak hitam bawah, Word-by-Word Karaoke Pop, Modern Rounded Pillow Badges, Zoom `1.20x` + Camera Shake + White Flash Hit + B&W Climax + Self-Review QC), serta tambah tab **Riwayat Editing Video** di `hermes.giivepro.com -> Media Studio` (`/opt/hermes-dashboard/{app.py,static/js/pages/studio.js,static/js/main.js}` + API `/api/clipper/history` & `/api/clipper/media/{name}` untuk preview player, QC grid, & unduh MP4).
+- Alasan/keputusan: Otomatisasi editing video Reels/TikTok properti langsung dari Google Drive yang 100% patuh ToS Google Antigravity (native `agy -p`, nol proxy OAuth `9router`), hemat RAM/CPU `hades`, bebas halusinasi harga, dan terpantau terpisah di `hermes.giivepro.com`.
+- Verifikasi: `agy -p` `status=SUCCESS` + token eksak tercatat di `agy_usage.db`; `hermes-dashboard.service` & `video-clipper-watcher.service` `active`; render live `IMG_0527` v5 Final (`job-20261202-225856`, `IMG_0527_v5_final.mp4`) lolos QC visual 9-frame (`v5_final_qc.jpg`: header Emerald-Gold aktif wajib, 0 foto dummy, 0% kotak hitam bawah, 0% tabrakan subtitle/CTA, harga akurat Rp698 Jutaan).
+- Berikutnya: Catat ke Laporan Harian tanggal 3 Desember 2026; unggah foto asli ke subfolder GDrive `bank foto (asset video)` bila ingin mengaktifkan PiP B-Roll otomatis.
+- Catatan: Semua perubahan ini berada di server `hades` (`/opt/video-clipper-agy`, `/opt/hermes-dashboard`, `~/.hermes/skills/video-clipper-agy`), tidak menyentuh kode/DB `developer_sales_os`.
 
 ## P-193 | 2026-12-02 | AI Video Director: 35 Format Soft Selling, Storyboard, Prompt Flow Terkunci Arsitektur
-- Oleh: Tim (repo main)
+- Oleh: Saya (IT-kantor)
 - Status: selesai (deploy + pilot 1 video OK); generate konten otomatis tetap OFF (`HERMES_MEDIA_PAUSED=true`)
 - Ubah: `server/video-director/{bible,cinematography,formats,director}.ts` (35 format soft selling, kunci arsitektur, 1 gerak kamera/klip, resep cahaya, rotasi 7 hari, narasi dipoles+proofread, referensi fasad hanya shot eksterior), `server/content-media-worker.ts`, `server/video-composer.ts`, `tests/video-director.test.ts`, `scripts/video_director_{eval,pilot}.ts`, skill `flow-video-director`. Server Flow `/opt/flow-service/flow_engine.py` (backup `.bak-p193*`): mode Bahan + referensi, deteksi video baru via kunci thumbnail (grid tervirtualisasi), validasi MP4 decode (blob DOM rusak -> Unduh 720p). Chrome Flow dipindah ke project `ac76e6ca` (punya ref-fasad-*).
 - Alasan/keputusan: video soft selling, variasi >=30, sinematografi profesional, narasi suara Omni, 18-30 dtk.
@@ -253,7 +293,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Catatan: jika Chrome Flow restart, pastikan buka project `ac76e6ca` (selain itu REFERENCE_MISSING). Audio narasi Omni belum dicek telinga. WIP `server/index.ts`+`server/erp-sync.ts` milik orang lain, jangan di-commit.
 
 ## P-192 | 2026-12-02 | Opsi 2 Unit Sepintas, Persona di Rekomendasi, & Ruang Bernapas Teks WA
-- Oleh: Tim (repo main)
+- Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades` & push `main`
 - Ubah: `server/unit-recommender.ts` (persona: P1/P6 nilai terbaik per m², P5 Nagoya, lainnya ruang terbesar; `twoUnits` bila budget cukup 2 unit, disebut sepintas), `server/wa-turn-engine.ts` (`formatForWa`: butir daftar per baris, baris kosong sekitar daftar, paragraf maks 2 kalimat, pertanyaan penutup terpisah; aturan OPSI 2 UNIT; ketersediaan unit per pricelist), `server/wa-nurture.ts` (format saat kirim), tes, eval +1 skenario (1,5 M).
 - Alasan/keputusan: user 2026-12-02 — budget cukup 2 unit boleh disarankan sepintas, utama tetap unit terbaik sesuai budget & persona; teks wajib ada jarak/enter.
@@ -261,7 +301,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Berikutnya: -
 
 ## P-191 | 2026-12-02 | Rekomendasi Unit Cerdas, Jurus Negosiasi→Closing, & Skor Chat (Kesiapan Beli) Terpisah dari Skor Lead
-- Oleh: Tim (repo main)
+- Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades` & push `main` (backup `sales_os-pre-p191-*`)
 - Ubah: `server/unit-recommender.ts` (baru: pemilih unit deterministik dari pricelist berdasar budget/skema/cluster/kamar; 1 utama + 1 alternatif + alasan; budget lega -> unit terbaik tanpa saran 2 unit; budget kurang -> unit terdekat + DP KPR 30%), `server/chat-score.ts` (baru: Skor Chat 0-100 = BANT chat 60 + sinyal beli 25 + keterlibatan 10 + tahap 5 - pengurang; pita Dingin/Hangat/Panas/Siap closing), `server/wa-turn-engine.ts` (intent `MINTA_REKOMENDASI` + deteksi kode; blok REKOMENDASI SISTEM; jurus negosiasi di `MOVE_GOAL`; NILAI RESMI selisih cash vs tempo; tolak unit di luar rekomendasi, saran 2 unit, posisi/blok karangan, klaim popularitas; cadangan rekomendasi & keberatan berbasis nilai), `server/ai-engine.ts` (`chat_score`), `server/wa-baileys.ts` (BANT lead = maks(analisis, chat); simpan `chat_score`/`chat_score_detail`), `server/index.ts` (migrasi kolom), `src/components/PipelinePage.tsx` (badge "Skor Lead" + "Skor Chat · pita" dengan rincian), tes `tests/wa-recommend-score.test.ts`, eval +10 skenario, `docs/wa-turn/plan-rekomendasi-skor.md`.
 - Alasan/keputusan: chat nyata Abi (budget 4 M cash minta rekomendasi) dijawab "saya cek dulu" & skor 45/BANT 1. Keputusan user: 1 utama + 1 alternatif; dua skor berdampingan; budget besar -> unit terbaik saja.
@@ -270,7 +310,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Catatan: penilai LLM tidak diberi pricelist sehingga skor "aman" menghukum fakta resmi (DP 30%, harga KPR).
 
 ## P-190 | 2026-12-02 | Price List per Cluster, Tanya Cluster Bila Ambigu, & Lampiran PDF Pricelist Desember
-- Oleh: Tim (repo main)
+- Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades` & push `main`
 - Ubah: `server/wa-turn-engine.ts` (`pricelistPlanFor`: cluster disebut -> price list cluster itu saja; ambigu -> 3 cluster + kelebihan (`clusterPitch`) lalu tanya pilihan; minta semua/ngotot setelah ditawari -> pesan marketing + `attachment`; cadangan deterministik `pricelistFallback`/`clusterPriceLines`; tolak klaim KT tipe 95 & CT12/CT24 tanpa diminta), `server/wa-baileys.ts` (`WA_ATTACHMENTS` + kirim dokumen PDF setelah teks, riwayat dicatat "[Lampiran: ...]"), `server/index.ts` (`attachmentKey` di `/api/wa/send-message`, kolom `lead_ai_analyses.reply_attachment`), `server/ai-engine.ts`, `src/components/PipelinePage.tsx` (chip lampiran + Lepas/Sertakan lagi), `public/brand/pricelist-desember-2026.pdf`, knowledge (KT per tipe), `tests/wa-pricelist.test.ts`, `scripts/wa_turn_eval_sales.ts` (+5 skenario price list).
 - Alasan/keputusan: instruksi user 2026-12-02 (price list spesifik cluster; ambigu tanya cluster dulu; lengkap = follow-up marketing + lampiran PDF).
@@ -278,7 +318,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Berikutnya: jumlah kamar tipe 95 perlu konfirmasi user; ganti PDF & katalog saat pricelist Januari.
 
 ## P-189 | 2026-12-02 | "Otak Sales" Balasan AI WA, Aturan Salam, Panel Gali Info, & Pricelist Desember 2026
-- Oleh: Tim (repo main)
+- Oleh: Saya (IT-kantor)
 - Status: selesai, live di `hades` & push `main` (lihat Verifikasi)
 - Ubah: `server/wa-turn-engine.ts` (intent `MINTA_DAFTAR` -> daftar lengkap; pembaca baca `known`/`buyingSignals`; `planNextMove` kode memilih 1 langkah maju: gali info/ajak survei/trial close/tangani keberatan/nego->SM; `applyGreeting`+`shouldGreet` salam "Selamat pagi/siang/sore/malam <sapaan>" hanya pesan pertama/diam >=6 jam, tanpa "Halo", tanpa memanggil nama; `priceListText` dari pricelist; tolak frasa klise/periode harga lama/"mas"; `parseLooseJson`; bug `m²` dibaca miliar), `src/lib/kb/playbook-v1-2-knowledge.ts` (katalog 30 unit Pricelist Desember 2026 + `PAYMENT_TERMS`, `PRICELIST_PERIOD`, `ENTRY_PRICE_LABEL`; KPR DP 30%, cash DP 40% sisa 1 bulan, BPHTB/PPJB/AJB gratis, belum PPN), `server/ai-engine.ts` (`strategy_note`, lead WA: `unclear_parts` = info belum diketahui + pertanyaan), `server/wa-baileys.ts` + `server/index.ts` (kolom `lead_ai_analyses.strategy_note`, isi domisili/skema dari chat), `server/wa-nurture.ts` (salam saat kirim, tanpa "Halo"), `server/units-quotes.ts` (seed upsert harga; quote CT pakai harga CT & DP 40%, KPR DP 30%), konten/poster (`content-media-worker.ts`, `poster-engine.ts`, `visual-bible.ts`), UI (`PipelinePage.tsx` panel kuning "gali lewat chat" + baris Strategi, `KnowledgeBaseViewer`, `BuyerPackModal`, `PublicProjectSitePage`, `PlaybookViewer`, `TaskInboxTab`), `scripts/wa_turn_eval_sales.ts`, `docs/wa-turn/plan-sales-brain.md`, `docs/wa-turn/eval-2026-12-02.md`, tes.
 - Alasan/keputusan: rencana user 2026-12-02 (konsultatif-tegas, catatan strategi di bawah draf, lead WA tetap belum KPI sampai lengkap) + pricelist Desember resmi dari user (`Pricelist The Park Townhouse Desember 2026.pdf`).

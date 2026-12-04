@@ -27,9 +27,15 @@ describe('Fase 1A: Product Knowledge Base & Tanya Produk Engine', () => {
   });
 
   it('Versi publik di website hanya memakai fakta yang memiliki flag boleh_publik = true', () => {
-    const publicResult = askProductKnowledge("Berapa harga tipe Diamond?", true);
+    const publicResult = askProductKnowledge("Berapa harga di cluster Nagoya?", true);
     expect(publicResult.foundInKb).toBe(true);
-    expect(publicResult.answer).toContain("830.000.000");
+    expect(publicResult.answer).toContain("Rp698.000.000");
+  });
+
+  it('Harga & promo tidak dijawab setelah pricelist kedaluwarsa', () => {
+    const expired = askProductKnowledge("Berapa harga di cluster Nagoya?", false, undefined, '2027-01-02');
+    expect(expired.foundInKb).toBe(false);
+    expect(askProductKnowledge("Ada promo apa?", false, undefined, '2027-01-02').foundInKb).toBe(false);
   });
 
   it('Kuis Produk SE Baru: memiliki 10 soal dan menghitung kelulusan minimal 80%', () => {

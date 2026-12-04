@@ -6,21 +6,50 @@
 import type { PersonaCode } from '../../src/lib/kb/playbook-v1-2-knowledge';
 
 export type Cluster = 'Nagoya' | 'Osaka' | 'Tokyo';
+export type HouseType = 'GOLD' | 'PLATINUM' | 'DIAMOND';
 export const CLUSTERS: Cluster[] = ['Nagoya', 'Osaka', 'Tokyo'];
 
-/** Aset referensi yang SUDAH ada di project Flow (flow_engine tidak pernah mengunggah file baru). */
+/** Aset referensi fallback lama yang sudah ada di project Flow. */
 export const FACADE_REFERENCE = { portrait: 'ref-fasad-potret.jpg', row: 'ref-fasad-baris.jpg' } as const;
 
+/** Master Reference Pack — render arsitek asli per cluster, tipe rumah, & ruangan di project Flow. */
+export const ARCHITECT_REFERENCES = {
+  nagoya: {
+    GOLD: 'ref-nagoya-gold.jpg',
+    PLATINUM: 'ref-nagoya-plat.jpg',
+    DIAMOND: 'ref-nagoya-diamond.jpg',
+    row: 'ref-nagoya-row.jpg',
+    gate: 'ref-nagoya-gate.jpg',
+    clubhouse: 'ref-nagoya-clubhouse.jpg',
+  },
+  osaka: {
+    unit: 'ref-osaka-unit.jpg',
+    gate: 'ref-osaka-gate.jpg',
+    row: 'ref-osaka-tokyo-boulevard.jpg',
+  },
+  tokyo: {
+    unit: 'ref-tokyo-unit.jpg',
+    gate: 'ref-tokyo-gate.jpg',
+    row: 'ref-osaka-tokyo-boulevard.jpg',
+  },
+  interior: {
+    living: 'ref-int-living.jpg',
+    kitchen: 'ref-int-kitchen.jpg',
+    dining: 'ref-int-dining.jpg',
+    bedroom: 'ref-int-bedroom.jpg',
+    garden: 'ref-int-garden.jpg',
+  },
+} as const;
+
 /**
- * Kunci arsitektur versi video (ringkas, diulang di SETIAP klip sesuai panduan Flow:
- * detail penting harus diulang dan tidak boleh bertentangan dengan gambar referensi).
+ * Kunci arsitektur versi video (diselaraskan dengan render arsitek asli, diulang di SETIAP klip eksterior).
  */
 export const VIDEO_ARCHITECTURE_LOCK =
-  'HOUSE (match the attached reference exactly, same in every shot): Japandi 2-storey townhouses; mono-pitch roofs all rising low-left to high-right, parallel, teak soffit, charcoal fascia; facade: slanted trapezoid window, ivory stucco panel, tall narrow window, vertical teak louvers, slim white blade wall; ground floor charcoal stone, indoor wooden garage on the left, wood-and-glass door. Never alter design, colours or roof direction.';
+  'STRICT VISUAL ANCHOR (match attached architect render exactly; keep roof slope, proportions and materials): Japandi 2-storey townhouses, mono-pitch roofs rising low-left to high-right with teak soffit and charcoal fascia; ivory stucco facade, slanted trapezoid windows, warm uplighting; grass-block carport, dark stone and wood entry, pink tabebuia trees along paving-block lane. Animate only camera, light and atmosphere.';
 
-/** Interior yang sama dengan carousel (visual-bible INTERIOR_DNA). */
+/** Interior yang diselaraskan dengan render arsitek interior asli. */
 export const VIDEO_INTERIOR_LOCK =
-  'INTERIOR LOCK: Japandi modern interior of the same townhouse: warm teak accents, off-white walls, large black-framed window with the slanted trapezoid top, soft beige furniture, indoor plants, warm ambient light, tidy and spacious.';
+  'STRICT INTERIOR ANCHOR (match the attached architect interior render exactly; keep exact layout, ceiling height, furniture and materials): high-ceiling Japandi modern interior with warm teak cabinetry/wood accents, clean off-white stucco walls, minimalist black pendant lights, warm neutral furniture, soft ambient lighting. Animate only smooth camera motion and natural light.';
 
 /** Larangan visual (dipasang di akhir setiap prompt). */
 export const VIDEO_NEGATIVE =
@@ -41,7 +70,7 @@ export const SOFT_SELL_RULES = [
   'Jual perasaan dan momen, bukan spesifikasi. Fitur hanya muncul sebagai bagian cerita.',
   'Penonton adalah tokoh utama: ia membayangkan hidupnya di sana tanpa disuruh.',
   'Narasi tanpa harga, angka, promo, diskon, booking, atau ajakan beli.',
-  'Satu kalimat reflektif per klip, maksimal 15 kata, bahasa Indonesia yang hangat.',
+  'Satu kalimat per klip, maksimal 12 kata (selesai diucapkan sebelum transisi), bahasa Indonesia yang hangat.',
   'Penutup berupa undangan lembut, bukan tekanan. Kelangkaan tidak diucapkan.',
 ];
 
@@ -61,6 +90,8 @@ export const PERSONA_MEANING: Record<PersonaCode, { meaning: string; endLine: st
 };
 
 /** Batas durasi akhir (keputusan user: menyesuaikan konsep, 18-30 detik). */
+/** Narasi per klip: Omni bicara di detik 1-6 lalu ada jeda untuk crossfade (keputusan 2026-12-03). */
+export const VO_MAX_WORDS = 12;
 export const VIDEO_MIN_SEC = 18;
 export const VIDEO_MAX_SEC = 30;
 export const CLIP_SEC = 8;
