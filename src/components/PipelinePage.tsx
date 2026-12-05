@@ -2578,7 +2578,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                     </div>
 
                     {/* Grid Kiri: Analisis AI · Grid Kanan: Preview Tampilan Chat WhatsApp */}
-                    {(analysis || isAiWorking) && (
+                    {(analysis || isAiWorking || !isSalesPartner) && (
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                         <div className={isSalesPartner ? 'lg:col-span-12 space-y-2.5 text-xs' : 'lg:col-span-7 space-y-2.5 text-xs'}>
                           {isAiWorking ? (
@@ -2628,8 +2628,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                 <div className="h-2.5 bg-sandstone rounded-full w-3/4" />
                               </div>
                             </div>
-                          ) : (
-                            analysis && (
+                          ) : analysis ? (
                               <>
                                 <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
                                   <p className="font-extrabold text-terracotta flex items-center gap-1.5">
@@ -2676,8 +2675,17 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                   </div>
                                 )}
                               </>
+                            ) : (
+                              <div className="p-3.5 rounded-xl bg-sandstone/60 border border-warmborder space-y-1.5">
+                                <p className="font-bold text-espresso">
+                                  Prospek Siap Di-Follow Up ({lead.source || 'Mitra'})
+                                </p>
+                                <p className="text-warmmuted">
+                                  Belum ada analisis AI untuk prospek ini. Anda dapat langsung mengirim pesan WhatsApp follow-up di sebelah kanan atau klik tombol <strong>AI</strong> untuk membuat analisis BANT.
+                                </p>
+                              </div>
                             )
-                          )}
+                          }
                         </div>
 
                         {/* Sisi Kanan: Preview Tampilan Pesan WhatsApp (Khusus Internal SE) */}

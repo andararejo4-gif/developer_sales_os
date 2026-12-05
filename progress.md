@@ -3,11 +3,27 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-227 | 2026-12-05 | Selalu Tampilkan Panel Follow-Up WA di `SE` untuk Lead dari Mitra Tanpa Analisis AI
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PipelinePage.tsx` (ubah guard grid kartu lead dari `(analysis || isAiWorking)` menjadi `(analysis || isAiWorking || !isSalesPartner)` + tampilkan ringkasan fallback di kolom kiri jika `analysis` masih kosong, sehingga `SE` tetap melihat panel Pratinjau & Kirim WA untuk lead dari `Referral`/`Sales Partner`, sementara `SALES_PARTNER` tetap tidak melihat WA Baileys).
+- Alasan/keputusan: Sebelumnya lead yang masuk lewat `/api/referrals` tanpa baris `lead_ai_analyses` tidak memunculkan tombol Follow Up WA di portal `SE`.
+- Verifikasi: `rtk bun run build` & push ke `origin/IT-kantor`.
+- Berikutnya: Deploy frontend ke `contabo-vps` bila disetujui.
+
 ## P-226 | 2026-12-04 | Fitur Lepas & Alihkan Relasi `SE` ↔ `SM` dalam Satu Tenant
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (perkaya `getOrCreateTeamCode` dengan `seMembers`, `otherSms`, `availableSms` per tenant, dan tambah `unlinkOrReassignSeFromSm`), `server/index.ts` (tambah endpoint `POST /api/org/unlink-sm` + audit log), & `src/components/OrgTeamCodeCard.tsx` (tombol `Lepas dari SM` + dropdown `Pindah ke SM lain` untuk `SE`, serta daftar `SE` tim lengkap dengan `Alihkan ke SM...` & `Lepas SE` untuk `SM` beserta dialog peringatan konfirmasi).
 - Alasan/keputusan: Memungkinkan `SE` dan `SM` dalam satu tenant memutus, mengganti, atau mengalihkan pembinaan antar-`SM`.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (izinkan `POST /api/partners/unlink-se`), `server/index.ts` (tambah `POST /api/partners/unlink-se`: jika diputus mitra, lead lama tetap ditangani SE lama; jika diputus `SE`, lead aktif dibawa kembali oleh mitra ke `owner_se_email` & `supervisor_se_email = NULL`; serta `assign-se`/`link-se-code` hanya menautkan `referral_leads` yang belum punya pembina), & `src/components/ReferralProgramPage.tsx` (tombol `Lepas SE` di portal mitra & `Lepas Mitra` di portal `SE` lengkap dengan dialog peringatan konfirmasi).
+- Alasan/keputusan: Memberikan kendali dua arah untuk memutus tautan mitra dengan aturan kepemilikan lead sesuai pihak pemutus.
 - Verifikasi: `rtk bun run build` & `rtk bun test`.
 - Berikutnya: Push ke `IT-kantor` selesai.
 
