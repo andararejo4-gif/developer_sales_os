@@ -2069,9 +2069,38 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               </select>
             </div>
           )}
-          <span className="text-xs font-bold text-warmmuted shrink-0">
-            Menampilkan {filteredLeads.length} dari {leads.length} prospek
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            {!isSalesPartner && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter(activeFilter === 'LEAD_POOL' ? 'ALL' : 'LEAD_POOL')}
+                className={`min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-2 border ${
+                  activeFilter === 'LEAD_POOL'
+                    ? 'bg-terracotta text-white border-terracotta shadow-xs'
+                    : leadPoolCount > 0
+                    ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                    : 'bg-sandstone/70 text-espresso border-warmborder hover:bg-sandstone'
+                }`}
+              >
+                <Users className="size-3.5 shrink-0" />
+                <span>Lead Pool</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
+                    activeFilter === 'LEAD_POOL'
+                      ? 'bg-white text-terracotta'
+                      : leadPoolCount > 0
+                      ? 'bg-terracotta text-white'
+                      : 'bg-warmborder text-espresso'
+                  }`}
+                >
+                  {leadPoolCount}
+                </span>
+              </button>
+            )}
+            <span className="text-xs font-bold text-warmmuted shrink-0">
+              Menampilkan {filteredLeads.length} dari {leads.length} prospek
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x pb-1">
@@ -2084,12 +2113,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               label: `Perlu Ditangani`,
               isUrgentTab: true,
               count: needsHandlingCount,
-            },
-            {
-              id: 'LEAD_POOL',
-              label: `Lead Pool (${leadPoolCount})`,
-              isUrgentTab: leadPoolCount > 0,
-              count: leadPoolCount,
             },
             {
               id: 'DEV26_QUARANTINE',

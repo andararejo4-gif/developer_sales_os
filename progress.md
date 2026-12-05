@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-228 | 2026-12-05 | Pisahkan Tombol `Lead Pool` dari Barisan Tab Filter di Pipeline
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PipelinePage.tsx` (keluarkan `Lead Pool` dari barisan tab filter horizontal dan tampilkan sebagai tombol terpisah yang menonjol di baris toolbar pencarian sebelah indikator jumlah prospek, disembunyikan untuk `SALES_PARTNER`).
+- Alasan/keputusan: Agar `Lead Pool` langsung terlihat tanpa perlu scroll di barisan filter pipeline.
+- Verifikasi: `rtk bun run build` & push ke `origin/IT-kantor`.
+- Berikutnya: Deploy frontend ke `contabo-vps` bila disetujui.
+
 ## P-227 | 2026-12-05 | Selalu Tampilkan Panel Follow-Up WA di `SE` untuk Lead dari Mitra Tanpa Analisis AI
 - Oleh: Saya (IT-kantor)
 - Status: selesai
