@@ -8,8 +8,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (panggil `clearImpersonatorBackup()` di `handleEnterDashboard`), & `src/lib/auth/dummy-accounts.ts` (`isImpersonating()` hanya aktif bila sesi saat ini bukan `SUPERADMIN`/`SUPERADMIN_IT` dan memiliki penanda `(Bantuan IT)`).
 - Alasan/keputusan: Sisa `devos_impersonator_backup_v1` di `localStorage` dari sesi Bantuan IT sebelumnya membuat login normal (`direksi@andararejomakmur.co.id`) terus menampilkan banner "Mode Bantuan IT Aktif".
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 2.01s`, exit 0).
-- Berikutnya: Deploy frontend `dist/` (`P-242`) ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.01s`, exit 0), & deploy frontend `dist/` (`P-242`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
 
 ## P-241 | 2026-12-07 | Guard `Kembali ke IT Superadmin` & `filteredHierarchy` dari Error `reading 'name'`
 - Oleh: Saya (IT-kantor)
