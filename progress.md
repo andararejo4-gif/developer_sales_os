@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoveLetterViewerModal.tsx` (terima prop `userRole`; sembunyikan tab `Buku Besar Klaim / Claim Ledger` & kolom `Verifikasi Legal` serta paksa `viewMode = 'narrative'` bila `userRole` bukan `SM` atau `ADMIN`), & `src/App.tsx` (teruskan `userRole={role}` ke `<LoveLetterViewerModal />`).
+- Alasan/keputusan: Verifikasi legal klaim Surat Cinta hanya boleh diakses oleh `SM` dan `ADMIN`, bukan oleh mitra eksternal (`SALES_PARTNER`/`REFERRAL_PARTNER`) atau role lainnya.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.59s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-247`) ke `contabo-vps` bila disetujui.
+
 ## P-246 | 2026-12-07 | Izinkan `GET /api/tenant/projects` & `GET /api/projects/pricelist` untuk Mitra + Perbaiki `handleSelectProject`
 - Oleh: Saya (IT-kantor)
 - Status: selesai

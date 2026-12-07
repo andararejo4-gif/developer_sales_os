@@ -19,6 +19,7 @@ interface ViewerProps {
   projectLocation?: string;
   projectType?: string;
   developerName?: string;
+  userRole?: string;
   onClose: () => void;
 }
 
@@ -41,8 +42,10 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   projectLocation = '',
   projectType = 'Menengah',
   developerName = 'Developer Properti',
+  userRole = '',
   onClose,
 }) => {
+  const canVerifyLegal = userRole === 'SM' || userRole === 'ADMIN';
   const effectiveLocation = projectLocation.trim() || 'Lokasi Proyek';
   const resolvePoints = () => {
     const existing = getLoveLetterPoints(projectId);
@@ -64,8 +67,16 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   }, [projectId, projectName, effectiveLocation, projectType]);
 
   const [viewMode, setViewMode] = useState<'narrative' | 'ledger'>(() =>
-    loadPersistedState<'narrative' | 'ledger'>(`devos_ll_viewmode_${projectId}`, 'narrative')
+    canVerifyLegal
+      ? loadPersistedState<'narrative' | 'ledger'>(`devos_ll_viewmode_${projectId}`, 'narrative')
+      : 'narrative'
   );
+
+  useEffect(() => {
+    if (!canVerifyLegal && viewMode !== 'narrative') {
+      setViewMode('narrative');
+    }
+  }, [canVerifyLegal, viewMode]);
 
   const [claimRecords, setClaimRecords] = useState<Record<number, ClaimVerificationRecord>>(() => {
     const saved = loadPersistedState<Record<number, ClaimVerificationRecord> | null>(
@@ -325,21 +336,23 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
                   <FileText className="size-3.5" />
                   <span>Narasi Surat Cinta (99 Poin)</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setViewMode('ledger');
-                    savePersistedState(`devos_ll_viewmode_${projectId}`, 'ledger');
-                  }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                    viewMode === 'ledger'
-                      ? 'bg-espresso text-white shadow-2xs'
-                      : 'text-warmmuted hover:text-espresso'
-                  }`}
-                >
-                  <ShieldCheck className="size-3.5 text-terracotta" />
-                  <span>Buku Besar Klaim / Claim Ledger</span>
-                </button>
+                {canVerifyLegal && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewMode('ledger');
+                      savePersistedState(`devos_ll_viewmode_${projectId}`, 'ledger');
+                    }}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                      viewMode === 'ledger'
+                        ? 'bg-espresso text-white shadow-2xs'
+                        : 'text-warmmuted hover:text-espresso'
+                    }`}
+                  >
+                    <ShieldCheck className="size-3.5 text-terracotta" />
+                    <span>Buku Besar Klaim / Claim Ledger</span>
+                  </button>
+                )}
               </div>
 
               <div className="text-[11px] text-warmmuted flex items-center gap-2">
@@ -383,7 +396,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
                 <div className="py-12 text-center text-xs text-warmmuted">
                   Tidak ada poin yang cocok dengan pencarian &ldquo;{searchQuery}&rdquo;.
                 </div>
-              ) : viewMode === 'ledger' ? (
+              ) : canVerifyLegal && viewMode === 'ledger' ? (
                 /* VIEW 2: CLAIM LEDGER TABLE (F14) */
                 <div className="space-y-3">
                   <div className="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl text-xs text-amber-900 leading-relaxed flex items-start gap-2">

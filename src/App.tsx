@@ -2989,6 +2989,7 @@ export default function App() {
               projectLocation={activeProject.lokasi}
               projectType={activeProject.tipe}
               developerName={currentDevCompany}
+              userRole={role}
               onClose={() => openView('dashboard')}
             />
           )}
