@@ -168,6 +168,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
       { label: '99 Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
     ],
+    LANDOWNER: [],
   };
 
   const seMenuItems: SheetActionItem[] = [

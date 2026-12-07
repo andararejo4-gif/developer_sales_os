@@ -103,6 +103,7 @@ import {
   Globe,
   HeartHandshake,
   History,
+  Landmark,
   Home,
   Layers,
   LayoutDashboard,
@@ -144,6 +145,8 @@ const TransactionsInvoicesPage = lazy(() => import('./components/billing/Transac
 const R2OperationsWorkbench = lazy(() => import('./components/operations/R2OperationsWorkbench').then((m) => ({ default: m.R2OperationsWorkbench })));
 const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel').then((m) => ({ default: m.ItKnowledgeAiPanel })));
 const PartnerPricelistPage = lazy(() => import('./components/PartnerPricelistPage').then((m) => ({ default: m.PartnerPricelistPage })));
+const LandownerKsoPortalPage = lazy(() => import('./components/kso/LandownerKsoPortalPage').then((m) => ({ default: m.LandownerKsoPortalPage })));
+const KsoAgreementAdminPanel = lazy(() => import('./components/kso/KsoAgreementAdminPanel').then((m) => ({ default: m.KsoAgreementAdminPanel })));
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
 import {
   DEFAULT_ITEMS,
@@ -1598,7 +1601,7 @@ export default function App() {
           </div>
         )}
 
-        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'CLIPPER' && (
+        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
           <button
             type="button"
             onClick={() => handleItemClick(() => openView('pipeline'))}
@@ -1692,6 +1695,18 @@ export default function App() {
               <Building2 className="size-4 shrink-0" />
               <span>Pantau Proses KPR Bank</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
+            </button>
           </>
         )}
 
@@ -1727,6 +1742,18 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleItemClick(() => openView('jalur'))}
               className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
                 activeView === 'jalur'
@@ -1736,6 +1763,18 @@ export default function App() {
             >
               <Layers className="size-4 shrink-0" />
               <span>Jalur Proyek (8 Tahap)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
             </button>
           </>
         )}
@@ -1806,6 +1845,18 @@ export default function App() {
             >
               <FileText className="size-4 shrink-0" />
               <span>Transaksi &amp; Invoice</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
             </button>
           </>
         )}
@@ -2063,7 +2114,7 @@ export default function App() {
         )}
 
         {/* Materi Proyek & Pengaturan (Collapsible agar navigasi utama tetap ringkas) */}
-        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
+        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
           <div className="pt-2 border-t border-warmborder space-y-1">
             <button
               type="button"
@@ -2358,7 +2409,7 @@ export default function App() {
           </div>
 
           {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
-          {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
+          {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
           <div className="mt-3">
             {!isPlatformSuperadmin ? (
               <>
@@ -2620,7 +2671,7 @@ export default function App() {
 
           <div className="flex items-center gap-2 lg:gap-3 shrink-0">
             {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin), disembunyikan untuk SP/Referral/Clipper */}
-            {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (!isPlatformSuperadmin ? (
+            {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (!isPlatformSuperadmin ? (
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div className="relative">
                   <select
@@ -3065,6 +3116,20 @@ export default function App() {
           {/* ========================================================================= */}
           {/* ROLE: REFERRAL PARTNER & SALES PARTNER DASHBOARD VIEW */}
           {/* ========================================================================= */}
+          {activeView === 'kso' && (
+            <KsoAgreementAdminPanel
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+            />
+          )}
+
+          {activeView === 'dashboard' && role === 'LANDOWNER' && (
+            <LandownerKsoPortalPage
+              userName={user.name}
+              userEmail={user.email}
+            />
+          )}
+
           {activeView === 'dashboard' && role === 'CLIPPER' && (
             <ClipperPortalPage
               projectId={activeProject.id}

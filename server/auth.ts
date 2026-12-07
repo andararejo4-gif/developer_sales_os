@@ -859,6 +859,7 @@ export const BASIC_ORG_ROLES = [
   'SALES_PARTNER',
   'REFERRAL_PARTNER',
   'CLIPPER',
+  'LANDOWNER',
 ] as const;
 
 export type BasicOrgRole = (typeof BASIC_ORG_ROLES)[number];

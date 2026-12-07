@@ -176,6 +176,18 @@ import {
 } from './permissions';
 import { isExternalPartnerRole, isPartnerRequestAllowed } from './partner-access';
 import {
+  getKsoProjectLegalMilestones,
+  getKsoProjectSettlements,
+  getKsoProjectSiteplan,
+  getKsoProjectSummary,
+  isLandownerRequestAllowed,
+  isLandownerRole,
+  listKsoAgreements,
+  recordKsoSettlement,
+  upsertKsoAgreement,
+  upsertKsoLegalMilestone,
+} from './kso';
+import {
   createUnitQuote,
   ensureUnitInventoryTablesAndSeeds,
   listUnits,
@@ -1625,6 +1637,10 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak untuk akun mitra eksternal.' });
         return;
       }
+      if (!isLandownerRequestAllowed(user.role, pathname, req.method)) {
+        sendJson(res, 403, { ok: false, error: 'Akun Pemilik Lahan KSO bersifat Read-Only (hanya baca).' });
+        return;
+      }
     }
 
     // 2. DASHBOARD SE REAL DATA
@@ -1691,6 +1707,156 @@ const server = http.createServer(async (req, res) => {
         units: unitRows,
         pricelistDocs: docRows,
       });
+      return;
+    }
+
+    // M20: LANDOWNER KSO PORTAL & TRANSPARENCY DASHBOARD (F125-F132)
+    if (pathname === '/api/v2/kso/projects' && req.method === 'GET') {
+      const agreements = await listKsoAgreements({
+        tenantId: user.tenantId,
+        role: user.role,
+        email: user.email,
+        projectId: parsedUrl.searchParams.get('projectId') || undefined,
+      });
+      sendJson(res, 200, { ok: true, agreements });
+      return;
+    }
+
+    const ksoProjectMatch = pathname.match(/^\/api\/v2\/kso\/projects\/([^/]+)\/(summary|siteplan|settlements|legal-milestones)$/);
+    if (ksoProjectMatch && req.method === 'GET') {
+      const projectId = decodeURIComponent(ksoProjectMatch[1]);
+      const action = ksoProjectMatch[2];
+      if (action === 'summary') {
+        const data = await getKsoProjectSummary({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Proyek KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        await recordAuditLog({
+          tenantId: user.tenantId,
+          actorEmail: user.email,
+          actorName: user.name,
+          actorRole: user.role,
+          action: 'READ',
+          targetEntity: 'KSO_SUMMARY',
+          targetId: projectId,
+          afterData: { role: user.role },
+        }).catch(() => {});
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+      if (action === 'siteplan') {
+        const data = await getKsoProjectSiteplan({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Siteplan KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+      if (action === 'settlements') {
+        const data = await getKsoProjectSettlements({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Mutasi bagi hasil KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+      if (action === 'legal-milestones') {
+        const data = await getKsoProjectLegalMilestones({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Milestone legal KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+    }
+
+    if (pathname === '/api/v2/kso/agreements' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) || isLandownerRole(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat mengatur kontrak KSO.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || '').trim();
+      const landownerEmail = String(body.landownerEmail || '').trim().toLowerCase();
+      const landownerName = String(body.landownerName || 'Pemilik Lahan KSO').trim();
+      if (!projectId || !landownerEmail) {
+        sendJson(res, 400, { ok: false, error: 'projectId dan landownerEmail wajib diisi.' });
+        return;
+      }
+      const agreement = await upsertKsoAgreement({
+        tenantId: user.tenantId,
+        projectId,
+        landownerEmail,
+        landownerName,
+        schemeType: (String(body.schemeType || 'REV_SHARE_NET') as any),
+        sharePercentage: Number(body.sharePercentage ?? 35),
+        agreedLandPricePerSqm: Number(body.agreedLandPricePerSqm ?? 0),
+        deductionRules: body.deductionRules as any,
+        effectiveDate: body.effectiveDate ? String(body.effectiveDate) : undefined,
+        status: (String(body.status || 'ACTIVE') as any),
+        notes: body.notes ? String(body.notes) : '',
+        actorEmail: user.email,
+      });
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPSERT',
+        targetEntity: 'KSO_AGREEMENT',
+        targetId: String(agreement.id),
+        afterData: { projectId, landownerEmail, schemeType: agreement.scheme_type },
+      }).catch(() => {});
+      sendJson(res, 200, { ok: true, agreement });
+      return;
+    }
+
+    if (pathname === '/api/v2/kso/settlements' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi yang dapat mencatat termin bagi hasil KSO.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const settlement = await recordKsoSettlement({
+        tenantId: user.tenantId,
+        agreementId: String(body.agreementId || ''),
+        projectId: String(body.projectId || ''),
+        unitCode: String(body.unitCode || '-'),
+        paymentMilestone: (String(body.paymentMilestone || 'DP') as any),
+        grossInflow: Number(body.grossInflow || 0),
+        deductionsTotal: body.deductionsTotal !== undefined ? Number(body.deductionsTotal) : undefined,
+        disbursementStatus: (String(body.disbursementStatus || 'ESCROW') as any),
+        transferReceiptUrl: body.transferReceiptUrl ? String(body.transferReceiptUrl) : '',
+        notes: body.notes ? String(body.notes) : '',
+        actorEmail: user.email,
+      });
+      sendJson(res, 201, { ok: true, settlement });
+      return;
+    }
+
+    if (pathname === '/api/v2/kso/legal-milestones' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat memperbarui milestone legal KSO.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const milestone = await upsertKsoLegalMilestone({
+        tenantId: user.tenantId,
+        projectId: String(body.projectId || ''),
+        milestoneCode: (String(body.milestoneCode || 'KKPR') as any),
+        title: String(body.title || 'Izin Lahan'),
+        targetDate: body.targetDate ? String(body.targetDate) : undefined,
+        completedDate: body.completedDate ? String(body.completedDate) : undefined,
+        status: (String(body.status || 'IN_PROGRESS') as any),
+        documentUrl: body.documentUrl ? String(body.documentUrl) : '',
+        documentName: body.documentName ? String(body.documentName) : '',
+        actorEmail: user.email,
+      });
+      sendJson(res, 200, { ok: true, milestone });
       return;
     }
 

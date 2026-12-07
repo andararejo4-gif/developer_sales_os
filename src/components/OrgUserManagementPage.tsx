@@ -46,6 +46,7 @@ const BASIC_ROLE_LABELS: Record<string, string> = {
   SALES_PARTNER: 'Sales Partner / Agen',
   REFERRAL_PARTNER: 'Referral Partner',
   CLIPPER: 'Afiliator Clipper',
+  LANDOWNER: 'Pemilik Lahan KSO (Read-Only)',
 };
 
 function getAuthHeaders(): HeadersInit {
@@ -72,6 +73,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
     'SALES_PARTNER',
     'REFERRAL_PARTNER',
     'CLIPPER',
+    'LANDOWNER',
   ]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);

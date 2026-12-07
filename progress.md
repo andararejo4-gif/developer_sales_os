@@ -3,13 +3,29 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-249 | 2026-12-07 | Modul M20: Akun Pemilik Lahan KSO (`LANDOWNER`) & Portal Transparansi Read-Only
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0050_landowner_kso_portal.sql` (tabel `kso_agreements`, `kso_unit_allocations`, `kso_settlements`, `kso_legal_milestones`), `src/data.ts` & `server/auth.ts` (role `LANDOWNER`), `server/kso.ts` & `server/index.ts` (middleware RBAC read-only tolak mutasi `HTTP 403`, masking PII pembeli `B*** S***`, & endpoint `/api/v2/kso/*`), `src/components/kso/LandownerKsoPortalPage.tsx` (4 kartu KPI, peta kavling interaktif, 4 tab detail, & cetak PDF laporan bulanan), `src/components/kso/KsoAgreementAdminPanel.tsx` (kelola kontrak, termin bagi hasil, & legalitas KSO), `src/components/OrgUserManagementPage.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/lib/navigation/router.ts`, & `src/App.tsx`.
+- Alasan/keputusan: Memenuhi masukan tim SM (PRD Modul M20 `F125–F132`) agar pemilik lahan KSO punya akun tersendiri (Read-Only) yang terisolasi per perjanjian KSO dengan privasi PII pembeli terjaga.
+- Verifikasi: Migrasi `0050` (`CREATE TABLE` x4) di PostgreSQL `contabo-vps`, `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.33s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-247` + `P-248` + `P-249` ke `contabo-vps` (`developer-sales-os-api` `pid 24813` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
 ## P-248 | 2026-12-07 | Penyederhanaan Alur Kerja & Navigasi Sidebar SM/User (`workflow_simplification_plan`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (kelompokkan menu sekunder internal ke dropdown collapsible `Materi & Pengaturan`; hapus duplikat `Alur KPR Bank` pada SM & sembunyikan `Control Tower` dari SM/SE/Admin; sederhanakan label harian seperti `Stok Unit & Harga`, `Berkas KPR Pembeli`, `Pantau Proses KPR Bank`, `Komplain & Garansi Unit`, `Materi, Brosur & Simulasi`; tambahkan strip **3 Langkah Aksi Prioritas SM** + switcher tab `Ringkasan & Kerja Hari Ini` vs `Alat Operasional Lanjutan` untuk `R2OperationsWorkbench`), & `src/components/mobile/MobileMoreSheet.tsx` (samakan label & hapus `Control Tower` dari menu non-Direksi).
 - Alasan/keputusan: Mengurangi kebisingan ~22 menu datar agar SM & tim operasional langsung tahu urutan kerja harian tanpa mengubah fitur yang ada.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.85s`, exit 0).
-- Berikutnya: Deploy frontend `dist/` (`P-247` + `P-248`) ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.85s`, exit 0), & deploy ke `contabo-vps` (bersama `P-249`).
+- Berikutnya: -
+
+## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoveLetterViewerModal.tsx` (terima prop `userRole`; sembunyikan tab `Buku Besar Klaim / Claim Ledger` & kolom `Verifikasi Legal` serta paksa `viewMode = 'narrative'` bila `userRole` bukan `SM` atau `ADMIN`), & `src/App.tsx` (teruskan `userRole={role}` ke `<LoveLetterViewerModal />`).
+- Alasan/keputusan: Verifikasi legal klaim Surat Cinta hanya boleh diakses oleh `SM` dan `ADMIN`, bukan oleh mitra eksternal (`SALES_PARTNER`/`REFERRAL_PARTNER`) atau role lainnya.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.59s`, exit 0), & deploy ke `contabo-vps` (bersama `P-249`).
+- Berikutnya: -
 
 ## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
 - Oleh: Saya (IT-kantor)
