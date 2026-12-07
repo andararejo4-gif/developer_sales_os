@@ -8,8 +8,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (ketika `authSession.tenantId !== 'andara_rejo_makmur'` atau `/api/tenant/projects` mengembalikan `0` proyek, kosongkan `projects` & `units` menjadi `[]` serta pakai fallback `Belum Ada Proyek` alih-alih `INITIAL_PROJECTS` / `loadAllProjects()` / `loadUnitsForProject()` dari `localStorage`; cegah `direksiPortfolioProjects` membaca unit dummy `localStorage` untuk tenant baru; reset state `projects`, `units`, & `realSummary` saat `onImpersonateUser`).
 - Alasan/keputusan: Sebelumnya tenant baru (`andara_rejo`) yang belum punya proyek tetap mewarisi 4 proyek dummy `The Park Townhouse` dan angka omzet/unit dari `localStorage` di Dashboard Direksi.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 2.17s`, exit 0).
-- Berikutnya: Push ke `origin/IT-kantor` & deploy frontend `dist/` ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.17s`, exit 0), push ke `origin/IT-kantor` (`ff907cb`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`WEB:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
 
 ## P-234 | 2026-12-07 | Sinkronkan Tenant Baru di `registerUserAccount` & `GET /api/superadmin/hierarchy`
 - Oleh: Saya (IT-kantor)
