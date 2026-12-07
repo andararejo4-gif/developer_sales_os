@@ -157,6 +157,7 @@ import {
   listArchivedTenantUsers,
   listTenantUsers,
   registerUserAccount,
+  registerPartnerAccount,
   revokeSession,
   setupUserTotp,
   startLogin,
@@ -1418,6 +1419,65 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: resReg.error });
         return;
       }
+      sendJson(
+        res,
+        201,
+        {
+          ok: true,
+          requiresMfa: false,
+          token: resReg.token,
+          expiresAt: resReg.expiresAt,
+          session: {
+            role: resReg.user.role,
+            email: resReg.user.email,
+            name: resReg.user.name,
+            tenantId: resReg.user.tenantId,
+            projectId: resReg.user.projectId,
+            totpEnabled: false,
+            token: resReg.token,
+            loggedInAt: new Date().toISOString(),
+            mfaVerified: false,
+          },
+        },
+        { 'Set-Cookie': buildSessionCookieHeader(resReg.token) }
+      );
+      return;
+    }
+
+    if (pathname === '/api/auth/register-partner' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const partnerRole =
+        String(body.partnerRole || '').trim().toUpperCase() === 'REFERRAL_PARTNER'
+          ? 'REFERRAL_PARTNER'
+          : 'SALES_PARTNER';
+      const resReg = await registerPartnerAccount(
+        {
+          partnerRole,
+          name: String(body.name || ''),
+          email: String(body.email || ''),
+          phone: String(body.phone || ''),
+          password: String(body.password || ''),
+          seTeamCode: body.seTeamCode ? String(body.seTeamCode) : undefined,
+        },
+        {
+          userAgent: String(req.headers['user-agent'] || ''),
+          ipAddress: String(req.socket?.remoteAddress || ''),
+        }
+      );
+      if (!resReg.ok) {
+        sendJson(res, 400, { ok: false, error: resReg.error });
+        return;
+      }
+      await recordAuditLog({
+        tenantId: resReg.user.tenantId,
+        actorEmail: resReg.user.email,
+        actorName: resReg.user.name,
+        actorRole: resReg.user.role,
+        action: 'CREATE',
+        targetEntity: 'PARTNER_REGISTER',
+        targetId: resReg.user.email,
+        afterData: { role: resReg.user.role, seTeamCode: body.seTeamCode || null },
+      });
       sendJson(
         res,
         201,

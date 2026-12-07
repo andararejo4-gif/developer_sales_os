@@ -378,6 +378,90 @@ export async function registerUserAccount(
   return { ok: true, requiresMfa: false, ...issued };
 }
 
+export async function registerPartnerAccount(
+  params: {
+    partnerRole: 'SALES_PARTNER' | 'REFERRAL_PARTNER';
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    seTeamCode?: string;
+  },
+  meta?: { userAgent?: string; ipAddress?: string }
+): Promise<
+  | { ok: true; requiresMfa: false; token: string; expiresAt: string; user: AuthenticatedUser }
+  | { ok: false; error: string }
+> {
+  const role = params.partnerRole === 'REFERRAL_PARTNER' ? 'REFERRAL_PARTNER' : 'SALES_PARTNER';
+  const name = params.name.trim();
+  const email = params.email.trim().toLowerCase();
+  const phone = params.phone.trim();
+  const password = params.password || '';
+  const seCode = String(params.seTeamCode || '').trim().toUpperCase();
+
+  if (!name || !email || !email.includes('@')) {
+    return { ok: false, error: 'Nama lengkap dan email valid wajib diisi.' };
+  }
+  if (!phone) {
+    return { ok: false, error: 'Nomor WhatsApp aktif wajib diisi.' };
+  }
+  if (password.length < 8) {
+    return { ok: false, error: 'Kata sandi minimal 8 karakter.' };
+  }
+
+  const existing = await sql`SELECT id FROM sales_os.app_users WHERE LOWER(email) = ${email} LIMIT 1`;
+  if (existing.length > 0) {
+    return { ok: false, error: 'Email sudah terdaftar. Silakan masuk.' };
+  }
+
+  let tenantId = 'andara_rejo_makmur';
+  let projectId = 'the-park-sukoharjo';
+  let supervisorSeEmail: string | null = null;
+
+  if (seCode) {
+    const seRows = await sql`
+      SELECT email, tenant_id, project_id
+      FROM sales_os.app_users
+      WHERE UPPER(COALESCE(team_code, '')) = ${seCode}
+        AND role = 'SE'
+        AND is_active = TRUE
+      LIMIT 1
+    `;
+    if (seRows.length === 0) {
+      return { ok: false, error: `Kode SE pembina "${seCode}" tidak ditemukan atau tidak aktif.` };
+    }
+    tenantId = String(seRows[0].tenant_id);
+    projectId = String(seRows[0].project_id || 'the-park-sukoharjo');
+    supervisorSeEmail = String(seRows[0].email).toLowerCase();
+  }
+
+  const inserted = await sql`
+    INSERT INTO sales_os.app_users (
+      email, name, role, tenant_id, project_id, phone, supervisor_email, supervisor_se_email, team_code, password_hash, is_active, totp_enabled
+    ) VALUES (
+      ${email}, ${name}, ${role}, ${tenantId}, ${projectId}, ${phone}, ${''}, ${supervisorSeEmail}, ${''}, ${hashPassword(password)}, TRUE, FALSE
+    )
+    RETURNING id, email, name, role, tenant_id, project_id, phone, totp_enabled
+  `;
+
+  const user = inserted[0];
+  const issued = await issueSessionForUser(
+    {
+      userId: String(user.id),
+      email: String(user.email),
+      name: String(user.name),
+      role,
+      tenantId: String(user.tenant_id),
+      projectId: String(user.project_id),
+      totpEnabled: false,
+      phone: user.phone ? String(user.phone) : null,
+    },
+    meta
+  );
+
+  return { ok: true, requiresMfa: false, ...issued };
+}
+
 export async function verifyMfaAndCreateSession(
   challengeId: string,
   inputCode: string,

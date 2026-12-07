@@ -91,6 +91,35 @@ export async function loginWithServer(
   }
 }
 
+export async function registerPartnerWithServer(data: {
+  partnerRole: 'SALES_PARTNER' | 'REFERRAL_PARTNER';
+  name: string;
+  email: string;
+  phone: string;
+  password: string;
+  seTeamCode?: string;
+}): Promise<
+  | { ok: true; requiresMfa: false; session: AuthSession }
+  | { ok: false; error: string }
+> {
+  try {
+    const res = await fetch('/api/auth/register-partner', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify(data),
+    });
+    const body = await res.json();
+    if (!res.ok || !body.ok || !body.session) {
+      return { ok: false, error: body.error || 'Pendaftaran mitra gagal.' };
+    }
+    saveAuthSession(body.session as AuthSession);
+    return { ok: true, requiresMfa: false, session: body.session as AuthSession };
+  } catch {
+    return { ok: false, error: 'Tidak dapat terhubung ke server autentikasi.' };
+  }
+}
+
 export async function registerWithServer(data: {
   companyName: string;
   name: string;

@@ -17,6 +17,7 @@ import {
 import {
   loginWithServer,
   registerWithServer,
+  registerPartnerWithServer,
   verifyMfaWithServer,
   type MfaChallenge,
 } from "../lib/auth/dummy-accounts";
@@ -27,7 +28,7 @@ interface LoginModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccessLogin?: (role: RoleKey) => void;
-  defaultMode?: "login" | "signup";
+  defaultMode?: "login" | "signup" | "partner_signup";
 }
 
 export const LoginModal: React.FC<LoginModalProps> = ({
@@ -36,7 +37,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   onSuccessLogin,
   defaultMode = "login",
 }) => {
-  const [mode, setMode] = useState<"login" | "signup" | "mfa">(defaultMode);
+  const [mode, setMode] = useState<"login" | "signup" | "partner_signup" | "mfa">(defaultMode);
 
   // Login form state
   const [email, setEmail] = useState("");
@@ -58,6 +59,16 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [seCountEstimate, setSeCountEstimate] = useState(5);
   const [useExternalBrokers, setUseExternalBrokers] = useState(true);
   const [activeProjectsCount, setActiveProjectsCount] = useState(1);
+
+  // Partner signup form state (Terpisah dari pendaftaran Developer)
+  const [partnerRole, setPartnerRole] = useState<'SALES_PARTNER' | 'REFERRAL_PARTNER'>('SALES_PARTNER');
+  const [partnerName, setPartnerName] = useState("");
+  const [partnerEmail, setPartnerEmail] = useState("");
+  const [partnerPhone, setPartnerPhone] = useState("");
+  const [partnerPassword, setPartnerPassword] = useState("");
+  const [partnerSeCode, setPartnerSeCode] = useState("");
+  const [showPartnerPassword, setShowPartnerPassword] = useState(false);
+  const [partnerSubmitting, setPartnerSubmitting] = useState(false);
 
   // MFA form state
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
@@ -145,6 +156,28 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setOtpCode("");
   };
 
+  const handlePartnerSignupSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (partnerSubmitting) return;
+    setErrorMsg(null);
+    setPartnerSubmitting(true);
+    const result = await registerPartnerWithServer({
+      partnerRole,
+      name: partnerName,
+      email: partnerEmail,
+      phone: partnerPhone,
+      password: partnerPassword,
+      seTeamCode: partnerSeCode.trim() || undefined,
+    });
+    setPartnerSubmitting(false);
+    if (!result.ok) {
+      setErrorMsg(result.error);
+      return;
+    }
+    if (onSuccessLogin) onSuccessLogin(result.session.role);
+    onClose();
+  };
+
   const handleMfaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!mfaChallenge) return;
@@ -174,13 +207,17 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   ? "Masuk ke Developer Sales OS"
                   : mode === "signup"
                   ? "Daftar Akun Developer Baru"
+                  : mode === "partner_signup"
+                  ? "Daftar Akun Mitra (Sales Partner / Referral)"
                   : "Verifikasi 2 Langkah (MFA)"}
               </h2>
               <p className="text-[11px] text-warmmuted">
                 {mode === "login"
                   ? "Akses dashboard penjualan & operasional proyek"
                   : mode === "signup"
-                  ? "Pendaftaran mandiri oleh staf/manajer operasional & kuesioner tim"
+                  ? "Khusus perusahaan/developer properti baru & kuesioner tim"
+                  : mode === "partner_signup"
+                  ? "Pendaftaran khusus Sales Partner (1,75%) & Referral Partner (0,5%) — terpisah dari developer"
                   : "Perlindungan tambahan yang Anda aktifkan di Profil"}
               </p>
             </div>
@@ -196,20 +233,20 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
           {/* Mode Switcher Tabs (hanya tampil jika bukan di layar MFA) */}
           {mode !== "mfa" ? (
-            <div className="grid grid-cols-2 p-1 rounded-xl bg-white border border-warmborder text-xs font-bold">
+            <div className="grid grid-cols-3 p-1 rounded-xl bg-white border border-warmborder text-xs font-bold gap-1">
               <button
                 type="button"
                 onClick={() => {
                   setMode("login");
                   setErrorMsg(null);
                 }}
-                className={`py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-1.5 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   mode === "login"
                     ? "bg-terracotta text-white shadow-xs"
                     : "text-warmmuted hover:text-espresso"
                 }`}
               >
-                <LogIn className="size-3.5" />
+                <LogIn className="size-3.5 shrink-0" />
                 <span>Masuk</span>
               </button>
               <button
@@ -218,14 +255,29 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   setMode("signup");
                   setErrorMsg(null);
                 }}
-                className={`py-1.5 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                className={`py-1.5 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1 ${
                   mode === "signup"
                     ? "bg-terracotta text-white shadow-xs"
                     : "text-warmmuted hover:text-espresso"
                 }`}
               >
-                <UserPlus className="size-3.5" />
-                <span>Daftar Baru</span>
+                <Building2 className="size-3.5 shrink-0" />
+                <span>Daftar Developer</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("partner_signup");
+                  setErrorMsg(null);
+                }}
+                className={`py-1.5 px-2 rounded-lg transition-all cursor-pointer flex items-center justify-center gap-1 ${
+                  mode === "partner_signup"
+                    ? "bg-terracotta text-white shadow-xs"
+                    : "text-warmmuted hover:text-espresso"
+                }`}
+              >
+                <UserPlus className="size-3.5 shrink-0" />
+                <span>Daftar Mitra</span>
               </button>
             </div>
           ) : (
@@ -399,9 +451,22 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                     Daftar Developer Baru
                   </strong>
                 </button>
+                <span className="mx-1.5 text-warmborder">|</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("partner_signup");
+                    setErrorMsg(null);
+                  }}
+                  className="text-xs text-warmmuted hover:text-terracotta font-medium transition-colors cursor-pointer"
+                >
+                  <strong className="text-amber-800 underline">
+                    Daftar Mitra (SP / Referral)
+                  </strong>
+                </button>
               </div>
             </form>
-          ) : (
+          ) : mode === "signup" ? (
             <form onSubmit={handleSignupSubmit} className="space-y-4">
               {/* Box Info: PIC Pendaftar Karyawan */}
               <div className="p-3 rounded-2xl bg-sandstone/60 border border-warmborder space-y-2">
@@ -709,7 +774,164 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                 </button>
               </div>
             </form>
-          )}
+          ) : mode === "partner_signup" ? (
+            <form onSubmit={handlePartnerSignupSubmit} className="space-y-3.5">
+              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-2.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 block">
+                  Pilih Jenis Kemitraan Anda *
+                </span>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPartnerRole('SALES_PARTNER')}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      partnerRole === 'SALES_PARTNER'
+                        ? 'bg-espresso text-white border-espresso shadow-xs'
+                        : 'bg-white text-espresso border-warmborder hover:border-terracotta/50'
+                    }`}
+                  >
+                    <span className="text-xs font-extrabold block">Sales Partner</span>
+                    <span className={`text-[10px] block mt-0.5 ${partnerRole === 'SALES_PARTNER' ? 'text-white/80' : 'text-warmmuted'}`}>
+                      Komisi 1,75% · Jual aktif lintas proyek
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPartnerRole('REFERRAL_PARTNER')}
+                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                      partnerRole === 'REFERRAL_PARTNER'
+                        ? 'bg-espresso text-white border-espresso shadow-xs'
+                        : 'bg-white text-espresso border-warmborder hover:border-terracotta/50'
+                    }`}
+                  >
+                    <span className="text-xs font-extrabold block">Referral Partner</span>
+                    <span className={`text-[10px] block mt-0.5 ${partnerRole === 'REFERRAL_PARTNER' ? 'text-white/80' : 'text-warmmuted'}`}>
+                      Komisi 0,5% · Titip kenalan / relasi
+                    </span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-espresso block mb-1">
+                  Nama Lengkap *
+                </label>
+                <div className="relative">
+                  <User className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type="text"
+                    required
+                    value={partnerName}
+                    onChange={(e) => setPartnerName(e.target.value)}
+                    placeholder="Contoh: Abdul Aziz"
+                    className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-white focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-espresso block mb-1">
+                    Email Login *
+                  </label>
+                  <div className="relative">
+                    <Mail className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="email"
+                      required
+                      value={partnerEmail}
+                      onChange={(e) => setPartnerEmail(e.target.value)}
+                      placeholder="nama@email.com"
+                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-white focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                    />
+                  </div>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-espresso block mb-1">
+                    No. WhatsApp Aktif *
+                  </label>
+                  <div className="relative">
+                    <Phone className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="tel"
+                      required
+                      value={partnerPhone}
+                      onChange={(e) => setPartnerPhone(e.target.value)}
+                      placeholder="08123456789"
+                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-white focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-espresso block mb-1">
+                  Kata Sandi Baru (min. 8 karakter) *
+                </label>
+                <div className="relative">
+                  <Lock className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    type={showPartnerPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={partnerPassword}
+                    onChange={(e) => setPartnerPassword(e.target.value)}
+                    placeholder="Minimal 8 karakter"
+                    className="w-full h-10 pl-9 pr-10 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-white focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPartnerPassword((v) => !v)}
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+                  >
+                    {showPartnerPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-bold text-espresso block mb-1">
+                  Kode SE Pembina (Opsional)
+                </label>
+                <input
+                  type="text"
+                  value={partnerSeCode}
+                  onChange={(e) => setPartnerSeCode(e.target.value.toUpperCase())}
+                  placeholder="Contoh: SE-55201A (kosongkan jika belum ada)"
+                  className="w-full h-10 px-3 rounded-xl border border-warmborder text-xs font-mono font-medium text-espresso bg-sandstone/40 focus:outline-none focus:ring-2 focus:ring-terracotta/40"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={partnerSubmitting}
+                className="w-full h-11 rounded-xl bg-terracotta text-white font-bold text-xs hover:bg-terracotta/90 disabled:opacity-50 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs mt-2"
+              >
+                <UserPlus className="size-4" />
+                <span>
+                  {partnerSubmitting
+                    ? "Mendaftarkan Akun Mitra..."
+                    : partnerRole === 'SALES_PARTNER'
+                    ? "Daftar Sebagai Sales Partner"
+                    : "Daftar Sebagai Referral Partner"}
+                </span>
+              </button>
+
+              <div className="text-center pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setErrorMsg(null);
+                  }}
+                  className="text-xs text-warmmuted hover:text-terracotta font-medium transition-colors cursor-pointer"
+                >
+                  Sudah punya akun?{" "}
+                  <strong className="text-terracotta underline">Masuk di sini</strong>
+                </button>
+              </div>
+            </form>
+          ) : null}
         </div>
 
         {/* Footer Clean */}
