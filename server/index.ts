@@ -2222,6 +2222,7 @@ const server = http.createServer(async (req, res) => {
          AND u.tenant_id = a.tenant_id
         WHERE 1=1
           ${isSuperadminAll ? sql`` : sql`AND a.tenant_id = ${user.tenantId}`}
+          ${isSuperadminAll ? sql`` : sql`AND NOT EXISTS (SELECT 1 FROM sales_os.app_users uo WHERE LOWER(uo.email) = LOWER(a.actor_email) AND uo.tenant_id <> ${user.tenantId} AND uo.role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT'))`}
           ${entity ? sql`AND a.target_entity = ${entity}` : sql``}
           ${action ? sql`AND a.action = ${action}` : sql``}
           ${actorRole ? sql`AND UPPER(COALESCE(u.role, a.actor_role)) = ${actorRole.toUpperCase()}` : sql``}

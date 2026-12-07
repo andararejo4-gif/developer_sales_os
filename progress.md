@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-253 | 2026-12-07 | Isolasi Audit Log per Tenant & Suntik Header Impersonation di `fetch-interceptor.ts`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/auth/fetch-interceptor.ts` (otomatis kirim header `X-Impersonate-Tenant` & `X-Impersonate-Email` untuk seluruh request `/api/` saat `isImpersonating()` aktif), `server/index.ts` (filter `GET /api/company/audit-logs` agar menyingkirkan aktor yang terdaftar di tenant lain), & DB `contabo-vps` (pindahkan 1 entri `taufika@gmail.com` ke `tenant_id = 'andara_rejo'`).
+- Alasan/keputusan: Sebelumnya request dari komponen di luar `App.tsx` (mis. `PipelinePage`) tidak mengirim header impersonation saat Mode Bantuan IT aktif, sehingga audit log `taufika@gmail.com` tercatat ke `andara_rejo_makmur`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.31s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), `UPDATE 1` di DB, & deploy `P-253` ke `contabo-vps` (`developer-sales-os-api` `pid 26744` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
 ## P-252 | 2026-12-07 | Selaraskan Angka Stok Unit & Harga dengan Jumlah Unit Real dari DB (`unit_count` & `units.length`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai
