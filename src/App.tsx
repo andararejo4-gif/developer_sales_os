@@ -416,16 +416,70 @@ export default function App() {
           const isDefaultAndara = json.tenantId === 'andara_rejo_makmur';
           const firstDevName = String(json.projects[0]?.developer_name || '').trim();
           if (firstDevName) setActiveDeveloperName(firstDevName);
-          if (isDefaultAndara && json.projects.length > 0) {
-            void hydrateAllRemoteState().then((items) => {
-              if (cancelled || !items || Object.keys(items).length === 0) return;
-              const allProjs = loadAllProjects();
-              setProjects(allProjs);
+          if (json.projects.length === 0) {
+            setProjects([]);
+            setUnits([]);
+            setActiveProjectId('');
+            return;
+          }
+          const mapDbProject = (p: any, localById?: Map<string, CompanyProject>): CompanyProject => {
+            const pid = String(p.project_id);
+            const localMatch = localById?.get(pid);
+            const coordsList = Array.isArray(p.cluster_coords)
+              ? p.cluster_coords.map((c: any, idx: number) => ({
+                  id: `gps-${idx + 1}`,
+                  namaCluster: String(c.namaCluster || c.name || `Cluster ${idx + 1}`),
+                  koordinat: String(c.koordinat || `${c.lat || ''}, ${c.lng || ''}`),
+                  isPrimary: idx === 0,
+                }))
+              : localMatch?.titikKoordinatList || [];
+            const rawType = String(p.project_type || localMatch?.tipe || '').toLowerCase();
+            const tipe: CompanyProject['tipe'] = rawType.includes('subsidi')
+              ? 'Subsidi'
+              : rawType.includes('mewah')
+              ? 'Mewah'
+              : 'Menengah';
+            const totalUnit = Number(p.total_units || p.unit_count || localMatch?.totalUnit || 10);
+            const unitTerjual = Number(p.sold_count || localMatch?.unitTerjual || 0);
+            return {
+              ...(localMatch || {}),
+              id: pid,
+              kode: localMatch?.kode || pid.slice(0, 6).toUpperCase(),
+              nama: String(p.project_name || localMatch?.nama || pid),
+              tipe,
+              lokasi: String(p.location_label || localMatch?.lokasi || `${p.city || ''}, ${p.province || ''}`),
+              koordinatGps: coordsList[0]?.koordinat || localMatch?.koordinatGps || '-6.974500, 110.363500',
+              titikKoordinatList: coordsList,
+              radiusKm: localMatch?.radiusKm || 25,
+              totalUnit,
+              unitTersedia: Math.max(0, totalUnit - unitTerjual),
+              unitBooking: localMatch?.unitBooking || 0,
+              unitTerjual,
+              kisaranHarga: String(p.kisaran_harga || localMatch?.kisaranHarga || 'Sesuai Pricelist Resmi'),
+              status: localMatch?.status || 'aktif',
+              deskripsi: localMatch?.deskripsi || `${p.project_name} oleh ${p.developer_name}`,
+              generatedOutputs: localMatch?.generatedOutputs || {
+                suratCinta: true,
+                risetPasar: true,
+                targetPenjualan: true,
+                kalenderKonten: true,
+                playbook: true,
+                ruteHarian: true,
+              },
+            };
+          };
+          if (isDefaultAndara) {
+            void hydrateAllRemoteState().then(() => {
+              if (cancelled) return;
+              const localById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
+              const mergedProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
+              setProjects(mergedProjects);
               const savedId = loadSavedProjectId();
               const sessionProjId = authSession?.projectId;
               const nextProjectId =
-                (sessionProjId && allProjs.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
-                savedId;
+                (sessionProjId && mergedProjects.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
+                (mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
+                mergedProjects[0].id;
               setActiveProjectId(nextProjectId);
               saveSelectedProjectId(nextProjectId);
               setActiveScenario(
@@ -434,48 +488,7 @@ export default function App() {
             });
             return;
           }
-          if (json.projects.length === 0) {
-            setProjects([]);
-            setUnits([]);
-            setActiveProjectId('');
-            return;
-          }
-          const tenantProjects: CompanyProject[] = json.projects.map((p: any) => {
-            const coordsList = Array.isArray(p.cluster_coords)
-              ? p.cluster_coords.map((c: any, idx: number) => ({
-                  id: `gps-${idx + 1}`,
-                  namaCluster: String(c.namaCluster || c.name || `Cluster ${idx + 1}`),
-                  koordinat: String(c.koordinat || `${c.lat || ''}, ${c.lng || ''}`),
-                  isPrimary: idx === 0,
-                }))
-              : [];
-            return {
-              id: String(p.project_id),
-              kode: String(p.project_id).slice(0, 6).toUpperCase(),
-              nama: String(p.project_name),
-              tipe: 'Menengah' as const,
-              lokasi: String(p.location_label || `${p.city || ''}, ${p.province || ''}`),
-              koordinatGps: coordsList[0]?.koordinat || '-6.974500, 110.363500',
-              titikKoordinatList: coordsList,
-              radiusRisetKm: 25,
-              totalUnit: Number(p.unit_count || 10),
-              terjual: Number(p.sold_count || 0),
-              tersedia: Math.max(0, Number(p.unit_count || 10) - Number(p.sold_count || 0)),
-              kisaranHarga: 'Sesuai Pricelist Resmi',
-              status: 'Aktif' as const,
-              targetBulanan: 5,
-              pencapaianBulanIni: 0,
-              deskripsi: `${p.project_name} oleh ${p.developer_name}`,
-              generatedOutputs: {
-                suratCinta: true,
-                risetPasar: true,
-                targetPenjualan: true,
-                kalenderKonten: true,
-                playbook: true,
-                website: true,
-              },
-            };
-          });
+          const tenantProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p));
           setProjects(tenantProjects);
           setUnits([]);
           const preferredId =
@@ -655,15 +668,20 @@ export default function App() {
 
   const canDeleteProject = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role);
 
-  const handleDeleteActiveProject = async () => {
-    if (!canDeleteProject || projects.length <= 1) return;
-    if (!window.confirm(`Hapus proyek "${activeProject.nama}"? Data unit proyek ini juga akan dihapus.`)) {
+  const handleDeleteProjectById = async (targetProjectId: string, targetProjectName?: string) => {
+    const targetName = targetProjectName || projects.find((p) => p.id === targetProjectId)?.nama || targetProjectId;
+    if (!canDeleteProject || direksiPortfolioProjects.length <= 1 && projects.length <= 1) return;
+    if (!window.confirm(`Hapus proyek "${targetName}"? Data unit proyek ini juga akan dihapus.`)) {
       return;
     }
-    const headers: Record<string, string> = {};
-    if (authSession?.token) headers.Authorization = `Bearer ${authSession.token}`;
+    const impBackup = loadImpersonatorBackup();
+    const headers: Record<string, string> = {
+      ...(authSession?.token ? { Authorization: `Bearer ${authSession.token}` } : {}),
+      ...(impBackup && authSession?.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+      ...(impBackup && authSession?.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+    };
     try {
-      const res = await fetch(`/api/tenant/projects?projectId=${encodeURIComponent(activeProject.id)}`, {
+      const res = await fetch(`/api/tenant/projects?projectId=${encodeURIComponent(targetProjectId)}`, {
         method: 'DELETE',
         credentials: 'include',
         headers,
@@ -676,13 +694,27 @@ export default function App() {
     } catch {
       /* tetap lanjutkan sinkronisasi lokal bila offline */
     }
-    const deletedName = activeProject.nama;
-    const nextProjects = deleteProjectById(activeProject.id);
-    setProjects(nextProjects);
-    if (nextProjects[0]) {
-      handleSelectProject(nextProjects[0].id);
-    }
-    setToast(`Proyek "${deletedName}" berhasil dihapus.`);
+    deleteProjectById(targetProjectId);
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== targetProjectId);
+      if (targetProjectId === activeProjectId && next[0]) {
+        handleSelectProject(next[0].id);
+      }
+      return next;
+    });
+    setRealSummary((prev: any) =>
+      prev && Array.isArray(prev.portfolioProjects)
+        ? {
+            ...prev,
+            portfolioProjects: prev.portfolioProjects.filter((p: any) => String(p.id) !== targetProjectId),
+          }
+        : prev
+    );
+    setToast(`Proyek "${targetName}" berhasil dihapus.`);
+  };
+
+  const handleDeleteActiveProject = async () => {
+    await handleDeleteProjectById(activeProject.id, activeProject.nama);
   };
 
   // SE States (tersimpan di localStorage agar tidak hilang saat reload)
@@ -4175,14 +4207,27 @@ export default function App() {
                           <p className="text-xs text-warmmuted mt-1">{proj.lokasi}</p>
                         </div>
 
-                        {/* Stok Unit Mini-Bar */}
-                        <div className="text-xs text-right">
-                          <span className="font-bold text-espresso">
-                            {proj.unitTerjual + proj.unitBooking} / {proj.totalUnit} Unit Terserap
-                          </span>
-                          <p className="text-[11px] text-warmmuted">
-                            Tersedia: {proj.unitTersedia} · Hold: {proj.unitHold} · Booking: {proj.unitBooking} · Terjual: {proj.unitTerjual}
-                          </p>
+                        {/* Stok Unit Mini-Bar & Tombol Hapus */}
+                        <div className="flex items-center gap-3">
+                          <div className="text-xs text-right">
+                            <span className="font-bold text-espresso">
+                              {proj.unitTerjual + proj.unitBooking} / {proj.totalUnit} Unit Terserap
+                            </span>
+                            <p className="text-[11px] text-warmmuted">
+                              Tersedia: {proj.unitTersedia} · Hold: {proj.unitHold} · Booking: {proj.unitBooking} · Terjual: {proj.unitTerjual}
+                            </p>
+                          </div>
+                          {canDeleteProject && direksiPortfolioProjects.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteProjectById(String(proj.id), String(proj.nama))}
+                              title={`Hapus proyek ${proj.nama}`}
+                              className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Trash2 className="size-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          )}
                         </div>
                       </div>
 

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-239 | 2026-12-07 | Sinkronkan Daftar Proyek Dropdown dengan Database & Tombol Hapus di Setiap Kartu Proyek
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (gabungkan `/api/tenant/projects` DB dengan metadata lokal `loadAllProjects()` untuk `andara_rejo_makmur` agar proyek seperti `the park townhouse` tampil di dropdown; map `project_type` DB; perluas `handleDeleteProjectById` dengan header impersonation & pembaruan `realSummary.portfolioProjects`; tambah tombol `Hapus` di setiap kartu proyek pada `Target & Aktual Hasil Per Proyek`).
+- Alasan/keputusan: Sebelumnya dropdown `PROYEK AKTIF` hanya memakai 3 proyek hardcoded `localStorage` (`loadAllProjects()`), sedangkan Dashboard Direksi memakai 4 proyek dari DB `sales_os.projects_registry`.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.58s`, exit 0).
+- Berikutnya: Deploy frontend + backend (`P-238` + `P-239`) ke `contabo-vps` bila disetujui.
+
 ## P-238 | 2026-12-07 | Pricelist Proyek untuk Role `SALES_PARTNER` & `REFERRAL_PARTNER`
 - Oleh: Saya (IT-kantor)
 - Status: selesai
