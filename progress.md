@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-252 | 2026-12-07 | Selaraskan Angka Stok Unit & Harga dengan Jumlah Unit Real dari DB (`unit_count` & `units.length`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (prioritaskan `p.unit_count` dari `sales_os.project_units` pada `mapDbProject` dibanding `p.total_units` total kavling siteplan, serta gunakan `units.length || activeProject.totalUnit` di sidebar `Stok Unit & Harga`, kartu cepat SM, dan header/subjudul halaman `Daftar Inventori`).
+- Alasan/keputusan: Proyek seperti `Puri Alam Gayamprit` (22 kavling siteplan vs 4 unit pricelist) dan `Griya Andara Jomboran` (37 kavling siteplan vs 1 unit pricelist) sebelumnya menampilkan `22` / `37` dari kolom `total_units`, tidak cocok dengan daftar unit riil (`4` / `1`).
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.29s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-252`) ke `contabo-vps`.
+
 ## P-251 | 2026-12-07 | Seed Akun `LANDOWNER` (`landowner@andararejomakmur.co.id`) & Hapus Seluruh Info Pembeli/Lead dari Portal KSO
 - Oleh: Saya (IT-kantor)
 - Status: selesai

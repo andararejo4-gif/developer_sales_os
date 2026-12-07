@@ -444,7 +444,10 @@ export default function App() {
               : rawType.includes('mewah')
               ? 'Mewah'
               : 'Menengah';
-            const totalUnit = Number(p.total_units || p.unit_count || localMatch?.totalUnit || 10);
+            const totalUnit =
+              Number(p.unit_count || 0) > 0
+                ? Number(p.unit_count)
+                : Number(p.total_units || localMatch?.totalUnit || 0);
             const unitTerjual = Number(p.sold_count || localMatch?.unitTerjual || 0);
             return {
               ...(localMatch || {}),
@@ -1720,7 +1723,7 @@ export default function App() {
               }`}
             >
               <Home className="size-4 shrink-0" />
-              <span>Stok Unit &amp; Harga ({activeProject.totalUnit})</span>
+              <span>Stok Unit &amp; Harga ({units.length || activeProject.totalUnit})</span>
             </button>
             <button
               type="button"
@@ -3967,7 +3970,7 @@ export default function App() {
                       <Home className="size-5 text-terracotta" />
                     </div>
                     <h3 className="text-base font-bold text-espresso mt-3">
-                      {activeProject.totalUnit} Unit {activeProject.nama} (Inventori &amp; Skema)
+                      {units.length || activeProject.totalUnit} Unit {activeProject.nama} (Inventori &amp; Skema)
                     </h3>
                     <p className="text-xs text-warmmuted mt-1">
                       Manajemen inventori lengkap: cluster {projectClusters.join(', ')}, skema cash keras dan tempo bertahap 6, 12, hingga 24 bulan, status unit, serta penambahan unit baru.
@@ -3977,7 +3980,7 @@ export default function App() {
                     onClick={() => openView('unit_park')}
                     className="mt-5 w-full py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    <span>Buka Halaman {activeProject.totalUnit} Unit {activeProject.nama.split(' ')[0]}</span>
+                    <span>Buka Halaman {units.length || activeProject.totalUnit} Unit {activeProject.nama.split(' ')[0]}</span>
                     <ArrowRight className="size-4" />
                   </button>
                 </div>
@@ -4025,7 +4028,7 @@ export default function App() {
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-terracotta text-white">
                       Inventori Proyek
                     </span>
-                    <h2 className="text-lg font-bold text-espresso">{activeProject.totalUnit} Unit {activeProject.nama}</h2>
+                    <h2 className="text-lg font-bold text-espresso">{units.length || activeProject.totalUnit} Unit {activeProject.nama}</h2>
                   </div>
                   <p className="text-xs text-warmmuted mt-1">
                     Master inventori unit: cluster {projectClusters.join(', ')}, luas tanah, luas bangunan, skema pembayaran tunai &amp; tempo 6/12/24 bulan, status ketersediaan, serta pengeditan data unit.
@@ -4046,7 +4049,7 @@ export default function App() {
               <section id="master-unit" className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
                 <div className="p-5 border-b border-warmborder flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-bold text-espresso">Daftar Inventori {activeProject.totalUnit} Unit</h3>
+                    <h3 className="text-base font-bold text-espresso">Daftar Inventori {units.length || activeProject.totalUnit} Unit</h3>
                     <p className="text-xs text-warmmuted mt-0.5">
                       Pilih filter cluster atau status untuk menyortir ketersediaan unit properti {activeProject.nama}.
                     </p>
