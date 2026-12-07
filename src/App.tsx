@@ -371,12 +371,20 @@ export default function App() {
         if (cancelled) return;
         if (json?.ok && Array.isArray(json.projects) && json.projects.length > 0) {
           const isDefaultAndara = json.tenantId === 'andara_rejo_makmur';
+          const firstDevName = String(json.projects[0]?.developer_name || '').trim();
+          if (firstDevName) setActiveDeveloperName(firstDevName);
           if (isDefaultAndara) {
             void hydrateAllRemoteState().then((items) => {
               if (cancelled || !items || Object.keys(items).length === 0) return;
-              setProjects(loadAllProjects());
-              const nextProjectId = loadSavedProjectId();
+              const allProjs = loadAllProjects();
+              setProjects(allProjs);
+              const savedId = loadSavedProjectId();
+              const sessionProjId = authSession?.projectId;
+              const nextProjectId =
+                (sessionProjId && allProjs.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
+                savedId;
               setActiveProjectId(nextProjectId);
+              saveSelectedProjectId(nextProjectId);
               setActiveScenario(
                 loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
               );
@@ -420,9 +428,14 @@ export default function App() {
             };
           });
           setProjects(tenantProjects);
-          const firstId = tenantProjects[0].id;
-          setActiveProjectId(firstId);
-          saveSelectedProjectId(firstId);
+          const preferredId =
+            (authSession?.projectId && tenantProjects.some((p) => p.id === authSession.projectId)
+              ? authSession.projectId
+              : null) ||
+            (tenantProjects.some((p) => p.id === loadSavedProjectId()) ? loadSavedProjectId() : null) ||
+            tenantProjects[0].id;
+          setActiveProjectId(preferredId);
+          saveSelectedProjectId(preferredId);
         }
       })
       .catch(() => {});
@@ -467,8 +480,9 @@ export default function App() {
     setSeTeamState(loadSeTeamList(activeProjectId));
   }, [activeProjectId]);
 
-  // Nama tenant perusahaan aktif untuk IT Developer
-  const currentDevCompany = user?.proyek || 'Developer Properti';
+  // Nama tenant perusahaan aktif untuk IT Developer & Brosur/99 Keunggulan
+  const [activeDeveloperName, setActiveDeveloperName] = useState<string>('');
+  const currentDevCompany = activeDeveloperName || user?.proyek || 'Developer Properti';
 
   const handleSelectProject = (projectId: string) => {
     setActiveProjectId(projectId);
@@ -2872,6 +2886,7 @@ export default function App() {
               userRole={role}
               userName={user.name}
               userPhone={user.noWa}
+              userEmail={user.email}
             />
           )}
 
