@@ -8,8 +8,16 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (tambahkan tombol menu `Buat Akun & Daftar Mitra` di sidebar `SUPERADMIN_IT` yang membuka `org_users` / `OrgUserManagementPage`), & server `contabo-vps` (`chmod 755 /var/www/developer-sales-os/download` + `chmod 644 .../DeveloperSalesOS.apk` agar Nginx mengirim APK `application/octet-stream`, bukan fallback `.html`).
 - Alasan/keputusan: User login sebagai `SUPERADMIN_IT` (`Arya Wicaksana`), sedangkan `P-229` baru memasangnya di role `IT`; sekaligus memperbaiki download APK Android yang sempat mengunduh `index.html`.
-- Verifikasi: `rtk bun run typecheck`, `rtk bun run build` (`✓ built in 1.19s`), & `curl -sI https://developerproperti.giivepro.com/download/DeveloperSalesOS.apk` (`HTTP/2 200`, `application/octet-stream`, `19727037` bytes).
-- Berikutnya: Push ke `origin/IT-kantor`; deploy `P-230` + `P-231` ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build` (`✓ built in 1.19s`), `curl -sI https://developerproperti.giivepro.com/download/DeveloperSalesOS.apk` (`HTTP/2 200`, `application/octet-stream`, `19727037` bytes), & deploy `P-230` + `P-231` (frontend `dist/` + backend `dist-server.mjs`) ke `contabo-vps` via user `cerberus` (`WEB:200`, `POST /api/auth/register-partner` aktif, `developer-sales-os-api` `pid 62989` online & WA Baileys aktif).
+- Berikutnya: -
+
+## P-230 | 2026-12-07 | Pisahkan Pendaftaran `Sales Partner` & `Referral Partner` dari Pendaftaran Developer Baru
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambah `registerPartnerAccount` dengan validasi opsional `seTeamCode` `SE-XXXXXX`), `server/index.ts` (endpoint publik `POST /api/auth/register-partner`), `src/lib/auth/dummy-accounts.ts` (tambah `registerPartnerWithServer`), & `src/components/LoginModal.tsx` (pisahkan tab/form `Daftar Mitra` khusus `SALES_PARTNER` 1,75% & `REFERRAL_PARTNER` 0,5% dari tab/form `Daftar Developer`).
+- Alasan/keputusan: Pendaftaran Sales Partner dan Referral tidak lagi bercampur di form pendaftaran developer baru.
+- Verifikasi: `rtk bun run typecheck` & `rtk bun run build` (`✓ built in 1.33s`).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-230 | 2026-12-07 | Pisahkan Pendaftaran `Sales Partner` & `Referral Partner` dari Pendaftaran Developer Baru
 - Oleh: Saya (IT-kantor)
