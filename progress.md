@@ -8,8 +8,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (ganti panel `#manage-users` milik role `IT` dari state lokal dummy ke `<OrgUserManagementPage />` yang tersambung DB asli `/api/org/users`, perbarui label sidebar & bersihkan state/import lama), & `src/components/OrgUserManagementPage.tsx` (tambahkan tombol cepat `+ Sales Partner` & `+ Referral` beserta ringkasan jumlah akun `Sales Partner` & `Referral` di KPI card serta filter cepat per role).
 - Alasan/keputusan: Memungkinkan IT internal langsung membuat, melihat daftar, dan mengelola akun `Sales Partner` & `Referral Partner` (serta role internal lain) secara real-time ke PostgreSQL.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 3.25s`, exit 0).
-- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend `dist/` ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.25s`), push ke `origin/IT-kantor` (`a4e3184`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` via user `cerberus` (HTTP `200`, layanan backend/WA Baileys tidak disentuh).
+- Berikutnya: -
 
 ## P-228 | 2026-12-05 | Pisahkan Tombol `Lead Pool` dari Barisan Tab Filter di Pipeline
 - Oleh: Saya (IT-kantor)
