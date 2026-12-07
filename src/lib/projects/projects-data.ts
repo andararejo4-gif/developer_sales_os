@@ -597,7 +597,10 @@ export function getUnitsForProject(projectId: string): UnitProperty[] {
   if (projectId === "griya-andara-asri") {
     return structuredClone(GRIYA_ANDARA_INITIAL_UNITS);
   }
-  return structuredClone(INITIAL_UNITS);
+  if (projectId === "the-park-sukoharjo" || projectId === "proj-the-park-01") {
+    return structuredClone(INITIAL_UNITS);
+  }
+  return [];
 }
 
 const inMemoryUnitsStore: Record<string, UnitProperty[]> = {};

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-250 | 2026-12-07 | Muat Unit Proyek dari PostgreSQL (`/api/units`) & Persistensi Proyek Aktif di Semua Role
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/projects/projects-data.ts` (batasi fallback `INITIAL_UNITS` hanya untuk `the-park-sukoharjo` / `proj-the-park-01`; proyek lain kembalikan `[]` alih-alih mewarisi 30 unit The Park), & `src/App.tsx` (muat unit real per `activeProjectId` dari `GET /api/units?projectId=...` beserta header impersonation; simpan `projectId` pilihan ke `authSession` & `devos_selected_project_id` pada `handleSelectProject` agar pindah ke Kalender Konten/halaman lain tidak kembali ke The Park; ubah teks hardcode `Buka 30 Unit Proyek` menjadi dinamis `{units.length || activeProject.totalUnit}`).
+- Alasan/keputusan: Sebelumnya `getUnitsForProject` selalu fallback ke `INITIAL_UNITS` (Nagoya/Osaka/Tokyo 30 unit) dan `authSession.projectId` tidak ikut diperbarui saat berganti proyek, sehingga proyek Klaten menampilkan unit The Park dan kembali ke The Park saat berpindah halaman.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/projects-data.test.ts` (`8 pass, 0 fail`), & `rtk bun run build` (`✓ built in 1.25s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-250`) ke `contabo-vps`.
+
 ## P-249 | 2026-12-07 | Modul M20: Akun Pemilik Lahan KSO (`LANDOWNER`) & Portal Transparansi Read-Only
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -480,8 +480,8 @@ export default function App() {
             const savedId = loadSavedProjectId();
             const sessionProjId = authSession?.projectId;
             const nextProjectId =
+              (savedId && mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
               (sessionProjId && mergedProjects.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
-              (mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
               mergedProjects[0].id;
             setActiveProjectId(nextProjectId);
             saveSelectedProjectId(nextProjectId);
@@ -556,9 +556,72 @@ export default function App() {
   const [activeDeveloperName, setActiveDeveloperName] = useState<string>('');
   const currentDevCompany = activeDeveloperName || user?.proyek || 'Developer Properti';
 
+  useEffect(() => {
+    if (!authSession?.token || !activeProjectId) return;
+    let cancelled = false;
+    const impBackup = loadImpersonatorBackup();
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${authSession.token}`,
+      ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+      ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+    };
+    void fetch(`/api/units?projectId=${encodeURIComponent(activeProjectId)}`, {
+      credentials: 'include',
+      headers,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const dbRows = json?.ok && Array.isArray(json.data) ? json.data : [];
+        if (dbRows.length > 0) {
+          const mapped: UnitProperty[] = dbRows.map((u: any) => {
+            const rawStatus = String(u.status || 'tersedia').toLowerCase();
+            const status: UnitProperty['status'] =
+              rawStatus === 'terjual' || rawStatus === 'sold'
+                ? 'terjual'
+                : rawStatus === 'booking' || rawStatus === 'booked' || rawStatus === 'contract'
+                ? 'booking'
+                : rawStatus === 'hold'
+                ? 'hold'
+                : 'tersedia';
+            const cash = Number(u.price_cash || 0);
+            const kpr = Number(u.price_kpr || cash);
+            return {
+              id: String(u.id),
+              cluster: String(u.cluster || 'Utama'),
+              namaUnit: String(u.unit_code || '-'),
+              tipeUnit: String(u.unit_type || '-'),
+              luasTanah: Number(u.lt_sqm || 0),
+              luasBangunan: Number(u.lb_sqm || 0),
+              hargaCashKeras: cash,
+              hargaCash6: Math.round(cash * 1.03),
+              hargaCash12: kpr > 0 ? kpr : Math.round(cash * 1.06),
+              hargaCash24: Math.round(cash * 1.12),
+              keterangan: '',
+              status,
+            };
+          });
+          setUnits(mapped);
+          return;
+        }
+        const isSeededDemo = ['the-park-sukoharjo', 'proj-the-park-01', 'andara-village', 'griya-andara-asri'].includes(activeProjectId);
+        setUnits(isDefaultAndaraTenant && isSeededDemo ? loadUnitsForProject(activeProjectId) : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId, authSession?.token, authSession?.tenantId, isDefaultAndaraTenant]);
+
   const handleSelectProject = (projectId: string) => {
     setActiveProjectId(projectId);
     saveSelectedProjectId(projectId);
+    if (authSession) {
+      const nextSession = { ...authSession, projectId };
+      saveAuthSession(nextSession);
+      setAuthSession(nextSession);
+    }
     const newProject = projects.find((p) => p.id === projectId) || getProjectById(projectId);
     setUnits(loadUnitsForProject(projectId));
     setClusterFilter('all');
@@ -3848,7 +3911,7 @@ export default function App() {
                     onClick={() => openView('unit_park')}
                     className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center gap-2 hover:bg-espresso/90 cursor-pointer shrink-0 shadow-sm"
                   >
-                    <Home className="size-4 text-amber-400" /> Buka 30 Unit Proyek
+                    <Home className="size-4 text-amber-400" /> Buka {units.length || activeProject.totalUnit} Unit Proyek
                   </button>
                   <button
                     onClick={() => openView('kinerja_se')}
