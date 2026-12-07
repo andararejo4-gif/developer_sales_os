@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-245 | 2026-12-07 | Perbaiki `Pilih Proyek` Mitra Tanpa Reload & Tampilkan Daftar Developer Full-Width
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (set `mergedProjects` & `nextProjectId` langsung dari `/api/tenant/projects` tanpa terblokir/tertimpa `hydrateAllRemoteState` serta teruskan prop `onSelectProject` ke `ReferralProgramPage`), & `src/components/ReferralProgramPage.tsx` (ubah layout `Daftar Developer & Link Referral per Proyek` menjadi `space-y-4` full-width seperti IT Internal, dan panggil `onSelectProject` langsung saat masih di tenant yang sama).
+- Alasan/keputusan: Sebelumnya `hydrateAllRemoteState()` menimpa `devos_selected_project_id` setelah reload sehingga `Pilih Proyek` kembali ke `The Park Townhouse Sukoharjo`, dan grid 2-kolom membuat daftar proyek terasa sempit.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.91s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-245`) ke `contabo-vps` bila disetujui.
+
 ## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
 - Oleh: Saya (IT-kantor)
 - Status: selesai

@@ -64,6 +64,7 @@ interface ReferralProgramPageProps {
   userPhone?: string;
   userEmail?: string;
   onOpenPricelist?: () => void;
+  onSelectProject?: (projectId: string, tenantId?: string) => void;
 }
 
 function buildPartnerReferralCode(email: string, name: string, role?: string): string {
@@ -106,6 +107,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   userPhone,
   userEmail,
   onOpenPricelist,
+  onSelectProject,
 }) => {
   const authSession = loadAuthSession();
   const loggedInPartnerName = (userName || authSession?.name || '').trim();
@@ -849,7 +851,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               {marketplaceTenants.length} Developer Aktif
             </span>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="space-y-4">
             {marketplaceTenants.map((t) => {
               const isCurrent = t.tenant_id === currentTenantId;
               const projects = Array.isArray(t.projects) ? t.projects : [];
@@ -968,17 +970,23 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                                         const json = await res.json();
                                         if (res.ok && json.ok) {
                                           const nextProjId = String(json.projectId || pr.project_id);
+                                          const nextTenant = String(json.tenantId || t.tenant_id);
                                           saveSelectedProjectId(nextProjId);
                                           const curSession = loadAuthSession();
                                           if (curSession) {
                                             saveAuthSession({
                                               ...curSession,
-                                              tenantId: String(json.tenantId || t.tenant_id),
+                                              tenantId: nextTenant,
                                               projectId: nextProjId,
                                             });
                                           }
-                                          showToastMsg(`Proyek aktif diubah ke ${pr.project_name} (${json.companyName}). Memuat ulang...`);
-                                          setTimeout(() => window.location.reload(), 500);
+                                          if (nextTenant === currentTenantId && onSelectProject) {
+                                            onSelectProject(nextProjId, nextTenant);
+                                            showToastMsg(`Proyek aktif diubah ke ${pr.project_name} (${json.companyName}).`);
+                                          } else {
+                                            showToastMsg(`Proyek aktif diubah ke ${pr.project_name} (${json.companyName}). Memuat ulang...`);
+                                            setTimeout(() => window.location.reload(), 500);
+                                          }
                                         } else {
                                           showToastMsg(json.error || 'Gagal memilih proyek.');
                                         }

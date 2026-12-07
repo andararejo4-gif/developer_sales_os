@@ -469,23 +469,27 @@ export default function App() {
             };
           };
           if (isDefaultAndara) {
-            void hydrateAllRemoteState().then(() => {
-              if (cancelled) return;
-              const localById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
-              const mergedProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
-              setProjects(mergedProjects);
-              const savedId = loadSavedProjectId();
-              const sessionProjId = authSession?.projectId;
-              const nextProjectId =
-                (sessionProjId && mergedProjects.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
-                (mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
-                mergedProjects[0].id;
-              setActiveProjectId(nextProjectId);
-              saveSelectedProjectId(nextProjectId);
-              setActiveScenario(
-                loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
-              );
-            });
+            const localById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
+            const mergedProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
+            setProjects(mergedProjects);
+            const savedId = loadSavedProjectId();
+            const sessionProjId = authSession?.projectId;
+            const nextProjectId =
+              (sessionProjId && mergedProjects.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
+              (mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
+              mergedProjects[0].id;
+            setActiveProjectId(nextProjectId);
+            saveSelectedProjectId(nextProjectId);
+            setActiveScenario(
+              loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
+            );
+            if (!['SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'].includes(role)) {
+              void hydrateAllRemoteState().then(() => {
+                if (cancelled) return;
+                const refreshedById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
+                setProjects(json.projects.map((p: any) => mapDbProject(p, refreshedById)));
+              });
+            }
             return;
           }
           const tenantProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p));
@@ -3005,6 +3009,13 @@ export default function App() {
               userName={user.name}
               userPhone={user.noWa}
               userEmail={user.email}
+              onOpenPricelist={() => openView('pricelist')}
+              onSelectProject={(nextProjId, nextTenantId) => {
+                if (!nextTenantId || nextTenantId === authSession?.tenantId) {
+                  handleSelectProject(nextProjId);
+                  setAuthSession((prev) => (prev ? { ...prev, projectId: nextProjId } : prev));
+                }
+              }}
             />
           )}
 
@@ -3066,6 +3077,12 @@ export default function App() {
               userPhone={user.noWa}
               userEmail={user.email}
               onOpenPricelist={() => openView('pricelist')}
+              onSelectProject={(nextProjId, nextTenantId) => {
+                if (!nextTenantId || nextTenantId === authSession?.tenantId) {
+                  handleSelectProject(nextProjId);
+                  setAuthSession((prev) => (prev ? { ...prev, projectId: nextProjId } : prev));
+                }
+              }}
             />
           )}
 
