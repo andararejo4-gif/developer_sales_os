@@ -31,6 +31,8 @@ import {
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
 import { TaskInboxTab } from './pipeline/TaskInboxTab';
 import { BuyerPackModal } from './pipeline/BuyerPackModal';
+import { SpkbDocumentModal, type SpkbLeadInput } from './spkb/SpkbDocumentModal';
+import { loadSavedProjectId } from '../lib/projects/projects-data';
 import {
   PLAYBOOK_PIPELINE_STAGES,
   PLAYBOOK_BUYER_PERSONAS,
@@ -250,6 +252,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [followupTargetLeadId, setFollowupTargetLeadId] = useState<string | null>(null);
   const followupSectionRef = useRef<HTMLDivElement | null>(null);
   const [buyerPackTargetLead, setBuyerPackTargetLead] = useState<PipelineLeadRecord | null>(null);
+  const [spkbTargetLead, setSpkbTargetLead] = useState<SpkbLeadInput | null>(null);
 
   useEffect(() => {
     if (initialFilter) {
@@ -2437,6 +2440,29 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                         <span className="hidden sm:inline">Buyer Pack</span>
                       </button>
 
+                      {!isSalesPartner &&
+                        ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(lead.stage) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpkbTargetLead({
+                                id: lead.id,
+                                nama: lead.full_name,
+                                noWa: lead.phone_wa,
+                                unitMinat: lead.unit_interest,
+                                hargaUnit: lead.unit_price_idr,
+                                skemaBayar: lead.payment_scheme,
+                                ownerSeName: lead.owner_se_name,
+                              })
+                            }
+                            className="min-h-[44px] px-2 sm:px-3 rounded-xl bg-olive/15 hover:bg-olive/25 text-olive border border-olive/30 text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                            title="Buat & Cetak Surat Pemesanan Kavling & Bangunan (SPKB)"
+                          >
+                            <FileText className="size-3.5 shrink-0" />
+                            <span>SPKB</span>
+                          </button>
+                        )}
+
                       <button
                         type="button"
                         onClick={() => toggleLeadDetail(lead.id)}
@@ -3273,10 +3299,20 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       {buyerPackTargetLead && (
         <BuyerPackModal
           lead={buyerPackTargetLead}
-          projectName="The Park Townhouse Sukoharjo"
+          projectName={user.proyek || 'The Park Townhouse Sukoharjo'}
           onClose={() => setBuyerPackTargetLead(null)}
         />
       )}
+
+      <SpkbDocumentModal
+        isOpen={Boolean(spkbTargetLead)}
+        onClose={() => setSpkbTargetLead(null)}
+        lead={spkbTargetLead}
+        projectId={loadSavedProjectId() || 'the-park-sukoharjo'}
+        projectName={user.proyek || 'Proyek Aktif'}
+        userRole={role}
+        userName={user.name}
+      />
 
       {toast && (
         <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-espresso text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">

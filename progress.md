@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (tabel `sales_os.spkb_settings` & `sales_os.spkb_documents` + endpoint `GET/PUT /api/spkb/settings` & `GET/POST /api/spkb/documents` terisolasi per tenant), `src/lib/spkb/spkb-types.ts` (tipe, default multi-tenant, & `buildSpkbPrintHtml` 3 halaman persis template PDF SPKB), `src/components/spkb/SpkbTemplateSettingsModal.tsx` (pengaturan logo PT/proyek, kop surat, rekening escrow, notaris oleh Admin/Direksi/SM/IT), `src/components/spkb/SpkbDocumentModal.tsx` (form lengkapi data, pratinjau 3 halaman, simpan & cetak PDF), `src/components/PipelinePage.tsx` (tombol `SPKB` untuk tahap `BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`, disembunyikan untuk `SALES_PARTNER`), & `src/components/billing/TransactionsInvoicesPage.tsx` (tombol `Kop & Logo SPKB`).
+- Alasan/keputusan: Pembeli yang sudah booking menerima SPKB resmi dengan kop surat & logo masing-masing developer, sementara penerbitan dibatasi untuk tim internal (SE, SM, Admin, Direksi).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.13s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
+
 ## P-235 | 2026-12-07 | Isolasi Penuh State Proyek & Unit Tenant Baru (Hapus Kebocoran Data Dummy/Tenant Lain)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

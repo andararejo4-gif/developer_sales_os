@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { SpkbTemplateSettingsModal } from '../spkb/SpkbTemplateSettingsModal';
 
 export interface PaymentInvoiceRecord {
   id?: string;
@@ -378,6 +379,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   userRole,
 }) => {
   const [loading, setLoading] = useState(true);
+  const [showSpkbTemplateModal, setShowSpkbTemplateModal] = useState(false);
   const [submittingPlan, setSubmittingPlan] = useState<string | null>(null);
   const [submittingAic, setSubmittingAic] = useState<string | null>(null);
   const [savingNpwp, setSavingNpwp] = useState(false);
@@ -626,14 +628,24 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
             {companyName} · Proyek aktif: <strong className="text-espresso">{projectName}</strong>
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void fetchSummary()}
-          className="px-3.5 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso flex items-center gap-1.5 cursor-pointer self-start md:self-auto"
-        >
-          <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
-          <span>Muat Ulang</span>
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => setShowSpkbTemplateModal(true)}
+            className="px-3.5 py-2 rounded-xl bg-terracotta/10 hover:bg-terracotta/20 border border-terracotta/30 text-xs font-bold text-terracotta flex items-center gap-1.5 cursor-pointer"
+          >
+            <FileText className="size-3.5" />
+            <span>Kop &amp; Logo SPKB</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => void fetchSummary()}
+            className="px-3.5 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>Muat Ulang</span>
+          </button>
+        </div>
       </div>
 
       {renewalReminder !== 'NONE' && (
@@ -1150,6 +1162,13 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         invoice={selectedInvoice}
         companyName={companyName}
         onClose={() => setSelectedInvoice(null)}
+      />
+
+      <SpkbTemplateSettingsModal
+        isOpen={showSpkbTemplateModal}
+        onClose={() => setShowSpkbTemplateModal(false)}
+        projectName={projectName}
+        onSaved={() => setFeedback({ type: 'ok', text: 'Kop surat & logo SPKB berhasil disimpan.' })}
       />
     </div>
   );

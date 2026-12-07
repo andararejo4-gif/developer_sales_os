@@ -8433,6 +8433,124 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // SPKB MULTI-TENANT SETTINGS & DOCUMENTS
+    if (pathname === '/api/spkb/settings' && req.method === 'GET') {
+      const [settingRows, bankRows, tenantRows] = await Promise.all([
+        sql`SELECT payload, updated_at, updated_by FROM sales_os.spkb_settings WHERE tenant_id = ${user.tenantId} LIMIT 1`,
+        sql`SELECT bank_name, account_holder, account_number FROM sales_os.company_bank_accounts WHERE tenant_id = ${user.tenantId} AND is_active = TRUE ORDER BY is_primary DESC, created_at ASC LIMIT 1`,
+        sql`SELECT company_name FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1`,
+      ]);
+      sendJson(res, 200, {
+        ok: true,
+        tenantId: user.tenantId,
+        companyName: tenantRows[0]?.company_name ? String(tenantRows[0].company_name) : null,
+        settings: settingRows[0]?.payload || null,
+        primaryBank: bankRows[0] || null,
+      });
+      return;
+    }
+
+    if (pathname === '/api/spkb/settings' && req.method === 'PUT') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Direksi, SM, atau IT yang dapat mengubah kop & logo SPKB.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const settingsPayload = body?.settings && typeof body.settings === 'object' ? body.settings : body;
+      await sql`
+        INSERT INTO sales_os.spkb_settings (tenant_id, payload, updated_by, updated_at)
+        VALUES (${user.tenantId}, ${JSON.stringify(settingsPayload)}::jsonb, ${user.email}, NOW())
+        ON CONFLICT (tenant_id) DO UPDATE SET
+          payload = EXCLUDED.payload,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SPKB_SETTINGS',
+        targetId: user.tenantId,
+        afterData: {
+          companyName: settingsPayload?.companyName || null,
+          projectHeaderName: settingsPayload?.projectHeaderName || null,
+        },
+      });
+      sendJson(res, 200, { ok: true, settings: settingsPayload });
+      return;
+    }
+
+    if (pathname === '/api/spkb/documents' && req.method === 'GET') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'SPKB hanya dapat diakses oleh tim internal developer (SE, SM, Admin, Direksi).' });
+        return;
+      }
+      const leadId = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      if (leadId) {
+        const rows = await sql`
+          SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at
+          FROM sales_os.spkb_documents
+          WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+          LIMIT 1
+        `;
+        sendJson(res, 200, { ok: true, document: rows[0] || null });
+        return;
+      }
+      const rows = await sql`
+        SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at
+        FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId}
+        ORDER BY updated_at DESC
+        LIMIT 100
+      `;
+      sendJson(res, 200, { ok: true, documents: rows });
+      return;
+    }
+
+    if (pathname === '/api/spkb/documents' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak menerbitkan SPKB resmi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const projectId = String(body.projectId || user.projectId || 'default').trim();
+      const spkbNumber = String(body.spkbNumber || '').trim();
+      const docPayload = body.payload && typeof body.payload === 'object' ? body.payload : null;
+      if (!leadId || !spkbNumber || !docPayload) {
+        sendJson(res, 400, { ok: false, error: 'leadId, spkbNumber, dan payload SPKB wajib diisi.' });
+        return;
+      }
+      const saved = await sql`
+        INSERT INTO sales_os.spkb_documents (
+          tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${leadId}, ${spkbNumber}, ${JSON.stringify(docPayload)}::jsonb, ${user.email}, ${user.email}
+        )
+        ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
+          project_id = EXCLUDED.project_id,
+          spkb_number = EXCLUDED.spkb_number,
+          payload = EXCLUDED.payload,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+        RETURNING *
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPSERT',
+        targetEntity: 'SPKB_DOCUMENT',
+        targetId: spkbNumber,
+        afterData: { leadId, projectId, buyerName: docPayload?.buyerName || null },
+      });
+      sendJson(res, 200, { ok: true, document: saved[0] });
+      return;
+    }
+
     // PAYMENT GATEWAY (MIDTRANS SANDBOX / DUMMY FALLBACK — INT-I12, F65, F67, F77)
     if (pathname === '/api/payments/config' && req.method === 'GET') {
       sendJson(res, 200, { ok: true, ...getMidtransPublicConfig() });
@@ -11451,6 +11569,29 @@ async function ensureSeOpsTables(): Promise<void> {
       updated_by TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (tenant_id, project_id, module_key)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.spkb_settings (
+      tenant_id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.spkb_documents (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      lead_id TEXT NOT NULL,
+      spkb_number TEXT NOT NULL,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_by TEXT,
+      updated_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (tenant_id, lead_id)
     )
   `;
 }
