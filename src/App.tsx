@@ -1773,6 +1773,18 @@ export default function App() {
               <Landmark className="size-4 shrink-0" />
               <span>KSO Pemilik Lahan</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('transaksi'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'transaksi'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <FileText className="size-4 shrink-0" />
+              <span>Transaksi &amp; Invoice</span>
+            </button>
           </>
         )}
 
