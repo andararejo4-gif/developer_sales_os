@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-238 | 2026-12-07 | Pricelist Proyek untuk Role `SALES_PARTNER` & `REFERRAL_PARTNER`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (endpoint `GET /api/projects/pricelist` per `projectId`/`tenantId`), `src/components/PartnerPricelistPage.tsx` (halaman pricelist unit, ringkasan ketersediaan, filter/cari, salin ringkasan WA, cetak PDF, & dokumen ekstraksi pricelist), `src/lib/navigation/router.ts` (rute `pricelist`), `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/ReferralProgramPage.tsx`, & `src/App.tsx` (menu & view `Pricelist Proyek` untuk `SALES_PARTNER` & `REFERRAL_PARTNER`).
+- Alasan/keputusan: Mitra eksternal (`Sales Partner` & `Referral Partner`) sebelumnya hanya mendapat menu Brosur dan 99 Keunggulan saat memilih proyek; kini bisa melihat & membagikan pricelist resmi proyek yang aktif/dipilih.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 6.30s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Deploy frontend + backend ke `contabo-vps` bila disetujui.
+
 ## P-237 | 2026-12-07 | Teruskan Konteks `tenantId` & Impersonation Target pada Mode Bantuan IT (`SUPERADMIN_IT`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

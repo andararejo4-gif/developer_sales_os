@@ -16,6 +16,7 @@ import {
   Briefcase,
   Edit3,
   Trash2,
+  ReceiptText,
 } from 'lucide-react';
 import { buildShortTrackLink, maskLeadPiiForPartner } from '../lib/creator/creator-desk-store';
 import { loadAuthSession, saveAuthSession } from '../lib/auth/dummy-accounts';
@@ -62,6 +63,7 @@ interface ReferralProgramPageProps {
   userName?: string;
   userPhone?: string;
   userEmail?: string;
+  onOpenPricelist?: () => void;
 }
 
 function buildPartnerReferralCode(email: string, name: string, role?: string): string {
@@ -103,6 +105,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   userName,
   userPhone,
   userEmail,
+  onOpenPricelist,
 }) => {
   const authSession = loadAuthSession();
   const loggedInPartnerName = (userName || authSession?.name || '').trim();
@@ -815,6 +818,16 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             >
               <span>Bagikan via WhatsApp</span>
             </button>
+            {onOpenPricelist && (
+              <button
+                type="button"
+                onClick={onOpenPricelist}
+                className="h-9 px-3.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-colors flex-1 sm:flex-initial"
+              >
+                <ReceiptText className="size-4 shrink-0" />
+                <span>Pricelist Proyek</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -829,7 +842,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 <span>Daftar Developer &amp; Link Referral per Proyek</span>
               </h2>
               <p className="text-xs text-warmmuted">
-                Setiap proyek memiliki link referral sendiri atas kode akun Anda (<strong className="font-mono text-espresso">{partnerSlug}</strong>). Pilih proyek untuk menyesuaikan <strong>Brosur &amp; Materi Promo</strong> serta <strong>99 Keunggulan Unit</strong>.
+                Setiap proyek memiliki link referral sendiri atas kode akun Anda (<strong className="font-mono text-espresso">{partnerSlug}</strong>). Pilih proyek untuk menyesuaikan <strong>Brosur &amp; Materi Promo</strong>, <strong>Pricelist Proyek</strong>, serta <strong>99 Keunggulan Unit</strong>.
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
@@ -925,6 +938,16 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                                 >
                                   WA
                                 </button>
+                                {isProjActive && onOpenPricelist && (
+                                  <button
+                                    type="button"
+                                    onClick={onOpenPricelist}
+                                    className="h-7 px-2.5 rounded-md bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <ReceiptText className="size-3" />
+                                    <span>Pricelist</span>
+                                  </button>
+                                )}
                                 {!isProjActive && (
                                   <button
                                     type="button"

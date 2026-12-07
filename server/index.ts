@@ -1641,6 +1641,59 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/projects/pricelist' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      let targetTenantId = user.tenantId;
+      const requestedTenant = String(parsedUrl.searchParams.get('tenantId') || '').trim();
+      if (requestedTenant && requestedTenant !== user.tenantId && isExternalPartnerRole(user.role)) {
+        const tenantCheck = await sql`
+          SELECT tenant_id FROM sales_os.tenants
+          WHERE tenant_id = ${requestedTenant} AND status = 'ACTIVE'
+          LIMIT 1
+        `;
+        if (tenantCheck[0]) {
+          targetTenantId = String(tenantCheck[0].tenant_id);
+        }
+      }
+      const [projRows, unitRows, docRows] = await Promise.all([
+        sql`
+          SELECT project_id, project_name, lokasi, tipe, kisaran_harga, pricelist_file, total_unit
+          FROM sales_os.projects_registry
+          WHERE tenant_id = ${targetTenantId} AND project_id = ${projectId}
+          LIMIT 1
+        `,
+        sql`
+          SELECT id, unit_code, cluster, type_name, lt_m2, lb_m2, price_idr, status, notes
+          FROM sales_os.project_units
+          WHERE tenant_id = ${targetTenantId} AND project_id = ${projectId}
+          ORDER BY cluster ASC, unit_code ASC
+        `,
+        sql`
+          SELECT id, filename, version, extracted_markdown, created_at
+          FROM sales_os.source_documents
+          WHERE tenant_id = ${targetTenantId}
+            AND project_id = ${projectId}
+            AND status = 'active'
+            AND doc_type = 'pricelist'
+          ORDER BY created_at DESC
+          LIMIT 5
+        `,
+      ]);
+      sendJson(res, 200, {
+        ok: true,
+        tenantId: targetTenantId,
+        projectId,
+        project: projRows[0] || null,
+        units: unitRows,
+        pricelistDocs: docRows,
+      });
+      return;
+    }
+
     if (pathname === '/api/tenant/projects' && req.method === 'POST') {
       if (!['ADMIN', 'DIREKSI', 'IT', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan membuat proyek baru.' });

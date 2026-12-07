@@ -129,6 +129,7 @@ import {
   Lock,
   Share2,
   Wrench,
+  ReceiptText,
 } from 'lucide-react';
 import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-override';
 
@@ -142,6 +143,7 @@ const OrgUserManagementPage = lazy(() => import('./components/OrgUserManagementP
 const TransactionsInvoicesPage = lazy(() => import('./components/billing/TransactionsInvoicesPage').then((m) => ({ default: m.TransactionsInvoicesPage })));
 const R2OperationsWorkbench = lazy(() => import('./components/operations/R2OperationsWorkbench').then((m) => ({ default: m.R2OperationsWorkbench })));
 const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel').then((m) => ({ default: m.ItKnowledgeAiPanel })));
+const PartnerPricelistPage = lazy(() => import('./components/PartnerPricelistPage').then((m) => ({ default: m.PartnerPricelistPage })));
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
 import {
   DEFAULT_ITEMS,
@@ -1440,6 +1442,7 @@ export default function App() {
     else if (tab === 'rute') openView('rute');
     else if (tab === 'lapangan') openView('lapangan');
     else if (tab === 'kb') openView('kb');
+    else if (tab === 'pricelist') openView('pricelist');
     else if (tab === 'surat_cinta') openView('surat_cinta');
   };
 
@@ -1523,6 +1526,20 @@ export default function App() {
               <Database className="size-4 shrink-0" />
               <span>Brosur &amp; Materi Promo</span>
             </button>
+            {(role === 'SALES_PARTNER' || role === 'REFERRAL_PARTNER') && (
+              <button
+                type="button"
+                onClick={() => handleItemClick(() => openView('pricelist'))}
+                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                  activeView === 'pricelist'
+                    ? 'bg-amber-50 text-terracotta font-bold'
+                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                }`}
+              >
+                <ReceiptText className="size-4 shrink-0" />
+                <span>Pricelist Proyek</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleItemClick(() => openView('surat_cinta'))}
@@ -2909,6 +2926,19 @@ export default function App() {
             />
           )}
 
+          {activeView === 'pricelist' && (
+            <PartnerPricelistPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              projectLocation={activeProject.lokasi}
+              projectType={activeProject.tipe}
+              kisaranHarga={activeProject.kisaranHarga}
+              pricelistFile={activeProject.pricelistFile}
+              tenantId={authSession?.tenantId}
+              fallbackUnits={units}
+            />
+          )}
+
           {activeView === 'surat_cinta' && (
             <LoveLetterViewerModal
               variant="page"
@@ -2997,6 +3027,8 @@ export default function App() {
               userRole={role}
               userName={user.name}
               userPhone={user.noWa}
+              userEmail={user.email}
+              onOpenPricelist={() => openView('pricelist')}
             />
           )}
 
@@ -5315,6 +5347,7 @@ export default function App() {
             : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
             ? activeView === 'dashboard' ||
               activeView === 'kb' ||
+              activeView === 'pricelist' ||
               activeView === 'surat_cinta'
               ? activeView
               : 'lainnya'
@@ -5340,6 +5373,7 @@ export default function App() {
             : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
             ? activeView !== 'dashboard' &&
               activeView !== 'kb' &&
+              activeView !== 'pricelist' &&
               activeView !== 'surat_cinta'
             : activeView !== 'dashboard' &&
               activeView !== 'jalur' &&
@@ -5367,6 +5401,7 @@ export default function App() {
           onOpenCrm: () => openView('pipeline'),
           onOpenCommission: () => openView('komisi'),
           onOpenKb: () => openView('kb'),
+          onOpenPricelist: () => openView('pricelist'),
           onOpenLoveLetter: () => openView('surat_cinta'),
           onOpenVault: () => openView('vault'),
           onOpenReferral: () => openView('referral'),

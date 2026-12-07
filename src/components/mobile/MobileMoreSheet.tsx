@@ -33,6 +33,7 @@ import {
   Lock,
   Share2,
   Wrench,
+  ReceiptText,
 } from 'lucide-react';
 import type { RoleKey, UserProfile } from '../../data';
 import type { CompanyProject } from '../../lib/projects/projects-data';
@@ -48,6 +49,7 @@ export interface MobileMoreActions {
   onOpenCommission: () => void;
   onOpenKb: () => void;
   onOpenLoveLetter: () => void;
+  onOpenPricelist?: () => void;
   onOpenVault?: () => void;
   onOpenReferral?: () => void;
   onOpenGaransi?: () => void;
@@ -152,10 +154,12 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Kurasi Fasilitas Regional (POI)', onClick: actions.onOpenSuperadmin, href: '#poi-curation', icon: Star },
     ],
     REFERRAL_PARTNER: [
+      { label: 'Pricelist Proyek', onClick: actions.onOpenPricelist, href: '#pricelist', icon: ReceiptText },
       { label: 'Materi Storytelling Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
     ],
     SALES_PARTNER: [
+      { label: 'Pricelist Proyek', onClick: actions.onOpenPricelist, href: '#pricelist', icon: ReceiptText },
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
       { label: '99 Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
       { label: 'Pipeline Lead', onClick: actions.onOpenCrm, href: '#pipeline', icon: Users },
