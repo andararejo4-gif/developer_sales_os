@@ -8,8 +8,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (ganti `partnerSlug` statis `DIMAS-SP`/`ANITA-RP` menjadi `buildPartnerReferralCode` unik per email/akun; hapus fallback `totalLinkClicks` ke semua akun; ubah **Daftar Developer & Proyek Tersedia** dari dropdown menjadi list proyek per developer dengan tombol `Salin Link`, `WA`, hitungan klik per proyek, & `Pilih Proyek` yang menyimpan `saveSelectedProjectId` + `saveAuthSession`), & `src/App.tsx` (sinkronkan `activeProjectId` & `activeDeveloperName` dengan proyek/developer yang dipilih agar **Brosur & Materi Promo** dan **99 Keunggulan Unit** ikut berubah).
 - Alasan/keputusan: Menghilangkan bug 11 klik tersambung ke semua akun Sales Partner, membuat link referral terpisah per proyek tanpa dropdown, dan memastikan Brosur + 99 Keunggulan mengikuti proyek & developer pilihan mitra.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.96s`).
-- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend `dist/` ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.96s`), push ke `origin/IT-kantor` (`e54f502`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`WEB:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
 
 ## P-231 | 2026-12-07 | Tambah Menu `Buat Akun & Daftar Mitra` di Sidebar `SUPERADMIN_IT` & Buka Akses Folder Download APK
 - Oleh: Saya (IT-kantor)
