@@ -259,6 +259,8 @@ export default function App() {
   }, [authSession, role]);
 
   const isPlatformSuperadmin = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
+  const [showSecondaryNav, setShowSecondaryNav] = useState(false);
+  const [smDashboardTab, setSmDashboardTab] = useState<'overview' | 'operations'>('overview');
   const displayName = authSession?.name?.trim() || user.name;
   const displayAvatarText = authSession?.name?.trim()
     ? authSession.name
@@ -1652,7 +1654,7 @@ export default function App() {
               }`}
             >
               <Home className="size-4 shrink-0" />
-              <span>{activeProject.totalUnit} Unit {activeProject.nama.split(' ')[0]} {activeProject.nama.split(' ')[1] || ''}</span>
+              <span>Stok Unit &amp; Harga ({activeProject.totalUnit})</span>
             </button>
             <button
               type="button"
@@ -1676,7 +1678,7 @@ export default function App() {
               }`}
             >
               <Lock className="size-4 shrink-0" />
-              <span>Approve Dokumen Vault KPR</span>
+              <span>Berkas KPR Pembeli</span>
             </button>
             <button
               type="button"
@@ -1688,7 +1690,7 @@ export default function App() {
               }`}
             >
               <Building2 className="size-4 shrink-0" />
-              <span>Monitoring KPR Bank</span>
+              <span>Pantau Proses KPR Bank</span>
             </button>
           </>
         )}
@@ -2012,7 +2014,7 @@ export default function App() {
                 }`}
               >
                 <Lock className="size-4 shrink-0 text-olive" />
-                <span>Dokumen Vault KPR</span>
+                <span>Berkas KPR Pembeli</span>
               </button>
             )}
             {canReadFeature('referral') && (
@@ -2040,7 +2042,7 @@ export default function App() {
                 }`}
               >
                 <Wrench className="size-4 shrink-0 text-warmmuted" />
-                <span>Keluhan &amp; Garansi DLP</span>
+                <span>Komplain &amp; Garansi Unit</span>
               </button>
             )}
             {canReadFeature('kpr_bank') && (
@@ -2054,15 +2056,26 @@ export default function App() {
                 }`}
               >
                 <Building2 className="size-4 shrink-0 text-olive" />
-                <span>Alur KPR Bank</span>
+                <span>Pantau Proses KPR Bank</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Unified Project & Workflow Navigation Items (Role Non-SE, Disembunyikan untuk Direksi, Mitra & Platform Superadmin) */}
+        {/* Materi Proyek & Pengaturan (Collapsible agar navigasi utama tetap ringkas) */}
         {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
-          <>
+          <div className="pt-2 border-t border-warmborder space-y-1">
+            <button
+              type="button"
+              onClick={() => setShowSecondaryNav((prev) => !prev)}
+              className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider text-warmmuted hover:text-espresso hover:bg-sandstone/60 cursor-pointer"
+            >
+              <span>Materi &amp; Pengaturan</span>
+              <ChevronDown className={`size-3.5 transition-transform ${showSecondaryNav ? 'rotate-180' : ''}`} />
+            </button>
+            {(showSecondaryNav ||
+              ['jalur', 'riset', 'target', 'kalender', 'playbook', 'lapangan', 'website', 'komisi', 'kb', 'surat_cinta', 'referral', 'garansi'].includes(activeView)) && (
+              <div className="space-y-1">
             <button
               type="button"
               onClick={() => handleItemClick(() => openView('jalur'))}
@@ -2073,7 +2086,7 @@ export default function App() {
               }`}
             >
               <Layers className="size-4 shrink-0" />
-              <span>Jalur Proyek (8 Tahap)</span>
+              <span>Setup Proyek (8 Tahap)</span>
             </button>
 
             <button
@@ -2177,7 +2190,7 @@ export default function App() {
               }`}
             >
               <Database className="size-4 shrink-0" />
-              <span>Knowledge Base Produk</span>
+              <span>Materi, Brosur &amp; Simulasi</span>
             </button>
 
             <button
@@ -2228,33 +2241,25 @@ export default function App() {
               }`}
             >
               <Wrench className="size-4 shrink-0 text-warmmuted" />
-              <span>Keluhan &amp; Garansi DLP</span>
+              <span>Komplain &amp; Garansi Unit</span>
             </button>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('kpr_bank'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'kpr_bank'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <Building2 className="size-4 shrink-0 text-olive" />
-              <span>Alur KPR Bank</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('control_tower'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'control_tower'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <TrendingUp className="size-4 shrink-0 text-terracotta" />
-              <span>Control Tower Portofolio</span>
-            </button>
-          </>
+            {role !== 'SM' && (
+              <button
+                type="button"
+                onClick={() => handleItemClick(() => openView('kpr_bank'))}
+                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                  activeView === 'kpr_bank'
+                    ? 'bg-amber-50 text-terracotta font-bold'
+                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                }`}
+              >
+                <Building2 className="size-4 shrink-0 text-olive" />
+                <span>Pantau Proses KPR Bank</span>
+              </button>
+            )}
+              </div>
+            )}
+          </div>
         )}
 
         {isPlatformSuperadmin && (
@@ -3653,6 +3658,90 @@ export default function App() {
           {/* ========================================================================= */}
           {activeView === 'dashboard' && role === 'SM' && (
             <div className="space-y-6">
+              {/* Tab Switcher Ringkas SM: Kerja Harian vs Alat Operasional Lanjutan */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex p-1 rounded-xl bg-white border border-warmborder shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setSmDashboardTab('overview')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      smDashboardTab === 'overview'
+                        ? 'bg-espresso text-white'
+                        : 'text-warmmuted hover:text-espresso'
+                    }`}
+                  >
+                    Ringkasan &amp; Kerja Hari Ini
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSmDashboardTab('operations')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      smDashboardTab === 'operations'
+                        ? 'bg-espresso text-white'
+                        : 'text-warmmuted hover:text-espresso'
+                    }`}
+                  >
+                    Alat Operasional Lanjutan
+                  </button>
+                </div>
+              </div>
+
+              {smDashboardTab === 'operations' ? (
+                <R2OperationsWorkbench role={role} projectId={activeProjectId} projectName={activeProject.nama} />
+              ) : (
+                <>
+              {/* Panduan Alur Kerja Cepat SM (3 Langkah Harian) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  onClick={() => openView('pipeline')}
+                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-terracotta">
+                      Langkah 1 · Lead &amp; SLA
+                    </span>
+                    <p className="text-sm font-bold text-espresso mt-0.5">Cek Lead Masuk &amp; WA AI</p>
+                    <p className="text-[11px] text-warmmuted mt-0.5">Pastikan balasan &le; 5 menit</p>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-amber-50 text-terracotta text-xs font-extrabold shrink-0">
+                    {Array.isArray(realSummary?.liveSlaLeads) ? realSummary.liveSlaLeads.length : 0}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openView('kinerja_se')}
+                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-olive">
+                      Langkah 2 · Tim SE
+                    </span>
+                    <p className="text-sm font-bold text-espresso mt-0.5">Pantau Laporan &amp; Rute SE</p>
+                    <p className="text-[11px] text-warmmuted mt-0.5">Evaluasi target harian tim</p>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-lime-100 text-olive text-xs font-extrabold shrink-0">
+                    {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : seTeamState).length} SE
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openView('vault')}
+                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-espresso">
+                      Langkah 3 · Booking &amp; KPR
+                    </span>
+                    <p className="text-sm font-bold text-espresso mt-0.5">Cek Unit &amp; Berkas KPR</p>
+                    <p className="text-[11px] text-warmmuted mt-0.5">Verifikasi berkas pembeli</p>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-sandstone text-espresso text-xs font-extrabold shrink-0">
+                    {units.filter((u) => u.status === 'booking' || u.status === 'hold').length} Unit
+                  </span>
+                </button>
+              </div>
+
               {/* Info Banner SM */}
               <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div>
@@ -3791,6 +3880,8 @@ export default function App() {
                   </button>
                 </div>
               </div>
+                </>
+              )}
             </div>
           )}
 

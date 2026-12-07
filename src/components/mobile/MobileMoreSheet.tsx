@@ -175,13 +175,12 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Playbook', subtitle: 'SOP, skrip follow-up & objection handling', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
     { label: 'Rute Harian Canvassing', subtitle: 'Titik kunjungan & input rute mandiri', icon: MapPin, onClick: actions.onOpenDailyRoute, tone: 'terracotta' },
     { label: 'Absen, GPS, Call', subtitle: 'Presensi GPS, bukti foto & log panggilan', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
-    { label: 'Knowledge Base Produk', subtitle: 'Spesifikasi, siteplan, harga & simulasi KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
+    { label: 'Materi, Brosur & Simulasi', subtitle: 'Spesifikasi, siteplan, harga & simulasi KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
     { label: 'Surat Cinta 99 Keunggulan', subtitle: 'Materi storytelling & 99 nilai jual proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
-    { label: 'Dokumen Vault KPR', subtitle: 'Penyimpanan berkas KPR terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
+    { label: 'Berkas KPR Pembeli', subtitle: 'Penyimpanan berkas KPR terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
-    { label: 'Keluhan & Garansi DLP', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
-    { label: 'Alur KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
-    { label: 'Control Tower Portofolio', subtitle: 'Cashflow multi-proyek level direksi', icon: TrendingUp, onClick: actions.onOpenControlTower, tone: 'terracotta' },
+    { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
+    { label: 'Pantau Proses KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
   ];
 
   const isPlatformInternal = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
@@ -194,13 +193,12 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Website Landing Page', subtitle: 'Pratinjau & kalkulator KPR', icon: Globe, onClick: actions.onOpenWebsite, tone: 'terracotta' },
     { label: 'CRM & Pipeline (7 Stage)', subtitle: 'Prospek aktif & jadwal follow-up', icon: Users, onClick: actions.onOpenCrm, tone: 'terracotta' },
     { label: 'Aturan Komisi Penjualan', subtitle: 'Skema pembagian komisi 100%', icon: Percent, onClick: actions.onOpenCommission, tone: 'olive' },
-    { label: 'Knowledge Base Produk', subtitle: 'Fakta terverifikasi & kuis produk', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
+    { label: 'Materi, Brosur & Simulasi', subtitle: 'Fakta terverifikasi & kuis produk', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
     { label: 'Surat Cinta 99 Keunggulan', subtitle: 'Dokumen keunggulan proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
-    { label: 'Dokumen Vault KPR', subtitle: 'Penyimpanan berkas KPR terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
+    { label: 'Berkas KPR Pembeli', subtitle: 'Penyimpanan berkas KPR terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
-    { label: 'Keluhan & Garansi DLP', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
-    { label: 'Alur KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
-    { label: 'Control Tower Portofolio', subtitle: 'Cashflow multi-proyek level direksi', icon: TrendingUp, onClick: actions.onOpenControlTower, tone: 'terracotta' },
+    { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
+    { label: 'Pantau Proses KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
   ];
 
   const isExternalPartner =

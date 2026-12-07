@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-248 | 2026-12-07 | Penyederhanaan Alur Kerja & Navigasi Sidebar SM/User (`workflow_simplification_plan`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (kelompokkan menu sekunder internal ke dropdown collapsible `Materi & Pengaturan`; hapus duplikat `Alur KPR Bank` pada SM & sembunyikan `Control Tower` dari SM/SE/Admin; sederhanakan label harian seperti `Stok Unit & Harga`, `Berkas KPR Pembeli`, `Pantau Proses KPR Bank`, `Komplain & Garansi Unit`, `Materi, Brosur & Simulasi`; tambahkan strip **3 Langkah Aksi Prioritas SM** + switcher tab `Ringkasan & Kerja Hari Ini` vs `Alat Operasional Lanjutan` untuk `R2OperationsWorkbench`), & `src/components/mobile/MobileMoreSheet.tsx` (samakan label & hapus `Control Tower` dari menu non-Direksi).
+- Alasan/keputusan: Mengurangi kebisingan ~22 menu datar agar SM & tim operasional langsung tahu urutan kerja harian tanpa mengubah fitur yang ada.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.85s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-247` + `P-248`) ke `contabo-vps` bila disetujui.
+
 ## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
 - Oleh: Saya (IT-kantor)
 - Status: selesai
