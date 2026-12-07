@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-233 | 2026-12-07 | Arahkan Tab `Daftar Developer` ke Alur Resmi Pilih Paket & Pembayaran (`/daftar/:plan`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoginModal.tsx` (hapus form pendaftaran cepat yang langsung membuat akun via `registerWithServer`, ganti tab `Daftar Developer` menjadi pilihan paket `Gold`/`Platinum`/`Diamond` yang mengarahkan ke `/daftar/:plan` di `OnboardingRegistrationPage` agar akun developer hanya aktif setelah pemilihan paket, setup proyek, & pembayaran lunas).
+- Alasan/keputusan: Mencegah pembuatan akun developer baru tanpa melewati pemilihan paket dan pembayaran paket.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 3.43s`, exit 0).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend `dist/` ke `contabo-vps` bila disetujui.
+
 ## P-232 | 2026-12-07 | Kode Referral Unik per Akun & List Proyek Tanpa Dropdown untuk Mitra + Sinkron Brosur/99 Keunggulan
 - Oleh: Saya (IT-kantor)
 - Status: selesai

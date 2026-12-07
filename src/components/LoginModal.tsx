@@ -16,12 +16,10 @@ import {
 } from "lucide-react";
 import {
   loginWithServer,
-  registerWithServer,
   registerPartnerWithServer,
   verifyMfaWithServer,
   type MfaChallenge,
 } from "../lib/auth/dummy-accounts";
-import { saveOnboardingProfile } from "../lib/auth/se-management";
 import type { RoleKey } from "../data";
 
 interface LoginModalProps {
@@ -44,21 +42,8 @@ export const LoginModal: React.FC<LoginModalProps> = ({
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
 
-  // Signup form state (Pendaftar Karyawan Developer & Kuisioner Tim)
-  const [applicantRole, setApplicantRole] = useState<'SM' | 'ADMIN' | 'IT' | 'DIREKSI'>('SM');
-  const [directorName, setDirectorName] = useState("");
-  const [companyName, setCompanyName] = useState("");
-  const [picName, setPicName] = useState("");
-  const [signupEmail, setSignupEmail] = useState("");
-  const [signupPhone, setSignupPhone] = useState("");
-  const [signupPassword, setSignupPassword] = useState("");
-  const [showSignupPassword, setShowSignupPassword] = useState(false);
-
-  // Kuesioner struktur developer
-  const [hasInternalSales, setHasInternalSales] = useState(true);
-  const [seCountEstimate, setSeCountEstimate] = useState(5);
-  const [useExternalBrokers, setUseExternalBrokers] = useState(true);
-  const [activeProjectsCount, setActiveProjectsCount] = useState(1);
+  // Pilihan paket untuk diarahkan ke alur pendaftaran & pembayaran resmi (/daftar/:plan)
+  const [selectedDeveloperPlan, setSelectedDeveloperPlan] = useState<'gold' | 'platinum' | 'diamond'>('platinum');
 
   // Partner signup form state (Terpisah dari pendaftaran Developer)
   const [partnerRole, setPartnerRole] = useState<'SALES_PARTNER' | 'REFERRAL_PARTNER'>('SALES_PARTNER');
@@ -111,49 +96,10 @@ export const LoginModal: React.FC<LoginModalProps> = ({
     setOtpCode("");
   };
 
-  const handleSignupSubmit = async (e: React.FormEvent) => {
+  const handleDeveloperPlanContinue = (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg(null);
-
-    // Simpan profil kuesioner developer
-    saveOnboardingProfile({
-      companyName,
-      applicantName: picName,
-      applicantRole,
-      directorName: directorName.trim() || 'Direktur Utama',
-      email: signupEmail,
-      phone: signupPhone,
-      hasInternalSales,
-      seCountEstimate,
-      hasMarketingTeam: true,
-      useExternalBrokers,
-      activeProjectsCount,
-      selectedPlan: 'GROWTH',
-      registeredAt: new Date().toISOString(),
-    });
-
-    const result = await registerWithServer({
-      companyName,
-      name: picName,
-      email: signupEmail,
-      phone: signupPhone,
-      password: signupPassword,
-    });
-
-    if (!result.ok) {
-      setErrorMsg(result.error);
-      return;
-    }
-
-    if (!result.requiresMfa) {
-      if (onSuccessLogin) onSuccessLogin(result.session.role);
-      onClose();
-      return;
-    }
-
-    setMfaChallenge(result.challenge);
-    setMode("mfa");
-    setOtpCode("");
+    onClose();
+    window.location.href = `/daftar/${selectedDeveloperPlan}`;
   };
 
   const handlePartnerSignupSubmit = async (e: React.FormEvent) => {
@@ -467,298 +413,96 @@ export const LoginModal: React.FC<LoginModalProps> = ({
               </div>
             </form>
           ) : mode === "signup" ? (
-            <form onSubmit={handleSignupSubmit} className="space-y-4">
-              {/* Box Info: PIC Pendaftar Karyawan */}
-              <div className="p-3 rounded-2xl bg-sandstone/60 border border-warmborder space-y-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-terracotta block">
-                  1. Identitas PIC Pendaftar &amp; Akun Login Anda
+            <form onSubmit={handleDeveloperPlanContinue} className="space-y-4">
+              <div className="p-3.5 rounded-2xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-amber-900 block">
+                  Alur Resmi Pendaftaran Developer Baru
                 </span>
-                <p className="text-[11px] text-warmmuted leading-snug">
-                  Direksi tidak perlu mengoperasikan aplikasi sehari-hari. Pilihlah jabatan Anda agar sistem membuka dashboard operasional yang sesuai.
+                <p className="text-[11px] text-amber-900/90 leading-relaxed">
+                  Akun developer &amp; partisi tenant aktif otomatis <strong>setelah pemilihan paket, setup proyek, dan pembayaran lunas</strong> (5 langkah: Info Tim &amp; Proyek &rarr; Berkas OCR &rarr; Koordinat &rarr; Periksa Data &rarr; Pembayaran).
                 </p>
-
-                <div>
-                  <label className="block text-[11px] font-bold text-espresso mb-1.5">
-                    Jabatan Anda di Perusahaan *
-                  </label>
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-xs">
-                    {[
-                      { key: 'SM' as const, label: 'Sales Manager (SM)', sub: 'Rekomendasi' },
-                      { key: 'ADMIN' as const, label: 'Admin Sales', sub: 'Pemberkasan KPR' },
-                      { key: 'IT' as const, label: 'Tim IT / Sistem', sub: 'Setup & Integrasi' },
-                      { key: 'DIREKSI' as const, label: 'Owner / Direksi', sub: 'Laporan Eksekutif' },
-                    ].map((item) => (
-                      <button
-                        key={item.key}
-                        type="button"
-                        onClick={() => setApplicantRole(item.key)}
-                        className={`p-2 rounded-xl border text-left cursor-pointer transition-all ${
-                          applicantRole === item.key
-                            ? 'bg-espresso text-white border-espresso shadow-xs'
-                            : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
-                        }`}
-                      >
-                        <span className="font-bold block text-[11px]">{item.label}</span>
-                        <span className={`text-[9px] block ${applicantRole === item.key ? 'text-amber-300' : 'text-warmmuted'}`}>
-                          {item.sub}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-espresso mb-1">
-                    Nama Perusahaan / PT Developer *
-                  </label>
-                  <div className="relative">
-                    <Building2 className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      required
-                      value={companyName}
-                      onChange={(e) => {
-                        setCompanyName(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="Contoh: PT Graha Sentosa Mandiri"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none bg-sandstone/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-espresso mb-1">
-                    Nama Direktur Utama / Pemilik PT
-                  </label>
-                  <div className="relative">
-                    <User className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={directorName}
-                      onChange={(e) => setDirectorName(e.target.value)}
-                      placeholder="Contoh: Bpk. Bambang Soedirjo"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none bg-sandstone/30"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-espresso mb-1">
-                    Nama Lengkap Anda (PIC Pendaftar) *
-                  </label>
-                  <div className="relative">
-                    <User className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      required
-                      value={picName}
-                      onChange={(e) => {
-                        setPicName(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="Contoh: Ferry Kurniawan"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none bg-sandstone/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-espresso mb-1">
-                    Email Bisnis Login Anda *
-                  </label>
-                  <div className="relative">
-                    <Mail className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="email"
-                      required
-                      value={signupEmail}
-                      onChange={(e) => {
-                        setSignupEmail(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="ferry.sm@developer.com"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none bg-sandstone/30"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-xs font-bold text-espresso mb-1">
-                    No. WhatsApp Anda (untuk OTP MFA) *
-                  </label>
-                  <div className="relative">
-                    <Phone className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="tel"
-                      required
-                      value={signupPhone}
-                      onChange={(e) => {
-                        setSignupPhone(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="08123456789"
-                      className="w-full h-10 pl-9 pr-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none bg-sandstone/30"
-                    />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-bold text-espresso mb-1">
-                    Kata Sandi Baru *
-                  </label>
-                  <div className="relative">
-                    <Lock className="size-4 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type={showSignupPassword ? "text" : "password"}
-                      required
-                      minLength={6}
-                      value={signupPassword}
-                      onChange={(e) => {
-                        setSignupPassword(e.target.value);
-                        if (errorMsg) setErrorMsg(null);
-                      }}
-                      placeholder="Minimal 6 karakter"
-                      className="w-full h-10 pl-9 pr-9 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none bg-sandstone/30"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => setShowSignupPassword((prev) => !prev)}
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso p-1 cursor-pointer"
-                      aria-label={
-                        showSignupPassword
-                          ? "Sembunyikan kata sandi"
-                          : "Lihat kata sandi"
-                      }
-                    >
-                      {showSignupPassword ? (
-                        <EyeOff className="size-4" />
-                      ) : (
-                        <Eye className="size-4" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              {/* Box Kuesioner Struktur Tim & Kebutuhan Developer */}
-              <div className="p-3.5 rounded-2xl bg-sandstone/50 border border-warmborder space-y-3">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-olive block">
-                  2. Kuesioner Struktur Tim &amp; Kebutuhan Operasional
+              <div className="space-y-2">
+                <span className="text-xs font-bold text-espresso block">
+                  Pilih Paket Workspace Developer *
                 </span>
-
-                <div className="space-y-2 text-xs">
-                  <div>
-                    <label className="block font-semibold text-espresso mb-1">
-                      Apakah developer memiliki tim Sales Executive (SE) In-house sendiri?
-                    </label>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setHasInternalSales(true)}
-                        className={`flex-1 py-1.5 px-3 rounded-lg border text-xs font-medium cursor-pointer ${
-                          hasInternalSales
-                            ? 'bg-olive text-white border-olive font-bold'
-                            : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
-                        }`}
-                      >
-                        ✓ Ya, Punya Tim In-House
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setHasInternalSales(false)}
-                        className={`flex-1 py-1.5 px-3 rounded-lg border text-xs font-medium cursor-pointer ${
-                          !hasInternalSales
-                            ? 'bg-olive text-white border-olive font-bold'
-                            : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
-                        }`}
-                      >
-                        Hanya Agen Eksternal
-                      </button>
-                    </div>
-                  </div>
-
-                  {hasInternalSales && (
-                    <div>
-                      <label className="block font-semibold text-espresso mb-1">
-                        Perkiraan jumlah Sales Executive (SE) in-house saat ini:
-                      </label>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {[
-                          { count: 3, label: '1 - 5 Orang SE' },
-                          { count: 10, label: '6 - 15 Orang SE' },
-                          { count: 20, label: '> 15 Orang SE' },
-                        ].map((tier) => (
-                          <button
-                            key={tier.count}
-                            type="button"
-                            onClick={() => setSeCountEstimate(tier.count)}
-                            className={`py-1.5 px-2 rounded-lg border text-center text-[11px] cursor-pointer ${
-                              seCountEstimate === tier.count
-                                ? 'bg-terracotta text-white border-terracotta font-bold'
-                                : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
-                            }`}
-                          >
-                            {tier.label}
-                          </button>
-                        ))}
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    {
+                      id: 'gold' as const,
+                      name: 'Gold',
+                      price: 'Rp 4.900.000 / 3 bulan',
+                      desc: '1 Proyek · Tim sales inti · OCR & Surat Cinta · 2.500 AIC',
+                    },
+                    {
+                      id: 'platinum' as const,
+                      name: 'Platinum',
+                      badge: 'Rekomendasi',
+                      price: 'Rp 9.900.000 / 3 bulan',
+                      desc: 'Multi-cluster · Automasi WA & AI Copilot penuh · 5.000 AIC',
+                    },
+                    {
+                      id: 'diamond' as const,
+                      name: 'Diamond',
+                      price: 'Rp 19.900.000 / 3 bulan',
+                      desc: 'Enterprise multi-proyek · Prioritas AI & Voice · 12.000 AIC',
+                    },
+                  ].map((plan) => (
+                    <button
+                      key={plan.id}
+                      type="button"
+                      onClick={() => setSelectedDeveloperPlan(plan.id)}
+                      className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
+                        selectedDeveloperPlan === plan.id
+                          ? 'bg-espresso text-white border-espresso shadow-xs'
+                          : 'bg-white text-espresso border-warmborder hover:border-terracotta/50'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="text-xs font-extrabold">{plan.name}</span>
+                          {plan.badge && (
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                selectedDeveloperPlan === plan.id
+                                  ? 'bg-amber-400 text-espresso'
+                                  : 'bg-amber-100 text-amber-900'
+                              }`}
+                            >
+                              {plan.badge}
+                            </span>
+                          )}
+                        </div>
+                        <span
+                          className={`text-xs font-bold ${
+                            selectedDeveloperPlan === plan.id ? 'text-amber-300' : 'text-terracotta'
+                          }`}
+                        >
+                          {plan.price}
+                        </span>
                       </div>
-                    </div>
-                  )}
-
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
-                    <div>
-                      <label className="block font-semibold text-espresso mb-1">
-                        Bermitra dengan Agen / Broker Properti Luar?
-                      </label>
-                      <button
-                        type="button"
-                        onClick={() => setUseExternalBrokers(!useExternalBrokers)}
-                        className={`w-full py-1.5 px-3 rounded-lg border text-left text-[11px] cursor-pointer flex items-center justify-between ${
-                          useExternalBrokers
-                            ? 'bg-amber-50 border-amber-300 text-espresso font-semibold'
-                            : 'bg-white border-warmborder text-warmmuted'
+                      <span
+                        className={`text-[11px] block mt-1 ${
+                          selectedDeveloperPlan === plan.id ? 'text-white/80' : 'text-warmmuted'
                         }`}
                       >
-                        <span>{useExternalBrokers ? '✓ Ya, Aktifkan Portal Agen' : '✗ Tidak, Hanya In-house'}</span>
-                      </button>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold text-espresso mb-1">
-                        Jumlah Proyek Aktif yang Dipasarkan:
-                      </label>
-                      <select
-                        value={activeProjectsCount}
-                        onChange={(e) => setActiveProjectsCount(Number(e.target.value))}
-                        className="w-full h-8 px-2 rounded-lg border border-warmborder bg-white text-xs font-semibold text-espresso focus:border-terracotta focus:outline-none"
-                      >
-                        <option value={1}>1 Proyek Utama</option>
-                        <option value={3}>2 - 4 Proyek</option>
-                        <option value={6}>&gt; 5 Proyek Portofolio</option>
-                      </select>
-                    </div>
-                  </div>
+                        {plan.desc}
+                      </span>
+                    </button>
+                  ))}
                 </div>
               </div>
 
               <button
                 type="submit"
-                className="w-full h-11 rounded-xl bg-terracotta text-white font-bold text-xs hover:bg-terracotta/90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs mt-3"
+                className="w-full h-11 rounded-xl bg-terracotta text-white font-bold text-xs hover:bg-terracotta/90 transition-all flex items-center justify-center gap-2 cursor-pointer shadow-xs"
               >
-                <UserPlus className="size-4" />
-                <span>
-                  Daftarkan Developer &amp; Masuk Dashboard {applicantRole === 'SM' ? 'Sales Manager' : applicantRole === 'ADMIN' ? 'Admin' : applicantRole}
-                </span>
+                <Building2 className="size-4" />
+                <span>Lanjut ke Setup Proyek &amp; Pembayaran ({selectedDeveloperPlan.toUpperCase()})</span>
               </button>
 
-              <div className="text-center pt-2">
+              <div className="text-center pt-1">
                 <button
                   type="button"
                   onClick={() => {
@@ -768,9 +512,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   className="text-xs text-warmmuted hover:text-terracotta font-medium transition-colors cursor-pointer"
                 >
                   Sudah punya akun?{" "}
-                  <strong className="text-terracotta underline">
-                    Masuk di sini
-                  </strong>
+                  <strong className="text-terracotta underline">Masuk di sini</strong>
                 </button>
               </div>
             </form>
