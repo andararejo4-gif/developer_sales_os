@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-251 | 2026-12-07 | Seed Akun `LANDOWNER` (`landowner@andararejomakmur.co.id`) & Hapus Seluruh Info Pembeli/Lead dari Portal KSO
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambahkan `LANDOWNER` ke `ROLE_DEFAULT_PASSWORDS` agar otomatis ter-seed saat startup), `server/kso.ts` (seed perjanjian KSO awal `the-park-sukoharjo` untuk `landowner@andararejomakmur.co.id`; hapus seluruh info pembeli/`buyerMasked` dan data lead dari `getKsoProjectSummary` & `getKsoProjectSiteplan`; ganti dengan breakdown status unit `tersedia`/`hold`/`booking`/`terjual`), & `src/components/kso/LandownerKsoPortalPage.tsx` (hapus kolom pembeli & metrik lead, ganti tab 4 menjadi `Progres Penjualan Unit` tanpa data pembeli/lead).
+- Alasan/keputusan: Masukan tim SM agar pemilik lahan bisa memantau progres penjualan unit & hak KSO secara transparan tanpa mengekspos info pembeli maupun lead.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.06s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), migrasi `0050` di `devsales-pg` lokal, & deploy `P-251` ke `contabo-vps` (`developer-sales-os-api` `pid 25926` online, `API_HEALTH:200`, `NGINX_WEB:307`, akun `LANDOWNER` aktif).
+- Berikutnya: -
+
 ## P-250 | 2026-12-07 | Muat Unit Proyek dari PostgreSQL (`/api/units`) & Persistensi Proyek Aktif di Semua Role
 - Oleh: Saya (IT-kantor)
 - Status: selesai

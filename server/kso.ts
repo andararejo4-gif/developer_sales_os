@@ -62,6 +62,19 @@ export async function listKsoAgreements(params: {
   projectId?: string;
 }) {
   const isLandowner = isLandownerRole(params.role);
+  if (isLandowner && params.email.toLowerCase() === 'landowner@andararejomakmur.co.id') {
+    await sql`
+      INSERT INTO sales_os.kso_agreements (
+        tenant_id, project_id, landowner_email, landowner_name,
+        scheme_type, share_percentage, status, notes, created_by
+      ) VALUES (
+        ${params.tenantId}, 'the-park-sukoharjo', 'landowner@andararejomakmur.co.id',
+        'Pemilik Lahan KSO', 'REV_SHARE_NET', 35.00, 'ACTIVE',
+        'Perjanjian KSO bawaan untuk portal transparansi pemilik lahan', 'system-seed'
+      )
+      ON CONFLICT (tenant_id, project_id, landowner_email) DO NOTHING
+    `.catch(() => {});
+  }
   const rows = isLandowner
     ? await sql`
         SELECT a.*, p.project_name, p.location_label, p.project_type, p.total_units, p.developer_name
@@ -92,6 +105,19 @@ async function resolveAgreementForProject(params: {
   email: string;
 }) {
   const isLandowner = isLandownerRole(params.role);
+  if (isLandowner && params.email.toLowerCase() === 'landowner@andararejomakmur.co.id') {
+    await sql`
+      INSERT INTO sales_os.kso_agreements (
+        tenant_id, project_id, landowner_email, landowner_name,
+        scheme_type, share_percentage, status, notes, created_by
+      ) VALUES (
+        ${params.tenantId}, 'the-park-sukoharjo', 'landowner@andararejomakmur.co.id',
+        'Pemilik Lahan KSO', 'REV_SHARE_NET', 35.00, 'ACTIVE',
+        'Perjanjian KSO bawaan untuk portal transparansi pemilik lahan', 'system-seed'
+      )
+      ON CONFLICT (tenant_id, project_id, landowner_email) DO NOTHING
+    `.catch(() => {});
+  }
   const rows = isLandowner
     ? await sql`
         SELECT * FROM sales_os.kso_agreements
@@ -122,7 +148,7 @@ export async function getKsoProjectSummary(params: {
     return null;
   }
 
-  const [projRows, unitRows, settlementRows, leadRows] = await Promise.all([
+  const [projRows, unitRows, settlementRows] = await Promise.all([
     sql`
       SELECT project_id, project_name, developer_name, location_label, project_type, total_units
       FROM sales_os.projects_registry
@@ -141,16 +167,16 @@ export async function getKsoProjectSummary(params: {
           WHERE tenant_id = ${params.tenantId} AND agreement_id = ${agreement.id}
         `
       : Promise.resolve([]),
-    sql`
-      SELECT COUNT(*)::int AS total_leads,
-        COUNT(*) FILTER (WHERE stage IN ('VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'))::int AS total_visits
-      FROM sales_os.pipeline_leads
-      WHERE tenant_id = ${params.tenantId}
-    `,
   ]);
 
   const totalUnits = Math.max(Number(projRows[0]?.total_units || 0), unitRows.length);
-  const soldOrBooked = unitRows.filter((u: any) => ['booking', 'booked', 'contract', 'terjual', 'sold'].includes(String(u.status).toLowerCase()));
+  const statusOf = (u: any) => String(u.status || '').toLowerCase();
+  const soldUnits = unitRows.filter((u: any) => ['terjual', 'sold', 'contract'].includes(statusOf(u)));
+  const bookingUnits = unitRows.filter((u: any) => ['booking', 'booked'].includes(statusOf(u)));
+  const holdUnits = unitRows.filter((u: any) => statusOf(u) === 'hold');
+  const availableUnitsCount = Math.max(0, totalUnits - soldUnits.length - bookingUnits.length - holdUnits.length);
+
+  const soldOrBooked = [...soldUnits, ...bookingUnits];
   const gmvTotal = soldOrBooked.reduce((acc: number, u: any) => acc + Number(u.price_cash || 0), 0);
 
   const totalEntitlement = settlementRows.reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
@@ -167,14 +193,15 @@ export async function getKsoProjectSummary(params: {
     kpis: {
       totalUnits,
       soldOrBookedUnits: soldOrBooked.length,
-      availableUnits: Math.max(0, totalUnits - soldOrBooked.length),
+      availableUnits: availableUnitsCount,
+      holdUnits: holdUnits.length,
+      bookingUnits: bookingUnits.length,
+      soldUnits: soldUnits.length,
       absorptionPct,
       gmvTotal,
       totalEntitlement,
       totalPaid,
       totalEscrow,
-      totalLeads: Number(leadRows[0]?.total_leads || 0),
-      totalVisits: Number(leadRows[0]?.total_visits || 0),
     },
   };
 }
@@ -190,7 +217,7 @@ export async function getKsoProjectSiteplan(params: {
     return null;
   }
 
-  const [units, allocations, leads, kprApps] = await Promise.all([
+  const [units, allocations, kprApps] = await Promise.all([
     sql`
       SELECT id, unit_code, cluster, unit_type, lt_sqm, lb_sqm, price_cash, price_kpr, status, updated_at
       FROM sales_os.project_units
@@ -205,13 +232,7 @@ export async function getKsoProjectSiteplan(params: {
         `
       : Promise.resolve([]),
     sql`
-      SELECT full_name, unit_interest, stage, payment_scheme, updated_at
-      FROM sales_os.pipeline_leads
-      WHERE tenant_id = ${params.tenantId}
-        AND stage IN ('BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD')
-    `,
-    sql`
-      SELECT applicant_name, unit_code, target_bank, plafond_amount, status, updated_at
+      SELECT unit_code, target_bank, status, updated_at
       FROM sales_os.bank_applications
       WHERE tenant_id = ${params.tenantId}
     `,
@@ -223,11 +244,6 @@ export async function getKsoProjectSiteplan(params: {
   const items = units.map((u: any) => {
     const alloc = allocByUnit.get(String(u.unit_code));
     const kpr = kprByUnit.get(String(u.unit_code));
-    const matchedLead = leads.find((l: any) =>
-      String(l.unit_interest || '').toLowerCase().includes(String(u.unit_code || '').toLowerCase())
-    );
-    const rawBuyer = kpr?.applicant_name || matchedLead?.full_name || '';
-    const maskedBuyer = maskBuyerName(rawBuyer);
 
     const sharePct = Number(agreement?.share_percentage || 0);
     const priceCash = Number(u.price_cash || 0);
@@ -249,9 +265,8 @@ export async function getKsoProjectSiteplan(params: {
       status: String(u.status || 'tersedia'),
       allocationOwner: String(alloc?.allocation_owner || 'DEVELOPER'),
       estimatedLandownerShare: estShare,
-      buyerMasked: maskedBuyer,
-      paymentScheme: matchedLead?.payment_scheme ? String(matchedLead.payment_scheme) : kpr ? 'KPR' : '-',
-      kprStatus: kpr?.status ? String(kpr.status) : matchedLead?.stage ? String(matchedLead.stage) : '-',
+      paymentScheme: kpr ? 'KPR' : '-',
+      kprStatus: kpr?.status ? String(kpr.status) : String(u.status || 'tersedia').toUpperCase(),
       kprBank: kpr?.target_bank ? String(kpr.target_bank) : '-',
       updatedAt: u.updated_at,
     };

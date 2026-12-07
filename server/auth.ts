@@ -122,6 +122,7 @@ const ROLE_DEFAULT_PASSWORDS: Record<Exclude<RoleKey, ExternalPartnerRole>, stri
   DIGITAL_MARKETING: process.env.DEVOS_SEED_PASSWORD || 'AndaraMkt#2026',
   SUPERADMIN: process.env.DEVOS_SEED_PASSWORD || 'DevosOwner#2026',
   SUPERADMIN_IT: process.env.DEVOS_SEED_PASSWORD || 'DevosIT#2026',
+  LANDOWNER: process.env.DEVOS_SEED_PASSWORD || 'AndaraLandowner#2026',
 };
 
 export async function ensureAuthTablesAndSeeds(): Promise<void> {

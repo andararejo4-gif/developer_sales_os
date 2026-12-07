@@ -38,10 +38,10 @@ interface KsoSiteplanUnit {
   status: string;
   allocationOwner: string;
   estimatedLandownerShare: number;
-  buyerMasked: string;
   paymentScheme: string;
   kprStatus: string;
   kprBank: string;
+  updatedAt?: string;
 }
 
 interface KsoSettlementRow {
@@ -415,12 +415,12 @@ export const LandownerKsoPortalPage: React.FC<{
               </div>
               <div className="p-2.5 rounded-lg bg-sandstone/30 border border-warmborder space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-warmmuted">Pembeli (Privasi UU PDP)</span>
-                  <strong className="text-espresso font-mono">{selectedUnit.buyerMasked}</strong>
+                  <span className="text-warmmuted">Skema / Tahap KPR</span>
+                  <strong className="text-espresso">{selectedUnit.paymentScheme} · {selectedUnit.kprStatus}</strong>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-warmmuted">Skema / KPR</span>
-                  <strong className="text-espresso">{selectedUnit.paymentScheme} · {selectedUnit.kprStatus}</strong>
+                  <span className="text-warmmuted">Bank Mitra</span>
+                  <strong className="text-espresso">{selectedUnit.kprBank}</strong>
                 </div>
               </div>
             </div>
@@ -438,7 +438,7 @@ export const LandownerKsoPortalPage: React.FC<{
               { id: 'keuangan', label: 'Keuangan & Pencairan KSO', icon: Landmark },
               { id: 'kpr', label: 'Progres KPR & Akad', icon: TrendingUp },
               { id: 'legal', label: 'Legalitas & Dokumen', icon: ShieldCheck },
-              { id: 'lapangan', label: 'Update Lapangan & Pasar', icon: FileText },
+              { id: 'lapangan', label: 'Progres Penjualan Unit', icon: FileText },
             ].map((t) => {
               const Icon = t.icon;
               return (
@@ -524,10 +524,10 @@ export const LandownerKsoPortalPage: React.FC<{
                 <thead>
                   <tr className="border-b border-warmborder text-[11px] uppercase text-warmmuted">
                     <th className="py-2.5 px-3">Kavling</th>
-                    <th className="py-2.5 px-3">Pembeli (Samaran)</th>
+                    <th className="py-2.5 px-3">Tipe</th>
                     <th className="py-2.5 px-3">Skema</th>
                     <th className="py-2.5 px-3">Bank Mitra</th>
-                    <th className="py-2.5 px-3">Status KPR / Akad</th>
+                    <th className="py-2.5 px-3">Tahap Penjualan / KPR</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-warmborder/60">
@@ -536,7 +536,7 @@ export const LandownerKsoPortalPage: React.FC<{
                     .map((u) => (
                       <tr key={u.id}>
                         <td className="py-2.5 px-3 font-bold text-espresso">{u.unitCode}</td>
-                        <td className="py-2.5 px-3 font-mono">{u.buyerMasked}</td>
+                        <td className="py-2.5 px-3">{u.unitType}</td>
                         <td className="py-2.5 px-3">{u.paymentScheme}</td>
                         <td className="py-2.5 px-3">{u.kprBank}</td>
                         <td className="py-2.5 px-3 font-semibold">{u.kprStatus}</td>
@@ -584,16 +584,50 @@ export const LandownerKsoPortalPage: React.FC<{
           )}
 
           {activeTab === 'lapangan' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder">
-                <p className="text-warmmuted font-medium">Total Prospek Masuk (Tenant)</p>
-                <p className="text-2xl font-extrabold text-espresso mt-1">{kpis?.totalLeads ?? 0} Lead</p>
-                <p className="text-[11px] text-warmmuted mt-1">Data makro pemasaran tanpa ekspos kontak pribadi pembeli</p>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                <div className="p-3.5 rounded-xl bg-lime-50/80 border border-lime-200">
+                  <p className="text-olive font-medium">Unit Tersedia</p>
+                  <p className="text-xl font-extrabold text-olive mt-1">{kpis?.availableUnits ?? 0}</p>
+                </div>
+                <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                  <p className="text-amber-800 font-medium">Unit Hold</p>
+                  <p className="text-xl font-extrabold text-amber-800 mt-1">{kpis?.holdUnits ?? 0}</p>
+                </div>
+                <div className="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200">
+                  <p className="text-sky-800 font-medium">Booking / Proses KPR</p>
+                  <p className="text-xl font-extrabold text-sky-800 mt-1">{kpis?.bookingUnits ?? 0}</p>
+                </div>
+                <div className="p-3.5 rounded-xl bg-stone-100 border border-warmborder">
+                  <p className="text-espresso font-medium">Akad / Terjual</p>
+                  <p className="text-xl font-extrabold text-espresso mt-1">{kpis?.soldUnits ?? 0}</p>
+                </div>
               </div>
-              <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder">
-                <p className="text-warmmuted font-medium">Total Kunjungan / Survei Lokasi</p>
-                <p className="text-2xl font-extrabold text-olive mt-1">{kpis?.totalVisits ?? 0} Survei</p>
-                <p className="text-[11px] text-warmmuted mt-1">Progres ketertarikan pasar di lokasi proyek</p>
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="border-b border-warmborder text-[11px] uppercase text-warmmuted">
+                      <th className="py-2.5 px-3">Kavling</th>
+                      <th className="py-2.5 px-3">Cluster &amp; Tipe</th>
+                      <th className="py-2.5 px-3 text-right">Harga Jual</th>
+                      <th className="py-2.5 px-3">Status Penjualan</th>
+                      <th className="py-2.5 px-3 text-right">Estimasi Hak KSO</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-warmborder/60">
+                    {siteplanUnits
+                      .filter((u) => !unitSearch.trim() || u.unitCode.toLowerCase().includes(unitSearch.trim().toLowerCase()))
+                      .map((u) => (
+                        <tr key={u.id}>
+                          <td className="py-2.5 px-3 font-bold text-espresso">{u.unitCode}</td>
+                          <td className="py-2.5 px-3">{u.cluster} · {u.unitType}</td>
+                          <td className="py-2.5 px-3 text-right">{formatIdr(u.priceCash)}</td>
+                          <td className="py-2.5 px-3 font-semibold uppercase">{u.status}</td>
+                          <td className="py-2.5 px-3 text-right font-bold text-terracotta">{formatIdr(u.estimatedLandownerShare)}</td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
               </div>
             </div>
           )}
