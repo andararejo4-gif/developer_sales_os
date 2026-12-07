@@ -8,8 +8,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (tambahkan menu sidebar `Transaksi & Invoice` pada role `SM`), `src/components/billing/TransactionsInvoicesPage.tsx` (tambahkan tab switcher gaya Dashboard SM: Tab 1 `Pembayaran Lead & Booking` dengan form catat/buat invoice Booking Fee, DP, Termin, atau Pelunasan KPR dari data lead pipeline `/api/pipeline/leads` -> `POST /api/payments/invoices`, aksi `Cek Midtrans`, `Tandai Lunas`, & daftar invoice lead; Tab 2 `Pembayaran Paket & Fitur Layanan` untuk paket Gold/Platinum/Diamond, top-up AIC, NPWP, kuota, branding, & daftar invoice layanan).
 - Alasan/keputusan: Role `SM` dan `ADMIN` membutuhkan pemisahan jelas antara transaksi pembayaran pembeli/lead unit proyek dengan tagihan perpanjangan paket & fitur SaaS developer dalam 1 halaman ber-tab.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.07s`, exit 0).
-- Berikutnya: Deploy frontend ke `contabo-vps` bila disetujui user.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.07s`, exit 0); commit `a06935c` di `origin/IT-kantor`; deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` (tar via scp; peringatan `utime/chmod` pada folder diabaikan, file terekstrak), cek di VPS: root `200`, asset `TransactionsInvoicesPage-CL8uJtws.js` `200`, API port 3040 `/api/health` `200`. Backend & `.baileys-sessions` tidak disentuh.
+- Berikutnya: UAT manual di browser: tab Lead & Booking (buat invoice, Tandai Lunas) sebagai SM & ADMIN.
 
 ## P-253 | 2026-12-07 | Isolasi Audit Log per Tenant & Suntik Header Impersonation di `fetch-interceptor.ts`
 - Oleh: Saya (IT-kantor)
