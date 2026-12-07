@@ -554,7 +554,7 @@ export default function App() {
   const handleSelectProject = (projectId: string) => {
     setActiveProjectId(projectId);
     saveSelectedProjectId(projectId);
-    const newProject = getProjectById(projectId);
+    const newProject = projects.find((p) => p.id === projectId) || getProjectById(projectId);
     setUnits(loadUnitsForProject(projectId));
     setClusterFilter('all');
     setStatusFilter('all');

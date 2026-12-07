@@ -14,6 +14,8 @@ const PARTNER_COMMON_ROUTES = new Set([
   'POST /api/profile/totp/enable',
   'POST /api/profile/totp/disable',
   'GET /api/units',
+  'GET /api/tenant/projects',
+  'GET /api/projects/pricelist',
   'GET /api/referrals',
   'POST /api/referrals',
   'PATCH /api/referrals',

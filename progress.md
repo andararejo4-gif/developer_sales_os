@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-246 | 2026-12-07 | Izinkan `GET /api/tenant/projects` & `GET /api/projects/pricelist` untuk Mitra + Perbaiki `handleSelectProject`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (tambahkan `GET /api/tenant/projects` dan `GET /api/projects/pricelist` ke `PARTNER_COMMON_ROUTES`), & `src/App.tsx` (`handleSelectProject` mencari proyek di state `projects` terlebih dulu sebelum fallback `getProjectById`).
+- Alasan/keputusan: Sebelumnya `isPartnerRequestAllowed` menolak `/api/tenant/projects` dengan `403`, sehingga `projects` di akun `SALES_PARTNER`/`REFERRAL_PARTNER` hanya berisi 3 proyek lokal dan `Pilih Proyek` untuk proyek baru (mis. `Griya Andara Prambanan`) fallback kembali ke `The Park Townhouse Sukoharjo`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.41s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-246` ke `contabo-vps` (`developer-sales-os-api` `pid 22658` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
 ## P-245 | 2026-12-07 | Perbaiki `Pilih Proyek` Mitra Tanpa Reload & Tampilkan Daftar Developer Full-Width
 - Oleh: Saya (IT-kantor)
 - Status: selesai
