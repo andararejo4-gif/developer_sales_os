@@ -8,8 +8,16 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (set `mergedProjects` & `nextProjectId` langsung dari `/api/tenant/projects` tanpa terblokir/tertimpa `hydrateAllRemoteState` serta teruskan prop `onSelectProject` ke `ReferralProgramPage`), & `src/components/ReferralProgramPage.tsx` (ubah layout `Daftar Developer & Link Referral per Proyek` menjadi `space-y-4` full-width seperti IT Internal, dan panggil `onSelectProject` langsung saat masih di tenant yang sama).
 - Alasan/keputusan: Sebelumnya `hydrateAllRemoteState()` menimpa `devos_selected_project_id` setelah reload sehingga `Pilih Proyek` kembali ke `The Park Townhouse Sukoharjo`, dan grid 2-kolom membuat daftar proyek terasa sempit.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.91s`, exit 0).
-- Berikutnya: Deploy frontend `dist/` (`P-245`) ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.91s`, exit 0), & deploy frontend `dist/` (`P-244` + `P-245`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/OnboardingRegistrationPage.tsx` (hapus otomatis draft `localStorage` `ONBOARDING_DRAFT_KEY` bila masih berisi sample lama `PT Andara Rejo Makmur` / `The Park Townhouse Sukoharjo` tanpa `onboardingSessionId` & `ownerEmail`, serta tambah tombol `Reset` draft di panel kiri).
+- Alasan/keputusan: Browser yang pernah membuka `/daftar` sebelumnya menyimpan draft default lama di `localStorage`, sehingga kolom terlihat sudah terisi alih-alih placeholder kosong.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 3.38s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-244`) ke `contabo-vps` bila disetujui.
 
 ## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
 - Oleh: Saya (IT-kantor)
