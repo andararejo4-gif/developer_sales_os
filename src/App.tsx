@@ -268,11 +268,44 @@ export default function App() {
     : user.avatarText;
 
   // Multi-Project State (Universal untuk seluruh role: SE, TL, SM, DM, ADMIN, DIREKSI, IT)
-  const [projects, setProjects] = useState<CompanyProject[]>(() => loadAllProjects());
+  const isDefaultAndaraTenant =
+    !authSession?.tenantId || authSession.tenantId === 'andara_rejo_makmur';
+  const [projects, setProjects] = useState<CompanyProject[]>(() =>
+    isDefaultAndaraTenant ? loadAllProjects() : []
+  );
   const [activeProjectId, setActiveProjectId] = useState<string>(() => loadSavedProjectId());
   const [showNewProjectModal, setShowNewProjectModal] = useState<boolean>(false);
-  const activeProject =
-    projects.find((p) => p.id === activeProjectId) || projects[0] || getProjectById(activeProjectId);
+  const activeProject: CompanyProject =
+    projects.find((p) => p.id === activeProjectId) ||
+    projects[0] ||
+    (isDefaultAndaraTenant
+      ? getProjectById(activeProjectId)
+      : {
+          id: activeProjectId || 'belum-ada-proyek',
+          kode: 'BARU',
+          nama: 'Belum Ada Proyek',
+          tipe: 'Menengah',
+          lokasi: '-',
+          koordinatGps: '-6.974500, 110.363500',
+          titikKoordinatList: [],
+          radiusRisetKm: 25,
+          totalUnit: 0,
+          terjual: 0,
+          tersedia: 0,
+          kisaranHarga: '-',
+          status: 'Aktif',
+          targetBulanan: 0,
+          pencapaianBulanIni: 0,
+          deskripsi: 'Belum ada proyek terdaftar pada perusahaan ini.',
+          generatedOutputs: {
+            suratCinta: false,
+            risetPasar: false,
+            targetPenjualan: false,
+            kalenderKonten: false,
+            playbook: false,
+            website: false,
+          },
+        });
 
   // Active Sales Target Scenario per Project (Dikendalikan oleh SM)
   const [activeScenario, setActiveScenario] = useState<ScenarioType>(() =>
@@ -360,6 +393,11 @@ export default function App() {
   useEffect(() => {
     if (!authSession?.token) return;
     let cancelled = false;
+    if (authSession.tenantId && authSession.tenantId !== 'andara_rejo_makmur') {
+      setProjects([]);
+      setUnits([]);
+      setRealSummary(null);
+    }
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${authSession.token}`,
@@ -369,11 +407,11 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (cancelled) return;
-        if (json?.ok && Array.isArray(json.projects) && json.projects.length > 0) {
+        if (json?.ok && Array.isArray(json.projects)) {
           const isDefaultAndara = json.tenantId === 'andara_rejo_makmur';
           const firstDevName = String(json.projects[0]?.developer_name || '').trim();
           if (firstDevName) setActiveDeveloperName(firstDevName);
-          if (isDefaultAndara) {
+          if (isDefaultAndara && json.projects.length > 0) {
             void hydrateAllRemoteState().then((items) => {
               if (cancelled || !items || Object.keys(items).length === 0) return;
               const allProjs = loadAllProjects();
@@ -389,6 +427,12 @@ export default function App() {
                 loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
               );
             });
+            return;
+          }
+          if (json.projects.length === 0) {
+            setProjects([]);
+            setUnits([]);
+            setActiveProjectId('');
             return;
           }
           const tenantProjects: CompanyProject[] = json.projects.map((p: any) => {
@@ -428,6 +472,7 @@ export default function App() {
             };
           });
           setProjects(tenantProjects);
+          setUnits([]);
           const preferredId =
             (authSession?.projectId && tenantProjects.some((p) => p.id === authSession.projectId)
               ? authSession.projectId
@@ -443,7 +488,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authSession?.token]);
+  }, [authSession?.token, authSession?.tenantId]);
 
   // Target reverse-funnel dinamis yang dihitung dari skenario SM
   const currentTargetPlan = useMemo(() => {
@@ -647,7 +692,7 @@ export default function App() {
 
   // SM States (CRUD Units & SE monitoring)
   const [units, setUnits] = useState<UnitProperty[]>(() =>
-    loadUnitsForProject(loadSavedProjectId())
+    isDefaultAndaraTenant ? loadUnitsForProject(loadSavedProjectId()) : []
   );
   const projectClusters = useMemo(() => Array.from(new Set(units.map((u) => u.cluster))), [units]);
   const [clusterFilter, setClusterFilter] = useState<string>('all');
@@ -1247,7 +1292,7 @@ export default function App() {
     // Gabungkan semua proyek aktif dari state/DB agar proyek baru langsung tampil di Dashboard Direksi
     for (const p of projects) {
       if (byId.has(p.id)) continue;
-      const pUnits = loadUnitsForProject(p.id);
+      const pUnits = isDefaultAndaraTenant ? loadUnitsForProject(p.id) : [];
       const unitTersedia = pUnits.filter((u) => u.status === 'tersedia').length;
       const unitHold = pUnits.filter((u) => u.status === 'hold').length;
       const unitBooking = pUnits.filter((u) => u.status === 'booking').length;
@@ -4839,8 +4884,13 @@ export default function App() {
                   role: u.role,
                   email: u.email,
                   name: `${u.name} (Bantuan IT)`,
+                  token: authSession?.token,
+                  projectId: pId,
                   loggedInAt: new Date().toISOString(),
                 };
+                setProjects([]);
+                setUnits([]);
+                setRealSummary(null);
                 saveAuthSession(supportSession);
                 setAuthSession(supportSession);
                 setRole(u.role);
