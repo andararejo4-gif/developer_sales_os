@@ -1502,6 +1502,7 @@ export default function App() {
     const handleEnterDashboard = (chosenRole?: string) => {
       const session = loadAuthSession();
       if (!session) return;
+      clearImpersonatorBackup();
       setAuthSession(session);
       if (chosenRole && chosenRole in USERS_BY_ROLE) {
         setRole(chosenRole as RoleKey);

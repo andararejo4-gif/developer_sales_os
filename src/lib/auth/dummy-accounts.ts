@@ -262,5 +262,11 @@ export function clearImpersonatorBackup(): void {
 }
 
 export function isImpersonating(): boolean {
-  return loadImpersonatorBackup() !== null;
+  const backup = loadImpersonatorBackup();
+  if (!backup) return false;
+  const current = loadAuthSession();
+  if (!current || current.role === 'SUPERADMIN' || current.role === 'SUPERADMIN_IT') {
+    return false;
+  }
+  return Boolean(current.name?.includes('(Bantuan IT)'));
 }
