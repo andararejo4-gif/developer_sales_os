@@ -2178,6 +2178,18 @@ export default function App() {
                   <Database className="size-4 shrink-0" />
                   <span>Hierarki Tenant &amp; Support</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleItemClick(() => openView('org_users'))}
+                  className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                    activeView === 'org_users'
+                      ? 'bg-amber-50 text-terracotta font-bold'
+                      : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                  }`}
+                >
+                  <Users className="size-4 shrink-0" />
+                  <span>Buat Akun &amp; Daftar Mitra</span>
+                </button>
               </>
             )}
             <span className="block px-3.5 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-terracotta">
