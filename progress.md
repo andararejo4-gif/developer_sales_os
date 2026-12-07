@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-234 | 2026-12-07 | Sinkronkan Tenant Baru di `registerUserAccount` & `GET /api/superadmin/hierarchy`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (`registerUserAccount` kini juga menyisipkan baris ke `sales_os.tenants`), & `server/index.ts` (`GET /api/superadmin/hierarchy` menggabungkan `tenant_id` dari `app_users` yang belum tercatat di `tenants` agar akun seperti `andara_rejo` / `taufika@gmail.com` tetap tampil di Hierarki Tenant & Support).
+- Alasan/keputusan: Sebelumnya akun developer dari jalur lama hanya tersimpan di `app_users` tanpa entri `tenants`, sehingga tidak muncul di panel IT Internal (`SUPERADMIN_IT`).
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy `P-233` (frontend) + `P-234` (backend) ke `contabo-vps` bila disetujui.
+
 ## P-233 | 2026-12-07 | Arahkan Tab `Daftar Developer` ke Alur Resmi Pilih Paket & Pembayaran (`/daftar/:plan`)
 - Oleh: Saya (IT-kantor)
 - Status: selesai

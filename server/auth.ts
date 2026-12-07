@@ -348,6 +348,16 @@ export async function registerUserAccount(
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '') || 'developer_baru';
+  const companyDisplay = (params.companyName || '').trim() || tenantSlug;
+
+  await sql`
+    INSERT INTO sales_os.tenants (
+      tenant_id, company_name, plan_code, status, owner_email
+    ) VALUES (
+      ${tenantSlug}, ${companyDisplay}, 'gold', 'TRIAL', ${email}
+    )
+    ON CONFLICT (tenant_id) DO NOTHING
+  `;
 
   const inserted = await sql`
     INSERT INTO sales_os.app_users (

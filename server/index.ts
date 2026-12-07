@@ -8819,7 +8819,23 @@ const server = http.createServer(async (req, res) => {
         return 'AKTIF';
       };
 
-      const developers = tenantsRows.map((t: any) => {
+      const knownTenantIds = new Set(tenantsRows.map((t: any) => String(t.tenant_id)));
+      const orphanTenants: any[] = [];
+      for (const u of usersRows) {
+        const tid = String(u.tenant_id || '').trim();
+        if (!tid || knownTenantIds.has(tid)) continue;
+        knownTenantIds.add(tid);
+        orphanTenants.push({
+          tenant_id: tid,
+          company_name: tid.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          plan_code: 'gold',
+          status: 'TRIAL',
+          owner_email: String(u.email || ''),
+          created_at: u.created_at,
+        });
+      }
+
+      const developers = [...tenantsRows, ...orphanTenants].map((t: any) => {
         const tUsers = usersRows.filter((u: any) => u.tenant_id === t.tenant_id);
         const ownerUser =
           tUsers.find((u: any) => u.role === 'DIREKSI') ||
