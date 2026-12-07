@@ -8,8 +8,8 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `src/App.tsx` (guard `USERS_BY_ROLE[role] || USERS_BY_ROLE.SE` serta validasi `backupSession.role` + reset `realSummary` & `activeSection` pada `handleExitImpersonation`), & `src/components/superadmin/ItCommandCenterDashboard.tsx` (null-safe `(p?.name || '')` & `(u?.name || '')` pada `filteredHierarchy`).
 - Alasan/keputusan: Mencegah crash `Cannot read properties of undefined (reading 'name')` saat IT Internal keluar dari Mode Bantuan IT kembali ke Dashboard IT Superadmin.
-- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 4.61s`, exit 0).
-- Berikutnya: Deploy frontend `dist/` (`P-241`) ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 4.61s`, exit 0), & deploy frontend `dist/` (`P-241`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
 
 ## P-240 | 2026-12-07 | Perbaiki Crash `Element type is invalid` Saat Back ke `JalurProyek` & Empty-State Surat Cinta
 - Oleh: Saya (IT-kantor)
