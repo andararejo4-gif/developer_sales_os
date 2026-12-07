@@ -398,9 +398,12 @@ export default function App() {
       setUnits([]);
       setRealSummary(null);
     }
+    const impBackup = loadImpersonatorBackup();
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${authSession.token}`,
+      ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+      ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
     };
 
     void fetch('/api/tenant/projects', { credentials: 'include', headers })
@@ -795,10 +798,13 @@ export default function App() {
   const fetchRealPermissionsAndSummary = async () => {
     try {
       const token = authSession?.token || loadAuthSession()?.token;
+      const impBackup = loadImpersonatorBackup();
       const headers: HeadersInit = {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'X-User-Email': user.email,
         'X-User-Role': role,
+        ...(impBackup && authSession?.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+        ...(impBackup && authSession?.email ? { 'X-Impersonate-Email': authSession.email } : {}),
       };
       const [permRes, sumRes] = await Promise.all([
         fetch('/api/permissions/me', { credentials: 'include', headers }),
@@ -4878,13 +4884,14 @@ export default function App() {
               }}
               realSummary={realSummary}
               onOpenSuperadminModal={() => setShowSuperadminModal(true)}
-              onImpersonateUser={(u, pId) => {
+              onImpersonateUser={(u, pId, tenantId) => {
                 if (authSession) saveImpersonatorBackup(authSession);
                 const supportSession: AuthSession = {
                   role: u.role,
                   email: u.email,
                   name: `${u.name} (Bantuan IT)`,
                   token: authSession?.token,
+                  tenantId: tenantId || 'andara_rejo_makmur',
                   projectId: pId,
                   loggedInAt: new Date().toISOString(),
                 };

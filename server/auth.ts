@@ -580,11 +580,59 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
 
   if (rows.length === 0) return null;
   const row = rows[0];
+  const baseRole = String(row.role) as RoleKey;
+  if (baseRole === 'SUPERADMIN' || baseRole === 'SUPERADMIN_IT') {
+    const impTenant = String(req.headers['x-impersonate-tenant'] || '').trim();
+    const impEmail = String(req.headers['x-impersonate-email'] || '').trim().toLowerCase();
+    if (impTenant || impEmail) {
+      const targetRows = impEmail
+        ? await sql`
+            SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
+            FROM sales_os.app_users
+            WHERE LOWER(email) = ${impEmail}
+              AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+            LIMIT 1
+          `
+        : await sql`
+            SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
+            FROM sales_os.app_users
+            WHERE tenant_id = ${impTenant}
+              AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+            ORDER BY created_at ASC
+            LIMIT 1
+          `;
+      if (targetRows[0]) {
+        const t = targetRows[0];
+        return {
+          userId: String(t.user_id),
+          email: String(t.email),
+          name: String(t.name),
+          role: String(t.role) as RoleKey,
+          tenantId: String(t.tenant_id || impTenant || 'andara_rejo_makmur'),
+          projectId: String(t.project_id || ''),
+          totpEnabled: Boolean(t.totp_enabled),
+          phone: t.phone ? String(t.phone) : null,
+        };
+      }
+      if (impTenant) {
+        return {
+          userId: String(row.user_id),
+          email: impEmail || String(row.email),
+          name: String(row.name),
+          role: 'DIREKSI',
+          tenantId: impTenant,
+          projectId: '',
+          totpEnabled: Boolean(row.totp_enabled),
+          phone: row.phone ? String(row.phone) : null,
+        };
+      }
+    }
+  }
   return {
     userId: String(row.user_id),
     email: String(row.email),
     name: String(row.name),
-    role: String(row.role) as RoleKey,
+    role: baseRole,
     tenantId: String(row.tenant_id || 'andara_rejo_makmur'),
     projectId: String(row.project_id || 'the-park-sukoharjo'),
     totpEnabled: Boolean(row.totp_enabled),
