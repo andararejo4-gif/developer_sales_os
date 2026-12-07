@@ -51,7 +51,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       existing.length > 0 &&
       !/sukoharjo|solo baru/i.test(effectiveLocation) &&
       /sukoharjo/i.test(existing[0]?.title || '');
-    if (!existing || isStaleSukoharjo) {
+    if (!existing || existing.length === 0 || isStaleSukoharjo) {
       return initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
     }
     return existing;
