@@ -8,8 +8,16 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai
 - Ubah: `server/auth.ts` (`authenticateRequest` meng-override konteks `tenantId`, `role`, & `email` bila token `SUPERADMIN`/`SUPERADMIN_IT` mengirim header `X-Impersonate-Tenant` / `X-Impersonate-Email`), `src/components/superadmin/ItCommandCenterDashboard.tsx` (kirim `tenantId` `dev.id` pada `handleImpersonate` & `onImpersonateUser`), & `src/App.tsx` (simpan `tenantId` ke `supportSession` dan kirim header `X-Impersonate-Tenant` / `X-Impersonate-Email` saat Mode Bantuan IT aktif).
 - Alasan/keputusan: Sebelumnya saat IT Superadmin mengklik `Bantu Akun` pada tenant baru (`andara_rejo`), backend tetap membaca `tenant_id` milik Superadmin (`andara_rejo_makmur`) sehingga proyek *The Park Townhouse* ikut tampil.
-- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.40s`), & `bun build server/index.ts --target=node` + `node --check`.
-- Berikutnya: Push ke `origin/IT-kantor`; deploy `P-236` + `P-237` (frontend + backend) ke `contabo-vps` bila disetujui.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.40s`), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-236` + `P-237` ke `contabo-vps` via `cerberus` (`developer-sales-os-api` `pid 16074` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh & aktif).
+- Berikutnya: -
+
+## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (tabel `sales_os.spkb_settings` & `sales_os.spkb_documents` + endpoint `GET/PUT /api/spkb/settings` & `GET/POST /api/spkb/documents` terisolasi per tenant), `src/lib/spkb/spkb-types.ts` (tipe, default multi-tenant, & `buildSpkbPrintHtml` 3 halaman persis template PDF SPKB), `src/components/spkb/SpkbTemplateSettingsModal.tsx` (pengaturan logo PT/proyek, kop surat, rekening escrow, notaris oleh Admin/Direksi/SM/IT), `src/components/spkb/SpkbDocumentModal.tsx` (form lengkapi data, pratinjau 3 halaman, simpan & cetak PDF), `src/components/PipelinePage.tsx` (tombol `SPKB` untuk tahap `BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`, disembunyikan untuk `SALES_PARTNER`), & `src/components/billing/TransactionsInvoicesPage.tsx` (tombol `Kop & Logo SPKB`).
+- Alasan/keputusan: Pembeli yang sudah booking menerima SPKB resmi dengan kop surat & logo masing-masing developer, sementara penerbitan dibatasi untuk tim internal (SE, SM, Admin, Direksi).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.13s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
 - Oleh: Saya (IT-kantor)
