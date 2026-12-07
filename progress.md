@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-243 | 2026-12-07 | Impor 5 Proyek Klaten dari PDF Golden Deals ke Tenant `andara_rejo_makmur` & Perbaiki Kolom `/api/projects/pricelist`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: Database PostgreSQL `contabo-vps` (`sales_os.projects_registry` +5 proyek Klaten: `green-gumulan-klaten`, `puri-alam-gayamprit-klaten`, `griya-andara-tegalyoso-klaten`, `griya-andara-jomboran-klaten`, `griya-andara-prambanan-klaten`; `sales_os.project_units` +14 unit pricelist untuk `andara_rejo_makmur`), & `server/index.ts` (selaraskan kolom `GET /api/projects/pricelist` dengan skema DB nyata: `location_label`, `project_type`, `total_units`, `unit_type`, `lt_sqm`, `lb_sqm`, `price_cash`).
+- Alasan/keputusan: Memasukkan seluruh proyek & pricelist resmi dari brosur PDF *November Golden Deals - Andara Property Klaten* ke developer `andara_rejo_makmur` dan memastikan endpoint pricelist tidak error kolom SQL.
+- Verifikasi: `psql` (`INSERT 0 5`, `INSERT 0 14`, total 6 proyek aktif di `andara_rejo_makmur`), `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy backend ke `contabo-vps` (`developer-sales-os-api` `pid 19693` online, `API_HEALTH:200`, WA Baileys tidak disentuh).
+- Berikutnya: -
+
 ## P-242 | 2026-12-07 | Bersihkan Sisa Backup Impersonation Saat Login Normal & Perketat `isImpersonating()`
 - Oleh: Saya (IT-kantor)
 - Status: selesai

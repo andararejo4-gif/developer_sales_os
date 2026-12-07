@@ -1661,13 +1661,13 @@ const server = http.createServer(async (req, res) => {
       }
       const [projRows, unitRows, docRows] = await Promise.all([
         sql`
-          SELECT project_id, project_name, lokasi, tipe, kisaran_harga, pricelist_file, total_unit
+          SELECT project_id, project_name, location_label AS lokasi, project_type AS tipe, total_units AS total_unit
           FROM sales_os.projects_registry
           WHERE tenant_id = ${targetTenantId} AND project_id = ${projectId}
           LIMIT 1
         `,
         sql`
-          SELECT id, unit_code, cluster, type_name, lt_m2, lb_m2, price_idr, status, notes
+          SELECT id, unit_code, cluster, unit_type AS type_name, lt_sqm AS lt_m2, lb_sqm AS lb_m2, price_cash AS price_idr, price_kpr, status
           FROM sales_os.project_units
           WHERE tenant_id = ${targetTenantId} AND project_id = ${projectId}
           ORDER BY cluster ASC, unit_code ASC
