@@ -201,7 +201,7 @@ export default function App() {
     loadAuthSession() ? 'dashboard' : 'homepage'
   );
   const [role, setRole] = useState<RoleKey>(() => loadAuthSession()?.role ?? 'SE');
-  const baseRoleUser = USERS_BY_ROLE[role];
+  const baseRoleUser = USERS_BY_ROLE[role] || USERS_BY_ROLE.SE;
   const user = useMemo(
     () => ({
       ...baseRoleUser,
@@ -1423,7 +1423,9 @@ export default function App() {
   const handleExitImpersonation = () => {
     const backupSession = loadImpersonatorBackup();
     clearImpersonatorBackup();
-    if (backupSession) {
+    setRealSummary(null);
+    setActiveSection('top');
+    if (backupSession && backupSession.role && USERS_BY_ROLE[backupSession.role]) {
       saveAuthSession(backupSession);
       setAuthSession(backupSession);
       setRole(backupSession.role);
@@ -1432,6 +1434,8 @@ export default function App() {
         role: 'SUPERADMIN_IT',
         email: USERS_BY_ROLE.SUPERADMIN_IT.email,
         name: USERS_BY_ROLE.SUPERADMIN_IT.name,
+        token: backupSession?.token || authSession?.token,
+        tenantId: backupSession?.tenantId || 'andara_rejo_makmur',
         loggedInAt: new Date().toISOString(),
       };
       saveAuthSession(defaultItSession);

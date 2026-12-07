@@ -550,17 +550,18 @@ export function ItCommandCenterDashboard({
   };
 
   const filteredHierarchy = hierarchyData.filter((dev) => {
+    const q = searchQuery.toLowerCase();
     const matchDev =
-      dev.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      dev.ownerName.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchProj = dev.projects.some(
+      (dev.companyName || '').toLowerCase().includes(q) ||
+      (dev.ownerName || '').toLowerCase().includes(q);
+    const matchProj = (dev.projects || []).some(
       (p) =>
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.users.some(
+        (p?.name || '').toLowerCase().includes(q) ||
+        (p?.users || []).some(
           (u) =>
-            u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            u.phone.includes(searchQuery)
+            (u?.name || '').toLowerCase().includes(q) ||
+            (u?.email || '').toLowerCase().includes(q) ||
+            (u?.phone || '').includes(searchQuery)
         )
     );
     return matchDev || matchProj;
