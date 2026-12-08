@@ -120,8 +120,10 @@ async function probeDuration(inputPath: string, fallbackSec: number): Promise<nu
 async function normalizeClip(inputPath: string, outputPath: string, maxSec: number, isFirst: boolean): Promise<number> {
   const dur = Math.min(await probeDuration(inputPath, maxSec), maxSec);
   const audio =
-    `aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,highpass=f=80,` +
-    `loudnorm=I=-16:TP=-2:LRA=9,aresample=44100${isFirst ? ',afade=t=in:st=0:d=0.25' : ''}`;
+    `aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo,highpass=f=95,` +
+    `equalizer=f=3000:t=q:w=1.2:g=2.0,` +
+    `acompressor=threshold=-22dB:ratio=2.2:attack=12:release=140,` +
+    `loudnorm=I=-16:TP=-2:LRA=7,aresample=44100${isFirst ? ',afade=t=in:st=0:d=0.06' : ''}`;
   const common = ['-c:v', 'libx264', '-preset', 'medium', '-crf', '18', '-pix_fmt', 'yuv420p', '-c:a', 'aac', '-b:a', '160k', '-ar', '44100'];
   try {
     await execFileAsync(
@@ -300,15 +302,19 @@ export async function composeBrandedReelsVideo(params: {
 
   try {
     // 1) Normalisasi + deteksi suara per klip.
-    const clips: Array<{ path: string; dur: number; speech: { start: number; end: number } }> = [];
+    const clips: Array<{ path: string; dur: number; trimStart: number; speech: { start: number; end: number } }> = [];
     for (let i = 0; i < n; i++) {
       const p = path.join(tmpDir, `clip_${i + 1}.mp4`);
-      // Video jualan: klip dipotong tepat setelah ucapan selesai (+0,35 dtk sebelum dissolve), maks 8 dtk,
-      // agar kata terakhir tidak tertelan transisi dan ritme tetap rapat (pilot P-203).
+      // Video jualan: pangkas hening awal berlebih (>0,35 dtk -> sisakan 0,15 dtk, maks 0,7 dtk) dan
+      // potong klip tepat setelah ucapan selesai (+0,35 dtk sebelum dissolve), agar ritme tetap rapat.
       const dur = await normalizeClip(params.clipPaths[i], p, 8.0, i === 0);
-      const speech = await detectSpeech(p, dur);
-      const used = params.trimToSpeech ? Math.min(dur, Math.max(4.5, r2(speech.end + 0.35 + (params.transitionSec ?? 0)))) : dur;
-      clips.push({ path: p, dur: used, speech });
+      // Deteksi batas ucap pada klip mentah sebelum kompresi/loudnorm mengangkat noise floor.
+      const rawSpeech = await detectSpeech(params.clipPaths[i], dur);
+      const trimStart = params.trimToSpeech && rawSpeech.start > 0.35 ? r2(Math.min(rawSpeech.start - 0.15, 0.7)) : 0;
+      const speech = { start: r2(Math.max(0, rawSpeech.start - trimStart)), end: r2(Math.max(1, rawSpeech.end - trimStart)) };
+      const avail = r2(Math.max(0.5, dur - trimStart));
+      const used = params.trimToSpeech ? Math.min(avail, Math.max(4.5, r2(speech.end + 0.35 + (params.transitionSec ?? 0)))) : dur;
+      clips.push({ path: p, dur: used, trimStart, speech });
     }
 
     // 2) Sambung klip dengan xfade (gambar) + acrossfade (suara); catat awal tiap klip di timeline.
@@ -317,9 +323,15 @@ export async function composeBrandedReelsVideo(params: {
     let clipsEnd = clips[0].dur;
     if (n > 1) {
       const inputs = clips.flatMap((c) => ['-i', c.path]);
-      let vCur = '[0:v]';
-      // Audio tiap klip dipotong sepanjang gambar yang dipakai (trimToSpeech), agar suara tidak bergeser.
-      const chain: string[] = clips.map((c, i) => `[${i}:a]atrim=end=${c.dur},asetpts=PTS-STARTPTS[ta${i}]`);
+      // Video & audio dipotong serempak (trimStart..trimStart+dur) agar lip-sync tetap terkunci.
+      const chain: string[] = clips.flatMap((c, i) => {
+        const endT = r2(c.trimStart + c.dur);
+        return [
+          `[${i}:v]trim=start=${c.trimStart}:end=${endT},setpts=PTS-STARTPTS[tv${i}]`,
+          `[${i}:a]atrim=start=${c.trimStart}:end=${endT},asetpts=PTS-STARTPTS[ta${i}]`,
+        ];
+      });
+      let vCur = '[tv0]';
       let aCur = '[ta0]';
       let acc = clips[0].dur;
       for (let i = 1; i < n; i++) {
@@ -327,7 +339,7 @@ export async function composeBrandedReelsVideo(params: {
         const d = params.transitionSec ?? TRANSITION_SEC[tr];
         const off = r2(acc - d);
         starts.push(off);
-        chain.push(`${vCur}[${i}:v]xfade=transition=${tr}:duration=${d}:offset=${off}[xv${i}]`);
+        chain.push(`${vCur}[tv${i}]xfade=transition=${tr}:duration=${d}:offset=${off}[xv${i}]`);
         chain.push(`${aCur}[ta${i}]acrossfade=d=${d}:c1=qsin:c2=qsin[xa${i}]`);
         vCur = `[xv${i}]`;
         aCur = `[xa${i}]`;

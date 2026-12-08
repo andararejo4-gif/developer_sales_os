@@ -3,6 +3,74 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-213 | 2026-12-08 | Uji Mobile Proxy 4G HP Fisik (USB Redmi Note 10S → `sing-box` Kill-Switch `phone-01`) + Panel Live Monitor Cloudphone di Hermes + Playbook `uiautomator2`
+- Oleh: Saya (IT-kantor)
+- Status: selesai (panel live di `https://hermes.giivepro.com/#/cloudphone`; `phone-01` & `proxy-01` sudah di-stop aman berurutan, HP fisik dibersihkan total)
+- Ubah:
+  - HP fisik Redmi Note 10S (`B69DTCMJAYJJWOHM`, layar rusak): uji binary `/data/local/tmp/gost` (3.3.3 ARM64) + DNS XL `112.215.203.246`, tunnel USB `adb forward` + `ssh -R 10800` auto-reconnect ke `hades` (tanpa install APK); selesai tes dibersihkan (`gost NONE`, `/data/local/tmp/gost*` dihapus, `wifi=1`, `data=0`).
+  - Server `hades` `/opt/redroid/`: `proxy-bridge.py` (`172.29.0.1:10800 -> 127.0.0.1:10800`, UFW `172.29.0.0/16`), Docker `--internal` network `redroid-internal-net` (hardware kill-switch nol NAT ke IP Contabo), sidecar `proxy-01` (`ghcr.io/sagernet/sing-box:latest`, TUN `rmnet_data0`, DNS-over-TCP lewat `mobile-socks5`, `14,4 MiB` RAM), `phone-01` Headless-Lite (`540x960 @240dpi 10fps`, `--network=container:proxy-01`, `ip rule pref 102 -> table 2022` di atas Android `netd`, `Asia/Jakarta`, GSM `XL/id`, `en-US`).
+  - Hermes Control Center `hades:/opt/hermes-dashboard/`: tambah `cloudphone.py` + 5 endpoint `/api/cloudphone*` di `app.py` (backup `.bak-20261208`) + frontend neumorphic `static/js/pages/cloudphone.js` (`v2`, grid minimal → klik buka detail & live screen ~36 KB/frame on-demand, log hanya muncul saat tombol Log diklik) & `static/css/pages.css` / `main.js` (`index.html` `v=1.0.3`).
+  - Playbook otomasi cepat `hades:/opt/redroid/ig_playbook.py` + `/opt/redroid/.venv` (`uiautomator2` lokal di `hades`, `resource-id` + deep-link + human jitter, nol nyasar). Repo lokal hanya `progress.md`.
+- Alasan/keputusan: uji mekanisme mobile proxy 4G HP fisik anti-bocor (menutup celah Android `netd` yang sempat override rute ke IP Contabo DE), panel pantau & kendali online ultra-ringan di Hermes, dan playbook `uiautomator2` cepat (~14–17 dtk vs ~3,5 mnt manual).
+- Verifikasi: `py_compile` lolos; `hermes-dashboard.service` active (`/` 200, unauth `/api/cloudphone` 401, `cloudphone.js` 200, `capture_screen` 36 KB); dari dalam `phone-01`: IP `140.213.48.235` (`AS24203 PT XL Axiata`, Surabaya, ID), `NOT_VPN&VALIDATED`, DNS `1.1.1.1` resolve normal, uji kill-switch `BLOCKED_OK`; login akun tes `ur_loverinnn` lolos nol checkpoint; uji live `ig_playbook.py like_latest --user lutfii.rmdnn` (`13,98 dtk`), `warm_feed` 2 scroll (`20,03 dtk`), & alur penuh `Home -> Search abiyyu abdiffatir -> @alexanderr__iii -> Like post #1` (`17,3 dtk`, hati merah terkonfirmasi); produksi `developer-sales-os-api` `200`, host load `0.30` (`4,5/47 GiB`); shutdown berurutan `phone-01` → `proxy-01` → bridge → tunnel → cleanup HP (`CLEAN`, nol bocor).
+- Berikutnya: 2–3 hari lagi (10–11 Des 2026) nyalakan tunnel mobile proxy dulu lalu `start phone-01` untuk cek apakah akun `ur_loverinnn` lolos *trust* tanpa checkpoint/action block; lanjutkan integrasi playbook `search_and_like`/comment/upload & scale ke 2 HP paralel.
+
+## P-212 | 2026-12-07 | Upgrade AI Clipper Edit Video ke v6 (Whisper Word-Sync + AGY Director + Remotion Motion Graphics + B-Roll `rv2`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai (live di `hades:/opt/video-clipper-agy/`; uji render `1LJ6sD-L_IMG_0527_job-20261207-132729.mp4` lolos QC visual)
+- Ubah: `hades:/opt/video-clipper-agy/` (backup v5 `*.bak-v5-20261207`):
+  - Pasang `.venv` (`faster-whisper 1.2.1`) + `transcribe_whisper.py` (word-level Indonesian timestamps CPU `int8`).
+  - Isi katalog B-Roll `assets/broll_library/` (14 render resmi `rv2` + fasad) & `assets/broll_catalog.json`.
+  - Bangun `remotion-studio/` (`@remotion/cli 4.0.548`, 4 Style Preset: `promo_urgent`, `luxury_editorial`, `site_update`, `creator_organic`; komponen animasi spring `KineticHook`, `StampSlam`, `StatCounter`, `PriceCard`, `LowerThird`, `BadgePill`, `BRollLayer` full-screen cutaway & PiP, `WordKaraokeSubtitles` sinkron Whisper + keyword pop, `CtaGlassCard`, `SnappyOutro` 1.65s; output VP8 alpha `yuva420p` via `render.mjs`).
+  - Upgrade `edit_plan_schema.json`, `editorial_rulebook.md`, & `clipper_worker.py` v6 (smooth easing zoom `scale eval=frame`, remapping timestamp Whisper pasca-cut/speed-ramp, composite `-c:v libvpx` overlay alpha, audio mastering sidechain BGM + SFX).
+  - Systemd `video-clipper-watcher.service`: naikkan `MemoryMax=4G` & `CPUQuota=400%` (server 47 GB RAM / 12 core). Repo lokal hanya `progress.md`.
+- Verifikasi: `py_compile` lolos; tes alpha VP8 terkonfirmasi `RGBA (0,0,0,0)`; uji render live v6.2 Clean Base + Punchy Hero Moments `1LJ6sD-L_IMG_0527.MOV` (`job-20261207-162829`, `32,93 MB`, `1080x1920`, `30fps`, `17,35s`, salinan lokal `Downloads\clipper_v6_2_hero_IMG_0527.mp4`) lolos QC visual 3x3 — layar bersih tanpa header pill/kotak merah subtitle/kedipan awal, momen hero `SOLD OUT` (stamp slam + B&W + punch zoom 1.20x + shake + boom_hit), 1x full-screen B-Roll cutaway sinematik, motion card `SISA 13 UNIT` / `MULAI RP698 JUTAAN`, dan ending natural ke outro logo + CTA.
+- Berikutnya: review hasil oleh user & tuning preset/animasi bila perlu.
+
+## P-211 | 2026-12-07 | Fix error `Connection reset by peer` / timeout `gdrive_watcher.py` di `video-clipper-agy` (`hades`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai (`video-clipper-watcher.service` active running, 0 error)
+- Ubah: `hades:/opt/video-clipper-agy/gdrive_watcher.py` (backup `gdrive_watcher.py.bak-20261207`; paksa IPv4 `AF_INET` pada `socket.getaddrinfo` dengan fallback, tambah `_urlopen_retry` 3x + `Connection: close`, ganti `urlretrieve` tanpa timeout menjadi `_download_file` atomic `.part` dengan timeout 120s). Repo lokal hanya `progress.md`.
+- Alasan/keputusan: `getaddrinfo("www.googleapis.com", 443)` mengembalikan IPv6 dulu, sementara jalur IPv6 Contabo ke Google tidak stabil (timeout / `Errno 104 Connection reset by peer`); via IPv4 respons 0,24s stabil.
+- Verifikasi: `py_compile` lolos; `curl -4` cepat vs `curl -6` timeout; uji Drive API via IPv4 0,24–0,25s; restart `video-clipper-watcher.service` active (PID 65116) & poll awal bersih tanpa error.
+- Berikutnya: tunggu task lanjutan user terkait AI Clipper Edit Video.
+
+## P-210 | 2026-12-06 | Perbaikan HTTP 500 workflow & riwayat `video-clipper-agy` di Hermes Control Center (`hades`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai (`hermes-dashboard.service` active; `https://hermes.giivepro.com/` 200 OK)
+- Ubah: `hades:/opt/hermes-dashboard/agents.py` (backup `agents.py.bak-20261206`; perbaiki `_edges()` dukung tuple 2/3 elemen, `agy_video_workflow()` ubah edges 3-tuple + state `ok`/`error`/`idle` + ikon/kind valid + status `video-clipper-watcher` + `banner`/`last_run`, `history("video-clipper-agy")` kembalikan `process`/`state`/ISO UTC sesuai `pages/agents.js`). Repo lokal hanya `progress.md`.
+- Alasan/keputusan: `GET /api/agents/video-clipper-agy/workflow` gagal HTTP 500 karena `_edges()` unpack 3 nilai sedangkan `agy_video_workflow()` mengirim tuple 2 elemen (`ValueError`), plus ketidaksesuaian skema node/riwayat dengan frontend.
+- Verifikasi: `py_compile` lolos; restart `hermes-dashboard.service` active (`127.0.0.1:8100`); uji handler `app.api_workflow`/`api_history`/`api_agent` semua 10 agent lolos (0 error); `curl` lokal/publik `/` 200, unauth `/api/agents/video-clipper-agy/workflow` 401.
+- Berikutnya: -
+
+## P-209 | 2026-12-07 | Art Direction v2 Foto Kalender (66 `rv2` + Putih-Cerah Megah + Logo Adaptif), Flow Image Fix, & Deploy Gabungan
+- Oleh: Saya (IT-kantor)
+- Status: selesai (live di `77.216.192.122`; `FLOW_USE_REFERENCE=true` aktif; `HERMES_MEDIA_PAUSED=true` tetap aktif sesuai aturan)
+- Ubah:
+  - Server `hades` `/opt/flow-service/`: `flow_chrome.sh` (pin project `ac76e6ca-a6eb-4b34-9654-a71d87ed42c0`), `flow_engine.py` (backup `.bak-p209-20261206`: `ensure_project` ke `ac76e6ca`, `select_aspect_dropdown` dropdown `Rasio aspek` + guard `ASPECT_NOT_SELECTED`, filter tab `Gambar` + double-snapshot `known` + wajib `pending_tiles()==0`, `clear_references()` sebelum `set_image_mode()`).
+  - Art Direction v2 & Logo Adaptif: `server/poster-engine.ts` (`LIGHT_THEME_IDS` pagi/siang/interior cerah, `LIGHT_MATERIAL_IDS` Warm Ivory Marble/Frosted Champagne Glass/Travertine, larangan bocor nama font di `TYPO_RULE`, `inspectPoster` Side-by-Side `[refBuffer, img]` + `roof_shapes` kontekstual per `sceneKind`), `server/pov-library.ts` (13 POV lintas `FACADE`/`STREET`/`INTERIOR`/`CLUBHOUSE`/`GATE`, `pickRv2ReferenceForPov` memakai 66 render asli `rv2` bebas `EMPTY_LAND_REFS` `N38`/`N14`, `pickCarouselPovs` wajib >=3 `sceneKind` beda), `server/card-library.ts` (`TOP_METRIC_PLAQUES`, `SIDE_FROSTED_GLASS`, `CORNER_BESPOKE_GRID`, `SLIM_IVORY_FLOATING_BAR`, `pickLogoForSlide`), `server/poster-planner.ts` (anti-repeat `refKey` 14 hari + rotasi posisi/gaya card & logo), `server/content-media-worker.ts` (`blockingPosterIssues` retry max 2x, kirim `refBuffer`/`sceneKind` ke `inspectPoster`, kirim `logo_position`/`logo_style` ke composer), `server/poster-composer.py` (adaptive logo `top-left`/`top-center`/`top-right` + 5 gaya incl. `cardless_emerald` recolor huruf `#084735` jaga emblem emas + headroom cap, `cardless_white`, `floating_emerald`, `floating_ivory`, `plaque`), `tests/poster-variety.test.ts`.
+  - Deploy `dist-server.mjs` (`8,59 MB` gabungan `origin/IT-kantor` `P-226` + `P-207` video v6 + `P-208` + `P-209`, tanpa WIP ERP `server/index.ts`; backup `.pre-p209-20261206`) & `server/poster-composer.py` (backup `.bak-p209`), `.env` tambah `FLOW_USE_REFERENCE=true`.
+- Alasan/keputusan: foto lama monoton dari depan, card gelap/seragam/menutupi rumah, logo kaku di atas tengah, dan arsitektur melenceng dari render asli; kini tiap slide wajib beda POV/sceneKind, memakai 66 `rv2` asli, tema Putih-Cerah Megah, card on-the-spot non-blocking, dan logo adaptif.
+- Verifikasi: `rtk bun test tests/poster-variety.test.ts tests/selling-video.test.ts tests/video-director.test.ts` `48/48` (`6603` expect); `tsc --noEmit` 0 error; `py_compile` `poster-composer.py` bersih; uji live prototipe `Nano Banana Pro` `3:4` (`rv2-N01`, `rv2-I09`, `rv2-NC01`, `rv2-N05`) + 4 preview logo adaptif lulus QC visual & Side-by-Side (`9–10/10`); PM2 `developer-sales-os-api` online (`:3040/api/health` OK model `andararejomakmurjosjis`); symbol check bundle live lolos (`/api/org/unlink-sm=1`, `TOP_METRIC_PLAQUES=10`, `pickLogoForSlide=3`, `pickRv2ReferenceForPov=3`, `highpass=f=95=1`, `pushSalesEventToErp=0`, `cbai/glm-5=0`); `:8090/health` `chrome_ready:true`.
+- Berikutnya: izin user untuk `HERMES_MEDIA_PAUSED=false` saat siap menyalakan generate di UI; opsional setup 2–3 instance Flow di VNC (`acc1` foto, `acc2` video, `acc3` backup); commit & push perubahan lokal (tanpa WIP ERP `server/index.ts`).
+
+## P-208 | 2026-12-05 | Default AI model ke `andararejomakmurjosjis` (hapus `cbai/*`), hardening Contabo (`n8n` & `/var/www`), & update SSH `hades`
+- Oleh: Saya (IT-kantor)
+- Status: selesai (live di Contabo `77.216.192.122`, PM2 `developer-sales-os-api` online)
+- Ubah: `server/ai-engine.ts`, `server/wa-turn-engine.ts`, `server/wa-nurture.ts`, `server/content-media-worker.ts`, `server/poster-engine.ts` (hapus fallback hardcoded `cbai/glm-5.2` & `cbai/glm-5.3-flash`, arahkan default ke `AI_ROUTER_MODEL || 'andararejomakmurjosjis'`); Contabo `/home/Hades01/n8n/docker-compose.yml` (backup `.bak-20261205`, bind `127.0.0.1:5678:5678`, update `N8N_HOST`/`WEBHOOK_URL` dari IP lama ke `127.0.0.1`), `/var/www/developer-sales-os` (`chown -R Hades01:www-data`, `chmod 755`); lokal `~/.ssh/config` (`Host hades -> 77.216.192.122`).
+- Alasan/keputusan: audit live Contabo menemukan log error `cbai/glm-5.2` & `cbai/glm-5.3-flash` HTTP 503 di WA AI, Docker `n8n` bypass UFW terbuka ke publik `:5678`, izin `/var/www/developer-sales-os` `777`, dan alias SSH `hades` masih menunjuk server lama (`103.127.97.94`). Port `8000` tetap aktif karena dipakai Nginx `andara-api`.
+- Verifikasi: `rtk rg "cbai" server/` 0 hasil; `rtk bun test` WA+video 40/40 lolos (`1661 expect`); build bersih `dist-server.mjs` (`8,56 MB`, `pushSalesEventToErp=0`, `cbai/glm-5=0`), deploy + backup `dist-server.mjs.pre-p208-20261205`; `9router` `andararejomakmurjosjis` 200 OK; `127.0.0.1:3040/api/health` ok; `77.216.192.122:5678` `TcpTestSucceeded=False` (localhost `200`); `ssh hades hostname` -> `vmi3815704`.
+- Berikutnya: commit & push perubahan lokal (tanpa WIP ERP `server/index.ts`); lanjut uji 1 video penuh v6 & pilot 2 HP Headless-Lite + proxy.
+
+## P-207 | 2026-12-04 | Penyesuaian gaya bicara host video jualan (aliran v4, PRESENTER & POV) + deploy hades
+- Oleh: Saya (IT-kantor)
+- Status: sebagian (kode, tes, deploy `hades` & QC Klip 1 selesai; pilot 4-klip penuh tertahan limit Flow `acc1`)
+- Ubah: `server/video-director/selling.ts` (kembalikan `DIALOGUE:` tunggal mengalir `0,2–5,6s` tanpa pecah `then`/tag `TONE`, hapus `AVOID monotone` & `ctaGesture`, kembalikan `natural confident body language`, tambah `syllables()` 23–34 suku kata + 10–14 kata, `WORDS_PER_SEC=2.6`, diksi `"pemanas air"`/`"keamanan"` & lengkapkan `"meter"`, berlaku `PRESENTER` & `POV`), `server/video-composer.ts` (`highpass=95` + EQ clarity `3 kHz +2dB` + `acompressor` tanpa makeup + `loudnorm LRA=7` + fade awal `0,06s` + `trimStart` hening pembuka `>0,35s`; `detectSpeech` pada klip mentah sebelum kompresi), `tests/selling-video.test.ts`.
+- Alasan/keputusan: audit v4 (`129–132`) vs v5 (`133–136`) menunjukkan v5 lambat (klip 3 cuma 8 kata/15 suku kata -> `3,21 syl/s`), jeda mati `1,4s` akibat `then` + `ctaGesture`, dan intonasi aneh akibat `expressive`/`higher pitch`/`AVOID monotone`. User setuju aliran natural-lantang-cepat ala v4 untuk `PRESENTER` + `POV`.
+- Verifikasi: `rtk bun test tests/selling-video.test.ts tests/video-director.test.ts` 41/41 (`5551` expect); `tsc` bersih; re-compose FFmpeg 0 kredit pada klip mentah v5 `hades` menyempitkan sebaran loudness `3,0 dB` (`-17,0..-20,0`) -> `1,1 dB` (`-16,9..-18,0`). Deploy `dist-server.mjs` (`8,95 MB`, `pushSalesEventToErp=0`, backup `dist-server.mjs.pre-p207-*`), PM2 `online`. Pilot live `slot-d28-s3` (hook `BAYAR`): Klip 1 `DONE` (`0b0c1fef09fe_1.mp4` -> `Downloads\pilot_v6_clip1_BAYAR.mp4`, langsung bicara `0,00s`, 0 jeda tengah `0,00–6,01s`, suara lantang & natural).
+- Berikutnya: setelah `acc1` istirahat (atau ganti akun Flow siap pakai), jalankan uji 1 video penuh (`PRESENTER` 40 kredit, opsional `POV` 40 kredit) lalu commit & push perubahan lokal.
+- Catatan: Klip 2–3 gagal di Flow `acc1` karena banner `"Kami mendapati aktivitas yang tidak biasa"` (kredit gagal di-refund otomatis oleh Flow); proses trigger dihentikan & job `139–140` di-`CANCELLED`. `HERMES_MEDIA_PAUSED=true` tetap aktif di `hades`.
+
 ## P-206 | 2026-12-04 | Sinkron branch IT-kantor ke main + deploy hades
 - Oleh: Saya (IT-kantor)
 - Status: selesai
@@ -21,6 +89,7 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - Catatan: batas prompt 320 kata, cakupan suara min 65% (composer potong setelah ucapan). Cek nada otomatis (pitch) belum ada di sistem.
 - Hasil pilot: ucapan persis naskah ("AC" terbaca benar); nada ajakan "lihat langsung" +4,0/+5,6 semitone vs pilot lama +2,4. Klip 3 timeout Flow 1x lalu diulang otomatis. Prioritas job 133-136 di-set 10 (izin user) agar jalan di jam kunci 13-14.
 - Bug diperbaiki: `syncSlotFromQueue` tidak merakit ulang bila `_final.mp4` lama sudah ada (generate ulang slot tetap kirim video lama); kini rakit ulang bila final lebih tua dari klip terbaru. Final pilot dirakit ulang tanpa generate baru.
+- Berikutnya: push + deploy fix `0036a42` (commit lokal, menunggu izin user); server masih bundle 46ef889 (bug rakit ulang masih ada di live).
 
 ## P-204 | 2026-12-04 | Knowledge Base & kuis SE pakai fakta resmi
 - Oleh: Saya (IT-kantor)
@@ -49,6 +118,19 @@ Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari
 - "Surat Cinta 99 Keunggulan" (user) -> `docs/fakta-resmi-2026-12.md` (clubhouse, keamanan, Gold/Diamond, konflik). LB pricelist ("Tipe") vs 99 Keunggulan beda di 8 unit (mis. Nagoya A.06 T95 vs LB 70; pilot menyebut 95!) -> user: LB ikut pricelist (`LB_CONFLICT` dibuang, pilot A.06 "95" benar), listrik 1300 VA bisa upgrade, jalan 8 m, yang ambigu jangan disebut; penutup bergantian sekolah/masjid vs clubhouse+kolam renang. Tes 38/38.
 - Berikutnya: deploy bundle API (tanpa WIP ERP `server/index.ts`); judul/caption slot kalender masih harga November.
 - Catatan: nama model wajib persis teks menu (`Veo 3.1 - Lite`, bukan `Veo 3.1 Lite`; salah nama = diam-diam tetap model lama). `the-park-facts.ts` tipe/harga (Diamond 75/90, Osaka Gold 60/72, Tokyo Emerald) BERTENTANGAN dengan pricelist Desember — v4 hanya pakai pricelist. Planner soft-selling lama (`director.ts planVideo`) tidak dipakai worker lagi; hapus setelah pilot v4 disetujui.
+
+## P-203 | 2026-12-04 | Migrasi Penuh `hades` (`103.127.97.94`) → Contabo Cloud VPS 12 (`77.216.192.122`) + Cutover DNS Cloudflare
+- Oleh: Saya (IT-kantor)
+- Status: selesai (live di `77.216.192.122`, semua layanan & 9 A-record DNS `*.giivepro.com` aktif, `hades` lama dipertahankan sebagai fallback rollback dengan writer dimatikan)
+- Ubah: tidak ada file kode repo diubah; provisioning penuh Contabo Cloud VPS 12 (`vmi3815704`, Ubuntu 24.04.5 LTS, 12 vCPU AMD EPYC `0% steal`, 47 GiB RAM, 387 GB SSD, 4 GB swap, `binder_linux`, UFW aktif) dan migrasi 100% stack `hades`:
+  - PostgreSQL 17 port `5433` (4 DB: `sales_os` 99 MB, `andara` 16 MB, `andara_erp` 9,2 MB, `postgres` 7,6 MB via delta `pg_dumpall` final), `postgrest` (`:3001`), `pgweb` (`:8081`).
+  - 6 PM2 apps (`9router`, `andarasales`, `developer-sales-os-api`, `andara-erp`, `andara-demo-mix`, `mix-webhook`), Nginx + SSL Let's Encrypt 7 domain + `/var/www/*`.
+  - Hermes (`hermes-gateway.service` user systemd + `hermes-dashboard`), Flow Chrome (`/opt/flow-service` + profil login `acc1`), Antigravity CLI (`agy 1.5.22` + `.gemini`/`.config/antigravity` OAuth token), Video Clipper (`/opt/video-clipper-agy`).
+  - Docker: `n8n` (volume `n8n_n8n_storage`), `rustdesk-hbbs/hbbr` (keypair asli), image custom `redroid/redroid:11.0.0_houdini` + 5 cloudphone `/opt/redroid` (`phone-01` Up di `127.0.0.1:5551`).
+  - Cutover 9 A-record Cloudflare `*.giivepro.com` (`9router`, `demo`, `developerproperti`, `devos`, `erp`, `hermes`, `os`, `remote`, `sedemo`) dari `103.127.97.94` → `77.216.192.122`.
+- Verifikasi: Uji live publik HTTPS semua 7 domain `*.giivepro.com` -> `HTTP 200`; `remote.giivepro.com` -> `77.216.192.122`; `Flow :8090/health` (`chrome_ready:true, active_account:acc1, account_status:ok`); `developer-sales-os-api` (`dbConnected:true, aiConfigured:true`); `9router /v1/models` `200`; `n8n` `200`; `agy 1.5.22` + OAuth token utuh; `phone-01` `sys.boot_completed=1`; penggunaan Contabo RAM `3,9/47 GiB` (43 GiB free), disk `31/387 GB` (8%).
+- Berikutnya: Update alias SSH `hades` lokal ke `77.216.192.122` jika diinginkan; pertahankan server lama 3–7 hari sebagai rollback, lalu matikan setelah observasi stabil; siap lanjut optimasi Headless-Lite & scale 100 cloudphone.
+- Catatan: Detail akses server baru disimpan khusus lokal di `PROJECT.md` (di-set `git update-index --skip-worktree` agar tidak ikut ter-commit ke Git).
 
 ## P-202 | 2026-12-04 | Blueprint Arsitektur v2.0: 100 Cloudphone + Stateless Video Clipper (Hermes + 9Router + Contabo VPS 8 vs VPS 12)
 - Oleh: Saya (IT-kantor)

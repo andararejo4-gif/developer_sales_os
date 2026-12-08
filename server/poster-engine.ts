@@ -55,26 +55,52 @@ interface Theme {
 
 const GOLD_ON_DARK =
   'line 1 pure ivory white, line 2 bright polished champagne-gold gradient (#FFF0C2 to #D8A94E) with a fine bevel, both with a soft dark shadow';
-/** Hanya tema & bahan yang hasilnya sudah dilihat dan disetujui; tema lain ditambah setelah diuji. */
+const EMERALD_ON_LIGHT =
+  'line 1 bold deep emerald (#084735), line 2 deep emerald (#084735) or brushed warm champagne-gold with crisp subtle ivory rim highlight for effortless readability on bright luminous sky';
+
+export const LIGHT_THEME_IDS = ['GOLDEN_MORNING_LUXURY', 'RESORT_DAYLIGHT_BRIGHT', 'AIRY_INTERIOR_SUNLIGHT'] as const;
+
+/** Tema cahaya: prioritas utama konsep Putih-Cerah Megah (morning/daylight/airy) + variasi senja/blue hour. */
 export const THEMES: Record<string, Theme> = {
-  SENJA_MEGAH: {
-    label: 'Senja megah, awan dramatis',
+  GOLDEN_MORNING_LUXURY: {
+    label: 'Pagi cerah keemasan, megah & bersih',
     scene:
-      'SKY: epic sunset with huge layered cumulus clouds, deep teal-blue at the top, rose and copper in the middle, blazing molten gold at the horizon; visible golden sun rays fan out between the clouds, every cloud edge rim-lit gold.',
+      'LIGHTING (LUMINOUS GOLDEN MORNING — bright, radiant, grand, prestigious): crisp bright azure morning sky fading softly into warm sunlit champagne-gold near the horizon with delicate luminous clouds; radiant morning sunlight illuminating the crisp ivory facades and rich teak wood; vibrant pink tabebuia blossoms; high-key five-star architectural photography.',
+    ink: EMERALD_ON_LIGHT,
+    words: ['pagi', 'mentari', 'fajar', 'cerah'],
+  },
+  RESORT_DAYLIGHT_BRIGHT: {
+    label: 'Siang cerah bercahaya gaya resort bintang 5',
+    scene:
+      'LIGHTING (BRIGHT RESORT DAYLIGHT — sunlit, crystal-clear, radiant, prestigious): luminous golden sun in a crisp bright azure-champagne sky; bright architectural clarity, sparkling water/glass reflections, vivid tropical foliage, crisp elegant shadows, five-star resort radiance.',
+    ink: EMERALD_ON_LIGHT,
+    words: ['siang', 'cerah', 'pagi'],
+  },
+  AIRY_INTERIOR_SUNLIGHT: {
+    label: 'Interior terang cahaya matahari alami',
+    scene:
+      'LIGHTING (BRIGHT AIRY MORNING SUNLIGHT — luminous, spacious, uplifting, five-star luxury): abundant soft natural morning daylight streaming through the tall windows, warm sunbeams across the floor, ultra-clean bright plaster walls and rich natural teak textures.',
+    ink: EMERALD_ON_LIGHT,
+    words: ['pagi', 'siang', 'cerah'],
+  },
+  SENJA_MEGAH: {
+    label: 'Senja megah, awan dramatis (high-key)',
+    scene:
+      'SKY: epic high-key golden-hour sunset with sculpted sunlit cumulus clouds, luminous azure-teal at top, warm peach-gold at horizon; bright facades evenly illuminated in warm golden light, never dark or underexposed.',
     ink: GOLD_ON_DARK,
     words: ['senja', 'sore'],
   },
   BLUE_HOUR: {
     label: 'Blue hour elegan, jendela menyala',
     scene:
-      'SKY: luxurious blue hour, deep sapphire-teal sky with sculpted clouds and a glowing amber-rose band on the horizon, a few first stars; every house radiates like a lantern.',
+      'SKY: luxurious blue hour, clear sapphire-teal sky with glowing amber-rose horizon; every house radiates warmly like a lantern with bright well-lit facades.',
     ink: GOLD_ON_DARK,
     words: ['malam', 'petang'],
   },
   MALAM_HANGAT: {
     label: 'Malam hangat berbintang',
     scene:
-      'SKY: majestic clear night, deep midnight-teal with soft moonlit clouds and fine stars, warm horizon glow; the houses are brilliantly and evenly lit in gold, never dark or gloomy.',
+      'SKY: majestic clear night, deep midnight-teal with soft moonlit clouds and warm horizon glow; houses brilliantly and evenly lit in gold, never gloomy.',
     ink: GOLD_ON_DARK,
     words: ['malam', 'bintang'],
   },
@@ -98,7 +124,12 @@ export const ICONS: Record<string, string> = {
   ARCH_NICHE: 'a small gold arched niche with a glowing gold icon inside',
   LAUREL: 'a gold line icon encircled by a fine gold laurel wreath',
 };
+export const LIGHT_MATERIAL_IDS = ['WARM_IVORY_MARBLE', 'FROSTED_CHAMPAGNE_GLASS', 'TRAVERTINE_JAPANDI'] as const;
+
 export const MATERIALS: Record<string, string> = {
+  WARM_IVORY_MARBLE: 'luminous Warm Ivory Marble with delicate fine champagne-gold veining, double-bevel brushed champagne-gold border, deep emerald (#084735) text',
+  FROSTED_CHAMPAGNE_GLASS: 'translucent refractive frosted warm-ivory glass letting ambient light glow through, double hairline brushed champagne-gold border with subtle corner specular glint, deep emerald (#084735) text',
+  TRAVERTINE_JAPANDI: 'refined warm-cream Japandi travertine stone with fine gold inlay trim and soft elevated shadow, deep emerald (#084735) text',
   EMERALD_GLASS: 'polished emerald glass, gradient #0F6B52 to near-black #04271D, ivory text',
   EMERALD_MARBLE: 'dark emerald marble with fine gold veins, ivory text',
   EMERALD_VELVET: 'rich emerald velvet-satin with embossed botanical pattern, ivory text',
@@ -276,10 +307,8 @@ export function signatureOf(b: PosterBrief): CardSignature {
 const ROUTER_URL = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
 const ROUTER_KEY = process.env.AI_ROUTER_API_KEY || '';
 const ROUTER_MODEL = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
-/** Combo utama kerap 504 untuk brief panjang; glm flash lebih stabil, combo jadi cadangan. */
-const BRIEF_MODELS = [process.env.POSTER_BRIEF_MODEL || 'cbai/glm-5.3-flash', ROUTER_MODEL];
-/** Penulis hook: kualitas bahasa Indonesia terbaik di 9router saat diuji 2026-11-24. */
-const HOOK_MODELS = [process.env.POSTER_HOOK_MODEL || 'cbai/glm-5.2', ...BRIEF_MODELS];
+const BRIEF_MODELS = [...new Set([process.env.POSTER_BRIEF_MODEL || ROUTER_MODEL, ROUTER_MODEL])];
+const HOOK_MODELS = [...new Set([process.env.POSTER_HOOK_MODEL || ROUTER_MODEL, ...BRIEF_MODELS])];
 const VISION_MODELS = [process.env.POSTER_VISION_MODEL || 'gemini/gemini-3.5-flash-lite', ROUTER_MODEL];
 
 async function askModel(model: string, messages: unknown[], temperature: number): Promise<Record<string, unknown>> {
@@ -453,7 +482,7 @@ export const EXACT_HOUSES =
 export const LUXURY_LIGHT =
   'LUXURY LIGHTING (five-star resort feeling): golden rim light along every roof edge; radiant warm amber light from every window with elegant interiors and sheer curtains visible; grazing wall-washers on the ivory walls; glowing teak soffits with hidden LED strips; bright carport downlights on polished cars; lit garden uplights and bollards; mirror-wet paving reflecting all the light. High dynamic range, bright facades, luxurious contrast. Immaculate tropical planting that never hides the facades.';
 export const TYPO_RULE =
-  'TYPOGRAPHY: perfectly spelled Indonesian, EXACTLY as quoted; the ONLY text in the image is the quoted strings, each once; no brand name, no watermark. The first text line starts at 19% of the height, never higher; nothing touches the roofs.';
+  'EXACT INDONESIAN TEXT ONLY: perfectly spelled Indonesian, EXACTLY as quoted; the ONLY text in the image is the quoted Indonesian strings, each once; NEVER print font names, style instructions, brand names, or watermarks. The first text line starts at 14-18% of the height, never overlapping logo or roofs.';
 export const SKY_SUFFIX =
   ' The sky must be majestic, rich, clean and vivid, never grey, pale or muddy. No artificial gradient, colour overlay or dark band.';
 
@@ -495,20 +524,34 @@ export function compileBannerPrompt(b: PosterBrief, concept: PosterConcept): str
 const tokens = (t: string) =>
   t.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').split(' ').filter(Boolean);
 
+export type PosterSceneKind = 'FACADE' | 'STREET' | 'INTERIOR' | 'CLUBHOUSE' | 'GATE' | 'AERIAL';
+
 /**
- * Pemeriksa gambar. Gagal-aman: bila vision tidak menjawab, hasil TIDAK dianggap lolos.
+ * Pemeriksa gambar kontekstual (support Side-by-Side Reference Comparison bila `refBuffer` tersedia).
+ * Gagal-aman: bila vision tidak menjawab, hasil TIDAK dianggap lolos.
  */
-export async function inspectPoster(buffer: Buffer, expected: string[]): Promise<{ ok: boolean; problems: string[]; raw?: unknown }> {
+export async function inspectPoster(
+  buffer: Buffer,
+  expected: string[],
+  opts?: { refBuffer?: Buffer; sceneKind?: PosterSceneKind }
+): Promise<{ ok: boolean; problems: string[]; raw?: unknown }> {
   const mime = buffer[0] === 0x89 ? 'image/png' : 'image/jpeg';
-  const ask =
-    'Periksa poster ini secara ketat. Balas HANYA JSON: {"full_text":"transkrip SEMUA teks apa adanya, jangan perbaiki ejaan","peaks":["posisi titik TERTINGGI garis atap depan tiap rumah UTUH dari kiri ke kanan: left|middle|right"],"complete_houses":0,"left_edge":"house|empty (apakah tepi kiri gambar di ketinggian rumah berisi rumah terpotong)","right_edge":"house|empty","hook_readable":true,"card_intact":true,"people":false,"broken_parts":"sebutkan cacat bentuk atau kosong"}';
+  const sceneKind = opts?.sceneKind || 'FACADE';
+  const checkRoofs = sceneKind === 'FACADE' || sceneKind === 'STREET';
+  const hasRef = Boolean(opts?.refBuffer && opts.refBuffer.length > 1000);
+  const ask = hasRef
+    ? `Gambar 1 adalah render arsitek ASLI. Gambar 2 adalah poster hasil AI. Periksa Gambar 2 secara ketat dibanding Gambar 1. Balas HANYA JSON: {"full_text":"transkrip SEMUA teks pada Gambar 2 apa adanya, jangan perbaiki ejaan","architecture_match_score":10,"same_pov":true,"roof_shapes":[${checkRoofs ? '"untuk tiap unit rumah UTUH pada Gambar 2 (abaikan potongan tipis di tepi frame), pilih TEPAT SATU: monopitch_right | monopitch_left | gable_triangle"' : ''}],"left_edge":"house|empty","right_edge":"house|empty","hook_readable":true,"card_intact":true,"people":false,"broken_parts":"cacat bentuk atau kosong"}`
+    : 'Periksa poster ini secara ketat. Balas HANYA JSON: {"full_text":"transkrip SEMUA teks apa adanya, jangan perbaiki ejaan","roof_shapes":["untuk tiap unit rumah UTUH dari kiri ke kanan (abaikan potongan tipis di tepi frame), pilih TEPAT SATU: monopitch_right (satu bidang atap miring naik ke kanan, rendah kiri tinggi kanan) | monopitch_left (satu bidang atap miring naik ke kiri) | gable_triangle (atap pelana segitiga simetris puncak di tengah)"],"complete_houses":0,"left_edge":"house|empty (apakah tepi kiri gambar di ketinggian rumah berisi rumah terpotong)","right_edge":"house|empty","hook_readable":true,"card_intact":true,"people":false,"broken_parts":"sebutkan cacat bentuk atau kosong"}';
+  const content: Array<Record<string, unknown>> = [{ type: 'text', text: ask }];
+  if (hasRef && opts?.refBuffer) {
+    const refMime = opts.refBuffer[0] === 0x89 ? 'image/png' : 'image/jpeg';
+    content.push({ type: 'image_url', image_url: { url: `data:${refMime};base64,${opts.refBuffer.toString('base64')}` } });
+  }
+  content.push({ type: 'image_url', image_url: { url: `data:${mime};base64,${buffer.toString('base64')}` } });
+
   let r: Record<string, unknown>;
   try {
-    r = await askRouter(
-      VISION_MODELS,
-      [{ role: 'user', content: [{ type: 'text', text: ask }, { type: 'image_url', image_url: { url: `data:${mime};base64,${buffer.toString('base64')}` } }] }],
-      0
-    );
+    r = await askRouter(VISION_MODELS, [{ role: 'user', content }], 0);
   } catch (err) {
     return { ok: false, problems: [`pemeriksa gambar tidak menjawab: ${err instanceof Error ? err.message : String(err)}`] };
   }
@@ -519,11 +562,17 @@ export async function inspectPoster(buffer: Buffer, expected: string[]): Promise
   const extra = [...seen].filter((t) => t.length >= 3 && !want.has(t));
   if (missing.length) problems.push(`kata hilang/salah eja: ${missing.join(', ')}`);
   if (extra.length) problems.push(`kata liar/salah eja: ${extra.join(', ')}`);
-  // Vision kadang tertukar kiri/kanan pada fasad bersudut, jadi yang diuji keseragaman, bukan arah mutlak.
-  const peaks = (Array.isArray(r.peaks) ? r.peaks : []).map(String);
-  if (peaks.length < 2) problems.push('arah atap tidak terbaca');
-  else if (peaks.includes('middle')) problems.push('atap pelana');
-  else if (new Set(peaks).size > 1) problems.push(`atap berlawanan: ${peaks.join(',')}`);
+  if (hasRef) {
+    const score = Number(r.architecture_match_score ?? 10);
+    if (Number.isFinite(score) && score < 7) problems.push(`arsitektur melenceng (skor ${score}/10)`);
+    if (r.same_pov === false) problems.push('sudut pandang melenceng dari referensi');
+  }
+  if (checkRoofs) {
+    const shapes = (Array.isArray(r.roof_shapes) ? r.roof_shapes : []).map(String);
+    if (shapes.length < 2) problems.push('arah atap tidak terbaca');
+    else if (shapes.some((s) => s.includes('gable'))) problems.push('atap pelana');
+    else if (new Set(shapes).size > 1) problems.push(`atap berlawanan: ${shapes.join(',')}`);
+  }
   if (r.left_edge === 'empty' || r.right_edge === 'empty') problems.push('baris rumah habis di tepi');
   if (r.hook_readable === false) problems.push('hook sulit dibaca');
   if (r.card_intact === false) problems.push('card tidak utuh');
