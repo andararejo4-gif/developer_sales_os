@@ -122,6 +122,7 @@ const ROLE_DEFAULT_PASSWORDS: Record<Exclude<RoleKey, ExternalPartnerRole>, stri
   DIGITAL_MARKETING: process.env.DEVOS_SEED_PASSWORD || 'AndaraMkt#2026',
   SUPERADMIN: process.env.DEVOS_SEED_PASSWORD || 'DevosOwner#2026',
   SUPERADMIN_IT: process.env.DEVOS_SEED_PASSWORD || 'DevosIT#2026',
+  LANDOWNER: process.env.DEVOS_SEED_PASSWORD || 'AndaraLandowner#2026',
 };
 
 export async function ensureAuthTablesAndSeeds(): Promise<void> {
@@ -348,6 +349,16 @@ export async function registerUserAccount(
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '') || 'developer_baru';
+  const companyDisplay = (params.companyName || '').trim() || tenantSlug;
+
+  await sql`
+    INSERT INTO sales_os.tenants (
+      tenant_id, company_name, plan_code, status, owner_email
+    ) VALUES (
+      ${tenantSlug}, ${companyDisplay}, 'gold', 'TRIAL', ${email}
+    )
+    ON CONFLICT (tenant_id) DO NOTHING
+  `;
 
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
@@ -367,6 +378,90 @@ export async function registerUserAccount(
       email: String(user.email),
       name: String(user.name),
       role: 'DIREKSI',
+      tenantId: String(user.tenant_id),
+      projectId: String(user.project_id),
+      totpEnabled: false,
+      phone: user.phone ? String(user.phone) : null,
+    },
+    meta
+  );
+
+  return { ok: true, requiresMfa: false, ...issued };
+}
+
+export async function registerPartnerAccount(
+  params: {
+    partnerRole: 'SALES_PARTNER' | 'REFERRAL_PARTNER';
+    name: string;
+    email: string;
+    phone: string;
+    password: string;
+    seTeamCode?: string;
+  },
+  meta?: { userAgent?: string; ipAddress?: string }
+): Promise<
+  | { ok: true; requiresMfa: false; token: string; expiresAt: string; user: AuthenticatedUser }
+  | { ok: false; error: string }
+> {
+  const role = params.partnerRole === 'REFERRAL_PARTNER' ? 'REFERRAL_PARTNER' : 'SALES_PARTNER';
+  const name = params.name.trim();
+  const email = params.email.trim().toLowerCase();
+  const phone = params.phone.trim();
+  const password = params.password || '';
+  const seCode = String(params.seTeamCode || '').trim().toUpperCase();
+
+  if (!name || !email || !email.includes('@')) {
+    return { ok: false, error: 'Nama lengkap dan email valid wajib diisi.' };
+  }
+  if (!phone) {
+    return { ok: false, error: 'Nomor WhatsApp aktif wajib diisi.' };
+  }
+  if (password.length < 8) {
+    return { ok: false, error: 'Kata sandi minimal 8 karakter.' };
+  }
+
+  const existing = await sql`SELECT id FROM sales_os.app_users WHERE LOWER(email) = ${email} LIMIT 1`;
+  if (existing.length > 0) {
+    return { ok: false, error: 'Email sudah terdaftar. Silakan masuk.' };
+  }
+
+  let tenantId = 'andara_rejo_makmur';
+  let projectId = 'the-park-sukoharjo';
+  let supervisorSeEmail: string | null = null;
+
+  if (seCode) {
+    const seRows = await sql`
+      SELECT email, tenant_id, project_id
+      FROM sales_os.app_users
+      WHERE UPPER(COALESCE(team_code, '')) = ${seCode}
+        AND role = 'SE'
+        AND is_active = TRUE
+      LIMIT 1
+    `;
+    if (seRows.length === 0) {
+      return { ok: false, error: `Kode SE pembina "${seCode}" tidak ditemukan atau tidak aktif.` };
+    }
+    tenantId = String(seRows[0].tenant_id);
+    projectId = String(seRows[0].project_id || 'the-park-sukoharjo');
+    supervisorSeEmail = String(seRows[0].email).toLowerCase();
+  }
+
+  const inserted = await sql`
+    INSERT INTO sales_os.app_users (
+      email, name, role, tenant_id, project_id, phone, supervisor_email, supervisor_se_email, team_code, password_hash, is_active, totp_enabled
+    ) VALUES (
+      ${email}, ${name}, ${role}, ${tenantId}, ${projectId}, ${phone}, ${''}, ${supervisorSeEmail}, ${''}, ${hashPassword(password)}, TRUE, FALSE
+    )
+    RETURNING id, email, name, role, tenant_id, project_id, phone, totp_enabled
+  `;
+
+  const user = inserted[0];
+  const issued = await issueSessionForUser(
+    {
+      userId: String(user.id),
+      email: String(user.email),
+      name: String(user.name),
+      role,
       tenantId: String(user.tenant_id),
       projectId: String(user.project_id),
       totpEnabled: false,
@@ -486,11 +581,59 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
 
   if (rows.length === 0) return null;
   const row = rows[0];
+  const baseRole = String(row.role) as RoleKey;
+  if (baseRole === 'SUPERADMIN' || baseRole === 'SUPERADMIN_IT') {
+    const impTenant = String(req.headers['x-impersonate-tenant'] || '').trim();
+    const impEmail = String(req.headers['x-impersonate-email'] || '').trim().toLowerCase();
+    if (impTenant || impEmail) {
+      const targetRows = impEmail
+        ? await sql`
+            SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
+            FROM sales_os.app_users
+            WHERE LOWER(email) = ${impEmail}
+              AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+            LIMIT 1
+          `
+        : await sql`
+            SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
+            FROM sales_os.app_users
+            WHERE tenant_id = ${impTenant}
+              AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
+            ORDER BY created_at ASC
+            LIMIT 1
+          `;
+      if (targetRows[0]) {
+        const t = targetRows[0];
+        return {
+          userId: String(t.user_id),
+          email: String(t.email),
+          name: String(t.name),
+          role: String(t.role) as RoleKey,
+          tenantId: String(t.tenant_id || impTenant || 'andara_rejo_makmur'),
+          projectId: String(t.project_id || ''),
+          totpEnabled: Boolean(t.totp_enabled),
+          phone: t.phone ? String(t.phone) : null,
+        };
+      }
+      if (impTenant) {
+        return {
+          userId: String(row.user_id),
+          email: impEmail || String(row.email),
+          name: String(row.name),
+          role: 'DIREKSI',
+          tenantId: impTenant,
+          projectId: '',
+          totpEnabled: Boolean(row.totp_enabled),
+          phone: row.phone ? String(row.phone) : null,
+        };
+      }
+    }
+  }
   return {
     userId: String(row.user_id),
     email: String(row.email),
     name: String(row.name),
-    role: String(row.role) as RoleKey,
+    role: baseRole,
     tenantId: String(row.tenant_id || 'andara_rejo_makmur'),
     projectId: String(row.project_id || 'the-park-sukoharjo'),
     totpEnabled: Boolean(row.totp_enabled),
@@ -717,6 +860,7 @@ export const BASIC_ORG_ROLES = [
   'SALES_PARTNER',
   'REFERRAL_PARTNER',
   'CLIPPER',
+  'LANDOWNER',
 ] as const;
 
 export type BasicOrgRole = (typeof BASIC_ORG_ROLES)[number];
@@ -774,6 +918,9 @@ export async function getOrCreateTeamCode(actor: AuthenticatedUser): Promise<{
   teamCode: string;
   supervisorEmail: string;
   supervisorName: string | null;
+  seMembers: Array<{ email: string; name: string; teamCode: string }>;
+  otherSms: Array<{ email: string; name: string; teamCode: string }>;
+  availableSms: Array<{ email: string; name: string; teamCode: string }>;
 }> {
   const rows = await sql`
     SELECT u.id, u.role, u.team_code, u.supervisor_email,
@@ -798,10 +945,68 @@ export async function getOrCreateTeamCode(actor: AuthenticatedUser): Promise<{
         AND COALESCE(team_code, '') = ''
     `;
   }
+
+  let seMembers: Array<{ email: string; name: string; teamCode: string }> = [];
+  let otherSms: Array<{ email: string; name: string; teamCode: string }> = [];
+  let availableSms: Array<{ email: string; name: string; teamCode: string }> = [];
+
+  if (actor.role === 'SM') {
+    const [seRows, smRows] = await Promise.all([
+      sql`
+        SELECT email, name, COALESCE(team_code, '') AS team_code
+        FROM sales_os.app_users
+        WHERE tenant_id = ${actor.tenantId}
+          AND role = 'SE'
+          AND is_active = TRUE
+          AND deleted_at IS NULL
+          AND LOWER(COALESCE(supervisor_email, '')) = LOWER(${actor.email})
+        ORDER BY name ASC
+      `,
+      sql`
+        SELECT email, name, COALESCE(team_code, '') AS team_code
+        FROM sales_os.app_users
+        WHERE tenant_id = ${actor.tenantId}
+          AND role = 'SM'
+          AND is_active = TRUE
+          AND deleted_at IS NULL
+          AND LOWER(email) <> LOWER(${actor.email})
+        ORDER BY name ASC
+      `,
+    ]);
+    seMembers = seRows.map((r: any) => ({
+      email: String(r.email),
+      name: String(r.name),
+      teamCode: String(r.team_code || ''),
+    }));
+    otherSms = smRows.map((r: any) => ({
+      email: String(r.email),
+      name: String(r.name),
+      teamCode: String(r.team_code || ''),
+    }));
+  } else if (actor.role === 'SE') {
+    const smRows = await sql`
+      SELECT email, name, COALESCE(team_code, '') AS team_code
+      FROM sales_os.app_users
+      WHERE tenant_id = ${actor.tenantId}
+        AND role = 'SM'
+        AND is_active = TRUE
+        AND deleted_at IS NULL
+      ORDER BY name ASC
+    `;
+    availableSms = smRows.map((r: any) => ({
+      email: String(r.email),
+      name: String(r.name),
+      teamCode: String(r.team_code || ''),
+    }));
+  }
+
   return {
     teamCode,
     supervisorEmail: String(row?.supervisor_email || ''),
     supervisorName: row?.supervisor_name ? String(row.supervisor_name) : null,
+    seMembers,
+    otherSms,
+    availableSms,
   };
 }
 
@@ -860,6 +1065,80 @@ export async function linkSmSeByCode(params: {
     smEmail,
     targetName: String(target.name),
     targetCode: String(target.team_code),
+  };
+}
+
+export async function unlinkOrReassignSeFromSm(params: {
+  actor: AuthenticatedUser;
+  seEmail?: string;
+  nextSmEmail?: string;
+}) {
+  const isSeSelf = params.actor.role === 'SE';
+  const isSmOrAdmin = ['SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(params.actor.role);
+  if (!isSeSelf && !isSmOrAdmin) {
+    return { ok: false as const, error: 'Role tidak diizinkan mengubah relasi SE dan SM.' };
+  }
+
+  const targetSeEmail = isSeSelf
+    ? params.actor.email.trim().toLowerCase()
+    : String(params.seEmail || '').trim().toLowerCase();
+  if (!targetSeEmail) {
+    return { ok: false as const, error: 'Email SE wajib diisi.' };
+  }
+
+  const seRows = await sql`
+    SELECT email, name, supervisor_email
+    FROM sales_os.app_users
+    WHERE tenant_id = ${params.actor.tenantId}
+      AND LOWER(email) = ${targetSeEmail}
+      AND role = 'SE'
+      AND deleted_at IS NULL
+    LIMIT 1
+  `;
+  if (seRows.length === 0) {
+    return { ok: false as const, error: 'Akun SE tidak ditemukan di tenant ini.' };
+  }
+  const se = seRows[0];
+  if (
+    params.actor.role === 'SM' &&
+    String(se.supervisor_email || '').trim().toLowerCase() !== params.actor.email.trim().toLowerCase()
+  ) {
+    return { ok: false as const, error: 'Anda hanya dapat melepas atau mengalihkan SE di tim Anda sendiri.' };
+  }
+
+  const nextSmEmailRaw = String(params.nextSmEmail || '').trim().toLowerCase();
+  let nextSmName: string | null = null;
+  if (nextSmEmailRaw) {
+    const smRows = await sql`
+      SELECT email, name
+      FROM sales_os.app_users
+      WHERE tenant_id = ${params.actor.tenantId}
+        AND LOWER(email) = ${nextSmEmailRaw}
+        AND role = 'SM'
+        AND is_active = TRUE
+        AND deleted_at IS NULL
+      LIMIT 1
+    `;
+    if (smRows.length === 0) {
+      return { ok: false as const, error: 'SM tujuan tidak ditemukan atau nonaktif di tenant ini.' };
+    }
+    nextSmName = String(smRows[0].name);
+  }
+
+  await sql`
+    UPDATE sales_os.app_users
+    SET supervisor_email = ${nextSmEmailRaw}, updated_at = NOW()
+    WHERE tenant_id = ${params.actor.tenantId}
+      AND LOWER(email) = ${targetSeEmail}
+      AND role = 'SE'
+  `;
+
+  return {
+    ok: true as const,
+    seEmail: targetSeEmail,
+    seName: String(se.name),
+    nextSmEmail: nextSmEmailRaw,
+    nextSmName,
   };
 }
 

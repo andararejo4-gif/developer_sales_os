@@ -1,12 +1,6 @@
 import { lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { hydrateAllRemoteState } from './lib/db/remote-state';
 import { loadSeTeamList } from './lib/auth/se-management';
-import {
-  loadDeveloperUsers,
-  toggleDeveloperUserStatus,
-  type DeveloperTeamUser,
-  IT_MANAGEABLE_ROLES,
-} from './lib/auth/developer-user-management';
 import type { ItAdminSection } from './components/superadmin/ItCommandCenterDashboard';
 import {
   RoleNotificationBell,
@@ -16,7 +10,6 @@ import {
 
 const PublicHomepageV3 = lazy(() => import('./components/v3/PublicHomepageV3').then((m) => ({ default: m.PublicHomepageV3 })));
 const AddSeModal = lazy(() => import('./components/AddSeModal').then((m) => ({ default: m.AddSeModal })));
-const AddDeveloperUserModal = lazy(() => import('./components/it/AddDeveloperUserModal').then((m) => ({ default: m.AddDeveloperUserModal })));
 const MarketResearchViewer = lazy(() => import('./components/MarketResearchViewer').then((m) => ({ default: m.MarketResearchViewer })));
 const SalesTargetViewer = lazy(() => import('./components/SalesTargetViewer').then((m) => ({ default: m.SalesTargetViewer })));
 const JalurProyek = lazy(() => import('./components/JalurProyek').then((m) => ({ default: m.JalurProyek })));
@@ -110,6 +103,7 @@ import {
   Globe,
   HeartHandshake,
   History,
+  Landmark,
   Home,
   Layers,
   LayoutDashboard,
@@ -122,7 +116,6 @@ import {
   PhoneCall,
   Plus,
   RefreshCw,
-  Search,
   Download,
   FileText,
   ShieldAlert,
@@ -137,6 +130,7 @@ import {
   Lock,
   Share2,
   Wrench,
+  ReceiptText,
 } from 'lucide-react';
 import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-override';
 
@@ -150,6 +144,9 @@ const OrgUserManagementPage = lazy(() => import('./components/OrgUserManagementP
 const TransactionsInvoicesPage = lazy(() => import('./components/billing/TransactionsInvoicesPage').then((m) => ({ default: m.TransactionsInvoicesPage })));
 const R2OperationsWorkbench = lazy(() => import('./components/operations/R2OperationsWorkbench').then((m) => ({ default: m.R2OperationsWorkbench })));
 const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel').then((m) => ({ default: m.ItKnowledgeAiPanel })));
+const PartnerPricelistPage = lazy(() => import('./components/PartnerPricelistPage').then((m) => ({ default: m.PartnerPricelistPage })));
+const LandownerKsoPortalPage = lazy(() => import('./components/kso/LandownerKsoPortalPage').then((m) => ({ default: m.LandownerKsoPortalPage })));
+const KsoAgreementAdminPanel = lazy(() => import('./components/kso/KsoAgreementAdminPanel').then((m) => ({ default: m.KsoAgreementAdminPanel })));
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
 import {
   DEFAULT_ITEMS,
@@ -207,7 +204,7 @@ export default function App() {
     loadAuthSession() ? 'dashboard' : 'homepage'
   );
   const [role, setRole] = useState<RoleKey>(() => loadAuthSession()?.role ?? 'SE');
-  const baseRoleUser = USERS_BY_ROLE[role];
+  const baseRoleUser = USERS_BY_ROLE[role] || USERS_BY_ROLE.SE;
   const user = useMemo(
     () => ({
       ...baseRoleUser,
@@ -222,16 +219,51 @@ export default function App() {
 
   useEffect(() => {
     if (!authSession) return;
-    fetchPlanOverridesFromDb().then((map) => {
-      const nextPlan = (map['dev-001']?.overriddenPlan || 'Platinum').toLowerCase() as
-        | 'gold'
-        | 'platinum'
-        | 'diamond';
-      setEffectivePlanCode(nextPlan);
-    });
+    let cancelled = false;
+    const tenantKey = authSession.tenantId || 'dev-001';
+    const fallbackFromOverrides = () =>
+      fetchPlanOverridesFromDb().then((map) => {
+        if (cancelled) return;
+        const nextPlan = (map[tenantKey]?.overriddenPlan || map['dev-001']?.overriddenPlan || 'Platinum').toLowerCase() as
+          | 'gold'
+          | 'platinum'
+          | 'diamond';
+        setEffectivePlanCode(nextPlan);
+      });
+
+    if (role === 'REFERRAL_PARTNER' || role === 'SALES_PARTNER' || role === 'CLIPPER') {
+      void fallbackFromOverrides();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    fetch('/api/billing/summary', {
+      credentials: 'include',
+      headers: authSession.token ? { Authorization: `Bearer ${authSession.token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const rawPlan = String(json?.summary?.planCode || '').toLowerCase();
+        if (rawPlan === 'gold' || rawPlan === 'platinum' || rawPlan === 'diamond') {
+          setEffectivePlanCode(rawPlan);
+        } else {
+          void fallbackFromOverrides();
+        }
+      })
+      .catch(() => {
+        void fallbackFromOverrides();
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [authSession, role]);
 
   const isPlatformSuperadmin = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
+  const [showSecondaryNav, setShowSecondaryNav] = useState(false);
+  const [smDashboardTab, setSmDashboardTab] = useState<'overview' | 'operations'>('overview');
   const displayName = authSession?.name?.trim() || user.name;
   const displayAvatarText = authSession?.name?.trim()
     ? authSession.name
@@ -243,11 +275,44 @@ export default function App() {
     : user.avatarText;
 
   // Multi-Project State (Universal untuk seluruh role: SE, TL, SM, DM, ADMIN, DIREKSI, IT)
-  const [projects, setProjects] = useState<CompanyProject[]>(() => loadAllProjects());
+  const isDefaultAndaraTenant =
+    !authSession?.tenantId || authSession.tenantId === 'andara_rejo_makmur';
+  const [projects, setProjects] = useState<CompanyProject[]>(() =>
+    isDefaultAndaraTenant ? loadAllProjects() : []
+  );
   const [activeProjectId, setActiveProjectId] = useState<string>(() => loadSavedProjectId());
   const [showNewProjectModal, setShowNewProjectModal] = useState<boolean>(false);
-  const activeProject =
-    projects.find((p) => p.id === activeProjectId) || projects[0] || getProjectById(activeProjectId);
+  const activeProject: CompanyProject =
+    projects.find((p) => p.id === activeProjectId) ||
+    projects[0] ||
+    (isDefaultAndaraTenant
+      ? getProjectById(activeProjectId)
+      : {
+          id: activeProjectId || 'belum-ada-proyek',
+          kode: 'BARU',
+          nama: 'Belum Ada Proyek',
+          tipe: 'Menengah',
+          lokasi: '-',
+          koordinatGps: '-6.974500, 110.363500',
+          titikKoordinatList: [],
+          radiusRisetKm: 25,
+          totalUnit: 0,
+          terjual: 0,
+          tersedia: 0,
+          kisaranHarga: '-',
+          status: 'Aktif',
+          targetBulanan: 0,
+          pencapaianBulanIni: 0,
+          deskripsi: 'Belum ada proyek terdaftar pada perusahaan ini.',
+          generatedOutputs: {
+            suratCinta: false,
+            risetPasar: false,
+            targetPenjualan: false,
+            kalenderKonten: false,
+            playbook: false,
+            website: false,
+          },
+        });
 
   // Active Sales Target Scenario per Project (Dikendalikan oleh SM)
   const [activeScenario, setActiveScenario] = useState<ScenarioType>(() =>
@@ -335,30 +400,36 @@ export default function App() {
   useEffect(() => {
     if (!authSession?.token) return;
     let cancelled = false;
+    if (authSession.tenantId && authSession.tenantId !== 'andara_rejo_makmur') {
+      setProjects([]);
+      setUnits([]);
+      setRealSummary(null);
+    }
+    const impBackup = loadImpersonatorBackup();
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${authSession.token}`,
+      ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+      ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
     };
 
     void fetch('/api/tenant/projects', { credentials: 'include', headers })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (cancelled) return;
-        if (json?.ok && Array.isArray(json.projects) && json.projects.length > 0) {
+        if (json?.ok && Array.isArray(json.projects)) {
           const isDefaultAndara = json.tenantId === 'andara_rejo_makmur';
-          if (isDefaultAndara) {
-            void hydrateAllRemoteState().then((items) => {
-              if (cancelled || !items || Object.keys(items).length === 0) return;
-              setProjects(loadAllProjects());
-              const nextProjectId = loadSavedProjectId();
-              setActiveProjectId(nextProjectId);
-              setActiveScenario(
-                loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
-              );
-            });
+          const firstDevName = String(json.projects[0]?.developer_name || '').trim();
+          if (firstDevName) setActiveDeveloperName(firstDevName);
+          if (json.projects.length === 0) {
+            setProjects([]);
+            setUnits([]);
+            setActiveProjectId('');
             return;
           }
-          const tenantProjects: CompanyProject[] = json.projects.map((p: any) => {
+          const mapDbProject = (p: any, localById?: Map<string, CompanyProject>): CompanyProject => {
+            const pid = String(p.project_id);
+            const localMatch = localById?.get(pid);
             const coordsList = Array.isArray(p.cluster_coords)
               ? p.cluster_coords.map((c: any, idx: number) => ({
                   id: `gps-${idx + 1}`,
@@ -366,38 +437,80 @@ export default function App() {
                   koordinat: String(c.koordinat || `${c.lat || ''}, ${c.lng || ''}`),
                   isPrimary: idx === 0,
                 }))
-              : [];
+              : localMatch?.titikKoordinatList || [];
+            const rawType = String(p.project_type || localMatch?.tipe || '').toLowerCase();
+            const tipe: CompanyProject['tipe'] = rawType.includes('subsidi')
+              ? 'Subsidi'
+              : rawType.includes('mewah')
+              ? 'Mewah'
+              : 'Menengah';
+            const totalUnit =
+              Number(p.unit_count || 0) > 0
+                ? Number(p.unit_count)
+                : Number(p.total_units || localMatch?.totalUnit || 0);
+            const unitTerjual = Number(p.sold_count || localMatch?.unitTerjual || 0);
             return {
-              id: String(p.project_id),
-              kode: String(p.project_id).slice(0, 6).toUpperCase(),
-              nama: String(p.project_name),
-              tipe: 'Menengah' as const,
-              lokasi: String(p.location_label || `${p.city || ''}, ${p.province || ''}`),
-              koordinatGps: coordsList[0]?.koordinat || '-6.974500, 110.363500',
+              ...(localMatch || {}),
+              id: pid,
+              kode: localMatch?.kode || pid.slice(0, 6).toUpperCase(),
+              nama: String(p.project_name || localMatch?.nama || pid),
+              tipe,
+              lokasi: String(p.location_label || localMatch?.lokasi || `${p.city || ''}, ${p.province || ''}`),
+              koordinatGps: coordsList[0]?.koordinat || localMatch?.koordinatGps || '-6.974500, 110.363500',
               titikKoordinatList: coordsList,
-              radiusRisetKm: 25,
-              totalUnit: Number(p.unit_count || 10),
-              terjual: Number(p.sold_count || 0),
-              tersedia: Math.max(0, Number(p.unit_count || 10) - Number(p.sold_count || 0)),
-              kisaranHarga: 'Sesuai Pricelist Resmi',
-              status: 'Aktif' as const,
-              targetBulanan: 5,
-              pencapaianBulanIni: 0,
-              deskripsi: `${p.project_name} oleh ${p.developer_name}`,
-              generatedOutputs: {
+              radiusKm: localMatch?.radiusKm || 25,
+              totalUnit,
+              unitTersedia: Math.max(0, totalUnit - unitTerjual),
+              unitBooking: localMatch?.unitBooking || 0,
+              unitTerjual,
+              kisaranHarga: String(p.kisaran_harga || localMatch?.kisaranHarga || 'Sesuai Pricelist Resmi'),
+              status: localMatch?.status || 'aktif',
+              deskripsi: localMatch?.deskripsi || `${p.project_name} oleh ${p.developer_name}`,
+              generatedOutputs: localMatch?.generatedOutputs || {
                 suratCinta: true,
                 risetPasar: true,
                 targetPenjualan: true,
                 kalenderKonten: true,
                 playbook: true,
-                website: true,
+                ruteHarian: true,
               },
             };
-          });
+          };
+          if (isDefaultAndara) {
+            const localById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
+            const mergedProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
+            setProjects(mergedProjects);
+            const savedId = loadSavedProjectId();
+            const sessionProjId = authSession?.projectId;
+            const nextProjectId =
+              (savedId && mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
+              (sessionProjId && mergedProjects.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
+              mergedProjects[0].id;
+            setActiveProjectId(nextProjectId);
+            saveSelectedProjectId(nextProjectId);
+            setActiveScenario(
+              loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
+            );
+            if (!['SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'].includes(role)) {
+              void hydrateAllRemoteState().then(() => {
+                if (cancelled) return;
+                const refreshedById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
+                setProjects(json.projects.map((p: any) => mapDbProject(p, refreshedById)));
+              });
+            }
+            return;
+          }
+          const tenantProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p));
           setProjects(tenantProjects);
-          const firstId = tenantProjects[0].id;
-          setActiveProjectId(firstId);
-          saveSelectedProjectId(firstId);
+          setUnits([]);
+          const preferredId =
+            (authSession?.projectId && tenantProjects.some((p) => p.id === authSession.projectId)
+              ? authSession.projectId
+              : null) ||
+            (tenantProjects.some((p) => p.id === loadSavedProjectId()) ? loadSavedProjectId() : null) ||
+            tenantProjects[0].id;
+          setActiveProjectId(preferredId);
+          saveSelectedProjectId(preferredId);
         }
       })
       .catch(() => {});
@@ -405,7 +518,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [authSession?.token]);
+  }, [authSession?.token, authSession?.tenantId]);
 
   // Target reverse-funnel dinamis yang dihitung dari skenario SM
   const currentTargetPlan = useMemo(() => {
@@ -442,37 +555,77 @@ export default function App() {
     setSeTeamState(loadSeTeamList(activeProjectId));
   }, [activeProjectId]);
 
-  // Manajemen Pengguna Tim Developer oleh IT Developer (Tenant Scoped: SE s.d. Direksi)
-  const currentDevCompany = user?.proyek || 'Developer Properti';
-  const [developerUsersList, setDeveloperUsersList] = useState<DeveloperTeamUser[]>(() =>
-    loadDeveloperUsers(currentDevCompany)
-  );
-  const [isAddDevUserModalOpen, setIsAddDevUserModalOpen] = useState(false);
-  const [itUserRoleFilter, setItUserRoleFilter] = useState<string>('ALL');
-  const [itUserSearchQuery, setItUserSearchQuery] = useState<string>('');
+  // Nama tenant perusahaan aktif untuk IT Developer & Brosur/99 Keunggulan
+  const [activeDeveloperName, setActiveDeveloperName] = useState<string>('');
+  const currentDevCompany = activeDeveloperName || user?.proyek || 'Developer Properti';
 
   useEffect(() => {
-    setDeveloperUsersList(loadDeveloperUsers(currentDevCompany));
-  }, [currentDevCompany]);
-
-  const filteredDeveloperUsers = useMemo(() => {
-    return developerUsersList.filter((u) => {
-      const matchRole = itUserRoleFilter === 'ALL' || u.role === itUserRoleFilter;
-      const q = itUserSearchQuery.trim().toLowerCase();
-      const matchSearch =
-        !q ||
-        u.name.toLowerCase().includes(q) ||
-        u.email.toLowerCase().includes(q) ||
-        u.phone.includes(q) ||
-        u.role.toLowerCase().includes(q);
-      return matchRole && matchSearch;
-    });
-  }, [developerUsersList, itUserRoleFilter, itUserSearchQuery]);
+    if (!authSession?.token || !activeProjectId) return;
+    let cancelled = false;
+    const impBackup = loadImpersonatorBackup();
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${authSession.token}`,
+      ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+      ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+    };
+    void fetch(`/api/units?projectId=${encodeURIComponent(activeProjectId)}`, {
+      credentials: 'include',
+      headers,
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const dbRows = json?.ok && Array.isArray(json.data) ? json.data : [];
+        if (dbRows.length > 0) {
+          const mapped: UnitProperty[] = dbRows.map((u: any) => {
+            const rawStatus = String(u.status || 'tersedia').toLowerCase();
+            const status: UnitProperty['status'] =
+              rawStatus === 'terjual' || rawStatus === 'sold'
+                ? 'terjual'
+                : rawStatus === 'booking' || rawStatus === 'booked' || rawStatus === 'contract'
+                ? 'booking'
+                : rawStatus === 'hold'
+                ? 'hold'
+                : 'tersedia';
+            const cash = Number(u.price_cash || 0);
+            const kpr = Number(u.price_kpr || cash);
+            return {
+              id: String(u.id),
+              cluster: String(u.cluster || 'Utama'),
+              namaUnit: String(u.unit_code || '-'),
+              tipeUnit: String(u.unit_type || '-'),
+              luasTanah: Number(u.lt_sqm || 0),
+              luasBangunan: Number(u.lb_sqm || 0),
+              hargaCashKeras: cash,
+              hargaCash6: Math.round(cash * 1.03),
+              hargaCash12: kpr > 0 ? kpr : Math.round(cash * 1.06),
+              hargaCash24: Math.round(cash * 1.12),
+              keterangan: '',
+              status,
+            };
+          });
+          setUnits(mapped);
+          return;
+        }
+        const isSeededDemo = ['the-park-sukoharjo', 'proj-the-park-01', 'andara-village', 'griya-andara-asri'].includes(activeProjectId);
+        setUnits(isDefaultAndaraTenant && isSeededDemo ? loadUnitsForProject(activeProjectId) : []);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [activeProjectId, authSession?.token, authSession?.tenantId, isDefaultAndaraTenant]);
 
   const handleSelectProject = (projectId: string) => {
     setActiveProjectId(projectId);
     saveSelectedProjectId(projectId);
-    const newProject = getProjectById(projectId);
+    if (authSession) {
+      const nextSession = { ...authSession, projectId };
+      saveAuthSession(nextSession);
+      setAuthSession(nextSession);
+    }
+    const newProject = projects.find((p) => p.id === projectId) || getProjectById(projectId);
     setUnits(loadUnitsForProject(projectId));
     setClusterFilter('all');
     setStatusFilter('all');
@@ -590,15 +743,20 @@ export default function App() {
 
   const canDeleteProject = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role);
 
-  const handleDeleteActiveProject = async () => {
-    if (!canDeleteProject || projects.length <= 1) return;
-    if (!window.confirm(`Hapus proyek "${activeProject.nama}"? Data unit proyek ini juga akan dihapus.`)) {
+  const handleDeleteProjectById = async (targetProjectId: string, targetProjectName?: string) => {
+    const targetName = targetProjectName || projects.find((p) => p.id === targetProjectId)?.nama || targetProjectId;
+    if (!canDeleteProject || direksiPortfolioProjects.length <= 1 && projects.length <= 1) return;
+    if (!window.confirm(`Hapus proyek "${targetName}"? Data unit proyek ini juga akan dihapus.`)) {
       return;
     }
-    const headers: Record<string, string> = {};
-    if (authSession?.token) headers.Authorization = `Bearer ${authSession.token}`;
+    const impBackup = loadImpersonatorBackup();
+    const headers: Record<string, string> = {
+      ...(authSession?.token ? { Authorization: `Bearer ${authSession.token}` } : {}),
+      ...(impBackup && authSession?.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+      ...(impBackup && authSession?.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+    };
     try {
-      const res = await fetch(`/api/tenant/projects?projectId=${encodeURIComponent(activeProject.id)}`, {
+      const res = await fetch(`/api/tenant/projects?projectId=${encodeURIComponent(targetProjectId)}`, {
         method: 'DELETE',
         credentials: 'include',
         headers,
@@ -611,13 +769,27 @@ export default function App() {
     } catch {
       /* tetap lanjutkan sinkronisasi lokal bila offline */
     }
-    const deletedName = activeProject.nama;
-    const nextProjects = deleteProjectById(activeProject.id);
-    setProjects(nextProjects);
-    if (nextProjects[0]) {
-      handleSelectProject(nextProjects[0].id);
-    }
-    setToast(`Proyek "${deletedName}" berhasil dihapus.`);
+    deleteProjectById(targetProjectId);
+    setProjects((prev) => {
+      const next = prev.filter((p) => p.id !== targetProjectId);
+      if (targetProjectId === activeProjectId && next[0]) {
+        handleSelectProject(next[0].id);
+      }
+      return next;
+    });
+    setRealSummary((prev: any) =>
+      prev && Array.isArray(prev.portfolioProjects)
+        ? {
+            ...prev,
+            portfolioProjects: prev.portfolioProjects.filter((p: any) => String(p.id) !== targetProjectId),
+          }
+        : prev
+    );
+    setToast(`Proyek "${targetName}" berhasil dihapus.`);
+  };
+
+  const handleDeleteActiveProject = async () => {
+    await handleDeleteProjectById(activeProject.id, activeProject.nama);
   };
 
   // SE States (tersimpan di localStorage agar tidak hilang saat reload)
@@ -632,7 +804,7 @@ export default function App() {
 
   // SM States (CRUD Units & SE monitoring)
   const [units, setUnits] = useState<UnitProperty[]>(() =>
-    loadUnitsForProject(loadSavedProjectId())
+    isDefaultAndaraTenant ? loadUnitsForProject(loadSavedProjectId()) : []
   );
   const projectClusters = useMemo(() => Array.from(new Set(units.map((u) => u.cluster))), [units]);
   const [clusterFilter, setClusterFilter] = useState<string>('all');
@@ -735,10 +907,13 @@ export default function App() {
   const fetchRealPermissionsAndSummary = async () => {
     try {
       const token = authSession?.token || loadAuthSession()?.token;
+      const impBackup = loadImpersonatorBackup();
       const headers: HeadersInit = {
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
         'X-User-Email': user.email,
         'X-User-Role': role,
+        ...(impBackup && authSession?.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+        ...(impBackup && authSession?.email ? { 'X-Impersonate-Email': authSession.email } : {}),
       };
       const [permRes, sumRes] = await Promise.all([
         fetch('/api/permissions/me', { credentials: 'include', headers }),
@@ -1232,7 +1407,7 @@ export default function App() {
     // Gabungkan semua proyek aktif dari state/DB agar proyek baru langsung tampil di Dashboard Direksi
     for (const p of projects) {
       if (byId.has(p.id)) continue;
-      const pUnits = loadUnitsForProject(p.id);
+      const pUnits = isDefaultAndaraTenant ? loadUnitsForProject(p.id) : [];
       const unitTersedia = pUnits.filter((u) => u.status === 'tersedia').length;
       const unitHold = pUnits.filter((u) => u.status === 'hold').length;
       const unitBooking = pUnits.filter((u) => u.status === 'booking').length;
@@ -1323,7 +1498,9 @@ export default function App() {
   const handleExitImpersonation = () => {
     const backupSession = loadImpersonatorBackup();
     clearImpersonatorBackup();
-    if (backupSession) {
+    setRealSummary(null);
+    setActiveSection('top');
+    if (backupSession && backupSession.role && USERS_BY_ROLE[backupSession.role]) {
       saveAuthSession(backupSession);
       setAuthSession(backupSession);
       setRole(backupSession.role);
@@ -1332,6 +1509,8 @@ export default function App() {
         role: 'SUPERADMIN_IT',
         email: USERS_BY_ROLE.SUPERADMIN_IT.email,
         name: USERS_BY_ROLE.SUPERADMIN_IT.name,
+        token: backupSession?.token || authSession?.token,
+        tenantId: backupSession?.tenantId || 'andara_rejo_makmur',
         loggedInAt: new Date().toISOString(),
       };
       saveAuthSession(defaultItSession);
@@ -1374,6 +1553,7 @@ export default function App() {
     else if (tab === 'rute') openView('rute');
     else if (tab === 'lapangan') openView('lapangan');
     else if (tab === 'kb') openView('kb');
+    else if (tab === 'pricelist') openView('pricelist');
     else if (tab === 'surat_cinta') openView('surat_cinta');
   };
 
@@ -1397,6 +1577,7 @@ export default function App() {
     const handleEnterDashboard = (chosenRole?: string) => {
       const session = loadAuthSession();
       if (!session) return;
+      clearImpersonatorBackup();
       setAuthSession(session);
       if (chosenRole && chosenRole in USERS_BY_ROLE) {
         setRole(chosenRole as RoleKey);
@@ -1457,6 +1638,20 @@ export default function App() {
               <Database className="size-4 shrink-0" />
               <span>Brosur &amp; Materi Promo</span>
             </button>
+            {(role === 'SALES_PARTNER' || role === 'REFERRAL_PARTNER') && (
+              <button
+                type="button"
+                onClick={() => handleItemClick(() => openView('pricelist'))}
+                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                  activeView === 'pricelist'
+                    ? 'bg-amber-50 text-terracotta font-bold'
+                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                }`}
+              >
+                <ReceiptText className="size-4 shrink-0" />
+                <span>Pricelist Proyek</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => handleItemClick(() => openView('surat_cinta'))}
@@ -1472,7 +1667,7 @@ export default function App() {
           </div>
         )}
 
-        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'CLIPPER' && (
+        {!isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
           <button
             type="button"
             onClick={() => handleItemClick(() => openView('pipeline'))}
@@ -1528,7 +1723,7 @@ export default function App() {
               }`}
             >
               <Home className="size-4 shrink-0" />
-              <span>{activeProject.totalUnit} Unit {activeProject.nama.split(' ')[0]} {activeProject.nama.split(' ')[1] || ''}</span>
+              <span>Stok Unit &amp; Harga ({units.length || activeProject.totalUnit})</span>
             </button>
             <button
               type="button"
@@ -1552,7 +1747,7 @@ export default function App() {
               }`}
             >
               <Lock className="size-4 shrink-0" />
-              <span>Approve Dokumen Vault KPR</span>
+              <span>Berkas KPR Pembeli</span>
             </button>
             <button
               type="button"
@@ -1564,7 +1759,31 @@ export default function App() {
               }`}
             >
               <Building2 className="size-4 shrink-0" />
-              <span>Monitoring KPR Bank</span>
+              <span>Pantau Proses KPR Bank</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('transaksi'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'transaksi'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <FileText className="size-4 shrink-0" />
+              <span>Transaksi &amp; Invoice</span>
             </button>
           </>
         )}
@@ -1601,6 +1820,18 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleItemClick(() => openView('jalur'))}
               className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
                 activeView === 'jalur'
@@ -1610,6 +1841,18 @@ export default function App() {
             >
               <Layers className="size-4 shrink-0" />
               <span>Jalur Proyek (8 Tahap)</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
             </button>
           </>
         )}
@@ -1681,6 +1924,18 @@ export default function App() {
               <FileText className="size-4 shrink-0" />
               <span>Transaksi &amp; Invoice</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('kso'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'kso'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Landmark className="size-4 shrink-0" />
+              <span>KSO Pemilik Lahan</span>
+            </button>
           </>
         )}
 
@@ -1692,7 +1947,7 @@ export default function App() {
               className="w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-bold text-terracotta bg-terracotta/10 hover:bg-terracotta/20 text-left cursor-pointer"
             >
               <Users className="size-4 shrink-0 text-terracotta" />
-              <span>Kelola Personel (SE - Direksi)</span>
+              <span>Kelola User &amp; Mitra (SP/Referral)</span>
             </button>
             <button
               type="button"
@@ -1888,7 +2143,7 @@ export default function App() {
                 }`}
               >
                 <Lock className="size-4 shrink-0 text-olive" />
-                <span>Dokumen Vault KPR</span>
+                <span>Berkas KPR Pembeli</span>
               </button>
             )}
             {canReadFeature('referral') && (
@@ -1916,7 +2171,7 @@ export default function App() {
                 }`}
               >
                 <Wrench className="size-4 shrink-0 text-warmmuted" />
-                <span>Keluhan &amp; Garansi DLP</span>
+                <span>Komplain &amp; Garansi Unit</span>
               </button>
             )}
             {canReadFeature('kpr_bank') && (
@@ -1930,15 +2185,26 @@ export default function App() {
                 }`}
               >
                 <Building2 className="size-4 shrink-0 text-olive" />
-                <span>Alur KPR Bank</span>
+                <span>Pantau Proses KPR Bank</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Unified Project & Workflow Navigation Items (Role Non-SE, Disembunyikan untuk Direksi, Mitra & Platform Superadmin) */}
-        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
-          <>
+        {/* Materi Proyek & Pengaturan (Collapsible agar navigasi utama tetap ringkas) */}
+        {role !== 'SE' && !isPlatformSuperadmin && role !== 'DIREKSI' && role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
+          <div className="pt-2 border-t border-warmborder space-y-1">
+            <button
+              type="button"
+              onClick={() => setShowSecondaryNav((prev) => !prev)}
+              className="w-full flex items-center justify-between px-3.5 py-2 rounded-xl text-[11px] font-bold uppercase tracking-wider text-warmmuted hover:text-espresso hover:bg-sandstone/60 cursor-pointer"
+            >
+              <span>Materi &amp; Pengaturan</span>
+              <ChevronDown className={`size-3.5 transition-transform ${showSecondaryNav ? 'rotate-180' : ''}`} />
+            </button>
+            {(showSecondaryNav ||
+              ['jalur', 'riset', 'target', 'kalender', 'playbook', 'lapangan', 'website', 'komisi', 'kb', 'surat_cinta', 'referral', 'garansi'].includes(activeView)) && (
+              <div className="space-y-1">
             <button
               type="button"
               onClick={() => handleItemClick(() => openView('jalur'))}
@@ -1949,7 +2215,7 @@ export default function App() {
               }`}
             >
               <Layers className="size-4 shrink-0" />
-              <span>Jalur Proyek (8 Tahap)</span>
+              <span>Setup Proyek (8 Tahap)</span>
             </button>
 
             <button
@@ -2053,7 +2319,7 @@ export default function App() {
               }`}
             >
               <Database className="size-4 shrink-0" />
-              <span>Knowledge Base Produk</span>
+              <span>Materi, Brosur &amp; Simulasi</span>
             </button>
 
             <button
@@ -2104,33 +2370,25 @@ export default function App() {
               }`}
             >
               <Wrench className="size-4 shrink-0 text-warmmuted" />
-              <span>Keluhan &amp; Garansi DLP</span>
+              <span>Komplain &amp; Garansi Unit</span>
             </button>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('kpr_bank'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'kpr_bank'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <Building2 className="size-4 shrink-0 text-olive" />
-              <span>Alur KPR Bank</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('control_tower'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'control_tower'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <TrendingUp className="size-4 shrink-0 text-terracotta" />
-              <span>Control Tower Portofolio</span>
-            </button>
-          </>
+            {role !== 'SM' && (
+              <button
+                type="button"
+                onClick={() => handleItemClick(() => openView('kpr_bank'))}
+                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                  activeView === 'kpr_bank'
+                    ? 'bg-amber-50 text-terracotta font-bold'
+                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                }`}
+              >
+                <Building2 className="size-4 shrink-0 text-olive" />
+                <span>Pantau Proses KPR Bank</span>
+              </button>
+            )}
+              </div>
+            )}
+          </div>
         )}
 
         {isPlatformSuperadmin && (
@@ -2177,6 +2435,18 @@ export default function App() {
                   <Database className="size-4 shrink-0" />
                   <span>Hierarki Tenant &amp; Support</span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => handleItemClick(() => openView('org_users'))}
+                  className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                    activeView === 'org_users'
+                      ? 'bg-amber-50 text-terracotta font-bold'
+                      : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                  }`}
+                >
+                  <Users className="size-4 shrink-0" />
+                  <span>Buat Akun &amp; Daftar Mitra</span>
+                </button>
               </>
             )}
             <span className="block px-3.5 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-terracotta">
@@ -2217,7 +2487,7 @@ export default function App() {
           </div>
 
           {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
-          {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (
+          {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
           <div className="mt-3">
             {!isPlatformSuperadmin ? (
               <>
@@ -2479,7 +2749,7 @@ export default function App() {
 
           <div className="flex items-center gap-2 lg:gap-3 shrink-0">
             {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin), disembunyikan untuk SP/Referral/Clipper */}
-            {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && (!isPlatformSuperadmin ? (
+            {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (!isPlatformSuperadmin ? (
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                 <div className="relative">
                   <select
@@ -2831,6 +3101,19 @@ export default function App() {
             />
           )}
 
+          {activeView === 'pricelist' && (
+            <PartnerPricelistPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              projectLocation={activeProject.lokasi}
+              projectType={activeProject.tipe}
+              kisaranHarga={activeProject.kisaranHarga}
+              pricelistFile={activeProject.pricelistFile}
+              tenantId={authSession?.tenantId}
+              fallbackUnits={units}
+            />
+          )}
+
           {activeView === 'surat_cinta' && (
             <LoveLetterViewerModal
               variant="page"
@@ -2840,6 +3123,7 @@ export default function App() {
               projectLocation={activeProject.lokasi}
               projectType={activeProject.tipe}
               developerName={currentDevCompany}
+              userRole={role}
               onClose={() => openView('dashboard')}
             />
           )}
@@ -2859,6 +3143,14 @@ export default function App() {
               userRole={role}
               userName={user.name}
               userPhone={user.noWa}
+              userEmail={user.email}
+              onOpenPricelist={() => openView('pricelist')}
+              onSelectProject={(nextProjId, nextTenantId) => {
+                if (!nextTenantId || nextTenantId === authSession?.tenantId) {
+                  handleSelectProject(nextProjId);
+                  setAuthSession((prev) => (prev ? { ...prev, projectId: nextProjId } : prev));
+                }
+              }}
             />
           )}
 
@@ -2902,6 +3194,20 @@ export default function App() {
           {/* ========================================================================= */}
           {/* ROLE: REFERRAL PARTNER & SALES PARTNER DASHBOARD VIEW */}
           {/* ========================================================================= */}
+          {activeView === 'kso' && (
+            <KsoAgreementAdminPanel
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+            />
+          )}
+
+          {activeView === 'dashboard' && role === 'LANDOWNER' && (
+            <LandownerKsoPortalPage
+              userName={user.name}
+              userEmail={user.email}
+            />
+          )}
+
           {activeView === 'dashboard' && role === 'CLIPPER' && (
             <ClipperPortalPage
               projectId={activeProject.id}
@@ -2918,6 +3224,14 @@ export default function App() {
               userRole={role}
               userName={user.name}
               userPhone={user.noWa}
+              userEmail={user.email}
+              onOpenPricelist={() => openView('pricelist')}
+              onSelectProject={(nextProjId, nextTenantId) => {
+                if (!nextTenantId || nextTenantId === authSession?.tenantId) {
+                  handleSelectProject(nextProjId);
+                  setAuthSession((prev) => (prev ? { ...prev, projectId: nextProjId } : prev));
+                }
+              }}
             />
           )}
 
@@ -3487,6 +3801,90 @@ export default function App() {
           {/* ========================================================================= */}
           {activeView === 'dashboard' && role === 'SM' && (
             <div className="space-y-6">
+              {/* Tab Switcher Ringkas SM: Kerja Harian vs Alat Operasional Lanjutan */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="inline-flex p-1 rounded-xl bg-white border border-warmborder shadow-2xs">
+                  <button
+                    type="button"
+                    onClick={() => setSmDashboardTab('overview')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      smDashboardTab === 'overview'
+                        ? 'bg-espresso text-white'
+                        : 'text-warmmuted hover:text-espresso'
+                    }`}
+                  >
+                    Ringkasan &amp; Kerja Hari Ini
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSmDashboardTab('operations')}
+                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                      smDashboardTab === 'operations'
+                        ? 'bg-espresso text-white'
+                        : 'text-warmmuted hover:text-espresso'
+                    }`}
+                  >
+                    Alat Operasional Lanjutan
+                  </button>
+                </div>
+              </div>
+
+              {smDashboardTab === 'operations' ? (
+                <R2OperationsWorkbench role={role} projectId={activeProjectId} projectName={activeProject.nama} />
+              ) : (
+                <>
+              {/* Panduan Alur Kerja Cepat SM (3 Langkah Harian) */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <button
+                  type="button"
+                  onClick={() => openView('pipeline')}
+                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-terracotta">
+                      Langkah 1 · Lead &amp; SLA
+                    </span>
+                    <p className="text-sm font-bold text-espresso mt-0.5">Cek Lead Masuk &amp; WA AI</p>
+                    <p className="text-[11px] text-warmmuted mt-0.5">Pastikan balasan &le; 5 menit</p>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-amber-50 text-terracotta text-xs font-extrabold shrink-0">
+                    {Array.isArray(realSummary?.liveSlaLeads) ? realSummary.liveSlaLeads.length : 0}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openView('kinerja_se')}
+                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-olive">
+                      Langkah 2 · Tim SE
+                    </span>
+                    <p className="text-sm font-bold text-espresso mt-0.5">Pantau Laporan &amp; Rute SE</p>
+                    <p className="text-[11px] text-warmmuted mt-0.5">Evaluasi target harian tim</p>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-lime-100 text-olive text-xs font-extrabold shrink-0">
+                    {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : seTeamState).length} SE
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openView('vault')}
+                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                >
+                  <div>
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-espresso">
+                      Langkah 3 · Booking &amp; KPR
+                    </span>
+                    <p className="text-sm font-bold text-espresso mt-0.5">Cek Unit &amp; Berkas KPR</p>
+                    <p className="text-[11px] text-warmmuted mt-0.5">Verifikasi berkas pembeli</p>
+                  </div>
+                  <span className="px-2 py-1 rounded-lg bg-sandstone text-espresso text-xs font-extrabold shrink-0">
+                    {units.filter((u) => u.status === 'booking' || u.status === 'hold').length} Unit
+                  </span>
+                </button>
+              </div>
+
               {/* Info Banner SM */}
               <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div>
@@ -3528,7 +3926,7 @@ export default function App() {
                     onClick={() => openView('unit_park')}
                     className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center gap-2 hover:bg-espresso/90 cursor-pointer shrink-0 shadow-sm"
                   >
-                    <Home className="size-4 text-amber-400" /> Buka 30 Unit Proyek
+                    <Home className="size-4 text-amber-400" /> Buka {units.length || activeProject.totalUnit} Unit Proyek
                   </button>
                   <button
                     onClick={() => openView('kinerja_se')}
@@ -3584,7 +3982,7 @@ export default function App() {
                       <Home className="size-5 text-terracotta" />
                     </div>
                     <h3 className="text-base font-bold text-espresso mt-3">
-                      {activeProject.totalUnit} Unit {activeProject.nama} (Inventori &amp; Skema)
+                      {units.length || activeProject.totalUnit} Unit {activeProject.nama} (Inventori &amp; Skema)
                     </h3>
                     <p className="text-xs text-warmmuted mt-1">
                       Manajemen inventori lengkap: cluster {projectClusters.join(', ')}, skema cash keras dan tempo bertahap 6, 12, hingga 24 bulan, status unit, serta penambahan unit baru.
@@ -3594,7 +3992,7 @@ export default function App() {
                     onClick={() => openView('unit_park')}
                     className="mt-5 w-full py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
-                    <span>Buka Halaman {activeProject.totalUnit} Unit {activeProject.nama.split(' ')[0]}</span>
+                    <span>Buka Halaman {units.length || activeProject.totalUnit} Unit {activeProject.nama.split(' ')[0]}</span>
                     <ArrowRight className="size-4" />
                   </button>
                 </div>
@@ -3625,6 +4023,8 @@ export default function App() {
                   </button>
                 </div>
               </div>
+                </>
+              )}
             </div>
           )}
 
@@ -3640,7 +4040,7 @@ export default function App() {
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-terracotta text-white">
                       Inventori Proyek
                     </span>
-                    <h2 className="text-lg font-bold text-espresso">{activeProject.totalUnit} Unit {activeProject.nama}</h2>
+                    <h2 className="text-lg font-bold text-espresso">{units.length || activeProject.totalUnit} Unit {activeProject.nama}</h2>
                   </div>
                   <p className="text-xs text-warmmuted mt-1">
                     Master inventori unit: cluster {projectClusters.join(', ')}, luas tanah, luas bangunan, skema pembayaran tunai &amp; tempo 6/12/24 bulan, status ketersediaan, serta pengeditan data unit.
@@ -3661,7 +4061,7 @@ export default function App() {
               <section id="master-unit" className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
                 <div className="p-5 border-b border-warmborder flex flex-col md:flex-row md:items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-bold text-espresso">Daftar Inventori {activeProject.totalUnit} Unit</h3>
+                    <h3 className="text-base font-bold text-espresso">Daftar Inventori {units.length || activeProject.totalUnit} Unit</h3>
                     <p className="text-xs text-warmmuted mt-0.5">
                       Pilih filter cluster atau status untuk menyortir ketersediaan unit properti {activeProject.nama}.
                     </p>
@@ -4064,14 +4464,27 @@ export default function App() {
                           <p className="text-xs text-warmmuted mt-1">{proj.lokasi}</p>
                         </div>
 
-                        {/* Stok Unit Mini-Bar */}
-                        <div className="text-xs text-right">
-                          <span className="font-bold text-espresso">
-                            {proj.unitTerjual + proj.unitBooking} / {proj.totalUnit} Unit Terserap
-                          </span>
-                          <p className="text-[11px] text-warmmuted">
-                            Tersedia: {proj.unitTersedia} · Hold: {proj.unitHold} · Booking: {proj.unitBooking} · Terjual: {proj.unitTerjual}
-                          </p>
+                        {/* Stok Unit Mini-Bar & Tombol Hapus */}
+                        <div className="flex items-center gap-3">
+                          <div className="text-xs text-right">
+                            <span className="font-bold text-espresso">
+                              {proj.unitTerjual + proj.unitBooking} / {proj.totalUnit} Unit Terserap
+                            </span>
+                            <p className="text-[11px] text-warmmuted">
+                              Tersedia: {proj.unitTersedia} · Hold: {proj.unitHold} · Booking: {proj.unitBooking} · Terjual: {proj.unitTerjual}
+                            </p>
+                          </div>
+                          {canDeleteProject && direksiPortfolioProjects.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteProjectById(String(proj.id), String(proj.nama))}
+                              title={`Hapus proyek ${proj.nama}`}
+                              className="h-8 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0 transition-colors"
+                            >
+                              <Trash2 className="size-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          )}
                         </div>
                       </div>
 
@@ -4370,156 +4783,13 @@ export default function App() {
               />
 
               {/* ========================================================================= */}
-              {/* IT DEVELOPER: PUSAT MANAJEMEN PERSONEL TIM (SE s.d. DIREKSI) */}
+              {/* IT DEVELOPER: PUSAT MANAJEMEN AKUN & MITRA (DB ASLI)                      */}
               {/* ========================================================================= */}
-              <section id="manage-users" className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm space-y-5">
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-warmborder">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-purple-100 text-purple-900 border border-purple-200">
-                        Otoritas IT Developer
-                      </span>
-                      <span className="text-xs text-warmmuted">
-                        Isolasi Tenant: <strong>{currentDevCompany}</strong>
-                      </span>
-                    </div>
-                    <h3 className="text-base sm:text-lg font-black text-espresso mt-1 flex items-center gap-2">
-                      <Users className="size-5 text-terracotta" />
-                      <span>Manajemen Personel Tim Developer (SE s.d. Direksi)</span>
-                    </h3>
-                    <p className="text-xs text-warmmuted mt-0.5 max-w-2xl leading-relaxed">
-                      Sebagai IT developer internal, Anda berwenang menerbitkan akun baru untuk seluruh hierarki internal perusahaan Anda—mulai dari <strong>Sales Executive (SE), Team Leader, Sales Manager, Admin, Digital Marketer, hingga Direksi</strong>.
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setIsAddDevUserModalOpen(true)}
-                    className="px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-sm shrink-0 transition-colors"
-                  >
-                    <UserPlus className="size-4" />
-                    <span>+ Tambah Akun Personel</span>
-                  </button>
-                </div>
-
-                {/* Filter Tabs & Search */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
-                    {[
-                      { key: 'ALL', label: `Semua (${developerUsersList.length})` },
-                      { key: 'SE', label: 'SE' },
-                      { key: 'TL', label: 'TL' },
-                      { key: 'SM', label: 'SM' },
-                      { key: 'ADMIN', label: 'Admin' },
-                      { key: 'DIGITAL_MARKETING', label: 'Marketing' },
-                      { key: 'DIREKSI', label: 'Direksi' },
-                    ].map((tab) => (
-                      <button
-                        key={tab.key}
-                        type="button"
-                        onClick={() => setItUserRoleFilter(tab.key)}
-                        className={`px-3 py-1.5 rounded-xl font-bold cursor-pointer transition-all ${
-                          itUserRoleFilter === tab.key
-                            ? 'bg-espresso text-white shadow-2xs'
-                            : 'bg-sandstone/50 hover:bg-sandstone text-espresso'
-                        }`}
-                      >
-                        {tab.label}
-                      </button>
-                    ))}
-                  </div>
-
-                  <div className="relative w-full sm:w-64">
-                    <Search className="size-3.5 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
-                    <input
-                      type="text"
-                      value={itUserSearchQuery}
-                      onChange={(e) => setItUserSearchQuery(e.target.value)}
-                      placeholder="Cari nama, email, role..."
-                      className="w-full pl-8 pr-3 py-1.5 rounded-xl border border-warmborder text-xs focus:outline-none focus:border-terracotta bg-sandstone/30"
-                    />
-                  </div>
-                </div>
-
-                {/* Users Table */}
-                <div className="overflow-x-auto rounded-xl border border-warmborder">
-                  <table className="w-full text-left border-collapse text-xs">
-                    <thead>
-                      <tr className="bg-sandstone/70 border-b border-warmborder text-[11px] font-bold uppercase tracking-wider text-warmmuted">
-                        <th className="py-3 px-4">Nama Personel</th>
-                        <th className="py-3 px-3">Role / Jabatan</th>
-                        <th className="py-3 px-3">Kontak Login</th>
-                        <th className="py-3 px-3">Penugasan Proyek</th>
-                        <th className="py-3 px-3 text-center">Status</th>
-                        <th className="py-3 px-4 text-right">Aksi IT</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-warmborder">
-                      {filteredDeveloperUsers.map((u) => {
-                        const roleMeta = IT_MANAGEABLE_ROLES.find((r) => r.role === u.role);
-                        const badgeStyle = roleMeta?.badgeColor || 'bg-sandstone text-espresso border-warmborder';
-                        return (
-                          <tr key={u.id} className="hover:bg-sandstone/40 transition-colors">
-                            <td className="py-3 px-4 font-bold text-espresso">
-                              <div className="flex items-center gap-2">
-                                <div className="size-7 rounded-lg bg-espresso text-white flex items-center justify-center font-bold text-[10px]">
-                                  {u.name.slice(0, 2).toUpperCase()}
-                                </div>
-                                <div>
-                                  <span className="block font-bold">{u.name}</span>
-                                  <span className="block text-[10px] text-warmmuted font-normal">
-                                    Dibuat: {new Date(u.createdAt).toLocaleDateString('id-ID')}
-                                  </span>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="py-3 px-3">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${badgeStyle}`}>
-                                {u.role} &middot; {u.roleLabel}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 font-mono text-[11px]">
-                              <span className="block text-espresso font-medium">{u.email}</span>
-                              <span className="block text-emerald-700 text-[10px]">{u.phone}</span>
-                            </td>
-                            <td className="py-3 px-3 text-warmmuted font-medium">
-                              {u.assignedProjectName}
-                            </td>
-                            <td className="py-3 px-3 text-center">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  toggleDeveloperUserStatus(u.id, currentDevCompany);
-                                  setDeveloperUsersList(loadDeveloperUsers(currentDevCompany));
-                                  setToast(`Status akun ${u.name} diperbarui.`);
-                                }}
-                                className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold cursor-pointer transition-colors ${
-                                  u.status === 'ACTIVE'
-                                    ? 'bg-lime-100 text-olive hover:bg-lime-200'
-                                    : 'bg-rose-100 text-rose-800 hover:bg-rose-200'
-                                }`}
-                              >
-                                {u.status === 'ACTIVE' ? 'Aktif' : 'Nonaktif'}
-                              </button>
-                            </td>
-                            <td className="py-3 px-4 text-right">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setToast(`Kata sandi akun ${u.name} di-reset ke default: Andara${u.role}#2026`);
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-bold text-[11px] cursor-pointer transition-colors"
-                                title="Reset kata sandi pengguna"
-                              >
-                                Reset Sandi
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+              <section id="manage-users">
+                <OrgUserManagementPage
+                  projectId={activeProjectId}
+                  projectName={activeProject?.nama || currentDevCompany}
+                />
               </section>
 
               {/* Migration Status Cards */}
@@ -4948,14 +5218,20 @@ export default function App() {
               }}
               realSummary={realSummary}
               onOpenSuperadminModal={() => setShowSuperadminModal(true)}
-              onImpersonateUser={(u, pId) => {
+              onImpersonateUser={(u, pId, tenantId) => {
                 if (authSession) saveImpersonatorBackup(authSession);
                 const supportSession: AuthSession = {
                   role: u.role,
                   email: u.email,
                   name: `${u.name} (Bantuan IT)`,
+                  token: authSession?.token,
+                  tenantId: tenantId || 'andara_rejo_makmur',
+                  projectId: pId,
                   loggedInAt: new Date().toISOString(),
                 };
+                setProjects([]);
+                setUnits([]);
+                setRealSummary(null);
                 saveAuthSession(supportSession);
                 setAuthSession(supportSession);
                 setRole(u.role);
@@ -5373,6 +5649,7 @@ export default function App() {
             : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
             ? activeView === 'dashboard' ||
               activeView === 'kb' ||
+              activeView === 'pricelist' ||
               activeView === 'surat_cinta'
               ? activeView
               : 'lainnya'
@@ -5398,6 +5675,7 @@ export default function App() {
             : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
             ? activeView !== 'dashboard' &&
               activeView !== 'kb' &&
+              activeView !== 'pricelist' &&
               activeView !== 'surat_cinta'
             : activeView !== 'dashboard' &&
               activeView !== 'jalur' &&
@@ -5425,6 +5703,7 @@ export default function App() {
           onOpenCrm: () => openView('pipeline'),
           onOpenCommission: () => openView('komisi'),
           onOpenKb: () => openView('kb'),
+          onOpenPricelist: () => openView('pricelist'),
           onOpenLoveLetter: () => openView('surat_cinta'),
           onOpenVault: () => openView('vault'),
           onOpenReferral: () => openView('referral'),
@@ -5847,19 +6126,6 @@ export default function App() {
           setToast(`Akun SE ${nama} berhasil dibuat & aktif. Password default: AndaraSE#2026`);
         }}
         projectId={activeProjectId}
-      />
-
-      {/* Modal Tambah Pengguna Developer (Otoritas IT Developer: SE s.d. Direksi) */}
-      <AddDeveloperUserModal
-        isOpen={isAddDevUserModalOpen}
-        onClose={() => setIsAddDevUserModalOpen(false)}
-        onSuccess={(newUser) => {
-          setDeveloperUsersList(loadDeveloperUsers(currentDevCompany));
-          setToast(`Akun ${newUser.role} (${newUser.name}) berhasil diterbitkan untuk ${currentDevCompany}.`);
-        }}
-        developerCompany={currentDevCompany}
-        projectOptions={projects}
-        itUserName={user.name}
       />
 
       {/* Floating Toast Notification */}

@@ -16,14 +16,15 @@ import {
   Briefcase,
   Edit3,
   Trash2,
+  ReceiptText,
 } from 'lucide-react';
 import { buildShortTrackLink, maskLeadPiiForPartner } from '../lib/creator/creator-desk-store';
-import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { loadAuthSession, saveAuthSession } from '../lib/auth/dummy-accounts';
 import {
   DEFAULT_PARTNER_CONFIG,
   type PartnerSchemeCustomConfig,
 } from '../lib/foundations/partner-scheme-config';
-import { loadUnitsForProject } from '../lib/projects/projects-data';
+import { loadUnitsForProject, saveSelectedProjectId } from '../lib/projects/projects-data';
 import { PartnerWalletSection } from './creator/PartnerWalletSection';
 
 function getAuthHeaders(): HeadersInit {
@@ -49,6 +50,10 @@ export interface ReferralLeadRecord {
   partnerRole?: 'REFERRAL_PARTNER' | 'SALES_PARTNER';
   leadResponseMinutes?: number;
   slaBreach?: boolean;
+  pipelineStage?: string;
+  bantTotal?: number;
+  grade?: string;
+  fromPipeline?: boolean;
 }
 
 interface ReferralProgramPageProps {
@@ -57,6 +62,33 @@ interface ReferralProgramPageProps {
   userRole?: string;
   userName?: string;
   userPhone?: string;
+  userEmail?: string;
+  onOpenPricelist?: () => void;
+  onSelectProject?: (projectId: string, tenantId?: string) => void;
+}
+
+function buildPartnerReferralCode(email: string, name: string, role?: string): string {
+  const cleanEmail = email.trim().toLowerCase();
+  const seed = cleanEmail || name.trim().toLowerCase() || role || 'mitra';
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const hashHex = (hash >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 4);
+  const baseSource = (name || cleanEmail.split('@')[0] || 'MITRA')
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  const prefix = (baseSource || 'MITRA').slice(0, 6);
+  const suffix =
+    role === 'REFERRAL_PARTNER'
+      ? 'RP'
+      : role === 'SALES_PARTNER'
+      ? 'SP'
+      : role === 'SE'
+      ? 'SE'
+      : 'MT';
+  return `${prefix}-${hashHex}-${suffix}`;
 }
 
 const formatNominalId = (val: number): string =>
@@ -73,9 +105,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   userRole,
   userName,
   userPhone,
+  userEmail,
+  onOpenPricelist,
+  onSelectProject,
 }) => {
   const authSession = loadAuthSession();
   const loggedInPartnerName = (userName || authSession?.name || '').trim();
+  const loggedInPartnerEmail = (userEmail || authSession?.email || '').trim().toLowerCase();
   const loggedInPartnerPhone = (userPhone || (authSession as any)?.phone || (authSession as any)?.noWa || '').trim();
   const [referrals, setReferrals] = useState<ReferralLeadRecord[]>([]);
 
@@ -126,16 +162,15 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   }>>([]);
   const [currentTenantId, setCurrentTenantId] = useState<string>('');
   const [switchingTenantId, setSwitchingTenantId] = useState<string | null>(null);
-  const [selectedProjectByTenant, setSelectedProjectByTenant] = useState<Record<string, string>>({});
+  const [allSmartLinks, setAllSmartLinks] = useState<Array<{
+    project_id?: string;
+    short_code?: string;
+    creator_code?: string;
+    click_count?: number;
+  }>>([]);
+  const [copiedProjectKey, setCopiedProjectKey] = useState<string | null>(null);
 
-  const partnerSlug =
-    userRole === 'REFERRAL_PARTNER'
-      ? 'ANITA-RP'
-      : userRole === 'SALES_PARTNER'
-      ? 'DIMAS-SP'
-      : userRole === 'SE'
-      ? 'SE-REFERRAL'
-      : 'ANDARA-MITRA';
+  const partnerSlug = buildPartnerReferralCode(loggedInPartnerEmail, loggedInPartnerName, userRole);
 
   const loadReferralData = useCallback(async () => {
     try {
@@ -188,6 +223,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   ? Number(r.lead_response_minutes)
                   : undefined,
             slaBreach: Boolean(r.effective_sla_breach ?? r.sla_breach),
+            pipelineStage: r.pipeline_stage ? String(r.pipeline_stage) : undefined,
+            bantTotal: r.bant_total !== null && r.bant_total !== undefined ? Number(r.bant_total) : undefined,
+            grade: r.grade ? String(r.grade) : undefined,
+            fromPipeline: Boolean(r.from_pipeline),
           }))
         );
       }
@@ -201,12 +240,15 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         const lJson = await linkRes.json();
         const links = Array.isArray(lJson.links) ? lJson.links : [];
         const matched = links.filter((l: any) => String(l.creator_code || '').toUpperCase() === partnerSlug);
-        const targetList = matched.length > 0 ? matched : links;
-        const sumClicks = targetList.reduce((acc: number, l: any) => acc + Number(l.click_count || 0), 0);
+        setAllSmartLinks(matched);
+        const activeMatched = matched.filter((l: any) => String(l.project_id || '') === projectId);
+        const sumClicks = activeMatched.reduce((acc: number, l: any) => acc + Number(l.click_count || 0), 0);
         setTotalLinkClicks(sumClicks);
-        if (matched[0]?.short_code) {
+        if (activeMatched[0]?.short_code) {
           const origin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
-          setShortCodeUrl(buildShortTrackLink(origin, String(matched[0].short_code)));
+          setShortCodeUrl(buildShortTrackLink(origin, String(activeMatched[0].short_code)));
+        } else {
+          setShortCodeUrl(null);
         }
       }
       if (rosterRes.ok) {
@@ -279,16 +321,22 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const [shortCodeUrl, setShortCodeUrl] = useState<string | null>(null);
   const [creatingShortLink, setCreatingShortLink] = useState(false);
   const currentOrigin = typeof window !== 'undefined' ? window.location.origin : 'https://developerproperti.giivepro.com';
-  const landingTargetUrl = `${currentOrigin}/p/${encodeURIComponent(projectId)}?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
-  const referralUrl = shortCodeUrl || landingTargetUrl;
 
   const showToastMsg = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
   };
 
-  const ensureTrackingUrl = async (): Promise<string> => {
-    if (shortCodeUrl) return shortCodeUrl;
+  const ensureProjectTrackingUrl = async (targetProjId: string): Promise<string> => {
+    const existing = allSmartLinks.find(
+      (l) => String(l.project_id || '') === targetProjId && String(l.creator_code || '').toUpperCase() === partnerSlug
+    );
+    if (existing?.short_code) {
+      return buildShortTrackLink(currentOrigin, String(existing.short_code));
+    }
+    const targetUrl = `${currentOrigin}/p/${encodeURIComponent(targetProjId)}?k=${encodeURIComponent(partnerSlug)}&p=keluarga`;
+    const cleanProjSlug = targetProjId.replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12).toLowerCase();
+    const deterministicShort = `${partnerSlug.toLowerCase()}-${cleanProjSlug}`;
     setCreatingShortLink(true);
     try {
       const res = await fetch('/api/smart-links', {
@@ -296,25 +344,48 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         credentials: 'include',
         headers: getAuthHeaders(),
         body: JSON.stringify({
-          projectId,
+          projectId: targetProjId,
           partnerRole: userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER',
           creatorCode: partnerSlug,
+          shortCode: deterministicShort,
           personaCode: 'keluarga',
-          targetUrl: landingTargetUrl,
+          targetUrl,
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok && json.link?.short_code) {
         const shortUrl = buildShortTrackLink(currentOrigin, String(json.link.short_code));
-        setShortCodeUrl(shortUrl);
+        setAllSmartLinks((prev) => [json.link, ...prev.filter((x) => x.short_code !== json.link.short_code)]);
+        if (targetProjId === projectId) setShortCodeUrl(shortUrl);
         return shortUrl;
       }
     } catch {
-      /* fallback ke landingTargetUrl */
+      /* fallback ke targetUrl */
     } finally {
       setCreatingShortLink(false);
     }
-    return referralUrl;
+    return targetUrl;
+  };
+
+  const ensureTrackingUrl = async (): Promise<string> => {
+    if (shortCodeUrl) return shortCodeUrl;
+    return ensureProjectTrackingUrl(projectId);
+  };
+
+  const handleCopyProjectLink = async (targetProjId: string, targetProjName: string) => {
+    const urlToCopy = await ensureProjectTrackingUrl(targetProjId);
+    navigator.clipboard?.writeText(urlToCopy);
+    setCopiedProjectKey(targetProjId);
+    setTimeout(() => setCopiedProjectKey(null), 2000);
+    showToastMsg(`Link referral ${targetProjName} (${partnerSlug}) disalin`);
+  };
+
+  const handleShareProjectWa = async (targetProjId: string, targetProjName: string) => {
+    const urlToShare = await ensureProjectTrackingUrl(targetProjId);
+    const text = encodeURIComponent(
+      `Halo! Dapatkan info eksklusif & penawaran perdana unit di ${targetProjName} melalui tautan resmi ini: ${urlToShare}`
+    );
+    window.open(`https://wa.me/?text=${text}`, '_blank');
   };
 
   const handleCopyLink = async () => {
@@ -642,6 +713,39 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   SE Pembina:{' '}
                   <strong>{assignedSupervisor?.supervisor_se_name || 'Belum ditautkan'}</strong>
                 </span>
+                {assignedSupervisor?.supervisor_se_email && (
+                  <button
+                    type="button"
+                    disabled={linkingSeCode}
+                    onClick={async () => {
+                      const ok = window.confirm(
+                        `Peringatan: Anda akan memutus tautan dengan SE Pembina ${assignedSupervisor.supervisor_se_name || assignedSupervisor.supervisor_se_email}.\n\nLead yang sudah terlanjur masuk sebelumnya akan TETAP ditangani oleh SE lama. Lanjutkan?`
+                      );
+                      if (!ok) return;
+                      setLinkingSeCode(true);
+                      try {
+                        const res = await fetch('/api/partners/unlink-se', {
+                          method: 'POST',
+                          credentials: 'include',
+                          headers: getAuthHeaders(),
+                          body: JSON.stringify({}),
+                        });
+                        const json = await res.json();
+                        if (res.ok && json.ok) {
+                          showToastMsg(json.message || 'Tautan SE Pembina berhasil dilepas.');
+                          await loadReferralData();
+                        } else {
+                          showToastMsg(json.error || 'Gagal melepas tautan SE.');
+                        }
+                      } finally {
+                        setLinkingSeCode(false);
+                      }
+                    }}
+                    className="h-7 px-2.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold disabled:opacity-50 cursor-pointer"
+                  >
+                    Lepas SE
+                  </button>
+                )}
                 <input
                   type="text"
                   value={seCodeInput}
@@ -686,11 +790,14 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
         </div>
 
-        {/* Calm Link Bar */}
+        {/* Calm Link Bar (Proyek Aktif) */}
         <div className="pt-3 border-t border-warmborder/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-sm">
           <div className="flex items-center gap-2 min-w-0 flex-1 flex-wrap">
             <span className="text-warmmuted text-xs sm:text-sm shrink-0 font-medium">
-              Link Referral &rarr; <strong className="text-espresso">theparktownhouse.com</strong>
+              Kode Referral Anda: <strong className="font-mono text-espresso">{partnerSlug}</strong>
+            </span>
+            <span className="text-warmmuted text-xs shrink-0">
+              &middot; Proyek aktif: <strong className="text-espresso">{projectName}</strong>
             </span>
             <span className="px-2.5 py-1 rounded-full bg-olive/10 text-olive border border-olive/25 text-xs font-semibold tabular-nums shrink-0">
               {totalLinkClicks} Klik Tercatat
@@ -704,7 +811,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               className="h-9 px-4 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-medium text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-colors disabled:opacity-60 flex-1 sm:flex-initial"
             >
               {isCopied ? <Check className="size-4 text-olive shrink-0" /> : <Copy className="size-4 shrink-0" />}
-              <span>{creatingShortLink ? 'Menyiapkan...' : isCopied ? 'Link Tersalin' : 'Salin Link'}</span>
+              <span>{creatingShortLink ? 'Menyiapkan...' : isCopied ? 'Link Tersalin' : 'Salin Link Proyek Aktif'}</span>
             </button>
             <button
               type="button"
@@ -713,125 +820,192 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             >
               <span>Bagikan via WhatsApp</span>
             </button>
+            {onOpenPricelist && (
+              <button
+                type="button"
+                onClick={onOpenPricelist}
+                className="h-9 px-3.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-1.5 cursor-pointer transition-colors flex-1 sm:flex-initial"
+              >
+                <ReceiptText className="size-4 shrink-0" />
+                <span>Pricelist Proyek</span>
+              </button>
+            )}
           </div>
         </div>
       </div>
 
-      {/* Daftar Developer / Tenant & Proyek Tersedia untuk SP & Referral */}
+      {/* Daftar Developer / Tenant & List Proyek Tersedia (tanpa dropdown, link referral per proyek) */}
       {isExternalPartner && marketplaceTenants.length > 0 && (
         <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h2 className="text-sm sm:text-base font-bold text-espresso flex items-center gap-2">
                 <Building2 className="size-4 text-terracotta shrink-0" />
-                <span>Daftar Developer &amp; Proyek Tersedia</span>
+                <span>Daftar Developer &amp; Link Referral per Proyek</span>
               </h2>
               <p className="text-xs text-warmmuted">
-                Pilih developer / tenant yang ingin Anda bantu pasarkan. Proyek, unit, dan SE pembina otomatis menyesuaikan developer aktif.
+                Setiap proyek memiliki link referral sendiri atas kode akun Anda (<strong className="font-mono text-espresso">{partnerSlug}</strong>). Pilih proyek untuk menyesuaikan <strong>Brosur &amp; Materi Promo</strong>, <strong>Pricelist Proyek</strong>, serta <strong>99 Keunggulan Unit</strong>.
               </p>
             </div>
             <span className="px-2.5 py-1 rounded-full bg-sandstone border border-warmborder text-xs font-semibold text-espresso">
               {marketplaceTenants.length} Developer Aktif
             </span>
           </div>
-          <div className="flex items-stretch gap-3 overflow-x-auto pb-1">
+          <div className="space-y-4">
             {marketplaceTenants.map((t) => {
               const isCurrent = t.tenant_id === currentTenantId;
               const projects = Array.isArray(t.projects) ? t.projects : [];
               const supervisors = Array.isArray(t.supervisors) ? t.supervisors : [];
-              const selectedProjId =
-                selectedProjectByTenant[t.tenant_id] ??
-                (isCurrent ? projectId : projects[0]?.project_id || '');
-              const isCurrentProjectSelected = isCurrent && selectedProjId === projectId;
               return (
                 <div
                   key={t.tenant_id}
-                  className={`min-w-[280px] sm:min-w-[320px] shrink-0 p-3.5 rounded-xl border flex flex-col justify-between gap-2.5 ${
+                  className={`p-3.5 rounded-xl border flex flex-col gap-2.5 ${
                     isCurrent
                       ? 'border-terracotta/40 bg-terracotta/5'
                       : 'border-warmborder bg-sandstone/30'
                   }`}
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="font-bold text-espresso truncate">{t.company_name}</div>
-                        <div className="text-[11px] font-mono text-warmmuted truncate">{t.tenant_id}</div>
-                      </div>
-                      {isCurrent && (
-                        <span className="px-2 py-0.5 rounded-md bg-olive/15 text-olive border border-olive/30 text-[10px] font-semibold shrink-0">
-                          Aktif
-                        </span>
-                      )}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-espresso truncate">{t.company_name}</div>
+                      <div className="text-[11px] font-mono text-warmmuted truncate">{t.tenant_id}</div>
                     </div>
-                    <div className="space-y-1 pt-1.5 border-t border-warmborder/50">
-                      <label className="text-[11px] font-semibold text-warmmuted block">
-                        Pilih Proyek ({projects.length})
-                      </label>
-                      {projects.length === 0 ? (
-                        <div className="text-[11px] text-warmmuted italic">Belum ada proyek terdaftar</div>
-                      ) : (
-                        <select
-                          value={selectedProjId}
-                          onChange={(e) =>
-                            setSelectedProjectByTenant((prev) => ({
-                              ...prev,
-                              [t.tenant_id]: e.target.value,
-                            }))
-                          }
-                          className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-xs font-medium text-espresso focus:outline-none focus:border-terracotta"
-                        >
-                          {projects.map((pr) => (
-                            <option key={pr.project_id} value={pr.project_id}>
-                              {pr.project_name} ({pr.unit_count} unit)
-                            </option>
-                          ))}
-                        </select>
-                      )}
+                    {isCurrent && (
+                      <span className="px-2 py-0.5 rounded-md bg-olive/15 text-olive border border-olive/30 text-[10px] font-semibold shrink-0">
+                        Developer Aktif
+                      </span>
+                    )}
+                  </div>
+                  {supervisors.length > 0 && (
+                    <div className="text-[11px] text-warmmuted truncate">
+                      SE Pembina: <strong className="text-espresso">{supervisors.map((s) => s.name).join(', ')}</strong>
                     </div>
-                    {supervisors.length > 0 && (
-                      <div className="text-[11px] text-warmmuted truncate">
-                        SE: <strong className="text-espresso">{supervisors.map((s) => s.name).join(', ')}</strong>
+                  )}
+                  <div className="space-y-2 pt-2 border-t border-warmborder/50">
+                    <span className="text-[11px] font-semibold text-warmmuted block">
+                      Daftar Proyek ({projects.length})
+                    </span>
+                    {projects.length === 0 ? (
+                      <div className="text-[11px] text-warmmuted italic">Belum ada proyek terdaftar</div>
+                    ) : (
+                      <div className="space-y-2">
+                        {projects.map((pr) => {
+                          const isProjActive = isCurrent && pr.project_id === projectId;
+                          const projLinks = allSmartLinks.filter(
+                            (l) =>
+                              String(l.project_id || '') === pr.project_id &&
+                              String(l.creator_code || '').toUpperCase() === partnerSlug
+                          );
+                          const projClicks = projLinks.reduce((acc, l) => acc + Number(l.click_count || 0), 0);
+                          const isProjCopied = copiedProjectKey === pr.project_id;
+                          return (
+                            <div
+                              key={pr.project_id}
+                              className={`p-2.5 rounded-lg border flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+                                isProjActive
+                                  ? 'bg-white border-olive/40 shadow-2xs'
+                                  : 'bg-white/80 border-warmborder'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                  <span className="text-xs font-bold text-espresso truncate">{pr.project_name}</span>
+                                  <span className="text-[10px] text-warmmuted">({pr.unit_count} unit)</span>
+                                  {isProjActive && (
+                                    <span className="px-1.5 py-0.5 rounded bg-olive/15 text-olive text-[10px] font-bold">
+                                      Aktif
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="text-[10px] text-warmmuted mt-0.5 flex items-center gap-2 flex-wrap">
+                                  <span>Kode: <strong className="font-mono text-espresso">{partnerSlug}</strong></span>
+                                  <span>&middot;</span>
+                                  <span className="font-semibold text-olive">{projClicks} Klik</span>
+                                </div>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                                <button
+                                  type="button"
+                                  disabled={creatingShortLink}
+                                  onClick={() => void handleCopyProjectLink(pr.project_id, pr.project_name)}
+                                  className="h-7 px-2.5 rounded-md bg-espresso hover:bg-espresso/90 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                                >
+                                  {isProjCopied ? <Check className="size-3 text-lime-300" /> : <Copy className="size-3" />}
+                                  <span>{isProjCopied ? 'Tersalin' : 'Salin Link'}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleShareProjectWa(pr.project_id, pr.project_name)}
+                                  className="h-7 px-2 rounded-md bg-sandstone hover:bg-warmborder text-espresso text-[11px] font-semibold cursor-pointer"
+                                >
+                                  WA
+                                </button>
+                                {isProjActive && onOpenPricelist && (
+                                  <button
+                                    type="button"
+                                    onClick={onOpenPricelist}
+                                    className="h-7 px-2.5 rounded-md bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                                  >
+                                    <ReceiptText className="size-3" />
+                                    <span>Pricelist</span>
+                                  </button>
+                                )}
+                                {!isProjActive && (
+                                  <button
+                                    type="button"
+                                    disabled={switchingTenantId === `${t.tenant_id}:${pr.project_id}`}
+                                    onClick={async () => {
+                                      setSwitchingTenantId(`${t.tenant_id}:${pr.project_id}`);
+                                      try {
+                                        const res = await fetch('/api/partners/switch-tenant', {
+                                          method: 'POST',
+                                          credentials: 'include',
+                                          headers: getAuthHeaders(),
+                                          body: JSON.stringify({
+                                            targetTenantId: t.tenant_id,
+                                            targetProjectId: pr.project_id,
+                                            supervisorSeEmail: supervisors[0]?.email || '',
+                                          }),
+                                        });
+                                        const json = await res.json();
+                                        if (res.ok && json.ok) {
+                                          const nextProjId = String(json.projectId || pr.project_id);
+                                          const nextTenant = String(json.tenantId || t.tenant_id);
+                                          saveSelectedProjectId(nextProjId);
+                                          const curSession = loadAuthSession();
+                                          if (curSession) {
+                                            saveAuthSession({
+                                              ...curSession,
+                                              tenantId: nextTenant,
+                                              projectId: nextProjId,
+                                            });
+                                          }
+                                          if (nextTenant === currentTenantId && onSelectProject) {
+                                            onSelectProject(nextProjId, nextTenant);
+                                            showToastMsg(`Proyek aktif diubah ke ${pr.project_name} (${json.companyName}).`);
+                                          } else {
+                                            showToastMsg(`Proyek aktif diubah ke ${pr.project_name} (${json.companyName}). Memuat ulang...`);
+                                            setTimeout(() => window.location.reload(), 500);
+                                          }
+                                        } else {
+                                          showToastMsg(json.error || 'Gagal memilih proyek.');
+                                        }
+                                      } finally {
+                                        setSwitchingTenantId(null);
+                                      }
+                                    }}
+                                    className="h-7 px-2.5 rounded-md bg-terracotta hover:bg-terracotta/90 text-white text-[11px] font-semibold cursor-pointer disabled:opacity-50"
+                                  >
+                                    {switchingTenantId === `${t.tenant_id}:${pr.project_id}` ? '...' : 'Pilih Proyek'}
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
-                  {(!isCurrent || !isCurrentProjectSelected) && (
-                    <button
-                      type="button"
-                      disabled={switchingTenantId === t.tenant_id}
-                      onClick={async () => {
-                        setSwitchingTenantId(t.tenant_id);
-                        try {
-                          const res = await fetch('/api/partners/switch-tenant', {
-                            method: 'POST',
-                            credentials: 'include',
-                            headers: getAuthHeaders(),
-                            body: JSON.stringify({
-                              targetTenantId: t.tenant_id,
-                              targetProjectId: selectedProjId,
-                              supervisorSeEmail: supervisors[0]?.email || '',
-                            }),
-                          });
-                          const json = await res.json();
-                          if (res.ok && json.ok) {
-                            showToastMsg(`Berhasil pindah ke ${json.companyName}. Memuat ulang...`);
-                            setTimeout(() => window.location.reload(), 600);
-                          } else {
-                            showToastMsg(json.error || 'Gagal berpindah developer.');
-                          }
-                        } finally {
-                          setSwitchingTenantId(null);
-                        }
-                      }}
-                      className="h-8 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold cursor-pointer disabled:opacity-50"
-                    >
-                      {switchingTenantId === t.tenant_id
-                        ? 'Memindahkan...'
-                        : isCurrent
-                          ? 'Terapkan Proyek Ini'
-                          : 'Jualkan Developer Ini'}
-                    </button>
-                  )}
                 </div>
               );
             })}
@@ -998,9 +1172,36 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     </select>
                   ) : userRole === 'SE' ? (
                     String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase() ? (
-                      <span className="px-2 py-0.5 rounded-md bg-olive/10 text-olive border border-olive/25 text-[10px] font-semibold">
-                        Di Bawah Anda
-                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-olive/10 text-olive border border-olive/25 text-[10px] font-semibold">
+                          Di Bawah Anda
+                        </span>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const ok = window.confirm(
+                              `Peringatan: Anda akan melepas mitra ${p.name} dari pengawasan Anda.\n\nLead aktif milik mitra ini akan dibawa kembali oleh mitra dan tidak lagi tampil di Pipeline Anda. Lanjutkan?`
+                            );
+                            if (!ok) return;
+                            const res = await fetch('/api/partners/unlink-se', {
+                              method: 'POST',
+                              credentials: 'include',
+                              headers: getAuthHeaders(),
+                              body: JSON.stringify({ partnerEmail: p.email }),
+                            });
+                            const json = await res.json();
+                            if (res.ok && json.ok) {
+                              showToastMsg(json.message || `${p.name} dilepas dari pengawasan Anda.`);
+                              await loadReferralData();
+                            } else {
+                              showToastMsg(json.error || 'Gagal melepas mitra.');
+                            }
+                          }}
+                          className="px-2 py-0.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700 text-[10px] font-semibold cursor-pointer"
+                        >
+                          Lepas Mitra
+                        </button>
+                      </div>
                     ) : (
                       <button
                         type="button"
@@ -1423,8 +1624,8 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </div>
           ) : (
             filteredReferrals.map((item) => {
-              const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
-              const display = isExternalPartner
+              const shouldMaskPii = userRole === 'REFERRAL_PARTNER';
+              const display = shouldMaskPii
                 ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
                 : { maskedName: item.referredFriendName, maskedPhone: item.referredFriendPhone };
               return (
@@ -1558,16 +1759,21 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     </td>
                     <td className="py-3 px-4">
                       {(() => {
-                        const isExternalPartner = userRole === 'REFERRAL_PARTNER' || userRole === 'SALES_PARTNER';
-                        const display = isExternalPartner
+                        const shouldMaskPii = userRole === 'REFERRAL_PARTNER';
+                        const display = shouldMaskPii
                           ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
                           : { maskedName: item.referredFriendName, maskedPhone: item.referredFriendPhone };
                         return (
                           <>
                             <div className="font-semibold text-espresso">
                               {display.maskedName}
-                              {isExternalPartner && (
+                              {shouldMaskPii && (
                                 <span className="ml-1.5 text-[9px] font-normal text-warmmuted">(E6 Terlindungi)</span>
+                              )}
+                              {item.bantTotal !== undefined && (
+                                <span className="ml-1.5 px-1.5 py-0.5 rounded bg-sandstone border border-warmborder text-[10px] font-semibold text-espresso">
+                                  BANT {item.bantTotal}/12{item.grade ? ` · ${item.grade}` : ''}
+                                </span>
                               )}
                             </div>
                             <div className="text-[11px] text-warmmuted mt-0.5">{display.maskedPhone}</div>
@@ -1591,6 +1797,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                         {item.status === 'AKAD_SELESAI' && <CheckCircle2 className="size-3" />}
                         {item.status.replace('_', ' ')}
                       </span>
+                      {item.pipelineStage && (
+                        <div className="text-[10px] text-terracotta font-semibold mt-0.5">
+                          Pipeline: {item.pipelineStage.replace(/_/g, ' ')}
+                        </div>
+                      )}
                       <div className="text-[10px] text-warmmuted flex items-center gap-1 mt-1">
                         <Calendar className="size-3" /> {item.registeredAt}
                       </div>
@@ -1616,6 +1827,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       </span>
                     </td>
                     <td className="py-3 px-4 text-right">
+                      {item.fromPipeline ? (
+                        <span className="inline-flex items-center px-2 py-1 rounded bg-sandstone border border-warmborder text-[10px] font-semibold text-espresso/80">
+                          Sinkron Pipeline
+                        </span>
+                      ) : (
                       <div className="inline-flex items-center justify-end gap-1.5">
                         {item.rewardStatus === 'SIAP_CAIR' && (
                           <button
@@ -1660,6 +1876,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                           <Trash2 className="size-3.5" />
                         </button>
                       </div>
+                      )}
                     </td>
                   </tr>
                   {editingId === item.id && (

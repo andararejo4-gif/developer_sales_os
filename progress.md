@@ -1,7 +1,471 @@
 # Progress Handover Log
 
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
-Aturan: AI membaca 3â€“5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
+Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
+
+## P-254 | 2026-12-07 | Pisah 2 Tab Transaksi & Invoice (Pembayaran Lead & Booking vs Paket & Fitur Layanan) + Akses Sidebar SM
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (tambahkan menu sidebar `Transaksi & Invoice` pada role `SM`), `src/components/billing/TransactionsInvoicesPage.tsx` (tambahkan tab switcher gaya Dashboard SM: Tab 1 `Pembayaran Lead & Booking` dengan form catat/buat invoice Booking Fee, DP, Termin, atau Pelunasan KPR dari data lead pipeline `/api/pipeline/leads` -> `POST /api/payments/invoices`, aksi `Cek Midtrans`, `Tandai Lunas`, & daftar invoice lead; Tab 2 `Pembayaran Paket & Fitur Layanan` untuk paket Gold/Platinum/Diamond, top-up AIC, NPWP, kuota, branding, & daftar invoice layanan).
+- Alasan/keputusan: Role `SM` dan `ADMIN` membutuhkan pemisahan jelas antara transaksi pembayaran pembeli/lead unit proyek dengan tagihan perpanjangan paket & fitur SaaS developer dalam 1 halaman ber-tab.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.07s`, exit 0); commit `a06935c` di `origin/IT-kantor`; deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` (tar via scp; peringatan `utime/chmod` pada folder diabaikan, file terekstrak), cek di VPS: root `200`, asset `TransactionsInvoicesPage-CL8uJtws.js` `200`, API port 3040 `/api/health` `200`. Backend & `.baileys-sessions` tidak disentuh.
+- Berikutnya: UAT manual di browser: tab Lead & Booking (buat invoice, Tandai Lunas) sebagai SM & ADMIN.
+
+## P-253 | 2026-12-07 | Isolasi Audit Log per Tenant & Suntik Header Impersonation di `fetch-interceptor.ts`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/auth/fetch-interceptor.ts` (otomatis kirim header `X-Impersonate-Tenant` & `X-Impersonate-Email` untuk seluruh request `/api/` saat `isImpersonating()` aktif), `server/index.ts` (filter `GET /api/company/audit-logs` agar menyingkirkan aktor yang terdaftar di tenant lain), & DB `contabo-vps` (pindahkan 1 entri `taufika@gmail.com` ke `tenant_id = 'andara_rejo'`).
+- Alasan/keputusan: Sebelumnya request dari komponen di luar `App.tsx` (mis. `PipelinePage`) tidak mengirim header impersonation saat Mode Bantuan IT aktif, sehingga audit log `taufika@gmail.com` tercatat ke `andara_rejo_makmur`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.31s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), `UPDATE 1` di DB, & deploy `P-253` ke `contabo-vps` (`developer-sales-os-api` `pid 26744` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
+## P-252 | 2026-12-07 | Selaraskan Angka Stok Unit & Harga dengan Jumlah Unit Real dari DB (`unit_count` & `units.length`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (prioritaskan `p.unit_count` dari `sales_os.project_units` pada `mapDbProject` dibanding `p.total_units` total kavling siteplan, serta gunakan `units.length || activeProject.totalUnit` di sidebar `Stok Unit & Harga`, kartu cepat SM, dan header/subjudul halaman `Daftar Inventori`).
+- Alasan/keputusan: Proyek seperti `Puri Alam Gayamprit` (22 kavling siteplan vs 4 unit pricelist) dan `Griya Andara Jomboran` (37 kavling siteplan vs 1 unit pricelist) sebelumnya menampilkan `22` / `37` dari kolom `total_units`, tidak cocok dengan daftar unit riil (`4` / `1`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.29s`, exit 0), & deploy frontend `dist/` (`P-252`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-251 | 2026-12-07 | Seed Akun `LANDOWNER` (`landowner@andararejomakmur.co.id`) & Hapus Seluruh Info Pembeli/Lead dari Portal KSO
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambahkan `LANDOWNER` ke `ROLE_DEFAULT_PASSWORDS` agar otomatis ter-seed saat startup), `server/kso.ts` (seed perjanjian KSO awal `the-park-sukoharjo` untuk `landowner@andararejomakmur.co.id`; hapus seluruh info pembeli/`buyerMasked` dan data lead dari `getKsoProjectSummary` & `getKsoProjectSiteplan`; ganti dengan breakdown status unit `tersedia`/`hold`/`booking`/`terjual`), & `src/components/kso/LandownerKsoPortalPage.tsx` (hapus kolom pembeli & metrik lead, ganti tab 4 menjadi `Progres Penjualan Unit` tanpa data pembeli/lead).
+- Alasan/keputusan: Masukan tim SM agar pemilik lahan bisa memantau progres penjualan unit & hak KSO secara transparan tanpa mengekspos info pembeli maupun lead.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.06s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), migrasi `0050` di `devsales-pg` lokal, & deploy `P-251` ke `contabo-vps` (`developer-sales-os-api` `pid 25926` online, `API_HEALTH:200`, `NGINX_WEB:307`, akun `LANDOWNER` aktif).
+- Berikutnya: -
+
+## P-251 | 2026-12-07 | Seed Akun `LANDOWNER` (`landowner@andararejomakmur.co.id`) & Hapus Seluruh Info Pembeli/Lead dari Portal KSO
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambahkan `LANDOWNER` ke `ROLE_DEFAULT_PASSWORDS` agar otomatis ter-seed saat startup), `server/kso.ts` (seed perjanjian KSO awal `the-park-sukoharjo` untuk `landowner@andararejomakmur.co.id`; hapus seluruh info pembeli/`buyerMasked` dan data lead dari `getKsoProjectSummary` & `getKsoProjectSiteplan`; ganti dengan breakdown status unit `tersedia`/`hold`/`booking`/`terjual`), & `src/components/kso/LandownerKsoPortalPage.tsx` (hapus kolom pembeli & metrik lead, ganti tab 4 menjadi `Progres Penjualan Unit` tanpa data pembeli/lead).
+- Alasan/keputusan: Masukan tim SM agar pemilik lahan bisa memantau progres penjualan unit & hak KSO secara transparan tanpa mengekspos info pembeli maupun lead.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.06s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), migrasi `0050` di `devsales-pg` lokal, & deploy `P-251` ke `contabo-vps` (`developer-sales-os-api` `pid 25926` online, `API_HEALTH:200`, `NGINX_WEB:307`, akun `LANDOWNER` aktif).
+- Berikutnya: -
+
+## P-250 | 2026-12-07 | Muat Unit Proyek dari PostgreSQL (`/api/units`) & Persistensi Proyek Aktif di Semua Role
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/projects/projects-data.ts` (batasi fallback `INITIAL_UNITS` hanya untuk `the-park-sukoharjo` / `proj-the-park-01`; proyek lain kembalikan `[]` alih-alih mewarisi 30 unit The Park), & `src/App.tsx` (muat unit real per `activeProjectId` dari `GET /api/units?projectId=...` beserta header impersonation; simpan `projectId` pilihan ke `authSession` & `devos_selected_project_id` pada `handleSelectProject` agar pindah ke Kalender Konten/halaman lain tidak kembali ke The Park; ubah teks hardcode `Buka 30 Unit Proyek` menjadi dinamis `{units.length || activeProject.totalUnit}`).
+- Alasan/keputusan: Sebelumnya `getUnitsForProject` selalu fallback ke `INITIAL_UNITS` (Nagoya/Osaka/Tokyo 30 unit) dan `authSession.projectId` tidak ikut diperbarui saat berganti proyek, sehingga proyek Klaten menampilkan unit The Park dan kembali ke The Park saat berpindah halaman.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/projects-data.test.ts` (`8 pass, 0 fail`), `rtk bun run build` (`✓ built in 1.25s`, exit 0), & deploy frontend `dist/` (`P-250`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-249 | 2026-12-07 | Modul M20: Akun Pemilik Lahan KSO (`LANDOWNER`) & Portal Transparansi Read-Only
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0050_landowner_kso_portal.sql` (tabel `kso_agreements`, `kso_unit_allocations`, `kso_settlements`, `kso_legal_milestones`), `src/data.ts` & `server/auth.ts` (role `LANDOWNER`), `server/kso.ts` & `server/index.ts` (middleware RBAC read-only tolak mutasi `HTTP 403`, masking PII pembeli `B*** S***`, & endpoint `/api/v2/kso/*`), `src/components/kso/LandownerKsoPortalPage.tsx` (4 kartu KPI, peta kavling interaktif, 4 tab detail, & cetak PDF laporan bulanan), `src/components/kso/KsoAgreementAdminPanel.tsx` (kelola kontrak, termin bagi hasil, & legalitas KSO), `src/components/OrgUserManagementPage.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/lib/navigation/router.ts`, & `src/App.tsx`.
+- Alasan/keputusan: Memenuhi masukan tim SM (PRD Modul M20 `F125–F132`) agar pemilik lahan KSO punya akun tersendiri (Read-Only) yang terisolasi per perjanjian KSO dengan privasi PII pembeli terjaga.
+- Verifikasi: Migrasi `0050` (`CREATE TABLE` x4) di PostgreSQL `contabo-vps`, `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.33s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-247` + `P-248` + `P-249` ke `contabo-vps` (`developer-sales-os-api` `pid 24813` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
+## P-249 | 2026-12-07 | Modul M20: Akun Pemilik Lahan KSO (`LANDOWNER`) & Portal Transparansi Read-Only
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `db/migrations/0050_landowner_kso_portal.sql` (tabel `kso_agreements`, `kso_unit_allocations`, `kso_settlements`, `kso_legal_milestones`), `src/data.ts` & `server/auth.ts` (role `LANDOWNER`), `server/kso.ts` & `server/index.ts` (middleware RBAC read-only tolak mutasi `HTTP 403`, masking PII pembeli `B*** S***`, & endpoint `/api/v2/kso/*`), `src/components/kso/LandownerKsoPortalPage.tsx` (4 kartu KPI, peta kavling interaktif, 4 tab detail, & cetak PDF laporan bulanan), `src/components/kso/KsoAgreementAdminPanel.tsx` (kelola kontrak, termin bagi hasil, & legalitas KSO), `src/components/OrgUserManagementPage.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/lib/navigation/router.ts`, & `src/App.tsx`.
+- Alasan/keputusan: Memenuhi masukan tim SM (PRD Modul M20 `F125–F132`) agar pemilik lahan KSO punya akun tersendiri (Read-Only) yang terisolasi per perjanjian KSO dengan privasi PII pembeli terjaga.
+- Verifikasi: Migrasi `0050` (`CREATE TABLE` x4) di PostgreSQL `contabo-vps`, `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.33s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-247` + `P-248` + `P-249` ke `contabo-vps` (`developer-sales-os-api` `pid 24813` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
+## P-248 | 2026-12-07 | Penyederhanaan Alur Kerja & Navigasi Sidebar SM/User (`workflow_simplification_plan`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (kelompokkan menu sekunder internal ke dropdown collapsible `Materi & Pengaturan`; hapus duplikat `Alur KPR Bank` pada SM & sembunyikan `Control Tower` dari SM/SE/Admin; sederhanakan label harian seperti `Stok Unit & Harga`, `Berkas KPR Pembeli`, `Pantau Proses KPR Bank`, `Komplain & Garansi Unit`, `Materi, Brosur & Simulasi`; tambahkan strip **3 Langkah Aksi Prioritas SM** + switcher tab `Ringkasan & Kerja Hari Ini` vs `Alat Operasional Lanjutan` untuk `R2OperationsWorkbench`), & `src/components/mobile/MobileMoreSheet.tsx` (samakan label & hapus `Control Tower` dari menu non-Direksi).
+- Alasan/keputusan: Mengurangi kebisingan ~22 menu datar agar SM & tim operasional langsung tahu urutan kerja harian tanpa mengubah fitur yang ada.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.85s`, exit 0), & deploy ke `contabo-vps` (bersama `P-249`).
+- Berikutnya: -
+
+## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoveLetterViewerModal.tsx` (terima prop `userRole`; sembunyikan tab `Buku Besar Klaim / Claim Ledger` & kolom `Verifikasi Legal` serta paksa `viewMode = 'narrative'` bila `userRole` bukan `SM` atau `ADMIN`), & `src/App.tsx` (teruskan `userRole={role}` ke `<LoveLetterViewerModal />`).
+- Alasan/keputusan: Verifikasi legal klaim Surat Cinta hanya boleh diakses oleh `SM` dan `ADMIN`, bukan oleh mitra eksternal (`SALES_PARTNER`/`REFERRAL_PARTNER`) atau role lainnya.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.59s`, exit 0), & deploy ke `contabo-vps` (bersama `P-249`).
+- Berikutnya: -
+
+## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoveLetterViewerModal.tsx` (terima prop `userRole`; sembunyikan tab `Buku Besar Klaim / Claim Ledger` & kolom `Verifikasi Legal` serta paksa `viewMode = 'narrative'` bila `userRole` bukan `SM` atau `ADMIN`), & `src/App.tsx` (teruskan `userRole={role}` ke `<LoveLetterViewerModal />`).
+- Alasan/keputusan: Verifikasi legal klaim Surat Cinta hanya boleh diakses oleh `SM` dan `ADMIN`, bukan oleh mitra eksternal (`SALES_PARTNER`/`REFERRAL_PARTNER`) atau role lainnya.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.59s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-247`) ke `contabo-vps` bila disetujui.
+
+## P-246 | 2026-12-07 | Izinkan `GET /api/tenant/projects` & `GET /api/projects/pricelist` untuk Mitra + Perbaiki `handleSelectProject`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (tambahkan `GET /api/tenant/projects` dan `GET /api/projects/pricelist` ke `PARTNER_COMMON_ROUTES`), & `src/App.tsx` (`handleSelectProject` mencari proyek di state `projects` terlebih dulu sebelum fallback `getProjectById`).
+- Alasan/keputusan: Sebelumnya `isPartnerRequestAllowed` menolak `/api/tenant/projects` dengan `403`, sehingga `projects` di akun `SALES_PARTNER`/`REFERRAL_PARTNER` hanya berisi 3 proyek lokal dan `Pilih Proyek` untuk proyek baru (mis. `Griya Andara Prambanan`) fallback kembali ke `The Park Townhouse Sukoharjo`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.41s`, exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-246` ke `contabo-vps` (`developer-sales-os-api` `pid 22658` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
+## P-245 | 2026-12-07 | Perbaiki `Pilih Proyek` Mitra Tanpa Reload & Tampilkan Daftar Developer Full-Width
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (set `mergedProjects` & `nextProjectId` langsung dari `/api/tenant/projects` tanpa terblokir/tertimpa `hydrateAllRemoteState` serta teruskan prop `onSelectProject` ke `ReferralProgramPage`), & `src/components/ReferralProgramPage.tsx` (ubah layout `Daftar Developer & Link Referral per Proyek` menjadi `space-y-4` full-width seperti IT Internal, dan panggil `onSelectProject` langsung saat masih di tenant yang sama).
+- Alasan/keputusan: Sebelumnya `hydrateAllRemoteState()` menimpa `devos_selected_project_id` setelah reload sehingga `Pilih Proyek` kembali ke `The Park Townhouse Sukoharjo`, dan grid 2-kolom membuat daftar proyek terasa sempit.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.91s`, exit 0), & deploy frontend `dist/` (`P-244` + `P-245`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/OnboardingRegistrationPage.tsx` (hapus otomatis draft `localStorage` `ONBOARDING_DRAFT_KEY` bila masih berisi sample lama `PT Andara Rejo Makmur` / `The Park Townhouse Sukoharjo` tanpa `onboardingSessionId` & `ownerEmail`, serta tambah tombol `Reset` draft di panel kiri).
+- Alasan/keputusan: Browser yang pernah membuka `/daftar` sebelumnya menyimpan draft default lama di `localStorage`, sehingga kolom terlihat sudah terisi alih-alih placeholder kosong.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 3.38s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-244`) ke `contabo-vps` bila disetujui.
+
+## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/OnboardingRegistrationPage.tsx` (hapus otomatis draft `localStorage` `ONBOARDING_DRAFT_KEY` bila masih berisi sample lama `PT Andara Rejo Makmur` / `The Park Townhouse Sukoharjo` tanpa `onboardingSessionId` & `ownerEmail`, serta tambah tombol `Reset` draft di panel kiri).
+- Alasan/keputusan: Browser yang pernah membuka `/daftar` sebelumnya menyimpan draft default lama di `localStorage`, sehingga kolom terlihat sudah terisi alih-alih placeholder kosong.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 3.38s`, exit 0).
+- Berikutnya: Deploy frontend `dist/` (`P-244`) ke `contabo-vps` bila disetujui.
+
+## P-243 | 2026-12-07 | Impor 5 Proyek Klaten dari PDF Golden Deals ke Tenant `andara_rejo_makmur` & Perbaiki Kolom `/api/projects/pricelist`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: Database PostgreSQL `contabo-vps` (`sales_os.projects_registry` +5 proyek Klaten: `green-gumulan-klaten`, `puri-alam-gayamprit-klaten`, `griya-andara-tegalyoso-klaten`, `griya-andara-jomboran-klaten`, `griya-andara-prambanan-klaten`; `sales_os.project_units` +14 unit pricelist untuk `andara_rejo_makmur`), & `server/index.ts` (selaraskan kolom `GET /api/projects/pricelist` dengan skema DB nyata: `location_label`, `project_type`, `total_units`, `unit_type`, `lt_sqm`, `lb_sqm`, `price_cash`).
+- Alasan/keputusan: Memasukkan seluruh proyek & pricelist resmi dari brosur PDF *November Golden Deals - Andara Property Klaten* ke developer `andara_rejo_makmur` dan memastikan endpoint pricelist tidak error kolom SQL.
+- Verifikasi: `psql` (`INSERT 0 5`, `INSERT 0 14`, total 6 proyek aktif di `andara_rejo_makmur`), `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy backend ke `contabo-vps` (`developer-sales-os-api` `pid 19693` online, `API_HEALTH:200`, WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-242 | 2026-12-07 | Bersihkan Sisa Backup Impersonation Saat Login Normal & Perketat `isImpersonating()`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (panggil `clearImpersonatorBackup()` di `handleEnterDashboard`), & `src/lib/auth/dummy-accounts.ts` (`isImpersonating()` hanya aktif bila sesi saat ini bukan `SUPERADMIN`/`SUPERADMIN_IT` dan memiliki penanda `(Bantuan IT)`).
+- Alasan/keputusan: Sisa `devos_impersonator_backup_v1` di `localStorage` dari sesi Bantuan IT sebelumnya membuat login normal (`direksi@andararejomakmur.co.id`) terus menampilkan banner "Mode Bantuan IT Aktif".
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.01s`, exit 0), & deploy frontend `dist/` (`P-242`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-241 | 2026-12-07 | Guard `Kembali ke IT Superadmin` & `filteredHierarchy` dari Error `reading 'name'`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (guard `USERS_BY_ROLE[role] || USERS_BY_ROLE.SE` serta validasi `backupSession.role` + reset `realSummary` & `activeSection` pada `handleExitImpersonation`), & `src/components/superadmin/ItCommandCenterDashboard.tsx` (null-safe `(p?.name || '')` & `(u?.name || '')` pada `filteredHierarchy`).
+- Alasan/keputusan: Mencegah crash `Cannot read properties of undefined (reading 'name')` saat IT Internal keluar dari Mode Bantuan IT kembali ke Dashboard IT Superadmin.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 4.61s`, exit 0), & deploy frontend `dist/` (`P-241`) ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`NGINX_WEB:307`, `API_HEALTH:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-240 | 2026-12-07 | Perbaiki Crash `Element type is invalid` Saat Back ke `JalurProyek` & Empty-State Surat Cinta
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/JalurProyek.tsx` (re-hydrate `icon` dari `PIPELINE_STAGES` via `STAGE_ICON_BY_KEY` saat memuat `stages` dari `localStorage` & saat render agar `stage.icon` yang ter-serialisasi menjadi `{}` tidak memicu error `Element type is invalid ... got: object`), & `src/components/LoveLetterViewerModal.tsx` (inisialisasi ulang 99 poin bila array tersimpan kosong `[]`).
+- Alasan/keputusan: `JSON.stringify` di `localStorage` mengubah komponen ikon `lucide-react` pada `devos_jalur_stages_*` menjadi `{}` sehingga saat pengguna membuka Surat Cinta lalu menekan Back ke `/jalur-proyek`, `JalurProyek` crash di `AppErrorBoundary`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.34s`, exit 0), & deploy `P-238` + `P-239` + `P-240` ke `contabo-vps` via `cerberus` (`developer-sales-os-api` `pid 17249` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh).
+- Berikutnya: -
+
+## P-239 | 2026-12-07 | Sinkronkan Daftar Proyek Dropdown dengan Database & Tombol Hapus di Setiap Kartu Proyek
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (gabungkan `/api/tenant/projects` DB dengan metadata lokal `loadAllProjects()` untuk `andara_rejo_makmur` agar proyek seperti `the park townhouse` tampil di dropdown; map `project_type` DB; perluas `handleDeleteProjectById` dengan header impersonation & pembaruan `realSummary.portfolioProjects`; tambah tombol `Hapus` di setiap kartu proyek pada `Target & Aktual Hasil Per Proyek`).
+- Alasan/keputusan: Sebelumnya dropdown `PROYEK AKTIF` hanya memakai 3 proyek hardcoded `localStorage` (`loadAllProjects()`), sedangkan Dashboard Direksi memakai 4 proyek dari DB `sales_os.projects_registry`.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.58s`, exit 0).
+- Berikutnya: Deploy frontend + backend (`P-238` + `P-239`) ke `contabo-vps` bila disetujui.
+
+## P-239 | 2026-12-07 | Sinkronkan Daftar Proyek Dropdown dengan Database & Tombol Hapus di Setiap Kartu Proyek
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (gabungkan `/api/tenant/projects` DB dengan metadata lokal `loadAllProjects()` untuk `andara_rejo_makmur` agar proyek seperti `the park townhouse` tampil di dropdown; map `project_type` DB; perluas `handleDeleteProjectById` dengan header impersonation & pembaruan `realSummary.portfolioProjects`; tambah tombol `Hapus` di setiap kartu proyek pada `Target & Aktual Hasil Per Proyek`).
+- Alasan/keputusan: Sebelumnya dropdown `PROYEK AKTIF` hanya memakai 3 proyek hardcoded `localStorage` (`loadAllProjects()`), sedangkan Dashboard Direksi memakai 4 proyek dari DB `sales_os.projects_registry`.
+- Verifikasi: `rtk bun run typecheck` (exit 0) & `rtk bun run build` (`✓ built in 1.58s`, exit 0).
+- Berikutnya: Deploy frontend + backend (`P-238` + `P-239`) ke `contabo-vps` bila disetujui.
+
+## P-238 | 2026-12-07 | Pricelist Proyek untuk Role `SALES_PARTNER` & `REFERRAL_PARTNER`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (endpoint `GET /api/projects/pricelist` per `projectId`/`tenantId`), `src/components/PartnerPricelistPage.tsx` (halaman pricelist unit, ringkasan ketersediaan, filter/cari, salin ringkasan WA, cetak PDF, & dokumen ekstraksi pricelist), `src/lib/navigation/router.ts` (rute `pricelist`), `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/ReferralProgramPage.tsx`, & `src/App.tsx` (menu & view `Pricelist Proyek` untuk `SALES_PARTNER` & `REFERRAL_PARTNER`).
+- Alasan/keputusan: Mitra eksternal (`Sales Partner` & `Referral Partner`) sebelumnya hanya mendapat menu Brosur dan 99 Keunggulan saat memilih proyek; kini bisa melihat & membagikan pricelist resmi proyek yang aktif/dipilih.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 6.30s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Deploy frontend + backend ke `contabo-vps` bila disetujui.
+
+## P-238 | 2026-12-07 | Pricelist Proyek untuk Role `SALES_PARTNER` & `REFERRAL_PARTNER`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (endpoint `GET /api/projects/pricelist` per `projectId`/`tenantId`), `src/components/PartnerPricelistPage.tsx` (halaman pricelist unit, ringkasan ketersediaan, filter/cari, salin ringkasan WA, cetak PDF, & dokumen ekstraksi pricelist), `src/lib/navigation/router.ts` (rute `pricelist`), `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/ReferralProgramPage.tsx`, & `src/App.tsx` (menu & view `Pricelist Proyek` untuk `SALES_PARTNER` & `REFERRAL_PARTNER`).
+- Alasan/keputusan: Mitra eksternal (`Sales Partner` & `Referral Partner`) sebelumnya hanya mendapat menu Brosur dan 99 Keunggulan saat memilih proyek; kini bisa melihat & membagikan pricelist resmi proyek yang aktif/dipilih.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 6.30s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Deploy frontend + backend ke `contabo-vps` bila disetujui.
+
+## P-237 | 2026-12-07 | Teruskan Konteks `tenantId` & Impersonation Target pada Mode Bantuan IT (`SUPERADMIN_IT`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (`authenticateRequest` meng-override konteks `tenantId`, `role`, & `email` bila token `SUPERADMIN`/`SUPERADMIN_IT` mengirim header `X-Impersonate-Tenant` / `X-Impersonate-Email`), `src/components/superadmin/ItCommandCenterDashboard.tsx` (kirim `tenantId` `dev.id` pada `handleImpersonate` & `onImpersonateUser`), & `src/App.tsx` (simpan `tenantId` ke `supportSession` dan kirim header `X-Impersonate-Tenant` / `X-Impersonate-Email` saat Mode Bantuan IT aktif).
+- Alasan/keputusan: Sebelumnya saat IT Superadmin mengklik `Bantu Akun` pada tenant baru (`andara_rejo`), backend tetap membaca `tenant_id` milik Superadmin (`andara_rejo_makmur`) sehingga proyek *The Park Townhouse* ikut tampil.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.40s`), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-236` + `P-237` ke `contabo-vps` via `cerberus` (`developer-sales-os-api` `pid 16074` online, `API_HEALTH:200`, `NGINX_WEB:307`, `.baileys-sessions` utuh & aktif).
+- Berikutnya: -
+
+## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (tabel `sales_os.spkb_settings` & `sales_os.spkb_documents` + endpoint `GET/PUT /api/spkb/settings` & `GET/POST /api/spkb/documents` terisolasi per tenant), `src/lib/spkb/spkb-types.ts` (tipe, default multi-tenant, & `buildSpkbPrintHtml` 3 halaman persis template PDF SPKB), `src/components/spkb/SpkbTemplateSettingsModal.tsx` (pengaturan logo PT/proyek, kop surat, rekening escrow, notaris oleh Admin/Direksi/SM/IT), `src/components/spkb/SpkbDocumentModal.tsx` (form lengkapi data, pratinjau 3 halaman, simpan & cetak PDF), `src/components/PipelinePage.tsx` (tombol `SPKB` untuk tahap `BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`, disembunyikan untuk `SALES_PARTNER`), & `src/components/billing/TransactionsInvoicesPage.tsx` (tombol `Kop & Logo SPKB`).
+- Alasan/keputusan: Pembeli yang sudah booking menerima SPKB resmi dengan kop surat & logo masing-masing developer, sementara penerbitan dibatasi untuk tim internal (SE, SM, Admin, Direksi).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.13s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
+
+## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (tabel `sales_os.spkb_settings` & `sales_os.spkb_documents` + endpoint `GET/PUT /api/spkb/settings` & `GET/POST /api/spkb/documents` terisolasi per tenant), `src/lib/spkb/spkb-types.ts` (tipe, default multi-tenant, & `buildSpkbPrintHtml` 3 halaman persis template PDF SPKB), `src/components/spkb/SpkbTemplateSettingsModal.tsx` (pengaturan logo PT/proyek, kop surat, rekening escrow, notaris oleh Admin/Direksi/SM/IT), `src/components/spkb/SpkbDocumentModal.tsx` (form lengkapi data, pratinjau 3 halaman, simpan & cetak PDF), `src/components/PipelinePage.tsx` (tombol `SPKB` untuk tahap `BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`, disembunyikan untuk `SALES_PARTNER`), & `src/components/billing/TransactionsInvoicesPage.tsx` (tombol `Kop & Logo SPKB`).
+- Alasan/keputusan: Pembeli yang sudah booking menerima SPKB resmi dengan kop surat & logo masing-masing developer, sementara penerbitan dibatasi untuk tim internal (SE, SM, Admin, Direksi).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.13s`, exit 0), & `bun build server/index.ts --target=node` + `node --check` (exit 0).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
+
+## P-235 | 2026-12-07 | Isolasi Penuh State Proyek & Unit Tenant Baru (Hapus Kebocoran Data Dummy/Tenant Lain)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (ketika `authSession.tenantId !== 'andara_rejo_makmur'` atau `/api/tenant/projects` mengembalikan `0` proyek, kosongkan `projects` & `units` menjadi `[]` serta pakai fallback `Belum Ada Proyek` alih-alih `INITIAL_PROJECTS` / `loadAllProjects()` / `loadUnitsForProject()` dari `localStorage`; cegah `direksiPortfolioProjects` membaca unit dummy `localStorage` untuk tenant baru; reset state `projects`, `units`, & `realSummary` saat `onImpersonateUser`).
+- Alasan/keputusan: Sebelumnya tenant baru (`andara_rejo`) yang belum punya proyek tetap mewarisi 4 proyek dummy `The Park Townhouse` dan angka omzet/unit dari `localStorage` di Dashboard Direksi.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.17s`, exit 0), push ke `origin/IT-kantor` (`ff907cb`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`WEB:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-234 | 2026-12-07 | Sinkronkan Tenant Baru di `registerUserAccount` & `GET /api/superadmin/hierarchy`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (`registerUserAccount` kini juga menyisipkan baris ke `sales_os.tenants`), & `server/index.ts` (`GET /api/superadmin/hierarchy` menggabungkan `tenant_id` dari `app_users` yang belum tercatat di `tenants` agar akun seperti `andara_rejo` / `taufika@gmail.com` tetap tampil di Hierarki Tenant & Support).
+- Alasan/keputusan: Sebelumnya akun developer dari jalur lama hanya tersimpan di `app_users` tanpa entri `tenants`, sehingga tidak muncul di panel IT Internal (`SUPERADMIN_IT`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` + `node --check` (exit 0), & deploy `P-233` + `P-234` ke `contabo-vps` via `cerberus` (`WEB:200`, `developer-sales-os-api` `pid 1925` online, WA Baileys aktif).
+- Berikutnya: -
+
+## P-233 | 2026-12-07 | Arahkan Tab `Daftar Developer` ke Alur Resmi Pilih Paket & Pembayaran (`/daftar/:plan`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoginModal.tsx` (hapus form pendaftaran cepat yang langsung membuat akun via `registerWithServer`, ganti tab `Daftar Developer` menjadi pilihan paket `Gold`/`Platinum`/`Diamond` yang mengarahkan ke `/daftar/:plan` di `OnboardingRegistrationPage` agar akun developer hanya aktif setelah pemilihan paket, setup proyek, & pembayaran lunas).
+- Alasan/keputusan: Mencegah pembuatan akun developer baru tanpa melewati pemilihan paket dan pembayaran paket.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.43s`, exit 0), & deploy `dist/` ke `contabo-vps` via `cerberus` (`WEB:200`).
+- Berikutnya: -
+
+## P-233 | 2026-12-07 | Arahkan Tab `Daftar Developer` ke Alur Resmi Pilih Paket & Pembayaran (`/daftar/:plan`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoginModal.tsx` (hapus form pendaftaran cepat yang langsung membuat akun via `registerWithServer`, ganti tab `Daftar Developer` menjadi pilihan paket `Gold`/`Platinum`/`Diamond` yang mengarahkan ke `/daftar/:plan` di `OnboardingRegistrationPage` agar akun developer hanya aktif setelah pemilihan paket, setup proyek, & pembayaran lunas).
+- Alasan/keputusan: Mencegah pembuatan akun developer baru tanpa melewati pemilihan paket dan pembayaran paket.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.43s`, exit 0), & deploy `dist/` ke `contabo-vps` via `cerberus` (`WEB:200`).
+- Berikutnya: -
+
+## P-232 | 2026-12-07 | Kode Referral Unik per Akun & List Proyek Tanpa Dropdown untuk Mitra + Sinkron Brosur/99 Keunggulan
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (ganti `partnerSlug` statis `DIMAS-SP`/`ANITA-RP` menjadi `buildPartnerReferralCode` unik per email/akun; hapus fallback `totalLinkClicks` ke semua akun; ubah **Daftar Developer & Proyek Tersedia** dari dropdown menjadi list proyek per developer dengan tombol `Salin Link`, `WA`, hitungan klik per proyek, & `Pilih Proyek` yang menyimpan `saveSelectedProjectId` + `saveAuthSession`), & `src/App.tsx` (sinkronkan `activeProjectId` & `activeDeveloperName` dengan proyek/developer yang dipilih agar **Brosur & Materi Promo** dan **99 Keunggulan Unit** ikut berubah).
+- Alasan/keputusan: Menghilangkan bug 11 klik tersambung ke semua akun Sales Partner, membuat link referral terpisah per proyek tanpa dropdown, dan memastikan Brosur + 99 Keunggulan mengikuti proyek & developer pilihan mitra.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 1.96s`), push ke `origin/IT-kantor` (`e54f502`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` via `cerberus` (`WEB:200`, backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-231 | 2026-12-07 | Tambah Menu `Buat Akun & Daftar Mitra` di Sidebar `SUPERADMIN_IT` & Buka Akses Folder Download APK
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (tambahkan tombol menu `Buat Akun & Daftar Mitra` di sidebar `SUPERADMIN_IT` yang membuka `org_users` / `OrgUserManagementPage`), & server `contabo-vps` (`chmod 755 /var/www/developer-sales-os/download` + `chmod 644 .../DeveloperSalesOS.apk` agar Nginx mengirim APK `application/octet-stream`, bukan fallback `.html`).
+- Alasan/keputusan: User login sebagai `SUPERADMIN_IT` (`Arya Wicaksana`), sedangkan `P-229` baru memasangnya di role `IT`; sekaligus memperbaiki download APK Android yang sempat mengunduh `index.html`.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build` (`✓ built in 1.19s`), `curl -sI https://developerproperti.giivepro.com/download/DeveloperSalesOS.apk` (`HTTP/2 200`, `application/octet-stream`, `19727037` bytes), & deploy `P-230` + `P-231` (frontend `dist/` + backend `dist-server.mjs`) ke `contabo-vps` via user `cerberus` (`WEB:200`, `POST /api/auth/register-partner` aktif, `developer-sales-os-api` `pid 62989` online & WA Baileys aktif).
+- Berikutnya: -
+
+## P-230 | 2026-12-07 | Pisahkan Pendaftaran `Sales Partner` & `Referral Partner` dari Pendaftaran Developer Baru
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambah `registerPartnerAccount` dengan validasi opsional `seTeamCode` `SE-XXXXXX`), `server/index.ts` (endpoint publik `POST /api/auth/register-partner`), `src/lib/auth/dummy-accounts.ts` (tambah `registerPartnerWithServer`), & `src/components/LoginModal.tsx` (pisahkan tab/form `Daftar Mitra` khusus `SALES_PARTNER` 1,75% & `REFERRAL_PARTNER` 0,5% dari tab/form `Daftar Developer`).
+- Alasan/keputusan: Pendaftaran Sales Partner dan Referral tidak lagi bercampur di form pendaftaran developer baru.
+- Verifikasi: `rtk bun run typecheck` & `rtk bun run build` (`✓ built in 1.33s`).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
+
+## P-230 | 2026-12-07 | Pisahkan Pendaftaran `Sales Partner` & `Referral Partner` dari Pendaftaran Developer Baru
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambah `registerPartnerAccount` dengan validasi opsional `seTeamCode` `SE-XXXXXX`), `server/index.ts` (endpoint publik `POST /api/auth/register-partner`), `src/lib/auth/dummy-accounts.ts` (tambah `registerPartnerWithServer`), & `src/components/LoginModal.tsx` (pisahkan tab/form `Daftar Mitra` khusus `SALES_PARTNER` 1,75% & `REFERRAL_PARTNER` 0,5% dari tab/form `Daftar Developer`).
+- Alasan/keputusan: Pendaftaran Sales Partner dan Referral tidak lagi bercampur di form pendaftaran developer baru.
+- Verifikasi: `rtk bun run typecheck` & `rtk bun run build` (`✓ built in 1.33s`).
+- Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
+
+## P-229 | 2026-12-07 | Panel Buat Akun & Daftar `SALES_PARTNER` / `REFERRAL_PARTNER` di Portal IT Internal
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (ganti panel `#manage-users` milik role `IT` dari state lokal dummy ke `<OrgUserManagementPage />` yang tersambung DB asli `/api/org/users`, perbarui label sidebar & bersihkan state/import lama), & `src/components/OrgUserManagementPage.tsx` (tambahkan tombol cepat `+ Sales Partner` & `+ Referral` beserta ringkasan jumlah akun `Sales Partner` & `Referral` di KPI card serta filter cepat per role).
+- Alasan/keputusan: Memungkinkan IT internal langsung membuat, melihat daftar, dan mengelola akun `Sales Partner` & `Referral Partner` (serta role internal lain) secara real-time ke PostgreSQL.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.25s`), push ke `origin/IT-kantor` (`a4e3184`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` via user `cerberus` (HTTP `200`, layanan backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-228 | 2026-12-05 | Pisahkan Tombol `Lead Pool` dari Barisan Tab Filter di Pipeline
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PipelinePage.tsx` (keluarkan `Lead Pool` dari barisan tab filter horizontal dan tampilkan sebagai tombol terpisah yang menonjol di baris toolbar pencarian sebelah indikator jumlah prospek, disembunyikan untuk `SALES_PARTNER`).
+- Alasan/keputusan: Agar `Lead Pool` langsung terlihat tanpa perlu scroll di barisan filter pipeline.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.61s`), push ke `origin/IT-kantor` (`972b3b7`), deploy frontend `dist/` ke `contabo-vps:/var/www/developer-sales-os` (HTTP `200`, layanan backend/WA Baileys tidak disentuh).
+- Berikutnya: -
+
+## P-227 | 2026-12-05 | Selalu Tampilkan Panel Follow-Up WA di `SE` untuk Lead dari Mitra Tanpa Analisis AI
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PipelinePage.tsx` (ubah guard grid kartu lead dari `(analysis || isAiWorking)` menjadi `(analysis || isAiWorking || !isSalesPartner)` + tampilkan ringkasan fallback di kolom kiri jika `analysis` masih kosong, sehingga `SE` tetap melihat panel Pratinjau & Kirim WA untuk lead dari `Referral`/`Sales Partner`, sementara `SALES_PARTNER` tetap tidak melihat WA Baileys).
+- Alasan/keputusan: Sebelumnya lead yang masuk lewat `/api/referrals` tanpa baris `lead_ai_analyses` tidak memunculkan tombol Follow Up WA di portal `SE`.
+- Verifikasi: `rtk bun run build` & push ke `origin/IT-kantor`.
+- Berikutnya: Deploy frontend ke `contabo-vps` bila disetujui.
+
+## P-226 | 2026-12-04 | Fitur Lepas & Alihkan Relasi `SE` ↔ `SM` dalam Satu Tenant
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (perkaya `getOrCreateTeamCode` dengan `seMembers`, `otherSms`, `availableSms` per tenant, dan tambah `unlinkOrReassignSeFromSm`), `server/index.ts` (tambah endpoint `POST /api/org/unlink-sm` + audit log), & `src/components/OrgTeamCodeCard.tsx` (tombol `Lepas dari SM` + dropdown `Pindah ke SM lain` untuk `SE`, serta daftar `SE` tim lengkap dengan `Alihkan ke SM...` & `Lepas SE` untuk `SM` beserta dialog peringatan konfirmasi).
+- Alasan/keputusan: Memungkinkan `SE` dan `SM` dalam satu tenant memutus, mengganti, atau mengalihkan pembinaan antar-`SM`.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (izinkan `POST /api/partners/unlink-se`), `server/index.ts` (tambah `POST /api/partners/unlink-se`: jika diputus mitra, lead lama tetap ditangani SE lama; jika diputus `SE`, lead aktif dibawa kembali oleh mitra ke `owner_se_email` & `supervisor_se_email = NULL`; serta `assign-se`/`link-se-code` hanya menautkan `referral_leads` yang belum punya pembina), & `src/components/ReferralProgramPage.tsx` (tombol `Lepas SE` di portal mitra & `Lepas Mitra` di portal `SE` lengkap dengan dialog peringatan konfirmasi).
+- Alasan/keputusan: Memberikan kendali dua arah untuk memutus tautan mitra dengan aturan kepemilikan lead sesuai pihak pemutus.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (izinkan `POST /api/partners/unlink-se`), `server/index.ts` (tambah `POST /api/partners/unlink-se`: jika diputus mitra, lead lama tetap ditangani SE lama; jika diputus `SE`, lead aktif dibawa kembali oleh mitra ke `owner_se_email` & `supervisor_se_email = NULL`; serta `assign-se`/`link-se-code` hanya menautkan `referral_leads` yang belum punya pembina), & `src/components/ReferralProgramPage.tsx` (tombol `Lepas SE` di portal mitra & `Lepas Mitra` di portal `SE` lengkap dengan dialog peringatan konfirmasi).
+- Alasan/keputusan: Memberikan kendali dua arah untuk memutus tautan mitra dengan aturan kepemilikan lead sesuai pihak pemutus.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-224 | 2026-12-04 | Kunci Kuota User, Paket UI Per-Tenant & Automasi WA untuk Paket Gold
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (panggil `checkTenantUserQuota` pada `POST /api/org/users` dengan respons `403`, serta guard `resolveEffectiveTenantPlan` pada `/api/wa/connect`, `/api/wa/ingest-inbound`, `/api/wa/send-message` agar paket `gold` terkunci dengan `403`), & `src/App.tsx` (ubah `effectivePlanCode` agar mengambil `planCode` aktual dari `GET /api/billing/summary` per `tenantId`, bukan hardcode `dev-001`).
+- Alasan/keputusan: Memastikan pengubahan paket tenant ke `gold`/`platinum`/`diamond` benar-benar mengunci kuota user, AI Activity Guide, dan automasi WA secara end-to-end.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Siap di-push ke `IT-kantor` bila diminta.
+
+## P-223 | 2026-12-04 | Sinkronkan Lead Pipeline Milik `SALES_PARTNER` ke Tabel Dashboard Sales Mitra
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/referrals` untuk `SALES_PARTNER` ikut menggabungkan lead dari `sales_os.pipeline_leads` milik `owner_se_email = user.email` yang belum tercatat di `referral_leads`, lengkap dengan `pipeline_stage`, `bant_total`, dan `grade`), & `src/components/ReferralProgramPage.tsx` (tampilkan `BANT` & `Pipeline` stage di tabel dashboard, serta nonaktifkan masking PII untuk `SALES_PARTNER` agar bisa memantau leadnya sendiri).
+- Alasan/keputusan: Sebelumnya lead `SALES_PARTNER` yang sudah ada di `/pipeline` tidak muncul di tabel Dashboard Sales Mitra.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-222 | 2026-12-04 | Sembunyikan Switcher `Proyek Aktif` & `+ Tambah Proyek` untuk `SP`, `Referral`, dan `Clipper`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (sembunyikan switcher `Proyek Aktif` + `+ Tambah` di sidebar serta dropdown proyek + `+ Tambah Proyek` di topbar untuk `SALES_PARTNER`, `REFERRAL_PARTNER`, dan `CLIPPER` karena fitur tersebut khusus internal per tenant).
+- Alasan/keputusan: Mitra eksternal memilih developer/proyek lewat panel **Daftar Developer & Proyek Tersedia**, bukan switcher/pembuat proyek internal tenant.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-221 | 2026-12-04 | Ubah Daftar Developer & Proyek `SP`/`Referral` Menjadi List Horizontal dengan Dropdown Proyek
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (ubah grid kartu **Daftar Developer & Proyek Tersedia** menjadi list horizontal scrollable dan ganti daftar chip proyek menjadi dropdown `<select>` proyek agar mudah dipilih per developer).
+- Alasan/keputusan: Tampilan lebih ringkas saat jumlah developer & proyek bertambah banyak.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-220 | 2026-12-04 | Daftar Developer / Tenant & Proyek Tersedia untuk `SP` & `Referral`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/partner-access.ts` (izinkan `GET /api/partners/marketplace-tenants` & `POST /api/partners/switch-tenant`), `server/index.ts` (endpoint daftar tenant/developer aktif beserta proyek & `SE`-nya, serta endpoint pindah tenant aktif untuk `SP`/`Referral`), & `src/components/ReferralProgramPage.tsx` (tampilkan panel **Daftar Developer & Proyek Tersedia** dengan tombol `Jualkan Developer Ini` pada portal `SP` & `Referral`).
+- Alasan/keputusan: Memungkinkan `Sales Partner` dan `Referral Partner` melihat serta memilih developer/proyek lain untuk dipasarkan.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-219 | 2026-12-04 | Sesuaikan Modal `Kustomisasi Skema` Mengikuti Tab Aktif (`Referral Partner` vs `Sales Partner`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (tampilkan Skema Referral Partner saat tab `Referral Partner` aktif dan Skema Sales Partner saat tab `Sales Partner` aktif, termasuk untuk `SE`).
+- Alasan/keputusan: Sebelumnya `Skema 2: Sales Partner` disembunyikan untuk `SE` dan `Skema 1: Referral Partner` selalu tampil di tab mana pun.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-218 | 2026-12-04 | Tampilkan Daftar SE per Tenant & Seluruh SP/Referral yang Bisa Dipilih `SE`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/partners/roster` kini mengembalikan `tenantId`, daftar seluruh `SP`/`Referral` di tenant beserta status pembina saat ini, dan daftar `SE` aktif lengkap dengan `team_code` & `tenant_id`), & `src/components/ReferralProgramPage.tsx` (tampilkan badge `Tenant`, panel **Daftar SE di Tenant**, filter `Semua SP & Referral` vs `Mitra Saya`, serta tombol `Pilih & Tautkan` pada setiap kartu mitra agar `SE` bisa memilih mitra binaannya).
+- Alasan/keputusan: Memudahkan `SE` melihat seluruh `SE`, `SP`, dan `Referral` di tenant aktif serta memilih/menautkan mitra ke pengawasannya.
+- Verifikasi: `rtk bun run build`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-217 | 2026-12-04 | Pemetaan Multi-SE Dinamis via Kode SE (`SE-XXXXXX`) untuk SP & Referral Baru
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (batasi auto-link default hanya untuk akun demo seed agar SP/Referral baru tidak otomatis masuk ke SE Raka, serta dukung `supervisorSeEmail` saat `createTenantUser`), `server/partner-access.ts` (izinkan `POST /api/partners/link-se-code`), `server/index.ts` (kembalikan `seTeamCode` pada `GET /api/partners/roster`, tambah `POST /api/partners/link-se-code`, dan batasi `GET /api/referrals` milik `SE` hanya ke `supervisor_se_email` miliknya), & `src/components/ReferralProgramPage.tsx` (tampilkan `Kode SE Anda` pada portal `SE` dan input `Tautkan SE` pada portal `SP`/`Referral`).
+- Alasan/keputusan: Mendukung banyak `SE` berbeda sehingga setiap `SP`/`Referral` baru terhubung ke `SE` pembinanya masing-masing via kode tim `SE`.
+- Verifikasi: `rtk bun run build` & `rtk bun test`.
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-216 | 2026-12-04 | Sembunyikan Tombol `Tarik Saldo` untuk `SE` / Role Internal
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/creator/PartnerWalletSection.tsx` (sembunyikan tombol `Tarik Saldo` ketika `canApprove` bernilai `true` agar hanya mitra eksternal yang bisa mengajukan penarikan saldo, bukan `SE`/internal).
+- Alasan/keputusan: `SE` tidak menarik saldo mitra melainkan hanya memantau/memvalidasi pencairan.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-215 | 2026-12-04 | Jembatan Sistem `SE` ↔ `SP` ↔ `Referral` (Hirarki Pembina, Auto-Sync, Anti-Konflik 30 Hari & SLA)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts` (tambah `supervisor_se_email` di `app_users` + auto-tautkan mitra eksternal ke `SE` default), `server/partner-access.ts` (izinkan `GET /api/partners/roster`), `server/index.ts` (tambah `GET /api/partners/roster` & `POST /api/partners/assign-se`, perluas `GET`/`PATCH /api/pipeline/leads` agar `SE` bisa melihat & mengupdate lead mitra binaannya, auto-sync stage Pipeline ke `referral_leads` + `SIAP_CAIR` + `lead_response_minutes` / `sla_breach`, validasi anti-konflik WA 30 hari, serta scope `GET`/`POST /api/referrals` per mitra & `SE` pembina), & `src/components/ReferralProgramPage.tsx` (tampilkan badge `SE Pembina` di portal mitra & panel daftar mitra binaan di portal `SE`/manajer).
+- Alasan/keputusan: Menjembatani alur pengawasan `SE` atas `SALES_PARTNER` dan `REFERRAL_PARTNER` secara end-to-end tanpa isolasi data.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.59s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-214 | 2026-12-04 | Sembunyikan `+ Input Lead Mitra` pada Portal `SE` di Program Referral
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (sembunyikan tombol `+ Input Lead Mitra` ketika `userRole === 'SE'` karena `SE` membawahi/mengawasi `SALES_PARTNER` dan `REFERRAL_PARTNER`).
+- Alasan/keputusan: `SE` tidak menginput lead mitra, melainkan menerima/mengawasi prospek dari `SP` & `Referral`.
+- Verifikasi: `rtk bun run build` (`✓ built in ...`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-213 | 2026-12-04 | Satukan Form Input Lead `SALES_PARTNER` di Dashboard & Opsionalkan Kode Konten
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx` (lengkapi form `+ Input Lead Mitra` untuk `SALES_PARTNER` dengan Domisili, Sumber Lead, Kode Konten/Iklan opsional, Skema Pembayaran, Skor BANT 0–3, Catatan Kebutuhan, dan simpan ke `/api/pipeline/leads` + `/api/referrals`), & `src/components/PipelinePage.tsx` (sembunyikan tombol `+ Input Lead Baru` untuk `SALES_PARTNER` agar `/pipeline` khusus follow-up, serta kosongkan default `Kode Konten / Iklan` menjadi opsional).
+- Alasan/keputusan: Menghilangkan duplikasi input lead antara Dashboard Sales Mitra dan Pipeline Lead, sekaligus memastikan kode konten bisa dikosongkan.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.22s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-212 | 2026-12-04 | Set Default Fee Referral `0,5%` & Sales Partner `1,75%`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/foundations/partner-scheme-config.ts` (`referralPartner.defaultAmount: 0.5`, `salesPartner.commissionPercent: 1.75`), & `src/components/ReferralProgramPage.tsx` (ubah `step` input persentase ke `0.25` dan keterangan default `0,5%`).
+- Alasan/keputusan: Menyesuaikan besaran komisi mitra sesuai kebijakan terbaru (0,5% Referral & 1,75% Sales Partner).
+- Verifikasi: `rtk bun run build` (`✓ built in 1.20s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-211 | 2026-12-04 | Samakan Menu Mobile (`MobileBottomNav` & `MobileMoreSheet`) Mitra Eksternal dengan Desktop
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/components/mobile/MobileMoreSheet.tsx` (kosongkan `projectMenuItems` untuk `SALES_PARTNER`, `REFERRAL_PARTNER`, & `CLIPPER` agar modul internal seperti Control Tower, Vault KPR, Playbook, Target Penjualan tidak tampil; tambah `Pipeline Lead` di `roleQuickActions` `SALES_PARTNER`), `src/components/mobile/MobileBottomNav.tsx` (tambah navigasi khusus `SALES_PARTNER_NAV_ITEMS` & `PARTNER_NAV_ITEMS` sesuai sidebar desktop), & `src/App.tsx` (hubungkan tab `kb` & `surat_cinta` pada `handleMobileTabSelect` & `MobileBottomNav`).
+- Alasan/keputusan: Sebelumnya menu mobile mitra eksternal menampilkan seluruh modul internal proyek yang seharusnya tersembunyi seperti di desktop.
+- Verifikasi: `rtk bun run build` (`✓ built in 1.16s`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-210 | 2026-12-03 | Sembunyikan Fitur WA Baileys pada Portal `SALES_PARTNER`
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (ubah label sidebar `SALES_PARTNER` dari `Pipeline & WA AI` menjadi `Pipeline Lead`), & `src/components/PipelinePage.tsx` (ketika `role === 'SALES_PARTNER'`, sembunyikan tombol `Hubungkan WA (QR)`, `Diskonek WA`, `Proses Pesan WA`, panel `Integrasi WhatsApp Khusus SE (Baileys Engine)`, panel pratinjau chat WA di kartu lead, tombol `Atur Jadwal Follow-Up AI`, serta lewati fetch `/api/wa/status`).
+- Alasan/keputusan: Sales Partner eksternal hanya mengelola pipeline lead miliknya dan tidak memakai WhatsApp Baileys internal.
+- Verifikasi: `rtk bun run build` (`✓ built in 950ms`).
+- Berikutnya: Push ke `IT-kantor` selesai.
+
+## P-209 | 2026-12-03 | Deteksi Views Otomatis dari URL Video Konten Clipper (Tanpa Input Manual)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` & `server/partner-access.ts` (`POST/PATCH /api/clipper-views` otomatis mengambil jumlah views dari metadata publik URL video YouTube/Shorts/TikTok/Instagram Reels dan menghitung Rp 3.000/1.000 views; jika platform membatasi akses publik, status `PERLU_VERIFIKASI_ADMIN`), & `src/components/creator/ClipperPortalPage.tsx` (hapus input manual `Jumlah Views`, ganti dengan **URL Video Konten** + tombol **Cek Ulang**).
+- Alasan/keputusan: Mencegah input jumlah views manual oleh Clipper; views dibaca langsung dari kontennya.
+- Verifikasi: `rtk bun run build` (`✓ built in 965ms`) & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Restart backend lokal agar endpoint baru & auto-fetch views aktif.
+
+## P-208 | 2026-12-03 | Daftar Link Clipper, Saldo & Penarikan Dana Mitra (3rb/1000 Views & 3rb/Visit)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` & `server/partner-access.ts` (tabel & endpoint `/api/partner-withdrawals` dan `/api/clipper-views` dengan tarif Rp 3.000/1.000 views), `src/components/creator/PartnerWalletSection.tsx` (baru — komponen Saldo Tersedia, pengajuan Tarik Saldo, & riwayat transfer), `src/components/creator/ClipperPortalPage.tsx` (tampilkan daftar seluruh link pelacakan + form lapor views + wallet), & `src/components/ReferralProgramPage.tsx` (panel saldo Rp 3.000/lead visit + komisi 2% siap cair + penarikan dana).
+- Alasan/keputusan: Memberikan transparansi daftar link Clipper dan fitur saldo/penarikan uang untuk seluruh mitra (`CLIPPER`, `REFERRAL_PARTNER`, `SALES_PARTNER`).
+- Verifikasi: `rtk bun run build` (`✓ built in 1.05s`) & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Restart backend lokal bila ingin langsung menguji endpoint baru `/api/partner-withdrawals` & `/api/clipper-views`.
+
+## P-207 | 2026-12-03 | Tambah Role & Portal Login `CLIPPER` (`Afiliator Clipper`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai
+- Ubah: `src/data.ts` (tambah `CLIPPER` ke `RoleKey` & `USERS_BY_ROLE`), `server/partner-access.ts` (tambah `CLIPPER` ke `ExternalPartnerRole` & izinkan `/api/creators`), `server/auth.ts` & `src/components/OrgUserManagementPage.tsx` (dukung pembuatan/kelola user `CLIPPER`), `src/components/creator/ClipperPortalPage.tsx` (baru — generator kode `AC-xxxx`, smart link tracking, klik, & plafon bulanan), `src/App.tsx` & `src/components/mobile/MobileMoreSheet.tsx` (routing & sidebar `Portal Clipper`).
+- Alasan/keputusan: Memberikan akun login khusus bagi Afiliator Clipper agar bisa mengambil smart tracking link dan memantau klik/insentifnya mandiri.
+- Verifikasi: Seed `reza.clipper@gmail.com` (`CLIPPER`) ke PostgreSQL, `rtk bun test tests/developer-user-management.test.ts` (7 pass, 0 fail), `rtk bun run build` (`✓ built in 1.17s`), & `rtk bun build server/index.ts --outfile dist/server.mjs --target=node`.
+- Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-213 | 2026-12-08 | Uji Mobile Proxy 4G HP Fisik (USB Redmi Note 10S → `sing-box` Kill-Switch `phone-01`) + Panel Live Monitor Cloudphone di Hermes + Playbook `uiautomator2`
 - Oleh: Saya (IT-kantor)

@@ -9,6 +9,7 @@ import {
   PhoneCall,
   Database,
   HeartHandshake,
+  ReceiptText,
 } from 'lucide-react';
 
 export type MobileNavTab =
@@ -20,6 +21,7 @@ export type MobileNavTab =
   | 'lapangan'
   | 'kb'
   | 'surat_cinta'
+  | 'pricelist'
   | 'lainnya';
 
 interface MobileBottomNavProps {
@@ -73,6 +75,7 @@ const PARTNER_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'kb', label: 'Brosur', icon: Database },
+  { id: 'pricelist', label: 'Pricelist', icon: ReceiptText },
   { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];

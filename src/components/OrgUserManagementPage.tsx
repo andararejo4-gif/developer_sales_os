@@ -46,6 +46,7 @@ const BASIC_ROLE_LABELS: Record<string, string> = {
   SALES_PARTNER: 'Sales Partner / Agen',
   REFERRAL_PARTNER: 'Referral Partner',
   CLIPPER: 'Afiliator Clipper',
+  LANDOWNER: 'Pemilik Lahan KSO (Read-Only)',
 };
 
 function getAuthHeaders(): HeadersInit {
@@ -72,6 +73,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
     'SALES_PARTNER',
     'REFERRAL_PARTNER',
     'CLIPPER',
+    'LANDOWNER',
   ]);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -319,6 +321,13 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
 
   const activeCount = users.filter((u) => u.isActive).length;
   const inactiveCount = users.length - activeCount;
+  const salesPartnerCount = users.filter((u) => u.role.toUpperCase() === 'SALES_PARTNER').length;
+  const referralPartnerCount = users.filter((u) => u.role.toUpperCase() === 'REFERRAL_PARTNER').length;
+
+  const openAddFormWithRole = (presetRole: string) => {
+    setRole(presetRole);
+    setShowAddForm(true);
+  };
 
   return (
     <div className="space-y-6 pb-20 md:pb-8">
@@ -332,14 +341,14 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="text-lg sm:text-xl font-extrabold text-espresso">
-                  Manajemen User Organisasi (6 Role Utama)
+                  Manajemen Akun &amp; Mitra Organisasi
                 </h1>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-olive/10 text-olive text-[11px] font-bold border border-olive/20">
                   <ShieldCheck className="size-3" /> CRUD Lengkap · DB Asli
                 </span>
               </div>
               <p className="text-xs text-warmmuted mt-1">
-                {projectName} · Kelola akun tim (IT, SM, SE, Owner/Direksi, Admin, TL), ubah role, reset kata sandi, dan status akses.
+                {projectName} · Kelola akun internal, <strong>Sales Partner</strong>, dan <strong>Referral Partner</strong>, ubah role, reset kata sandi, dan status akses.
               </p>
             </div>
           </div>
@@ -351,6 +360,20 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
               className="h-9 sm:h-10 px-3 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
             >
               <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} /> Segarkan
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddFormWithRole('SALES_PARTNER')}
+              className="h-9 sm:h-10 px-3 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus className="size-3.5" /> + Sales Partner
+            </button>
+            <button
+              type="button"
+              onClick={() => openAddFormWithRole('REFERRAL_PARTNER')}
+              className="h-9 sm:h-10 px-3 rounded-xl border border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-900 text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <UserPlus className="size-3.5" /> + Referral
             </button>
             <button
               type="button"
@@ -384,10 +407,24 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
           </span>
         </div>
         <div className="bg-white border border-warmborder rounded-xl p-4">
-          <span className="text-[11px] text-warmmuted block">6 Role Utama</span>
-          <span className="text-xs font-bold text-espresso mt-2 block">
-            IT · SM · SE · Owner · Admin · TL
-          </span>
+          <span className="text-[11px] text-warmmuted block">Mitra Penjualan &amp; Referral</span>
+          <div className="flex items-center gap-3 mt-1.5 text-xs font-bold">
+            <button
+              type="button"
+              onClick={() => setFilterRole('SALES_PARTNER')}
+              className="text-amber-800 hover:underline cursor-pointer"
+            >
+              {salesPartnerCount} Sales Partner
+            </button>
+            <span className="text-warmborder">·</span>
+            <button
+              type="button"
+              onClick={() => setFilterRole('REFERRAL_PARTNER')}
+              className="text-emerald-800 hover:underline cursor-pointer"
+            >
+              {referralPartnerCount} Referral
+            </button>
+          </div>
         </div>
       </div>
 

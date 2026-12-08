@@ -13,7 +13,8 @@ export type RoleKey =
   | 'SUPERADMIN_IT'
   | 'REFERRAL_PARTNER'
   | 'SALES_PARTNER'
-  | 'CLIPPER';
+  | 'CLIPPER'
+  | 'LANDOWNER';
 
 export interface UserProfile {
   name: string;
@@ -145,6 +146,16 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     noWa: '+6285811223344',
     avatarText: 'RA',
     badge: 'Clipper · Afiliator Konten',
+    proyek: 'The Park Townhouse Sukoharjo',
+  },
+  LANDOWNER: {
+    name: 'Pemilik Lahan KSO',
+    role: 'LANDOWNER',
+    roleLabel: 'Pemilik Lahan KSO (Read-Only)',
+    email: 'landowner@andararejomakmur.co.id',
+    noWa: '+6281200000000',
+    avatarText: 'PL',
+    badge: 'Landowner · Portal KSO',
     proyek: 'The Park Townhouse Sukoharjo',
   },
 };

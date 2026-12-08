@@ -160,6 +160,18 @@ interface JalurProyekProps {
   onClose?: () => void;
 }
 
+const STAGE_ICON_BY_KEY = new Map<string, typeof FileText>(
+  PIPELINE_STAGES.map((s) => [s.key, s.icon])
+);
+
+function hydrateStageIcons(items: ProjectStageItem[]): ProjectStageItem[] {
+  if (!Array.isArray(items)) return [];
+  return items.map((s) => ({
+    ...s,
+    icon: STAGE_ICON_BY_KEY.get(s.key) || FileText,
+  }));
+}
+
 function buildInitialStages(
   katalogFile?: string,
   pricelistFile?: string,
@@ -184,16 +196,14 @@ export function JalurProyek({
   const projectId = project?.id || "the-park-sukoharjo";
 
   const [stages, setStages] = useState<ProjectStageItem[]>(() => {
-    return loadPersistedState<ProjectStageItem[]>(
-      `devos_jalur_stages_${projectId}`,
-      [],
+    return hydrateStageIcons(
+      loadPersistedState<ProjectStageItem[]>(`devos_jalur_stages_${projectId}`, [])
     );
   });
 
   useEffect(() => {
-    const loaded = loadPersistedState<ProjectStageItem[]>(
-      `devos_jalur_stages_${projectId}`,
-      [],
+    const loaded = hydrateStageIcons(
+      loadPersistedState<ProjectStageItem[]>(`devos_jalur_stages_${projectId}`, [])
     );
     setStages(loaded);
   }, [projectId]);
@@ -588,7 +598,7 @@ export function JalurProyek({
           ) : (
             <div className="grid grid-cols-1 gap-3.5">
               {stages.map((stage) => {
-                const Icon = stage.icon;
+                const Icon = STAGE_ICON_BY_KEY.get(stage.key) || FileText;
                 const isCompleted = stage.status === "COMPLETED";
                 const isReady = stage.status === "READY";
 

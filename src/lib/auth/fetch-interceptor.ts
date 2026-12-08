@@ -1,5 +1,5 @@
 import type { AuthSession } from './dummy-accounts';
-import { AUTH_STORAGE_KEY } from './dummy-accounts';
+import { AUTH_STORAGE_KEY, isImpersonating } from './dummy-accounts';
 
 let installed = false;
 
@@ -21,6 +21,14 @@ export function installAuthFetchInterceptor(): void {
         const session = JSON.parse(raw) as AuthSession;
         if (session?.token && !headers.has('Authorization')) {
           headers.set('Authorization', `Bearer ${session.token}`);
+        }
+        if (isImpersonating()) {
+          if (session?.tenantId && !headers.has('X-Impersonate-Tenant')) {
+            headers.set('X-Impersonate-Tenant', session.tenantId);
+          }
+          if (session?.email && !headers.has('X-Impersonate-Email')) {
+            headers.set('X-Impersonate-Email', session.email);
+          }
         }
       }
     } catch {

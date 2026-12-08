@@ -31,6 +31,8 @@ import {
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
 import { TaskInboxTab } from './pipeline/TaskInboxTab';
 import { BuyerPackModal } from './pipeline/BuyerPackModal';
+import { SpkbDocumentModal, type SpkbLeadInput } from './spkb/SpkbDocumentModal';
+import { loadSavedProjectId } from '../lib/projects/projects-data';
 import {
   PLAYBOOK_PIPELINE_STAGES,
   PLAYBOOK_BUYER_PERSONAS,
@@ -250,6 +252,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [followupTargetLeadId, setFollowupTargetLeadId] = useState<string | null>(null);
   const followupSectionRef = useRef<HTMLDivElement | null>(null);
   const [buyerPackTargetLead, setBuyerPackTargetLead] = useState<PipelineLeadRecord | null>(null);
+  const [spkbTargetLead, setSpkbTargetLead] = useState<SpkbLeadInput | null>(null);
 
   useEffect(() => {
     if (initialFilter) {
@@ -2069,9 +2072,38 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               </select>
             </div>
           )}
-          <span className="text-xs font-bold text-warmmuted shrink-0">
-            Menampilkan {filteredLeads.length} dari {leads.length} prospek
-          </span>
+          <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
+            {!isSalesPartner && (
+              <button
+                type="button"
+                onClick={() => setActiveFilter(activeFilter === 'LEAD_POOL' ? 'ALL' : 'LEAD_POOL')}
+                className={`min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-colors cursor-pointer inline-flex items-center gap-2 border ${
+                  activeFilter === 'LEAD_POOL'
+                    ? 'bg-terracotta text-white border-terracotta shadow-xs'
+                    : leadPoolCount > 0
+                    ? 'bg-amber-50 text-amber-900 border-amber-300 hover:bg-amber-100'
+                    : 'bg-sandstone/70 text-espresso border-warmborder hover:bg-sandstone'
+                }`}
+              >
+                <Users className="size-3.5 shrink-0" />
+                <span>Lead Pool</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
+                    activeFilter === 'LEAD_POOL'
+                      ? 'bg-white text-terracotta'
+                      : leadPoolCount > 0
+                      ? 'bg-terracotta text-white'
+                      : 'bg-warmborder text-espresso'
+                  }`}
+                >
+                  {leadPoolCount}
+                </span>
+              </button>
+            )}
+            <span className="text-xs font-bold text-warmmuted shrink-0">
+              Menampilkan {filteredLeads.length} dari {leads.length} prospek
+            </span>
+          </div>
         </div>
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x pb-1">
@@ -2084,12 +2116,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               label: `Perlu Ditangani`,
               isUrgentTab: true,
               count: needsHandlingCount,
-            },
-            {
-              id: 'LEAD_POOL',
-              label: `Lead Pool (${leadPoolCount})`,
-              isUrgentTab: leadPoolCount > 0,
-              count: leadPoolCount,
             },
             {
               id: 'DEV26_QUARANTINE',
@@ -2414,6 +2440,29 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                         <span className="hidden sm:inline">Buyer Pack</span>
                       </button>
 
+                      {!isSalesPartner &&
+                        ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(lead.stage) && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setSpkbTargetLead({
+                                id: lead.id,
+                                nama: lead.full_name,
+                                noWa: lead.phone_wa,
+                                unitMinat: lead.unit_interest,
+                                hargaUnit: lead.unit_price_idr,
+                                skemaBayar: lead.payment_scheme,
+                                ownerSeName: lead.owner_se_name,
+                              })
+                            }
+                            className="min-h-[44px] px-2 sm:px-3 rounded-xl bg-olive/15 hover:bg-olive/25 text-olive border border-olive/30 text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                            title="Buat & Cetak Surat Pemesanan Kavling & Bangunan (SPKB)"
+                          >
+                            <FileText className="size-3.5 shrink-0" />
+                            <span>SPKB</span>
+                          </button>
+                        )}
+
                       <button
                         type="button"
                         onClick={() => toggleLeadDetail(lead.id)}
@@ -2578,7 +2627,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                     </div>
 
                     {/* Grid Kiri: Analisis AI · Grid Kanan: Preview Tampilan Chat WhatsApp */}
-                    {(analysis || isAiWorking) && (
+                    {(analysis || isAiWorking || !isSalesPartner) && (
                       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
                         <div className={isSalesPartner ? 'lg:col-span-12 space-y-2.5 text-xs' : 'lg:col-span-7 space-y-2.5 text-xs'}>
                           {isAiWorking ? (
@@ -2628,8 +2677,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                 <div className="h-2.5 bg-sandstone rounded-full w-3/4" />
                               </div>
                             </div>
-                          ) : (
-                            analysis && (
+                          ) : analysis ? (
                               <>
                                 <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1">
                                   <p className="font-extrabold text-terracotta flex items-center gap-1.5">
@@ -2676,8 +2724,17 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                   </div>
                                 )}
                               </>
+                            ) : (
+                              <div className="p-3.5 rounded-xl bg-sandstone/60 border border-warmborder space-y-1.5">
+                                <p className="font-bold text-espresso">
+                                  Prospek Siap Di-Follow Up ({lead.source || 'Mitra'})
+                                </p>
+                                <p className="text-warmmuted">
+                                  Belum ada analisis AI untuk prospek ini. Anda dapat langsung mengirim pesan WhatsApp follow-up di sebelah kanan atau klik tombol <strong>AI</strong> untuk membuat analisis BANT.
+                                </p>
+                              </div>
                             )
-                          )}
+                          }
                         </div>
 
                         {/* Sisi Kanan: Preview Tampilan Pesan WhatsApp (Khusus Internal SE) */}
@@ -3242,10 +3299,20 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       {buyerPackTargetLead && (
         <BuyerPackModal
           lead={buyerPackTargetLead}
-          projectName="The Park Townhouse Sukoharjo"
+          projectName={user.proyek || 'The Park Townhouse Sukoharjo'}
           onClose={() => setBuyerPackTargetLead(null)}
         />
       )}
+
+      <SpkbDocumentModal
+        isOpen={Boolean(spkbTargetLead)}
+        onClose={() => setSpkbTargetLead(null)}
+        lead={spkbTargetLead}
+        projectId={loadSavedProjectId() || 'the-park-sukoharjo'}
+        projectName={user.proyek || 'Proyek Aktif'}
+        userRole={role}
+        userName={user.name}
+      />
 
       {toast && (
         <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-espresso text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">

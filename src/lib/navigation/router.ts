@@ -22,7 +22,9 @@ export type DashboardView =
   | 'kpr_bank'
   | 'control_tower'
   | 'org_users'
-  | 'transaksi';
+  | 'transaksi'
+  | 'pricelist'
+  | 'kso';
 
 export const VIEW_PATHS: Record<DashboardView, string> = {
   dashboard: '/dashboard',
@@ -49,6 +51,8 @@ export const VIEW_PATHS: Record<DashboardView, string> = {
   control_tower: '/control-tower',
   org_users: '/kelola-user',
   transaksi: '/transaksi',
+  pricelist: '/pricelist',
+  kso: '/kso-portal',
 };
 
 const PATH_TO_VIEW: Record<string, DashboardView> = Object.entries(VIEW_PATHS).reduce(

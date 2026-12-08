@@ -273,7 +273,7 @@ interface ItCommandCenterDashboardProps {
     auditLogs?: Array<{ id?: string; actor_name?: string; summary?: string; created_at?: string }>;
   } | null;
   onOpenSuperadminModal: () => void;
-  onImpersonateUser?: (user: UserAccountItem, projectId?: string) => void;
+  onImpersonateUser?: (user: UserAccountItem, projectId?: string, tenantId?: string) => void;
 }
 
 export function ItCommandCenterDashboard({
@@ -397,7 +397,7 @@ export function ItCommandCenterDashboard({
   };
 
   // Impersonate / Login Sebagai Akun Ini untuk Membantu Masalah Teknis
-  const handleImpersonate = (u: UserAccountItem, projectId?: string) => {
+  const handleImpersonate = (u: UserAccountItem, projectId?: string, tenantId?: string) => {
     const currentSession = loadAuthSession();
     if (currentSession && (currentSession.role === 'SUPERADMIN_IT' || currentSession.role === 'SUPERADMIN')) {
       saveImpersonatorBackup(currentSession);
@@ -407,6 +407,9 @@ export function ItCommandCenterDashboard({
       role: u.role,
       email: u.email,
       name: `${u.name} (Bantuan IT)`,
+      token: currentSession?.token,
+      tenantId: tenantId || currentSession?.tenantId,
+      projectId,
       loggedInAt: new Date().toISOString(),
     };
     saveAuthSession(supportSession);
@@ -415,7 +418,7 @@ export function ItCommandCenterDashboard({
     }
 
     if (onImpersonateUser) {
-      onImpersonateUser(u, projectId);
+      onImpersonateUser(u, projectId, tenantId);
     } else {
       triggerToast(`Beralih sesi sebagai ${u.name} (${u.roleLabel}).`);
       setTimeout(() => {
@@ -547,17 +550,18 @@ export function ItCommandCenterDashboard({
   };
 
   const filteredHierarchy = hierarchyData.filter((dev) => {
+    const q = searchQuery.toLowerCase();
     const matchDev =
-      dev.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      dev.ownerName.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchProj = dev.projects.some(
+      (dev.companyName || '').toLowerCase().includes(q) ||
+      (dev.ownerName || '').toLowerCase().includes(q);
+    const matchProj = (dev.projects || []).some(
       (p) =>
-        p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        p.users.some(
+        (p?.name || '').toLowerCase().includes(q) ||
+        (p?.users || []).some(
           (u) =>
-            u.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            u.email.toLowerCase().includes(searchQuery.toLowerCase()) ||
-            u.phone.includes(searchQuery)
+            (u?.name || '').toLowerCase().includes(q) ||
+            (u?.email || '').toLowerCase().includes(q) ||
+            (u?.phone || '').includes(searchQuery)
         )
     );
     return matchDev || matchProj;
@@ -852,7 +856,8 @@ export function ItCommandCenterDashboard({
                             status: 'ACTIVE',
                             lastActive: 'Online',
                           },
-                          dev.projects[0]?.id
+                          dev.projects[0]?.id,
+                          dev.id
                         )
                       }
                       className="px-3 py-1.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white font-extrabold text-[11px] flex items-center gap-1.5 cursor-pointer transition-colors shadow-xs"
@@ -964,7 +969,7 @@ export function ItCommandCenterDashboard({
                                           {/* Impersonate button */}
                                           <button
                                             type="button"
-                                            onClick={() => handleImpersonate(u, proj.id)}
+                                            onClick={() => handleImpersonate(u, proj.id, dev.id)}
                                             className="px-2.5 py-1 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-colors"
                                             title="Login sebagai akun ini untuk troubleshoot langsung"
                                           >

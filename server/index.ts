@@ -43,6 +43,7 @@ import {
   generateUniqueTenantId,
   CrossTenantViolationError,
   PLAN_CATALOG_CONFIG,
+  resolveEffectiveTenantPlan,
   resolveStrictTenantId,
   resolveTenantByProjectSlug,
   runOnboardingExtraction,
@@ -156,9 +157,11 @@ import {
   listArchivedTenantUsers,
   listTenantUsers,
   registerUserAccount,
+  registerPartnerAccount,
   revokeSession,
   setupUserTotp,
   startLogin,
+  unlinkOrReassignSeFromSm,
   updateTenantUser,
   updateTenantUserStatus,
   updateUserProfile,
@@ -172,6 +175,18 @@ import {
   saveScopePermissions,
 } from './permissions';
 import { isExternalPartnerRole, isPartnerRequestAllowed } from './partner-access';
+import {
+  getKsoProjectLegalMilestones,
+  getKsoProjectSettlements,
+  getKsoProjectSiteplan,
+  getKsoProjectSummary,
+  isLandownerRequestAllowed,
+  isLandownerRole,
+  listKsoAgreements,
+  recordKsoSettlement,
+  upsertKsoAgreement,
+  upsertKsoLegalMilestone,
+} from './kso';
 import {
   createUnitQuote,
   ensureUnitInventoryTablesAndSeeds,
@@ -1441,6 +1456,65 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/auth/register-partner' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const partnerRole =
+        String(body.partnerRole || '').trim().toUpperCase() === 'REFERRAL_PARTNER'
+          ? 'REFERRAL_PARTNER'
+          : 'SALES_PARTNER';
+      const resReg = await registerPartnerAccount(
+        {
+          partnerRole,
+          name: String(body.name || ''),
+          email: String(body.email || ''),
+          phone: String(body.phone || ''),
+          password: String(body.password || ''),
+          seTeamCode: body.seTeamCode ? String(body.seTeamCode) : undefined,
+        },
+        {
+          userAgent: String(req.headers['user-agent'] || ''),
+          ipAddress: String(req.socket?.remoteAddress || ''),
+        }
+      );
+      if (!resReg.ok) {
+        sendJson(res, 400, { ok: false, error: resReg.error });
+        return;
+      }
+      await recordAuditLog({
+        tenantId: resReg.user.tenantId,
+        actorEmail: resReg.user.email,
+        actorName: resReg.user.name,
+        actorRole: resReg.user.role,
+        action: 'CREATE',
+        targetEntity: 'PARTNER_REGISTER',
+        targetId: resReg.user.email,
+        afterData: { role: resReg.user.role, seTeamCode: body.seTeamCode || null },
+      });
+      sendJson(
+        res,
+        201,
+        {
+          ok: true,
+          requiresMfa: false,
+          token: resReg.token,
+          expiresAt: resReg.expiresAt,
+          session: {
+            role: resReg.user.role,
+            email: resReg.user.email,
+            name: resReg.user.name,
+            tenantId: resReg.user.tenantId,
+            projectId: resReg.user.projectId,
+            totpEnabled: false,
+            token: resReg.token,
+            loggedInAt: new Date().toISOString(),
+            mfaVerified: false,
+          },
+        },
+        { 'Set-Cookie': buildSessionCookieHeader(resReg.token) }
+      );
+      return;
+    }
+
     if (pathname === '/api/auth/verify-mfa' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const resMfa = await verifyMfaAndCreateSession(
@@ -1563,6 +1637,10 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak untuk akun mitra eksternal.' });
         return;
       }
+      if (!isLandownerRequestAllowed(user.role, pathname, req.method)) {
+        sendJson(res, 403, { ok: false, error: 'Akun Pemilik Lahan KSO bersifat Read-Only (hanya baca).' });
+        return;
+      }
     }
 
     // 2. DASHBOARD SE REAL DATA
@@ -1576,6 +1654,209 @@ const server = http.createServer(async (req, res) => {
         ORDER BY p.created_at DESC
       `;
       sendJson(res, 200, { ok: true, tenantId: user.tenantId, projects: rows });
+      return;
+    }
+
+    if (pathname === '/api/projects/pricelist' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      let targetTenantId = user.tenantId;
+      const requestedTenant = String(parsedUrl.searchParams.get('tenantId') || '').trim();
+      if (requestedTenant && requestedTenant !== user.tenantId && isExternalPartnerRole(user.role)) {
+        const tenantCheck = await sql`
+          SELECT tenant_id FROM sales_os.tenants
+          WHERE tenant_id = ${requestedTenant} AND status = 'ACTIVE'
+          LIMIT 1
+        `;
+        if (tenantCheck[0]) {
+          targetTenantId = String(tenantCheck[0].tenant_id);
+        }
+      }
+      const [projRows, unitRows, docRows] = await Promise.all([
+        sql`
+          SELECT project_id, project_name, location_label AS lokasi, project_type AS tipe, total_units AS total_unit
+          FROM sales_os.projects_registry
+          WHERE tenant_id = ${targetTenantId} AND project_id = ${projectId}
+          LIMIT 1
+        `,
+        sql`
+          SELECT id, unit_code, cluster, unit_type AS type_name, lt_sqm AS lt_m2, lb_sqm AS lb_m2, price_cash AS price_idr, price_kpr, status
+          FROM sales_os.project_units
+          WHERE tenant_id = ${targetTenantId} AND project_id = ${projectId}
+          ORDER BY cluster ASC, unit_code ASC
+        `,
+        sql`
+          SELECT id, filename, version, extracted_markdown, created_at
+          FROM sales_os.source_documents
+          WHERE tenant_id = ${targetTenantId}
+            AND project_id = ${projectId}
+            AND status = 'active'
+            AND doc_type = 'pricelist'
+          ORDER BY created_at DESC
+          LIMIT 5
+        `,
+      ]);
+      sendJson(res, 200, {
+        ok: true,
+        tenantId: targetTenantId,
+        projectId,
+        project: projRows[0] || null,
+        units: unitRows,
+        pricelistDocs: docRows,
+      });
+      return;
+    }
+
+    // M20: LANDOWNER KSO PORTAL & TRANSPARENCY DASHBOARD (F125-F132)
+    if (pathname === '/api/v2/kso/projects' && req.method === 'GET') {
+      const agreements = await listKsoAgreements({
+        tenantId: user.tenantId,
+        role: user.role,
+        email: user.email,
+        projectId: parsedUrl.searchParams.get('projectId') || undefined,
+      });
+      sendJson(res, 200, { ok: true, agreements });
+      return;
+    }
+
+    const ksoProjectMatch = pathname.match(/^\/api\/v2\/kso\/projects\/([^/]+)\/(summary|siteplan|settlements|legal-milestones)$/);
+    if (ksoProjectMatch && req.method === 'GET') {
+      const projectId = decodeURIComponent(ksoProjectMatch[1]);
+      const action = ksoProjectMatch[2];
+      if (action === 'summary') {
+        const data = await getKsoProjectSummary({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Proyek KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        await recordAuditLog({
+          tenantId: user.tenantId,
+          actorEmail: user.email,
+          actorName: user.name,
+          actorRole: user.role,
+          action: 'READ',
+          targetEntity: 'KSO_SUMMARY',
+          targetId: projectId,
+          afterData: { role: user.role },
+        }).catch(() => {});
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+      if (action === 'siteplan') {
+        const data = await getKsoProjectSiteplan({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Siteplan KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+      if (action === 'settlements') {
+        const data = await getKsoProjectSettlements({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Mutasi bagi hasil KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+      if (action === 'legal-milestones') {
+        const data = await getKsoProjectLegalMilestones({ tenantId: user.tenantId, projectId, role: user.role, email: user.email });
+        if (!data) {
+          sendJson(res, 403, { ok: false, error: 'Milestone legal KSO tidak terdaftar untuk akun Anda.' });
+          return;
+        }
+        sendJson(res, 200, { ok: true, ...data });
+        return;
+      }
+    }
+
+    if (pathname === '/api/v2/kso/agreements' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) || isLandownerRole(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat mengatur kontrak KSO.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || '').trim();
+      const landownerEmail = String(body.landownerEmail || '').trim().toLowerCase();
+      const landownerName = String(body.landownerName || 'Pemilik Lahan KSO').trim();
+      if (!projectId || !landownerEmail) {
+        sendJson(res, 400, { ok: false, error: 'projectId dan landownerEmail wajib diisi.' });
+        return;
+      }
+      const agreement = await upsertKsoAgreement({
+        tenantId: user.tenantId,
+        projectId,
+        landownerEmail,
+        landownerName,
+        schemeType: (String(body.schemeType || 'REV_SHARE_NET') as any),
+        sharePercentage: Number(body.sharePercentage ?? 35),
+        agreedLandPricePerSqm: Number(body.agreedLandPricePerSqm ?? 0),
+        deductionRules: body.deductionRules as any,
+        effectiveDate: body.effectiveDate ? String(body.effectiveDate) : undefined,
+        status: (String(body.status || 'ACTIVE') as any),
+        notes: body.notes ? String(body.notes) : '',
+        actorEmail: user.email,
+      });
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPSERT',
+        targetEntity: 'KSO_AGREEMENT',
+        targetId: String(agreement.id),
+        afterData: { projectId, landownerEmail, schemeType: agreement.scheme_type },
+      }).catch(() => {});
+      sendJson(res, 200, { ok: true, agreement });
+      return;
+    }
+
+    if (pathname === '/api/v2/kso/settlements' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi yang dapat mencatat termin bagi hasil KSO.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const settlement = await recordKsoSettlement({
+        tenantId: user.tenantId,
+        agreementId: String(body.agreementId || ''),
+        projectId: String(body.projectId || ''),
+        unitCode: String(body.unitCode || '-'),
+        paymentMilestone: (String(body.paymentMilestone || 'DP') as any),
+        grossInflow: Number(body.grossInflow || 0),
+        deductionsTotal: body.deductionsTotal !== undefined ? Number(body.deductionsTotal) : undefined,
+        disbursementStatus: (String(body.disbursementStatus || 'ESCROW') as any),
+        transferReceiptUrl: body.transferReceiptUrl ? String(body.transferReceiptUrl) : '',
+        notes: body.notes ? String(body.notes) : '',
+        actorEmail: user.email,
+      });
+      sendJson(res, 201, { ok: true, settlement });
+      return;
+    }
+
+    if (pathname === '/api/v2/kso/legal-milestones' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat memperbarui milestone legal KSO.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const milestone = await upsertKsoLegalMilestone({
+        tenantId: user.tenantId,
+        projectId: String(body.projectId || ''),
+        milestoneCode: (String(body.milestoneCode || 'KKPR') as any),
+        title: String(body.title || 'Izin Lahan'),
+        targetDate: body.targetDate ? String(body.targetDate) : undefined,
+        completedDate: body.completedDate ? String(body.completedDate) : undefined,
+        status: (String(body.status || 'IN_PROGRESS') as any),
+        documentUrl: body.documentUrl ? String(body.documentUrl) : '',
+        documentName: body.documentName ? String(body.documentName) : '',
+        actorEmail: user.email,
+      });
+      sendJson(res, 200, { ok: true, milestone });
       return;
     }
 
@@ -1941,6 +2222,7 @@ const server = http.createServer(async (req, res) => {
          AND u.tenant_id = a.tenant_id
         WHERE 1=1
           ${isSuperadminAll ? sql`` : sql`AND a.tenant_id = ${user.tenantId}`}
+          ${isSuperadminAll ? sql`` : sql`AND NOT EXISTS (SELECT 1 FROM sales_os.app_users uo WHERE LOWER(uo.email) = LOWER(a.actor_email) AND uo.tenant_id <> ${user.tenantId} AND uo.role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT'))`}
           ${entity ? sql`AND a.target_entity = ${entity}` : sql``}
           ${action ? sql`AND a.action = ${action}` : sql``}
           ${actorRole ? sql`AND UPPER(COALESCE(u.role, a.actor_role)) = ${actorRole.toUpperCase()}` : sql``}
@@ -3057,6 +3339,15 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/wa/connect' && req.method === 'POST') {
+      const { planCode } = await resolveEffectiveTenantPlan(user.tenantId);
+      if (planCode === 'gold') {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Automasi WhatsApp & AI Copilot tersedia mulai paket Platinum & Diamond. Upgrade paket di /transaksi.',
+          planRequired: 'platinum',
+        });
+        return;
+      }
       const body = await readJsonBody(req).catch(() => ({}));
       const conn = await startBaileysForSe(user.email, user.name, Boolean(body.forceFresh));
       const status = await getWaStatusForSe(user.email, user.name);
@@ -3073,6 +3364,15 @@ const server = http.createServer(async (req, res) => {
 
     // Webhook / Ingest Pesan Masuk ke Nomor WA SE (untuk integrasi Baileys & pengujian pesan masuk)
     if (pathname === '/api/wa/ingest-inbound' && req.method === 'POST') {
+      const { planCode } = await resolveEffectiveTenantPlan(user.tenantId);
+      if (planCode === 'gold') {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Automasi WhatsApp & AI Copilot tersedia mulai paket Platinum & Diamond. Upgrade paket di /transaksi.',
+          planRequired: 'platinum',
+        });
+        return;
+      }
       const body = await readJsonBody(req);
       const messages = Array.isArray(body.messages)
         ? body.messages
@@ -3104,6 +3404,15 @@ const server = http.createServer(async (req, res) => {
 
     // Kirim Pesan Follow-Up Otomatis Langsung melalui Nomor WA SE yang Terhubung (Baileys)
     if (pathname === '/api/wa/send-message' && req.method === 'POST') {
+      const { planCode } = await resolveEffectiveTenantPlan(user.tenantId);
+      if (planCode === 'gold') {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Automasi WhatsApp & AI Copilot tersedia mulai paket Platinum & Diamond. Upgrade paket di /transaksi.',
+          planRequired: 'platinum',
+        });
+        return;
+      }
       const body = await readJsonBody(req);
       const sendRes = await sendOutboundWaMessageForSe({
         seEmail: user.email,
@@ -5366,6 +5675,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/org/users' && req.method === 'POST') {
+      const userQuota = await checkTenantUserQuota(user.tenantId);
+      if (!userQuota.allowed) {
+        sendJson(res, 403, { ok: false, error: userQuota.error, quotaExceeded: true });
+        return;
+      }
       const body = await readJsonBody(req);
       const result = await createTenantUser(user, {
         name: String(body.name || ''),
@@ -5487,6 +5801,31 @@ const server = http.createServer(async (req, res) => {
         targetEntity: 'TEAM_HIERARCHY',
         targetId: result.seEmail,
         afterData: { seEmail: result.seEmail, smEmail: result.smEmail, code: result.targetCode },
+      });
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (pathname === '/api/org/unlink-sm' && req.method === 'POST') {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const result = await unlinkOrReassignSeFromSm({
+        actor: user,
+        seEmail: body.seEmail ? String(body.seEmail) : undefined,
+        nextSmEmail: body.nextSmEmail ? String(body.nextSmEmail) : undefined,
+      });
+      if (!result.ok) {
+        sendJson(res, 400, result);
+        return;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'TEAM_HIERARCHY',
+        targetId: result.seEmail,
+        afterData: { seEmail: result.seEmail, nextSmEmail: result.nextSmEmail || null },
       });
       sendJson(res, 200, result);
       return;
@@ -6300,7 +6639,9 @@ const server = http.createServer(async (req, res) => {
       await sql`
         UPDATE sales_os.referral_leads
         SET supervisor_se_email = ${seEmail}, updated_at = NOW()
-        WHERE LOWER(partner_email) = LOWER(${user.email}) AND tenant_id = ${user.tenantId}
+        WHERE LOWER(partner_email) = LOWER(${user.email})
+          AND tenant_id = ${user.tenantId}
+          AND (supervisor_se_email IS NULL OR supervisor_se_email = '')
       `;
       sendJson(res, 200, {
         ok: true,
@@ -6457,9 +6798,99 @@ const server = http.createServer(async (req, res) => {
       await sql`
         UPDATE sales_os.referral_leads
         SET supervisor_se_email = ${supervisorSeEmail}, updated_at = NOW()
-        WHERE LOWER(partner_email) = ${partnerEmail} AND tenant_id = ${user.tenantId}
+        WHERE LOWER(partner_email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND (supervisor_se_email IS NULL OR supervisor_se_email = '')
       `;
       sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/partners/unlink-se' && req.method === 'POST') {
+      const body = await readJsonBody(req).catch(() => ({}));
+      const isPartnerInitiated = user.role === 'SALES_PARTNER' || user.role === 'REFERRAL_PARTNER';
+
+      if (isPartnerInitiated) {
+        // Mitra memutus tautan: lead lama TETAP ditangani oleh SE lama
+        await sql`
+          UPDATE sales_os.app_users
+          SET supervisor_se_email = NULL, updated_at = NOW()
+          WHERE LOWER(email) = LOWER(${user.email})
+            AND tenant_id = ${user.tenantId}
+        `;
+        sendJson(res, 200, {
+          ok: true,
+          initiatedBy: 'PARTNER',
+          message: 'Tautan SE Pembina dilepas. Lead sebelumnya tetap ditangani oleh SE lama.',
+        });
+        return;
+      }
+
+      if (isExternalPartnerRole(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan melepas mitra.' });
+        return;
+      }
+
+      const partnerEmail = String(body.partnerEmail || '').trim().toLowerCase();
+      if (!partnerEmail) {
+        sendJson(res, 400, { ok: false, error: 'partnerEmail wajib diisi.' });
+        return;
+      }
+
+      const partnerRows = await sql`
+        SELECT email, name, supervisor_se_email
+        FROM sales_os.app_users
+        WHERE LOWER(email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND role IN ('SALES_PARTNER', 'REFERRAL_PARTNER')
+        LIMIT 1
+      `;
+      if (partnerRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Mitra tidak ditemukan di tenant ini.' });
+        return;
+      }
+      const partner = partnerRows[0];
+      if (
+        user.role === 'SE' &&
+        String(partner.supervisor_se_email || '').trim().toLowerCase() !== user.email.trim().toLowerCase()
+      ) {
+        sendJson(res, 403, { ok: false, error: 'Anda hanya dapat melepas mitra yang berada di bawah pengawasan Anda.' });
+        return;
+      }
+
+      // SE memutuskan mitra: relasi dilepas & lead aktif dibawa kembali oleh mitra
+      await sql`
+        UPDATE sales_os.app_users
+        SET supervisor_se_email = NULL, updated_at = NOW()
+        WHERE LOWER(email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+      `;
+      await sql`
+        UPDATE sales_os.referral_leads
+        SET supervisor_se_email = NULL, updated_at = NOW()
+        WHERE LOWER(partner_email) = ${partnerEmail}
+          AND tenant_id = ${user.tenantId}
+          AND status NOT IN ('AKAD_SELESAI', 'BATAL')
+      `;
+      await sql`
+        UPDATE sales_os.pipeline_leads pl
+        SET owner_se_email = ${partnerEmail},
+            owner_se_name = ${String(partner.name)},
+            updated_at = NOW()
+        FROM sales_os.referral_leads rl
+        WHERE rl.lead_id = pl.id
+          AND rl.tenant_id = ${user.tenantId}
+          AND pl.tenant_id = ${user.tenantId}
+          AND LOWER(rl.partner_email) = ${partnerEmail}
+          AND rl.status NOT IN ('AKAD_SELESAI', 'BATAL')
+          AND LOWER(pl.owner_se_email) <> ${partnerEmail}
+      `;
+
+      sendJson(res, 200, {
+        ok: true,
+        initiatedBy: 'SE',
+        message: `Mitra ${String(partner.name)} dilepas. Lead aktif dibawa kembali oleh mitra.`,
+      });
       return;
     }
 
@@ -6469,6 +6900,11 @@ const server = http.createServer(async (req, res) => {
       const rows = await sql`
         SELECT
           r.*,
+          pl.stage AS pipeline_stage,
+          pl.bant_total,
+          pl.grade,
+          pl.domicile,
+          pl.next_action,
           CASE
             WHEN r.first_response_at IS NULL AND r.status = 'TERDAFTAR'
               THEN GREATEST(0, ROUND(EXTRACT(EPOCH FROM (NOW() - r.created_at)) / 60))::int
@@ -6480,6 +6916,7 @@ const server = http.createServer(async (req, res) => {
             ELSE r.sla_breach
           END AS effective_sla_breach
         FROM sales_os.referral_leads r
+        LEFT JOIN sales_os.pipeline_leads pl ON pl.id = r.lead_id
         WHERE r.tenant_id = ${user.tenantId}
           ${projectIdParam ? sql`AND r.project_id = ${projectIdParam}` : sql``}
           ${isExternalPartnerRole(user.role)
@@ -6489,7 +6926,63 @@ const server = http.createServer(async (req, res) => {
             : sql``}
         ORDER BY r.created_at DESC
       `;
-      sendJson(res, 200, { ok: true, referrals: rows });
+
+      let combinedRows: any[] = rows as any[];
+      if (user.role === 'SALES_PARTNER') {
+        const linkedLeadIds = new Set(
+          rows.map((r: any) => (r.lead_id ? String(r.lead_id) : '')).filter(Boolean)
+        );
+        const spPipelineRows = await sql`
+          SELECT id, owner_se_name, full_name, phone_wa, domicile, stage, bant_total, grade,
+                 unit_interest, unit_price_idr, next_action, created_at, updated_at
+          FROM sales_os.pipeline_leads
+          WHERE tenant_id = ${user.tenantId}
+            AND LOWER(owner_se_email) = LOWER(${user.email})
+          ORDER BY created_at DESC
+        `;
+        const extraFromPipeline = spPipelineRows
+          .filter((pl: any) => !linkedLeadIds.has(String(pl.id)))
+          .map((pl: any) => {
+            const st = String(pl.stage || 'NEW');
+            const mappedStatus =
+              st === 'PPJB_AKAD'
+                ? 'AKAD_SELESAI'
+                : ['BOOKING', 'DP_KPR_PROCESS'].includes(st)
+                ? 'BOOKING'
+                : ['APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION'].includes(st)
+                ? 'SURVEI_LOKASI'
+                : st === 'CLOSED_LOST'
+                ? 'BATAL'
+                : 'TERDAFTAR';
+            const unitPrice = Number(pl.unit_price_idr || 650000000);
+            return {
+              id: String(pl.id),
+              lead_id: String(pl.id),
+              advocate_name: String(pl.owner_se_name || user.name),
+              advocate_phone: user.phone || '',
+              advocate_type: 'AGENT_EXTERNAL',
+              referred_friend_name: String(pl.full_name || '-'),
+              referred_friend_phone: String(pl.phone_wa || ''),
+              unit_interest: String(pl.unit_interest || ''),
+              status: mappedStatus,
+              reward_amount: Math.round(unitPrice * 0.0175),
+              reward_status: st === 'PPJB_AKAD' ? 'SIAP_CAIR' : 'PENDING_AKAD',
+              registered_at: pl.created_at ? new Date(pl.created_at).toISOString().slice(0, 10) : '-',
+              partner_role: 'SALES_PARTNER',
+              lead_response_minutes: null,
+              sla_breach: false,
+              pipeline_stage: st,
+              bant_total: pl.bant_total !== null && pl.bant_total !== undefined ? Number(pl.bant_total) : undefined,
+              grade: pl.grade ? String(pl.grade) : undefined,
+              domicile: pl.domicile ? String(pl.domicile) : undefined,
+              next_action: pl.next_action ? String(pl.next_action) : undefined,
+              from_pipeline: true,
+            };
+          });
+        combinedRows = [...rows, ...extraFromPipeline];
+      }
+
+      sendJson(res, 200, { ok: true, referrals: combinedRows });
       return;
     }
 
@@ -8160,6 +8653,124 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // SPKB MULTI-TENANT SETTINGS & DOCUMENTS
+    if (pathname === '/api/spkb/settings' && req.method === 'GET') {
+      const [settingRows, bankRows, tenantRows] = await Promise.all([
+        sql`SELECT payload, updated_at, updated_by FROM sales_os.spkb_settings WHERE tenant_id = ${user.tenantId} LIMIT 1`,
+        sql`SELECT bank_name, account_holder, account_number FROM sales_os.company_bank_accounts WHERE tenant_id = ${user.tenantId} AND is_active = TRUE ORDER BY is_primary DESC, created_at ASC LIMIT 1`,
+        sql`SELECT company_name FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1`,
+      ]);
+      sendJson(res, 200, {
+        ok: true,
+        tenantId: user.tenantId,
+        companyName: tenantRows[0]?.company_name ? String(tenantRows[0].company_name) : null,
+        settings: settingRows[0]?.payload || null,
+        primaryBank: bankRows[0] || null,
+      });
+      return;
+    }
+
+    if (pathname === '/api/spkb/settings' && req.method === 'PUT') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Direksi, SM, atau IT yang dapat mengubah kop & logo SPKB.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const settingsPayload = body?.settings && typeof body.settings === 'object' ? body.settings : body;
+      await sql`
+        INSERT INTO sales_os.spkb_settings (tenant_id, payload, updated_by, updated_at)
+        VALUES (${user.tenantId}, ${JSON.stringify(settingsPayload)}::jsonb, ${user.email}, NOW())
+        ON CONFLICT (tenant_id) DO UPDATE SET
+          payload = EXCLUDED.payload,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SPKB_SETTINGS',
+        targetId: user.tenantId,
+        afterData: {
+          companyName: settingsPayload?.companyName || null,
+          projectHeaderName: settingsPayload?.projectHeaderName || null,
+        },
+      });
+      sendJson(res, 200, { ok: true, settings: settingsPayload });
+      return;
+    }
+
+    if (pathname === '/api/spkb/documents' && req.method === 'GET') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'SPKB hanya dapat diakses oleh tim internal developer (SE, SM, Admin, Direksi).' });
+        return;
+      }
+      const leadId = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      if (leadId) {
+        const rows = await sql`
+          SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at
+          FROM sales_os.spkb_documents
+          WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+          LIMIT 1
+        `;
+        sendJson(res, 200, { ok: true, document: rows[0] || null });
+        return;
+      }
+      const rows = await sql`
+        SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at
+        FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId}
+        ORDER BY updated_at DESC
+        LIMIT 100
+      `;
+      sendJson(res, 200, { ok: true, documents: rows });
+      return;
+    }
+
+    if (pathname === '/api/spkb/documents' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak menerbitkan SPKB resmi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const projectId = String(body.projectId || user.projectId || 'default').trim();
+      const spkbNumber = String(body.spkbNumber || '').trim();
+      const docPayload = body.payload && typeof body.payload === 'object' ? body.payload : null;
+      if (!leadId || !spkbNumber || !docPayload) {
+        sendJson(res, 400, { ok: false, error: 'leadId, spkbNumber, dan payload SPKB wajib diisi.' });
+        return;
+      }
+      const saved = await sql`
+        INSERT INTO sales_os.spkb_documents (
+          tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${leadId}, ${spkbNumber}, ${JSON.stringify(docPayload)}::jsonb, ${user.email}, ${user.email}
+        )
+        ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
+          project_id = EXCLUDED.project_id,
+          spkb_number = EXCLUDED.spkb_number,
+          payload = EXCLUDED.payload,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+        RETURNING *
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPSERT',
+        targetEntity: 'SPKB_DOCUMENT',
+        targetId: spkbNumber,
+        afterData: { leadId, projectId, buyerName: docPayload?.buyerName || null },
+      });
+      sendJson(res, 200, { ok: true, document: saved[0] });
+      return;
+    }
+
     // PAYMENT GATEWAY (MIDTRANS SANDBOX / DUMMY FALLBACK — INT-I12, F65, F67, F77)
     if (pathname === '/api/payments/config' && req.method === 'GET') {
       sendJson(res, 200, { ok: true, ...getMidtransPublicConfig() });
@@ -8546,7 +9157,23 @@ const server = http.createServer(async (req, res) => {
         return 'AKTIF';
       };
 
-      const developers = tenantsRows.map((t: any) => {
+      const knownTenantIds = new Set(tenantsRows.map((t: any) => String(t.tenant_id)));
+      const orphanTenants: any[] = [];
+      for (const u of usersRows) {
+        const tid = String(u.tenant_id || '').trim();
+        if (!tid || knownTenantIds.has(tid)) continue;
+        knownTenantIds.add(tid);
+        orphanTenants.push({
+          tenant_id: tid,
+          company_name: tid.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
+          plan_code: 'gold',
+          status: 'TRIAL',
+          owner_email: String(u.email || ''),
+          created_at: u.created_at,
+        });
+      }
+
+      const developers = [...tenantsRows, ...orphanTenants].map((t: any) => {
         const tUsers = usersRows.filter((u: any) => u.tenant_id === t.tenant_id);
         const ownerUser =
           tUsers.find((u: any) => u.role === 'DIREKSI') ||
@@ -11162,6 +11789,29 @@ async function ensureSeOpsTables(): Promise<void> {
       updated_by TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       PRIMARY KEY (tenant_id, project_id, module_key)
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.spkb_settings (
+      tenant_id TEXT PRIMARY KEY,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.spkb_documents (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      lead_id TEXT NOT NULL,
+      spkb_number TEXT NOT NULL,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      created_by TEXT,
+      updated_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (tenant_id, lead_id)
     )
   `;
 }

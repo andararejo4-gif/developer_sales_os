@@ -74,7 +74,19 @@ function loadDraft() {
   if (typeof window === 'undefined') return null;
   try {
     const raw = localStorage.getItem(ONBOARDING_DRAFT_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    const fd = parsed?.formData;
+    const isStaleSample =
+      fd?.developerName === 'PT Andara Rejo Makmur' &&
+      fd?.projectName === 'The Park Townhouse Sukoharjo' &&
+      !parsed?.onboardingSessionId &&
+      !String(fd?.ownerEmail || '').trim();
+    if (isStaleSample) {
+      localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+      return null;
+    }
+    return parsed;
   } catch {
     return null;
   }
@@ -490,9 +502,25 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
           </div>
         </div>
 
-        <div className="hidden lg:flex items-center gap-2 text-[11px] text-white/60 border-t border-white/10 pt-5">
-          <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
-          <span>Draft otomatis tersimpan di perangkat — aman bila halaman di-refresh.</span>
+        <div className="hidden lg:flex items-center justify-between gap-2 text-[11px] text-white/60 border-t border-white/10 pt-5">
+          <div className="flex items-center gap-2 min-w-0">
+            <ShieldCheck className="size-4 text-emerald-400 shrink-0" />
+            <span>Draft otomatis tersimpan di perangkat — aman bila halaman di-refresh.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.removeItem(ONBOARDING_DRAFT_KEY);
+              } catch {
+                /* ignore */
+              }
+              window.location.reload();
+            }}
+            className="text-amber-300 hover:text-amber-200 underline shrink-0 cursor-pointer"
+          >
+            Reset
+          </button>
         </div>
       </aside>
 
