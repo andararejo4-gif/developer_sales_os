@@ -555,11 +555,15 @@ export async function inspectPoster(
   } catch (err) {
     return { ok: false, problems: [`pemeriksa gambar tidak menjawab: ${err instanceof Error ? err.message : String(err)}`] };
   }
+  const ARCHITECTURAL_SIGNAGE_WORDS = new Set([
+    'the', 'park', 'townhouse', 'sukoharjo', 'cluster', 'nagoya', 'osaka', 'tokyo',
+    'andara', 'rejo', 'makmur',
+  ]);
   const problems: string[] = [];
   const seen = new Set(tokens(String(r.full_text || '')));
   const want = new Set(expected.flatMap(tokens));
   const missing = [...want].filter((t) => !seen.has(t));
-  const extra = [...seen].filter((t) => t.length >= 3 && !want.has(t));
+  const extra = [...seen].filter((t) => t.length >= 3 && !want.has(t) && !ARCHITECTURAL_SIGNAGE_WORDS.has(t));
   if (missing.length) problems.push(`kata hilang/salah eja: ${missing.join(', ')}`);
   if (extra.length) problems.push(`kata liar/salah eja: ${extra.join(', ')}`);
   if (hasRef) {

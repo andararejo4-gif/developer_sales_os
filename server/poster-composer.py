@@ -162,23 +162,24 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
 
     pad_x = int(W * (0.026 if is_corner else 0.030))
     pad_y = int(H * (0.011 if is_corner else 0.010))
-    lw = int(W * (0.23 if is_corner else 0.25))
+    lw = int(W * (0.195 if is_corner else 0.235))
     lh = int(lw * raw_logo.height / raw_logo.width)
     pw, ph = lw + pad_x * 2, lh + pad_y * 2
 
-    margin_x = int(W * 0.055)
-    margin_top = int(H * (0.026 if is_corner else 0.014))
+    margin_x = int(W * 0.050)
+    margin_top = int(H * (0.020 if is_corner else 0.014))
     if pos == "top-left":
-        x0, bx0, bx1 = margin_x, 0.04, 0.45
+        x0, bx0, bx1 = margin_x, 0.03, 0.45
     elif pos == "top-right":
-        x0, bx0, bx1 = W - margin_x - pw, 0.55, 0.96
+        x0, bx0, bx1 = W - margin_x - pw, 0.55, 0.97
     else:
         x0, bx0, bx1 = (W - pw) // 2, 0.20, 0.80
 
     room = headroom(base, bx0, bx1) - margin_top
-    if room < ph and pos == "top-center":
-        need = int((ph - room) * 1.08) + 2
-        if need <= H * 0.085 and headroom(base, bx0, bx1) >= H * 0.015:
+    if room < ph:
+        need = int((ph - room) * 1.08) + 4
+        max_add = H * (0.075 if is_corner else 0.085)
+        if need <= max_add and headroom(base, bx0, bx1) >= H * 0.012:
             base.paste(add_sky(base, need))
             room = max(ph, headroom(base, bx0, bx1) - margin_top)
 

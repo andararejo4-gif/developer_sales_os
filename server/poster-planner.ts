@@ -229,6 +229,28 @@ interface SlideVisualOpts {
 
 const isDarkThemeId = (themeId: string) => !(LIGHT_THEME_IDS as readonly string[]).includes(themeId);
 
+const INTERIOR_ONLY_HOOK_RE = /\b(dapur|meja makan|ruang keluarga|ruang tamu|kamar|di dalam)\b/i;
+
+function logoSafeZoneClause(pos: LogoPosition): string {
+  if (pos === 'top-left') {
+    return 'LOGO SAFE ZONE: keep the top-left corner (top 14% height, left 42% width) 100% empty clean sky/background with ZERO text; start the headline lower (below top 15% of frame) or right-aligned so the logo never overlaps text.';
+  }
+  if (pos === 'top-right') {
+    return 'LOGO SAFE ZONE: keep the top-right corner (top 14% height, right 42% width) 100% empty clean sky/background with ZERO text; start the headline lower (below top 15% of frame) or left-aligned so the logo never overlaps text.';
+  }
+  return 'LOGO SAFE ZONE: keep the top-center strip (top 14% height, middle 46% width) 100% empty clean sky/background with ZERO text; start the headline cleanly below top 15% of frame.';
+}
+
+function fitHookToScene(brief: PosterBrief, sceneKind: PosterSceneKind, seed: string): PosterBrief {
+  const joined = `${brief.hook1} ${brief.hook2}`;
+  if (sceneKind !== 'INTERIOR' && INTERIOR_ONLY_HOOK_RE.test(joined)) {
+    const safeHooks = POSTER_HOOKS.filter((h) => !INTERIOR_ONLY_HOOK_RE.test(`${h[0]} ${h[1]}`));
+    const [hook1, hook2] = chooseLines(safeHooks.length ? safeHooks : POSTER_HOOKS, [], `${seed}:sceneHook`);
+    return { ...brief, hook1, hook2 };
+  }
+  return brief;
+}
+
 function bannerImage(
   brief: PosterBrief,
   concept: PosterConcept,
@@ -238,17 +260,18 @@ function bannerImage(
 ): PlannedImage {
   const activePovId: PovId = povId || 'FRONTAL_2UNIT_HERO';
   const pov = POVS[activePovId];
+  const sceneBrief = fitHookToScene(brief, pov.sceneKind, opts?.seed || `${concept.cluster}:${brief.hook1}`);
   const cardId: CardStyleId = cardStyleOverride || (pov.allowCardless ? 'SLIM_IVORY_FLOATING_BAR' : 'SLIM_IVORY_FLOATING_BAR');
   const rv2 = pickRv2ReferenceForPov({
     povId: activePovId,
     cluster: concept.cluster,
     usedRefKeys: opts?.usedRefKeys,
-    seed: opts?.seed || `${concept.cluster}:${brief.hook1}`,
+    seed: opts?.seed || `${concept.cluster}:${sceneBrief.hook1}`,
   });
   if (rv2 && opts?.usedRefKeys) opts.usedRefKeys.add(rv2.key);
   const refFile = rv2?.file || pov.reference;
   const useRef = process.env.FLOW_USE_REFERENCE === 'true' && Boolean(refFile);
-  const themeId = pov.sceneKind === 'INTERIOR' ? 'AIRY_INTERIOR_SUNLIGHT' : brief.theme;
+  const themeId = pov.sceneKind === 'INTERIOR' ? 'AIRY_INTERIOR_SUNLIGHT' : sceneBrief.theme;
   const theme = THEMES[themeId] || THEMES.GOLDEN_MORNING_LUXURY;
   const logoChoice = pickLogoForSlide({
     cardId,
@@ -274,31 +297,32 @@ function bannerImage(
     isDarkThemeId(themeId) ? LUXURY_LIGHT : '',
     MASTER_TAIL,
     TYPO_RULE,
+    logoSafeZoneClause(logoChoice.logoPosition),
     ...buildCardPromptBlock({
       cardId,
       pov,
-      headline1: brief.hook1,
-      headline2: brief.hook2,
-      subline: RIBBONS[brief.ribbon].text,
+      headline1: sceneBrief.hook1,
+      headline2: sceneBrief.hook2,
+      subline: RIBBONS[sceneBrief.ribbon].text,
       inkRule: theme.ink,
-      materialDesc: MATERIALS[brief.material],
-      panelShapeDesc: PANELS[brief.panel],
-      iconStyleDesc: ICONS[brief.icon],
-      ornamentDesc: ORNAMENTS[brief.ornament],
-      points: brief.factIds.map((id) => ({
+      materialDesc: MATERIALS[sceneBrief.material],
+      panelShapeDesc: PANELS[sceneBrief.panel],
+      iconStyleDesc: ICONS[sceneBrief.icon],
+      ornamentDesc: ORNAMENTS[sceneBrief.ornament],
+      points: sceneBrief.factIds.map((id) => ({
         icon: FACTS[id].icon,
         title: FACTS[id].title,
         sub: FACTS[id].sub,
       })),
-      goldBar: barText(brief.bar, concept.cluster),
-      footerText: FOOTERS[brief.footer],
+      goldBar: barText(sceneBrief.bar, concept.cluster),
+      footerText: FOOTERS[sceneBrief.footer],
     }),
   ].filter(Boolean));
   return {
     prompt,
     kicker: '',
-    headline: `${brief.hook1} ${brief.hook2}`,
-    subheadline: RIBBONS[brief.ribbon].text,
+    headline: `${sceneBrief.hook1} ${sceneBrief.hook2}`,
+    subheadline: RIBBONS[sceneBrief.ribbon].text,
     meta: {
       model: POSTER_MODEL,
       reference: useRef ? refFile : undefined,
@@ -309,9 +333,9 @@ function bannerImage(
       layout: 'banner',
       pov: activePovId,
       cardStyle: cardId,
-      expected: expectedBannerTexts(brief, concept, cardId),
-      signature: { ...signatureOf(brief), pov: activePovId, cardStyle: cardId },
-      headline: `${brief.hook1} ${brief.hook2}`,
+      expected: expectedBannerTexts(sceneBrief, concept, cardId),
+      signature: { ...signatureOf(sceneBrief), pov: activePovId, cardStyle: cardId },
+      headline: `${sceneBrief.hook1} ${sceneBrief.hook2}`,
       attempt: 0,
     },
   };
@@ -454,6 +478,7 @@ function coverImage(brief: PosterBrief, head: Lines, povId: PovId, cardId: CardS
     [
       ...sceneForPov(brief, povId, includePeople, rv2?.desc, useRef),
       TYPO_RULE,
+      logoSafeZoneClause(logoChoice.logoPosition),
       ...buildCardPromptBlock({
         cardId,
         pov,
@@ -500,6 +525,7 @@ function pointsImage(
     [
       ...sceneForPov(brief, povId, includePeople, rv2?.desc, useRef),
       TYPO_RULE,
+      logoSafeZoneClause(logoChoice.logoPosition),
       ...buildCardPromptBlock({
         cardId,
         pov,
