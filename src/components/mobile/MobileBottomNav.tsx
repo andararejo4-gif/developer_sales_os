@@ -14,6 +14,7 @@ import {
 
 export type MobileNavTab =
   | 'dashboard'
+  | 'today'
   | 'jalur'
   | 'riset'
   | 'pipeline'
@@ -22,6 +23,7 @@ export type MobileNavTab =
   | 'kb'
   | 'surat_cinta'
   | 'pricelist'
+  | 'unit_park'
   | 'lainnya';
 
 interface MobileBottomNavProps {
@@ -29,6 +31,7 @@ interface MobileBottomNavProps {
   isMoreOpen: boolean;
   isOtherViewActive?: boolean;
   role?: string;
+  simpleMode?: boolean;
   onSelectTab: (tab: MobileNavTab) => void;
 }
 
@@ -56,6 +59,17 @@ const SE_NAV_ITEMS: {
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
+const SE_SIMPLE_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+  { id: 'pipeline', label: 'Lead', icon: Users },
+  { id: 'unit_park', label: 'Unit', icon: Layers },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
 const SALES_PARTNER_NAV_ITEMS: {
   id: MobileNavTab;
   label: string;
@@ -80,21 +94,70 @@ const PARTNER_NAV_ITEMS: {
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
+const SIMPLE_NAV_BY_ROLE: Record<string, { id: MobileNavTab; label: string; icon: React.ComponentType<{ className?: string }> }[]> = {
+  SE: SE_SIMPLE_NAV_ITEMS,
+  TL: SE_SIMPLE_NAV_ITEMS,
+  SM: SE_SIMPLE_NAV_ITEMS,
+  SALES_MANAGER: SE_SIMPLE_NAV_ITEMS,
+  DIGITAL_MARKETING: [
+    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+    { id: 'pipeline', label: 'Lead', icon: Users },
+    { id: 'kb', label: 'Brosur', icon: Database },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
+  SALES_PARTNER: [
+    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+    { id: 'pipeline', label: 'Lead', icon: Users },
+    { id: 'kb', label: 'Brosur', icon: Database },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
+  REFERRAL_PARTNER: [
+    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+    { id: 'kb', label: 'Brosur', icon: Database },
+    { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
+  CLIPPER: [
+    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+    { id: 'kb', label: 'Brosur', icon: Database },
+    { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
+  LANDOWNER: [
+    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+    { id: 'kb', label: 'Brosur', icon: Database },
+    { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
+  ADMIN: [
+    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
+    { id: 'pricelist', label: 'Pricelist', icon: ReceiptText },
+    { id: 'kb', label: 'Brosur', icon: Database },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
+};
+SIMPLE_NAV_BY_ROLE.IT = SIMPLE_NAV_BY_ROLE.ADMIN;
+SIMPLE_NAV_BY_ROLE.DIREKSI = SIMPLE_NAV_BY_ROLE.ADMIN;
+SIMPLE_NAV_BY_ROLE.SUPERADMIN = SIMPLE_NAV_BY_ROLE.ADMIN;
+SIMPLE_NAV_BY_ROLE.SUPERADMIN_IT = SIMPLE_NAV_BY_ROLE.ADMIN;
+
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   activeTab,
   isMoreOpen,
   isOtherViewActive = false,
   role,
+  simpleMode = false,
   onSelectTab,
 }) => {
-  const navItems =
-    role === 'SE'
-      ? SE_NAV_ITEMS
-      : role === 'SALES_PARTNER'
-      ? SALES_PARTNER_NAV_ITEMS
-      : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
-      ? PARTNER_NAV_ITEMS
-      : DEFAULT_NAV_ITEMS;
+  const navItems = simpleMode
+    ? SIMPLE_NAV_BY_ROLE[role || ''] || SE_SIMPLE_NAV_ITEMS
+    : role === 'SE'
+    ? SE_NAV_ITEMS
+    : role === 'SALES_PARTNER'
+    ? SALES_PARTNER_NAV_ITEMS
+    : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
+    ? PARTNER_NAV_ITEMS
+    : DEFAULT_NAV_ITEMS;
   return (
     <nav
       aria-label="Navigasi Bawah Mobile"

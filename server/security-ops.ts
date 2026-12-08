@@ -6,7 +6,7 @@ import { THE_PARK_KB_FACTS } from '../src/lib/kb/the-park-facts';
 // 1. SEC-04 & SEC-13: Server-Side Approval & Dual Approval Out-of-Band
 export async function createApprovalRequest(params: {
   tenantId: string;
-  approvalType: 'BANK_WHITELIST' | 'DISCOUNT_OVERRIDE' | 'MATERIAL_CHANGE';
+  approvalType: 'BANK_WHITELIST' | 'DISCOUNT_OVERRIDE' | 'MATERIAL_CHANGE' | 'PARTNER_SCHEME';
   resourceType: string;
   resourceId: string;
   payload: unknown;

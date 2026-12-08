@@ -75,6 +75,19 @@ import {
   loadPersistedState,
   savePersistedState,
 } from './lib/navigation/router';
+import { SIMPLE_LAYOUT_ROLES } from './lib/ux/nav-config';
+import { plainRole } from './lib/ux/labels';
+import {
+  SETUP_STEPS,
+  countDoneSteps,
+  fetchUxPrefs,
+  loadUxPrefs,
+  persistUxPrefs,
+  type SetupStepId,
+  type UxMode,
+  type UxPrefs,
+} from './lib/ux/preferences';
+import { SimpleSidebarNav } from './components/shell/SimpleSidebarNav';
 import {
   getProjectById,
   loadSavedProjectId,
@@ -135,6 +148,12 @@ import {
 import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-override';
 
 const SecureDocumentVaultPage = lazy(() => import('./components/SecureDocumentVaultPage').then((m) => ({ default: m.SecureDocumentVaultPage })));
+const TodayPage = lazy(() => import('./components/home/TodayPage').then((m) => ({ default: m.TodayPage })));
+const ApprovalsInboxPage = lazy(() => import('./components/approvals/ApprovalsInboxPage').then((m) => ({ default: m.ApprovalsInboxPage })));
+const GuidePage = lazy(() => import('./components/onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
+const ProductSettingsPage = lazy(() => import('./components/settings/ProductSettingsPage').then((m) => ({ default: m.ProductSettingsPage })));
+const FilesPaymentsPage = lazy(() => import('./components/files/FilesPaymentsPage').then((m) => ({ default: m.FilesPaymentsPage })));
+const UxSettingsPage = lazy(() => import('./components/settings/UxSettingsPage').then((m) => ({ default: m.UxSettingsPage })));
 const ReferralProgramPage = lazy(() => import('./components/ReferralProgramPage').then((m) => ({ default: m.ReferralProgramPage })));
 const ClipperPortalPage = lazy(() => import('./components/creator/ClipperPortalPage').then((m) => ({ default: m.ClipperPortalPage })));
 const CustomerComplaintsPage = lazy(() => import('./components/CustomerComplaintsPage').then((m) => ({ default: m.CustomerComplaintsPage })));
@@ -827,6 +846,10 @@ export default function App() {
     }
     return 'top';
   });
+  const [activeTab, setActiveTab] = useState<string>(() =>
+    typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') || '' : ''
+  );
+  const [uxPrefs, setUxPrefs] = useState<UxPrefs>(() => loadUxPrefs());
   const [showSuperadminModal, setShowSuperadminModal] = useState<boolean>(false);
 
   // Common UI states
@@ -977,6 +1000,7 @@ export default function App() {
   useEffect(() => {
     const onPopState = () => {
       setActiveView(getViewFromPathname(window.location.pathname));
+      setActiveTab(new URLSearchParams(window.location.search).get('tab') || '');
       const hashId = window.location.hash.replace(/^#/, '');
       setActiveSection(hashId || 'top');
       if (hashId) {
@@ -986,6 +1010,36 @@ export default function App() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  const simpleLayoutActive = uxPrefs.mode === 'simple' && SIMPLE_LAYOUT_ROLES.includes(role);
+
+  useEffect(() => {
+    let alive = true;
+    void fetchUxPrefs().then((remote) => {
+      if (alive && remote) setUxPrefs(remote);
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Tata letak sederhana memakai "Hari Ini" sebagai beranda.
+  useEffect(() => {
+    if (!simpleLayoutActive) return;
+    if (activeView === 'dashboard') {
+      setActiveView('today');
+      navigateToView('today');
+    }
+  }, [simpleLayoutActive, activeView]);
+
+  // Peran di luar cakupan (mitra, pemilik lahan, dll) tetap memakai dashboard lama.
+  useEffect(() => {
+    if (simpleLayoutActive) return;
+    if (['today', 'approvals', 'guide', 'product', 'files', 'settings'].includes(activeView)) {
+      setActiveView('dashboard');
+      navigateToView('dashboard');
+    }
+  }, [simpleLayoutActive, activeView]);
 
   useEffect(() => {
     saveUnitsForProject(activeProjectId, units);
@@ -1359,6 +1413,48 @@ export default function App() {
     setEditingUnit(null);
   };
 
+  const handleSyncUnitsToServer = async () => {
+    if (!authSession?.token || !activeProjectId) return;
+    if (units.length === 0) {
+      setToast('Belum ada unit untuk disinkronkan');
+      return;
+    }
+    try {
+      const impBackup = loadImpersonatorBackup();
+      const res = await fetch('/api/units/sync', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authSession.token}`,
+          ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+          ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+        },
+        body: JSON.stringify({
+          projectId: activeProjectId,
+          units: units.map((u) => ({
+            unitCode: u.namaUnit,
+            cluster: u.cluster,
+            unitType: u.tipeUnit,
+            ltSqm: u.luasTanah,
+            lbSqm: u.luasBangunan,
+            priceCash: u.hargaCashKeras,
+            priceKpr: u.hargaCash24 || u.hargaCashKeras,
+            status: u.status,
+          })),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setToast(json.error || 'Gagal sinkronisasi unit ke server');
+        return;
+      }
+      setToast(`${json.synced || 0} unit aktif disinkronkan ke feed publik`);
+    } catch {
+      setToast('Gagal sinkronisasi unit ke server');
+    }
+  };
+
   const handleEscalationDecision = async (
     id: string,
     decision: 'Disetujui' | 'Ditolak' | 'Menunggu Review'
@@ -1485,6 +1581,7 @@ export default function App() {
 
   const openView = (view: DashboardView, tab?: string) => {
     setActiveView(view);
+    setActiveTab(tab || '');
     if (view === 'dashboard') {
       setActiveSection('top');
     }
@@ -1493,6 +1590,19 @@ export default function App() {
     const mainEl = document.getElementById('dashboard-scroll-container');
     if (mainEl) mainEl.scrollTo({ top: 0, behavior: 'smooth' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleUxModeChange = (mode: UxMode) => {
+    const next = { ...uxPrefs, mode };
+    setUxPrefs(next);
+    void persistUxPrefs(next);
+    setToast(mode === 'simple' ? 'Tampilan sederhana diaktifkan' : 'Mode lanjutan diaktifkan');
+  };
+
+  const handleToggleSetupStep = (stepId: SetupStepId, done: boolean) => {
+    const next = { ...uxPrefs, setup: { ...uxPrefs.setup, [stepId]: done } };
+    setUxPrefs(next);
+    void persistUxPrefs(next);
   };
 
   const handleExitImpersonation = () => {
@@ -1546,7 +1656,9 @@ export default function App() {
       return;
     }
     setIsMobileMoreOpen(false);
-    if (tab === 'dashboard') openView('dashboard');
+    if (tab === 'dashboard') openView(simpleLayoutActive ? 'today' : 'dashboard');
+    else if (tab === 'today') openView('today');
+    else if (tab === 'unit_park') openView('product');
     else if (tab === 'jalur') openView('jalur');
     else if (tab === 'riset') openView('riset');
     else if (tab === 'pipeline') openView('pipeline');
@@ -2462,6 +2574,20 @@ export default function App() {
             </button>
           </div>
         )}
+
+        {SIMPLE_LAYOUT_ROLES.includes(role) && (
+          <div className="pt-2 mt-2 border-t border-warmborder">
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => handleUxModeChange('simple'))}
+              className="w-full flex items-center gap-2 h-9 px-3.5 rounded-xl text-[11px] font-semibold text-warmmuted hover:bg-sandstone hover:text-espresso cursor-pointer"
+              title="Kembali ke tampilan sederhana: menu awam, maksimal 6 entri"
+            >
+              <LayoutDashboard className="size-3.5 shrink-0" />
+              <span>Kembali ke Tampilan Sederhana</span>
+            </button>
+          </div>
+        )}
       </nav>
     );
   };
@@ -2633,7 +2759,18 @@ export default function App() {
           tabIndex={0}
           className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-1 focus:outline-none overscroll-contain"
         >
-          {renderSidebarNav()}
+          {simpleLayoutActive ? (
+            <SimpleSidebarNav
+              role={role}
+              activeView={activeView}
+              activeTab={activeTab}
+              onNavigate={(view, tab) => openView(view, tab)}
+              onOpenAdvanced={() => handleUxModeChange('advanced')}
+              onOpenSuperAdmin={isPlatformSuperadmin ? () => setShowSuperadminModal(true) : undefined}
+            />
+          ) : (
+            renderSidebarNav()
+          )}
         </div>
 
         {/* User Badge Footer (Fixed shrink-0) */}
@@ -2730,7 +2867,9 @@ export default function App() {
                   ? 'Portal Sales Partner'
                   : role === 'CLIPPER'
                   ? 'Portal Afiliator Clipper'
-                  : `Dashboard ${role}`} · {user.roleLabel}
+                  : simpleLayoutActive
+                  ? plainRole(role)
+                  : `Dashboard ${role}`} · {simpleLayoutActive ? activeProject.nama : user.roleLabel}
               </span>
             </div>
             <p className="text-xs text-warmmuted mt-0.5 truncate">
@@ -2946,6 +3085,73 @@ export default function App() {
               }
             />
           )}
+          {activeView === 'today' && (
+            <TodayPage
+              role={role}
+              userName={user.name}
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              setupDone={countDoneSteps(uxPrefs.setup)}
+              setupTotal={SETUP_STEPS.length}
+              onNavigate={(view, tab) => openView(view, tab)}
+            />
+          )}
+
+          {activeView === 'approvals' && (
+            <ApprovalsInboxPage
+              canDecide={['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT', 'SALES_MANAGER'].includes(role)}
+              onToast={(message) => setToast(message)}
+            />
+          )}
+
+          {activeView === 'guide' && (
+            <GuidePage
+              role={role}
+              setup={uxPrefs.setup}
+              onToggleStep={handleToggleSetupStep}
+              onNavigate={(view, tab) => openView(view, tab)}
+            />
+          )}
+
+          {activeView === 'product' && (
+            <ProductSettingsPage
+              role={role}
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              units={units}
+              initialTab={activeTab}
+              onAddUnit={() => {
+                setEditingUnit(null);
+                setShowUnitModal(true);
+              }}
+              onSyncUnits={() => void handleSyncUnitsToServer()}
+              onOpenView={(view, tab) => openView(view, tab)}
+            />
+          )}
+
+          {activeView === 'files' && (
+            <FilesPaymentsPage
+              role={role}
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              initialTab={activeTab}
+              onOpenView={(view, tab) => openView(view, tab)}
+            />
+          )}
+
+          {activeView === 'settings' && (
+            <UxSettingsPage
+              role={plainRole(role)}
+              projectName={activeProject.nama}
+              mode={uxPrefs.mode}
+              setup={uxPrefs.setup}
+              onChangeMode={handleUxModeChange}
+              onToggleStep={handleToggleSetupStep}
+              onOpenGuide={() => openView('guide')}
+              onOpenProfile={() => openView('profile')}
+            />
+          )}
+
           {activeView === 'pipeline' && (
             <PipelinePage
               user={user}
@@ -4046,15 +4252,25 @@ export default function App() {
                     Master inventori unit: cluster {projectClusters.join(', ')}, luas tanah, luas bangunan, skema pembayaran tunai &amp; tempo 6/12/24 bulan, status ketersediaan, serta pengeditan data unit.
                   </p>
                 </div>
-                <button
-                  onClick={() => {
-                    setEditingUnit(null);
-                    setShowUnitModal(true);
-                  }}
-                  className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center gap-2 hover:bg-espresso/90 cursor-pointer shrink-0 self-start lg:self-center shadow-sm whitespace-nowrap"
-                >
-                  <Plus className="size-4 text-amber-400" /> Tambah Unit Properti
-                </button>
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 self-start lg:self-center">
+                  {['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) && (
+                    <button
+                      onClick={handleSyncUnitsToServer}
+                      className="px-4 py-2.5 rounded-xl border border-warmborder bg-white text-espresso text-xs font-semibold flex items-center justify-center gap-2 hover:bg-sandstone cursor-pointer whitespace-nowrap"
+                    >
+                      <RefreshCw className="size-4 text-olive" /> Sinkronkan Unit
+                    </button>
+                  )}
+                  <button
+                    onClick={() => {
+                      setEditingUnit(null);
+                      setShowUnitModal(true);
+                    }}
+                    className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center justify-center gap-2 hover:bg-espresso/90 cursor-pointer shadow-sm whitespace-nowrap"
+                  >
+                    <Plus className="size-4 text-amber-400" /> Tambah Unit Properti
+                  </button>
+                </div>
               </div>
 
               {/* Master Inventori Unit CRUD */}
@@ -5631,8 +5847,17 @@ export default function App() {
       {/* Mobile Bottom Navigation & Popup Sheet "Lainnya" */}
       <MobileBottomNav
         role={role}
+        simpleMode={simpleLayoutActive && role === 'SE'}
         activeTab={
-          role === 'SE'
+          role === 'SE' && simpleLayoutActive
+            ? activeView === 'today'
+              ? 'today'
+              : activeView === 'pipeline'
+              ? 'pipeline'
+              : activeView === 'product' || activeView === 'unit_park'
+              ? 'unit_park'
+              : 'lainnya'
+            : role === 'SE'
             ? activeView === 'dashboard' ||
               activeView === 'pipeline' ||
               activeView === 'rute' ||
@@ -5662,7 +5887,9 @@ export default function App() {
         }
         isMoreOpen={isMobileMoreOpen}
         isOtherViewActive={
-          role === 'SE'
+          role === 'SE' && simpleLayoutActive
+            ? activeView !== 'today' && activeView !== 'pipeline' && activeView !== 'product' && activeView !== 'unit_park'
+            : role === 'SE'
             ? activeView !== 'dashboard' &&
               activeView !== 'pipeline' &&
               activeView !== 'rute' &&

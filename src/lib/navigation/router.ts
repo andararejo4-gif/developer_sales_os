@@ -1,5 +1,11 @@
 export type DashboardView =
   | 'dashboard'
+  | 'today'
+  | 'approvals'
+  | 'guide'
+  | 'product'
+  | 'files'
+  | 'settings'
   | 'pipeline'
   | 'jalur'
   | 'riset'
@@ -28,6 +34,12 @@ export type DashboardView =
 
 export const VIEW_PATHS: Record<DashboardView, string> = {
   dashboard: '/dashboard',
+  today: '/hari-ini',
+  approvals: '/persetujuan',
+  guide: '/panduan',
+  product: '/produk-harga',
+  files: '/berkas-pembayaran',
+  settings: '/pengaturan',
   pipeline: '/pipeline',
   jalur: '/jalur-proyek',
   riset: '/riset-pasar',
@@ -65,7 +77,7 @@ const PATH_TO_VIEW: Record<string, DashboardView> = Object.entries(VIEW_PATHS).r
 
 export function getViewFromPathname(pathname: string): DashboardView {
   const normalized = pathname.replace(/\/+$/, '') || '/';
-  if (normalized === '/') return 'dashboard';
+  if (normalized === '/') return 'today';
   return PATH_TO_VIEW[normalized] ?? 'dashboard';
 }
 

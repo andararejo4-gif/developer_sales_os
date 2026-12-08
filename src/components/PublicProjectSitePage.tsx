@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Building2, Calculator, CheckCircle2, MapPin, ShieldCheck, Send, Radio } from 'lucide-react';
+import { Building2, Calculator, CheckCircle2, MapPin, ShieldCheck, Send } from 'lucide-react';
 import { calculateMortgageInstallment } from '../lib/website-generator/the-park-landing-data';
 import { formatRupiah } from '../lib/sales-target/calculator';
 
@@ -12,6 +12,9 @@ interface PublicUnit {
   lbSqm: number;
   priceCash: number;
   priceKpr: number;
+  priceCash6?: number;
+  priceCash12?: number;
+  priceCash24?: number;
   status: string;
 }
 
@@ -25,6 +28,30 @@ interface PublicSiteInfo {
   feedHealthy: boolean;
 }
 
+const BROCHURE_WA = '62882007392379';
+
+function unitStatusBadge(status: string): { label: string; className: string } {
+  const key = String(status || '').trim().toLowerCase();
+  if (key === 'tersedia' || key === 'available') {
+    return { label: 'Tersedia', className: 'bg-emerald-100 text-emerald-800' };
+  }
+  if (key === 'terjual' || key === 'sold') {
+    return { label: 'Terjual', className: 'bg-rose-100 text-rose-700' };
+  }
+  if (key === 'booking' || key === 'booked') {
+    return { label: 'Booking', className: 'bg-amber-100 text-amber-800' };
+  }
+  if (key === 'hold') {
+    return { label: 'Hold', className: 'bg-stone-200 text-stone-700' };
+  }
+  return { label: status || 'Status', className: 'bg-stone-100 text-stone-700' };
+}
+
+function isSoldStatus(status: string): boolean {
+  const key = String(status || '').trim().toLowerCase();
+  return key === 'terjual' || key === 'sold';
+}
+
 export function PublicProjectSitePage({ slug }: { slug: string }) {
   const [site, setSite] = useState<PublicSiteInfo | null>(null);
   const [units, setUnits] = useState<PublicUnit[]>([]);
@@ -34,6 +61,7 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
   const [selectedUnitCode, setSelectedUnitCode] = useState('');
   const [dpPercent, setDpPercent] = useState(10);
   const [tenorYears, setTenorYears] = useState(15);
+  const [paymentScheme, setPaymentScheme] = useState<'CK' | 'CT12' | 'CT24' | 'KPR'>('KPR');
 
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
@@ -41,7 +69,13 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
   const [consentAccepted, setConsentAccepted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [liveSessions, setLiveSessions] = useState<Array<{ id: string; title: string; starts_at: string; location_label: string }>>([]);
+
+  const [reservationName, setReservationName] = useState('');
+  const [reservationPhone, setReservationPhone] = useState('');
+  const [reservationUnit, setReservationUnit] = useState('');
+  const [reservationConsent, setReservationConsent] = useState(false);
+  const [reservationSubmitting, setReservationSubmitting] = useState(false);
+  const [reservationMessage, setReservationMessage] = useState<{ ok: boolean; text: string } | null>(null);
 
   const searchParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const seRef = searchParams?.get('se') || '';
@@ -89,6 +123,7 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
           setUnits(Array.isArray(json.units) ? json.units : []);
           if (json.units?.[0]?.unitCode) {
             setSelectedUnitCode(json.units[0].unitCode);
+            setReservationUnit(json.units[0].unitCode);
           }
         } else {
           setFeedError(true);
@@ -100,14 +135,6 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
       .finally(() => {
         if (active) setLoading(false);
       });
-    fetch(`/api/public/live/${encodeURIComponent(slug)}`)
-      .then((r) => r.json())
-      .then((json) => {
-        if (active && json.ok && Array.isArray(json.sessions)) {
-          setLiveSessions(json.sessions);
-        }
-      })
-      .catch(() => {});
     return () => {
       active = false;
     };
@@ -120,6 +147,16 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
     interestRateAnnualPercent: 6.5,
     tenorYears,
   });
+  const schemePrice = !activeUnit
+    ? 0
+    : paymentScheme === 'CK'
+      ? activeUnit.priceCash
+      : paymentScheme === 'CT12'
+        ? activeUnit.priceCash12 || activeUnit.priceCash
+        : paymentScheme === 'CT24'
+          ? activeUnit.priceCash24 || activeUnit.priceCash
+          : activeUnit.priceKpr || activeUnit.priceCash;
+  const schemeMonthly = paymentScheme === 'CT12' ? Math.round(schemePrice / 12) : paymentScheme === 'CT24' ? Math.round(schemePrice / 24) : 0;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -160,6 +197,70 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
     }
   };
 
+  const brochureWaLink = (() => {
+    const text = [
+      `Halo, saya ${name.trim() || 'calon pembeli'} (${phone.trim() || '-'}).`,
+      `Mohon kirim brosur & pricelist ${site?.projectName || slug} ke Klaten.`,
+      `Unit yang diminati: ${selectedUnitCode || 'belum menentukan'}.`,
+      creatorAttr.k ? `Ref mitra: ${creatorAttr.k}.` : '',
+    ]
+      .filter(Boolean)
+      .join(' ');
+    return `https://wa.me/${BROCHURE_WA}?text=${encodeURIComponent(text)}`;
+  })();
+
+  const handleReservationSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setReservationSubmitting(true);
+    setReservationMessage(null);
+    try {
+      const res = await fetch('/api/public/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          slug,
+          name: reservationName,
+          phone: reservationPhone,
+          unitCode: reservationUnit || activeUnit?.unitCode || 'Unit Proyek',
+          utmSource,
+          seRef,
+          creatorCode: creatorAttr.k,
+          contentCode: creatorAttr.c,
+          personaCode: creatorAttr.p,
+          consentAccepted: reservationConsent,
+          consentVersion: 'v1.0',
+          intent: 'RESERVASI',
+          website_hp: '',
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        setReservationMessage({ ok: false, text: data.error || 'Gagal mengirim reservasi.' });
+      } else {
+        setReservationMessage({ ok: true, text: data.message });
+        setReservationName('');
+        setReservationPhone('');
+        setReservationConsent(false);
+      }
+    } catch {
+      setReservationMessage({ ok: false, text: 'Koneksi terputus. Silakan coba lagi.' });
+    } finally {
+      setReservationSubmitting(false);
+    }
+  };
+
+  const heroPriceText = (() => {
+    const priced = units.filter((u) => Number(u.priceCash) > 0);
+    if (priced.length === 0) {
+      return 'Data ketersediaan unit & harga diperbarui langsung dari sistem resmi developer.';
+    }
+    const minCash = Math.min(...priced.map((u) => Number(u.priceCash)));
+    const kprPrices = units.map((u) => Number(u.priceKpr)).filter((n) => n > 0);
+    const minKpr = kprPrices.length > 0 ? Math.min(...kprPrices) : 0;
+    const kprText = minKpr > 0 ? ` / ${formatRupiah(minKpr)} (KPR)` : '';
+    return `Mulai ${formatRupiah(minCash)} (Cash)${kprText} · Harga belum termasuk PPN, biaya balik nama gratis. Data diperbarui langsung dari sistem resmi developer.`;
+  })();
+
   return (
     <div className="min-h-screen bg-[#FAF8F4] text-[#2C241E]">
       <header className="border-b border-[#E5DED4] bg-white px-6 py-4">
@@ -188,15 +289,13 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
             Hunian Eksklusif 2 Lantai
           </span>
           <h2 className="mt-3 text-3xl font-bold leading-tight">
-            {site?.projectName || 'The Park Townhouse Sukoharjo'}
+            {site?.projectName || 'Proyek Properti'}
           </h2>
           <p className="mt-2 flex items-center gap-2 text-sm text-white/85">
             <MapPin className="h-4 w-4" />
-            {site?.location || 'Jl. Bhayangkara, Sukoharjo (Belakang Alun-alun)'}
+            {site?.location || 'Lokasi diinformasikan oleh konsultan resmi'}
           </p>
-          <p className="mt-4 max-w-2xl text-sm text-white/80">
-            Mulai Rp698 jutaan (Cash) / Rp733 jutaan (KPR) · Pricelist Desember 2026, belum termasuk PPN, biaya balik nama gratis. Data ketersediaan unit & harga diperbarui langsung dari sistem resmi developer.
-          </p>
+          <p className="mt-4 max-w-2xl text-sm text-white/80">{heroPriceText}</p>
         </section>
 
         <section>
@@ -217,20 +316,24 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
             </div>
           ) : (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {units.slice(0, 12).map((u) => (
+              {units.slice(0, 12).map((u) => {
+                const badge = unitStatusBadge(u.status);
+                return (
                 <div
                   key={u.id}
                   onClick={() => setSelectedUnitCode(u.unitCode)}
                   className={`cursor-pointer rounded-xl border p-4 transition ${
                     selectedUnitCode === u.unitCode
                       ? 'border-[#1E4D3B] bg-[#F2F7F4]'
+                      : isSoldStatus(u.status)
+                      ? 'border-rose-200/70 bg-rose-50/40 hover:border-[#1E4D3B]/50'
                       : 'border-[#E5DED4] bg-white hover:border-[#1E4D3B]/50'
                   }`}
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-[#1E4D3B]">Kavling {u.unitCode}</span>
-                    <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 uppercase">
-                      {u.status === 'available' ? 'Tersedia' : u.status}
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase ${badge.className}`}>
+                      {badge.label}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-[#6B5E53]">
@@ -247,7 +350,8 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </section>
@@ -256,9 +360,22 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
           <div className="rounded-2xl border border-[#E5DED4] bg-white p-6">
             <h3 className="flex items-center gap-2 text-lg font-bold">
               <Calculator className="h-5 w-5 text-[#1E4D3B]" />
-              Simulasi Cicilan KPR (Estimasi)
+              Simulasi Skema Pembayaran
             </h3>
             <div className="mt-4 space-y-3 text-sm">
+              <div>
+                <label className="block font-medium text-[#6B5E53]">Skema Pembayaran</label>
+                <select
+                  value={paymentScheme}
+                  onChange={(e) => setPaymentScheme(e.target.value as 'CK' | 'CT12' | 'CT24' | 'KPR')}
+                  className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
+                >
+                  <option value="CK">Cash Keras</option>
+                  <option value="CT12">Cash Tempo 12 Bulan</option>
+                  <option value="CT24">Cash Tempo 24 Bulan</option>
+                  <option value="KPR">KPR</option>
+                </select>
+              </div>
               <div>
                 <label className="block font-medium text-[#6B5E53]">Unit Pilihan</label>
                 <select
@@ -268,47 +385,77 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
                 >
                   {units.map((u) => (
                     <option key={u.id} value={u.unitCode}>
-                      Kavling {u.unitCode} — {formatRupiah(u.priceKpr)}
+                      Kavling {u.unitCode} — LT {u.ltSqm}m² / LB {u.lbSqm}m²
                     </option>
                   ))}
                 </select>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium text-[#6B5E53]">DP ({dpPercent}%)</label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={50}
-                    value={dpPercent}
-                    onChange={(e) => setDpPercent(Number(e.target.value) || 10)}
-                    className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
-                  />
+              {paymentScheme === 'KPR' && (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium text-[#6B5E53]">DP ({dpPercent}%)</label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={50}
+                      value={dpPercent}
+                      onChange={(e) => setDpPercent(Number(e.target.value) || 10)}
+                      className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-medium text-[#6B5E53]">Tenor ({tenorYears} Thn)</label>
+                    <input
+                      type="number"
+                      min={5}
+                      max={25}
+                      value={tenorYears}
+                      onChange={(e) => setTenorYears(Number(e.target.value) || 15)}
+                      className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="block font-medium text-[#6B5E53]">Tenor ({tenorYears} Thn)</label>
-                  <input
-                    type="number"
-                    min={5}
-                    max={25}
-                    value={tenorYears}
-                    onChange={(e) => setTenorYears(Number(e.target.value) || 15)}
-                    className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
-                  />
-                </div>
-              </div>
+              )}
               <div className="rounded-xl bg-[#FAF8F4] p-4">
-                <div className="flex justify-between text-xs text-[#6B5E53]">
-                  <span>Estimasi Uang Muka (DP):</span>
-                  <span className="font-semibold text-[#2C241E]">{formatRupiah(sim.dpAmountIdr)}</span>
-                </div>
-                <div className="mt-2 flex justify-between text-base font-bold text-[#1E4D3B]">
-                  <span>Estimasi Cicilan / Bulan:</span>
-                  <span>{formatRupiah(sim.monthlyInstallmentIdr)}</span>
-                </div>
-                <p className="mt-2 text-[11px] text-[#6B5E53]">
-                  *Simulasi estimasi bunga 6,5%/tahun. Keputusan persetujuan kredit & bunga final ditetapkan oleh bank.
-                </p>
+                {paymentScheme === 'KPR' ? (
+                  <>
+                    <div className="flex justify-between text-xs text-[#6B5E53]">
+                      <span>Estimasi Uang Muka (DP):</span>
+                      <span className="font-semibold text-[#2C241E]">{formatRupiah(sim.dpAmountIdr)}</span>
+                    </div>
+                    <div className="mt-2 flex justify-between text-base font-bold text-[#1E4D3B]">
+                      <span>Angsuran per Bulan:</span>
+                      <span>{formatRupiah(sim.monthlyInstallmentIdr)}</span>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#6B5E53]">
+                      *Simulasi estimasi bunga 6,5%/tahun. Keputusan persetujuan kredit & bunga final ditetapkan oleh bank.
+                    </p>
+                  </>
+                ) : paymentScheme === 'CK' ? (
+                  <>
+                    <div className="flex justify-between text-xs text-[#6B5E53]">
+                      <span>Harga Cash Keras:</span>
+                      <span className="text-base font-bold text-[#1E4D3B]">{formatRupiah(schemePrice)}</span>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#6B5E53]">
+                      Pembayaran penuh ke developer, tanpa bunga dan tanpa angsuran.
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <div className="flex justify-between text-xs text-[#6B5E53]">
+                      <span>Total Harga Cash Tempo {paymentScheme === 'CT12' ? '12' : '24'} Bulan:</span>
+                      <span className="font-semibold text-[#2C241E]">{formatRupiah(schemePrice)}</span>
+                    </div>
+                    <div className="mt-2 flex justify-between text-base font-bold text-[#1E4D3B]">
+                      <span>Angsuran per Bulan:</span>
+                      <span>{formatRupiah(schemeMonthly)}</span>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#6B5E53]">
+                      *Angsuran tempo {paymentScheme === 'CT12' ? '12' : '24'} bulan dibayar langsung ke developer, tanpa bunga bank.
+                    </p>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -393,52 +540,103 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
                 <Send className="h-4 w-4" />
                 {submitting ? 'Mengirim...' : 'Kirim Permintaan Resmi'}
               </button>
+              <a
+                href={brochureWaLink}
+                target="_blank"
+                rel="noreferrer"
+                className="flex w-full items-center justify-center gap-2 rounded-lg border border-[#1E4D3B] px-4 py-2.5 font-semibold text-[#1E4D3B] hover:bg-[#F2F7F4]"
+              >
+                Minta Brosur via WhatsApp
+              </a>
+              <p className="text-center text-[11px] text-[#6B5E53]">
+                Brosur &amp; pricelist dikirim ke Klaten melalui WhatsApp resmi 0882-0073-92379.
+              </p>
             </div>
           </form>
         </section>
 
-        {/* Ruang /live: Jadwal Siaran Live & RSVP Pengingat (F83 + Brief Kreator) */}
-        <section id="live" className="rounded-2xl border border-[#E5DED4] bg-white p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
-            <div className="flex items-center gap-2">
-              <Radio className="h-5 w-5 text-[#1E4D3B]" />
-              <h3 className="text-lg font-bold">Jadwal Siaran Live &amp; Tur Virtual (/live)</h3>
-            </div>
+        <section id="reservasi" className="rounded-2xl border border-[#E5DED4] bg-white p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-lg font-bold">Pesan Reservasi Unit</h3>
             <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#1E4D3B]">
-              {liveSessions.length > 0 ? `${liveSessions.length} Sesi Terjadwal` : 'Sesi Harian 19.30 WIB'}
+              Tanpa biaya, dibantu konsultan resmi
             </span>
           </div>
-          {liveSessions.length === 0 ? (
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5DED4] bg-[#FAF8F4] p-4 text-sm">
-              <div>
-                <div className="font-semibold">Live Tur Rumah Contoh &amp; Tanya-Jawab KPR</div>
-                <div className="text-xs text-[#6B5E53]">Setiap hari pukul 19.30 WIB bersama Tim Resmi &amp; Kreator</div>
-              </div>
-              <a
-                href="#form-minat"
-                className="rounded-lg bg-[#1E4D3B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#163B2D]"
+          <p className="mt-1 text-sm text-[#6B5E53]">
+            Pilih kavling yang Anda minati. Konsultan penanggung jawab proyek ini akan menghubungi Anda untuk proses reservasi.
+          </p>
+          <form onSubmit={handleReservationSubmit} className="mt-4 grid gap-3 md:grid-cols-2">
+            <div className="text-sm md:col-span-2">
+              <label className="block font-medium">Unit yang Direservasi</label>
+              <select
+                required
+                value={reservationUnit}
+                onChange={(e) => setReservationUnit(e.target.value)}
+                className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
               >
-                Daftar Pengingat Live
-              </a>
+                <option value="">Pilih kavling</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.unitCode}>
+                    Kavling {u.unitCode} — {u.cluster} ({u.status})
+                  </option>
+                ))}
+              </select>
             </div>
-          ) : (
-            <div className="grid gap-3 sm:grid-cols-2">
-              {liveSessions.map((s) => (
-                <div key={s.id} className="rounded-xl border border-[#E5DED4] bg-[#FAF8F4] p-4 text-sm">
-                  <div className="font-semibold">{s.title}</div>
-                  <div className="text-xs text-[#6B5E53] mt-1">
-                    {new Date(s.starts_at).toLocaleString('id-ID')} · {s.location_label || 'Live Online'}
-                  </div>
-                  <a
-                    href="#form-minat"
-                    className="mt-3 inline-block rounded-lg bg-[#1E4D3B] px-3 py-1.5 text-xs font-semibold text-white"
-                  >
-                    RSVP Pengingat
-                  </a>
-                </div>
-              ))}
+            <div className="text-sm">
+              <label className="block font-medium">Nama Lengkap</label>
+              <input
+                type="text"
+                required
+                value={reservationName}
+                onChange={(e) => setReservationName(e.target.value)}
+                placeholder="Nama sesuai KTP"
+                className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
+              />
             </div>
-          )}
+            <div className="text-sm">
+              <label className="block font-medium">Nomor WhatsApp</label>
+              <input
+                type="tel"
+                required
+                value={reservationPhone}
+                onChange={(e) => setReservationPhone(e.target.value)}
+                placeholder="0812xxxxxxxx"
+                className="mt-1 w-full rounded-lg border border-[#D8CFC3] px-3 py-2"
+              />
+            </div>
+            <label className="flex items-start gap-2 text-xs text-[#6B5E53] md:col-span-2">
+              <input
+                type="checkbox"
+                checked={reservationConsent}
+                onChange={(e) => setReservationConsent(e.target.checked)}
+                required
+                className="mt-0.5"
+              />
+              <span>
+                Saya menyetujui konsultan resmi {site?.developer || 'pengembang proyek'} menghubungi saya via WhatsApp terkait reservasi unit ini.
+              </span>
+            </label>
+            {reservationMessage && (
+              <div
+                className={`flex items-center gap-2 rounded-lg p-3 text-xs md:col-span-2 ${
+                  reservationMessage.ok ? 'bg-emerald-50 text-emerald-800' : 'bg-red-50 text-red-800'
+                }`}
+              >
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{reservationMessage.text}</span>
+              </div>
+            )}
+            <div className="md:col-span-2">
+              <button
+                type="submit"
+                disabled={reservationSubmitting}
+                className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#1E4D3B] px-4 py-2.5 font-semibold text-white hover:bg-[#163B2D] disabled:opacity-60"
+              >
+                <Send className="h-4 w-4" />
+                {reservationSubmitting ? 'Mengirim...' : 'Pesan Reservasi'}
+              </button>
+            </div>
+          </form>
         </section>
       </main>
     </div>

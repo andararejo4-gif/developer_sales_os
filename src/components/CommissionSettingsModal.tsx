@@ -115,6 +115,12 @@ export function CommissionSettingsModal({
   });
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // Komisi mitra eksternal (sumber: partner_scheme_configs via /api/partner-config)
+  const [partnerRates, setPartnerRates] = useState<{ referral: number; salesPartner: number }>({
+    referral: 0.5,
+    salesPartner: 1.75,
+  });
+  const [partnerBaseConfig, setPartnerBaseConfig] = useState<Record<string, any> | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -151,20 +157,47 @@ export function CommissionSettingsModal({
   }, [effectiveProjectId]);
 
   useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(
+          `/api/partner-config?projectId=${encodeURIComponent(effectiveProjectId)}`,
+          { credentials: 'include', headers: getHeaders() }
+        );
+        if (!res.ok) return;
+        const json = await res.json();
+        if (cancelled || !json.ok) return;
+        // Abaikan config rusak (JSON string berlapis / peta karakter {"0":..}) agar tidak ditulis balik.
+        let cfg: any = json.config;
+        for (let i = 0; i < 3 && typeof cfg === 'string'; i++) {
+          try {
+            cfg = JSON.parse(cfg);
+          } catch {
+            cfg = null;
+            break;
+          }
+        }
+        const isPlainCfg =
+          cfg && typeof cfg === 'object' && !Array.isArray(cfg) && !Object.keys(cfg).some((k) => /^\d+$/.test(k));
+        if (!isPlainCfg) return;
+        setPartnerBaseConfig(cfg);
+        setPartnerRates({
+          referral: Number(cfg?.referralPartner?.defaultAmount ?? 0.5),
+          salesPartner: Number(cfg?.salesPartner?.commissionPercent ?? 1.75),
+        });
+      } catch {
+        // Fallback ke default 0,5% & 1,75%
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [effectiveProjectId]);
+
+  useEffect(() => {
     savePersistedState(draftKey, comm);
   }, [draftKey, comm]);
 
-  const totalPercent =
-    Math.round(
-      (comm.companySharePercent +
-        comm.smSharePercent +
-        comm.tlSharePercent +
-        comm.seSharePercent +
-        comm.affiliatorSharePercent) *
-        100
-    ) / 100;
-
-  const isValid = Math.abs(totalPercent - 100) <= 0.01;
   const paymentRules = comm.paymentRules || [];
 
   const updatePaymentRule = (idx: number, patch: Partial<PaymentCommissionRule>) => {
@@ -200,10 +233,6 @@ export function CommissionSettingsModal({
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isValid) {
-      setToast('Total pembagian pool komisi harus tepat 100%!');
-      return;
-    }
     setSaving(true);
     setToast(null);
     try {
@@ -224,7 +253,39 @@ export function CommissionSettingsModal({
       }
       const saved = updateCommissionStructure(comm);
       if (onSaved) onSaved(saved);
-      setToast('Aturan komisi berhasil disimpan.');
+      // Simpan komisi mitra eksternal ke sumber yang sama dengan panel Referral.
+      const partnerConfigPayload = {
+        ...(partnerBaseConfig || {}),
+        projectId: effectiveProjectId,
+        projectName: projectName || partnerBaseConfig?.projectName || effectiveProjectId,
+        updatedAt: new Date().toISOString(),
+        referralPartner: {
+          ...(partnerBaseConfig?.referralPartner || {}),
+          feeType: partnerBaseConfig?.referralPartner?.feeType || 'PERCENTAGE',
+          defaultAmount: partnerRates.referral,
+        },
+        salesPartner: {
+          ...(partnerBaseConfig?.salesPartner || {}),
+          commissionPercent: partnerRates.salesPartner,
+        },
+      };
+      const partnerRes = await fetch('/api/partner-config', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: getHeaders(),
+        body: JSON.stringify({ projectId: effectiveProjectId, config: partnerConfigPayload }),
+      });
+      const partnerJson = await partnerRes.json().catch(() => ({}));
+      if (!partnerRes.ok || !partnerJson.ok) {
+        setToast(partnerJson.error || 'Aturan internal tersimpan, tetapi komisi mitra gagal disimpan.');
+        setSaving(false);
+        return;
+      }
+      setToast(
+        partnerJson.pendingApproval
+          ? 'Aturan internal tersimpan. Komisi mitra menunggu persetujuan SM/Admin.'
+          : 'Aturan komisi & komisi mitra berhasil disimpan.'
+      );
       if (variant === 'modal' && onClose) {
         setTimeout(() => onClose(), 800);
       }
@@ -364,87 +425,34 @@ export function CommissionSettingsModal({
             </div>
           </div>
 
-          {/* Bagian 2: Alokasi Pool Komisi (Total 100%) */}
-          <div className="space-y-3">
-            <h4 className="font-extrabold text-espresso text-xs">
-              Alokasi Pool Pembagian Internal (Total 100%)
-            </h4>
+          {/* Bagian 2: Komisi Mitra Eksternal (SP & Referral) */}
+          <div className="space-y-3 p-3.5 rounded-2xl border border-warmborder bg-sandstone/20">
             <div>
-              <div className="flex justify-between font-bold text-espresso mb-1">
-                <span>Bagian Perusahaan / Developer</span>
-                <span className="text-terracotta">{formatPctId(comm.companySharePercent)}%</span>
-              </div>
-              <DecimalPercentInput
-                value={comm.companySharePercent}
-                max={100}
-                onChange={(val) => setComm({ ...comm, companySharePercent: val })}
-                className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-              />
+              <h4 className="font-extrabold text-espresso text-xs">Komisi Mitra Eksternal (%)</h4>
+              <p className="text-[11px] text-warmmuted">
+                Dibayar ke mitra di luar pool internal. Perubahan oleh SE perlu persetujuan SM/Admin.
+              </p>
             </div>
-
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <div className="flex justify-between font-bold text-espresso mb-1">
-                  <span>Sales Manager (SM)</span>
-                  <span className="text-terracotta">{formatPctId(comm.smSharePercent)}%</span>
-                </div>
+                <label className="text-[10px] font-semibold text-warmmuted block mb-1">Sales Partner (%)</label>
                 <DecimalPercentInput
-                  value={comm.smSharePercent}
+                  value={partnerRates.salesPartner}
                   max={100}
-                  onChange={(val) => setComm({ ...comm, smSharePercent: val })}
-                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
+                  onChange={(val) => setPartnerRates((prev) => ({ ...prev, salesPartner: val }))}
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-bold text-right"
                 />
               </div>
               <div>
-                <div className="flex justify-between font-bold text-espresso mb-1">
-                  <span>Team Leader (TL)</span>
-                  <span className="text-terracotta">{formatPctId(comm.tlSharePercent)}%</span>
-                </div>
+                <label className="text-[10px] font-semibold text-warmmuted block mb-1">Referral (%)</label>
                 <DecimalPercentInput
-                  value={comm.tlSharePercent}
+                  value={partnerRates.referral}
                   max={100}
-                  onChange={(val) => setComm({ ...comm, tlSharePercent: val })}
-                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
+                  onChange={(val) => setPartnerRates((prev) => ({ ...prev, referral: val }))}
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-bold text-right"
                 />
               </div>
             </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <div className="flex justify-between font-bold text-espresso mb-1">
-                  <span>Sales Executive (SE)</span>
-                  <span className="text-terracotta">{formatPctId(comm.seSharePercent)}%</span>
-                </div>
-                <DecimalPercentInput
-                  value={comm.seSharePercent}
-                  max={100}
-                  onChange={(val) => setComm({ ...comm, seSharePercent: val })}
-                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-                />
-              </div>
-              <div>
-                <div className="flex justify-between font-bold text-espresso mb-1">
-                  <span>Affiliator / Freelance</span>
-                  <span className="text-terracotta">{formatPctId(comm.affiliatorSharePercent)}%</span>
-                </div>
-                <DecimalPercentInput
-                  value={comm.affiliatorSharePercent}
-                  max={100}
-                  onChange={(val) => setComm({ ...comm, affiliatorSharePercent: val })}
-                  className="w-full px-3 py-2 rounded-xl border border-warmborder text-espresso font-bold bg-sandstone/30"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Validation Total */}
-          <div
-            className={`p-3 rounded-2xl flex items-center justify-between text-xs font-bold ${
-              isValid ? 'bg-lime-50 text-olive border border-lime-200' : 'bg-rose-50 text-rose-800 border border-rose-200'
-            }`}
-          >
-            <span>Total Alokasi:</span>
-            <span>{formatPctId(totalPercent)}% {isValid ? '(Valid 100%)' : '(Harus 100%)'}</span>
           </div>
 
           {toast && <p className="text-xs font-bold text-terracotta text-center">{toast}</p>}
@@ -461,7 +469,7 @@ export function CommissionSettingsModal({
             )}
             <button
               type="submit"
-              disabled={!isValid || saving}
+              disabled={saving}
               className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-50 font-bold text-white shadow-sm cursor-pointer"
             >
               {saving ? 'Menyimpan...' : 'Simpan Aturan Komisi'}
