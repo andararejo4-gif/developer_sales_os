@@ -3,6 +3,17 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-255 | 2026-12-08 | Kunci Global `flow-api` (`FLOW_PAUSED` + Blokir Publik) & Sinkron-Deploy Gabungan `P-207..P-209` + `origin/IT-kantor` (`P-254`)
+- Oleh: Saya (IT-kantor)
+- Status: selesai (live di `hades` `77.216.192.122`; `FLOW_PAUSED=true`, `FLOW_ALLOW_PUBLIC=false`, `HERMES_MEDIA_PAUSED=true`)
+- Ubah:
+  - Server `hades` `/opt/flow-service/app.py` (backup `app.py.bak-20261208`) & `.env`: tambah guard `FLOW_PAUSED=true` (HTTP 503) dan `FLOW_ALLOW_PUBLIC=false` (HTTP 403 bila ada `X-Forwarded-For`/`CF-Connecting-IP`/non-localhost) pada `POST /v1/generate`, dibaca live dari `.env`.
+  - Repo `main`: commit `b879a90` (`P-207` video v6, `P-208` hapus `cbai/*`, `P-209` Art Direction v2 + 66 `rv2` + logo adaptif, tanpa WIP ERP `server/index.ts`) + merge bersih `origin/IT-kantor` (`0717f9e`, `P-231..P-254` incl. Landowner KSO & billing tabs) → push `6b7333e`.
+  - Deploy `dist-server.mjs` gabungan (`9,0 MB`, backup `dist-server.mjs.pre-p214-20261208`) ke `hades:/home/Hades01/developer-sales-os-api/`, restart PM2 `developer-sales-os-api`.
+- Alasan/keputusan: audit menemukan 10 foto + 1 video tetap ter-generate 8 Des karena `flow-api` belum punya pause global (ditembak instansi luar kode lama via Cloudflare pukul 08:39 & 13:00, serta `andarasales` lokal 11:31–11:41), dan bundle `dist-server.mjs` di `hades` tertimpa deploy `P-231..P-253` (7 Des) yang menghilangkan `P-207..P-209`.
+- Verifikasi: `flow-api` `/health` 200 OK, lokal `POST /v1/generate` → `503 FLOW_PAUSED`, eksternal (`X-Forwarded-For`) → `403 FLOW_PUBLIC_BLOCKED`; `rtk bun test` 48/48 (`6603` expect), `tsc --noEmit` 0 error; symbol check bundle live (`HERMES_MEDIA_PAUSED=5`, `TOP_METRIC_PLAQUES=10`, `pickLogoForSlide=3`, `pickRv2ReferenceForPov=3`, `highpass=f=95=1`, `landowner=52`, `pushSalesEventToErp=0`, `cbai/glm-5=0`); `:3040/api/health` OK `model: andararejomakmurjosjis`.
+- Berikutnya: saat siap menyalakan generate produksi, ubah `FLOW_PAUSED=false` di `/opt/flow-service/.env` dan `HERMES_MEDIA_PAUSED=false` di `/home/Hades01/developer-sales-os-api/.env`; tim `IT-kantor` sebaiknya pull `main` agar tidak menimpa lagi.
+
 ## P-254 | 2026-12-07 | Pisah 2 Tab Transaksi & Invoice (Pembayaran Lead & Booking vs Paket & Fitur Layanan) + Akses Sidebar SM
 - Oleh: Saya (IT-kantor)
 - Status: selesai
