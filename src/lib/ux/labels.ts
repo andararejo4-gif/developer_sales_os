@@ -2,7 +2,7 @@
 export const PLAIN_LABELS: Record<string, string> = {
   'Radar SLA ≤5 Menit': 'Lead Telat Direspons',
   'Aturan Pool 72 Jam': 'Aturan Pembagian Lead',
-  'Vault KPR': 'Berkas Pembeli',
+  'Vault KPR': 'Dokumen Vault',
   'KSO Pemilik Lahan': 'Bagi Hasil Pemilik Lahan',
   Scorecard: 'Nilai Kinerja',
   'Scorecard Bulanan': 'Nilai Kinerja Bulanan',
@@ -60,7 +60,7 @@ export const GLOSSARY: GlossaryEntry[] = [
   { term: 'SP3K', simple: 'Surat persetujuan kredit dari bank sebelum akad.' },
   { term: 'PPJB', simple: 'Perjanjian jual beli yang ditandatangani sebelum akad.' },
   { term: 'Akad', simple: 'Penandatanganan final. Setelah ini unit resmi jadi milik pembeli.' },
-  { term: 'Berkas Pembeli', simple: 'Kumpulan dokumen pembeli (KTP, KK, slip gaji) untuk pengajuan bank.' },
+  { term: 'Berkas Pembeli', simple: 'Kumpulan dokumen pembeli (KTP, KK, slip gaji, SPKB, AJB, BAST) di Dokumen Vault.' },
   { term: 'Skema Pembayaran', simple: 'Cara bayar: tunai, tempo 12/24 bulan, atau KPR.' },
   { term: 'Komisi', simple: 'Bagian penghasilan sales atau mitra dari penjualan unit.' },
   { term: 'Mitra Perujuk', simple: 'Orang luar yang merekomendasikan pembeli dan mendapat imbalan.' },

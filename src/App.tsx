@@ -72,6 +72,7 @@ import {
   type DashboardView,
   getViewFromPathname,
   navigateToView,
+  setQueryParam,
   loadPersistedState,
   savePersistedState,
 } from './lib/navigation/router';
@@ -1859,7 +1860,7 @@ export default function App() {
               }`}
             >
               <Lock className="size-4 shrink-0" />
-              <span>Berkas KPR Pembeli</span>
+              <span>Dokumen Vault Pembeli</span>
             </button>
             <button
               type="button"
@@ -2010,7 +2011,7 @@ export default function App() {
               }`}
             >
               <Lock className="size-4 shrink-0" />
-              <span>Verifikasi Dokumen Vault KPR</span>
+              <span>Verifikasi Dokumen Vault</span>
             </button>
             <button
               type="button"
@@ -2255,7 +2256,7 @@ export default function App() {
                 }`}
               >
                 <Lock className="size-4 shrink-0 text-olive" />
-                <span>Berkas KPR Pembeli</span>
+                <span>Dokumen Vault Pembeli</span>
               </button>
             )}
             {canReadFeature('referral') && (
@@ -2457,7 +2458,7 @@ export default function App() {
                 }`}
               >
                 <Lock className="size-4 shrink-0 text-olive" />
-                <span>Dokumen Vault KPR</span>
+                <span>Dokumen Vault</span>
               </button>
             )}
             <button
@@ -3339,6 +3340,12 @@ export default function App() {
               projectName={activeProject.nama}
               projectId={activeProject.id}
               userRole={role}
+              onOpenTickets={(leadId, unit, mode) => {
+                setQueryParam('leadId', leadId);
+                if (unit) setQueryParam('unit', unit);
+                setQueryParam('buat', mode === 'new' ? '1' : '0');
+                openView('garansi');
+              }}
             />
           )}
 
@@ -3365,6 +3372,7 @@ export default function App() {
               projectName={activeProject.nama}
               projectId={activeProject.id}
               userRole={role}
+              onNavigate={(view, tab) => openView(view, tab)}
             />
           )}
 

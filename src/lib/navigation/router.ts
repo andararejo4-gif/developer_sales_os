@@ -111,6 +111,13 @@ export function setQueryParam(key: string, value: string): void {
   window.history.replaceState(window.history.state, '', url.toString());
 }
 
+export function removeQueryParam(...keys: string[]): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  for (const key of keys) url.searchParams.delete(key);
+  window.history.replaceState(window.history.state, '', url.toString());
+}
+
 import { saveRemoteState } from '../db/remote-state';
 
 function unwrapDoubleEncodedString(val: unknown): unknown {

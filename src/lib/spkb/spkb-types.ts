@@ -26,10 +26,29 @@ export interface SpkbCompanySettings {
   defaultWarrantyMonths: number;
 }
 
-export type SpkbPaymentMethod = 'CASH_KERAS' | 'CASH_TEMPO_12' | 'CASH_TEMPO_24' | 'KPR';
+export type SpkbPaymentMethod = 'CASH_KERAS' | 'CASH_TEMPO' | 'KPR' | 'LAINNYA';
+
+export type SpkbDocumentStatus = 'DRAFT' | 'ISSUED' | 'CANCELLED';
+
+export interface SpkbUnitLine {
+  unitCode: string;
+  cluster: string;
+  unitType: string;
+  landAreaM2: number;
+  buildingAreaM2: number;
+  priceIdr: number;
+}
+
+export interface SpkbInstallment {
+  seq: number;
+  dueDateLabel: string;
+  amountIdr: number;
+}
 
 export interface SpkbDocumentPayload {
   spkbNumber: string;
+  status?: SpkbDocumentStatus;
+  issuedAt?: string;
   signingDateLabel: string;
   // A. Data Identitas Pemesan
   buyerName: string;
@@ -43,18 +62,118 @@ export interface SpkbDocumentPayload {
   blockUnit: string;
   landAreaM2: string;
   paymentMethod: SpkbPaymentMethod;
+  tenorMonths: number;
+  paymentNote: string;
   priceIdr: number;
   adendum: string;
+  units?: SpkbUnitLine[];
   // C. Rincian Pembayaran
   bookingFeeIdr: number;
   bookingFeeWords: string;
+  bookingFeeIncludedInDp: boolean;
   dpPercent: number;
   dpAmountIdr: number;
+  dpRemainingAmountIdr: number;
   remainingAmountIdr: number;
   monthlyInstallmentIdr: number;
+  installments?: SpkbInstallment[];
+  dpPaidAt?: string;
+  cashKerasDueDate?: string;
   // Penandatangan
   salesInHouseName: string;
   financeName: string;
+}
+
+export const SPKB_ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+
+export const SPKB_PAYMENT_OPTIONS: Array<{
+  value: SpkbPaymentMethod;
+  label: string;
+  hint: string;
+}> = [
+  { value: 'CASH_KERAS', label: 'Cash Keras', hint: 'Lunas maksimal 1 bulan kalender setelah DP dikonfirmasi' },
+  { value: 'CASH_TEMPO', label: 'Cash Tempo', hint: 'Angsuran bulanan sesuai tenor yang disepakati' },
+  { value: 'KPR', label: 'KPR', hint: 'Pembayaran melalui bank mitra (harga KPR)' },
+  { value: 'LAINNYA', label: 'Lainnya', hint: 'Skema khusus, tuliskan keterangannya' },
+];
+
+export function spkbPaymentLabel(doc: Pick<SpkbDocumentPayload, 'paymentMethod' | 'tenorMonths' | 'paymentNote'>): string {
+  if (doc.paymentMethod === 'CASH_TEMPO') return `Cash Tempo ${doc.tenorMonths || 0} Bulan`;
+  if (doc.paymentMethod === 'LAINNYA') return doc.paymentNote?.trim() || 'Lainnya';
+  if (doc.paymentMethod === 'CASH_KERAS') return 'Cash Keras';
+  return 'KPR';
+}
+
+/**
+ * Normalisasi nilai lama (CASH_TEMPO_12 / CASH_TEMPO_24) ke model baru.
+ */
+export function normalizeSpkbPayment(
+  raw?: string,
+  tenor?: number
+): { method: SpkbPaymentMethod; tenorMonths: number } {
+  const up = String(raw || '').toUpperCase();
+  const tenorNum = Number(tenor);
+  const safeTenor = Number.isFinite(tenorNum) && tenorNum > 0 ? Math.round(tenorNum) : 0;
+  if (up === 'CASH_KERAS') return { method: 'CASH_KERAS', tenorMonths: 0 };
+  if (up.startsWith('CASH_TEMPO')) {
+    const fromCode = up.match(/(\d+)/);
+    return { method: 'CASH_TEMPO', tenorMonths: safeTenor || (fromCode ? Number(fromCode[1]) : 12) };
+  }
+  if (up === 'KPR') return { method: 'KPR', tenorMonths: 0 };
+  return { method: 'LAINNYA', tenorMonths: safeTenor };
+}
+
+/** Satu bulan kalender, di-clamp ke akhir bulan (31 Jan -> 28/29 Feb). */
+export function addCalendarMonth(base: Date, months = 1): Date {
+  const day = base.getDate();
+  const target = new Date(base.getFullYear(), base.getMonth() + months, 1);
+  const lastDay = new Date(target.getFullYear(), target.getMonth() + 1, 0).getDate();
+  target.setDate(Math.min(day, lastDay));
+  return target;
+}
+
+export function formatIdr(value: number | string | null | undefined): string {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n === 0) return '';
+  return Math.round(n).toLocaleString('id-ID');
+}
+
+/** Hanya digit dari input apa pun ("Rp 5.000.000" -> "5000000"). */
+export function digitsOnly(value: string): string {
+  return String(value || '').replace(/\D/g, '');
+}
+
+export function parseIdr(value: string): number {
+  const digits = digitsOnly(value);
+  return digits ? Number(digits) : 0;
+}
+
+/**
+ * Jadwal angsuran: pembulatan ke bawah untuk angsuran pertama..n-1,
+ * angsuran terakhir menyerap selisih agar total tepat.
+ */
+export function buildInstallmentSchedule(
+  totalIdr: number,
+  tenorMonths: number,
+  firstDueDate?: Date
+): SpkbInstallment[] {
+  const tenor = Math.max(0, Math.round(Number(tenorMonths) || 0));
+  const total = Math.max(0, Math.round(Number(totalIdr) || 0));
+  if (!tenor || !total) return [];
+  const base = Math.floor(total / tenor);
+  const rows: SpkbInstallment[] = [];
+  for (let i = 1; i <= tenor; i += 1) {
+    const amount = i === tenor ? total - base * (tenor - 1) : base;
+    const due = firstDueDate ? addCalendarMonth(firstDueDate, i - 1) : null;
+    rows.push({
+      seq: i,
+      dueDateLabel: due
+        ? due.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' })
+        : '-',
+      amountIdr: amount,
+    });
+  }
+  return rows;
 }
 
 export function buildDefaultSpkbSettings(
@@ -132,9 +251,18 @@ function esc(val: unknown): string {
     .replace(/"/g, '&quot;');
 }
 
-function fmtRp(val: number): string {
-  if (!Number.isFinite(val) || val <= 0) return '';
-  return Math.round(val).toLocaleString('id-ID');
+/** Booking fee bagian dari DP: sisa DP yang masih harus dibayar = DP - booking fee. */
+export function dpRemainingAfterBooking(
+  dpAmountIdr: number,
+  bookingFeeIdr: number,
+  bookingFeeIncludedInDp: boolean
+): number {
+  if (!bookingFeeIncludedInDp) return Math.max(0, Math.round(dpAmountIdr));
+  return Math.max(0, Math.round(dpAmountIdr) - Math.max(0, Math.round(bookingFeeIdr)));
+}
+
+function rp(val: number): string {
+  return `Rp ${formatIdr(val) || '.........................'}`;
 }
 
 export function buildSpkbPrintHtml(
@@ -185,9 +313,112 @@ export function buildSpkbPrintHtml(
       ? `ESCROW ACCOUNT ${esc(settings.escrowAccountHolder || settings.companyName)}: Bank: ${esc(settings.escrowBankName || '-')} an ${esc(settings.escrowAccountHolder || settings.companyName)} | No. Rekening: ${esc(settings.escrowAccountNumber || '-')}.`
       : `ESCROW ACCOUNT ${esc(settings.companyName)} sesuai rekening resmi perusahaan.`;
 
-  const bookingDisplay = doc.bookingFeeIdr > 0
-    ? `Rp ${fmtRp(doc.bookingFeeIdr)}${doc.bookingFeeWords ? ` (${esc(doc.bookingFeeWords)})` : ''}`
-    : 'Rp .......................';
+  const bookingDisplay =
+    doc.bookingFeeIdr > 0
+      ? `Rp ${formatIdr(doc.bookingFeeIdr)}${doc.bookingFeeWords ? ` (${esc(doc.bookingFeeWords)})` : ''}`
+      : 'Rp .......................';
+
+  const isTempo = doc.paymentMethod === 'CASH_TEMPO';
+  const isCashKeras = doc.paymentMethod === 'CASH_KERAS';
+  const units = Array.isArray(doc.units) ? doc.units : [];
+  const installments = Array.isArray(doc.installments) ? doc.installments : [];
+  const dpRemaining = dpRemainingAfterBooking(doc.dpAmountIdr, doc.bookingFeeIdr, doc.bookingFeeIncludedInDp);
+  const dpLabel = doc.dpPercent > 0 ? `${doc.dpPercent}%` : '.....%';
+
+  const unitsTableHtml =
+    units.length > 1
+      ? `
+    <table style="width:100%;border-collapse:collapse;margin:4px 0 8px 0;font-size:9.4pt;">
+      <thead>
+        <tr style="background:#f3f4f6;">
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:left;">Unit</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:left;">Tipe</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">Harga (Rp)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${units
+          .map(
+            (u) => `<tr>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">${esc(u.unitCode)}</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">${esc(u.unitType || '-')}</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">${formatIdr(u.priceIdr)}</td>
+        </tr>`
+          )
+          .join('')}
+        <tr>
+          <td colspan="2" style="border:1px solid #d1d5db;padding:3px 6px;font-weight:700;">Total</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;font-weight:700;">${formatIdr(doc.priceIdr)}</td>
+        </tr>
+      </tbody>
+    </table>`
+      : '';
+
+  const cashKerasClause = isCashKeras
+    ? doc.cashKerasDueDate
+      ? `Sisa pelunasan Cash Keras wajib dilunasi paling lambat <strong>${esc(doc.cashKerasDueDate)}</strong> (satu bulan kalender setelah pembayaran DP dikonfirmasi).`
+      : `Sisa pelunasan Cash Keras wajib dilunasi paling lambat <strong>satu bulan kalender setelah pembayaran DP dikonfirmasi</strong>. Tanggal jatuh tempo belum diketahui sampai pembayaran DP dicatat dan diverifikasi.`
+    : '';
+
+  const draftWatermark =
+    doc.status === 'DRAFT'
+      ? `<div style="position:fixed;top:38%;left:0;right:0;text-align:center;font-size:88pt;font-weight:800;color:rgba(220,38,38,0.10);transform:rotate(-24deg);pointer-events:none;">DRAFT</div>`
+      : '';
+
+  const schedulePage =
+    isTempo && installments.length
+      ? `
+  <div class="page">
+    ${projectKopHtml}
+    <div style="text-align:center;margin:10px 0 12px 0;">
+      <div style="font-size:11pt;font-weight:800;text-decoration:underline;">LAMPIRAN JADWAL ANGSURAN</div>
+      <div style="font-size:9.5pt;margin-top:2px;">${esc(doc.spkbNumber || '-')}</div>
+    </div>
+    <p style="font-size:9.4pt;text-align:justify;margin:0 0 8px 0;">
+      Jadwal berikut adalah <strong>rencana angsuran</strong> untuk tenor ${doc.tenorMonths} bulan. Jadwal bukan bukti pembayaran;
+      pembayaran dianggap sah setelah dana diterima pada rekening resmi dan dikonfirmasi oleh Finance.
+    </p>
+    <table style="width:100%;border-collapse:collapse;font-size:9.4pt;">
+      <thead>
+        <tr style="background:#f3f4f6;">
+          <th style="border:1px solid #d1d5db;padding:3px 6px;">No</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:left;">Jatuh Tempo</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">Nominal (Rp)</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${installments
+          .map(
+            (row) => `<tr>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;">${row.seq}</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">${esc(row.dueDateLabel)}</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">${formatIdr(row.amountIdr)}</td>
+        </tr>`
+          )
+          .join('')}
+        <tr>
+          <td colspan="2" style="border:1px solid #d1d5db;padding:3px 6px;font-weight:700;">Total angsuran</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;font-weight:700;">${formatIdr(
+            installments.reduce((sum, r) => sum + r.amountIdr, 0)
+          )}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:center;font-size:9.6pt;">
+      <div>
+        <div>Pemesan,</div>
+        <div style="height:64px;"></div>
+        <div>(${doc.buyerName ? ` ${esc(doc.buyerName)} ` : '.......................................'})</div>
+      </div>
+      <div>
+        <div>${esc(settings.companyName)}</div>
+        <div style="margin-top:4px;">Finance</div>
+        <div style="height:44px;"></div>
+        <div>(${doc.financeName ? ` ${esc(doc.financeName)} ` : '.......................................'})</div>
+      </div>
+    </div>
+  </div>`
+      : '';
 
   return `<!DOCTYPE html>
 <html lang="id">
@@ -198,7 +429,7 @@ export function buildSpkbPrintHtml(
     @page { size: A4 portrait; margin: 15mm 17mm; }
     * { box-sizing: border-box; }
     body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 10pt; line-height: 1.42; margin: 0; background: #fff; }
-    .page { page-break-after: always; min-height: 262mm; }
+    .page { page-break-after: always; min-height: 262mm; position: relative; }
     .page:last-child { page-break-after: auto; }
     table.kv { width: 100%; border-collapse: collapse; margin: 4px 0 10px 0; }
     table.kv td { padding: 2px 4px; vertical-align: top; font-size: 9.8pt; }
@@ -211,13 +442,14 @@ export function buildSpkbPrintHtml(
   </style>
 </head>
 <body>
+  ${draftWatermark}
   <!-- HALAMAN 1 -->
   <div class="page">
     ${companyKopHtml}
 
     <div style="text-align:center;margin:10px 0 14px 0;">
       <div style="font-size:11.5pt;font-weight:800;text-decoration:underline;">SURAT PEMESANAN KAVLING dan BANGUNAN (SPKB)</div>
-      <div style="font-size:10pt;margin-top:3px;font-weight:600;">${esc(doc.spkbNumber || `${settings.docPrefix || 'SPKB'}- .... / .... / 2026 / ....`)}</div>
+      <div style="font-size:10pt;margin-top:3px;font-weight:600;">${esc(doc.spkbNumber || 'Nomor otomatis diberikan saat SPKB diterbitkan')}</div>
     </div>
 
     <div class="sec-h">A. DATA IDENTITAS PEMESAN</div>
@@ -240,28 +472,32 @@ export function buildSpkbPrintHtml(
         <td class="sep">:</td>
         <td class="val">
           <div style="margin-bottom:2px;">${chk(doc.paymentMethod === 'CASH_KERAS')}Cash Keras</div>
-          <div style="margin-bottom:2px;">${chk(doc.paymentMethod === 'CASH_TEMPO_12')}Cash Tempo 12</div>
-          <div style="margin-bottom:2px;">${chk(doc.paymentMethod === 'CASH_TEMPO_24')}Cash Tempo 24</div>
-          <div>${chk(doc.paymentMethod === 'KPR')}KPR</div>
+          <div style="margin-bottom:2px;">${chk(doc.paymentMethod === 'CASH_TEMPO')}Cash Tempo${doc.paymentMethod === 'CASH_TEMPO' ? ` ${doc.tenorMonths || 0} bulan` : ''}</div>
+          <div style="margin-bottom:2px;">${chk(doc.paymentMethod === 'KPR')}KPR</div>
+          <div>${chk(doc.paymentMethod === 'LAINNYA')}Lainnya${doc.paymentMethod === 'LAINNYA' && doc.paymentNote ? ` — ${esc(doc.paymentNote)}` : ''}</div>
         </td>
       </tr>
-      <tr><td class="lbl" style="font-weight:700;">Harga</td><td class="sep">:</td><td class="val">Rp ${doc.priceIdr > 0 ? fmtRp(doc.priceIdr) : '.........................'}</td></tr>
+      <tr><td class="lbl" style="font-weight:700;">Harga</td><td class="sep">:</td><td class="val">${rp(doc.priceIdr)}</td></tr>
       <tr><td class="lbl">Adendum</td><td class="sep">:</td><td class="val">${esc(doc.adendum || '-')}</td></tr>
     </table>
+    ${unitsTableHtml}
 
     <div class="sec-h">C. RINCIAN PEMBAYARAN</div>
     <table class="kv">
-      <tr><td class="lbl" style="font-weight:700;">Tanda Jadi (Booking Fee)</td><td class="sep">:</td><td class="val">${bookingDisplay}</td></tr>
-      <tr><td class="lbl" style="font-weight:700;">Down Payment ${doc.dpPercent > 0 ? `${doc.dpPercent}%` : '.....%'}</td><td class="sep">:</td><td class="val">Rp ${doc.dpAmountIdr > 0 ? fmtRp(doc.dpAmountIdr) : '.........................'}</td></tr>
-      <tr><td class="lbl" style="font-weight:700;">Sisa pelunasan</td><td class="sep">:</td><td class="val">Rp ${doc.remainingAmountIdr > 0 ? fmtRp(doc.remainingAmountIdr) : '.........................'}</td></tr>
-      <tr><td class="lbl" style="font-weight:700;">Angsuran setiap Bulannya</td><td class="sep">:</td><td class="val">Rp ${doc.monthlyInstallmentIdr > 0 ? fmtRp(doc.monthlyInstallmentIdr) : '.........................'}</td></tr>
+      <tr><td class="lbl" style="font-weight:700;">Tanda Jadi (Booking Fee)</td><td class="sep">:</td><td class="val">${bookingDisplay}${doc.bookingFeeIncludedInDp ? ' <em>(termasuk dalam DP)</em>' : ' <em>(terpisah dari DP)</em>'}</td></tr>
+      <tr><td class="lbl" style="font-weight:700;">Down Payment ${dpLabel}</td><td class="sep">:</td><td class="val">${rp(doc.dpAmountIdr)}<span style="font-weight:400;"> (total kewajiban DP)</span></td></tr>
+      ${doc.bookingFeeIncludedInDp && doc.bookingFeeIdr > 0
+        ? `<tr><td class="lbl">Sisa DP setelah Booking Fee</td><td class="sep">:</td><td class="val">${rp(dpRemaining)}</td></tr>`
+        : ''}
+      <tr><td class="lbl" style="font-weight:700;">Sisa pelunasan</td><td class="sep">:</td><td class="val">${rp(doc.remainingAmountIdr)}</td></tr>
+      <tr><td class="lbl" style="font-weight:700;">Angsuran setiap Bulannya</td><td class="sep">:</td><td class="val">${isTempo ? rp(doc.monthlyInstallmentIdr) : '-'}</td></tr>
     </table>
 
     <p style="font-size:9.6pt;margin:10px 0;text-align:justify;">
       <strong>Pembayaran sah HANYA jika ditransfer ke ${esc(escrowLine)}</strong>
     </p>
     <p style="font-size:9.6pt;margin:8px 0;text-align:justify;">
-      <strong>SPKB ini sekaligus merupakan bukti pembayaran yang sah dan berlaku sebagai kwitansi atas transaksi yang dilakukan oleh para pihak. Dengan ditandatanganinya SPKB ini oleh pihak yang berwenang, maka para pihak mengakui bahwa pembayaran sebagaimana tercantum dalam SPKB telah diterima/dilakukan sesuai dengan nilai dan ketentuan yang disepakati.</strong>
+      <strong>SPKB ini merupakan dokumen pemesanan yang mengikat harga dan unit. Status pembayaran mengikuti bukti transfer yang diterima dan dikonfirmasi Finance, bukan hanya penerbitan surat ini.</strong>
     </p>
     <p style="font-size:9.6pt;margin:8px 0;text-align:justify;">
       <strong>SPKB ini dapat digunakan sebagai dokumen pendukung dan bukti administrasi atas transaksi tersebut serta memiliki kekuatan pembuktian sepanjang tidak terdapat ketentuan lain yang disepakati secara tertulis oleh para pihak.</strong>
@@ -276,8 +512,9 @@ export function buildSpkbPrintHtml(
     <div class="sec-h" style="margin-top:8px;">D. SYARAT &amp; KETENTUAN</div>
     <ol class="terms">
       <li>Dana Booking Fee sebesar ${bookingDisplay} merupakan tanda keseriusan pemesanan unit kavling yang mengikat harga dan blok kavling pilihan.</li>
-      <li>DP ${doc.dpPercent > 0 ? `${doc.dpPercent}%` : '.....%'} dibayarkan paling lambat H+${settings.defaultDpDeadlineDays || 14} setelah Booking Fee dibayarkan.</li>
-      <li>Pembayaran Angsuran selambat-lambatnya 30 hari (1 Bulan) kalender setelah tanggal SPKB ini ditandatangani.</li>
+      <li>DP ${dpLabel} sebesar ${rp(doc.dpAmountIdr)} dibayarkan paling lambat H+${settings.defaultDpDeadlineDays || 14} setelah Booking Fee dibayarkan.${doc.bookingFeeIncludedInDp && doc.bookingFeeIdr > 0 ? ` Booking Fee ${bookingDisplay} merupakan bagian dari DP tersebut, sehingga sisa DP yang dibayarkan ${rp(dpRemaining)}.` : ''}</li>
+      ${cashKerasClause ? `<li>${cashKerasClause}</li>` : ''}
+      <li>Pembayaran Angsuran selambat-lambatnya 30 hari (1 Bulan) kalender setelah tanggal SPKB ini ditandatangani.${isTempo ? ` Tenor angsuran ${doc.tenorMonths || 0} bulan sesuai lampiran jadwal.` : ''}</li>
       <li>Ketentuan keterlambatan pembayaran angsuran: 3x SP (Surat Pengingat), lewat surat resmi, whatsapp, maupun email.</li>
       <li>Satu bulan SP1, bulan kedua SP2, bulan ketiga SP3, jika tidak ada respon 3x berturut-turut atas Surat Pengingat maka pembayaran yang sudah masuk akan hangus.</li>
       <li>Apabila Pemesan gagal Pembayaran DP pada batas waktu yang ditentukan tanpa pemberitahuan atau kesepakatan tertulis, maka pemesanan dianggap BATAL secara sepihak dan Booking Fee dinyatakan HANGUS.</li>
@@ -293,7 +530,7 @@ export function buildSpkbPrintHtml(
     <div style="font-size:9.8pt;margin-top:10px;">Dengan ini Menyatakan :</div>
     <ol class="terms" style="margin-top:4px;">
       <li>Penandatanganan PPJB Notaris dan AJB dilakukan di kantor Notaris/PPAT ${esc(settings.notaryName || '.............................................')}.</li>
-      <li>Harga <strong>Rp ${doc.priceIdr > 0 ? fmtRp(doc.priceIdr) : '.........................'}</strong> sudah termasuk Tanah dan Bangunan Type <strong>${esc(doc.houseType || '........')}</strong>.</li>
+      <li>Harga <strong>${rp(doc.priceIdr)}</strong> sudah termasuk Tanah dan Bangunan Type <strong>${esc(doc.houseType || '........')}</strong>.</li>
       <li><strong>Harga yang tercantum diatas, diluar pajak pembeli.*</strong></li>
     </ol>
   </div>
@@ -326,6 +563,7 @@ export function buildSpkbPrintHtml(
       </div>
     </div>
   </div>
+  ${schedulePage}
 </body>
 </html>`;
 }

@@ -275,7 +275,7 @@ async function recordAuditLog(params: {
   actorName: string;
   actorRole: string;
   action: 'CREATE' | 'UPDATE' | 'DELETE' | 'CLAIM' | 'REASSIGN';
-  targetEntity: 'LEAD' | 'BANK_ACCOUNT' | 'UNIT' | 'ATTENDANCE' | 'SYSTEM';
+  targetEntity: 'LEAD' | 'BANK_ACCOUNT' | 'UNIT' | 'ATTENDANCE' | 'SYSTEM' | 'COMPLAINT' | 'AFTER_SALES_ELIGIBILITY';
   targetId: string;
   summary: string;
   details?: Record<string, any>;
@@ -6033,6 +6033,12 @@ const server = http.createServer(async (req, res) => {
     // DOKUMEN VAULT KPR (REAL DB)
     if (pathname === '/api/vault/documents' && req.method === 'GET') {
       const projectIdParam = String(parsedUrl.searchParams.get('projectId') || '').trim();
+      const leadIdParam = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      const unitParam = String(parsedUrl.searchParams.get('unit') || '').trim();
+      if (leadIdParam && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(leadIdParam)) {
+        sendJson(res, 400, { ok: false, error: 'leadId tidak valid.' });
+        return;
+      }
       const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
       const rows = isWideRole
         ? await sql`
@@ -6041,6 +6047,8 @@ const server = http.createServer(async (req, res) => {
             LEFT JOIN sales_os.pipeline_leads l ON l.id = d.lead_id
             WHERE d.tenant_id = ${user.tenantId}
               ${projectIdParam ? sql`AND d.project_id = ${projectIdParam}` : sql``}
+              ${leadIdParam ? sql`AND d.lead_id = ${leadIdParam}::uuid` : sql``}
+              ${unitParam ? sql`AND (d.unit_interest = '' OR d.unit_interest ILIKE ${'%' + unitParam + '%'})` : sql``}
             ORDER BY d.created_at DESC
           `
         : await sql`
@@ -6049,10 +6057,104 @@ const server = http.createServer(async (req, res) => {
             LEFT JOIN sales_os.pipeline_leads l ON l.id = d.lead_id
             WHERE d.tenant_id = ${user.tenantId}
               ${projectIdParam ? sql`AND d.project_id = ${projectIdParam}` : sql``}
+              ${leadIdParam ? sql`AND d.lead_id = ${leadIdParam}::uuid` : sql``}
+              ${unitParam ? sql`AND (d.unit_interest = '' OR d.unit_interest ILIKE ${'%' + unitParam + '%'})` : sql``}
               AND (d.owner_se_email = ${user.email} OR l.owner_se_email = ${user.email})
             ORDER BY d.created_at DESC
           `;
       sendJson(res, 200, { ok: true, documents: rows });
+      return;
+    }
+
+    const VAULT_DOC_TYPES = [
+      'KTP', 'KK', 'NPWP', 'SLIP_GAJI', 'REKENING_KORAN', 'SURAT_NIKAH', 'SPT_TAHUNAN',
+      'SPKB', 'PPJB', 'AJB', 'BAST', 'GARANSI', 'LAINNYA',
+    ];
+    const VAULT_REQUIRED_DOCS = ['SPKB', 'PPJB', 'AJB', 'BAST'];
+    const vaultWarrantyStatus = (expiresAt: string | null): 'AKTIF' | 'HABIS' | 'BELUM_DIKETAHUI' => {
+      if (!expiresAt) return 'BELUM_DIKETAHUI';
+      const end = new Date(`${expiresAt}T23:59:59`).getTime();
+      if (Number.isNaN(end)) return 'BELUM_DIKETAHUI';
+      return end >= Date.now() ? 'AKTIF' : 'HABIS';
+    };
+    const normalizeVaultWarrantyDate = (raw: unknown): string | null => {
+      const val = String(raw || '').trim();
+      if (!val) return null;
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(val)) return null;
+      return val;
+    };
+    const buildVaultConsumerRef = (leadId: string | null, leadName: string) =>
+      leadId ? `LEAD:${leadId}` : `MANUAL:${leadName.trim().toLowerCase().replace(/\s+/g, ' ')}`;
+
+    async function summarizeVaultForLead(tenantId: string, leadId: string | null, unitCode?: string | null) {
+      if (!leadId) {
+        return {
+          docTypes: [] as string[],
+          warrantyStatus: 'BELUM_DIKETAHUI' as 'AKTIF' | 'HABIS' | 'BELUM_DIKETAHUI',
+          warrantyExpiresAt: null as string | null,
+        };
+      }
+      const unitFilter = String(unitCode || '').trim();
+      const docs: any[] = await sql`
+        SELECT doc_type, warranty_expires_at::text AS warranty_expires_at FROM sales_os.vault_documents
+        WHERE tenant_id = ${tenantId} AND lead_id = ${leadId}::uuid
+          ${unitFilter ? sql`AND (unit_interest = '' OR unit_interest ILIKE ${'%' + unitFilter + '%'})` : sql``}
+      `;
+      const docTypes = Array.from(new Set(docs.map((d) => String(d.doc_type || '')).filter(Boolean)));
+      const warrantyDates = docs
+        .map((d) => (d.warranty_expires_at ? String(d.warranty_expires_at).slice(0, 10) : ''))
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      const warrantyExpiresAt = warrantyDates.length ? warrantyDates[warrantyDates.length - 1] : null;
+      return { docTypes, warrantyStatus: vaultWarrantyStatus(warrantyExpiresAt), warrantyExpiresAt };
+    }
+
+    if (pathname === '/api/vault/eligibility' && req.method === 'GET') {
+      const leadId = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      const unit = String(parsedUrl.searchParams.get('unit') || '').trim();
+      if (!leadId && !unit) {
+        sendJson(res, 400, { ok: false, error: 'Parameter leadId atau unit wajib diisi.' });
+        return;
+      }
+      const rows: any[] = await sql`
+        SELECT id, lead_id, lead_name, unit_interest, doc_type, status, file_name,
+               payment_method, warranty_expires_at::text AS warranty_expires_at, created_at
+        FROM sales_os.vault_documents
+        WHERE tenant_id = ${user.tenantId}
+          ${leadId ? sql`AND lead_id = ${leadId}::uuid` : sql``}
+          ${unit ? sql`AND unit_interest ILIKE ${'%' + unit + '%'}` : sql``}
+        ORDER BY created_at DESC
+      `;
+      const presentTypes = Array.from(new Set(rows.map((r) => String(r.doc_type || '').toUpperCase())));
+      const requiredPresent = VAULT_REQUIRED_DOCS.filter((t) => presentTypes.includes(t));
+      const missingRequired = VAULT_REQUIRED_DOCS.filter((t) => !presentTypes.includes(t));
+      const warrantyDates = rows
+        .map((r) => (r.warranty_expires_at ? String(r.warranty_expires_at).slice(0, 10) : ''))
+        .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
+        .sort();
+      const warrantyExpiresAt = warrantyDates.length ? warrantyDates[warrantyDates.length - 1] : null;
+      sendJson(res, 200, {
+        ok: true,
+        documents: rows.map((r) => ({
+          id: String(r.id),
+          leadId: r.lead_id ? String(r.lead_id) : null,
+          leadName: String(r.lead_name || ''),
+          unitInterest: String(r.unit_interest || ''),
+          docType: String(r.doc_type || ''),
+          status: String(r.status || ''),
+          fileName: String(r.file_name || ''),
+          paymentMethod: r.payment_method ? String(r.payment_method) : null,
+          warrantyExpiresAt: r.warranty_expires_at ? String(r.warranty_expires_at).slice(0, 10) : null,
+        })),
+        presentTypes,
+        requiredPresent,
+        missingRequired,
+        verifiedDocTypes: Array.from(
+          new Set(rows.filter((r) => String(r.status) === 'TERVERIFIKASI').map((r) => String(r.doc_type)))
+        ),
+        warrantyStatus: vaultWarrantyStatus(warrantyExpiresAt),
+        warrantyExpiresAt,
+      });
       return;
     }
 
@@ -6099,21 +6201,33 @@ const server = http.createServer(async (req, res) => {
           ];
 
       const inserted: any[] = [];
+      const consumerRef = buildVaultConsumerRef(resolvedLeadId, leadName);
+      const rawPaymentMethod = String(body.paymentMethod || '').trim().toUpperCase();
+      const paymentMethod = ['CASH_KERAS', 'CASH_TEMPO', 'KPR', 'LAINNYA'].includes(rawPaymentMethod)
+        ? rawPaymentMethod
+        : null;
       for (const item of itemsRaw) {
         const docType = String(item.docType || 'KTP').trim().toUpperCase();
+        if (!VAULT_DOC_TYPES.includes(docType)) {
+          sendJson(res, 400, { ok: false, error: `Tipe dokumen ${docType} tidak dikenal.` });
+          return;
+        }
         const fileName = String(item.fileName || '').trim();
         if (!fileName) continue;
         const fileSize = String(item.fileSize || '1.0 MB').trim();
         const fileDataUrl = item.fileDataUrl ? String(item.fileDataUrl) : null;
         const mimeType = item.mimeType ? String(item.mimeType).slice(0, 120) : null;
         const banks = Array.isArray(item.accessGrantedBanks) ? item.accessGrantedBanks : [];
+        const warrantyExpiresAt = normalizeVaultWarrantyDate(item.warrantyExpiresAt || body.warrantyExpiresAt);
         const rows = await sql`
           INSERT INTO sales_os.vault_documents (
             tenant_id, project_id, lead_id, owner_se_email, lead_name, unit_interest,
-            doc_type, file_name, file_size, file_data_url, mime_type, status, access_granted_banks
+            doc_type, file_name, file_size, file_data_url, mime_type, status, access_granted_banks,
+            consumer_ref, payment_method, warranty_expires_at
           ) VALUES (
             ${user.tenantId}, ${projectId}, ${resolvedLeadId}::uuid, ${ownerSeEmail}, ${leadName},
-            ${unitInterest}, ${docType}, ${fileName}, ${fileSize}, ${fileDataUrl}, ${mimeType}, 'PERLU_REVIEW', ${JSON.stringify(banks)}::jsonb
+            ${unitInterest}, ${docType}, ${fileName}, ${fileSize}, ${fileDataUrl}, ${mimeType}, 'PERLU_REVIEW', ${JSON.stringify(banks)}::jsonb,
+            ${consumerRef}, ${paymentMethod}, ${warrantyExpiresAt}::date
           )
           RETURNING *
         `;
@@ -6147,6 +6261,19 @@ const server = http.createServer(async (req, res) => {
       const banks = Array.isArray(body.accessGrantedBanks) ? body.accessGrantedBanks : null;
       const reviewNotes = body.reviewNotes !== undefined ? String(body.reviewNotes) : null;
       const docType = body.docType ? String(body.docType).trim().toUpperCase() : null;
+      if (docType && !VAULT_DOC_TYPES.includes(docType)) {
+        sendJson(res, 400, { ok: false, error: `Tipe dokumen ${docType} tidak dikenal.` });
+        return;
+      }
+      const rawPaymentMethod = body.paymentMethod !== undefined ? String(body.paymentMethod || '').trim().toUpperCase() : null;
+      const paymentMethod =
+        rawPaymentMethod === null
+          ? null
+          : ['CASH_KERAS', 'CASH_TEMPO', 'KPR', 'LAINNYA'].includes(rawPaymentMethod)
+            ? rawPaymentMethod
+            : null;
+      const warrantyExpiresAt =
+        body.warrantyExpiresAt !== undefined ? normalizeVaultWarrantyDate(body.warrantyExpiresAt) : null;
       const fileName = body.fileName ? String(body.fileName).trim() : null;
       const fileSize = body.fileSize ? String(body.fileSize).trim() : null;
       const unitInterest = body.unitInterest !== undefined ? String(body.unitInterest).trim() : null;
@@ -6161,6 +6288,8 @@ const server = http.createServer(async (req, res) => {
               reviewed_by = CASE WHEN ${nextStatus} IS NOT NULL THEN ${user.name} ELSE reviewed_by END,
               review_notes = COALESCE(${reviewNotes}, review_notes),
               access_granted_banks = COALESCE(${banks ? JSON.stringify(banks) : null}::jsonb, access_granted_banks),
+              payment_method = COALESCE(${paymentMethod}, payment_method),
+              warranty_expires_at = COALESCE(${warrantyExpiresAt}::date, warranty_expires_at),
               doc_type = COALESCE(${docType}, doc_type),
               file_name = COALESCE(${fileName}, file_name),
               file_size = COALESCE(${fileSize}, file_size),
@@ -6174,6 +6303,8 @@ const server = http.createServer(async (req, res) => {
             UPDATE sales_os.vault_documents
             SET
               access_granted_banks = COALESCE(${banks ? JSON.stringify(banks) : null}::jsonb, access_granted_banks),
+              payment_method = COALESCE(${paymentMethod}, payment_method),
+              warranty_expires_at = COALESCE(${warrantyExpiresAt}::date, warranty_expires_at),
               doc_type = COALESCE(${docType}, doc_type),
               file_name = COALESCE(${fileName}, file_name),
               file_size = COALESCE(${fileSize}, file_size),
@@ -6513,7 +6644,7 @@ const server = http.createServer(async (req, res) => {
       const bookingStages = ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
       const openStages = ['NEW', 'CONTACTED'];
       const projectFilter = projectIdParam ? sql`AND project_id = ${projectIdParam}` : sql``;
-      const [leadRows, userRows, vaultRows, kprRows, invoiceRows, escRows, unitRows, logRows, approvalRows] =
+      const [leadRows, userRows, vaultRows, kprRows, invoiceRows, escRows, unitRows, logRows, approvalRows, complaintRows] =
         await Promise.all([
           sql`SELECT id, full_name, owner_se_email, stage, response_time_seconds, is_in_pool, next_action_date FROM sales_os.pipeline_leads WHERE tenant_id = ${user.tenantId}`.catch(() => []),
           sql`SELECT id, name, email, role, supervisor_email, is_active FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}`.catch(() => []),
@@ -6524,6 +6655,7 @@ const server = http.createServer(async (req, res) => {
           sql`SELECT id, unit_code, status, price_cash FROM sales_os.project_units WHERE tenant_id = ${user.tenantId} ${projectFilter}`.catch(() => []),
           sql`SELECT se_email FROM sales_os.se_field_logs WHERE created_at >= CURRENT_DATE`.catch(() => []),
           sql`SELECT id, status FROM sales_os.server_approvals WHERE tenant_id = ${user.tenantId} AND status IN ('PENDING', 'APPROVED_1')`.catch(() => []),
+          sql`SELECT id, status, reported_at, sla_target_hours FROM sales_os.complaint_tickets WHERE tenant_id = ${user.tenantId} AND closed_at IS NULL ${projectFilter}`.catch(() => []),
         ]);
 
       const seList = userRows.filter((u: any) => u.role === 'SE' && u.is_active);
@@ -6579,6 +6711,13 @@ const server = http.createServer(async (req, res) => {
       const invoicePending = countBy(invoiceRows, (i: any) => String(i.status) === 'PENDING');
       const escalationPending = countBy(escRows, (e: any) => String(e.status).toLowerCase().includes('menunggu'));
       const unitNoPrice = countBy(unitRows, (u: any) => !u.price_cash || Number(u.price_cash) <= 0);
+      const complaintsOpen = complaintRows.length;
+      const nowMs = Date.now();
+      const complaintsOverdue = countBy(complaintRows, (c: any) => {
+        const reported = new Date(c.reported_at).getTime();
+        const targetHours = Number(c.sla_target_hours || 24);
+        return Number.isFinite(reported) && reported + targetHours * 3600 * 1000 < nowMs;
+      });
       const reportsIn = new Set(logRows.map((l: any) => String(l.se_email || '').toLowerCase()));
       const teamReportMissing =
         user.role === 'TL' || user.role === 'SM'
@@ -6619,6 +6758,7 @@ const server = http.createServer(async (req, res) => {
         push({ id: 'vault-pending', title: 'Berkas pembeli kurang', hint: 'Dokumen KPR yang belum diperiksa.', count: vaultPending, ctaLabel: 'Periksa berkas', targetView: 'files', targetTab: 'berkas', tone: vaultPending > 0 ? 'warn' : 'info' });
         push({ id: 'unit-no-price', title: 'Unit belum punya harga', hint: 'Lengkapi harga agar unit muncul di website.', count: unitNoPrice, ctaLabel: 'Lengkapi', targetView: 'product', targetTab: 'unit', tone: unitNoPrice > 0 ? 'warn' : 'info' });
         push({ id: 'team-attention', title: 'Anggota tim perlu perhatian', hint: 'SE dengan lead baru yang belum direspons.', count: teamNeedResponse, ctaLabel: 'Lihat tim', targetView: 'kinerja_se', tone: teamNeedResponse > 0 ? 'warn' : 'info' });
+        push({ id: 'complaints-sla', title: 'Keluhan terbuka', hint: `${complaintsOverdue} lewat SLA. Tindak lanjuti tiket garansi.`, count: complaintsOpen, ctaLabel: 'Lihat tiket', targetView: 'garansi', tone: complaintsOverdue > 0 ? 'urgent' : complaintsOpen > 0 ? 'warn' : 'info' });
       }
 
       if (user.role === 'ADMIN' || user.role === 'IT') {
@@ -6627,6 +6767,7 @@ const server = http.createServer(async (req, res) => {
         push({ id: 'kpr-progress', title: 'Pengajuan bank berjalan', hint: 'Pengajuan KPR yang masih diproses bank.', count: kprProgress, ctaLabel: 'Lihat pengajuan', targetView: 'files', targetTab: 'bank', tone: 'info' });
         push({ id: 'invoice-pending', title: 'Tagihan belum dibayar', hint: 'Invoice yang masih menunggu pembayaran.', count: invoicePending, ctaLabel: 'Lihat tagihan', targetView: 'files', targetTab: 'pembayaran', tone: invoicePending > 0 ? 'warn' : 'info' });
         push({ id: 'unit-no-price', title: 'Unit belum punya harga', hint: 'Lengkapi harga agar unit muncul di website.', count: unitNoPrice, ctaLabel: 'Lengkapi', targetView: 'product', targetTab: 'unit', tone: unitNoPrice > 0 ? 'warn' : 'info' });
+        push({ id: 'complaints-sla', title: 'Keluhan terbuka', hint: `${complaintsOverdue} lewat SLA. Tindak lanjuti tiket garansi.`, count: complaintsOpen, ctaLabel: 'Lihat tiket', targetView: 'garansi', tone: complaintsOverdue > 0 ? 'urgent' : complaintsOpen > 0 ? 'warn' : 'info' });
       }
 
       if (user.role === 'DIREKSI') {
@@ -9258,6 +9399,161 @@ const server = http.createServer(async (req, res) => {
     }
 
     // SPKB MULTI-TENANT SETTINGS & DOCUMENTS
+    const SPKB_ROMAN_MONTHS = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
+    const spkbAlnum = (raw: unknown) => String(raw ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+    const normalizeSpkbPayment = (raw: unknown, tenor?: unknown) => {
+      const up = String(raw ?? '').toUpperCase();
+      const tenorNum = Number(tenor);
+      const tenorMonths = Number.isFinite(tenorNum) && tenorNum > 0 ? Math.round(tenorNum) : null;
+      if (up === 'CASH_KERAS') return { method: 'CASH_KERAS', tenorMonths: null as number | null };
+      if (up.startsWith('CASH_TEMPO')) {
+        const fromCode = up.match(/(\d+)/);
+        return { method: 'CASH_TEMPO', tenorMonths: tenorMonths ?? (fromCode ? Number(fromCode[1]) : 12) };
+      }
+      if (up === 'KPR') return { method: 'KPR', tenorMonths: null as number | null };
+      return { method: 'LAINNYA', tenorMonths };
+    };
+
+    // 'Nagoya A.02' -> 'A02', 'B2' -> 'B02' (kode unit untuk nomor surat).
+    const spkbUnitCode = (code: unknown, cluster: unknown) => {
+      const raw = String(code ?? '').trim();
+      const clusterRaw = String(cluster ?? '').trim();
+      let core = raw;
+      if (clusterRaw && raw.toLowerCase().startsWith(clusterRaw.toLowerCase())) {
+        core = raw.slice(clusterRaw.length).trim();
+      }
+      const parts = spkbAlnum(core).match(/^([A-Z]*)(\d+)([A-Z]*)$/);
+      if (parts) return `${parts[1]}${String(Number(parts[2])).padStart(2, '0')}${parts[3]}`;
+      return spkbAlnum(core) || 'UNIT';
+    };
+
+    const buildSpkbNumber = (opts: {
+      projectCode: string;
+      cluster: string;
+      unitCodes: string[];
+      issuedAt: Date;
+      seq: number;
+    }) => {
+      const clusterCode = spkbAlnum(opts.cluster) || 'PUSAT';
+      const unitPart = opts.unitCodes.length ? opts.unitCodes.join('+') : 'UNIT';
+      return `SPKB/${opts.projectCode}-${clusterCode}-${unitPart}/${SPKB_ROMAN_MONTHS[opts.issuedAt.getMonth()]}/${opts.issuedAt.getFullYear()}/${String(opts.seq).padStart(3, '0')}`;
+    };
+
+    // Harga & unit selalu diambil dari master (project_units); payload dari form ditolak bila beda.
+    const prepareSpkbDocument = async (input: {
+      tenantId: string;
+      projectId: string;
+      unitCodes: string[];
+      docPayload: Record<string, any>;
+      tenorMonths?: unknown;
+    }) => {
+      const codes = Array.from(new Set(input.unitCodes.map((c) => String(c || '').trim()).filter(Boolean)));
+      const payment = normalizeSpkbPayment(
+        input.docPayload.paymentMethod,
+        input.tenorMonths ?? input.docPayload.tenorMonths
+      );
+      const unitsSnapshot: Array<Record<string, unknown>> = [];
+      if (codes.length) {
+        const units = await sql`
+          SELECT unit_code, cluster, unit_type, lt_sqm, lb_sqm, price_cash, price_kpr
+          FROM sales_os.project_units
+          WHERE tenant_id = ${input.tenantId} AND project_id = ${input.projectId}
+            AND unit_code IN ${sql(codes)}
+        `;
+        if (units.length !== codes.length) {
+          const found = new Set(units.map((u: any) => String(u.unit_code)));
+          const missing = codes.filter((c) => !found.has(c));
+          return {
+            ok: false as const,
+            error: `Unit tidak ada di master harga proyek ini: ${missing.join(', ')}. Lengkapi master harga unit dulu, harga tidak boleh diketik di SPKB.`,
+          };
+        }
+        let priceIdr = 0;
+        for (const u of units as any[]) {
+          const unitPrice = Number(payment.method === 'KPR' ? u.price_kpr : u.price_cash);
+          priceIdr += unitPrice;
+          unitsSnapshot.push({
+            unitCode: String(u.unit_code),
+            cluster: String(u.cluster || ''),
+            unitType: String(u.unit_type || ''),
+            landAreaM2: Number(u.lt_sqm || 0),
+            buildingAreaM2: Number(u.lb_sqm || 0),
+            priceIdr: unitPrice,
+            priceSource: payment.method === 'KPR' ? 'price_kpr' : 'price_cash',
+          });
+        }
+        const submitted = Number(input.docPayload.priceIdr || 0);
+        if (submitted !== priceIdr) {
+          return {
+            ok: false as const,
+            error: `Harga SPKB wajib mengikuti master harga unit (Rp ${priceIdr.toLocaleString('id-ID')}). Perubahan harga hanya lewat master harga unit.`,
+          };
+        }
+        const bookingFee = Number(input.docPayload.bookingFeeIdr || 0);
+        const dpAmount = Number(input.docPayload.dpAmountIdr || 0);
+        const bookingIncluded = input.docPayload.bookingFeeIncludedInDp !== false;
+        if (bookingFee < 0 || dpAmount < 0) {
+          return { ok: false as const, error: 'Nominal booking fee dan DP tidak boleh negatif.' };
+        }
+        if (dpAmount > priceIdr) {
+          return { ok: false as const, error: 'Nominal DP melebihi harga unit.' };
+        }
+        if (bookingIncluded && bookingFee > dpAmount) {
+          return {
+            ok: false as const,
+            error: 'Booking fee dianggap bagian DP, jadi tidak boleh lebih besar dari nominal DP.',
+          };
+        }
+        if (!bookingIncluded && bookingFee + dpAmount > priceIdr) {
+          return { ok: false as const, error: 'Booking fee + DP melebihi harga unit.' };
+        }
+        return { ok: true as const, method: payment.method, tenorMonths: payment.tenorMonths, unitsSnapshot, priceIdr, docPayload: input.docPayload };
+      }
+      if (Number(input.docPayload.priceIdr || 0) > 0) {
+        return {
+          ok: false as const,
+          error: 'Pilih unit dari master harga. Harga tidak boleh diisi manual di form SPKB.',
+        };
+      }
+      return { ok: true as const, method: payment.method, tenorMonths: payment.tenorMonths, unitsSnapshot, priceIdr: 0, docPayload: input.docPayload };
+    };
+
+    const collectSpkbUnitCodes = (body: any, docPayload: any): string[] => {
+      if (Array.isArray(body?.unitCodes)) return body.unitCodes.map((c: unknown) => String(c));
+      if (Array.isArray(docPayload?.units)) return docPayload.units.map((u: any) => String(u?.unitCode || ''));
+      return [];
+    };
+
+    if (pathname === '/api/spkb/units' && req.method === 'GET') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'Master unit hanya untuk tim internal developer.' });
+        return;
+      }
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '').trim();
+      const rows = await sql`
+        SELECT unit_code, cluster, unit_type, lt_sqm, lb_sqm, price_cash, price_kpr, status
+        FROM sales_os.project_units
+        WHERE tenant_id = ${user.tenantId} ${projectId ? sql`AND project_id = ${projectId}` : sql``}
+        ORDER BY cluster, unit_code
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        projectId: projectId || null,
+        units: rows.map((u: any) => ({
+          unitCode: String(u.unit_code),
+          cluster: String(u.cluster || ''),
+          unitType: String(u.unit_type || ''),
+          landAreaM2: Number(u.lt_sqm || 0),
+          buildingAreaM2: Number(u.lb_sqm || 0),
+          priceCashIdr: Number(u.price_cash || 0),
+          priceKprIdr: Number(u.price_kpr || 0),
+          status: String(u.status || ''),
+        })),
+      });
+      return;
+    }
+
     if (pathname === '/api/spkb/settings' && req.method === 'GET') {
       const [settingRows, bankRows, tenantRows] = await Promise.all([
         sql`SELECT payload, updated_at, updated_by FROM sales_os.spkb_settings WHERE tenant_id = ${user.tenantId} LIMIT 1`,
@@ -9295,9 +9591,11 @@ const server = http.createServer(async (req, res) => {
         actorName: user.name,
         actorRole: user.role,
         action: 'UPDATE',
-        targetEntity: 'SPKB_SETTINGS',
+        targetEntity: 'SYSTEM',
         targetId: user.tenantId,
-        afterData: {
+        summary: 'Ubah kop & logo SPKB',
+        details: {
+          entity: 'SPKB_SETTINGS',
           companyName: settingsPayload?.companyName || null,
           projectHeaderName: settingsPayload?.projectHeaderName || null,
         },
@@ -9314,7 +9612,9 @@ const server = http.createServer(async (req, res) => {
       const leadId = String(parsedUrl.searchParams.get('leadId') || '').trim();
       if (leadId) {
         const rows = await sql`
-          SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at
+          SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at,
+                 status, issued_at, issued_by, cancelled_at, cancel_reason, payment_method, tenor_months,
+                 units_snapshot, price_snapshot_idr
           FROM sales_os.spkb_documents
           WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
           LIMIT 1
@@ -9323,7 +9623,9 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const rows = await sql`
-        SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at
+        SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at,
+               status, issued_at, issued_by, cancelled_at, cancel_reason, payment_method, tenor_months,
+               units_snapshot, price_snapshot_idr
         FROM sales_os.spkb_documents
         WHERE tenant_id = ${user.tenantId}
         ORDER BY updated_at DESC
@@ -9341,23 +9643,50 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const leadId = String(body.leadId || '').trim();
       const projectId = String(body.projectId || user.projectId || 'default').trim();
-      const spkbNumber = String(body.spkbNumber || '').trim();
       const docPayload = body.payload && typeof body.payload === 'object' ? body.payload : null;
-      if (!leadId || !spkbNumber || !docPayload) {
-        sendJson(res, 400, { ok: false, error: 'leadId, spkbNumber, dan payload SPKB wajib diisi.' });
+      if (!leadId || !docPayload) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan payload SPKB wajib diisi.' });
+        return;
+      }
+      const prepared = await prepareSpkbDocument({
+        tenantId: user.tenantId,
+        projectId,
+        unitCodes: collectSpkbUnitCodes(body, docPayload),
+        docPayload,
+        tenorMonths: body.tenorMonths,
+      });
+      if (!prepared.ok) {
+        sendJson(res, 400, { ok: false, error: prepared.error });
+        return;
+      }
+      const existingRows = await sql`
+        SELECT status, spkb_number FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+        LIMIT 1
+      `;
+      if (existingRows[0]?.status === 'ISSUED') {
+        sendJson(res, 409, {
+          ok: false,
+          error: `SPKB ${existingRows[0].spkb_number} sudah diterbitkan dan tidak boleh diubah. Batalkan dulu bila perlu revisi.`,
+        });
         return;
       }
       const saved = await sql`
         INSERT INTO sales_os.spkb_documents (
-          tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by
+          tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by,
+          status, payment_method, tenor_months, units_snapshot, price_snapshot_idr
         ) VALUES (
-          ${user.tenantId}, ${projectId}, ${leadId}, ${spkbNumber}, ${JSON.stringify(docPayload)}::jsonb, ${user.email}, ${user.email}
+          ${user.tenantId}, ${projectId}, ${leadId}, 'DRAFT', ${sql.json(prepared.docPayload)}, ${user.email}, ${user.email},
+          'DRAFT', ${prepared.method}, ${prepared.tenorMonths}, ${sql.json(prepared.unitsSnapshot as any)}, ${prepared.priceIdr}
         )
         ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
           project_id = EXCLUDED.project_id,
-          spkb_number = EXCLUDED.spkb_number,
           payload = EXCLUDED.payload,
           updated_by = EXCLUDED.updated_by,
+          payment_method = EXCLUDED.payment_method,
+          tenor_months = EXCLUDED.tenor_months,
+          units_snapshot = EXCLUDED.units_snapshot,
+          price_snapshot_idr = EXCLUDED.price_snapshot_idr,
           updated_at = NOW()
         RETURNING *
       `;
@@ -9366,16 +9695,185 @@ const server = http.createServer(async (req, res) => {
         actorEmail: user.email,
         actorName: user.name,
         actorRole: user.role,
-        action: 'UPSERT',
-        targetEntity: 'SPKB_DOCUMENT',
-        targetId: spkbNumber,
-        afterData: { leadId, projectId, buyerName: docPayload?.buyerName || null },
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: leadId,
+        summary: 'Simpan draft SPKB',
+        details: {
+          entity: 'SPKB_DOCUMENT',
+          leadId,
+          projectId,
+          status: 'DRAFT',
+          buyerName: docPayload?.buyerName || null,
+          priceIdr: prepared.priceIdr,
+          paymentMethod: prepared.method,
+        },
       });
       sendJson(res, 200, { ok: true, document: saved[0] });
       return;
     }
 
+    // Terbitkan SPKB: nomor final diberikan di sini (draft tidak menghabiskan nomor).
+    if (pathname === '/api/spkb/documents/issue' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak menerbitkan SPKB resmi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const projectId = String(body.projectId || user.projectId || 'default').trim();
+      const docPayload = body.payload && typeof body.payload === 'object' ? body.payload : null;
+      if (!leadId || !docPayload) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan payload SPKB wajib diisi.' });
+        return;
+      }
+      const existingRows = await sql`
+        SELECT * FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+        LIMIT 1
+      `;
+      const existing = existingRows[0];
+      if (existing?.status === 'ISSUED') {
+        sendJson(res, 200, { ok: true, alreadyIssued: true, document: existing });
+        return;
+      }
+      if (existing?.status === 'CANCELLED') {
+        sendJson(res, 409, { ok: false, error: 'SPKB ini sudah dibatalkan. Buat dokumen baru untuk lead yang sama tidak diizinkan.' });
+        return;
+      }
+      const prepared = await prepareSpkbDocument({
+        tenantId: user.tenantId,
+        projectId,
+        unitCodes: collectSpkbUnitCodes(body, docPayload),
+        docPayload,
+        tenorMonths: body.tenorMonths,
+      });
+      if (!prepared.ok) {
+        sendJson(res, 400, { ok: false, error: prepared.error });
+        return;
+      }
+      const settingRows = await sql`
+        SELECT payload FROM sales_os.spkb_settings WHERE tenant_id = ${user.tenantId} LIMIT 1
+      `;
+      const settings = (settingRows[0]?.payload || {}) as Record<string, any>;
+      const projectCode =
+        spkbAlnum(settings?.projectCode || String(settings?.docPrefix || '').split('/')[1] || 'PRJ') || 'PRJ';
+      const issuedAt = new Date();
+      const counterRows = await sql`
+        INSERT INTO sales_os.spkb_number_counters AS c (tenant_id, last_seq)
+        VALUES (${user.tenantId}, 1)
+        ON CONFLICT (tenant_id) DO UPDATE SET
+          last_seq = c.last_seq + 1,
+          updated_at = NOW()
+        RETURNING last_seq
+      `;
+      const seq = Number(counterRows[0]?.last_seq || 1);
+      const clusterName = String(prepared.unitsSnapshot[0]?.cluster || docPayload.clusterName || '');
+      const unitLabels = prepared.unitsSnapshot.map((u: any) => spkbUnitCode(u.unitCode, u.cluster));
+      if (!unitLabels.length && docPayload.blockUnit) {
+        unitLabels.push(spkbAlnum(docPayload.blockUnit) || 'UNIT');
+      }
+      const spkbNumber = buildSpkbNumber({ projectCode, cluster: clusterName, unitCodes: unitLabels, issuedAt, seq });
+      const issuedPayload = { ...prepared.docPayload, spkbNumber, issuedAt: issuedAt.toISOString(), status: 'ISSUED' };
+      const saved = await sql`
+        INSERT INTO sales_os.spkb_documents (
+          tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by,
+          status, issued_seq, issued_at, issued_by, payment_method, tenor_months, units_snapshot, price_snapshot_idr
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${leadId}, ${spkbNumber}, ${sql.json(issuedPayload)}, ${user.email}, ${user.email},
+          'ISSUED', ${seq}, ${issuedAt}, ${user.email}, ${prepared.method}, ${prepared.tenorMonths},
+          ${sql.json(prepared.unitsSnapshot as any)}, ${prepared.priceIdr}
+        )
+        ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
+          project_id = EXCLUDED.project_id,
+          spkb_number = EXCLUDED.spkb_number,
+          payload = EXCLUDED.payload,
+          updated_by = EXCLUDED.updated_by,
+          status = 'ISSUED',
+          issued_seq = EXCLUDED.issued_seq,
+          issued_at = EXCLUDED.issued_at,
+          issued_by = EXCLUDED.issued_by,
+          payment_method = EXCLUDED.payment_method,
+          tenor_months = EXCLUDED.tenor_months,
+          units_snapshot = EXCLUDED.units_snapshot,
+          price_snapshot_idr = EXCLUDED.price_snapshot_idr,
+          updated_at = NOW()
+        RETURNING *
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'SYSTEM',
+        targetId: spkbNumber,
+        summary: `Terbitkan SPKB ${spkbNumber}`,
+        details: {
+          entity: 'SPKB_DOCUMENT',
+          leadId,
+          projectId,
+          spkbNumber,
+          seq,
+          paymentMethod: prepared.method,
+          tenorMonths: prepared.tenorMonths,
+          priceIdr: prepared.priceIdr,
+          units: prepared.unitsSnapshot.map((u: any) => u.unitCode),
+        },
+      });
+      sendJson(res, 200, { ok: true, document: saved[0] });
+      return;
+    }
+
+    // Batalkan SPKB terbit. Nomor yang dibatalkan tidak dipakai ulang.
+    if (pathname === '/api/spkb/documents/cancel' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, SM, Direksi, atau IT yang dapat membatalkan SPKB.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const reason = String(body.reason || '').trim();
+      if (!leadId || !reason) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan alasan pembatalan wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        UPDATE sales_os.spkb_documents
+        SET status = 'CANCELLED', cancelled_at = NOW(), cancel_reason = ${reason}, updated_by = ${user.email}, updated_at = NOW()
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId} AND status = 'ISSUED'
+        RETURNING *
+      `;
+      if (!rows[0]) {
+        sendJson(res, 404, { ok: false, error: 'SPKB terbit untuk lead ini tidak ditemukan.' });
+        return;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: String(rows[0].spkb_number || ''),
+        summary: `Batalkan SPKB ${String(rows[0].spkb_number || '')}`,
+        details: { entity: 'SPKB_DOCUMENT', leadId, reason },
+      });
+      sendJson(res, 200, { ok: true, document: rows[0] });
+      return;
+    }
+
     // PAYMENT GATEWAY (MIDTRANS SANDBOX / DUMMY FALLBACK — INT-I12, F65, F67, F77)
+    // Kolom daftar invoice tanpa base64 bukti transfer agar respons tetap ringan.
+    const PAYMENT_INVOICE_LIST_COLUMNS = sql`
+      id, tenant_id, project_id, invoice_no, provider, invoice_type, reference_code, description,
+      subtotal_idr, tax_ppn_idr, amount_idr, buyer_npwp, due_at, aic_amount, unit_code,
+      customer_name, customer_phone, status, checkout_url, paid_at, created_by, created_at, updated_at,
+      lead_id, payment_method, bank_account_id, bank_snapshot, payment_proof_mime,
+      payment_proof_uploaded_at, payment_proof_uploaded_by, confirmed_at, confirmed_by, reject_reason,
+      (payment_proof_data_url IS NOT NULL) AS has_payment_proof
+    `;
+
     if (pathname === '/api/payments/config' && req.method === 'GET') {
       sendJson(res, 200, { ok: true, ...getMidtransPublicConfig() });
       return;
@@ -9385,13 +9883,13 @@ const server = http.createServer(async (req, res) => {
       const invoiceType = String(parsedUrl.searchParams.get('type') || '').trim().toUpperCase();
       const rows = invoiceType
         ? await sql`
-            SELECT * FROM sales_os.payment_invoices
+            SELECT ${PAYMENT_INVOICE_LIST_COLUMNS} FROM sales_os.payment_invoices
             WHERE tenant_id = ${user.tenantId} AND invoice_type = ${invoiceType}
             ORDER BY created_at DESC
             LIMIT 50
           `
         : await sql`
-            SELECT * FROM sales_os.payment_invoices
+            SELECT ${PAYMENT_INVOICE_LIST_COLUMNS} FROM sales_os.payment_invoices
             WHERE tenant_id = ${user.tenantId}
             ORDER BY created_at DESC
             LIMIT 50
@@ -9414,6 +9912,89 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'Nominal invoice minimal Rp 1.000.' });
         return;
       }
+
+      // Invoice unit (BOOKING_FEE) TIDAK lewat Midtrans: transfer ke rekening resmi proyek,
+      // lalu bukti transfer dikonfirmasi manual oleh SM/Admin.
+      if (invoiceType === 'BOOKING_FEE') {
+        const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo');
+        const leadIdRaw = String(body.leadId || '').trim();
+        let leadId: string | null = null;
+        if (leadIdRaw) {
+          const leadRows = await sql`
+            SELECT id FROM sales_os.pipeline_leads
+            WHERE id = ${leadIdRaw}::uuid AND tenant_id = ${user.tenantId}
+            LIMIT 1
+          `;
+          if (!leadRows[0]) {
+            sendJson(res, 400, { ok: false, error: 'Lead tidak ditemukan atau bukan milik tenant Anda.' });
+            return;
+          }
+          leadId = leadIdRaw;
+        }
+        const bankRows = await sql`
+          SELECT id, bank_name, account_number, account_holder, branch
+          FROM sales_os.company_bank_accounts
+          WHERE tenant_id = ${user.tenantId} AND is_active = true
+          ORDER BY (project_id IN (${projectId}, 'all')) DESC, is_primary DESC, created_at ASC
+          LIMIT 1
+        `;
+        if (!bankRows[0]) {
+          sendJson(res, 400, {
+            ok: false,
+            error: 'Belum ada rekening resmi aktif. Minta Admin/SM menambahkan rekening proyek di menu Rekening Perusahaan terlebih dahulu.',
+          });
+          return;
+        }
+        const bank = bankRows[0];
+        const invoiceNo = `INV-UNIT-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+        const inserted = await sql`
+          INSERT INTO sales_os.payment_invoices (
+            tenant_id, project_id, invoice_no, provider, invoice_type, reference_code,
+            description, subtotal_idr, tax_ppn_idr, amount_idr, due_at,
+            aic_amount, unit_code, customer_name, customer_phone,
+            status, checkout_url, created_by, lead_id, payment_method,
+            bank_account_id, bank_snapshot
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, ${invoiceNo}, 'BANK_TRANSFER', 'BOOKING_FEE',
+            ${String(body.referenceCode || 'BOOKING-UNIT')},
+            ${String(body.description || 'Booking Fee Unit')},
+            ${Math.round(amountIdr)}, 0, ${Math.round(amountIdr)}, NOW() + INTERVAL '7 days',
+            0, ${body.unitCode ? String(body.unitCode) : null},
+            ${body.customerName ? String(body.customerName) : null},
+            ${body.customerPhone ? String(body.customerPhone) : null},
+            'PENDING', NULL, ${user.email}, ${leadId}::uuid, 'BANK_TRANSFER',
+            ${String(bank.id)}::uuid,
+            ${sql.json({
+              bankName: String(bank.bank_name || ''),
+              accountNumber: String(bank.account_number || ''),
+              accountHolder: String(bank.account_holder || ''),
+              branch: String(bank.branch || ''),
+            })}::jsonb
+          )
+          RETURNING ${PAYMENT_INVOICE_LIST_COLUMNS}
+        `;
+        await recordAuditLog({
+          tenantId: user.tenantId,
+          actorEmail: user.email,
+          actorName: user.name,
+          actorRole: user.role,
+          action: 'CREATE',
+          targetEntity: 'SYSTEM',
+          targetId: invoiceNo,
+          summary: `Terbitkan invoice unit ${invoiceNo} via transfer bank (${String(bank.bank_name || '')})`,
+          details: {
+            entity: 'PAYMENT_INVOICE',
+            invoiceType: 'BOOKING_FEE',
+            projectId,
+            leadId,
+            amountIdr: Math.round(amountIdr),
+            bankAccountId: String(bank.id),
+          },
+        });
+        sendJson(res, 201, { ok: true, invoice: inserted[0] });
+        return;
+      }
+
       try {
         const activeGateway = getActivePaymentGateway();
         const inv = await activeGateway.createInvoice({
@@ -9443,6 +10024,22 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'invoiceNo wajib diisi.' });
         return;
       }
+      const unitGuard = await sql`
+        SELECT provider, payment_method FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId} AND invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      if (
+        unitGuard[0] &&
+        (String(unitGuard[0].provider || '') === 'BANK_TRANSFER' ||
+          String(unitGuard[0].payment_method || '') === 'BANK_TRANSFER')
+      ) {
+        sendJson(res, 400, {
+          ok: false,
+          error: 'Invoice unit memakai transfer bank resmi, bukan Midtrans. Gunakan unggah bukti & Konfirmasi Pembayaran.',
+        });
+        return;
+      }
       const result = await checkMidtransTransactionStatus(user.tenantId, invoiceNo);
       sendJson(res, result.ok ? 200 : 400, result);
       return;
@@ -9460,6 +10057,22 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'invoiceNo dan targetStatus (PAID/EXPIRED/REFUNDED) wajib valid.' });
         return;
       }
+      const settleGuard = await sql`
+        SELECT provider, payment_method FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId} AND invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      if (
+        settleGuard[0] &&
+        (String(settleGuard[0].provider || '') === 'BANK_TRANSFER' ||
+          String(settleGuard[0].payment_method || '') === 'BANK_TRANSFER')
+      ) {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Invoice unit transfer bank wajib dikonfirmasi lewat bukti transfer, bukan settlement otomatis.',
+        });
+        return;
+      }
       const settled = await getActivePaymentGateway().settleInvoice({
         tenantId: user.tenantId,
         invoiceNo,
@@ -9467,6 +10080,190 @@ const server = http.createServer(async (req, res) => {
         actorEmail: user.email,
       });
       sendJson(res, settled.ok ? 200 : 400, settled);
+      return;
+    }
+
+    // BUKTI TRANSFER & KONFIRMASI MANUAL INVOICE UNIT (TANPA MIDTRANS)
+    if (pathname === '/api/payments/proof' && req.method === 'GET') {
+      const invoiceNo = String(parsedUrl.searchParams.get('invoiceNo') || '').trim();
+      if (!invoiceNo) {
+        sendJson(res, 400, { ok: false, error: 'invoiceNo wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT invoice_no, payment_proof_data_url, payment_proof_mime, reject_reason, status
+        FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId} AND invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      if (!rows[0]) {
+        sendJson(res, 404, { ok: false, error: 'Invoice tidak ditemukan.' });
+        return;
+      }
+      sendJson(res, 200, {
+        ok: true,
+        invoiceNo,
+        dataUrl: rows[0].payment_proof_data_url || null,
+        mimeType: rows[0].payment_proof_mime || null,
+        rejectReason: rows[0].reject_reason || null,
+        status: rows[0].status,
+      });
+      return;
+    }
+
+    if (pathname === '/api/payments/proof' && req.method === 'POST') {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN', 'DIREKSI', 'SM', 'ADMIN', 'IT', 'SE'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan mengunggah bukti transfer.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const invoiceNo = String(body.invoiceNo || '').trim();
+      const dataUrl = String(body.fileDataUrl || '');
+      if (!invoiceNo) {
+        sendJson(res, 400, { ok: false, error: 'invoiceNo wajib diisi.' });
+        return;
+      }
+      const invoiceRows = await sql`
+        SELECT id, provider, payment_method, invoice_type, status
+        FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId} AND invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      const inv = invoiceRows[0];
+      if (!inv) {
+        sendJson(res, 404, { ok: false, error: 'Invoice tidak ditemukan.' });
+        return;
+      }
+      const isBankTransferUnit =
+        String(inv.invoice_type || '') === 'BOOKING_FEE' &&
+        (String(inv.provider || '') === 'BANK_TRANSFER' || String(inv.payment_method || '') === 'BANK_TRANSFER');
+      if (!isBankTransferUnit) {
+        sendJson(res, 400, { ok: false, error: 'Unggah bukti hanya untuk invoice unit transfer bank.' });
+        return;
+      }
+      if (String(inv.status) !== 'PENDING') {
+        sendJson(res, 400, { ok: false, error: 'Invoice tidak dalam status PENDING.' });
+        return;
+      }
+      const match = /^data:(image\/jpeg|image\/jpg|image\/png|image\/webp|application\/pdf);base64,([A-Za-z0-9+/=]+)$/.exec(dataUrl);
+      if (!match) {
+        sendJson(res, 400, { ok: false, error: 'Format bukti harus JPG, PNG, WebP, atau PDF.' });
+        return;
+      }
+      if (dataUrl.length > 7_200_000) {
+        sendJson(res, 400, { ok: false, error: 'Ukuran bukti maksimal 5 MB.' });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.payment_invoices
+        SET payment_proof_data_url = ${dataUrl},
+            payment_proof_mime = ${match[1]},
+            payment_proof_uploaded_at = NOW(),
+            payment_proof_uploaded_by = ${user.email},
+            reject_reason = NULL,
+            updated_at = NOW()
+        WHERE id = ${String(inv.id)}::uuid AND tenant_id = ${user.tenantId}
+        RETURNING ${PAYMENT_INVOICE_LIST_COLUMNS}
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: invoiceNo,
+        summary: `Unggah bukti transfer invoice ${invoiceNo}`,
+        details: { entity: 'PAYMENT_INVOICE', mimeType: match[1], sizeBytes: dataUrl.length },
+      });
+      sendJson(res, 200, { ok: true, invoice: updated[0] });
+      return;
+    }
+
+    if (pathname === '/api/payments/confirm' && req.method === 'POST') {
+      if (!['SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM/Admin/Direksi/IT yang dapat mengonfirmasi pembayaran unit.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const invoiceNo = String(body.invoiceNo || '').trim();
+      const action = String(body.action || 'CONFIRM').toUpperCase();
+      const reason = String(body.reason || '').trim();
+      if (!invoiceNo || !['CONFIRM', 'REJECT'].includes(action)) {
+        sendJson(res, 400, { ok: false, error: 'invoiceNo dan action (CONFIRM/REJECT) wajib valid.' });
+        return;
+      }
+      if (action === 'REJECT' && !reason) {
+        sendJson(res, 400, { ok: false, error: 'Alasan penolakan bukti wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT id, provider, payment_method, invoice_type, status, unit_code, payment_proof_data_url
+        FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId} AND invoice_no = ${invoiceNo}
+        LIMIT 1
+      `;
+      const inv = rows[0];
+      if (!inv) {
+        sendJson(res, 404, { ok: false, error: 'Invoice tidak ditemukan.' });
+        return;
+      }
+      const isBankTransferUnit =
+        String(inv.invoice_type || '') === 'BOOKING_FEE' &&
+        (String(inv.provider || '') === 'BANK_TRANSFER' || String(inv.payment_method || '') === 'BANK_TRANSFER');
+      if (!isBankTransferUnit) {
+        sendJson(res, 400, { ok: false, error: 'Konfirmasi manual hanya untuk invoice unit transfer bank.' });
+        return;
+      }
+      if (String(inv.status) !== 'PENDING') {
+        sendJson(res, 400, { ok: false, error: 'Invoice tidak dalam status PENDING.' });
+        return;
+      }
+      if (action === 'CONFIRM' && !inv.payment_proof_data_url) {
+        sendJson(res, 400, { ok: false, error: 'Bukti transfer belum diunggah. Minta bukti sebelum konfirmasi lunas.' });
+        return;
+      }
+
+      const updated = action === 'CONFIRM'
+        ? await sql`
+            UPDATE sales_os.payment_invoices
+            SET status = 'PAID', paid_at = NOW(), confirmed_at = NOW(), confirmed_by = ${user.email},
+                reject_reason = NULL, updated_at = NOW()
+            WHERE id = ${String(inv.id)}::uuid AND tenant_id = ${user.tenantId}
+            RETURNING ${PAYMENT_INVOICE_LIST_COLUMNS}
+          `
+        : await sql`
+            UPDATE sales_os.payment_invoices
+            SET reject_reason = ${reason}, updated_at = NOW()
+            WHERE id = ${String(inv.id)}::uuid AND tenant_id = ${user.tenantId}
+            RETURNING ${PAYMENT_INVOICE_LIST_COLUMNS}
+          `;
+
+      if (action === 'CONFIRM' && inv.unit_code) {
+        await sql`
+          UPDATE sales_os.project_units
+          SET status = 'booked', updated_at = NOW()
+          WHERE tenant_id = ${user.tenantId}
+            AND project_id = ${String(updated[0].project_id || 'the-park-sukoharjo')}
+            AND unit_code = ${String(inv.unit_code)}
+        `;
+      }
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: invoiceNo,
+        summary:
+          action === 'CONFIRM'
+            ? `Konfirmasi lunas invoice unit ${invoiceNo}`
+            : `Tolak bukti transfer invoice ${invoiceNo}: ${reason}`,
+        details: { entity: 'PAYMENT_INVOICE', action, reason: reason || null, unitCode: inv.unit_code || null },
+      });
+      sendJson(res, 200, { ok: true, invoice: updated[0] });
       return;
     }
 
@@ -9500,7 +10297,7 @@ const server = http.createServer(async (req, res) => {
       const projectIdParam = String(parsedUrl.searchParams.get('projectId') || user.projectId || 'the-park-sukoharjo');
       const [invoiceRows, userQuota, projectQuota, brandRows] = await Promise.all([
         sql`
-          SELECT * FROM sales_os.payment_invoices
+          SELECT ${PAYMENT_INVOICE_LIST_COLUMNS} FROM sales_os.payment_invoices
           WHERE tenant_id = ${user.tenantId}
           ORDER BY created_at DESC
           LIMIT 100
@@ -11458,75 +12255,489 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // KELAYAKAN AFTER-SALES
+    const AFTER_SALES_ROLES = ['SE', 'TL', 'SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'];
+    const AFTER_SALES_VERIFIER_ROLES = ['SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'];
+    const isUuidStr = (value: string) =>
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+
+    if (pathname === '/api/after-sales/eligibility' && req.method === 'GET') {
+      if (!AFTER_SALES_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Kelayakan after-sales hanya untuk tim internal developer.' });
+        return;
+      }
+      const leadId = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      const unitId = String(parsedUrl.searchParams.get('unitId') || '').trim();
+      if (!isUuidStr(leadId) || !isUuidStr(unitId)) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan unitId wajib valid.' });
+        return;
+      }
+      const [leadRows, unitRows] = await Promise.all([
+        sql`SELECT id FROM sales_os.pipeline_leads WHERE id = ${leadId}::uuid AND tenant_id = ${user.tenantId} LIMIT 1`,
+        sql`SELECT id, unit_code, project_id, cluster FROM sales_os.project_units WHERE id = ${unitId}::uuid AND tenant_id = ${user.tenantId} LIMIT 1`,
+      ]);
+      if (leadRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan pada tenant ini.' });
+        return;
+      }
+      if (unitRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Unit tidak ditemukan pada tenant ini.' });
+        return;
+      }
+      const unit = unitRows[0] as any;
+      const eligibilityRows = await sql`
+        SELECT * FROM sales_os.after_sales_eligibility
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}::uuid AND unit_id = ${unitId}::uuid
+        LIMIT 1
+      `;
+      const paidRows: any[] = await sql`
+        SELECT COUNT(*)::int AS paid_count, MAX(paid_at)::text AS last_paid_at
+        FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId}
+          AND lead_id = ${leadId}::uuid
+          AND unit_code = ${String(unit.unit_code)}
+          AND status = 'PAID'
+      `.catch(() => [{ paid_count: 0, last_paid_at: null }]);
+      sendJson(res, 200, {
+        ok: true,
+        eligibility: eligibilityRows[0] || null,
+        unit: {
+          id: String(unit.id),
+          unitCode: String(unit.unit_code),
+          cluster: String(unit.cluster || ''),
+          projectId: String(unit.project_id),
+        },
+        paymentEvidence: {
+          paidInvoiceCount: Number(paidRows[0]?.paid_count || 0),
+          lastPaidAt: paidRows[0]?.last_paid_at ? String(paidRows[0].last_paid_at) : null,
+        },
+      });
+      return;
+    }
+
+    if (pathname === '/api/after-sales/eligibility' && req.method === 'POST') {
+      if (!AFTER_SALES_VERIFIER_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM, Admin, Direksi, atau IT yang dapat memverifikasi kelayakan after-sales.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const unitId = String(body.unitId || '').trim();
+      if (!isUuidStr(leadId) || !isUuidStr(unitId)) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan unitId wajib valid.' });
+        return;
+      }
+      const rawMethod = String(body.paymentMethod || 'LAINNYA').trim().toUpperCase();
+      const paymentMethod = ['CASH_KERAS', 'CASH_TEMPO', 'KPR', 'LAINNYA'].includes(rawMethod) ? rawMethod : 'LAINNYA';
+      const [leadRows, unitRows] = await Promise.all([
+        sql`SELECT id FROM sales_os.pipeline_leads WHERE id = ${leadId}::uuid AND tenant_id = ${user.tenantId} LIMIT 1`,
+        sql`SELECT id, unit_code, project_id FROM sales_os.project_units WHERE id = ${unitId}::uuid AND tenant_id = ${user.tenantId} LIMIT 1`,
+      ]);
+      if (leadRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan pada tenant ini.' });
+        return;
+      }
+      if (unitRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Unit tidak ditemukan pada tenant ini.' });
+        return;
+      }
+      const unit = unitRows[0] as any;
+      const projectId = String(body.projectId || unit.project_id || '').trim();
+      if (!projectId || projectId !== String(unit.project_id)) {
+        sendJson(res, 400, { ok: false, error: 'Unit bukan milik proyek yang dipilih.' });
+        return;
+      }
+      const existingRows = await sql`
+        SELECT id FROM sales_os.after_sales_eligibility
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}::uuid AND unit_id = ${unitId}::uuid
+        LIMIT 1
+      `;
+      const eligible = body.eligible === true;
+      const akadVerified = body.akadVerified === true;
+      const paymentVerified = body.paymentToDeveloperVerified === true;
+      const handoverVerified = body.handoverVerified === true;
+      const notes = String(body.notes || '').trim().slice(0, 2000);
+      const rows = await sql`
+        INSERT INTO sales_os.after_sales_eligibility (
+          tenant_id, project_id, lead_id, unit_id, payment_method,
+          akad_verified, payment_to_developer_verified, handover_verified,
+          eligible, notes, verified_by, verified_at
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${leadId}::uuid, ${unitId}::uuid, ${paymentMethod},
+          ${akadVerified}, ${paymentVerified}, ${handoverVerified},
+          ${eligible}, ${notes}, ${user.email}, NOW()
+        )
+        ON CONFLICT (tenant_id, lead_id, unit_id) DO UPDATE SET
+          project_id = EXCLUDED.project_id,
+          payment_method = EXCLUDED.payment_method,
+          akad_verified = EXCLUDED.akad_verified,
+          payment_to_developer_verified = EXCLUDED.payment_to_developer_verified,
+          handover_verified = EXCLUDED.handover_verified,
+          eligible = EXCLUDED.eligible,
+          notes = EXCLUDED.notes,
+          verified_by = EXCLUDED.verified_by,
+          verified_at = NOW(),
+          updated_at = NOW()
+        RETURNING *
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: existingRows.length ? 'UPDATE' : 'CREATE',
+        targetEntity: 'AFTER_SALES_ELIGIBILITY',
+        targetId: String(rows[0]?.id || unitId),
+        summary: eligible ? 'Verifikasi kelayakan after-sales: layak' : 'Verifikasi kelayakan after-sales: belum layak',
+        details: {
+          leadId,
+          unitId,
+          unitCode: String(unit.unit_code),
+          paymentMethod,
+          akadVerified,
+          paymentToDeveloperVerified: paymentVerified,
+          handoverVerified,
+          eligible,
+        },
+      });
+      sendJson(res, 200, { ok: true, eligibility: rows[0] });
+      return;
+    }
+
     // KELUHAN & GARANSI DLP
     if (pathname === '/api/complaints' && req.method === 'GET') {
+      if (!AFTER_SALES_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Keluhan & garansi hanya untuk tim internal developer.' });
+        return;
+      }
       const projectIdParam = String(parsedUrl.searchParams.get('projectId') || '').trim();
+      const unitIdParam = String(parsedUrl.searchParams.get('unitId') || '').trim();
+      const leadIdParam = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      if ((unitIdParam && !isUuidStr(unitIdParam)) || (leadIdParam && !isUuidStr(leadIdParam))) {
+        sendJson(res, 400, { ok: false, error: 'unitId atau leadId tidak valid.' });
+        return;
+      }
+      const isSeScope = user.role === 'SE';
       const rows = await sql`
-        SELECT * FROM sales_os.complaint_tickets
-        WHERE tenant_id = ${user.tenantId}
-          ${projectIdParam ? sql`AND project_id = ${projectIdParam}` : sql``}
-        ORDER BY reported_at DESC
+        SELECT t.*,
+               e.eligible AS eligibility_eligible,
+               e.payment_method AS eligibility_payment_method,
+               e.akad_verified,
+               e.payment_to_developer_verified,
+               e.handover_verified,
+               e.verified_by AS eligibility_verified_by,
+               e.verified_at::text AS eligibility_verified_at,
+               e.notes AS eligibility_notes
+        FROM sales_os.complaint_tickets t
+        LEFT JOIN sales_os.after_sales_eligibility e ON e.id = t.eligibility_id
+        WHERE t.tenant_id = ${user.tenantId}
+          ${projectIdParam ? sql`AND t.project_id = ${projectIdParam}` : sql``}
+          ${unitIdParam ? sql`AND t.unit_id = ${unitIdParam}::uuid` : sql``}
+          ${leadIdParam ? sql`AND t.lead_id = ${leadIdParam}::uuid` : sql``}
+          ${isSeScope ? sql`AND (t.created_by = ${user.email} OR EXISTS (
+              SELECT 1 FROM sales_os.pipeline_leads l
+              WHERE l.id = t.lead_id AND lower(l.owner_se_email) = lower(${user.email})
+            ))` : sql``}
+        ORDER BY t.reported_at DESC
       `;
       sendJson(res, 200, { ok: true, tickets: rows });
       return;
     }
 
     if (pathname === '/api/complaints' && req.method === 'POST') {
+      if (!AFTER_SALES_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Keluhan & garansi hanya untuk tim internal developer.' });
+        return;
+      }
       const body = await readJsonBody(req);
-      const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
-      const unitBlock = String(body.unitBlock || '').trim();
-      const residentName = String(body.residentName || '').trim();
+      const leadId = String(body.leadId || '').trim();
+      const unitId = String(body.unitId || '').trim();
       const description = String(body.description || '').trim();
-      if (!unitBlock || !residentName || !description) {
-        sendJson(res, 400, { ok: false, error: 'Blok unit, nama penghuni, dan deskripsi keluhan wajib diisi.' });
+      if (!isUuidStr(leadId) || !isUuidStr(unitId)) {
+        sendJson(res, 400, { ok: false, error: 'Konsumen (lead) dan unit wajib dipilih.' });
+        return;
+      }
+      if (!description) {
+        sendJson(res, 400, { ok: false, error: 'Deskripsi keluhan wajib diisi.' });
+        return;
+      }
+      const rawClaimType = String(body.claimType || 'GARANSI').trim().toUpperCase();
+      const claimType = rawClaimType === 'PERBAIKAN_BERBAYAR' ? 'PERBAIKAN_BERBAYAR' : 'GARANSI';
+      const [leadRows, unitRows] = await Promise.all([
+        sql`
+          SELECT id, full_name, phone_wa FROM sales_os.pipeline_leads
+          WHERE id = ${leadId}::uuid AND tenant_id = ${user.tenantId}
+          LIMIT 1
+        `,
+        sql`
+          SELECT id, unit_code, project_id FROM sales_os.project_units
+          WHERE id = ${unitId}::uuid AND tenant_id = ${user.tenantId}
+          LIMIT 1
+        `,
+      ]);
+      if (leadRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Konsumen (lead) tidak ditemukan pada tenant ini.' });
+        return;
+      }
+      if (unitRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Unit tidak ditemukan pada tenant ini.' });
+        return;
+      }
+      const lead = leadRows[0] as any;
+      const unit = unitRows[0] as any;
+      const projectId = String(body.projectId || unit.project_id || '').trim();
+      if (!projectId || projectId !== String(unit.project_id)) {
+        sendJson(res, 400, { ok: false, error: 'Unit bukan milik proyek yang dipilih.' });
+        return;
+      }
+      const eligibilityRows = await sql`
+        SELECT id FROM sales_os.after_sales_eligibility
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}::uuid AND unit_id = ${unitId}::uuid
+          AND eligible = TRUE
+        LIMIT 1
+      `;
+      if (eligibilityRows.length === 0) {
+        sendJson(res, 409, {
+          ok: false,
+          error: 'Transaksi ini belum diverifikasi layak after-sales. Minta Admin/SM memverifikasi akad, pembayaran ke developer, dan serah terima/BAST terlebih dahulu.',
+        });
+        return;
+      }
+      let residentName = String(body.residentName || '').trim();
+      let residentPhone = String(body.residentPhone || '').trim();
+      if (!residentName) residentName = String(lead.full_name || '');
+      if (!residentPhone) residentPhone = String(lead.phone_wa || '');
+      if (!residentName || !residentPhone) {
+        const spkbRows = await sql`
+          SELECT payload->>'buyerName' AS buyer_name, payload->>'buyerPhone' AS buyer_phone
+          FROM sales_os.spkb_documents
+          WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId} AND project_id = ${projectId}
+          ORDER BY updated_at DESC
+          LIMIT 1
+        `;
+        if (!residentName && spkbRows[0]?.buyer_name) residentName = String(spkbRows[0].buyer_name);
+        if (!residentPhone && spkbRows[0]?.buyer_phone) residentPhone = String(spkbRows[0].buyer_phone);
+      }
+      if (!residentName) {
+        sendJson(res, 400, { ok: false, error: 'Nama penghuni wajib diisi.' });
+        return;
+      }
+      const vaultInfo = await summarizeVaultForLead(user.tenantId, leadId, String(unit.unit_code));
+      if (claimType === 'GARANSI' && vaultInfo.warrantyStatus === 'HABIS') {
+        sendJson(res, 400, {
+          ok: false,
+          error: 'Masa garansi sudah habis menurut dokumen Vault. Ubah jenis klaim menjadi Perbaikan Berbayar bila tetap ingin dicatat.',
+        });
         return;
       }
       const ticketNo = `DLP-${new Date().getFullYear()}-${String(Date.now()).slice(-4)}`;
       const inserted = await sql`
         INSERT INTO sales_os.complaint_tickets (
           tenant_id, project_id, ticket_no, unit_block, resident_name, resident_phone,
-          category, description, dlp_expiry_date, sla_target_hours, technician_assigned, created_by
+          category, description, dlp_expiry_date, sla_target_hours, technician_assigned, created_by,
+          lead_id, unit_id, eligibility_id, claim_type, vault_doc_types, warranty_status, warranty_expires_at
         ) VALUES (
-          ${user.tenantId}, ${projectId}, ${ticketNo}, ${unitBlock}, ${residentName},
-          ${String(body.residentPhone || '')}, ${String(body.category || 'KEBOCORAN_ATAP')},
+          ${user.tenantId}, ${projectId}, ${ticketNo}, ${String(unit.unit_code)}, ${residentName},
+          ${residentPhone}, ${String(body.category || 'KEBOCORAN_ATAP')},
           ${description}, ${String(body.dlpExpiryDate || 'Masa DLP Aktif')},
           ${Number(body.slaTargetHours || 24)}, ${body.technicianAssigned ? String(body.technicianAssigned) : null},
-          ${user.email}
+          ${user.email}, ${leadId}::uuid, ${unitId}::uuid, ${String(eligibilityRows[0].id)}::uuid, ${claimType},
+          ${sql.json(vaultInfo.docTypes)}::jsonb, ${vaultInfo.warrantyStatus}, ${vaultInfo.warrantyExpiresAt}::date
         )
         RETURNING *
       `;
-      sendJson(res, 201, { ok: true, ticket: inserted[0] });
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'COMPLAINT',
+        targetId: String(inserted[0]?.id || ticketNo),
+        summary: `Buat tiket ${claimType} ${ticketNo}`,
+        details: {
+          leadId,
+          unitId,
+          unitCode: String(unit.unit_code),
+          claimType,
+          warrantyStatus: vaultInfo.warrantyStatus,
+        },
+      });
+      sendJson(res, 201, { ok: true, ticket: inserted[0], vault: vaultInfo });
       return;
     }
 
     if (pathname === '/api/complaints' && req.method === 'PATCH') {
+      if (!AFTER_SALES_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Keluhan & garansi hanya untuk tim internal developer.' });
+        return;
+      }
       const body = await readJsonBody(req);
       const id = String(body.id || '').trim();
-      if (!id) {
-        sendJson(res, 400, { ok: false, error: 'ID tiket wajib diisi.' });
+      if (!isUuidStr(id)) {
+        sendJson(res, 400, { ok: false, error: 'ID tiket wajib valid.' });
         return;
       }
       const nextStatus = body.status ? String(body.status) : null;
       const tech = body.technicianAssigned !== undefined ? String(body.technicianAssigned) : null;
-      const unitBlock = body.unitBlock ? String(body.unitBlock).trim() : null;
       const residentName = body.residentName ? String(body.residentName).trim() : null;
       const residentPhone = body.residentPhone !== undefined ? String(body.residentPhone).trim() : null;
       const category = body.category ? String(body.category).trim() : null;
       const description = body.description ? String(body.description).trim() : null;
       const dlpExpiryDate = body.dlpExpiryDate ? String(body.dlpExpiryDate).trim() : null;
       const slaTargetHours = body.slaTargetHours !== undefined ? Number(body.slaTargetHours) : null;
+      const closeTicket = body.close === true;
+      const resolutionNote = body.resolutionNote !== undefined ? String(body.resolutionNote).trim() : null;
+      if (closeTicket && !resolutionNote) {
+        sendJson(res, 400, { ok: false, error: 'Catatan penyelesaian wajib diisi saat menutup tiket.' });
+        return;
+      }
+      const rawClaimType = body.claimType !== undefined ? String(body.claimType || '').trim().toUpperCase() : '';
+      const claimType = rawClaimType
+        ? (rawClaimType === 'PERBAIKAN_BERBAYAR' ? 'PERBAIKAN_BERBAYAR' : rawClaimType === 'GARANSI' ? 'GARANSI' : null)
+        : null;
+      if (rawClaimType && !claimType) {
+        sendJson(res, 400, { ok: false, error: 'Jenis klaim tidak valid.' });
+        return;
+      }
+
+      const existingRows = await sql`
+        SELECT t.id, t.project_id, t.lead_id, t.unit_id, t.created_by,
+               u.unit_code AS unit_code, l.owner_se_email
+        FROM sales_os.complaint_tickets t
+        LEFT JOIN sales_os.project_units u ON u.id = t.unit_id
+        LEFT JOIN sales_os.pipeline_leads l ON l.id = t.lead_id
+        WHERE t.id = ${id}::uuid AND t.tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      if (existingRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Tiket tidak ditemukan.' });
+        return;
+      }
+      const existing = existingRows[0] as any;
+      if (
+        user.role === 'SE' &&
+        String(existing.created_by || '').toLowerCase() !== String(user.email || '').toLowerCase() &&
+        String(existing.owner_se_email || '').toLowerCase() !== String(user.email || '').toLowerCase()
+      ) {
+        sendJson(res, 403, { ok: false, error: 'Tiket ini bukan milik Anda.' });
+        return;
+      }
+
+      let newUnitId: string | null = null;
+      let newUnitCode: string | null = null;
+      if (body.unitId !== undefined) {
+        const unitIdRaw = String(body.unitId || '').trim();
+        if (unitIdRaw) {
+          if (!isUuidStr(unitIdRaw)) {
+            sendJson(res, 400, { ok: false, error: 'unitId tidak valid.' });
+            return;
+          }
+          const unitRows = await sql`
+            SELECT id, unit_code, project_id FROM sales_os.project_units
+            WHERE id = ${unitIdRaw}::uuid AND tenant_id = ${user.tenantId}
+            LIMIT 1
+          `;
+          if (unitRows.length === 0) {
+            sendJson(res, 404, { ok: false, error: 'Unit tidak ditemukan pada tenant ini.' });
+            return;
+          }
+          if (String(unitRows[0].project_id) !== String(existing.project_id)) {
+            sendJson(res, 400, { ok: false, error: 'Unit bukan milik proyek tiket ini.' });
+            return;
+          }
+          newUnitId = String(unitRows[0].id);
+          newUnitCode = String(unitRows[0].unit_code);
+        }
+      }
+
+      let linkedLeadId: string | null = null;
+      let linkUpdate: { leadId: string; docTypes: string[]; warrantyStatus: string; warrantyExpiresAt: string | null } | null = null;
+      if (body.leadId !== undefined) {
+        const leadIdRaw = String(body.leadId || '').trim();
+        if (leadIdRaw) {
+          if (!isUuidStr(leadIdRaw)) {
+            sendJson(res, 400, { ok: false, error: 'leadId tidak valid.' });
+            return;
+          }
+          const leadRows = await sql`
+            SELECT id FROM sales_os.pipeline_leads
+            WHERE id = ${leadIdRaw}::uuid AND tenant_id = ${user.tenantId}
+            LIMIT 1
+          `;
+          if (leadRows.length === 0) {
+            sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan pada tenant ini.' });
+            return;
+          }
+          linkedLeadId = leadIdRaw;
+          const vaultInfo = await summarizeVaultForLead(
+            user.tenantId,
+            leadIdRaw,
+            newUnitCode || (existing.unit_code ? String(existing.unit_code) : null)
+          );
+          linkUpdate = {
+            leadId: leadIdRaw,
+            docTypes: vaultInfo.docTypes,
+            warrantyStatus: vaultInfo.warrantyStatus,
+            warrantyExpiresAt: vaultInfo.warrantyExpiresAt,
+          };
+        }
+      }
+
+      let eligibilityId: string | null = null;
+      if (newUnitId) {
+        const effectiveLeadId = linkedLeadId || (existing.lead_id ? String(existing.lead_id) : '');
+        if (!effectiveLeadId) {
+          sendJson(res, 400, { ok: false, error: 'Tautkan konsumen (lead) dulu sebelum mengganti unit.' });
+          return;
+        }
+        const eligibilityRows = await sql`
+          SELECT id FROM sales_os.after_sales_eligibility
+          WHERE tenant_id = ${user.tenantId} AND lead_id = ${effectiveLeadId}::uuid AND unit_id = ${newUnitId}::uuid
+            AND eligible = TRUE
+          LIMIT 1
+        `;
+        if (eligibilityRows.length === 0) {
+          sendJson(res, 409, { ok: false, error: 'Unit baru belum punya verifikasi kelayakan after-sales untuk konsumen ini.' });
+          return;
+        }
+        eligibilityId = String(eligibilityRows[0].id);
+      }
+
+      if (claimType === 'GARANSI' && (existing.lead_id || linkedLeadId)) {
+        const warrantyInfo = await summarizeVaultForLead(
+          user.tenantId,
+          linkedLeadId || String(existing.lead_id),
+          newUnitCode || (existing.unit_code ? String(existing.unit_code) : null)
+        );
+        if (warrantyInfo.warrantyStatus === 'HABIS') {
+          sendJson(res, 400, { ok: false, error: 'Masa garansi sudah habis. Gunakan jenis klaim Perbaikan Berbayar.' });
+          return;
+        }
+      }
+
       const updated = await sql`
         UPDATE sales_os.complaint_tickets
         SET
-          status = COALESCE(${nextStatus}, status),
+          status = CASE WHEN ${closeTicket} THEN 'SELESAI_BAST' ELSE COALESCE(${nextStatus}, status) END,
           technician_assigned = COALESCE(${tech}, technician_assigned),
-          unit_block = COALESCE(${unitBlock}, unit_block),
           resident_name = COALESCE(${residentName}, resident_name),
           resident_phone = COALESCE(${residentPhone}, resident_phone),
           category = COALESCE(${category}, category),
           description = COALESCE(${description}, description),
           dlp_expiry_date = COALESCE(${dlpExpiryDate}, dlp_expiry_date),
           sla_target_hours = COALESCE(${slaTargetHours}, sla_target_hours),
+          unit_id = COALESCE(${newUnitId}::uuid, unit_id),
+          unit_block = COALESCE(${newUnitCode}, unit_block),
+          eligibility_id = COALESCE(${eligibilityId}::uuid, eligibility_id),
+          claim_type = COALESCE(${claimType}, claim_type),
+          lead_id = COALESCE(${linkUpdate?.leadId ?? null}::uuid, lead_id),
+          vault_doc_types = COALESCE(${linkUpdate ? sql.json(linkUpdate.docTypes) : null}::jsonb, vault_doc_types),
+          warranty_status = COALESCE(${linkUpdate?.warrantyStatus ?? null}, warranty_status),
+          warranty_expires_at = COALESCE(${linkUpdate?.warrantyExpiresAt ?? null}::date, warranty_expires_at),
+          closed_at = CASE WHEN ${closeTicket} THEN NOW() ELSE closed_at END,
+          closed_by = CASE WHEN ${closeTicket} THEN ${user.email} ELSE closed_by END,
+          resolution_note = COALESCE(${resolutionNote}, resolution_note),
           updated_at = NOW()
         WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
         RETURNING *
@@ -11535,14 +12746,34 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { ok: false, error: 'Tiket tidak ditemukan.' });
         return;
       }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'COMPLAINT',
+        targetId: id,
+        summary: closeTicket ? `Tutup tiket ${updated[0]?.ticket_no || id}` : `Ubah tiket ${updated[0]?.ticket_no || id}`,
+        details: {
+          status: String(updated[0]?.status || ''),
+          claimType: String(updated[0]?.claim_type || ''),
+          unitId: updated[0]?.unit_id ? String(updated[0].unit_id) : null,
+          closed: closeTicket,
+        },
+      });
       sendJson(res, 200, { ok: true, ticket: updated[0] });
       return;
     }
 
     if (pathname === '/api/complaints' && req.method === 'DELETE') {
+      if (!['SM', 'ADMIN', 'IT', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hapus tiket hanya untuk SM/Admin/IT. Gunakan Tutup Tiket agar ada jejak audit.' });
+        return;
+      }
       const id = String(parsedUrl.searchParams.get('id') || '').trim();
-      if (!id) {
-        sendJson(res, 400, { ok: false, error: 'ID tiket wajib diisi.' });
+      if (!isUuidStr(id)) {
+        sendJson(res, 400, { ok: false, error: 'ID tiket wajib valid.' });
         return;
       }
       const deleted = await sql`
@@ -11554,6 +12785,16 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { ok: false, error: 'Tiket tidak ditemukan.' });
         return;
       }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'DELETE',
+        targetEntity: 'COMPLAINT',
+        targetId: id,
+        summary: 'Hapus tiket keluhan',
+      });
       sendJson(res, 200, { ok: true, id });
       return;
     }
@@ -12359,8 +13600,55 @@ async function ensureSeOpsTables(): Promise<void> {
       status TEXT NOT NULL DEFAULT 'TIKET_BARU',
       technician_assigned TEXT,
       created_by TEXT,
+      lead_id UUID,
+      unit_id UUID,
+      eligibility_id UUID,
+      claim_type TEXT NOT NULL DEFAULT 'GARANSI',
+      vault_doc_types JSONB NOT NULL DEFAULT '[]'::jsonb,
+      warranty_status TEXT NOT NULL DEFAULT 'BELUM_DIKETAHUI',
+      warranty_expires_at DATE,
+      closed_at TIMESTAMPTZ,
+      closed_by TEXT,
+      resolution_note TEXT,
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     )
+  `;
+  await sql`
+    ALTER TABLE sales_os.complaint_tickets
+      ADD COLUMN IF NOT EXISTS lead_id UUID,
+      ADD COLUMN IF NOT EXISTS unit_id UUID,
+      ADD COLUMN IF NOT EXISTS eligibility_id UUID,
+      ADD COLUMN IF NOT EXISTS claim_type TEXT NOT NULL DEFAULT 'GARANSI',
+      ADD COLUMN IF NOT EXISTS vault_doc_types JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS warranty_status TEXT NOT NULL DEFAULT 'BELUM_DIKETAHUI',
+      ADD COLUMN IF NOT EXISTS warranty_expires_at DATE,
+      ADD COLUMN IF NOT EXISTS closed_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS closed_by TEXT,
+      ADD COLUMN IF NOT EXISTS resolution_note TEXT
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.after_sales_eligibility (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      lead_id UUID NOT NULL,
+      unit_id UUID NOT NULL,
+      payment_method TEXT NOT NULL DEFAULT 'LAINNYA',
+      akad_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      payment_to_developer_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      handover_verified BOOLEAN NOT NULL DEFAULT FALSE,
+      eligible BOOLEAN NOT NULL DEFAULT FALSE,
+      notes TEXT NOT NULL DEFAULT '',
+      verified_by TEXT,
+      verified_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (tenant_id, lead_id, unit_id)
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_complaint_tickets_unit
+      ON sales_os.complaint_tickets (tenant_id, unit_id)
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.ad_campaigns (
