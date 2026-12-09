@@ -28,7 +28,7 @@ export interface SpkbCompanySettings {
 
 export type SpkbPaymentMethod = 'CASH_KERAS' | 'CASH_TEMPO' | 'KPR' | 'LAINNYA';
 
-export type SpkbDocumentStatus = 'DRAFT' | 'ISSUED' | 'CANCELLED';
+export type SpkbDocumentStatus = 'DRAFT' | 'MENUNGGU_PERSETUJUAN' | 'ISSUED' | 'CANCELLED';
 
 export interface SpkbUnitLine {
   unitCode: string;
@@ -420,6 +420,67 @@ export function buildSpkbPrintHtml(
   </div>`
       : '';
 
+  const cashKerasPage = isCashKeras
+    ? `
+  <div class="page">
+    ${projectKopHtml}
+    <div style="text-align:center;margin:10px 0 12px 0;">
+      <div style="font-size:11pt;font-weight:800;text-decoration:underline;">LAMPIRAN SKEMA PEMBAYARAN CASH KERAS</div>
+      <div style="font-size:9.5pt;margin-top:2px;">${esc(doc.spkbNumber || '-')}</div>
+    </div>
+    <p style="font-size:9.4pt;text-align:justify;margin:0 0 8px 0;">
+      Pelunasan Cash Keras wajib dilakukan paling lambat <strong>satu bulan kalender setelah pembayaran DP dikonfirmasi</strong>${doc.cashKerasDueDate ? ` (jatuh tempo <strong>${esc(doc.cashKerasDueDate)}</strong>)` : ''}. Pembayaran dianggap sah setelah dana diterima pada rekening resmi dan dikonfirmasi oleh Finance.
+    </p>
+    <table style="width:100%;border-collapse:collapse;font-size:9.4pt;">
+      <thead>
+        <tr style="background:#f3f4f6;">
+          <th style="border:1px solid #d1d5db;padding:3px 6px;">No</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:left;">Tahapan</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:left;">Jadwal / Jatuh Tempo</th>
+          <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">Nominal (Rp)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;">1</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">Tanda Jadi (Booking Fee)</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">Saat pemesanan</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">${formatIdr(doc.bookingFeeIdr)}</td>
+        </tr>
+        <tr>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;">2</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">Down Payment (DP)</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">Paling lambat H+${settings.defaultDpDeadlineDays || 14} setelah Booking Fee</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">${formatIdr(doc.dpAmountIdr)}</td>
+        </tr>
+        <tr>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;">3</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;font-weight:700;">Pelunasan Cash Keras</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;">${doc.cashKerasDueDate ? esc(doc.cashKerasDueDate) : 'Maksimal 1 bulan kalender setelah DP dikonfirmasi'}</td>
+          <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;font-weight:700;">${formatIdr(doc.remainingAmountIdr)}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div style="font-size:9.4pt;margin-top:6px;"><strong>Harga unit (total):</strong> ${formatIdr(doc.priceIdr)}</div>
+    ${doc.bookingFeeIncludedInDp && doc.bookingFeeIdr > 0
+      ? `<div style="font-size:9.2pt;color:#4b5563;margin-top:4px;">Tanda Jadi merupakan bagian dari DP; sisa DP yang dibayarkan ${formatIdr(dpRemaining)}.</div>`
+      : ''}
+    <div style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:center;font-size:9.6pt;">
+      <div>
+        <div>Pemesan,</div>
+        <div style="height:64px;"></div>
+        <div>(${doc.buyerName ? ` ${esc(doc.buyerName)} ` : '.......................................'})</div>
+      </div>
+      <div>
+        <div>${esc(settings.companyName)}</div>
+        <div style="margin-top:4px;">Finance</div>
+        <div style="height:44px;"></div>
+        <div>(${doc.financeName ? ` ${esc(doc.financeName)} ` : '.......................................'})</div>
+      </div>
+    </div>
+  </div>`
+    : '';
+
   return `<!DOCTYPE html>
 <html lang="id">
 <head>
@@ -564,6 +625,94 @@ export function buildSpkbPrintHtml(
     </div>
   </div>
   ${schedulePage}
+  ${cashKerasPage}
+</body>
+</html>`;
+}
+
+export interface SpkbPaymentRow {
+  label: string;
+  dueDateLabel: string;
+  amountIdr: number;
+  paid: boolean;
+  paidAt?: string | null;
+}
+
+export function buildSpkbAttachmentHtml(
+  settings: SpkbCompanySettings,
+  doc: SpkbDocumentPayload,
+  rows: SpkbPaymentRow[]
+): string {
+  const isTempo = doc.paymentMethod === 'CASH_TEMPO';
+  const title = isTempo ? 'LAMPIRAN JADWAL ANGSURAN' : 'LAMPIRAN SKEMA PEMBAYARAN CASH KERAS';
+  const total = rows.reduce((sum, r) => sum + Number(r.amountIdr || 0), 0);
+  const paidTotal = rows.reduce((sum, r) => sum + (r.paid ? Number(r.amountIdr || 0) : 0), 0);
+  const printedAt = new Date().toLocaleString('id-ID');
+  return `<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <title>${esc(title)} ${esc(doc.spkbNumber || '')}</title>
+  <style>
+    @page { size: A4 portrait; margin: 15mm 17mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #111827; font-size: 10pt; line-height: 1.42; margin: 0; background: #fff; }
+  </style>
+</head>
+<body>
+  <div style="display:flex;align-items:center;gap:14px;border-bottom:2px solid #111827;padding-bottom:8px;margin-bottom:14px;">
+    <div style="flex:1;">
+      <div style="font-size:15pt;font-weight:800;color:#111827;">${esc(settings.companyName || 'NAMA PERUSAHAAN DEVELOPER')}</div>
+      <div style="font-size:8pt;color:#374151;margin-top:3px;">${esc(settings.companyAddress || '')}${settings.companyPhone ? ` &nbsp;Telp. ${esc(settings.companyPhone)}` : ''}</div>
+    </div>
+  </div>
+  <div style="text-align:center;margin:10px 0 12px 0;">
+    <div style="font-size:11pt;font-weight:800;text-decoration:underline;">${esc(title)}</div>
+    <div style="font-size:9.5pt;margin-top:2px;">${esc(doc.spkbNumber || '-')} &nbsp;|&nbsp; ${esc(doc.buyerName || '-')}</div>
+  </div>
+  <p style="font-size:9.4pt;text-align:justify;margin:0 0 8px 0;">
+    Status pembayaran pada lampiran ini diperbarui per <strong>${esc(printedAt)}</strong>. Pembayaran dianggap sah setelah dana diterima pada rekening resmi dan dikonfirmasi oleh Finance.
+  </p>
+  <table style="width:100%;border-collapse:collapse;font-size:9.4pt;">
+    <thead>
+      <tr style="background:#f3f4f6;">
+        <th style="border:1px solid #d1d5db;padding:3px 6px;">No</th>
+        <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:left;">Tahapan / Jatuh Tempo</th>
+        <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">Nominal (Rp)</th>
+        <th style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;">Status</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${rows
+        .map(
+          (row, idx) => `<tr>
+        <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;">${idx + 1}</td>
+        <td style="border:1px solid #d1d5db;padding:3px 6px;"><strong>${esc(row.label)}</strong><br/><span style="color:#4b5563;">${esc(row.dueDateLabel)}</span></td>
+        <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;">${formatIdr(row.amountIdr)}</td>
+        <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;font-weight:700;color:${row.paid ? '#166534' : '#9a3412'};">${row.paid ? `LUNAS${row.paidAt ? `<br/><span style="font-weight:400;font-size:8.4pt;">${esc(row.paidAt)}</span>` : ''}` : 'BELUM'}</td>
+      </tr>`
+        )
+        .join('')}
+      <tr>
+        <td colspan="2" style="border:1px solid #d1d5db;padding:3px 6px;font-weight:700;">Total</td>
+        <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:right;font-weight:700;">${formatIdr(total)}</td>
+        <td style="border:1px solid #d1d5db;padding:3px 6px;text-align:center;font-weight:700;">${formatIdr(paidTotal)}</td>
+      </tr>
+    </tbody>
+  </table>
+  <div style="margin-top:22px;display:grid;grid-template-columns:1fr 1fr;gap:24px;text-align:center;font-size:9.6pt;">
+    <div>
+      <div>Pemesan,</div>
+      <div style="height:64px;"></div>
+      <div>(${doc.buyerName ? ` ${esc(doc.buyerName)} ` : '.......................................'})</div>
+    </div>
+    <div>
+      <div>${esc(settings.companyName)}</div>
+      <div style="margin-top:4px;">Finance</div>
+      <div style="height:44px;"></div>
+      <div>(${doc.financeName ? ` ${esc(doc.financeName)} ` : '.......................................'})</div>
+    </div>
+  </div>
 </body>
 </html>`;
 }

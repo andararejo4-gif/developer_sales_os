@@ -17,6 +17,7 @@ import {
   addCalendarMonth,
   buildDefaultSpkbSettings,
   buildInstallmentSchedule,
+  buildSpkbAttachmentHtml,
   buildSpkbPrintHtml,
   dpRemainingAfterBooking,
   formatIdr,
@@ -27,6 +28,7 @@ import {
   type SpkbDocumentPayload,
   type SpkbDocumentStatus,
   type SpkbPaymentMethod,
+  type SpkbPaymentRow,
 } from '../../lib/spkb/spkb-types';
 import { SpkbTemplateSettingsModal } from './SpkbTemplateSettingsModal';
 import { IdrInput } from './IdrInput';
@@ -164,8 +166,17 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [approverEmail, setApproverEmail] = useState('');
+  const [paymentRows, setPaymentRows] = useState<Array<SpkbPaymentRow & { stageKey: string; source: string }>>([]);
+  const [paymentOpen, setPaymentOpen] = useState(false);
+  const [paymentBusy, setPaymentBusy] = useState(false);
 
-  const locked = docStatus === 'ISSUED' || docStatus === 'CANCELLED';
+  const locked = docStatus === 'ISSUED' || docStatus === 'CANCELLED' || docStatus === 'MENUNGGU_PERSETUJUAN';
+  const emailLower = String(session?.email || '').toLowerCase();
+  const canApprove =
+    docStatus === 'MENUNGGU_PERSETUJUAN' &&
+    (emailLower === approverEmail.toLowerCase() || ['IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role));
+  const canManagePayments = docStatus === 'ISSUED' && (doc.paymentMethod === 'CASH_KERAS' || doc.paymentMethod === 'CASH_TEMPO');
 
   useEffect(() => {
     if (!isOpen || !lead) return;
@@ -229,6 +240,9 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
             units: snapshot,
           });
           setDocStatus((existing.status as SpkbDocumentStatus) || 'DRAFT');
+          setApproverEmail(String(existing.sales_in_house_email || ''));
+          setPaymentRows([]);
+          setPaymentOpen(false);
           setSelectedUnitCodes(snapshot.map((u: any) => String(u.unitCode)));
         } else {
           const seed = emptyDoc(lead);
@@ -272,6 +286,9 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
             monthlyInstallmentIdr: money.monthlyInstallmentIdr,
           });
           setDocStatus('DRAFT');
+          setApproverEmail('');
+          setPaymentRows([]);
+          setPaymentOpen(false);
           setSelectedUnitCodes(matched ? [matched.unitCode] : []);
         }
       })
@@ -474,7 +491,7 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     }
   };
 
-  const handleIssue = async (): Promise<boolean> => {
+  const handleSubmit = async (): Promise<boolean> => {
     if (validationIssues.length) {
       setError(validationIssues[0].message);
       return false;
@@ -483,9 +500,38 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     setError(null);
     setNotice(null);
     try {
-      const { res, json } = await postSpkb('/api/spkb/documents/issue', buildPayload());
+      const { res, json } = await postSpkb('/api/spkb/documents/submit', buildPayload());
       if (!res.ok || !json.ok) {
-        setError(json.error || 'Gagal menerbitkan SPKB.');
+        setError(json.error || 'Gagal mengajukan SPKB.');
+        return false;
+      }
+      const saved = json.document;
+      setDocStatus('MENUNGGU_PERSETUJUAN');
+      setApproverEmail(String(json.approverEmail || saved?.sales_in_house_email || ''));
+      setNotice(
+        `SPKB diajukan. Menunggu persetujuan Sales In-House${json.approverEmail ? ` (${json.approverEmail})` : ''}.`
+      );
+      return true;
+    } catch {
+      setError('Gagal terhubung ke server.');
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleApprove = async (): Promise<boolean> => {
+    if (validationIssues.length) {
+      setError(validationIssues[0].message);
+      return false;
+    }
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const { res, json } = await postSpkb('/api/spkb/documents/approve', buildPayload());
+      if (!res.ok || !json.ok) {
+        setError(json.error || 'Gagal menyetujui SPKB.');
         return false;
       }
       const saved = json.document;
@@ -498,6 +544,33 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     } catch {
       setError('Gagal terhubung ke server.');
       return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleReject = async () => {
+    const reason = window.prompt('Alasan penolakan SPKB (wajib, tercatat di audit):');
+    if (!reason || !reason.trim()) return;
+    setSaving(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const res = await fetch('/api/spkb/documents/reject', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ leadId: lead.id, reason: reason.trim() }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setError(json.error || 'Gagal menolak SPKB.');
+        return;
+      }
+      setDocStatus('DRAFT');
+      setNotice('SPKB ditolak dan dikembalikan ke Draft untuk diperbaiki.');
+    } catch {
+      setError('Gagal terhubung ke server.');
     } finally {
       setSaving(false);
     }
@@ -529,6 +602,92 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     }
   };
 
+  const loadPayments = async () => {
+    setPaymentBusy(true);
+    setError(null);
+    try {
+      const res = await fetch(`/api/spkb/documents/payments?leadId=${encodeURIComponent(lead.id)}`, {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setError(json.error || 'Gagal memuat status pembayaran.');
+        return;
+      }
+      setPaymentRows(Array.isArray(json.rows) ? json.rows : []);
+    } catch {
+      setError('Gagal terhubung ke server.');
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
+
+  const togglePayment = (idx: number) => {
+    setPaymentRows((prev) => prev.map((row, i) => (i === idx ? { ...row, paid: !row.paid } : row)));
+  };
+
+  const setPaymentDate = (idx: number, value: string) => {
+    setPaymentRows((prev) => prev.map((row, i) => (i === idx ? { ...row, paidAt: value } : row)));
+  };
+
+  const savePayments = async () => {
+    setPaymentBusy(true);
+    setError(null);
+    try {
+      const res = await fetch('/api/spkb/documents/payments', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          leadId: lead.id,
+          marks: paymentRows.map((row) => ({
+            stageKey: row.stageKey,
+            paid: row.paid,
+            paidAt: row.paid ? row.paidAt || null : null,
+            amountIdr: row.amountIdr,
+          })),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setError(json.error || 'Gagal menyimpan status pembayaran.');
+        return;
+      }
+      setNotice('Status pembayaran lampiran tersimpan.');
+      await loadPayments();
+    } catch {
+      setError('Gagal terhubung ke server.');
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
+
+  const printAttachment = () => {
+    const payload = buildPayload();
+    const html = buildSpkbAttachmentHtml(
+      settings,
+      payload,
+      paymentRows.map((row) => ({
+        label: row.label,
+        dueDateLabel: row.dueDateLabel,
+        amountIdr: row.amountIdr,
+        paid: row.paid,
+        paidAt: row.paidAt,
+      }))
+    );
+    const win = window.open('', '_blank', 'width=900,height=1100');
+    if (!win) {
+      setError('Popup diblokir browser. Izinkan popup untuk mencetak lampiran.');
+      return;
+    }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
+    win.focus();
+    setTimeout(() => win.print(), 350);
+  };
+
   const openPrint = (payload: SpkbDocumentPayload) => {
     const html = buildSpkbPrintHtml(settings, payload);
     const win = window.open('', '_blank', 'width=900,height=1100');
@@ -551,6 +710,8 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
       : docStatus === 'CANCELLED'
         ? 'bg-rose-50 text-rose-700 border-rose-200'
         : 'bg-amber-50 text-amber-700 border-amber-200';
+  const statusLabel = docStatus === 'MENUNGGU_PERSETUJUAN' ? 'MENUNGGU PERSETUJUAN' : docStatus;
+  const canPrint = docStatus === 'ISSUED' || docStatus === 'CANCELLED';
 
   const filteredUnits = units.filter((u) => {
     const q = unitQuery.trim().toLowerCase();
@@ -572,7 +733,7 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                 <h2 className="text-sm sm:text-base font-extrabold text-espresso flex flex-wrap items-center gap-2">
                   Surat Pemesanan Kavling &amp; Bangunan (SPKB)
                   <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${statusBadge}`}>
-                    {docStatus}
+                    {statusLabel}
                   </span>
                 </h2>
                 <p className="text-[11px] text-warmmuted">
@@ -1055,6 +1216,84 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                 />
               </div>
             )}
+
+            {canManagePayments && paymentOpen && (
+              <div className="border border-warmborder rounded-2xl p-3.5 space-y-3 bg-white">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="font-extrabold text-espresso">Lampiran Pembayaran</div>
+                    <div className="text-[11px] text-warmmuted">
+                      Perbarui status per tahap. Cetak hanya lampiran; SPKB utama tidak berubah.
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void loadPayments()}
+                    disabled={paymentBusy}
+                    className="h-8 px-3 rounded-xl bg-white border border-warmborder hover:bg-sandstone text-espresso text-[11px] font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    Muat Ulang
+                  </button>
+                </div>
+                {paymentBusy && <div className="text-[11px] text-warmmuted font-semibold">Memuat status pembayaran...</div>}
+                <div className="space-y-1.5">
+                  {paymentRows.map((row, idx) => (
+                    <div
+                      key={row.stageKey}
+                      className="flex flex-wrap items-center gap-2 p-2 rounded-xl border border-warmborder bg-sandstone/20"
+                    >
+                      <label className="flex items-center gap-2 flex-1 min-w-[170px] cursor-pointer">
+                        <input type="checkbox" checked={row.paid} onChange={() => togglePayment(idx)} className="size-3.5 accent-[#7a5c2e]" />
+                        <span className="font-bold text-espresso">{row.label}</span>
+                      </label>
+                      <span className="text-[11px] text-warmmuted min-w-[120px]">{row.dueDateLabel}</span>
+                      <span className="font-bold text-espresso">{formatIdr(row.amountIdr)}</span>
+                      <input
+                        type="date"
+                        value={(row.paidAt || '').slice(0, 10)}
+                        onChange={(e) => setPaymentDate(idx, e.target.value)}
+                        disabled={!row.paid}
+                        className="h-8 px-2 rounded-lg border border-warmborder bg-white text-[11px] disabled:opacity-50"
+                      />
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          row.source === 'MANUAL'
+                            ? 'bg-olive/10 text-olive'
+                            : row.source === 'AUTO'
+                              ? 'bg-blue-50 text-blue-700'
+                              : 'bg-stone-100 text-warmmuted'
+                        }`}
+                      >
+                        {row.source}
+                      </span>
+                    </div>
+                  ))}
+                  {!paymentRows.length && !paymentBusy && (
+                    <div className="text-[11px] text-warmmuted">Belum ada tahap pembayaran.</div>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => void savePayments()}
+                    disabled={paymentBusy || !paymentRows.length}
+                    className="h-8 px-3 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Save className="size-3.5" />
+                    <span>Simpan Status</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={printAttachment}
+                    disabled={!paymentRows.length}
+                    className="h-8 px-3 rounded-xl bg-white border border-warmborder hover:bg-sandstone text-espresso text-[11px] font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Printer className="size-3.5" />
+                    <span>Cetak Lampiran</span>
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Footer Actions */}
@@ -1084,15 +1323,55 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                   <span>{saving ? 'Memproses...' : 'Simpan Draft'}</span>
                 </button>
               )}
-              {docStatus === 'DRAFT' && (
+              {(docStatus === 'DRAFT' || docStatus === 'CANCELLED') && (
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void handleIssue()}
+                  onClick={() => void handleSubmit()}
                   className="h-9 px-4 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Send className="size-3.5" />
-                  <span>{saving ? 'Memproses...' : 'Terbitkan SPKB'}</span>
+                  <span>{saving ? 'Memproses...' : 'Ajukan Persetujuan'}</span>
+                </button>
+              )}
+              {docStatus === 'MENUNGGU_PERSETUJUAN' && canApprove && (
+                <>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleApprove()}
+                    className="h-9 px-4 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <CheckCircle2 className="size-3.5" />
+                    <span>{saving ? 'Memproses...' : 'Setujui & Terbitkan'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => void handleReject()}
+                    className="h-9 px-3 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <Ban className="size-3.5" />
+                    <span>Tolak</span>
+                  </button>
+                </>
+              )}
+              {docStatus === 'MENUNGGU_PERSETUJUAN' && !canApprove && (
+                <span className="text-[11px] text-amber-700 font-semibold">
+                  Menunggu persetujuan Sales In-House{approverEmail ? ` (${approverEmail})` : ''}.
+                </span>
+              )}
+              {canManagePayments && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!paymentOpen) void loadPayments();
+                    setPaymentOpen((v) => !v);
+                  }}
+                  className="h-9 px-3 rounded-xl bg-white border border-warmborder hover:bg-sandstone text-espresso text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Printer className="size-3.5" />
+                  <span>{paymentOpen ? 'Tutup Lampiran' : 'Lampiran Pembayaran'}</span>
                 </button>
               )}
               {docStatus === 'ISSUED' && canCancel && (
@@ -1106,15 +1385,17 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                   <span>Batalkan</span>
                 </button>
               )}
-              <button
-                type="button"
-                disabled={saving}
-                onClick={handlePrint}
-                className="h-9 px-4 rounded-xl bg-white border border-warmborder hover:bg-sandstone text-espresso text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-              >
-                <Printer className="size-3.5" />
-                <span>Cetak / PDF</span>
-              </button>
+              {canPrint && (
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handlePrint}
+                  className="h-9 px-4 rounded-xl bg-white border border-warmborder hover:bg-sandstone text-espresso text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Printer className="size-3.5" />
+                  <span>Cetak / PDF</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

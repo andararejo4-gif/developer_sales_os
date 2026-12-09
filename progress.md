@@ -3,6 +3,24 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-264 | 2026-12-09 | SPKB: Approval Sales In-House, Auto-Syarat Vault, Lampiran Pembayaran
+- Oleh: Saya (IT-kantor)
+- Status: selesai (kode + migrasi lokal); UAT browser belum
+- Ubah: `db/migrations/0055_spkb_approval_and_payment_marks.sql` (baru: kolom approval `sales_in_house_email/submitted_*/approved_*/rejected_at/reject_reason` + index pending; tabel `spkb_payment_marks`), `server/index.ts` (`/submit`+`/approve` ganti `/issue`+`/reject`; `GET/POST /api/spkb/documents/payments` — saran otomatis dari `payment_invoices` PAID + override manual; `summarizeVaultForLead` & `/api/vault/eligibility` menambah `SPKB` bila `spkb_documents.status='ISSUED'` cocok unit; boot ALTER + tabel marks), `src/lib/spkb/spkb-types.ts` (status `MENUNGGU_PERSETUJUAN`; `buildSpkbAttachmentHtml` cetak lampiran saja + kolom status), `src/components/spkb/SpkbDocumentModal.tsx` (tombol Ajukan/Setujui/Tolak, gate cetak ISSUED/CANCELLED, panel Lampiran Pembayaran)
+- Alasan/keputusan: SPKB final harus disetujui SE pemilik lead sebelum nomor terbit; SPKB terbit otomatis memenuhi syarat dokumen di Cek Syarat Garansi; lampiran pembayaran boleh diperbarui dari invoice PAID dan dikoreksi manual tanpa mengubah SPKB utama
+- Verifikasi: `bun run typecheck` exit 0; `bun run build` exit 0; `bun build server/index.ts --target=node` 557 modules; migrasi 0055 dijalankan 2x (idempoten; 7 kolom + tabel terkonfirmasi); uji transaksi rollback `spkb_payment_marks` -> 0 sisa
+- Berikutnya: restart backend lokal, UAT browser alur Ajukan -> Setujui/Tolak -> cetak, cek syarat garansi menampilkan SPKB, kelola lampiran cash keras/tempo
+- Catatan: approval memakai `owner_se_email` lead (override IT/SUPERADMIN/SUPERADMIN_IT); nomor tetap diberikan saat approve, ditolak kembal ke DRAFT tanpa membuang nomor; lampiran AUTO memakai kumulatif nominal invoice PAID, begitu disimpan manual menjadi MANUAL
+
+## P-263 | 2026-12-09 | SPKB: Lampiran Skema Pembayaran Cash Keras
+- Oleh: Saya (IT-kantor)
+- Status: selesai (kode); UAT browser belum
+- Ubah: `src/lib/spkb/spkb-types.ts` (tambah halaman lampiran "SKEMA PEMBAYARAN CASH KERAS": Tanda Jadi + DP + Pelunasan, jatuh tempo `cashKerasDueDate` atau "maks 1 bulan kalender setelah DP dikonfirmasi", harga unit total + catatan sisa DP; render `${schedulePage}${cashKerasPage}`; CASH_TEMPO tetap lampiran jadwal angsuran; KPR/LAINNYA tanpa lampiran)
+- Alasan/keputusan: permintaan user — cash keras & cash tempo punya lampiran sesuai metode; cash keras jatuh tempo maksimal 1 bulan dari pembayaran DP; KPR tanpa lampiran karena pembayaran lewat bank pihak ketiga
+- Verifikasi: `bun run typecheck` exit 0; `bun run build` exit 0 (`built in 2.85s`)
+- Berikutnya: UAT cetak SPKB per metode (CASH_KERAS, CASH_TEMPO, KPR) — pastikan lampiran muncul/tidak sesuai aturan
+- Catatan: layout lampiran cash keras mengikuti gaya lampiran angsuran yang ada (kop, tabel, tanda tangan), bukan salinan persis "SKEMA PEMBAYARAN KAVLING" pada PDF contoh
+
 ## P-262 | 2026-12-09 | Fase 4: Tiket Keluhan Terikat Unit & Kelayakan After-Sales
 - Oleh: Saya (IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum

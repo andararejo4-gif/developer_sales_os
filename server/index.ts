@@ -6100,7 +6100,24 @@ const server = http.createServer(async (req, res) => {
         WHERE tenant_id = ${tenantId} AND lead_id = ${leadId}::uuid
           ${unitFilter ? sql`AND (unit_interest = '' OR unit_interest ILIKE ${'%' + unitFilter + '%'})` : sql``}
       `;
-      const docTypes = Array.from(new Set(docs.map((d) => String(d.doc_type || '')).filter(Boolean)));
+      const spkbRows: any[] = await sql`
+        SELECT units_snapshot FROM sales_os.spkb_documents
+        WHERE tenant_id = ${tenantId} AND lead_id = ${leadId} AND status = 'ISSUED'
+        LIMIT 1
+      `.catch(() => []);
+      const spkbMatchesUnit =
+        !unitFilter ||
+        (Array.isArray(spkbRows[0]?.units_snapshot) &&
+          spkbRows[0].units_snapshot.some((u: any) => {
+            const code = String(u?.unitCode || '').toLowerCase();
+            return code && (code.includes(unitFilter.toLowerCase()) || unitFilter.toLowerCase().includes(code));
+          }));
+      const docTypes = Array.from(
+        new Set([
+          ...docs.map((d) => String(d.doc_type || '')).filter(Boolean),
+          ...(spkbRows.length && spkbMatchesUnit ? ['SPKB'] : []),
+        ])
+      );
       const warrantyDates = docs
         .map((d) => (d.warranty_expires_at ? String(d.warranty_expires_at).slice(0, 10) : ''))
         .filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d))
@@ -6126,6 +6143,21 @@ const server = http.createServer(async (req, res) => {
         ORDER BY created_at DESC
       `;
       const presentTypes = Array.from(new Set(rows.map((r) => String(r.doc_type || '').toUpperCase())));
+      const spkbRows: any[] = leadId
+        ? await sql`
+            SELECT units_snapshot FROM sales_os.spkb_documents
+            WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId} AND status = 'ISSUED'
+            LIMIT 1
+          `.catch(() => [])
+        : [];
+      const spkbMatchesUnit =
+        !unit ||
+        (Array.isArray(spkbRows[0]?.units_snapshot) &&
+          spkbRows[0].units_snapshot.some((u: any) => {
+            const code = String(u?.unitCode || '').toLowerCase();
+            return code && (code.includes(unit.toLowerCase()) || unit.toLowerCase().includes(code));
+          }));
+      if (spkbRows.length && spkbMatchesUnit && !presentTypes.includes('SPKB')) presentTypes.push('SPKB');
       const requiredPresent = VAULT_REQUIRED_DOCS.filter((t) => presentTypes.includes(t));
       const missingRequired = VAULT_REQUIRED_DOCS.filter((t) => !presentTypes.includes(t));
       const warrantyDates = rows
@@ -9614,6 +9646,7 @@ const server = http.createServer(async (req, res) => {
         const rows = await sql`
           SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at,
                  status, issued_at, issued_by, cancelled_at, cancel_reason, payment_method, tenor_months,
+                 sales_in_house_email, submitted_at, submitted_by, approved_at, approved_by, rejected_at, reject_reason,
                  units_snapshot, price_snapshot_idr
           FROM sales_os.spkb_documents
           WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
@@ -9625,6 +9658,7 @@ const server = http.createServer(async (req, res) => {
       const rows = await sql`
         SELECT id, tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by, created_at, updated_at,
                status, issued_at, issued_by, cancelled_at, cancel_reason, payment_method, tenor_months,
+               sales_in_house_email, submitted_at, submitted_by, approved_at, approved_by, rejected_at, reject_reason,
                units_snapshot, price_snapshot_idr
         FROM sales_os.spkb_documents
         WHERE tenant_id = ${user.tenantId}
@@ -9671,6 +9705,13 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
+      if (existingRows[0]?.status === 'MENUNGGU_PERSETUJUAN') {
+        sendJson(res, 409, {
+          ok: false,
+          error: 'SPKB sedang menunggu persetujuan Sales In-House dan tidak dapat diubah.',
+        });
+        return;
+      }
       const saved = await sql`
         INSERT INTO sales_os.spkb_documents (
           tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by,
@@ -9681,12 +9722,23 @@ const server = http.createServer(async (req, res) => {
         )
         ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
           project_id = EXCLUDED.project_id,
+          spkb_number = 'DRAFT',
           payload = EXCLUDED.payload,
           updated_by = EXCLUDED.updated_by,
+          status = 'DRAFT',
           payment_method = EXCLUDED.payment_method,
           tenor_months = EXCLUDED.tenor_months,
           units_snapshot = EXCLUDED.units_snapshot,
           price_snapshot_idr = EXCLUDED.price_snapshot_idr,
+          sales_in_house_email = NULL,
+          submitted_at = NULL,
+          submitted_by = NULL,
+          approved_at = NULL,
+          approved_by = NULL,
+          rejected_at = NULL,
+          reject_reason = NULL,
+          cancelled_at = NULL,
+          cancel_reason = NULL,
           updated_at = NOW()
         RETURNING *
       `;
@@ -9713,8 +9765,106 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Terbitkan SPKB: nomor final diberikan di sini (draft tidak menghabiskan nomor).
-    if (pathname === '/api/spkb/documents/issue' && req.method === 'POST') {
+    // Ajukan SPKB untuk persetujuan Sales In-House (SE pemilik lead). Nomor baru diberikan saat disetujui.
+    if (pathname === '/api/spkb/documents/submit' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak mengajukan SPKB resmi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const projectId = String(body.projectId || user.projectId || 'default').trim();
+      const docPayload = body.payload && typeof body.payload === 'object' ? body.payload : null;
+      if (!leadId || !docPayload) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan payload SPKB wajib diisi.' });
+        return;
+      }
+      const leadRows = await sql`
+        SELECT owner_se_email FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const salesInHouseEmail = String(leadRows[0]?.owner_se_email || user.email).toLowerCase();
+      const prepared = await prepareSpkbDocument({
+        tenantId: user.tenantId,
+        projectId,
+        unitCodes: collectSpkbUnitCodes(body, docPayload),
+        docPayload,
+        tenorMonths: body.tenorMonths,
+      });
+      if (!prepared.ok) {
+        sendJson(res, 400, { ok: false, error: prepared.error });
+        return;
+      }
+      const existingRows = await sql`
+        SELECT * FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+        LIMIT 1
+      `;
+      const existing = existingRows[0];
+      if (existing?.status === 'ISSUED') {
+        sendJson(res, 200, { ok: true, alreadyIssued: true, document: existing });
+        return;
+      }
+      const pendingPayload = { ...prepared.docPayload, status: 'MENUNGGU_PERSETUJUAN' };
+      const saved = await sql`
+        INSERT INTO sales_os.spkb_documents (
+          tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by,
+          status, payment_method, tenor_months, units_snapshot, price_snapshot_idr,
+          sales_in_house_email, submitted_at, submitted_by
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${leadId}, 'DRAFT', ${sql.json(pendingPayload)}, ${user.email}, ${user.email},
+          'MENUNGGU_PERSETUJUAN', ${prepared.method}, ${prepared.tenorMonths}, ${sql.json(prepared.unitsSnapshot as any)}, ${prepared.priceIdr},
+          ${salesInHouseEmail}, NOW(), ${user.email}
+        )
+        ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
+          project_id = EXCLUDED.project_id,
+          spkb_number = 'DRAFT',
+          payload = EXCLUDED.payload,
+          updated_by = EXCLUDED.updated_by,
+          status = 'MENUNGGU_PERSETUJUAN',
+          payment_method = EXCLUDED.payment_method,
+          tenor_months = EXCLUDED.tenor_months,
+          units_snapshot = EXCLUDED.units_snapshot,
+          price_snapshot_idr = EXCLUDED.price_snapshot_idr,
+          sales_in_house_email = EXCLUDED.sales_in_house_email,
+          submitted_at = NOW(),
+          submitted_by = EXCLUDED.submitted_by,
+          approved_at = NULL,
+          approved_by = NULL,
+          rejected_at = NULL,
+          reject_reason = NULL,
+          cancelled_at = NULL,
+          cancel_reason = NULL,
+          updated_at = NOW()
+        RETURNING *
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: leadId,
+        summary: 'Ajukan persetujuan SPKB',
+        details: {
+          entity: 'SPKB_DOCUMENT',
+          leadId,
+          projectId,
+          status: 'MENUNGGU_PERSETUJUAN',
+          approverEmail: salesInHouseEmail,
+          buyerName: docPayload?.buyerName || null,
+          priceIdr: prepared.priceIdr,
+          paymentMethod: prepared.method,
+        },
+      });
+      sendJson(res, 200, { ok: true, document: saved[0], approverEmail: salesInHouseEmail });
+      return;
+    }
+
+    // Setujui SPKB (Sales In-House pemilik lead): nomor final diberikan di sini.
+    if (pathname === '/api/spkb/documents/approve' && req.method === 'POST') {
       if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
         sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak menerbitkan SPKB resmi.' });
         return;
@@ -9737,8 +9887,18 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 200, { ok: true, alreadyIssued: true, document: existing });
         return;
       }
-      if (existing?.status === 'CANCELLED') {
-        sendJson(res, 409, { ok: false, error: 'SPKB ini sudah dibatalkan. Buat dokumen baru untuk lead yang sama tidak diizinkan.' });
+      if (existing?.status !== 'MENUNGGU_PERSETUJUAN') {
+        sendJson(res, 409, { ok: false, error: 'SPKB belum diajukan untuk persetujuan Sales In-House.' });
+        return;
+      }
+      const approverEmail = String(existing.sales_in_house_email || '').toLowerCase();
+      const emailLower = String(user.email || '').toLowerCase();
+      const approverOverrideRoles = ['IT', 'SUPERADMIN', 'SUPERADMIN_IT'];
+      if (emailLower !== approverEmail && !approverOverrideRoles.includes(user.role)) {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Hanya Sales In-House pemilik lead yang dapat menyetujui SPKB ini.',
+        });
         return;
       }
       const prepared = await prepareSpkbDocument({
@@ -9778,11 +9938,13 @@ const server = http.createServer(async (req, res) => {
       const saved = await sql`
         INSERT INTO sales_os.spkb_documents (
           tenant_id, project_id, lead_id, spkb_number, payload, created_by, updated_by,
-          status, issued_seq, issued_at, issued_by, payment_method, tenor_months, units_snapshot, price_snapshot_idr
+          status, issued_seq, issued_at, issued_by, payment_method, tenor_months, units_snapshot, price_snapshot_idr,
+          approved_at, approved_by
         ) VALUES (
           ${user.tenantId}, ${projectId}, ${leadId}, ${spkbNumber}, ${sql.json(issuedPayload)}, ${user.email}, ${user.email},
           'ISSUED', ${seq}, ${issuedAt}, ${user.email}, ${prepared.method}, ${prepared.tenorMonths},
-          ${sql.json(prepared.unitsSnapshot as any)}, ${prepared.priceIdr}
+          ${sql.json(prepared.unitsSnapshot as any)}, ${prepared.priceIdr},
+          ${issuedAt}, ${user.email}
         )
         ON CONFLICT (tenant_id, lead_id) DO UPDATE SET
           project_id = EXCLUDED.project_id,
@@ -9797,6 +9959,10 @@ const server = http.createServer(async (req, res) => {
           tenor_months = EXCLUDED.tenor_months,
           units_snapshot = EXCLUDED.units_snapshot,
           price_snapshot_idr = EXCLUDED.price_snapshot_idr,
+          approved_at = EXCLUDED.approved_at,
+          approved_by = EXCLUDED.approved_by,
+          rejected_at = NULL,
+          reject_reason = NULL,
           updated_at = NOW()
         RETURNING *
       `;
@@ -9822,6 +9988,211 @@ const server = http.createServer(async (req, res) => {
         },
       });
       sendJson(res, 200, { ok: true, document: saved[0] });
+      return;
+    }
+
+    // Tolak pengajuan SPKB (Sales In-House pemilik lead): kembali ke Draft.
+    if (pathname === '/api/spkb/documents/reject' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak menolak SPKB.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const reason = String(body.reason || '').trim();
+      if (!leadId || !reason) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan alasan penolakan wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT * FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+        LIMIT 1
+      `;
+      const doc = rows[0];
+      if (!doc) {
+        sendJson(res, 404, { ok: false, error: 'SPKB untuk lead ini tidak ditemukan.' });
+        return;
+      }
+      const approverEmail = String(doc.sales_in_house_email || '').toLowerCase();
+      const emailLower = String(user.email || '').toLowerCase();
+      const approverOverrideRoles = ['IT', 'SUPERADMIN', 'SUPERADMIN_IT'];
+      if (emailLower !== approverEmail && !approverOverrideRoles.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Sales In-House pemilik lead yang dapat menolak SPKB ini.' });
+        return;
+      }
+      if (doc.status !== 'MENUNGGU_PERSETUJUAN') {
+        sendJson(res, 409, { ok: false, error: 'SPKB ini tidak sedang menunggu persetujuan.' });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.spkb_documents
+        SET status = 'DRAFT', rejected_at = NOW(), reject_reason = ${reason}, updated_by = ${user.email}, updated_at = NOW()
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+        RETURNING *
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: leadId,
+        summary: 'Tolak pengajuan SPKB',
+        details: { entity: 'SPKB_DOCUMENT', leadId, reason },
+      });
+      sendJson(res, 200, { ok: true, document: updated[0] });
+      return;
+    }
+
+    // Lampiran pembayaran SPKB: status per tahap (manual + saran otomatis dari invoice PAID).
+    if (pathname === '/api/spkb/documents/payments' && req.method === 'GET') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'SPKB hanya untuk tim internal developer.' });
+        return;
+      }
+      const leadId = String(parsedUrl.searchParams.get('leadId') || '').trim();
+      if (!leadId) {
+        sendJson(res, 400, { ok: false, error: 'leadId wajib diisi.' });
+        return;
+      }
+      const docRows = await sql`
+        SELECT spkb_number, status, payment_method, tenor_months, payload
+        FROM sales_os.spkb_documents
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+        LIMIT 1
+      `;
+      const doc = docRows[0];
+      if (!doc) {
+        sendJson(res, 404, { ok: false, error: 'SPKB untuk lead ini tidak ditemukan.' });
+        return;
+      }
+      const payload = (doc.payload || {}) as Record<string, any>;
+      const method = String(doc.payment_method || payload.paymentMethod || '');
+      const baseRows: Array<{ stageKey: string; label: string; dueDateLabel: string; amountIdr: number }> = [];
+      if (method === 'CASH_TEMPO') {
+        const installments = Array.isArray(payload.installments) ? payload.installments : [];
+        for (const row of installments) {
+          const seq = Number(row?.seq || 0);
+          baseRows.push({
+            stageKey: `ANG-${seq}`,
+            label: `Angsuran ke-${seq}`,
+            dueDateLabel: String(row?.dueDateLabel || '-'),
+            amountIdr: Number(row?.amountIdr || 0),
+          });
+        }
+      } else if (method === 'CASH_KERAS') {
+        baseRows.push({
+          stageKey: 'BOOKING',
+          label: 'Tanda Jadi (Booking Fee)',
+          dueDateLabel: 'Saat pemesanan',
+          amountIdr: Number(payload.bookingFeeIdr || 0),
+        });
+        baseRows.push({
+          stageKey: 'DP',
+          label: 'Down Payment (DP)',
+          dueDateLabel: 'Saat pembayaran DP',
+          amountIdr: Number(payload.dpAmountIdr || 0),
+        });
+        baseRows.push({
+          stageKey: 'PELUNASAN',
+          label: 'Pelunasan Cash Keras',
+          dueDateLabel: String(payload.cashKerasDueDate || 'Maksimal 1 bulan kalender setelah DP'),
+          amountIdr: Number(payload.remainingAmountIdr || 0),
+        });
+      }
+      const invoiceRows = await sql`
+        SELECT COALESCE(SUM(amount_idr), 0)::bigint AS paid_total
+        FROM sales_os.payment_invoices
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}::uuid AND status = 'PAID'
+      `.catch(() => [{ paid_total: 0 }]);
+      const autoPaidTotal = Number(invoiceRows[0]?.paid_total || 0);
+      const markRows = await sql`
+        SELECT stage_key, paid, paid_at::text AS paid_at, amount_idr, note
+        FROM sales_os.spkb_payment_marks
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}
+      `.catch(() => []);
+      const marks = new Map<string, any>();
+      for (const m of markRows as any[]) marks.set(String(m.stage_key), m);
+      let cumulative = 0;
+      const rows = baseRows.map((row) => {
+        cumulative += row.amountIdr;
+        const mark = marks.get(row.stageKey);
+        if (mark) {
+          return {
+            ...row,
+            paid: mark.paid === true,
+            paidAt: mark.paid_at ? String(mark.paid_at) : null,
+            amountIdr: mark.amount_idr != null ? Number(mark.amount_idr) : row.amountIdr,
+            note: String(mark.note || ''),
+            source: 'MANUAL' as const,
+          };
+        }
+        const autoPaid = autoPaidTotal > 0 && autoPaidTotal >= cumulative;
+        return {
+          ...row,
+          paid: autoPaid,
+          paidAt: null as string | null,
+          note: '',
+          source: autoPaid ? ('AUTO' as const) : ('NONE' as const),
+        };
+      });
+      sendJson(res, 200, {
+        ok: true,
+        spkbNumber: doc.spkb_number || null,
+        status: doc.status,
+        paymentMethod: method,
+        autoPaidTotal,
+        rows,
+      });
+      return;
+    }
+
+    if (pathname === '/api/spkb/documents/payments' && req.method === 'POST') {
+      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
+        sendJson(res, 403, { ok: false, error: 'SPKB hanya untuk tim internal developer.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const marks = Array.isArray(body.marks) ? body.marks : [];
+      if (!leadId || !marks.length) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan marks wajib diisi.' });
+        return;
+      }
+      for (const m of marks) {
+        const stageKey = String(m?.stageKey || '').trim();
+        if (!stageKey) continue;
+        const paidAtRaw = String(m?.paidAt || '').trim();
+        const paidAt = paidAtRaw ? paidAtRaw.slice(0, 10) : null;
+        await sql`
+          INSERT INTO sales_os.spkb_payment_marks (
+            tenant_id, lead_id, stage_key, paid, paid_at, amount_idr, note, updated_by, updated_at
+          ) VALUES (
+            ${user.tenantId}, ${leadId}, ${stageKey}, ${m?.paid === true}, ${paidAt}, ${m?.amountIdr != null ? Number(m.amountIdr) : null}, ${String(m?.note || '')}, ${user.email}, NOW()
+          )
+          ON CONFLICT (tenant_id, lead_id, stage_key) DO UPDATE SET
+            paid = EXCLUDED.paid,
+            paid_at = EXCLUDED.paid_at,
+            amount_idr = EXCLUDED.amount_idr,
+            note = EXCLUDED.note,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = NOW()
+        `;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: leadId,
+        summary: 'Perbarui status pembayaran lampiran SPKB',
+        details: { entity: 'SPKB_PAYMENT_MARKS', leadId, count: marks.length },
+      });
+      sendJson(res, 200, { ok: true });
       return;
     }
 
@@ -13704,6 +14075,41 @@ async function ensureSeOpsTables(): Promise<void> {
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (tenant_id, lead_id)
+    )
+  `;
+  await sql`
+    ALTER TABLE sales_os.spkb_documents
+      ADD COLUMN IF NOT EXISTS status TEXT NOT NULL DEFAULT 'DRAFT',
+      ADD COLUMN IF NOT EXISTS issued_seq BIGINT,
+      ADD COLUMN IF NOT EXISTS issued_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS issued_by TEXT,
+      ADD COLUMN IF NOT EXISTS cancelled_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS cancel_reason TEXT,
+      ADD COLUMN IF NOT EXISTS payment_method TEXT,
+      ADD COLUMN IF NOT EXISTS tenor_months INTEGER,
+      ADD COLUMN IF NOT EXISTS units_snapshot JSONB NOT NULL DEFAULT '[]'::jsonb,
+      ADD COLUMN IF NOT EXISTS price_snapshot_idr BIGINT,
+      ADD COLUMN IF NOT EXISTS sales_in_house_email TEXT,
+      ADD COLUMN IF NOT EXISTS submitted_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS submitted_by TEXT,
+      ADD COLUMN IF NOT EXISTS approved_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS approved_by TEXT,
+      ADD COLUMN IF NOT EXISTS rejected_at TIMESTAMPTZ,
+      ADD COLUMN IF NOT EXISTS reject_reason TEXT
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.spkb_payment_marks (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      lead_id TEXT NOT NULL,
+      stage_key TEXT NOT NULL,
+      paid BOOLEAN NOT NULL DEFAULT FALSE,
+      paid_at DATE,
+      amount_idr BIGINT,
+      note TEXT NOT NULL DEFAULT '',
+      updated_by TEXT,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (tenant_id, lead_id, stage_key)
     )
   `;
 }
