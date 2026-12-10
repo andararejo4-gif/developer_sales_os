@@ -3,6 +3,16 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-269 | 2026-12-10 | Kunci Perubahan Komisi, Skema Mitra, & Kontrak KSO Khusus `SUPERADMIN` & `SUPERADMIN_IT`
+- Oleh: Saya (IT-kantor)
+- Status: selesai (merged ke `main`, pushed `origin/main`, deployed ke `hades`)
+- Ubah:
+  - `server/index.ts`: batasi `PUT /api/commission-rules`, `PUT /api/partner-config` (hapus akses langsung `ADMIN`/`SM`/`DIREKSI` & pengajuan `SE`), dan `POST /api/v2/kso/agreements` hanya untuk `['SUPERADMIN', 'SUPERADMIN_IT']` (HTTP 403 untuk role lain).
+  - `src/components/CommissionSettingsModal.tsx`, `src/components/ReferralProgramPage.tsx`, `src/components/kso/KsoAgreementAdminPanel.tsx`: sesuaikan UI agar tombol edit/simpan hanya aktif untuk `SUPERADMIN` & `SUPERADMIN_IT`, role lain tampil mode lihat saja dengan keterangan jelas.
+- Alasan/keputusan: permintaan user agar seluruh perubahan aturan komisi, skema mitra, dan kontrak/skema KSO tidak lagi bisa diubah oleh `ADMIN`, `SM`, maupun `SE`, melainkan eksklusif `SUPERADMIN` (Superadmin Platform) dan `SUPERADMIN_IT` (Superadmin IT).
+- Verifikasi: `bun run typecheck` (exit 0), `bun run build`, `bun build server/index.ts --target=node` + `node --check`, deploy ke `hades`, PM2 online & `/api/health` 200.
+- Berikutnya: -
+
 ## P-268 | 2026-12-10 | Sinkron `main` ← `origin/IT-kantor`, Audit Bagian A (3 Lapis), Rombak Dashboard Landowner + Admin KSO Adjustable, & Deploy `hades`
 - Oleh: Saya (IT-kantor)
 - Status: selesai (merged ke `main`, pushed `origin/main`, deployed frontend + backend ke `hades`)

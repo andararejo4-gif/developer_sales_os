@@ -679,7 +679,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
-            {!isExternalPartner && (
+            {['SUPERADMIN', 'SUPERADMIN_IT'].includes(String(userRole || '')) && (
               <button
                 type="button"
                 onClick={() => setShowConfigModal(true)}
@@ -2398,7 +2398,12 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 </button>
                 <button
                   type="button"
+                  disabled={!['SUPERADMIN', 'SUPERADMIN_IT'].includes(String(userRole || ''))}
                   onClick={async () => {
+                    if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(String(userRole || ''))) {
+                      showToastMsg('Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah skema komisi mitra.');
+                      return;
+                    }
                     const updated = {
                       ...partnerConfig,
                       updatedAt: new Date().toISOString(),
@@ -2416,15 +2421,11 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       return;
                     }
                     setShowConfigModal(false);
-                    showToastMsg(
-                      json.pendingApproval
-                        ? 'Pengajuan skema terkirim. Menunggu persetujuan SM/Admin.'
-                        : 'Konfigurasi skema mitra berhasil disimpan ke database'
-                    );
+                    showToastMsg('Konfigurasi skema mitra berhasil disimpan ke database');
                   }}
-                  className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold cursor-pointer"
+                  className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 disabled:opacity-50 text-white text-xs font-semibold cursor-pointer"
                 >
-                  {userRole === 'SE' ? 'Ajukan Persetujuan' : 'Terapkan Skema'}
+                  Terapkan Skema
                 </button>
               </div>
             </div>

@@ -2149,8 +2149,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/v2/kso/agreements' && req.method === 'POST') {
-      if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) || isLandownerRole(user.role)) {
-        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat mengatur kontrak KSO.' });
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) || isLandownerRole(user.role)) {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Hanya Superadmin Platform atau Superadmin IT yang dapat mengatur kontrak dan skema KSO.',
+        });
         return;
       }
       const body = await readJsonBody(req);
@@ -9050,52 +9053,36 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/partner-config' && req.method === 'PUT') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah skema komisi mitra.',
+        });
+        return;
+      }
       const body = await readJsonBody(req);
       const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo');
       const configPayload = normalizeSchemeConfig(body.config) || {};
-      const directRoles = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'];
-      const saveSchemeConfig = async (actorEmail: string) => {
-        await sql`
-          INSERT INTO sales_os.partner_scheme_configs (project_id, tenant_id, config_json, updated_by, updated_at)
-          VALUES (${projectId}, ${user.tenantId}, ${sql.json(configPayload as any)}, ${actorEmail}, NOW())
-          ON CONFLICT (project_id) DO UPDATE SET
-            config_json = EXCLUDED.config_json,
-            updated_by = EXCLUDED.updated_by,
-            updated_at = NOW()
-        `;
-      };
-      if (directRoles.includes(user.role)) {
-        await saveSchemeConfig(user.email);
-        await recordAuditLog({
-          tenantId: user.tenantId,
-          actorEmail: user.email,
-          actorName: user.name,
-          actorRole: user.role,
-          action: 'UPDATE',
-          targetEntity: 'SYSTEM',
-          targetId: projectId,
-          summary: 'Skema komisi mitra diperbarui langsung',
-          details: { config: configPayload as Record<string, unknown> },
-        }).catch(() => {});
-        sendJson(res, 200, { ok: true });
-        return;
-      }
-      // SE wajib lewat persetujuan SM/Admin; config baru diterapkan saat approval disetujui.
-      if (user.role === 'SE') {
-        const approval = await createApprovalRequest({
-          tenantId: user.tenantId,
-          approvalType: 'PARTNER_SCHEME',
-          resourceType: 'PARTNER_SCHEME_CONFIG',
-          resourceId: projectId,
-          payload: { config: configPayload },
-          requestedBy: user.email,
-          requiresDual: false,
-          ttlHours: 168,
-        });
-        sendJson(res, 202, { ok: true, pendingApproval: true, approvalId: approval.id });
-        return;
-      }
-      sendJson(res, 403, { ok: false, error: 'Hanya SM/Admin yang dapat mengubah skema mitra.' });
+      await sql`
+        INSERT INTO sales_os.partner_scheme_configs (project_id, tenant_id, config_json, updated_by, updated_at)
+        VALUES (${projectId}, ${user.tenantId}, ${sql.json(configPayload as any)}, ${user.email}, NOW())
+        ON CONFLICT (project_id) DO UPDATE SET
+          config_json = EXCLUDED.config_json,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: projectId,
+        summary: 'Skema komisi mitra diperbarui oleh Superadmin',
+        details: { config: configPayload as Record<string, unknown> },
+      }).catch(() => {});
+      sendJson(res, 200, { ok: true });
       return;
     }
 
@@ -9364,8 +9351,11 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/commission-rules' && req.method === 'PUT') {
-      if (!['DEVELOPER_ADMIN', 'SM', 'DIREKSI', 'FINANCE', 'SUPERADMIN'].includes(user.role)) {
-        sendJson(res, 403, { ok: false, error: 'Hanya Owner, Direksi, Finance, atau SM yang dapat mengubah aturan komisi.' });
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, {
+          ok: false,
+          error: 'Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah aturan komisi.',
+        });
         return;
       }
       const body = await readJsonBody(req);

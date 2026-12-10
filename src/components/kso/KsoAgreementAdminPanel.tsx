@@ -31,6 +31,8 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   projectId,
   projectName,
 }) => {
+  const currentRole = String(loadAuthSession()?.role || '').toUpperCase();
+  const canEditKsoAgreement = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(currentRole);
   const [agreements, setAgreements] = useState<any[]>([]);
   const [toast, setToast] = useState('');
   const [saving, setSaving] = useState(false);
@@ -313,14 +315,16 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
                       {landPct > 0 ? ` · Lahan ${landPct}% (${landM} bln)` : ''} · Cair Tempo {tempoPct}%
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleEditAgreement(a)}
-                    className="min-h-10 px-3 rounded-xl border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <Pencil className="size-3.5" aria-hidden="true" />
-                    <span>Ubah Aturan</span>
-                  </button>
+                  {canEditKsoAgreement && (
+                    <button
+                      type="button"
+                      onClick={() => handleEditAgreement(a)}
+                      className="min-h-10 px-3 rounded-xl border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                    >
+                      <Pencil className="size-3.5" aria-hidden="true" />
+                      <span>Ubah Aturan</span>
+                    </button>
+                  )}
                 </div>
               );
             })}
@@ -335,14 +339,21 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
               <Plus className="size-4 text-terracotta" aria-hidden="true" /> 1. Kontrak &amp; Skema KSO
             </h3>
-            <button
-              type="button"
-              onClick={handleApplyTheParkPreset}
-              className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer hover:bg-amber-100"
-            >
-              Isi Preset 15% / 30%
-            </button>
+            {canEditKsoAgreement && (
+              <button
+                type="button"
+                onClick={handleApplyTheParkPreset}
+                className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer hover:bg-amber-100"
+              >
+                Isi Preset 15% / 30%
+              </button>
+            )}
           </div>
+          {!canEditKsoAgreement && (
+            <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+              Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah kontrak dan skema KSO.
+            </p>
+          )}
 
           <div className="space-y-1">
             <label htmlFor="kso-email" className="text-xs font-semibold text-warmmuted">Email Pemilik Lahan</label>
@@ -545,10 +556,10 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
           <button
             type="submit"
-            disabled={saving}
-            className="w-full min-h-11 rounded-xl bg-espresso text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
+            disabled={saving || !canEditKsoAgreement}
+            className="w-full min-h-11 rounded-xl bg-espresso text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Simpan Kontrak KSO
+            {canEditKsoAgreement ? 'Simpan Kontrak KSO' : 'Khusus Superadmin Platform / IT'}
           </button>
         </form>
 
