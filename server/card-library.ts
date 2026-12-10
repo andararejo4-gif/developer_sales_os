@@ -19,42 +19,111 @@ export interface CardStyleDef {
 }
 
 export const CARD_STYLES: Record<string, CardStyleDef> = {
+  TOP_METRIC_PLAQUES: {
+    id: 'TOP_METRIC_PLAQUES',
+    label: '3 Plakat metrik marmer/kaca melayang di langit atas (0% tutup rumah)',
+    mode: 'light',
+    requiresCleanBg: true,
+    roles: ['cover', 'content'],
+  },
+  SIDE_FROSTED_GLASS: {
+    id: 'SIDE_FROSTED_GLASS',
+    label: 'Panel kaca frosted ivory melayang utuh di samping kiri (medali emas + divider)',
+    mode: 'card',
+    requiresCleanBg: false,
+    roles: ['content', 'cover'],
+  },
+  CORNER_BESPOKE_GRID: {
+    id: 'CORNER_BESPOKE_GRID',
+    label: 'Kartu marmer ivory pojok kanan-bawah 2x2 medali emas + pill emerald',
+    mode: 'card',
+    requiresCleanBg: false,
+    roles: ['content', 'banner'],
+  },
+  SLIM_IVORY_FLOATING_BAR: {
+    id: 'SLIM_IVORY_FLOATING_BAR',
+    label: 'Strip marmer ivory tipis melayang di bawah + pill harga emerald',
+    mode: 'card',
+    requiresCleanBg: false,
+    roles: ['banner', 'content'],
+  },
   EDITORIAL_OPEN: {
     id: 'EDITORIAL_OPEN',
-    label: 'Editorial terbuka tanpa card (acuan peta 3 cluster)',
+    label: 'Editorial terbuka tanpa card di langit cerah',
     mode: 'cardless',
     requiresCleanBg: true,
     roles: ['cover', 'content'],
   },
   HERO_METRIC_OPEN: {
     id: 'HERO_METRIC_OPEN',
-    label: 'Hero tipografi emas + script tanpa card (acuan 1.png)',
+    label: 'Hero tipografi emas + serif tanpa card',
     mode: 'cardless',
     requiresCleanBg: true,
     roles: ['cover', 'banner'],
   },
   FLOATING_PILLS: {
     id: 'FLOATING_PILLS',
-    label: 'Pill tipis melayang tanpa panel besar',
+    label: 'Pill tipis melayang berbingkai emas tanpa panel besar',
     mode: 'light',
     requiresCleanBg: false,
     roles: ['content', 'cover'],
   },
   SIDE_GLASS_STACK: {
     id: 'SIDE_GLASS_STACK',
-    label: 'Tumpukan chip kaca emerald di sisi aman',
+    label: 'Tumpukan chip kaca frosted di sisi aman',
     mode: 'card',
     requiresCleanBg: false,
     roles: ['content'],
   },
   BOTTOM_EMERALD_CARD: {
     id: 'BOTTOM_EMERALD_CARD',
-    label: 'Panel emerald-emas elegan di bawah (acuan karousel revisi)',
+    label: 'Panel emerald-emas elegan di bawah (aksen kontras)',
     mode: 'card',
     requiresCleanBg: false,
-    roles: ['content', 'banner'],
+    roles: ['banner'],
   },
 };
+
+export type LogoPosition = 'top-left' | 'top-center' | 'top-right';
+export type LogoStyle = 'cardless_emerald' | 'cardless_white' | 'floating_emerald' | 'floating_ivory' | 'plaque';
+
+/** Pasangkan posisi & gaya logo yang serasi dengan komposisi slide + anti-monoton antar slide. */
+export function pickLogoForSlide(params: {
+  cardId: CardStyleId;
+  pov: PovDef;
+  slideIndex: number;
+  totalSlides: number;
+  isDarkTheme: boolean;
+  usedCombos?: Set<string>;
+}): { logoPosition: LogoPosition; logoStyle: LogoStyle } {
+  const { cardId, pov, slideIndex, totalSlides, isDarkTheme, usedCombos } = params;
+  const isClosing = slideIndex === totalSlides - 1 && totalSlides > 1;
+  const isCornerScene = pov.skyZone === 'top-left' || pov.skyZone === 'interior-top' || cardId === 'SIDE_FROSTED_GLASS' || cardId === 'CORNER_BESPOKE_GRID';
+
+  const candidates: Array<{ logoPosition: LogoPosition; logoStyle: LogoStyle }> = isClosing
+    ? [
+        { logoPosition: 'top-center', logoStyle: 'plaque' },
+        { logoPosition: 'top-center', logoStyle: isDarkTheme ? 'cardless_white' : 'cardless_emerald' },
+      ]
+    : isCornerScene
+      ? [
+          { logoPosition: 'top-left', logoStyle: isDarkTheme ? 'floating_emerald' : 'floating_ivory' },
+          { logoPosition: 'top-left', logoStyle: 'floating_emerald' },
+          { logoPosition: 'top-left', logoStyle: isDarkTheme ? 'cardless_white' : 'cardless_emerald' },
+          { logoPosition: 'top-right', logoStyle: 'floating_emerald' },
+        ]
+      : [
+          { logoPosition: 'top-center', logoStyle: isDarkTheme ? 'cardless_white' : 'cardless_emerald' },
+          { logoPosition: 'top-left', logoStyle: 'floating_emerald' },
+          { logoPosition: 'top-right', logoStyle: isDarkTheme ? 'floating_emerald' : 'floating_ivory' },
+          { logoPosition: 'top-center', logoStyle: 'plaque' },
+        ];
+
+  const fresh = usedCombos ? candidates.find((c) => !usedCombos.has(`${c.logoPosition}:${c.logoStyle}`)) : undefined;
+  const chosen = fresh || candidates[slideIndex % candidates.length];
+  if (usedCombos) usedCombos.add(`${chosen.logoPosition}:${chosen.logoStyle}`);
+  return chosen;
+}
 
 export type CardStyleId = keyof typeof CARD_STYLES;
 
@@ -111,6 +180,87 @@ export function buildCardPromptBlock(input: CardPromptInput): string[] {
   const featStr = points
     .map((p, i) => `${i + 1}) icon: ${p.icon}, title "${p.title}", sub-line "${p.sub}"`)
     .join('; ');
+
+  if (cardId === 'TOP_METRIC_PLAQUES') {
+    const lines = [
+      `COMPOSITION (FLOATING TOP METRIC PLAQUES — ZERO BOTTOM CARD, NEVER COVERING THE BUILDINGS): 0-13% top sky completely clean for logo; place headline and floating architectural metric plaques cleanly in the spacious upper sky (14-42% height), leaving the entire lower 58% of architecture, trees, and lane 100% unobstructed.`,
+      `- HEADLINE centred in upper sky, bold luxury high-contrast serif: line 1 "${headline1}", line 2 slightly larger "${headline2}"; ${inkRule}.`,
+    ];
+    if (points.length > 0) {
+      lines.push(
+        `- FLOATING LUXURY METRIC PLAQUES side by side directly under headline (each plaque is a refined frosted warm-ivory marble/glass capsule with double-bevel brushed champagne-gold border, subtle corner metallic glint, soft ambient drop shadow, a tiny circular brushed-gold ring medallion icon on top, bold deep-emerald title, and crisp sub-line): ${featStr}.`
+      );
+    } else if (subline) {
+      lines.push(`- FLOATING RIBBON PLAQUE directly under headline: sleek frosted warm-ivory capsule with double-bevel champagne-gold rim and deep-emerald italic text "${subline}".`);
+    }
+    if (footerText) {
+      lines.push(`- FOOTER at bottom edge (95-97%): tiny crisp ivory capitals with soft shadow "${footerText}".`);
+    }
+    return lines;
+  }
+
+  if (cardId === 'SIDE_FROSTED_GLASS') {
+    const lines = [
+      `COMPOSITION (COMPLETE FLOATING FROSTED GLASS PANEL — NEVER CUT OFF AT BOTTOM, MAIN SCENE OPEN): keep 0-12% top area clean for logo; keep the right 58% of the architecture/interior completely open and unobstructed from floor to ceiling; place ONE complete floating vertical rounded-rectangle frosted warm-ivory glass panel (inset cleanly with margins from left edge AND bottom edge, height 44-90%, width 38%) on the lower-left.`,
+      `LUXURY PANEL DESIGN: translucent refractive frosted ivory glass letting warm ambient light softly glow through, double hairline brushed champagne-gold border with subtle specular light glint at the upper-left corner, soft floating drop shadow behind, fine horizontal gold hairline dividers between rows, and each icon enclosed inside a delicate circular brushed-gold ring medallion.`,
+      `- HEADLINE in upper-left clean zone (15-29% height, left-aligned bold luxury serif): line 1 "${headline1}", line 2 slightly larger "${headline2}"; ${inkRule}.`,
+    ];
+    if (points.length > 0) {
+      lines.push(
+        `- INSIDE FLOATING LEFT GLASS PANEL: ${points.length} structured rows separated by fine gold lines, each with a circular brushed-gold ring medallion icon, bold deep-emerald title, and crisp charcoal sub-line: ${featStr}.`
+      );
+    } else if (subline) {
+      lines.push(`- INSIDE FLOATING LEFT GLASS PANEL: refined deep-emerald text "${subline}".`);
+    }
+    if (footerText) {
+      lines.push(`- FOOTER at bottom-right (94-97%): tiny crisp capitals "${footerText}".`);
+    }
+    return lines;
+  }
+
+  if (cardId === 'CORNER_BESPOKE_GRID') {
+    const lines = [
+      `COMPOSITION (HEADLINE TOP-LEFT + BESPOKE CORNER CARD BOTTOM-RIGHT — MAIN SCENE WIDE OPEN): keep 0-12% upper sky clean for logo; place headline cleanly in the bright upper-left sky (15-31% height); keep the architecture/pool/clubhouse wide open in the centre and left; place ONE elevated bespoke corner card ONLY in the bottom-right corner (width 50%, height 64-94%, cleanly inset with margins).`,
+      `BESPOKE CARD DESIGN: luminous Warm Ivory Marble with delicate fine champagne-gold veining, elevated double-bevel brushed champagne-gold metallic border with subtle corner diamond glints, deep soft floating drop shadow.`,
+      `- HEADLINE in upper-left sky (bold luxury serif): line 1 "${headline1}", line 2 slightly larger "${headline2}"; ${inkRule}.`,
+    ];
+    if (subline) {
+      lines.push(`- TOP OF BESPOKE CORNER CARD: brushed champagne-gold bevelled header badge "${subline}".`);
+    }
+    if (points.length > 0) {
+      lines.push(
+        `- INSIDE BESPOKE CORNER MARBLE CARD: neat balanced grid separated by thin gold hairlines with circular brushed-gold coin medallion icons and crisp deep-emerald text: ${featStr}.`
+      );
+    }
+    if (goldBar) {
+      lines.push(`- BOTTOM OF BESPOKE CORNER CARD: sleek deep-emerald metallic pill with bright champagne-gold bold text "${goldBar.small} ${goldBar.big}".`);
+    } else if (footerText) {
+      lines.push(`- BOTTOM OF BESPOKE CORNER CARD: sleek deep-emerald metallic pill with bright champagne-gold bold text "${footerText}".`);
+    }
+    return lines;
+  }
+
+  if (cardId === 'SLIM_IVORY_FLOATING_BAR') {
+    const lines = [
+      `COMPOSITION (SLIM FLOATING WARM IVORY MARBLE BAR — LIGHT LUXURY, PAVING/SCENE VISIBLE BEHIND IT): 0-14% completely empty bright sky for logo; 16-34% majestic centred headline on open sky; 34-76% the sunlit townhouses completely unobstructed; 78-94% ONE sleek, slim floating Warm Ivory Marble horizontal card (only 16% tall, inset 6% left/right, subtle fine gold veining, double-bevel brushed champagne-gold border, soft float shadow over the real paving road below — NEVER add a solid flat cream strip at the bottom).`,
+      `- HEADLINE centred in bright sky, large bold luxury serif: line 1 "${headline1}", line 2 slightly larger "${headline2}"; ${inkRule}.`,
+    ];
+    if (subline) {
+      lines.push(`- RIBBON under headline: slim frosted warm-ivory pill with brushed-gold rim, italic deep-emerald text "${subline}".`);
+    }
+    if (points.length > 0) {
+      lines.push(
+        `- INSIDE SLIM FLOATING IVORY MARBLE BAR: clean ${points.length}-column layout separated by thin vertical gold hairlines, circular brushed-gold ring medallion icons, crisp deep-emerald title & sub-line: ${featStr}.`
+      );
+    }
+    if (goldBar) {
+      lines.push(`- PRICE PILL overlapping bottom edge of the slim ivory bar: sleek deep-emerald metallic pill with bright champagne-gold bold text "${goldBar.small} ${goldBar.big}".`);
+    }
+    if (footerText) {
+      lines.push(`- FOOTER at bottom (96-98%): tiny crisp capitals with soft readability shadow "${footerText}".`);
+    }
+    return lines;
+  }
 
   if (cardId === 'EDITORIAL_OPEN') {
     const lines = [

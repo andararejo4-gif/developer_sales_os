@@ -570,7 +570,7 @@ Balas HANYA JSON array valid berisi 3 objek (tanpa markdown fence).`;
           Authorization: `Bearer ${apiKey}`,
         },
         body: JSON.stringify({
-          model: attempt === 0 ? process.env.CONTENT_MODEL || 'cbai/glm-5.3-flash' : model,
+          model: attempt === 0 ? process.env.CONTENT_MODEL || model : model,
           stream: false,
           tools: [],
           tool_choice: 'none',
@@ -1073,11 +1073,17 @@ async function planSlotImages(p: {
     ORDER BY id ASC
   `.catch(() => [] as any[]);
   const used = usedRows.map((r: any) => String(r.h));
+  const refRows = await sql`
+    SELECT render_meta->>'refKey' AS rk FROM sales_os.media_render_queue
+    WHERE render_meta ? 'refKey' AND render_meta->>'refKey' IS NOT NULL AND created_at > NOW() - INTERVAL '14 days'
+    ORDER BY id ASC
+  `.catch(() => [] as any[]);
+  const recentRefKeys = refRows.map((r: any) => String(r.rk)).filter(Boolean);
   const { year, monthNumber } = getWibClock();
   const seed = `${p.seEmail}:${p.slotId}:${year}-${monthNumber}:${used.length}`;
   // Manual dipicu dari HTTP, jadi anggaran LLM pendek; terjadwal boleh lebih lama.
   const budgetMs = p.scheduled ? 90_000 : 25_000;
-  const input = { concept, recent, used, seed, budgetMs };
+  const input = { concept, recent, used, recentRefKeys, seed, budgetMs };
   if (p.single) return planBanner(input);
   const images = await planCarousel(input, resolveUnitType(text));
   if (p.scheduled) {
@@ -1098,6 +1104,8 @@ async function finishPoster(imagePath: string, meta: RenderMeta): Promise<string
   const payload = JSON.stringify({
     image_path: imagePath,
     logo_path: BRAND_LOGO_PARK_PATH,
+    logo_position: meta.logoPosition || 'auto',
+    logo_style: meta.logoStyle || 'auto',
     layout: meta.layout,
     denah_lt1: denah?.lt1,
     denah_lt2: denah?.lt2,
@@ -1648,12 +1656,15 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
   if (!anyActive && allClipsDone && readyUrls.length > 0) {
     const finalName = `${seScope}_${safeSlot}_final.mp4`;
     const finalPath = path.join(MEDIA_OUTPUT_DIR, finalName);
-    const already = await fs.stat(finalPath).then(() => true).catch(() => false);
+    const clipPaths = readyUrls
+      .filter((u) => u.startsWith('/api/se/media/'))
+      .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
+    // Slot yang di-generate ulang memakai nama final yang sama: rakit ulang bila final lebih tua dari klip terbaru.
+    const mtime = (p: string) => fs.stat(p).then((s) => s.mtimeMs).catch(() => 0);
+    const finalMtime = await mtime(finalPath);
+    const newestClip = Math.max(0, ...(await Promise.all(clipPaths.map(mtime))));
     try {
-      if (!already) {
-        const clipPaths = readyUrls
-          .filter((u) => u.startsWith('/api/se/media/'))
-          .map((u) => path.join(MEDIA_OUTPUT_DIR, path.basename(u)));
+      if (!finalMtime || finalMtime < newestClip) {
         // Subtitle = narasi storyboard yang sama dengan suara Omni, diselaraskan composer dengan suara narator.
         // Keputusan user 2026-12-03: tanpa musik BGM (cukup suara manusia + suasana sekitar) + outro video resmi.
         const metas = latestRows.map((r) => (r.render_meta || {}) as Record<string, any>);
@@ -1706,6 +1717,32 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
   `;
 }
 
+const ROW_EDGE_POVS = new Set(['FRONTAL_3UNIT_BRIGHT', 'FRONTAL_2UNIT_HERO', 'TELE_RHYTHM_ROW']);
+
+/** Saring temuan vision yang benar-benar wajib di-retry agar arsitektur & teks tetap konsisten. */
+export function blockingPosterIssues(
+  problems: string[],
+  meta: { pov?: string; sceneKind?: string; layout?: string; cardStyle?: string; attempt?: number }
+): string[] {
+  const isInterior = meta.sceneKind === 'INTERIOR' || meta.pov === 'INTERIOR_LIVING_TRAPEZOID';
+  const checkRoofs = !isInterior && (!meta.sceneKind || meta.sceneKind === 'FACADE' || meta.sceneKind === 'STREET');
+  const isDenah = meta.layout === 'denah';
+  const hasCard =
+    !isDenah &&
+    ['BOTTOM_EMERALD_CARD', 'SIDE_GLASS_STACK', 'SIDE_FROSTED_GLASS', 'CORNER_BESPOKE_GRID', 'SLIM_IVORY_FLOATING_BAR'].includes(
+      String(meta.cardStyle || '')
+    );
+  const attempt = Number(meta.attempt || 0);
+  return problems.filter((p) => {
+    if (p.startsWith('arsitektur melenceng') || p.startsWith('sudut pandang melenceng')) return true;
+    if (checkRoofs && (p === 'atap pelana' || p.startsWith('atap berlawanan'))) return true;
+    if (checkRoofs && ROW_EDGE_POVS.has(String(meta.pov || '')) && p === 'baris rumah habis di tepi') return true;
+    if (hasCard && p === 'card tidak utuh') return true;
+    if (attempt === 0 && (p.startsWith('kata') || p === 'hook sulit dibaca')) return true;
+    return false;
+  });
+}
+
 /** Ulang satu kali (tetap di posisi antreannya), setelah itu FAILED untuk ditinjau. */
 async function retryOrFail(item: Record<string, any>, reason: string): Promise<void> {
   const meta = (item.render_meta || {}) as Partial<RenderMeta>;
@@ -1713,8 +1750,9 @@ async function retryOrFail(item: Record<string, any>, reason: string): Promise<v
   // Jangan retry otomatis bila video sudah dirender di Flow tapi gagal download/ekstrak (mencegah bakar kredit 2x).
   const isPostRenderVideoFail =
     item.media_type === 'video' && /download|extraction|exhausted|rate_limited/i.test(reason);
-  // Poster marketing wajib ada, jadi diberi satu kesempatan lebih.
-  const retry = !isPostRenderVideoFail && attempt < (meta.layout === 'banner' ? 2 : 1);
+  // Gambar Nano Banana Pro (0 kredit) dan poster wajib diberi 2 kali retry agar arsitektur/teks konsisten.
+  const maxRetries = item.media_type === 'image' || meta.layout === 'banner' ? 2 : 1;
+  const retry = !isPostRenderVideoFail && attempt < maxRetries;
   await sql`
     UPDATE sales_os.media_render_queue
     SET status = ${retry ? 'PENDING' : 'FAILED'},
@@ -1820,12 +1858,17 @@ export async function pollActiveHermesJobs(): Promise<void> {
             const buf = Buffer.from(await dlRes.arrayBuffer());
             await fs.writeFile(localFilePath, buf);
             if (meta) {
-              const check = await inspectPoster(buf, meta.expected);
-              const textIssue = check.problems.filter((x) => x.startsWith('kata')).join(' | ');
+              let refBuffer: Buffer | undefined;
+              if (meta.reference && meta.reference.startsWith('rv2-')) {
+                const refPath = path.resolve(process.cwd(), 'public', 'brand', 'ref-pack-v2', 'rv2', path.basename(meta.reference));
+                refBuffer = await fs.readFile(refPath).catch(() => undefined);
+              }
+              const check = await inspectPoster(buf, meta.expected, { refBuffer, sceneKind: meta.sceneKind });
+              const blocking = blockingPosterIssues(check.problems, meta);
               note = check.problems.join(' | ').slice(0, 300);
               const composeIssue = await finishPoster(localFilePath, meta);
-              const issue = [textIssue, composeIssue].filter(Boolean).join(' | ');
-              if (composeIssue || (textIssue && meta.attempt === 0)) {
+              const issue = [...blocking, composeIssue].filter(Boolean).join(' | ');
+              if (issue) {
                 console.warn(`[poster-render] ${slotId} slide #${item.slide_index}: ${issue}`);
                 await retryOrFail(item, `Perlu ditinjau: ${issue}`);
                 return;

@@ -147,9 +147,8 @@ export interface TurnReply {
 const ROUTER_URL = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
 const ROUTER_KEY = process.env.AI_ROUTER_API_KEY || '';
 const ROUTER_MODEL = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
-// glm-5.2 terbukti paling stabil sebagai pembaca & penulis; combo router sering 504/timeout, jadi paling akhir.
-const READER_MODELS = [...new Set([process.env.WA_READER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL])];
-const WRITER_MODELS = [...new Set([process.env.WA_WRITER_MODEL || 'cbai/glm-5.2', 'cbai/glm-5.3-flash', ROUTER_MODEL])];
+const READER_MODELS = [...new Set([process.env.WA_READER_MODEL || ROUTER_MODEL, ROUTER_MODEL])];
+const WRITER_MODELS = [...new Set([process.env.WA_WRITER_MODEL || ROUTER_MODEL, ROUTER_MODEL])];
 
 /** JSON.parse yang toleran terhadap baris baru/tab mentah di dalam string. */
 export function parseLooseJson(text: string): Record<string, any> {

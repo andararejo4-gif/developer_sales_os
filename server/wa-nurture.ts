@@ -361,7 +361,7 @@ Aturan Keras:
 - DILARANG klaim: bebas banjir, pasti untung, pasti naik, pasti ACC/disetujui KPR. Harga wajib mengacu data resmi di atas (tidak di bawah Rp698 jt).
 - Balas HANYA teks pesan WhatsApp siap kirim (tanpa tanda kutip atau penjelasan).`;
 
-  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.2';
+  const fastModel = process.env.WA_FAST_MODEL || model;
   const modelsToTry = Array.from(new Set([fastModel, model]));
   for (const m of modelsToTry) {
     try {
@@ -400,8 +400,8 @@ export async function generateAllNurtureDraftsBatchWithAi(params: {
 }): Promise<{ drafts: Record<string, string>; model: string }> {
   const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
   const apiKey = process.env.AI_ROUTER_API_KEY || '';
-  const fastModel = process.env.WA_FAST_MODEL || 'cbai/glm-5.2';
   const fallbackRouterModel = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
+  const fastModel = process.env.WA_FAST_MODEL || fallbackRouterModel;
   const tone: NurtureTone = params.tone || 'santai';
   const { salutation: greetingName } = buildNaturalSalutation(String(params.lead.full_name || ''));
   const turns = await getRecentLeadTurnsForNurture(String(params.lead.id), 6);
@@ -748,7 +748,8 @@ Aturan:
 - TANPA salam pembuka (halo/selamat pagi) dan TANPA menyebut nama customer: sistem menambahkan "Selamat pagi/siang/sore/malam <sapaan>" otomatis saat dikirim. Kata ganti "Bapak/Ibu" paling banyak sekali. Tanpa perkenalan ulang, tanpa info harga, maksimal satu tanda tanya, maksimal 1 emoji.
 Balas HANYA teks pesan.`;
   const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
-  for (const m of ['cbai/glm-5.2', 'cbai/glm-5.3-flash']) {
+  const surveyModel = process.env.WA_FAST_MODEL || process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
+  for (const m of [surveyModel]) {
     try {
       const resp = await fetch(`${apiUrl}/chat/completions`, {
         method: 'POST',

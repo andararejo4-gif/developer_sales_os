@@ -751,8 +751,6 @@ function toStringList(v: unknown): string[] {
  * 4. `cf/@cf/meta/llama-3.3-70b-instruct-fp8-fast`: Fallback cepat Cloudflare Workers AI.
  */
 const PREFERRED_ANDARA_MODELS = [
-  'cbai/glm-5.2',
-  'cbai/glm-5.3-flash',
   'andararejomakmurjosjis',
   'nous/upstage/solar-mini4:free',
   'openrouter/google/gemma-4-31b-it:free',
@@ -1043,8 +1041,7 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
   ].join('\n');
 
   const modelChain = Array.from(
-    // AI_ROUTER_MODEL (combo) sering timeout/JSON rusak, jadi glm-5.2 didahulukan; WA_ANALYSIS_MODEL bisa menimpa.
-    new Set([process.env.WA_ANALYSIS_MODEL || '', ...PREFERRED_ANDARA_MODELS, configuredModel].filter(Boolean))
+    new Set([process.env.WA_ANALYSIS_MODEL || '', configuredModel, ...PREFERRED_ANDARA_MODELS].filter(Boolean))
   );
 
   if (apiKey) {

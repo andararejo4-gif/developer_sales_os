@@ -8,6 +8,9 @@ import {
   planSellingVideo,
   PRESENTER_ASSET,
   priceWords,
+  SELL_VO_MAX_SYL,
+  SELL_VO_MIN_SYL,
+  syllables,
   terbilang,
   type Delivery,
 } from '../server/video-director/selling';
@@ -178,12 +181,24 @@ describe('kalimat selalu beda & nada ajakan', () => {
     expect(hooks.size).toBeGreaterThanOrEqual(15);
   });
 
-  it('ajakan diberi arahan nada naik + gestur', () => {
-    for (let i = 0; i < 20; i++) {
-      const sb = planSellingVideo({ ...input, funnel: FUNNELS[i % 3], seed: `t${i}` });
-      for (const c of sb.clips) expect(c.prompt).toContain('DELIVERY: ');
-      expect(sb.clips[3].prompt).toContain('confident smiling invitation');
-      expect(sb.clips[3].prompt).toContain('inviting hand gesture');
+  it('dialog tunggal mengalir ala v4 (tanpa pecah then) + suku kata rapat di PRESENTER & POV', () => {
+    for (const delivery of ['PRESENTER', 'POV'] as Delivery[]) {
+      for (let i = 0; i < 20; i++) {
+        const sb = planSellingVideo({ ...input, delivery, funnel: FUNNELS[i % 3], seed: `t${i}` });
+        for (const c of sb.clips) {
+          expect(c.prompt).toContain('DIALOGUE: ');
+          expect(c.prompt).not.toMatch(/"\s*\([^)]+\)\s*then\s*"/);
+          expect(c.prompt).not.toContain('monotone or flat voice');
+          expect(c.vo.toLowerCase()).not.toContain('water heater');
+          const syl = syllables(c.vo);
+          expect(syl).toBeGreaterThanOrEqual(SELL_VO_MIN_SYL);
+          expect(syl).toBeLessThanOrEqual(SELL_VO_MAX_SYL);
+        }
+        if (delivery === 'PRESENTER') {
+          expect(sb.clips[0].prompt).toContain('natural confident body language');
+        }
+        expect(sb.clips[3].prompt).toContain('lifting warmly and brightly on the invitation at the end');
+      }
     }
   });
 
