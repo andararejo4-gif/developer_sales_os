@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-275 | 2026-12-10 | Auto-Refresh Cache Stale The Park (`RSUD Ir. Soekarno` / `Solo Baru`) di Surat Cinta & Riset Pasar
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
+- Ubah: `src/components/LoveLetterViewerModal.tsx` (deteksi klaim stale template *The Park* seperti `RSUD Ir. Soekarno`, `RS Indriati`, `RS Dr. Oen`, `Pakuwon Mall`, `Jalur Lingkar Selatan` & otomatis panggil `generateProjectIntelligenceStages` saat server belum menyimpan data bersih), `src/components/MarketResearchViewer.tsx` (deteksi kompetitor stale `Solo Baru Emerald` / `Baki Harmoni` & otomatis generate ulang dari server).
+- Alasan/keputusan: proyek non-The Park seperti *Green Gumulan* masih menampilkan klaim Sukoharjo dari cache `localStorage` lama sebelum user klik `Regenerate`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.96s`, `index-wugJ2p_G.js`, `LoveLetterViewerModal-DsnyggEc.js`, `MarketResearchViewer-vfOCThCD.js`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: hard-refresh browser di `/surat-cinta` dan `/riset-pasar` pada *Green Gumulan*.
+
 ## P-274 | 2026-12-10 | Fix Crash `(p(...) || []).forEach is not a function` di `/surat-cinta` (`LoveLetterViewerModal`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)

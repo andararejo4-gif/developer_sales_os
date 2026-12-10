@@ -40,6 +40,23 @@ export interface ClaimVerificationRecord {
   evidenceRef: string;
 }
 
+const isStaleParkTemplate = (
+  list: LoveLetterPoint[] | null | undefined,
+  projectId: string,
+  location: string,
+): boolean => {
+  if (!Array.isArray(list) || list.length === 0) return false;
+  if (projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01') return false;
+  if (/sukoharjo|solo baru/i.test(location)) return false;
+  const sample = list
+    .slice(0, 12)
+    .map((p) => `${p.title} ${p.narrative}`)
+    .join(' ');
+  return /RSUD Ir\.?\s*Soekarno|RS Indriati|RS Dr\.?\s*Oen|Pakuwon Mall|Jalur Lingkar Selatan|Solo Baru/i.test(
+    sample,
+  );
+};
+
 export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   isOpen,
   variant = 'modal',
@@ -148,28 +165,46 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   useEffect(() => {
     let cancelled = false;
     const localExisting = getLoveLetterPoints(projectId);
-    if (localExisting && localExisting.length > 0) {
+    const localStale = isStaleParkTemplate(localExisting, projectId, effectiveLocation);
+    if (localExisting && localExisting.length > 0 && !localStale) {
       setPoints(localExisting);
     }
-    fetchProjectStageStates(projectId).then((states) => {
+    fetchProjectStageStates(projectId).then(async (states) => {
+      if (cancelled) return;
       const state = states?.find((s) => s.stageKey === 'surat_cinta_99');
-      if (cancelled || !state) return;
-      const payload = state.payload as {
+      const payload = (state?.payload || {}) as {
         points?: LoveLetterPoint[];
         claims?: Record<string, ClaimVerificationRecord>;
       };
-      if (Array.isArray(payload.points) && payload.points.length > 0) {
-        setPoints(payload.points);
-        savePersistedState(`devos_loveletter_points_${projectId}`, payload.points);
+      const serverPoints = Array.isArray(payload.points) ? payload.points : [];
+      const serverStale = isStaleParkTemplate(serverPoints, projectId, effectiveLocation);
+      if (serverPoints.length > 0 && !serverStale) {
+        setPoints(serverPoints);
+        savePersistedState(`devos_loveletter_points_${projectId}`, serverPoints);
+        if (payload.claims && typeof payload.claims === 'object') {
+          setClaimRecords(payload.claims as Record<number, ClaimVerificationRecord>);
+        }
+        return;
       }
-      if (payload.claims && typeof payload.claims === 'object') {
-        setClaimRecords(payload.claims as Record<number, ClaimVerificationRecord>);
+      if (canVerifyLegal && (serverPoints.length === 0 || serverStale || localStale)) {
+        setIsRegenerating(true);
+        try {
+          const gen = await generateProjectIntelligenceStages(projectId, ['surat_cinta_99']);
+          if (!cancelled && gen.ok && Array.isArray(gen.suratCinta?.points)) {
+            setPoints(gen.suratCinta.points as LoveLetterPoint[]);
+            if (gen.suratCinta.claims) {
+              setClaimRecords(gen.suratCinta.claims as Record<number, ClaimVerificationRecord>);
+            }
+          }
+        } finally {
+          if (!cancelled) setIsRegenerating(false);
+        }
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, effectiveLocation, canVerifyLegal]);
 
   const updateClaimStatus = (pointNum: number, nextStatus: ClaimStatus) => {
     setClaimRecords((prev) => {

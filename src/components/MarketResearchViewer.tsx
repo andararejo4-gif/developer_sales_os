@@ -135,16 +135,36 @@ export function MarketResearchViewer({
 
   useEffect(() => {
     let cancelled = false;
-    fetchProjectStageStates(projectId).then((states) => {
+    const isPark = projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01';
+    fetchProjectStageStates(projectId).then(async (states) => {
+      if (cancelled) return;
       const state = states?.find((s) => s.stageKey === 'riset_pasar');
-      if (cancelled || !state) return;
-      const stored = (state.payload as { report?: MarketResearchReport }).report;
-      if (stored) setReport(adaptReportToProject(stored, projectName, project));
+      const stored = (state?.payload as { report?: MarketResearchReport } | undefined)?.report;
+      const isStalePark =
+        !isPark &&
+        stored &&
+        /Solo Baru Emerald|Baki Harmoni|Puri Grogol/i.test(JSON.stringify(stored.competitors || []));
+      if (stored && !isStalePark) {
+        setReport(adaptReportToProject(stored, projectName, project));
+        return;
+      }
+      if (!isPark && canManageProjectStages(userRole)) {
+        setIsRegenerating(true);
+        try {
+          const gen = await generateProjectIntelligenceStages(projectId, ['riset_pasar']);
+          if (!cancelled && gen.ok && gen.risetPasar?.report) {
+            const adapted = adaptReportToProject(gen.risetPasar.report as MarketResearchReport, projectName, project);
+            if (adapted) setReport(adapted);
+          }
+        } finally {
+          if (!cancelled) setIsRegenerating(false);
+        }
+      }
     });
     return () => {
       cancelled = true;
     };
-  }, [projectId, projectName, project]);
+  }, [projectId, projectName, project, userRole]);
 
   const [activeTab, setActiveTab] = useState<ResearchTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
