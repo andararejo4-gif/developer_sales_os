@@ -93,7 +93,8 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
 
     // Default seeded claim ledger status
     const initial: Record<number, ClaimVerificationRecord> = {};
-    const defaultPoints = getLoveLetterPoints(projectId) || [];
+    const rawDefault = getLoveLetterPoints(projectId);
+    const defaultPoints = Array.isArray(rawDefault) ? rawDefault : [];
     defaultPoints.forEach((p) => {
       let status: ClaimStatus = 'AKTUAL';
       let grade: ProofGrade = 'GRADE_B';
@@ -159,7 +160,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       };
       if (Array.isArray(payload.points) && payload.points.length > 0) {
         setPoints(payload.points);
-        savePersistedState(`devos_love_letter_${projectId}`, payload.points);
+        savePersistedState(`devos_loveletter_points_${projectId}`, payload.points);
       }
       if (payload.claims && typeof payload.claims === 'object') {
         setClaimRecords(payload.claims as Record<number, ClaimVerificationRecord>);

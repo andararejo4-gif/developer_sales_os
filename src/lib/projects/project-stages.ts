@@ -138,7 +138,7 @@ export async function generateProjectIntelligenceStages(
       return { ok: false, error: json?.error || 'Gagal generate Surat Cinta & Riset Pasar.' };
     }
     if (json.suratCinta) {
-      savePersistedState(`devos_love_letter_${projectId}`, json.suratCinta.points);
+      savePersistedState(`devos_loveletter_points_${projectId}`, json.suratCinta.points);
       savePersistedState(`devos_claim_ledger_${projectId}`, json.suratCinta.claims);
       savePersistedState(cacheKey(projectId, 'surat_cinta_99'), {
         stageKey: 'surat_cinta_99',

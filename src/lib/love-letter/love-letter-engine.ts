@@ -5,7 +5,8 @@ export function getLoveLetterPoints(projectId: string): LoveLetterPoint[] | null
   const isPark = projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01';
   if (isPark) return THE_PARK_99_POINTS;
 
-  return loadPersistedState<LoveLetterPoint[] | null>(`devos_loveletter_points_${projectId}`, null);
+  const loaded = loadPersistedState<unknown>(`devos_loveletter_points_${projectId}`, null);
+  return Array.isArray(loaded) ? (loaded as LoveLetterPoint[]) : null;
 }
 
 function localizeText(

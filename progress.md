@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-274 | 2026-12-10 | Fix Crash `(p(...) || []).forEach is not a function` di `/surat-cinta` (`LoveLetterViewerModal`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
+- Ubah: `src/lib/love-letter/love-letter-engine.ts` (`getLoveLetterPoints` pastikan `Array.isArray(loaded)` sebelum dikembalikan), `src/components/LoveLetterViewerModal.tsx` (guard `Array.isArray` sebelum `.forEach` & samakan key `devos_loveletter_points_*`), `src/lib/projects/project-stages.ts` (samakan key cache Surat Cinta ke `devos_loveletter_points_*`).
+- Alasan/keputusan: `localStorage` lama berisi non-array membuat `defaultPoints.forEach` crash saat membuka `/surat-cinta`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.70s`, `index-CWKDt_LP.js`, `LoveLetterViewerModal-Ba38c9P2.js`), deploy frontend `dist/` ke `contabo-vps` (`ASSET:200`, `ROOT:200`).
+- Berikutnya: klik `Bersihkan Cache Lokal & Muat Ulang` atau hard-refresh browser di `/surat-cinta`.
+
 ## P-273 | 2026-12-10 | Auto-Generate Surat Cinta 99 & Riset Pasar dari Dokumen Proyek & Koordinat GPS
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`)
