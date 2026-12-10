@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-271 | 2026-12-10 | Merge Pembaruan `origin/main` (`ff3ae28`) ke `IT-kantor` & Push ke `origin/IT-kantor` (Tanpa Deploy)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor`; sengaja tidak di-deploy ke server)
+- Ubah: merge `origin/main` (`3489af8`, `8c77ddc`, `ff3ae28`: KSO/Landowner portal mobile-first & adjustable rules, RBAC komisi/mitra/KSO khusus `SUPERADMIN`/`SUPERADMIN_IT`, routing sederhana `/dashboard` & `LANDOWNER`) ke `IT-kantor` (`6636428`: 0 konflik kode), & selesaikan konflik `progress.md` dengan mempertahankan `P-268 (main)` + `P-269 (main)` sebagai `Hades (Main)` serta entri `IT-kantor` (`P-267..P-270`) utuh sebagai `Saya (cerberus/IT-kantor)`.
+- Alasan/keputusan: menyatukan pembaruan terbaru dari `Hades (Main)` dengan perbaikan `IT-kantor` (`P-255..P-270`, termasuk tombol edit titik koordinat `P-270` dan Jalur Proyek server-backed) di branch `IT-kantor`; deploy ke server ditunda sesuai arahan user.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/kso-landowner.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (17 pass, 0 fail), `bun build server/index.ts --target=node` (559 modules, `9.15 MB`) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.34s`, `JalurProyek-CAJvb2sB.js`, exit 0).
+- Berikutnya: tunggu kabar tim untuk koordinasi deploy gabungan ke `contabo-vps` (tanpa menimpa ulang).
+
 ## P-270 | 2026-12-10 | Tambah Tombol Edit di Setiap Baris Titik Koordinat GPS Multi-Cluster (`JalurProyek`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
