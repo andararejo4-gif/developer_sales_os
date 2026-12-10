@@ -3,12 +3,12 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-269 | 2026-12-10 | Merge `origin/main` (`0099daf`) ke `IT-kantor` Lokal + Standarisasi Penamaan `- Oleh:`
+## P-269 | 2026-12-10 | Merge `origin/main` (`0099daf`) ke `IT-kantor` Lokal + Standarisasi Penamaan `- Oleh:` + Deploy Backend ke Contabo
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (lokal; belum push `origin/IT-kantor`)
-- Ubah: `progress.md` (selesaikan konflik merge `P-255`, simpan entri `P-255 (main)` sebagai `Hades (Main)` & entri `IT-kantor` `P-255..P-268` sebagai `Saya (cerberus/IT-kantor)`), `AGENTS.md` (standar `- Oleh: Saya (cerberus/IT-kantor) | Hades (Main)`), merge `origin/main` -> `IT-kantor` (`d22eeb7`: 13 file `server/*` & `tests/*` media/poster/video/AI dari `Hades (Main)`), & fast-forward `main` lokal ke `0099daf`.
-- Alasan/keputusan: menyelaraskan pembaruan media/poster/AI dari `Hades (Main)` dengan pekerjaan `IT-kantor` lokal serta memperjelas kepemilikan entri `progress.md`.
-- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/poster-variety.test.ts tests/selling-video.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (37 pass, 0 fail), `python -m py_compile server/poster-composer.py` (exit 0).
+- Status: selesai (terdeploy ke Contabo; `main` tidak disentuh; belum push `origin/IT-kantor`)
+- Ubah: `progress.md` (selesaikan konflik merge `P-255`, simpan entri `P-255 (main)` sebagai `Hades (Main)` & entri `IT-kantor` `P-255..P-268` sebagai `Saya (cerberus/IT-kantor)`), `AGENTS.md` (standar `- Oleh: Saya (cerberus/IT-kantor) | Hades (Main)`), merge `origin/main` -> `IT-kantor` (`d22eeb7`: 13 file `server/*` & `tests/*` media/poster/video/AI dari `Hades (Main)`), fast-forward `main` lokal ke `0099daf`, & deploy ke `contabo-vps` (`/home/Hades01/developer-sales-os-api/dist-server.mjs` + `server/poster-composer.py`, backup `.pre-p269-20261210`).
+- Alasan/keputusan: menyelaraskan pembaruan media/poster/AI dari `Hades (Main)` dengan pekerjaan `IT-kantor` (`P-267`/`P-268`) dan men-deploy ke server produksi tanpa menyentuh `main` maupun layanan Hermes/WA Baileys.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/poster-variety.test.ts tests/selling-video.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (37 pass, 0 fail), `python -m py_compile server/poster-composer.py` (exit 0); di Contabo: `bun build` 559 modules (`9.14 MB`) + `node --check` ok, `pm2 restart developer-sales-os-api` (`id 4`, `pid 42837`, `online`, `↺ 19`), `/api/health` `{"ok":true,"dbConnected":true}`, `NGINX_ROOT:200`, `NGINX_API:200`.
 - Berikutnya: `git push origin IT-kantor` bila disetujui user.
 
 ## P-268 | 2026-12-10 | Deploy Produksi P-267 ke Contabo via Akun cerberus
