@@ -28,6 +28,16 @@ import {
   type PaymentInvoiceType,
 } from './payment-gateway';
 import { generateGroundedLoveLetter } from './love-letter-generator';
+import {
+  buildClaimLedgerFromPoints,
+  buildDynamicMarketResearchReport,
+  extractTextFromProjectDocs,
+  lookupPoisForClusters,
+  mapDbUnitsToOnboardingUnits,
+  parseCoordString,
+  type ProjectClusterInput,
+  type ProjectUnitRow,
+} from './project-intelligence';
 import { haversineDistanceKm } from './poi-lookup';
 import {
   checkCreatorOriginality,
@@ -1849,6 +1859,184 @@ const server = http.createServer(async (req, res) => {
           updatedBy: row.updated_by ? String(row.updated_by) : null,
           updatedAt: row.updated_at || null,
         },
+      });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/generate-stages' && req.method === 'POST') {
+      if (!canWriteProjectStage(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM, ADMIN, dan DIREKSI yang dapat menghasilkan riset & surat cinta.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      const requestedStages = Array.isArray(body.stages) && body.stages.length > 0
+        ? body.stages.map((s: unknown) => String(s))
+        : ['surat_cinta_99', 'riset_pasar'];
+
+      const projRows = await sql`
+        SELECT p.project_id, p.project_name, p.city, p.province, p.segment,
+               p.cluster_coords, p.total_units, p.facilities, t.company_name
+        FROM sales_os.projects_registry p
+        LEFT JOIN sales_os.tenants t ON t.tenant_id = p.tenant_id
+        WHERE p.tenant_id = ${user.tenantId} AND p.project_id = ${projectId}
+        LIMIT 1
+      `;
+      if (projRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Proyek tidak ditemukan untuk tenant ini.' });
+        return;
+      }
+      const proj = projRows[0];
+      const clusters: ProjectClusterInput[] = Array.isArray(proj.cluster_coords)
+        ? (proj.cluster_coords as ProjectClusterInput[])
+        : [];
+      const [unitRows, docRows, existingStageRows] = await Promise.all([
+        sql`
+          SELECT unit_code, unit_type, cluster_name, lt_sqm, lb_sqm, price_cash_keras, price_kpr, status
+          FROM sales_os.project_units
+          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+          ORDER BY unit_code ASC
+        `.catch(() => []),
+        sql`
+          SELECT doc_type, filename, storage_path
+          FROM sales_os.project_documents
+          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        `.catch(() => []),
+        sql`
+          SELECT stage_key, version
+          FROM sales_os.project_stage_outputs
+          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+            AND stage_key IN ('surat_cinta_99', 'riset_pasar')
+        `.catch(() => []),
+      ]);
+
+      const versionByStage = new Map<string, number>();
+      for (const r of existingStageRows) {
+        versionByStage.set(String(r.stage_key), Number(r.version || 0));
+      }
+
+      const [extractedText, pois] = await Promise.all([
+        extractTextFromProjectDocs(docRows as Array<{ doc_type?: string; filename?: string; storage_path?: string }>),
+        lookupPoisForClusters(clusters),
+      ]);
+
+      const projectName = String(proj.project_name || projectId);
+      const city = String(proj.city || 'Lokasi Proyek');
+      const province = String(proj.province || '');
+      const segment = String(proj.segment || 'Menengah');
+      const facilities = String(proj.facilities || 'Keamanan 24 Jam, One Gate System, Akses Jalan Utama');
+      const developerName = String(proj.company_name || 'Pengembang Resmi');
+
+      let suratCintaResult: { points: unknown[]; claims: Record<number, unknown>; version: number } | null = null;
+      let risetPasarResult: { report: unknown; version: number } | null = null;
+
+      if (requestedStages.includes('surat_cinta_99')) {
+        const mappedClusters = clusters
+          .map((c) => {
+            const p = parseCoordString(c.koordinat);
+            return p
+              ? { name: String(c.namaCluster || 'Cluster Utama'), lat: String(p.lat), lng: String(p.lng) }
+              : null;
+          })
+          .filter((x): x is { name: string; lat: string; lng: string } => Boolean(x));
+
+        const ll = await generateGroundedLoveLetter({
+          developerName,
+          projectName,
+          city,
+          province,
+          facilities,
+          clusters: mappedClusters,
+          verifiedUnits: mapDbUnitsToOnboardingUnits(unitRows as ProjectUnitRow[]),
+          extractedText,
+          nearbyPois: pois,
+          skipExternalLookup: true,
+          useAiEditorial: false,
+        });
+        const claims = buildClaimLedgerFromPoints(ll.points);
+        const payload = { points: ll.points, claims };
+        const savedLl = await sql`
+          INSERT INTO sales_os.project_stage_outputs (
+            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, 'surat_cinta_99', 'COMPLETED', 1,
+            ${sql.json(payload as any)}, ${user.email}, NOW()
+          )
+          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+            status = 'COMPLETED',
+            version = sales_os.project_stage_outputs.version + 1,
+            payload = EXCLUDED.payload,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = NOW()
+          RETURNING version
+        `;
+        suratCintaResult = {
+          points: ll.points,
+          claims,
+          version: Number(savedLl[0]?.version || (versionByStage.get('surat_cinta_99') || 0) + 1),
+        };
+      }
+
+      if (requestedStages.includes('riset_pasar')) {
+        const nextVer = (versionByStage.get('riset_pasar') || 0) + 1;
+        const report = buildDynamicMarketResearchReport({
+          projectId,
+          projectName,
+          city,
+          province,
+          segment,
+          totalUnits: Number(proj.total_units || unitRows.length || 1),
+          facilities,
+          clusters,
+          units: unitRows as ProjectUnitRow[],
+          pois,
+          extractedText,
+          version: nextVer,
+        });
+        const payload = { report };
+        const savedMr = await sql`
+          INSERT INTO sales_os.project_stage_outputs (
+            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, 'riset_pasar', 'COMPLETED', 1,
+            ${sql.json(payload as any)}, ${user.email}, NOW()
+          )
+          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+            status = 'COMPLETED',
+            version = sales_os.project_stage_outputs.version + 1,
+            payload = EXCLUDED.payload,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = NOW()
+          RETURNING version
+        `;
+        risetPasarResult = {
+          report,
+          version: Number(savedMr[0]?.version || nextVer),
+        };
+      }
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: `${projectId}:generate-stages`,
+        summary: `Generate otomatis ${requestedStages.join(' & ')} dari dokumen & GPS (${pois.length} POI).`,
+        details: { projectId, stages: requestedStages, poisCount: pois.length, extractedChars: extractedText.length },
+      }).catch(() => {});
+
+      sendJson(res, 200, {
+        ok: true,
+        poisCount: pois.length,
+        extractedChars: extractedText.length,
+        suratCinta: suratCintaResult,
+        risetPasar: risetPasarResult,
       });
       return;
     }

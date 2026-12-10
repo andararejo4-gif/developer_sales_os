@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { X, Search, Download, CheckCircle2, Sparkles, BookOpen, ShieldCheck, FileText, Check, AlertCircle } from 'lucide-react';
+import { X, Search, Download, CheckCircle2, Sparkles, BookOpen, ShieldCheck, FileText, Check, AlertCircle, RefreshCw } from 'lucide-react';
 import { type LoveLetterPoint } from '../lib/love-letter/points-data';
 import { getLoveLetterPoints, initProjectLoveLetter } from '../lib/love-letter/love-letter-engine';
 import { generateLoveLetterDocx } from '../lib/love-letter/docx-exporter';
@@ -13,6 +13,7 @@ import {
 import {
   canManageProjectStages,
   fetchProjectStageStates,
+  generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
 
@@ -125,8 +126,30 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     return initial;
   });
 
+  const [isRegenerating, setIsRegenerating] = useState(false);
+
+  const handleRegenerateFromDocs = async () => {
+    if (!canVerifyLegal || isRegenerating) return;
+    setIsRegenerating(true);
+    try {
+      const gen = await generateProjectIntelligenceStages(projectId, ['surat_cinta_99']);
+      if (gen.ok && gen.suratCinta?.points) {
+        setPoints(gen.suratCinta.points as LoveLetterPoint[]);
+        if (gen.suratCinta.claims) {
+          setClaimRecords(gen.suratCinta.claims as Record<number, ClaimVerificationRecord>);
+        }
+      }
+    } finally {
+      setIsRegenerating(false);
+    }
+  };
+
   useEffect(() => {
     let cancelled = false;
+    const localExisting = getLoveLetterPoints(projectId);
+    if (localExisting && localExisting.length > 0) {
+      setPoints(localExisting);
+    }
     fetchProjectStageStates(projectId).then((states) => {
       const state = states?.find((s) => s.stageKey === 'surat_cinta_99');
       if (cancelled || !state) return;
@@ -136,6 +159,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       };
       if (Array.isArray(payload.points) && payload.points.length > 0) {
         setPoints(payload.points);
+        savePersistedState(`devos_love_letter_${projectId}`, payload.points);
       }
       if (payload.claims && typeof payload.claims === 'object') {
         setClaimRecords(payload.claims as Record<number, ClaimVerificationRecord>);
@@ -169,10 +193,6 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       return updated;
     });
   };
-
-  useEffect(() => {
-    setPoints(getLoveLetterPoints(projectId));
-  }, [projectId]);
 
   const [searchQuery, setSearchQuery] = useState(() =>
     loadPersistedState<string>(`devos_loveletter_search_${projectId}`, '')
@@ -306,6 +326,17 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {canVerifyLegal && (
+              <button
+                type="button"
+                onClick={() => void handleRegenerateFromDocs()}
+                disabled={isRegenerating}
+                className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-300 text-espresso text-xs font-bold hover:bg-amber-100 cursor-pointer whitespace-nowrap disabled:opacity-60"
+              >
+                <RefreshCw className={`size-3.5 shrink-0 ${isRegenerating ? 'animate-spin' : ''}`} />
+                <span>{isRegenerating ? 'Menyusun...' : 'Regenerate Dokumen & GPS'}</span>
+              </button>
+            )}
             <button
               onClick={handleDownloadDocx}
               className="flex items-center gap-1.5 min-h-[40px] px-3.5 py-2 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer shadow-2xs whitespace-nowrap"

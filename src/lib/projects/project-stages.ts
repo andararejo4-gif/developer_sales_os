@@ -114,3 +114,54 @@ export async function saveProjectStageState(
     return null;
   }
 }
+
+export async function generateProjectIntelligenceStages(
+  projectId: string,
+  stages: Array<'surat_cinta_99' | 'riset_pasar'> = ['surat_cinta_99', 'riset_pasar'],
+): Promise<{
+  ok: boolean;
+  poisCount?: number;
+  extractedChars?: number;
+  suratCinta?: { points: unknown[]; claims: Record<string, unknown>; version: number } | null;
+  risetPasar?: { report: unknown; version: number } | null;
+  error?: string;
+}> {
+  try {
+    const res = await fetch('/api/tenant/projects/generate-stages', {
+      method: 'POST',
+      credentials: 'include',
+      headers: authHeaders(),
+      body: JSON.stringify({ projectId, stages }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: json?.error || 'Gagal generate Surat Cinta & Riset Pasar.' };
+    }
+    if (json.suratCinta) {
+      savePersistedState(`devos_love_letter_${projectId}`, json.suratCinta.points);
+      savePersistedState(`devos_claim_ledger_${projectId}`, json.suratCinta.claims);
+      savePersistedState(cacheKey(projectId, 'surat_cinta_99'), {
+        stageKey: 'surat_cinta_99',
+        status: 'COMPLETED',
+        version: Number(json.suratCinta.version || 1),
+        payload: { points: json.suratCinta.points, claims: json.suratCinta.claims },
+        updatedBy: null,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    if (json.risetPasar?.report) {
+      savePersistedState(`devos_market_research_${projectId}`, json.risetPasar.report);
+      savePersistedState(cacheKey(projectId, 'riset_pasar'), {
+        stageKey: 'riset_pasar',
+        status: 'COMPLETED',
+        version: Number(json.risetPasar.version || 1),
+        payload: { report: json.risetPasar.report },
+        updatedBy: null,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+    return json;
+  } catch {
+    return { ok: false, error: 'Gagal menghubungi server generator.' };
+  }
+}

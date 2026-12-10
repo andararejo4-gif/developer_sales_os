@@ -34,6 +34,7 @@ import type { CompanyProject } from '../lib/projects/projects-data';
 import {
   canManageProjectStages,
   fetchProjectStageStates,
+  generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
 
@@ -186,35 +187,49 @@ export function MarketResearchViewer({
 
   const canRegenerate = canManageProjectStages(userRole);
 
-  const handleRegenerate = () => {
+  const handleRegenerate = async () => {
     if (!canRegenerate) {
       setToastMessage('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat memperbarui riset.');
       return;
     }
     setIsRegenerating(true);
-    setTimeout(() => {
-      try {
+    try {
+      const gen = await generateProjectIntelligenceStages(projectId, ['riset_pasar']);
+      if (gen.ok && gen.risetPasar?.report) {
+        const updated = adaptReportToProject(gen.risetPasar.report as MarketResearchReport, projectName, project);
+        if (updated) {
+          setReport(updated);
+          savePersistedState(`devos_market_research_${projectId}`, updated);
+          if (updated.personas.length > 0) {
+            setSelectedPersona(updated.personas[0]);
+          }
+          setToastMessage(
+            `Riset Pasar diperbarui ke v${updated.version} (${gen.poisCount || 0} fasilitas sekitar GPS proyek)!`,
+          );
+        }
+      } else {
         const updated = regenerateMarketResearch(projectId, projectName, userRole);
-        setReport(updated);
-        savePersistedState(`devos_market_research_${projectId}`, updated);
+        const adapted = adaptReportToProject(updated, projectName, project) || updated;
+        setReport(adapted);
+        savePersistedState(`devos_market_research_${projectId}`, adapted);
         void saveProjectStageState(projectId, 'riset_pasar', {
           status: 'COMPLETED',
-          payload: { report: updated },
+          payload: { report: adapted },
         });
-        if (updated.personas.length > 0) {
-          setSelectedPersona(updated.personas[0]);
+        if (adapted.personas.length > 0) {
+          setSelectedPersona(adapted.personas[0]);
         }
-        setToastMessage(`Riset Pasar berhasil diperbarui ke Versi ${updated.version}!`);
-      } catch (err: unknown) {
-        if (err instanceof Error) {
-          setToastMessage(err.message);
-        } else {
-          setToastMessage('Gagal memperbarui riset.');
-        }
-      } finally {
-        setIsRegenerating(false);
+        setToastMessage(`Riset Pasar diperbarui ke Versi ${adapted.version}!`);
       }
-    }, 600);
+    } catch (err: unknown) {
+      if (err instanceof Error) {
+        setToastMessage(err.message);
+      } else {
+        setToastMessage('Gagal memperbarui riset.');
+      }
+    } finally {
+      setIsRegenerating(false);
+    }
   };
 
   const handleExportDocx = async () => {
@@ -302,7 +317,7 @@ export function MarketResearchViewer({
                 )}
               </div>
               <p className="text-xs text-warmmuted mt-0.5 leading-relaxed">
-                {report?.projectName || projectName} · Radius 500m s.d 25km Sukoharjo &amp; Solo Raya
+                {report?.projectName || projectName} · Radius 500m s.d 25km · {project?.lokasi || 'Area Proyek'}
               </p>
             </div>
             {variant === 'modal' && onClose && (
@@ -775,7 +790,7 @@ export function MarketResearchViewer({
               {/* SVG Donut Chart */}
               <div className="lg:col-span-6 bg-white rounded-3xl p-6 border border-warmborder shadow-sm flex flex-col items-center justify-center">
                 <h4 className="text-xs font-extrabold text-espresso uppercase tracking-wider mb-4">
-                  Estimasi Pangsa Pasar Unit Baru Sukoharjo
+                  Estimasi Pangsa Pasar Unit Baru · {project?.lokasi || projectName}
                 </h4>
 
                 {/* SVG Visual */}

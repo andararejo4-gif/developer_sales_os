@@ -42,6 +42,7 @@ import { loadAuthSession } from "../lib/auth/dummy-accounts";
 import {
   canManageProjectStages,
   fetchProjectStageStates,
+  generateProjectIntelligenceStages,
   saveProjectStageState,
   type ProjectStageKey,
   type ProjectStageState,
@@ -567,27 +568,41 @@ export function JalurProyek({
       status: hasBothDocs ? "COMPLETED" : "READY",
       payload: { katalogFile: nextKatalog, pricelistFile: nextPricelist },
     });
+
+    setIsSavingDocs(true);
+    const gen = await generateProjectIntelligenceStages(projectId).catch(() => ({ ok: false as const }));
+    setIsSavingDocs(false);
+
     setStages((prev) => {
       const base =
         prev.length > 0
           ? prev
           : buildInitialStages(nextKatalog, nextPricelist);
-      const next = base.map((s) =>
-        s.key === "input"
-          ? {
-              ...s,
-              status: hasBothDocs ? ("COMPLETED" as const) : ("READY" as const),
-            }
-          : s,
-      );
+      const next = base.map((s) => {
+        if (s.key === "input") {
+          return {
+            ...s,
+            status: hasBothDocs ? ("COMPLETED" as const) : ("READY" as const),
+          };
+        }
+        if (gen.ok && s.key === "surat_cinta_99" && gen.suratCinta) {
+          return { ...s, status: "COMPLETED" as const, version: gen.suratCinta.version };
+        }
+        if (gen.ok && s.key === "riset_pasar" && gen.risetPasar) {
+          return { ...s, status: "COMPLETED" as const, version: gen.risetPasar.version };
+        }
+        return s;
+      });
       savePersistedState(`devos_jalur_stages_${projectId}`, next);
       return next;
     });
     setShowDocumentModal(false);
     setToastMessage(
-      hasBothDocs
-        ? "Dokumen brosur & pricelist tersimpan. Tahap 1 ditandai Selesai."
-        : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar Tahap 1 berstatus Selesai.",
+      gen.ok
+        ? `Dokumen & GPS tersimpan! Surat Cinta 99 & Riset Pasar otomatis dibuat (${gen.poisCount || 0} fasilitas sekitar).`
+        : hasBothDocs
+          ? "Dokumen brosur & pricelist tersimpan. Tahap 1 ditandai Selesai."
+          : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar Tahap 1 berstatus Selesai.",
     );
   };
 
@@ -601,6 +616,30 @@ export function JalurProyek({
     }
 
     setRegeneratingKey(stageKey);
+    if (stageKey === "surat_cinta_99" || stageKey === "riset_pasar") {
+      void generateProjectIntelligenceStages(projectId, [stageKey]).then((gen) => {
+        if (gen.ok) {
+          const nextVer =
+            stageKey === "surat_cinta_99" ? gen.suratCinta?.version : gen.risetPasar?.version;
+          setStages((prev) => {
+            const next = prev.map((s) =>
+              s.key === stageKey
+                ? { ...s, version: nextVer || s.version + 1, status: "COMPLETED" as const }
+                : s,
+            );
+            savePersistedState(`devos_jalur_stages_${projectId}`, next);
+            return next;
+          });
+          setToastMessage(
+            `${stageKey === "surat_cinta_99" ? "Surat Cinta 99" : "Riset Pasar"} berhasil di-generate ulang dari dokumen & GPS (${gen.poisCount || 0} fasilitas).`,
+          );
+        } else {
+          setToastMessage(gen.error || "Gagal generate ulang dari dokumen & GPS.");
+        }
+        setRegeneratingKey(null);
+      });
+      return;
+    }
     window.setTimeout(() => {
       setStages((prev) => {
         const next = prev.map((s) =>
