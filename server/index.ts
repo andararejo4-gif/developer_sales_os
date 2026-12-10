@@ -1879,8 +1879,12 @@ const server = http.createServer(async (req, res) => {
         : ['surat_cinta_99', 'riset_pasar'];
 
       const projRows = await sql`
-        SELECT p.project_id, p.project_name, p.city, p.province, p.segment,
-               p.cluster_coords, p.total_units, p.facilities, t.company_name
+        SELECT p.project_id, p.project_name,
+               COALESCE(NULLIF(p.location_label, ''), p.city) AS city,
+               p.province,
+               p.project_type AS segment,
+               p.cluster_coords, p.total_units, p.facilities,
+               COALESCE(NULLIF(p.developer_name, ''), t.company_name) AS company_name
         FROM sales_os.projects_registry p
         LEFT JOIN sales_os.tenants t ON t.tenant_id = p.tenant_id
         WHERE p.tenant_id = ${user.tenantId} AND p.project_id = ${projectId}
@@ -1906,7 +1910,8 @@ const server = http.createServer(async (req, res) => {
         : [];
       const [unitRows, docRows, existingStageRows] = await Promise.all([
         sql`
-          SELECT unit_code, unit_type, cluster_name, lt_sqm, lb_sqm, price_cash_keras, price_kpr, status
+          SELECT unit_code, unit_type, cluster AS cluster_name, lt_sqm, lb_sqm,
+                 price_cash AS price_cash_keras, price_kpr, status
           FROM sales_os.project_units
           WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
           ORDER BY unit_code ASC
@@ -1968,7 +1973,7 @@ const server = http.createServer(async (req, res) => {
           useAiEditorial: false,
         });
         const claims = buildClaimLedgerFromPoints(ll.points);
-        const payload = { points: ll.points, claims };
+        const payload = JSON.parse(JSON.stringify({ points: ll.points, claims }));
         const savedLl = await sql`
           INSERT INTO sales_os.project_stage_outputs (
             tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
@@ -2007,7 +2012,7 @@ const server = http.createServer(async (req, res) => {
           extractedText,
           version: nextVer,
         });
-        const payload = { report };
+        const payload = JSON.parse(JSON.stringify({ report }));
         const savedMr = await sql`
           INSERT INTO sales_os.project_stage_outputs (
             tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at

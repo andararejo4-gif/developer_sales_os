@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-279 | 2026-12-10 | Fix HTTP 500 `generate-stages` (Nama Kolom SQL `project_type`, `cluster`, `price_cash`) & Hapus Fallback Template Palsu Surat Cinta
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor` & siap deploy `contabo-vps`)
+- Ubah: `server/index.ts` (perbaiki query `POST /api/tenant/projects/generate-stages` dari `p.segment`/`cluster_name`/`price_cash_keras` menjadi kolom DB nyata `p.project_type AS segment`, `cluster AS cluster_name`, `price_cash AS price_cash_keras`, `COALESCE(NULLIF(p.location_label, ''), p.city)`, & `JSON.parse(JSON.stringify(...))` sebelum `sql.json`), `src/components/LoveLetterViewerModal.tsx` (hapus fallback `initProjectLoveLetter` yang mengkloning template *The Park* untuk proyek non-The Park saat data server belum tersedia).
+- Alasan/keputusan: query `p.segment` di `projects_registry` memicu `column p.segment does not exist` (HTTP 500 di Nginx access log), sehingga `Simpan Dokumen` di *Jomboran* dan *Green Gumulan* gagal menyimpan `surat_cinta_99` & `riset_pasar` lalu menampilkan fallback template *The Park* (`Pakuwon Mall Jomboran`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (13 pass, 0 fail), `bun build server/index.ts --target=node` (`9.18 MB`) + `node --check`, `rtk bun run build` (`✓ built in 3.01s`, `index-C-MWKZGb.js`, `LoveLetterViewerModal-DRV0Q3Q1.js`).
+- Berikutnya: uji `Simpan Dokumen` / `/surat-cinta` di *Griya Andara Jomboran* & *Green Gumulan* setelah deploy.
+
 ## P-278 | 2026-12-10 | Tampilkan Keterangan Batas Maksimal 15 MB & Format Berkas pada Modal Dokumen Proyek
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)

@@ -70,17 +70,17 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
 }) => {
   const canVerifyLegal = canManageProjectStages(userRole);
   const effectiveLocation = projectLocation.trim() || 'Lokasi Proyek';
-  const resolvePoints = () => {
+  const isParkProject =
+    projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01';
+  const resolvePoints = (): LoveLetterPoint[] | null => {
     const existing = getLoveLetterPoints(projectId);
-    const isStaleSukoharjo =
-      existing &&
-      existing.length > 0 &&
-      !/sukoharjo|solo baru/i.test(effectiveLocation) &&
-      /sukoharjo/i.test(existing[0]?.title || '');
-    if (!existing || existing.length === 0 || isStaleSukoharjo) {
+    if (existing && existing.length > 0 && !isStaleParkTemplate(existing, projectId, effectiveLocation)) {
+      return existing;
+    }
+    if (isParkProject) {
       return initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
     }
-    return existing;
+    return null;
   };
 
   const [points, setPoints] = useState<LoveLetterPoint[] | null>(resolvePoints);
