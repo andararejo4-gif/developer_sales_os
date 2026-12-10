@@ -14,9 +14,21 @@ interface AndroidVersionMeta {
   releaseNotes?: string;
 }
 
-const DISMISS_KEY = 'dsos_pwa_install_dismissed_until';
+const DISMISS_KEY = 'dsos_pwa_install_dismissed_v2';
+const LEGACY_DISMISS_KEY = 'dsos_pwa_install_dismissed_until';
 const UPDATE_DISMISS_KEY = 'dsos_apk_update_dismissed_code';
 const ANDROID_APK_URL = '/download/DeveloperSalesOS.apk';
+
+function isInstallPromptDismissed(): boolean {
+  try {
+    if (localStorage.getItem(DISMISS_KEY) === '1') return true;
+    const legacyUntil = Number(localStorage.getItem(LEGACY_DISMISS_KEY) || 0);
+    if (legacyUntil > Date.now()) return true;
+  } catch {
+    /* ignore storage error */
+  }
+  return false;
+}
 
 export const PwaInstallBanner: React.FC = () => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -71,8 +83,7 @@ export const PwaInstallBanner: React.FC = () => {
         Boolean((window.navigator as any).standalone);
       if (isStandalone) return;
 
-      const until = Number(localStorage.getItem(DISMISS_KEY) || 0);
-      if (Date.now() < until) return;
+      if (isInstallPromptDismissed()) return;
 
       const ua = window.navigator.userAgent.toLowerCase();
       const isAndroid = /android/.test(ua);
@@ -92,6 +103,7 @@ export const PwaInstallBanner: React.FC = () => {
 
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
+      if (isInstallPromptDismissed()) return;
       setDeferredPrompt(e as BeforeInstallPromptEvent);
       const ua = window.navigator.userAgent.toLowerCase();
       if (!/android|iphone|ipad|ipod/.test(ua) && !isNativeCapacitor()) {
@@ -109,10 +121,14 @@ export const PwaInstallBanner: React.FC = () => {
   if (dismissed || !platformMode) return null;
 
   const handleDismiss = () => {
-    if (platformMode === 'android-update') {
-      localStorage.setItem(UPDATE_DISMISS_KEY, String(latestApkMeta.versionCode));
-    } else {
-      localStorage.setItem(DISMISS_KEY, String(Date.now() + 7 * 24 * 60 * 60 * 1000));
+    try {
+      if (platformMode === 'android-update') {
+        localStorage.setItem(UPDATE_DISMISS_KEY, String(latestApkMeta.versionCode));
+      } else {
+        localStorage.setItem(DISMISS_KEY, '1');
+      }
+    } catch {
+      /* ignore storage error */
     }
     setDismissed(true);
   };
@@ -121,42 +137,53 @@ export const PwaInstallBanner: React.FC = () => {
     if (!deferredPrompt) return;
     await deferredPrompt.prompt();
     const choice = await deferredPrompt.userChoice;
-    if (choice.outcome === 'accepted') setDismissed(true);
+    if (choice.outcome === 'accepted') {
+      try {
+        localStorage.setItem(DISMISS_KEY, '1');
+      } catch {
+        /* ignore */
+      }
+      setDismissed(true);
+    }
     setDeferredPrompt(null);
   };
 
   const downloadHref = `${latestApkMeta.apkUrl}?v=${latestApkMeta.versionCode}`;
 
   return (
-    <div className="fixed bottom-20 md:bottom-5 inset-x-3 md:left-auto md:right-5 md:max-w-sm z-40">
-      <div className="bg-espresso text-white rounded-2xl shadow-xl border border-white/15 px-4 py-3 flex items-center gap-3">
-        <div className="size-9 rounded-xl bg-terracotta flex items-center justify-center shrink-0">
+    <div
+      role="region"
+      aria-label="Pemberitahuan pasang aplikasi"
+      className="fixed bottom-20 md:bottom-4 inset-x-3 md:left-4 md:right-auto md:max-w-sm z-40 print:hidden"
+    >
+      <div className="bg-espresso text-white rounded-2xl shadow-lg border border-white/15 px-4 py-3 flex items-center gap-3">
+        <div className="size-10 rounded-xl bg-terracotta flex items-center justify-center shrink-0">
           {platformMode === 'ios' ? (
-            <Share className="size-4" />
+            <Share className="size-4" aria-hidden="true" />
           ) : platformMode === 'android-update' ? (
-            <RefreshCw className="size-4" />
+            <RefreshCw className="size-4" aria-hidden="true" />
           ) : platformMode === 'android' ? (
-            <Smartphone className="size-4" />
+            <Smartphone className="size-4" aria-hidden="true" />
           ) : (
-            <Download className="size-4" />
+            <Download className="size-4" aria-hidden="true" />
           )}
         </div>
         <div className="flex-1 min-w-0">
-          <div className="text-xs font-bold">
+          <div className="text-sm font-bold leading-snug">
             {platformMode === 'android-update'
               ? `Update APK v${latestApkMeta.versionName} Tersedia`
               : platformMode === 'android'
               ? `Unduh Aplikasi Android v${latestApkMeta.versionName}`
               : 'Pasang DevSalesOS'}
           </div>
-          <p className="text-[11px] text-white/75 leading-snug mt-0.5">
+          <p className="text-xs text-white/85 leading-snug mt-0.5">
             {platformMode === 'ios'
-              ? 'Di Safari iPhone, ketuk Share lalu pilih "Add to Home Screen" untuk mode aplikasi penuh.'
+              ? 'Di Safari iPhone, ketuk Share lalu pilih "Add to Home Screen".'
               : platformMode === 'android-update'
-              ? latestApkMeta.releaseNotes || 'Pembaruan fitur Live GPS Background & Jejak Rute Strava.'
+              ? latestApkMeta.releaseNotes || 'Pembaruan aplikasi Android tersedia.'
               : platformMode === 'android'
-              ? 'Pasang aplikasi resmi Developer Sales OS (Live GPS Background) langsung di HP Android.'
-              : 'Akses lebih cepat langsung dari desktop Anda.'}
+              ? 'Pasang aplikasi resmi Developer Sales OS di HP Android.'
+              : 'Akses lebih cepat langsung dari layar utama.'}
           </p>
         </div>
         {(platformMode === 'android' || platformMode === 'android-update') && (
@@ -165,16 +192,16 @@ export const PwaInstallBanner: React.FC = () => {
             target={platformMode === 'android-update' ? '_blank' : undefined}
             rel={platformMode === 'android-update' ? 'noopener noreferrer' : undefined}
             download="DeveloperSalesOS.apk"
-            className="px-3 py-1.5 rounded-lg bg-terracotta text-white text-[11px] font-bold shrink-0"
+            className="min-h-11 px-3.5 rounded-xl bg-terracotta text-white text-sm font-bold inline-flex items-center shrink-0 cursor-pointer"
           >
-            {platformMode === 'android-update' ? 'Update APK' : 'Unduh APK'}
+            {platformMode === 'android-update' ? 'Update' : 'Unduh'}
           </a>
         )}
         {platformMode === 'desktop' && deferredPrompt && (
           <button
             type="button"
             onClick={handleInstallDesktop}
-            className="px-3 py-1.5 rounded-lg bg-terracotta text-white text-[11px] font-bold shrink-0 cursor-pointer"
+            className="min-h-11 px-3.5 rounded-xl bg-terracotta text-white text-sm font-bold inline-flex items-center shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
           >
             Pasang
           </button>
@@ -182,10 +209,10 @@ export const PwaInstallBanner: React.FC = () => {
         <button
           type="button"
           onClick={handleDismiss}
-          aria-label="Tutup banner instalasi"
-          className="p-1 text-white/60 hover:text-white cursor-pointer shrink-0"
+          aria-label="Tutup pemberitahuan pasang aplikasi"
+          className="min-h-11 min-w-11 -mr-1.5 rounded-xl text-white/80 hover:text-white hover:bg-white/10 inline-flex items-center justify-center cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
-          <X className="size-4" />
+          <X className="size-4" aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Landmark, Plus, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { Landmark, Plus, CheckCircle2, ShieldCheck, Pencil } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface KsoAgreementAdminPanelProps {
@@ -15,6 +15,18 @@ function getAuthHeaders(): HeadersInit {
   };
 }
 
+function parseRules(raw: any): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === 'string') {
+    try {
+      return JSON.parse(raw);
+    } catch {
+      return {};
+    }
+  }
+  return typeof raw === 'object' ? raw : {};
+}
+
 export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   projectId,
   projectName,
@@ -27,7 +39,21 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   const [landownerName, setLandownerName] = useState('');
   const [landownerPassword, setLandownerPassword] = useState('');
   const [schemeType, setSchemeType] = useState<'REV_SHARE_NET' | 'REV_SHARE_GROSS' | 'UNIT_SPLIT' | 'PER_UNIT_RELEASE'>('REV_SHARE_NET');
-  const [sharePercentage, setSharePercentage] = useState(35);
+  const [sharePercentage, setSharePercentage] = useState(15);
+
+  // Pengaturan KSO adjustable per proyek/developer
+  const [landInstallmentPct, setLandInstallmentPct] = useState(30);
+  const [landInstallmentMonths, setLandInstallmentMonths] = useState(12);
+  const [ppnPct, setPpnPct] = useState(0);
+  const [pphFinalPct, setPphFinalPct] = useState(0);
+  const [agentCommissionPct, setAgentCommissionPct] = useState(0);
+  const [marketingFeePct, setMarketingFeePct] = useState(0);
+  const [cashKerasTrigger, setCashKerasTrigger] = useState('Langsung dibayarkan saat pelunasan');
+  const [kprTrigger, setKprTrigger] = useState('Cair setelah akad KPR');
+  const [cashTempoReleasePct, setCashTempoReleasePct] = useState(80);
+  const [landownerAllotmentNote, setLandownerAllotmentNote] = useState(
+    'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.'
+  );
 
   const [settlementAgreementId, setSettlementAgreementId] = useState('');
   const [settlementUnit, setSettlementUnit] = useState('');
@@ -67,7 +93,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
         setUnitOptions(
           json.units.map((u: any) => ({
             code: String(u.unitCode),
-            label: `${u.unitCode} — ${u.cluster}${u.unitType && u.unitType !== '-' ? ` (${u.unitType})` : ''}`,
+            label: `${u.unitCode} (${u.cluster})`,
           })),
         );
       })
@@ -82,7 +108,50 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   const showMsg = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+    setTimeout(() => setToast(''), 3500);
+  };
+
+  const handleEditAgreement = (ag: any) => {
+    const r = parseRules(ag.deduction_rules);
+    setLandownerEmail(String(ag.landowner_email || ''));
+    setLandownerName(String(ag.landowner_name || ''));
+    setLandownerPassword('');
+    setSchemeType((ag.scheme_type || 'REV_SHARE_NET') as any);
+    setSharePercentage(Number(ag.share_percentage ?? 15));
+    setLandInstallmentPct(Number(r.land_installment_pct ?? 0));
+    setLandInstallmentMonths(Number(r.land_installment_months ?? 0));
+    setPpnPct(Number(r.ppn_pct ?? 0));
+    setPphFinalPct(Number(r.pph_final_pct ?? 0));
+    setAgentCommissionPct(Number(r.agent_commission_pct ?? 0));
+    setMarketingFeePct(Number(r.marketing_fee_pct ?? 0));
+    setCashKerasTrigger(String(r.cash_keras_trigger || 'Langsung dibayarkan saat pelunasan'));
+    setKprTrigger(String(r.kpr_trigger || 'Cair setelah akad KPR'));
+    setCashTempoReleasePct(Number(r.cash_tempo_release_pct ?? 80));
+    setLandownerAllotmentNote(
+      String(
+        r.landowner_allotment_note ||
+          'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.'
+      )
+    );
+    showMsg(`Memuat kontrak ${ag.landowner_name} ke form pengaturan.`);
+  };
+
+  const handleApplyTheParkPreset = () => {
+    setSchemeType('REV_SHARE_NET');
+    setSharePercentage(15);
+    setLandInstallmentPct(30);
+    setLandInstallmentMonths(12);
+    setPpnPct(0);
+    setPphFinalPct(0);
+    setAgentCommissionPct(0);
+    setMarketingFeePct(0);
+    setCashKerasTrigger('Langsung dibayarkan saat pelunasan');
+    setKprTrigger('Cair setelah akad KPR');
+    setCashTempoReleasePct(80);
+    setLandownerAllotmentNote(
+      'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.'
+    );
+    showMsg('Preset skema KSO (Net 15%, Lahan 30% / 12 bln, Cair Tempo 80%) diterapkan ke form.');
   };
 
   const handleSaveAgreement = async (e: React.FormEvent) => {
@@ -100,7 +169,21 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           landownerName: landownerName.trim() || 'Pemilik Lahan KSO',
           password: landownerPassword,
           schemeType,
-          sharePercentage: Number(sharePercentage || 35),
+          sharePercentage: Number(sharePercentage || 0),
+          deductionRules: {
+            ppn_pct: Number(ppnPct || 0),
+            pph_final_pct: Number(pphFinalPct || 0),
+            agent_commission_pct: Number(agentCommissionPct || 0),
+            marketing_fee_pct: Number(marketingFeePct || 0),
+            land_installment_pct: Number(landInstallmentPct || 0),
+            land_installment_months: Number(landInstallmentMonths || 0),
+            cash_keras_trigger: cashKerasTrigger.trim() || 'Langsung dibayarkan saat pelunasan',
+            kpr_trigger: kprTrigger.trim() || 'Cair setelah akad KPR',
+            cash_tempo_release_pct: Number(cashTempoReleasePct || 80),
+            landowner_allotment_note:
+              landownerAllotmentNote.trim() ||
+              'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.',
+          },
         }),
       });
       const json = await res.json();
@@ -108,7 +191,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
         showMsg(
           json.accountCreated
             ? 'Akun Pemilik Lahan dibuat & kontrak KSO disimpan.'
-            : 'Kontrak KSO berhasil disimpan.',
+            : 'Kontrak KSO & aturan pencairan berhasil disimpan.',
         );
         setLandownerPassword('');
         await loadAgreements();
@@ -181,20 +264,23 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5 text-sm">
       <div className="bg-white border border-warmborder rounded-2xl p-5 space-y-2">
         <div className="flex items-center gap-2">
-          <Landmark className="size-5 text-terracotta" />
+          <Landmark className="size-5 text-terracotta shrink-0" aria-hidden="true" />
           <h2 className="text-base font-extrabold text-espresso">
-            Pengaturan KSO Pemilik Lahan — {projectName}
+            Pengaturan KSO Pemilik Lahan: {projectName}
           </h2>
         </div>
-        <p className="text-xs text-warmmuted">
-          Tautkan akun <strong>Pemilik Lahan (LANDOWNER)</strong> ke proyek ini, catat termin bagi hasil, dan perbarui progres legalitas lahan agar tampil real-time di Portal Pemilik Lahan (Read-Only).
+        <p className="text-sm text-warmmuted leading-relaxed">
+          Atur porsi bagi hasil, alokasi pembayaran lahan, syarat pencairan (Cash Keras, KPR, dan ambang Cash Tempo), serta catat termin dan legalitas agar tampil real-time di Portal Pemilik Lahan (Read-Only).
         </p>
         {toast && (
-          <div className="p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-800 flex items-center gap-1.5">
-            <CheckCircle2 className="size-4 shrink-0" />
+          <div
+            role="status"
+            className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-900 flex items-center gap-2"
+          >
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
             <span>{toast}</span>
           </div>
         )}
@@ -202,90 +288,281 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
       {/* Daftar Kontrak Aktif */}
       {agreements.length > 0 && (
-        <div className="bg-white border border-warmborder rounded-2xl p-5 space-y-2">
-          <h3 className="text-xs font-bold uppercase tracking-wider text-warmmuted">
+        <div className="bg-white border border-warmborder rounded-2xl p-5 space-y-3">
+          <h3 className="text-sm font-bold text-warmmuted">
             Kontrak KSO Terdaftar ({agreements.length})
           </h3>
-          {agreements.map((a) => (
-            <div key={a.id} className="p-3 rounded-xl bg-sandstone/40 border border-warmborder flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div>
-                <strong className="text-espresso">{a.landowner_name}</strong> ({a.landowner_email})
-              </div>
-              <span className="px-2 py-0.5 rounded bg-amber-100 text-terracotta font-bold">
-                {a.scheme_type} · {a.share_percentage}%
-              </span>
-            </div>
-          ))}
+          <div className="space-y-2">
+            {agreements.map((a) => {
+              const r = parseRules(a.deduction_rules);
+              const tempoPct = Number(r.cash_tempo_release_pct ?? 80);
+              const landPct = Number(r.land_installment_pct ?? 0);
+              const landM = Number(r.land_installment_months ?? 0);
+              return (
+                <div
+                  key={a.id}
+                  className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder flex flex-wrap items-center justify-between gap-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="font-bold text-espresso">
+                      {a.landowner_name}{' '}
+                      <span className="font-normal text-warmmuted">({a.landowner_email})</span>
+                    </p>
+                    <p className="text-xs text-warmmuted mt-0.5">
+                      Bagi Hasil: <strong className="text-terracotta">{a.share_percentage}%</strong> ({a.scheme_type})
+                      {landPct > 0 ? ` · Lahan ${landPct}% (${landM} bln)` : ''} · Cair Tempo {tempoPct}%
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => handleEditAgreement(a)}
+                    className="min-h-10 px-3 rounded-xl border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Pencil className="size-3.5" aria-hidden="true" />
+                    <span>Ubah Aturan</span>
+                  </button>
+                </div>
+              );
+            })}
+          </div>
         </div>
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-        {/* Form 1: Kontrak KSO */}
-        <form onSubmit={handleSaveAgreement} className="bg-white border border-warmborder rounded-2xl p-4 space-y-3">
-          <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
-            <Plus className="size-4 text-terracotta" /> 1. Tautkan Kontrak KSO
-          </h3>
-          <input
-            type="email"
-            required
-            value={landownerEmail}
-            onChange={(e) => setLandownerEmail(e.target.value)}
-            placeholder="Email akun Pemilik Lahan"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
-          />
-          <input
-            type="text"
-            value={landownerName}
-            onChange={(e) => setLandownerName(e.target.value)}
-            placeholder="Nama Pemilik Lahan"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
-          />
-          <input
-            type="password"
-            value={landownerPassword}
-            onChange={(e) => setLandownerPassword(e.target.value)}
-            placeholder="Password akun (min. 8, hanya jika akun baru)"
-            autoComplete="new-password"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
-          />
-          <select
-            value={schemeType}
-            onChange={(e) => setSchemeType(e.target.value as any)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
-          >
-            <option value="REV_SHARE_NET">Bagi Hasil Net (%)</option>
-            <option value="REV_SHARE_GROSS">Bagi Hasil Gross (%)</option>
-            <option value="UNIT_SPLIT">Bagi Unit / Kavling</option>
-            <option value="PER_UNIT_RELEASE">Bayar Bertahap per Unit</option>
-          </select>
-          <input
-            type="number"
-            min={0}
-            max={100}
-            value={sharePercentage}
-            onChange={(e) => setSharePercentage(Number(e.target.value))}
-            placeholder="Porsi Pemilik Lahan (%)"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
-          />
+        {/* Form 1: Kontrak KSO & Aturan Pencairan Adjustable */}
+        <form onSubmit={handleSaveAgreement} className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3 lg:col-span-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
+              <Plus className="size-4 text-terracotta" aria-hidden="true" /> 1. Kontrak &amp; Skema KSO
+            </h3>
+            <button
+              type="button"
+              onClick={handleApplyTheParkPreset}
+              className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold cursor-pointer hover:bg-amber-100"
+            >
+              Isi Preset 15% / 30%
+            </button>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="kso-email" className="text-xs font-semibold text-warmmuted">Email Pemilik Lahan</label>
+            <input
+              id="kso-email"
+              type="email"
+              required
+              value={landownerEmail}
+              onChange={(e) => setLandownerEmail(e.target.value)}
+              placeholder="landowner@proyek.co.id"
+              className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="kso-name" className="text-xs font-semibold text-warmmuted">Nama Pemilik Lahan</label>
+            <input
+              id="kso-name"
+              type="text"
+              value={landownerName}
+              onChange={(e) => setLandownerName(e.target.value)}
+              placeholder="Nama pemilik lahan"
+              className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="kso-pass" className="text-xs font-semibold text-warmmuted">Password Akun Baru (opsional)</label>
+            <input
+              id="kso-pass"
+              type="password"
+              value={landownerPassword}
+              onChange={(e) => setLandownerPassword(e.target.value)}
+              placeholder="Min. 8 karakter jika akun belum ada"
+              autoComplete="new-password"
+              className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
+            />
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-1">
+              <label htmlFor="kso-scheme" className="text-xs font-semibold text-warmmuted">Skema</label>
+              <select
+                id="kso-scheme"
+                value={schemeType}
+                onChange={(e) => setSchemeType(e.target.value as any)}
+                className="w-full min-h-10 px-2.5 rounded-xl border border-warmborder text-sm bg-white text-espresso"
+              >
+                <option value="REV_SHARE_NET">Bagi Hasil Bersih</option>
+                <option value="REV_SHARE_GROSS">Bagi Hasil Gross</option>
+                <option value="UNIT_SPLIT">Bagi Unit / Kavling</option>
+                <option value="PER_UNIT_RELEASE">Bayar per Unit</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="kso-pct" className="text-xs font-semibold text-warmmuted">Bagi Hasil (%)</label>
+              <input
+                id="kso-pct"
+                type="number"
+                step="0.1"
+                min={0}
+                max={100}
+                value={sharePercentage}
+                onChange={(e) => setSharePercentage(Number(e.target.value))}
+                className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
+              />
+            </div>
+          </div>
+
+          <div className="p-3 rounded-xl bg-sandstone/40 border border-warmborder space-y-2.5">
+            <p className="text-xs font-bold text-espresso">Pembayaran Lahan &amp; Syarat Cair (Adjustable)</p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <label htmlFor="kso-land-pct" className="text-xs text-warmmuted">Alokasi Lahan (%)</label>
+                <input
+                  id="kso-land-pct"
+                  type="number"
+                  step="0.5"
+                  min={0}
+                  max={100}
+                  value={landInstallmentPct}
+                  onChange={(e) => setLandInstallmentPct(Number(e.target.value))}
+                  className="w-full min-h-10 px-2.5 rounded-lg border border-warmborder text-sm bg-white text-espresso"
+                />
+              </div>
+              <div className="space-y-1">
+                <label htmlFor="kso-land-months" className="text-xs text-warmmuted">Tenor Lahan (Bln)</label>
+                <input
+                  id="kso-land-months"
+                  type="number"
+                  min={0}
+                  max={120}
+                  value={landInstallmentMonths}
+                  onChange={(e) => setLandInstallmentMonths(Number(e.target.value))}
+                  className="w-full min-h-10 px-2.5 rounded-lg border border-warmborder text-sm bg-white text-espresso"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="kso-tempo-pct" className="text-xs text-warmmuted">
+                Ambang Cair Cash Tempo / Escrow (%)
+              </label>
+              <input
+                id="kso-tempo-pct"
+                type="number"
+                min={1}
+                max={100}
+                value={cashTempoReleasePct}
+                onChange={(e) => setCashTempoReleasePct(Number(e.target.value))}
+                className="w-full min-h-10 px-2.5 rounded-lg border border-warmborder text-sm bg-white text-espresso"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="kso-cash-trigger" className="text-xs text-warmmuted">Syarat Cair Cash Keras</label>
+              <input
+                id="kso-cash-trigger"
+                type="text"
+                value={cashKerasTrigger}
+                onChange={(e) => setCashKerasTrigger(e.target.value)}
+                className="w-full min-h-10 px-2.5 rounded-lg border border-warmborder text-sm bg-white text-espresso"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="kso-kpr-trigger" className="text-xs text-warmmuted">Syarat Cair KPR</label>
+              <input
+                id="kso-kpr-trigger"
+                type="text"
+                value={kprTrigger}
+                onChange={(e) => setKprTrigger(e.target.value)}
+                className="w-full min-h-10 px-2.5 rounded-lg border border-warmborder text-sm bg-white text-espresso"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label htmlFor="kso-allot-note" className="text-xs text-warmmuted">Catatan Jatah Pemilik Lahan</label>
+              <input
+                id="kso-allot-note"
+                type="text"
+                value={landownerAllotmentNote}
+                onChange={(e) => setLandownerAllotmentNote(e.target.value)}
+                className="w-full min-h-10 px-2.5 rounded-lg border border-warmborder text-sm bg-white text-espresso"
+              />
+            </div>
+
+            <div className="pt-1 border-t border-warmborder/70">
+              <p className="text-xs text-warmmuted mb-1.5">
+                Potongan Tambahan (%, isi 0 jika % Net sudah bersih di luar pajak/komisi):
+              </p>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  aria-label="PPN persen"
+                  value={ppnPct}
+                  onChange={(e) => setPpnPct(Number(e.target.value))}
+                  placeholder="PPN %"
+                  className="w-full min-h-9 px-2.5 rounded-lg border border-warmborder text-xs bg-white text-espresso"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  aria-label="PPh Final persen"
+                  value={pphFinalPct}
+                  onChange={(e) => setPphFinalPct(Number(e.target.value))}
+                  placeholder="PPh %"
+                  className="w-full min-h-9 px-2.5 rounded-lg border border-warmborder text-xs bg-white text-espresso"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  aria-label="Komisi Agen persen"
+                  value={agentCommissionPct}
+                  onChange={(e) => setAgentCommissionPct(Number(e.target.value))}
+                  placeholder="Komisi %"
+                  className="w-full min-h-9 px-2.5 rounded-lg border border-warmborder text-xs bg-white text-espresso"
+                />
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  max={100}
+                  aria-label="Marketing Fee persen"
+                  value={marketingFeePct}
+                  onChange={(e) => setMarketingFeePct(Number(e.target.value))}
+                  placeholder="Marketing %"
+                  className="w-full min-h-9 px-2.5 rounded-lg border border-warmborder text-xs bg-white text-espresso"
+                />
+              </div>
+            </div>
+          </div>
+
           <button
             type="submit"
             disabled={saving}
-            className="w-full h-9 rounded-xl bg-espresso text-white text-xs font-bold cursor-pointer"
+            className="w-full min-h-11 rounded-xl bg-espresso text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
           >
             Simpan Kontrak KSO
           </button>
         </form>
 
         {/* Form 2: Catat Termin Bagi Hasil */}
-        <form onSubmit={handleRecordSettlement} className="bg-white border border-warmborder rounded-2xl p-4 space-y-3">
+        <form onSubmit={handleRecordSettlement} className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3 self-start">
           <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
-            <Landmark className="size-4 text-terracotta" /> 2. Catat Termin Bagi Hasil
+            <Landmark className="size-4 text-terracotta" aria-hidden="true" /> 2. Catat Termin Bagi Hasil
           </h3>
           <select
             required
+            aria-label="Pilih kontrak pemilik lahan"
             value={settlementAgreementId}
             onChange={(e) => setSettlementAgreementId(e.target.value)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           >
             {agreements.length === 0 && <option value="">Belum ada kontrak KSO</option>}
             {agreements.map((a) => (
@@ -296,9 +573,10 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           </select>
           <select
             required
+            aria-label="Pilih kode kavling"
             value={settlementUnit}
             onChange={(e) => setSettlementUnit(e.target.value)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           >
             <option value="">Pilih Kode Kavling</option>
             {unitOptions.map((u) => (
@@ -308,49 +586,53 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             ))}
           </select>
           <select
+            aria-label="Pilih tahap pembayaran"
             value={settlementMilestone}
             onChange={(e) => setSettlementMilestone(e.target.value as any)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           >
             <option value="BOOKING">Booking Fee</option>
             <option value="DP">Down Payment (DP)</option>
-            <option value="KPR_DISBURSEMENT">Pencairan KPR Bank</option>
-            <option value="CASH_TERMIN">Termin Tunai</option>
+            <option value="KPR_DISBURSEMENT">Pencairan Akad KPR</option>
+            <option value="CASH_TERMIN">Termin Cash Tempo / Cash Keras</option>
           </select>
           <input
             type="number"
             min={0}
+            aria-label="Dana masuk bruto"
             value={settlementGross}
             onChange={(e) => setSettlementGross(Number(e.target.value))}
             placeholder="Dana Masuk Bruto (Rp)"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           />
           <select
+            aria-label="Status pencairan"
             value={settlementStatus}
             onChange={(e) => setSettlementStatus(e.target.value as any)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           >
-            <option value="ESCROW">Tertahan di Escrow</option>
-            <option value="PAID">Sudah Dicairkan (Paid)</option>
+            <option value="ESCROW">Dana Ditahan (Escrow)</option>
+            <option value="PAID">Sudah Dicairkan (Cair)</option>
           </select>
           <button
             type="submit"
             disabled={saving}
-            className="w-full h-9 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer"
+            className="w-full min-h-11 rounded-xl bg-terracotta text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
           >
             Catat Mutasi Bagi Hasil
           </button>
         </form>
 
         {/* Form 3: Milestone Legalitas */}
-        <form onSubmit={handleSaveMilestone} className="bg-white border border-warmborder rounded-2xl p-4 space-y-3">
+        <form onSubmit={handleSaveMilestone} className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3 self-start">
           <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
-            <ShieldCheck className="size-4 text-olive" /> 3. Progres Legalitas Lahan
+            <ShieldCheck className="size-4 text-olive" aria-hidden="true" /> 3. Progres Legalitas Lahan
           </h3>
           <select
+            aria-label="Kode milestone legalitas"
             value={milestoneCode}
             onChange={(e) => setMilestoneCode(e.target.value as any)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           >
             <option value="KKPR">KKPR / Izin Lokasi</option>
             <option value="PBG">PBG / IMB</option>
@@ -360,24 +642,26 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           </select>
           <input
             type="text"
+            aria-label="Judul milestone legalitas"
             value={milestoneTitle}
             onChange={(e) => setMilestoneTitle(e.target.value)}
             placeholder="Judul Milestone"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           />
           <select
+            aria-label="Status milestone legalitas"
             value={milestoneStatus}
             onChange={(e) => setMilestoneStatus(e.target.value as any)}
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           >
-            <option value="PENDING">PENDING</option>
-            <option value="IN_PROGRESS">IN_PROGRESS</option>
-            <option value="VERIFIED">VERIFIED</option>
+            <option value="PENDING">Belum Dimulai (Pending)</option>
+            <option value="IN_PROGRESS">Sedang Diproses</option>
+            <option value="VERIFIED">Selesai &amp; Terverifikasi</option>
           </select>
           <button
             type="submit"
             disabled={saving}
-            className="w-full h-9 rounded-xl bg-olive text-white text-xs font-bold cursor-pointer"
+            className="w-full min-h-11 rounded-xl bg-olive text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
           >
             Perbarui Status Legal
           </button>

@@ -3,6 +3,21 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-268 | 2026-12-10 | Sinkron `main` ← `origin/IT-kantor`, Audit Bagian A (3 Lapis), Rombak Dashboard Landowner + Admin KSO Adjustable, & Deploy `hades`
+- Oleh: Saya (IT-kantor)
+- Status: selesai (merged ke `main`, pushed `origin/main`, deployed frontend + backend ke `hades`)
+- Ubah:
+  - Merge `origin/IT-kantor` (`333e671`) ke `main` (`530f6ce`, 0 bentrok kode; `progress.md` dirapikan).
+  - Audit read-only Bagian A (3 lapis repo + DB `hades` + server live): ditemukan 2 temuan kritis di DB produksi `hades` (`spkb_number_counters` migrasi `0051` hilang & 11 kolom `payment_invoices` migrasi `0053` hilang) — dilaporkan di `audit-bagian-a.md`, belum disentuh menunggu izin migrasi DB.
+  - `server/kso.ts`: tambah `parseDeductionTotalPct`, `parsePayoutRules` (syarat cair adjustable per proyek: Cash Keras langsung, KPR setelah akad, Cash Tempo escrow ambang default `80%`, alokasi pembayaran lahan `%`/`bulan`, catatan PPJB jatah pemilik lahan), & `calculateKsoUnitShare`; perkaya `getKsoProjectSummary` (`confirmedEntitlement`, `estimatedEntitlement`, `totalPending`, `disbursementRows` tanpa PII, `payoutRules`, `formulaLabel`); bersihkan `paymentScheme`/`kprStatus`/`kprBank` unit tersedia.
+  - `src/components/kso/KsoAgreementAdminPanel.tsx`: tambah tombol `Ubah Aturan` kontrak terdaftar, preset `15% Net / 30% Lahan (12 bln) / Cair Tempo 80%`, & form adjustable (bagi hasil, alokasi lahan, tenor, ambang cair Cash Tempo, syarat Cash Keras/KPR, catatan jatah PPJB, potongan tambahan).
+  - `src/components/kso/LandownerKsoPortalPage.tsx`: rombak mobile-first & antislop (bahasa awam, ikon `(i)` tap-friendly, 4 kartu ringkasan dengan progress bar & keterangan nilai nol, peta per cluster + legenda warna/ikon/teks + filter counter + lencana `Jatah Anda`, panel detail berurutan baru + bottom sheet HP `< lg` + Escape close, bagian baru Rincian Pencairan per unit terjual tanpa PII, font isi ≥14px + kontras WCAG AA dark/light, cetak PDF identik layar).
+  - `src/components/mobile/PwaInstallBanner.tsx`: dismiss permanen (`dsos_pwa_install_dismissed_v2`), cek dismiss pada `beforeinstallprompt`, pindah sisi kiri desktop (`md:left-4`), `print:hidden`.
+  - `tests/kso-landowner.test.ts`: 7 tes unit (`36 expect()`).
+- Alasan/keputusan: mengikuti brief PDF 10 Des 2026 + aturan KSO final user (net 15% bersih di luar PPN/PPh/komisi/lainnya, 30% pembayaran lahan 1 tahun s.d. lunas, Cash Keras langsung, KPR akad, Cash Tempo escrow cair 80% adjustable, jatah PPJB skema tempo KSO) agar seluruh parameter bisa diatur dari Admin Panel per developer/proyek.
+- Verifikasi: `bun test tests/kso-landowner.test.ts` (7 pass, 36 expect), `bun run typecheck` (exit 0), `bun run build` (`4.17s`), `bun build server/index.ts --target=node` (`561 modules`, `9.16 MB`) + `node --check`, `EM_DASH_HITS=0`, kontras WCAG AA `contrast-check.py` (≥4.5:1), deploy & health check `hades`.
+- Berikutnya: konfirmasi user untuk backup DB & jalankan migrasi `0051` + `0053` di `hades` (Bagian A); SM/Admin dapat langsung set skema Net 15% / Lahan 30% / Tempo 80% di menu Pengaturan KSO.
+
 ## P-267 | 2026-12-10 | Jalur Proyek Tahap 2-8 Server-Backed + Gate Role SM/ADMIN/DIREKSI
 - Oleh: Tim (IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
