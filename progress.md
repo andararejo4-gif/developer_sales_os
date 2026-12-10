@@ -5,11 +5,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-273 | 2026-12-10 | Auto-Generate Surat Cinta 99 & Riset Pasar dari Dokumen Proyek & Koordinat GPS
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (ter-push ke `origin/IT-kantor`; belum deploy ke `contabo-vps`)
+- Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`)
 - Ubah: `server/project-intelligence.ts` + `tests/project-intelligence.test.ts` (baru: ekstraksi teks brosur/pricelist via `doc-extractor.py`, lookup POI OpenStreetMap dari titik koordinat GPS proyek, generator `buildDynamicMarketResearchReport` dinamis per segmen/kota/unit tanpa hardcoded Sukoharjo, & `buildClaimLedgerFromPoints`), `server/index.ts` (endpoint `POST /api/tenant/projects/generate-stages` yang menyimpan `surat_cinta_99` & `riset_pasar` ke `sales_os.project_stage_outputs`), `src/lib/projects/project-stages.ts` (`generateProjectIntelligenceStages`), `src/components/JalurProyek.tsx` (otomatis panggil generator saat `Simpan Dokumen` & `Regen`), `src/components/MarketResearchViewer.tsx` (hapus hardcoded `Sukoharjo & Solo Raya` & sambungkan tombol `Regenerate` ke server), `src/components/LoveLetterViewerModal.tsx` (fix race condition muat data server & tambah tombol `Regenerate Dokumen & GPS`).
 - Alasan/keputusan: sebelumnya `Simpan Dokumen` tidak men-generate Surat Cinta & Riset Pasar, sedangkan `MarketResearchViewer` memakai template statis The Park Sukoharjo dan `LoveLetterViewerModal` hanya melakukan replace string di client.
-- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (13 pass, 0 fail), `bun build server/index.ts --target=node` (560 modules, `9.18 MB`) + `node --check`, `rtk bun run build` (`✓ built in 3.06s`, exit 0).
-- Berikutnya: deploy backend + frontend ke `contabo-vps` bila disetujui user, lalu klik `Simpan Dokumen` di *Green Gumulan* dan cek `Surat Cinta 99` + `Riset Pasar`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (13 pass, 0 fail), `bun build server/index.ts --target=node` (560 modules, `9.18 MB`) + `node --check`, `rtk bun run build` (`✓ built in 3.06s`, exit 0); deploy backend + frontend ke `contabo-vps` → `pid 4329` `online`, `HEALTH:ok`, `GEN_EP:401`, `ASSET_JALUR/MR/LL:200`, `HERMES:active`, `BAILEYS` 2 sesi utuh.
+- Berikutnya: hard-refresh browser, lalu klik `Simpan Dokumen` di *Green Gumulan* dan cek `Surat Cinta 99` + `Riset Pasar`.
 
 ## P-272 | 2026-12-10 | Fix Proyek DB Tertimpa 3 Proyek Default Saat Simpan Dokumen / Status (`App.tsx` & `JalurProyek.tsx`)
 - Oleh: Saya (cerberus/IT-kantor)
