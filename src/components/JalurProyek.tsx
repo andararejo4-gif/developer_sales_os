@@ -1004,7 +1004,7 @@ export function JalurProyek({
                       Dokumen &amp; Parameter Proyek
                     </h3>
                     <p className="text-[11px] text-warmmuted">
-                      {project?.nama || projectName}
+                      {project?.nama || projectName} · Maks. ukuran berkas <strong>15 MB</strong>
                     </p>
                   </div>
                 </div>
@@ -1041,8 +1041,7 @@ export function JalurProyek({
                         {katalogInput.trim() || "Belum ada berkas brosur"}
                       </p>
                       <p className="text-[10px] text-warmmuted mt-0.5">
-                        Denah arsitektur, visual fasad 3D, dan spesifikasi
-                        material
+                        Denah arsitektur, fasad 3D &amp; spesifikasi · PDF/PNG/JPG/WEBP (Maks. 15 MB)
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
@@ -1106,8 +1105,7 @@ export function JalurProyek({
                         {pricelistInput.trim() || "Belum ada berkas pricelist"}
                       </p>
                       <p className="text-[10px] text-warmmuted mt-0.5">
-                        Harga: {project?.kisaranHarga || "Rp 450 Jt - Rp 1 M"}{" "}
-                        (Cash Keras, Tempo 6/12/24 Bulan)
+                        Harga: {project?.kisaranHarga || "Rp 450 Jt - Rp 1 M"} · XLSX/CSV/PDF (Maks. 15 MB)
                       </p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">

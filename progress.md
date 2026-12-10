@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-278 | 2026-12-10 | Tampilkan Keterangan Batas Maksimal 15 MB & Format Berkas pada Modal Dokumen Proyek
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
+- Ubah: `src/components/JalurProyek.tsx` (tambahkan label `Maks. ukuran berkas 15 MB` di header modal *Dokumen & Parameter Proyek*, serta `PDF/PNG/JPG/WEBP (Maks. 15 MB)` pada Brosur dan `XLSX/CSV/PDF (Maks. 15 MB)` pada Pricelist sesuai `PROJECT_DOC_MAX_BYTES` server).
+- Alasan/keputusan: memudahkan user mengetahui batas ukuran maksimal file sebelum mengunggah dokumen proyek.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.48s`, `index-DW3oJqRl.js`, `JalurProyek-DMy0d5AF.js`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-277 | 2026-12-10 | Fix Double-Encode JSONB `cluster_coords` di `PATCH /api/tenant/projects/cluster-coords` & DB Produksi
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`)
