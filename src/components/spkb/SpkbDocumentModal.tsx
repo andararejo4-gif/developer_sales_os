@@ -75,6 +75,33 @@ function getAuthHeaders(): HeadersInit {
 const normAlnum = (raw?: string) => String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 const looseKey = (raw?: string) => normAlnum(raw).replace(/(\d+)/g, (m) => String(Number(m)));
 
+const ID_MONTH_NAMES = [
+  'januari',
+  'februari',
+  'maret',
+  'april',
+  'mei',
+  'juni',
+  'juli',
+  'agustus',
+  'september',
+  'oktober',
+  'november',
+  'desember',
+];
+
+function parseIdDateLabel(label?: string): Date | null {
+  const m = String(label || '')
+    .trim()
+    .toLowerCase()
+    .match(/^(\d{1,2})\s+([a-z]+)\s+(\d{4})$/);
+  if (!m) return null;
+  const mi = ID_MONTH_NAMES.indexOf(m[2]);
+  if (mi < 0) return null;
+  const d = new Date(Number(m[3]), mi, Number(m[1]));
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
 function matchLeadUnit(units: SpkbUnitOption[], hint?: string): SpkbUnitOption | null {
   const target = looseKey(hint);
   if (!target) return null;
@@ -166,16 +193,11 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [approverEmail, setApproverEmail] = useState('');
   const [paymentRows, setPaymentRows] = useState<Array<SpkbPaymentRow & { stageKey: string; source: string }>>([]);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [paymentBusy, setPaymentBusy] = useState(false);
 
   const locked = docStatus === 'ISSUED' || docStatus === 'CANCELLED' || docStatus === 'MENUNGGU_PERSETUJUAN';
-  const emailLower = String(session?.email || '').toLowerCase();
-  const canApprove =
-    docStatus === 'MENUNGGU_PERSETUJUAN' &&
-    (emailLower === approverEmail.toLowerCase() || ['IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role));
   const canManagePayments = docStatus === 'ISSUED' && (doc.paymentMethod === 'CASH_KERAS' || doc.paymentMethod === 'CASH_TEMPO');
 
   useEffect(() => {
@@ -240,7 +262,6 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
             units: snapshot,
           });
           setDocStatus((existing.status as SpkbDocumentStatus) || 'DRAFT');
-          setApproverEmail(String(existing.sales_in_house_email || ''));
           setPaymentRows([]);
           setPaymentOpen(false);
           setSelectedUnitCodes(snapshot.map((u: any) => String(u.unitCode)));
@@ -286,7 +307,6 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
             monthlyInstallmentIdr: money.monthlyInstallmentIdr,
           });
           setDocStatus('DRAFT');
-          setApproverEmail('');
           setPaymentRows([]);
           setPaymentOpen(false);
           setSelectedUnitCodes(matched ? [matched.unitCode] : []);
@@ -395,15 +415,20 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
   };
 
   const cashKerasDueLabel = useMemo(() => {
-    if (doc.paymentMethod !== 'CASH_KERAS' || !doc.dpPaidAt) return '';
-    const base = new Date(`${doc.dpPaidAt}T00:00:00`);
-    if (Number.isNaN(base.getTime())) return '';
+    if (doc.paymentMethod !== 'CASH_KERAS') return '';
+    let base: Date | null = null;
+    if (doc.dpPaidAt) {
+      const parsed = new Date(`${doc.dpPaidAt}T00:00:00`);
+      if (!Number.isNaN(parsed.getTime())) base = parsed;
+    }
+    if (!base) base = parseIdDateLabel(doc.signingDateLabel);
+    if (!base) base = new Date();
     return addCalendarMonth(base, 1).toLocaleDateString('id-ID', {
       day: 'numeric',
       month: 'long',
       year: 'numeric',
     });
-  }, [doc.paymentMethod, doc.dpPaidAt]);
+  }, [doc.paymentMethod, doc.dpPaidAt, doc.signingDateLabel]);
 
   const schedule = useMemo(() => {
     if (doc.paymentMethod !== 'CASH_TEMPO') return [];
@@ -491,36 +516,7 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     }
   };
 
-  const handleSubmit = async (): Promise<boolean> => {
-    if (validationIssues.length) {
-      setError(validationIssues[0].message);
-      return false;
-    }
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const { res, json } = await postSpkb('/api/spkb/documents/submit', buildPayload());
-      if (!res.ok || !json.ok) {
-        setError(json.error || 'Gagal mengajukan SPKB.');
-        return false;
-      }
-      const saved = json.document;
-      setDocStatus('MENUNGGU_PERSETUJUAN');
-      setApproverEmail(String(json.approverEmail || saved?.sales_in_house_email || ''));
-      setNotice(
-        `SPKB diajukan. Menunggu persetujuan Sales In-House${json.approverEmail ? ` (${json.approverEmail})` : ''}.`
-      );
-      return true;
-    } catch {
-      setError('Gagal terhubung ke server.');
-      return false;
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleApprove = async (): Promise<boolean> => {
+  const handleIssue = async (): Promise<boolean> => {
     if (validationIssues.length) {
       setError(validationIssues[0].message);
       return false;
@@ -531,7 +527,7 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     try {
       const { res, json } = await postSpkb('/api/spkb/documents/approve', buildPayload());
       if (!res.ok || !json.ok) {
-        setError(json.error || 'Gagal menyetujui SPKB.');
+        setError(json.error || 'Gagal menerbitkan SPKB.');
         return false;
       }
       const saved = json.document;
@@ -544,33 +540,6 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
     } catch {
       setError('Gagal terhubung ke server.');
       return false;
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const handleReject = async () => {
-    const reason = window.prompt('Alasan penolakan SPKB (wajib, tercatat di audit):');
-    if (!reason || !reason.trim()) return;
-    setSaving(true);
-    setError(null);
-    setNotice(null);
-    try {
-      const res = await fetch('/api/spkb/documents/reject', {
-        method: 'POST',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ leadId: lead.id, reason: reason.trim() }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) {
-        setError(json.error || 'Gagal menolak SPKB.');
-        return;
-      }
-      setDocStatus('DRAFT');
-      setNotice('SPKB ditolak dan dikembalikan ke Draft untuk diperbaiki.');
-    } catch {
-      setError('Gagal terhubung ke server.');
     } finally {
       setSaving(false);
     }
@@ -1133,8 +1102,13 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                         </div>
                         <div className="sm:col-span-2">
                           <label className="font-bold text-espresso block mb-1">Batas Pelunasan Cash Keras</label>
-                          <div className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone/50 flex items-center font-semibold">
-                            {cashKerasDueLabel || 'Belum diketahui — pelunasan maksimal 1 bulan kalender setelah DP dikonfirmasi'}
+                          <div className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone/50 flex items-center gap-2 font-semibold">
+                            <span>{cashKerasDueLabel}</span>
+                            {!doc.dpPaidAt && (
+                              <span className="text-[10px] text-warmmuted font-normal">
+                                (perkiraan 1 bulan dari tanggal tanda tangan)
+                              </span>
+                            )}
                           </div>
                         </div>
                       </>
@@ -1323,43 +1297,16 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                   <span>{saving ? 'Memproses...' : 'Simpan Draft'}</span>
                 </button>
               )}
-              {(docStatus === 'DRAFT' || docStatus === 'CANCELLED') && (
+              {docStatus !== 'ISSUED' && (
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => void handleSubmit()}
+                  onClick={() => void handleIssue()}
                   className="h-9 px-4 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <Send className="size-3.5" />
-                  <span>{saving ? 'Memproses...' : 'Ajukan Persetujuan'}</span>
+                  <span>{saving ? 'Memproses...' : 'Terbitkan SPKB'}</span>
                 </button>
-              )}
-              {docStatus === 'MENUNGGU_PERSETUJUAN' && canApprove && (
-                <>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleApprove()}
-                    className="h-9 px-4 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <CheckCircle2 className="size-3.5" />
-                    <span>{saving ? 'Memproses...' : 'Setujui & Terbitkan'}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => void handleReject()}
-                    className="h-9 px-3 rounded-xl bg-white border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                  >
-                    <Ban className="size-3.5" />
-                    <span>Tolak</span>
-                  </button>
-                </>
-              )}
-              {docStatus === 'MENUNGGU_PERSETUJUAN' && !canApprove && (
-                <span className="text-[11px] text-amber-700 font-semibold">
-                  Menunggu persetujuan Sales In-House{approverEmail ? ` (${approverEmail})` : ''}.
-                </span>
               )}
               {canManagePayments && (
                 <button

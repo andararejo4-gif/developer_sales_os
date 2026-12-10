@@ -47,6 +47,11 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../lib/navigation/router';
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 import type {
   ContentCalendarPlan,
   ContentSlot,
@@ -81,6 +86,7 @@ export function ContentCalendarViewer({
   onDataChanged,
 }: ContentCalendarViewerProps) {
   const userScope = `${projectId}_${userEmail.toLowerCase().replace(/[^a-z0-9]/g, '_')}`;
+  const canManageStage = canManageProjectStages(userRole);
   const wibCal = getWibCalendarInfo();
   const totalDaysInMonth = isDemoMode ? 8 : wibCal.daysInMonth;
 
@@ -160,7 +166,26 @@ export function ContentCalendarViewer({
     });
   }, [projectId, track, isDemoMode, totalDaysInMonth, userEmail, wibCal.daysInMonth, wibCal.monthNameId, wibCal.year]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      const state = states?.find((s) => s.stageKey === 'kalender_konten');
+      if (cancelled || !state) return;
+      const stored = (state.payload as { calendar?: ContentCalendarPlan }).calendar;
+      if (!stored || !Array.isArray(stored.slots) || stored.slots.length === 0) return;
+      setCalendar(stored);
+      savePersistedState(`devos_cal_plan_${projectId}`, stored);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   const handleInitCalendar = () => {
+    if (!canManageStage) {
+      setToastMessage('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat menginisialisasi kalender konten proyek.');
+      return;
+    }
     const newPlan = initProjectCalendar(projectId);
     const slots = generateContentCalendarSlots(
       track,
@@ -174,6 +199,10 @@ export function ContentCalendarViewer({
     };
     setCalendar(fullPlan);
     savePersistedState(`devos_cal_plan_${projectId}`, fullPlan);
+    void saveProjectStageState(projectId, 'kalender_konten', {
+      status: 'COMPLETED',
+      payload: { calendar: fullPlan },
+    });
     setToastMessage(`Kalender konten ${wibCal.daysInMonth} hari (${wibCal.monthNameId} ${wibCal.year}) berhasil diaktifkan!`);
   };
 
@@ -475,7 +504,7 @@ export function ContentCalendarViewer({
         'X-User-Email': userEmail,
         'X-User-Role': userRole,
       };
-      await Promise.all([
+      const responses = await Promise.all([
         fetch('/api/se/content-slots', {
           method: 'POST',
           headers,
@@ -495,11 +524,15 @@ export function ContentCalendarViewer({
           }),
         }),
       ]);
+      if (responses.some((r) => !r.ok)) {
+        setToastMessage('Tautan tersimpan lokal, tetapi gagal sinkron ke server. Coba simpan ulang.');
+        return;
+      }
       if (onDataChanged) onDataChanged();
+      setToastMessage('Tautan posting tersimpan ke database akun Anda & tercatat di Laporan Harian SE!');
     } catch {
-      /* ignore fallback */
+      setToastMessage('Tautan tersimpan lokal, tetapi gagal sinkron ke server. Coba simpan ulang.');
     }
-    setToastMessage('Tautan posting tersimpan ke database akun Anda & tercatat di Laporan Harian SE!');
   };
 
   // Tandai langsung "Sudah Upload" tanpa wajib menempel link
@@ -523,7 +556,7 @@ export function ContentCalendarViewer({
         'X-User-Email': userEmail,
         'X-User-Role': userRole,
       };
-      await Promise.all([
+      const responses = await Promise.all([
         fetch('/api/se/content-slots', {
           method: 'POST',
           headers,
@@ -543,11 +576,15 @@ export function ContentCalendarViewer({
           }),
         }),
       ]);
+      if (responses.some((r) => !r.ok)) {
+        setToastMessage(`Status "${slot.title}" tersimpan lokal, tetapi gagal sinkron ke server.`);
+        return;
+      }
       if (onDataChanged) onDataChanged();
+      setToastMessage(`Konten "${slot.title}" ditandai Sudah Upload ✓`);
     } catch {
-      /* ignore */
+      setToastMessage(`Status "${slot.title}" tersimpan lokal, tetapi gagal sinkron ke server.`);
     }
-    setToastMessage(`Konten "${slot.title}" ditandai Sudah Upload ✓`);
   };
 
   // Trigger manual/uji coba generate Foto (Carousel) atau Video (Reels) via Hermes Worker
@@ -619,6 +656,10 @@ export function ContentCalendarViewer({
   const [isGeneratingWeek, setIsGeneratingWeek] = useState(false);
 
   const handleGenerateWeek = async (weekNumber: number) => {
+    if (!canManageStage) {
+      setToastMessage('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat generate kalender mingguan.');
+      return;
+    }
     setIsGeneratingWeek(true);
     try {
       const res = await fetch('/api/se/content-slots/generate-week', {
@@ -650,7 +691,7 @@ export function ContentCalendarViewer({
         setSlotMediaMap((prev) => ({ ...prev, ...nextMedia }));
         setCalendar((prev) => {
           if (!prev) return null;
-          return {
+          const nextPlan = {
             ...prev,
             slots: prev.slots.map((s) => {
               const r = byId.get(s.id);
@@ -665,6 +706,12 @@ export function ContentCalendarViewer({
                 : s;
             }),
           };
+          savePersistedState(`devos_cal_plan_${projectId}`, nextPlan);
+          void saveProjectStageState(projectId, 'kalender_konten', {
+            status: 'COMPLETED',
+            payload: { calendar: nextPlan },
+          });
+          return nextPlan;
         });
         setToastMessage(`Kalender AI Minggu ke-${weekNumber} (7 hari) berhasil digenerate!`);
       }

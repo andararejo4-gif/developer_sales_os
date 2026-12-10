@@ -35,12 +35,18 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../lib/navigation/router';
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 
 interface ProjectWebsitePreviewProps {
   variant?: 'modal' | 'page';
   projectId?: string;
   projectName?: string;
   project?: CompanyProject;
+  userRole?: string;
   onClose?: () => void;
   onLeadCaptured?: (lead: { name: string; phone: string; unit: string; utmSource: string }) => void;
 }
@@ -50,9 +56,11 @@ export function ProjectWebsitePreview({
   projectId = 'the-park-sukoharjo',
   projectName = 'The Park Townhouse Sukoharjo',
   project,
+  userRole = 'SE',
   onClose,
   onLeadCaptured,
 }: ProjectWebsitePreviewProps) {
+  const canManageStage = canManageProjectStages(userRole);
   const [deviceMode, setDeviceMode] = useState<'desktop' | 'mobile'>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
     if (urlTab === 'desktop' || urlTab === 'mobile') return urlTab;
@@ -67,9 +75,30 @@ export function ProjectWebsitePreview({
     setConfig(getProjectWebsiteConfig(projectId));
   }, [projectId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      const state = states?.find((s) => s.stageKey === 'website_landing');
+      if (cancelled || !state) return;
+      const saved = (state.payload as { config?: ProjectWebsiteConfig }).config;
+      if (saved && typeof saved === 'object') setConfig(saved);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   const handleInitWebsite = () => {
+    if (!canManageStage) {
+      setToastMessage('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat mengaktifkan website proyek.');
+      return;
+    }
     const newConfig = initProjectWebsiteConfig(projectId, projectName, project);
     setConfig(newConfig);
+    void saveProjectStageState(projectId, 'website_landing', {
+      status: 'COMPLETED',
+      payload: { config: newConfig },
+    });
   };
 
   const [selectedUnitIndex, setSelectedUnitIndex] = useState(() =>
@@ -104,6 +133,8 @@ export function ProjectWebsitePreview({
     loadPersistedState<string>(`devos_web_lead_phone_${projectId}`, '')
   );
   const [leadSubmitted, setLeadSubmitted] = useState(false);
+  const [leadConsent, setLeadConsent] = useState(false);
+  const [leadSubmitting, setLeadSubmitting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -151,21 +182,46 @@ export function ProjectWebsitePreview({
     setToastMessage('Berkas HTML mandiri berhasil diunduh!');
   };
 
-  const handleLeadSubmit = (e: React.FormEvent) => {
+  const handleLeadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!leadName || !leadPhone || !config) return;
-
-    if (onLeadCaptured) {
-      onLeadCaptured({
-        name: leadName,
-        phone: leadPhone,
-        unit: config.units[selectedUnitIndex]?.name || 'Unit Properti',
-        utmSource: `Website Landing Page (${config.subdomain})`,
-      });
+    if (!config || !leadName.trim() || !leadPhone.trim()) return;
+    if (!leadConsent) {
+      setToastMessage('Centang persetujuan kontak sebelum mengirim.');
+      return;
     }
 
-    setLeadSubmitted(true);
-    setToastMessage('Pesan terkirim! Lead baru otomatis tercatat di CRM Proyek.');
+    const unitName = config.units[selectedUnitIndex]?.name || 'Unit Properti';
+    const utmSource = `Website Landing Page (${config.subdomain})`;
+    setLeadSubmitting(true);
+    try {
+      const res = await fetch('/api/public/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: leadName.trim(),
+          phone: leadPhone.trim(),
+          consentAccepted: true,
+          slug: projectId,
+          intent: 'BROSUR',
+          unitCode: unitName,
+          utmSource,
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!res.ok || !json?.ok) {
+        setToastMessage(json?.error || 'Gagal mengirim lead ke server. Coba lagi.');
+        return;
+      }
+      if (onLeadCaptured) {
+        onLeadCaptured({ name: leadName, phone: leadPhone, unit: unitName, utmSource });
+      }
+      setLeadSubmitted(true);
+      setToastMessage('Pesan terkirim! Lead baru tercatat di CRM Proyek.');
+    } catch {
+      setToastMessage('Gagal mengirim lead ke server. Periksa koneksi lalu coba lagi.');
+    } finally {
+      setLeadSubmitting(false);
+    }
   };
 
   const outerClass =
@@ -258,14 +314,18 @@ export function ProjectWebsitePreview({
                   Website landing page belum dibuat untuk <strong>{projectName}</strong>. Dihasilkan otomatis dari titik koordinat GPS, katalog unit, dan pricelist proyek.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleInitWebsite}
-                className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer shadow-xs inline-flex items-center gap-2"
-              >
-                <Sparkles className="size-4" />
-                <span>Generate Website Landing Page</span>
-              </button>
+              {canManageStage ? (
+                <button
+                  type="button"
+                  onClick={handleInitWebsite}
+                  className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer shadow-xs inline-flex items-center gap-2"
+                >
+                  <Sparkles className="size-4" />
+                  <span>Generate Website Landing Page</span>
+                </button>
+              ) : (
+                <p className="text-[11px] text-warmmuted">Hanya SM, ADMIN, dan DIREKSI yang dapat membuat website proyek.</p>
+              )}
             </div>
           ) : (
             <div
@@ -558,12 +618,22 @@ export function ProjectWebsitePreview({
                     onChange={(e) => setLeadPhone(e.target.value)}
                     className="w-full px-4 py-2.5 rounded-xl bg-white/10 border border-white/20 text-white placeholder:text-white/50 text-xs focus:outline-none focus:border-amber-400"
                   />
+                  <label className="flex items-start gap-2 text-[10px] text-white/80 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={leadConsent}
+                      onChange={(e) => setLeadConsent(e.target.checked)}
+                      className="mt-0.5 size-3.5 accent-amber-400"
+                    />
+                    <span>Saya setuju dihubungi tim pemasaran terkait informasi unit dan survei lokasi.</span>
+                  </label>
                   <button
                     type="submit"
-                    className="w-full py-3 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-black shadow-lg shadow-terracotta/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    disabled={leadSubmitting}
+                    className="w-full py-3 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-60 text-white text-xs font-black shadow-lg shadow-terracotta/30 flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
                     <Send className="size-3.5" />
-                    <span>Dapatkan Brosur &amp; Jadwal Survei</span>
+                    <span>{leadSubmitting ? 'Mengirim...' : 'Dapatkan Brosur & Jadwal Survei'}</span>
                   </button>
                 </form>
               )}

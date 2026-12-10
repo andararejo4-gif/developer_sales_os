@@ -366,3 +366,21 @@ export function initProjectPlaybook(projectId: string): void {
   projMap.set('ADMIN', generatePlaybookPlan(projectId, 'ADMIN'));
   playbookStore.set(projectId, projMap);
 }
+
+export function exportProjectPlaybooks(projectId: string): Record<string, PlaybookPlan> {
+  const projMap = playbookStore.get(projectId);
+  if (!projMap) return {};
+  return Object.fromEntries(projMap.entries());
+}
+
+export function importProjectPlaybooks(
+  projectId: string,
+  plans: Record<string, PlaybookPlan> | null | undefined
+): void {
+  if (!plans || typeof plans !== 'object') return;
+  const projMap = new Map<string, PlaybookPlan>();
+  for (const [role, plan] of Object.entries(plans)) {
+    if (plan && typeof plan === 'object') projMap.set(role, plan as PlaybookPlan);
+  }
+  if (projMap.size > 0) playbookStore.set(projectId, projMap);
+}

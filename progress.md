@@ -3,6 +3,33 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-267 | 2026-12-10 | Jalur Proyek Tahap 2-8 Server-Backed + Gate Role SM/ADMIN/DIREKSI
+- Oleh: Saya (IT-kantor)
+- Status: selesai (kode + migrasi lokal); UAT browser belum
+- Ubah: `db/migrations/0057_project_stage_outputs.sql` (baru: tabel output 8 tahap, status/version/payload JSONB, unique per tenant/proyek/tahap), `server/project-stages.ts` + `tests/project-stages.test.ts` (baru: validasi key/status/payload 5 MB, role write), `src/lib/projects/project-stages.ts` (baru: fetch/save/cache/role), `server/index.ts` (`GET/PUT /api/tenant/projects/pipeline-stages`, audit, gate docs/coords ke `canWriteProjectStage`), `src/components/JalurProyek.tsx` (overlay status server, tombol Selesai manual, regen bumpVersion), `LoveLetterViewerModal`, `MarketResearchViewer`, `SalesTargetViewer`, `ContentCalendarViewer` (simpan/hydrate payload, gate role, error sinkron jujur), `PlaybookViewer` + `playbook-generator.ts` (export/import map 5 peran), `DailyRouteViewer` (gate edit rute + status server), `ProjectWebsitePreview` + `App.tsx` (config website server, consent + POST `/api/public/leads`, prop `userRole`)
+- Alasan/keputusan: user pilih Opsi B (semua tahap persisten lintas device) dan hanya role SM/ADMIN/DIREKSI yang boleh mengisi/mengubah tahap; SE tetap read-only untuk tahap proyek
+- Verifikasi: `bun run typecheck` exit 0; `bun run build` exit 0; `bun test tests/project-stages.test.ts tests/project-assets.test.ts tests/playbook-generator.test.ts` 12 pass; `bun test` 371 pass/1 gagal lama (`navigation-router` root `/` -> `today`); `bun build server/index.ts --target=node` 559 modules; migrasi 0057 dijalankan ke DB lokal -> tabel terkonfirmasi
+- Berikutnya: restart backend lokal; UAT tiap tahap dengan role SM/ADMIN vs SE read-only; deploy wajib jalankan migrasi 0056 + 0057 di DB produksi
+- Catatan: write tahap ditolak server (403) untuk role lain; data lama tanpa baris server tetap pakai cache lokal sampai disimpan ulang; lead website butuh slug proyek yang cocok di `projects_registry`
+
+## P-266 | 2026-12-10 | Fix Jalur Proyek: Upload Dokumen Server, Z-Index Modal, Edit Titik Cluster
+- Oleh: Saya (IT-kantor)
+- Status: selesai (kode + migrasi lokal); UAT browser belum
+- Ubah: `db/migrations/0056_project_documents.sql` (baru: tabel `sales_os.project_documents` + unique/index), `server/project-assets.ts` (baru: validasi tipe/ukuran berkas, normalisasi koordinat), `server/index.ts` (boot `ensureProjectDocumentTable`; `GET/POST /api/tenant/projects/documents`, `GET .../download`, `PATCH /api/tenant/projects/cluster-coords`; simpan berkas di `storage/<tenant>/<project>/project-docs/`, audit), `src/components/JalurProyek.tsx` (unggah berkas asli base64 max 15 MB, ambil metadata dokumen server, unduh blob asli, simpan nama dari hasil server), `src/components/projects/ManageClusterCoordsModal.tsx` (`z-[70]`, mode edit titik + `Pencil`, sinkron PATCH ke server, fix mutasi primary saat hapus), `src/App.tsx` (`mapDbProject` pakai `localById` untuk semua tenant; `cluster_coords` server hanya bila tidak kosong, pertahankan `id`/`keterangan`), `tests/project-assets.test.ts` (baru: 6 tes helper)
+- Alasan/keputusan: user memilih simpan berkas asli di server (bukan hanya nama) + perbaikan hanya di modal Tahap 1; koordinat harus bisa diedit dan persisten lintas device
+- Verifikasi: `bun run typecheck` exit 0; `bun run build` exit 0; `bun build server/index.ts --target=node` 558 modules; `bun test tests/project-assets.test.ts` 6 pass; migrasi 0056 dijalankan ke DB lokal -> tabel terkonfirmasi (boot juga auto-create)
+- Berikutnya: restart backend lokal; UAT browser — unggah/unduh brosur+pricelist, buka popup Multi-Titik di atas modal dokumen, edit titik lalu refresh dan cek device/tenant lain
+- Catatan: berkas disimpan dengan nama tetap `brosur.<ext>`/`pricelist.<ext>` (nama asli di DB); role UI lama tetap `DEVELOPER_OWNER/DIREKSI/SALES_MANAGER/SM`; endpoint server mengizinkan ADMIN/IT/SM/DIREKSI; migrasi 0056 wajib jalan di DB produksi saat deploy (boot juga membuat tabel)
+
+## P-265 | 2026-12-09 | Revisi SPKB: Tanpa Approval, Tanggal Cash Keras, Auto-Muncul di Vault
+- Oleh: Saya (IT-kantor)
+- Status: selesai (kode + backfill lokal); UAT browser belum
+- Ubah: `server/index.ts` (`/api/spkb/documents/approve` terbit langsung dari status apa pun kecuali ISSUED; gate MENUNGGU + cek approver dihapus; saat terbit, upsert baris `vault_documents` doc_type SPKB status TERVERIFIKASI; boot `ensureSeOpsTables` backfill SPKB ISSUED yang belum punya baris Vault + kolom vault 0052), `src/components/spkb/SpkbDocumentModal.tsx` (tombol "Terbitkan SPKB" untuk status non-ISSUED; alur Ajukan/Setujui/Tolak dihapus; jatuh tempo cash keras kini tanggal konkret dari DP atau tanggal tanda tangan + 1 bulan), `src/components/SecureDocumentVaultPage.tsx` (pesan preview untuk baris SPKB otomatis)
+- Alasan/keputusan: user menegaskan SPKB tidak perlu persetujuan Sales In-House (SE menentukan); SPKB terbit harus langsung terlihat di Dokumen Vault; dokumen menampilkan tanggal pelunasan jelas
+- Verifikasi: `bun run typecheck` exit 0; `bun run build` exit 0; `bun build server/index.ts --target=node` 557 modules; backfill dijalankan ke DB lokal -> 1 baris SPKB (Andi / Nagoya A.02), total vault SPKB = 1
+- Berikutnya: restart backend lokal; refresh Vault; UAT terbit SPKB langsung + cetak cash keras menampilkan tanggal
+- Catatan: endpoint `/submit` dan `/reject` lama dibiarkan (tidak dipakai UI); baris Vault SPKB tanpa file (preview mengarahkan ke menu Pipeline → SPKB); fallback tanggal cash keras = tanggal tanda tangan + 1 bulan bila DP belum diisi
+
 ## P-264 | 2026-12-09 | SPKB: Approval Sales In-House, Auto-Syarat Vault, Lampiran Pembayaran
 - Oleh: Saya (IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum

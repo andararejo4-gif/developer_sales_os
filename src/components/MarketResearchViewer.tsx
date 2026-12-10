@@ -31,6 +31,11 @@ import {
 } from '../lib/navigation/router';
 import type { MarketResearchReport, TargetPersona, RadiusDistanceMeters } from '../lib/market-research/types';
 import type { CompanyProject } from '../lib/projects/projects-data';
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 
 type ResearchTab = 'personas' | 'facilities' | 'competitors' | 'market_share';
 type FacilityCategoryFilter = 'all' | 'market' | 'education' | 'health' | 'transport' | 'lifestyle';
@@ -127,6 +132,19 @@ export function MarketResearchViewer({
     setReport(adaptReportToProject(raw, projectName, project));
   }, [projectId, projectName, project, isDemoMode]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      const state = states?.find((s) => s.stageKey === 'riset_pasar');
+      if (cancelled || !state) return;
+      const stored = (state.payload as { report?: MarketResearchReport }).report;
+      if (stored) setReport(adaptReportToProject(stored, projectName, project));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, projectName, project]);
+
   const [activeTab, setActiveTab] = useState<ResearchTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
     if (urlTab && VALID_RESEARCH_TABS.includes(urlTab as ResearchTab)) {
@@ -166,11 +184,11 @@ export function MarketResearchViewer({
     savePersistedState(`devos_research_radius_${projectId}`, selectedRadiusRing);
   }, [selectedRadiusRing, projectId]);
 
-  const canRegenerate = ['DEVELOPER_OWNER', 'DIREKSI', 'SALES_MANAGER', 'SM'].includes(userRole);
+  const canRegenerate = canManageProjectStages(userRole);
 
   const handleRegenerate = () => {
     if (!canRegenerate) {
-      setToastMessage('Akses ditolak: Hanya Direksi atau Sales Manager yang dapat memperbarui riset.');
+      setToastMessage('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat memperbarui riset.');
       return;
     }
     setIsRegenerating(true);
@@ -179,6 +197,10 @@ export function MarketResearchViewer({
         const updated = regenerateMarketResearch(projectId, projectName, userRole);
         setReport(updated);
         savePersistedState(`devos_market_research_${projectId}`, updated);
+        void saveProjectStageState(projectId, 'riset_pasar', {
+          status: 'COMPLETED',
+          payload: { report: updated },
+        });
         if (updated.personas.length > 0) {
           setSelectedPersona(updated.personas[0]);
         }

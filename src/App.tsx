@@ -447,15 +447,18 @@ export default function App() {
             setActiveProjectId('');
             return;
           }
-          const mapDbProject = (p: any, localById?: Map<string, CompanyProject>): CompanyProject => {
+          const localById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
+          const mapDbProject = (p: any, localMatchMap?: Map<string, CompanyProject>): CompanyProject => {
             const pid = String(p.project_id);
-            const localMatch = localById?.get(pid);
-            const coordsList = Array.isArray(p.cluster_coords)
-              ? p.cluster_coords.map((c: any, idx: number) => ({
-                  id: `gps-${idx + 1}`,
+            const localMatch = localMatchMap?.get(pid);
+            const serverCoords = Array.isArray(p.cluster_coords) ? p.cluster_coords : [];
+            const coordsList = serverCoords.length > 0
+              ? serverCoords.map((c: any, idx: number) => ({
+                  id: String(c.id || `gps-${idx + 1}`),
                   namaCluster: String(c.namaCluster || c.name || `Cluster ${idx + 1}`),
                   koordinat: String(c.koordinat || `${c.lat || ''}, ${c.lng || ''}`),
-                  isPrimary: idx === 0,
+                  ...(c.keterangan ? { keterangan: String(c.keterangan) } : {}),
+                  isPrimary: typeof c.isPrimary === 'boolean' ? c.isPrimary : idx === 0,
                 }))
               : localMatch?.titikKoordinatList || [];
             const rawType = String(p.project_type || localMatch?.tipe || '').toLowerCase();
@@ -497,7 +500,6 @@ export default function App() {
             };
           };
           if (isDefaultAndara) {
-            const localById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
             const mergedProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
             setProjects(mergedProjects);
             const savedId = loadSavedProjectId();
@@ -520,7 +522,7 @@ export default function App() {
             }
             return;
           }
-          const tenantProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p));
+          const tenantProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
           setProjects(tenantProjects);
           setUnits([]);
           const preferredId =
@@ -3277,6 +3279,7 @@ export default function App() {
               projectId={activeProject.id}
               projectName={activeProject.nama}
               project={activeProject}
+              userRole={role}
               onLeadCaptured={() => {
                 setToast('Lead baru berhasil tersimpan ke CRM Proyek!');
               }}

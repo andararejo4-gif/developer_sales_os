@@ -10,6 +10,11 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../lib/navigation/router';
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 
 interface ViewerProps {
   isOpen: boolean;
@@ -45,7 +50,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   userRole = '',
   onClose,
 }) => {
-  const canVerifyLegal = userRole === 'SM' || userRole === 'ADMIN';
+  const canVerifyLegal = canManageProjectStages(userRole);
   const effectiveLocation = projectLocation.trim() || 'Lokasi Proyek';
   const resolvePoints = () => {
     const existing = getLoveLetterPoints(projectId);
@@ -120,6 +125,27 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     return initial;
   });
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      const state = states?.find((s) => s.stageKey === 'surat_cinta_99');
+      if (cancelled || !state) return;
+      const payload = state.payload as {
+        points?: LoveLetterPoint[];
+        claims?: Record<string, ClaimVerificationRecord>;
+      };
+      if (Array.isArray(payload.points) && payload.points.length > 0) {
+        setPoints(payload.points);
+      }
+      if (payload.claims && typeof payload.claims === 'object') {
+        setClaimRecords(payload.claims as Record<number, ClaimVerificationRecord>);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   const updateClaimStatus = (pointNum: number, nextStatus: ClaimStatus) => {
     setClaimRecords((prev) => {
       const current = prev[pointNum] || {
@@ -134,6 +160,12 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
         [pointNum]: { ...current, status: nextStatus },
       };
       savePersistedState(`devos_claim_ledger_${projectId}`, updated);
+      if (canVerifyLegal) {
+        void saveProjectStageState(projectId, 'surat_cinta_99', {
+          status: 'COMPLETED',
+          payload: { points: points || getLoveLetterPoints(projectId) || [], claims: updated },
+        });
+      }
       return updated;
     });
   };
@@ -163,8 +195,13 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   }, [searchQuery, projectId]);
 
   const handleInitLoveLetter = () => {
+    if (!canVerifyLegal) return;
     const newPoints = initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
     setPoints(newPoints);
+    void saveProjectStageState(projectId, 'surat_cinta_99', {
+      status: 'COMPLETED',
+      payload: { points: newPoints, claims: claimRecords },
+    });
   };
 
   if (!isOpen && variant === 'modal') return null;

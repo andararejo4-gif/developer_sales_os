@@ -1268,9 +1268,13 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
               {!previewDoc.fileDataUrl ? (
                 <div className="text-center space-y-2 py-10 max-w-md">
                   <FileText className="size-10 text-warmmuted mx-auto" />
-                  <p className="text-sm font-bold text-espresso">File preview belum tersedia untuk dokumen lama</p>
+                  <p className="text-sm font-bold text-espresso">
+                    {previewDoc.docType === 'SPKB' ? 'SPKB tercatat dari modul SPKB' : 'File preview belum tersedia untuk dokumen lama'}
+                  </p>
                   <p className="text-xs text-warmmuted">
-                    Dokumen ini diunggah sebelum fitur preview file aktif. Silakan unggah ulang berkas pada form Unggah Dokumen Debitur agar file dapat dilihat langsung di sini.
+                    {previewDoc.docType === 'SPKB'
+                      ? 'Dokumen SPKB dibuat otomatis saat SPKB diterbitkan. Buka menu Pipeline → SPKB untuk melihat atau mencetak dokumen aslinya.'
+                      : 'Dokumen ini diunggah sebelum fitur preview file aktif. Silakan unggah ulang berkas pada form Unggah Dokumen Debitur agar file dapat dilihat langsung di sini.'}
                   </p>
                 </div>
               ) : previewDoc.mimeType?.startsWith('image/') ||

@@ -37,6 +37,33 @@ import {
   updateProjectDocuments,
 } from "../lib/projects/projects-data";
 import { ManageClusterCoordsModal } from "./projects/ManageClusterCoordsModal";
+import { loadAuthSession } from "../lib/auth/dummy-accounts";
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+  type ProjectStageKey,
+  type ProjectStageState,
+} from "../lib/projects/project-stages";
+
+type ProjectDocType = "brosur" | "pricelist";
+interface ProjectDocMeta {
+  docType: ProjectDocType;
+  filename: string;
+  mimeType: string;
+  sizeBytes: number;
+  updatedAt?: string | null;
+}
+const PROJECT_DOC_MAX_BYTES = 15 * 1024 * 1024;
+
+function fileToBase64(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(reader.error || new Error("Gagal membaca berkas."));
+    reader.readAsDataURL(file);
+  });
+}
 
 export interface ProjectStageItem {
   key: string;
@@ -45,7 +72,7 @@ export interface ProjectStageItem {
   description: string;
   isFree: boolean;
   phase: string;
-  status: "COMPLETED" | "READY" | "LOCKED";
+  status: "COMPLETED" | "READY" | "LOCKED" | "IN_PROGRESS";
   version: number;
   icon: typeof FileText;
 }
@@ -208,16 +235,98 @@ export function JalurProyek({
     setStages(loaded);
   }, [projectId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      if (cancelled || !states || states.length === 0) return;
+      const byKey = new Map<string, ProjectStageState>(
+        states.map((state) => [state.stageKey, state])
+      );
+      setStages((prev) => {
+        const base = hydrateStageIcons(
+          prev.length > 0
+            ? prev
+            : loadPersistedState<ProjectStageItem[]>(`devos_jalur_stages_${projectId}`, [])
+        );
+        const source = base.length > 0 ? base : buildInitialStages();
+        return source.map((stage) => {
+          const server = byKey.get(stage.key);
+          return server
+            ? {
+                ...stage,
+                status: server.status,
+                version: Number(server.version || stage.version),
+              }
+            : stage;
+        });
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
   const [showDocumentModal, setShowDocumentModal] = useState(false);
-  const [katalogInput, setKatalogInput] = useState(project?.katalogFile || "");
-  const [pricelistInput, setPricelistInput] = useState(
-    project?.pricelistFile || "",
-  );
+  const [katalogFile, setKatalogFile] = useState<File | null>(null);
+  const [pricelistFile, setPricelistFile] = useState<File | null>(null);
+  const [remoteDocs, setRemoteDocs] = useState<
+    Record<ProjectDocType, ProjectDocMeta | null>
+  >({ brosur: null, pricelist: null });
+  const [isSavingDocs, setIsSavingDocs] = useState(false);
 
   useEffect(() => {
-    setKatalogInput(project?.katalogFile || "");
-    setPricelistInput(project?.pricelistFile || "");
-  }, [project?.id, project?.katalogFile, project?.pricelistFile]);
+    let cancelled = false;
+    setKatalogFile(null);
+    setPricelistFile(null);
+    const session = loadAuthSession();
+    fetch(
+      `/api/tenant/projects/documents?projectId=${encodeURIComponent(projectId)}`,
+      {
+        credentials: "include",
+        headers: session?.token
+          ? { Authorization: `Bearer ${session.token}` }
+          : {},
+      },
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ok) return;
+        const next: Record<ProjectDocType, ProjectDocMeta | null> = {
+          brosur: null,
+          pricelist: null,
+        };
+        for (const doc of Array.isArray(json.documents) ? json.documents : []) {
+          const docType =
+            doc?.docType === "brosur" || doc?.docType === "pricelist"
+              ? (doc.docType as ProjectDocType)
+              : null;
+          if (!docType) continue;
+          next[docType] = {
+            docType,
+            filename: String(doc.filename || ""),
+            mimeType: String(doc.mimeType || ""),
+            sizeBytes: Number(doc.sizeBytes || 0),
+            updatedAt: doc.updatedAt ?? null,
+          };
+        }
+        setRemoteDocs(next);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, project?.id]);
+
+  const katalogInput =
+    katalogFile?.name ||
+    remoteDocs.brosur?.filename ||
+    project?.katalogFile ||
+    "";
+  const pricelistInput =
+    pricelistFile?.name ||
+    remoteDocs.pricelist?.filename ||
+    project?.pricelistFile ||
+    "";
   const [isClusterCoordsModalOpen, setIsClusterCoordsModalOpen] =
     useState(false);
   const [projectCoords, setProjectCoords] = useState<ProjectGpsLocation[]>(() =>
@@ -231,7 +340,37 @@ export function JalurProyek({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [regeneratingKey, setRegeneratingKey] = useState<string | null>(null);
 
-  const handleDownloadProjectDoc = (kind: "brosur" | "pricelist") => {
+  const handleDownloadProjectDoc = async (kind: ProjectDocType) => {
+    const label = kind === "brosur" ? "Brosur" : "Pricelist";
+    if (remoteDocs[kind]) {
+      try {
+        const session = loadAuthSession();
+        const res = await fetch(
+          `/api/tenant/projects/documents/download?projectId=${encodeURIComponent(projectId)}&docType=${kind}`,
+          {
+            credentials: "include",
+            headers: session?.token
+              ? { Authorization: `Bearer ${session.token}` }
+              : {},
+          },
+        );
+        if (!res.ok) throw new Error("download gagal");
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = remoteDocs[kind]?.filename || `${kind}_${projectId}`;
+        a.click();
+        URL.revokeObjectURL(url);
+        setToastMessage(`Mengunduh ${label} ${projectName}...`);
+        return;
+      } catch {
+        setToastMessage(
+          `Gagal mengunduh ${label} dari server. Coba lagi atau unggah ulang.`,
+        );
+        return;
+      }
+    }
     const fileName =
       kind === "brosur"
         ? project?.katalogFile || `brosur_${projectId}.txt`
@@ -247,17 +386,11 @@ export function JalurProyek({
     a.download = fileName.replace(/\.(pdf|xlsx)$/i, kind === "brosur" ? ".txt" : ".csv");
     a.click();
     URL.revokeObjectURL(url);
-    setToastMessage(`Mengunduh ${kind === "brosur" ? "Brosur" : "Pricelist"} ${projectName}...`);
+    setToastMessage(`Mengunduh ${label} ${projectName}...`);
   };
 
-  // Role capability permissions check:
-  // proyek.buat, proyek.unggah, proyek.generate are ONLY permitted for OWNER, DIREKSI, SM
-  const canManageProject = [
-    "DEVELOPER_OWNER",
-    "DIREKSI",
-    "SALES_MANAGER",
-    "SM",
-  ].includes(userRole);
+  // Hanya SM, ADMIN, dan DIREKSI yang boleh mengisi/mengubah tahap proyek.
+  const canManageProject = canManageProjectStages(userRole);
 
   const handleStageClick = (stage: ProjectStageItem) => {
     if (stage.status === "LOCKED") {
@@ -275,6 +408,24 @@ export function JalurProyek({
     }
   };
 
+  const handleMarkStageComplete = (stageKey: string) => {
+    if (!canManageProject) {
+      setToastMessage("Hanya SM, ADMIN, dan DIREKSI yang dapat mengubah tahap proyek.");
+      return;
+    }
+    setStages((prev) => {
+      const next = prev.map((stage) =>
+        stage.key === stageKey ? { ...stage, status: "COMPLETED" as const } : stage,
+      );
+      savePersistedState(`devos_jalur_stages_${projectId}`, next);
+      return next;
+    });
+    void saveProjectStageState(projectId, stageKey as ProjectStageKey, {
+      status: "COMPLETED",
+    });
+    setToastMessage("Tahap ditandai selesai.");
+  };
+
   const handleInisialisasiJalur = () => {
     if (!canManageProject) {
       setToastMessage(
@@ -285,6 +436,11 @@ export function JalurProyek({
     const initialStages = buildInitialStages(katalogInput, pricelistInput);
     setStages(initialStages);
     savePersistedState(`devos_jalur_stages_${projectId}`, initialStages);
+    for (const stage of initialStages) {
+      void saveProjectStageState(projectId, stage.key as ProjectStageKey, {
+        status: stage.status,
+      });
+    }
     setToastMessage(
       katalogInput.trim() && pricelistInput.trim()
         ? `Jalur proyek untuk ${projectName} berhasil diaktifkan!`
@@ -297,25 +453,103 @@ export function JalurProyek({
     const freshStages = buildInitialStages(katalogInput, pricelistInput);
     setStages(freshStages);
     savePersistedState(`devos_jalur_stages_${projectId}`, freshStages);
+    for (const stage of freshStages) {
+      void saveProjectStageState(projectId, stage.key as ProjectStageKey, {
+        status: stage.status,
+        payload: {},
+      });
+    }
     setToastMessage(`Jalur proyek ${projectName} diinisialisasi ulang.`);
   };
 
-  const handleSaveProjectDocs = () => {
+  const handleSaveProjectDocs = async () => {
     if (!canManageProject) {
       setToastMessage(
         "Akses ditolak: Hanya Direksi dan Sales Manager yang dapat memperbarui dokumen proyek.",
       );
       return;
     }
-    const nextKatalog = katalogInput.trim();
-    const nextPricelist = pricelistInput.trim();
+
+    const uploads: Array<{ docType: ProjectDocType; file: File }> = [];
+    if (katalogFile) uploads.push({ docType: "brosur", file: katalogFile });
+    if (pricelistFile) uploads.push({ docType: "pricelist", file: pricelistFile });
+
+    if (uploads.length > 0) {
+      setIsSavingDocs(true);
+      const session = loadAuthSession();
+      try {
+        for (const { docType, file } of uploads) {
+          if (file.size > PROJECT_DOC_MAX_BYTES) {
+            setToastMessage(
+              `Ukuran ${file.name} melebihi 15 MB. Perkecil berkas lalu unggah lagi.`,
+            );
+            return;
+          }
+          const contentBase64 = await fileToBase64(file);
+          const res = await fetch("/api/tenant/projects/documents", {
+            method: "POST",
+            credentials: "include",
+            headers: {
+              "Content-Type": "application/json",
+              ...(session?.token
+                ? { Authorization: `Bearer ${session.token}` }
+                : {}),
+            },
+            body: JSON.stringify({
+              projectId,
+              docType,
+              filename: file.name,
+              mimeType: file.type || "application/octet-stream",
+              contentBase64,
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok || !json.ok) {
+            setToastMessage(
+              json.error || `Gagal mengunggah ${file.name} ke server.`,
+            );
+            return;
+          }
+          const savedDoc = json.document as ProjectDocMeta | undefined;
+          setRemoteDocs((prev) => ({
+            ...prev,
+            [docType]:
+              savedDoc || {
+                docType,
+                filename: file.name,
+                mimeType: file.type || "application/octet-stream",
+                sizeBytes: file.size,
+              },
+          }));
+        }
+      } catch {
+        setToastMessage("Gagal mengunggah dokumen. Periksa koneksi lalu coba lagi.");
+        return;
+      } finally {
+        setIsSavingDocs(false);
+      }
+    }
+
+    const nextKatalog =
+      katalogFile?.name || remoteDocs.brosur?.filename || project?.katalogFile || "";
+    const nextPricelist =
+      pricelistFile?.name ||
+      remoteDocs.pricelist?.filename ||
+      project?.pricelistFile ||
+      "";
     const updatedProjects = updateProjectDocuments(projectId, {
       katalogFile: nextKatalog,
       pricelistFile: nextPricelist,
     });
     onProjectUpdated?.(updatedProjects);
+    setKatalogFile(null);
+    setPricelistFile(null);
 
     const hasBothDocs = Boolean(nextKatalog && nextPricelist);
+    void saveProjectStageState(projectId, "input", {
+      status: hasBothDocs ? "COMPLETED" : "READY",
+      payload: { katalogFile: nextKatalog, pricelistFile: nextPricelist },
+    });
     setStages((prev) => {
       const base =
         prev.length > 0
@@ -359,6 +593,21 @@ export function JalurProyek({
         );
         savePersistedState(`devos_jalur_stages_${projectId}`, next);
         return next;
+      });
+      void saveProjectStageState(projectId, stageKey as ProjectStageKey, {
+        status: "COMPLETED",
+        bumpVersion: true,
+      }).then((state) => {
+        if (!state) return;
+        setStages((prev) => {
+          const next = prev.map((stage) =>
+            stage.key === stageKey
+              ? { ...stage, status: state.status, version: state.version }
+              : stage,
+          );
+          savePersistedState(`devos_jalur_stages_${projectId}`, next);
+          return next;
+        });
       });
       setRegeneratingKey(null);
       setToastMessage(`Tahap ${stageKey} berhasil di-regenerate ke versi baru!`);
@@ -669,6 +918,20 @@ export function JalurProyek({
                         </span>
                       )}
 
+                      {canManageProject && !isCompleted && stage.key !== "input" && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleMarkStageComplete(stage.key);
+                          }}
+                          title="Tandai Tahap Selesai"
+                          className="px-2.5 py-2 rounded-xl bg-lime-50 hover:bg-lime-100 text-olive text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer border border-lime-200"
+                        >
+                          <CheckCircle2 className="size-3.5" />
+                          <span className="hidden sm:inline">Selesai</span>
+                        </button>
+                      )}
+
                       {canManageProject && isCompleted && (
                         <button
                           onClick={(e) => handleRegenerateStage(stage.key, e)}
@@ -763,7 +1026,15 @@ export function JalurProyek({
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file?.name) setKatalogInput(file.name);
+                              e.currentTarget.value = "";
+                              if (!file) return;
+                              if (file.size > PROJECT_DOC_MAX_BYTES) {
+                                setToastMessage(
+                                  `Ukuran ${file.name} melebihi 15 MB. Perkecil berkas lalu unggah lagi.`,
+                                );
+                                return;
+                              }
+                              setKatalogFile(file);
                             }}
                           />
                         </label>
@@ -822,7 +1093,15 @@ export function JalurProyek({
                             className="hidden"
                             onChange={(e) => {
                               const file = e.target.files?.[0];
-                              if (file?.name) setPricelistInput(file.name);
+                              e.currentTarget.value = "";
+                              if (!file) return;
+                              if (file.size > PROJECT_DOC_MAX_BYTES) {
+                                setToastMessage(
+                                  `Ukuran ${file.name} melebihi 15 MB. Perkecil berkas lalu unggah lagi.`,
+                                );
+                                return;
+                              }
+                              setPricelistFile(file);
                             }}
                           />
                         </label>
@@ -983,9 +1262,13 @@ export function JalurProyek({
                   <button
                     type="button"
                     onClick={handleSaveProjectDocs}
-                    className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white font-bold text-xs cursor-pointer shadow-sm"
+                    disabled={isSavingDocs}
+                    className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold text-xs cursor-pointer shadow-sm inline-flex items-center gap-1.5"
                   >
-                    Simpan Dokumen
+                    {isSavingDocs && (
+                      <RefreshCw className="size-3.5 animate-spin" />
+                    )}
+                    {isSavingDocs ? "Mengunggah..." : "Simpan Dokumen"}
                   </button>
                 )}
               </div>

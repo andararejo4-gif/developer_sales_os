@@ -30,6 +30,11 @@ import type {
   SalesTargetPlan,
   ScenarioType,
 } from '../lib/sales-target/types';
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 
 const VALID_SCENARIOS: ScenarioType[] = ['konservatif', 'realistis', 'optimis'];
 
@@ -58,13 +63,8 @@ export function SalesTargetViewer({
   onClose,
   onScenarioChange,
 }: SalesTargetViewerProps) {
-  // Hanya SM (dan Direksi/Superadmin) yang dapat mengubah skenario target penjualan
-  const canEditScenario =
-    userRole === 'SM' ||
-    userRole === 'DIREKSI' ||
-    userRole === 'ADMIN' ||
-    userRole === 'SUPERADMIN' ||
-    userRole === 'SUPERADMIN_IT';
+  // Hanya SM, ADMIN, dan DIREKSI yang dapat mengubah tahap target penjualan.
+  const canEditScenario = canManageProjectStages(userRole);
 
   const [scenario, setScenario] = useState<ScenarioType>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
@@ -104,6 +104,47 @@ export function SalesTargetViewer({
     savePersistedState(`devos_target_se_${projectId}`, seCountInput);
   }, [unitsInput, priceInput, seCountInput, projectId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      const state = states?.find((s) => s.stageKey === 'target_penjualan');
+      if (cancelled || !state) return;
+      const payload = state.payload as {
+        scenario?: ScenarioType;
+        units?: number;
+        price?: number;
+        seCount?: number;
+      };
+      if (payload.scenario && VALID_SCENARIOS.includes(payload.scenario)) {
+        setScenario(payload.scenario);
+      }
+      if (Number(payload.units) > 0) setUnitsInput(Number(payload.units));
+      if (Number(payload.price) > 0) setPriceInput(Number(payload.price));
+      if (Number(payload.seCount) > 0) setSeCountInput(Number(payload.seCount));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  const saveTargetStage = (patch: {
+    scenario?: ScenarioType;
+    units?: number;
+    price?: number;
+    seCount?: number;
+  }) => {
+    if (!canEditScenario) return;
+    void saveProjectStageState(projectId, 'target_penjualan', {
+      status: 'COMPLETED',
+      payload: {
+        scenario: patch.scenario ?? scenario,
+        units: patch.units ?? unitsInput,
+        price: patch.price ?? priceInput,
+        seCount: patch.seCount ?? seCountInput,
+      },
+    });
+  };
+
   // Recalculate plan based on user inputs
   const fullPlan: SalesTargetPlan = calculateSalesTargetPlan(
     {
@@ -127,27 +168,34 @@ export function SalesTargetViewer({
 
   const handleSelectScenario = (scKey: ScenarioType) => {
     if (!canEditScenario) {
-      setToastMessage('Akses Dibatasi: Hanya Sales Manager (SM) yang berwenang mengubah skenario target penjualan.');
+      setToastMessage('Akses Dibatasi: Hanya SM, ADMIN, dan DIREKSI yang berwenang mengubah target penjualan.');
       return;
     }
     setScenario(scKey);
+    saveTargetStage({ scenario: scKey });
     onScenarioChange?.(scKey);
     setToastMessage(`Skenario target diubah ke "${scKey.toUpperCase()}". Seluruh ritme target & reverse-funnel tim SE telah diperbarui.`);
   };
 
   const handleUnitsChange = (val: number) => {
     if (!canEditScenario) return;
-    setUnitsInput(Math.max(1, val));
+    const next = Math.max(1, val);
+    setUnitsInput(next);
+    saveTargetStage({ units: next });
   };
 
   const handlePriceChange = (val: number) => {
     if (!canEditScenario) return;
-    setPriceInput(Math.max(100000000, val));
+    const next = Math.max(100000000, val);
+    setPriceInput(next);
+    saveTargetStage({ price: next });
   };
 
   const handleSeCountChange = (val: number) => {
     if (!canEditScenario) return;
-    setSeCountInput(Math.max(1, val));
+    const next = Math.max(1, val);
+    setSeCountInput(next);
+    saveTargetStage({ seCount: next });
   };
 
   const activeScenarioDetail = fullPlan.scenarios[scenario];

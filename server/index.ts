@@ -41,6 +41,7 @@ import {
   finalizeOnboardingAfterPayment,
   generateUniqueSlug,
   generateUniqueTenantId,
+  getIsolatedStorageDir,
   CrossTenantViolationError,
   PLAN_CATALOG_CONFIG,
   resolveEffectiveTenantPlan,
@@ -49,6 +50,21 @@ import {
   runOnboardingExtraction,
   type OnboardingPlanCode,
 } from './tenant-guard';
+import {
+  PROJECT_DOC_MAX_BYTES,
+  isAllowedProjectDocFilename,
+  normalizeClusterCoords,
+  normalizeProjectDocType,
+  projectDocStorageFileName,
+  resolveProjectDocMime,
+  sanitizeUploadFilename,
+} from './project-assets';
+import {
+  canWriteProjectStage,
+  normalizeProjectStageKey,
+  normalizeProjectStagePayload,
+  normalizeProjectStageStatus,
+} from './project-stages';
 import {
   createDisputeAndHoldCommission,
   createWorkspaceItem,
@@ -1701,6 +1717,317 @@ const server = http.createServer(async (req, res) => {
         ORDER BY p.created_at DESC
       `;
       sendJson(res, 200, { ok: true, tenantId: user.tenantId, projects: rows });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/documents' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT doc_type, filename, mime_type, size_bytes, updated_at
+        FROM sales_os.project_documents
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        ORDER BY doc_type ASC
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        projectId,
+        documents: rows.map((row) => ({
+          docType: String(row.doc_type || ''),
+          filename: String(row.filename || ''),
+          mimeType: String(row.mime_type || 'application/octet-stream'),
+          sizeBytes: Number(row.size_bytes || 0),
+          updatedAt: row.updated_at || null,
+        })),
+      });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/pipeline-stages' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT stage_key, status, version, payload, updated_by, updated_at
+        FROM sales_os.project_stage_outputs
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        ORDER BY stage_key ASC
+      `;
+      sendJson(res, 200, {
+        ok: true,
+        projectId,
+        stages: rows.map((row) => ({
+          stageKey: String(row.stage_key || ''),
+          status: String(row.status || 'READY'),
+          version: Number(row.version || 1),
+          payload: row.payload && typeof row.payload === 'object' ? row.payload : {},
+          updatedBy: row.updated_by ? String(row.updated_by) : null,
+          updatedAt: row.updated_at || null,
+        })),
+      });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/pipeline-stages' && req.method === 'PUT') {
+      if (!canWriteProjectStage(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM, ADMIN, dan DIREKSI yang dapat mengubah tahap proyek.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || '').trim();
+      const stageKey = normalizeProjectStageKey(body.stageKey);
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      if (!stageKey) {
+        sendJson(res, 400, { ok: false, error: 'stageKey tidak valid.' });
+        return;
+      }
+      const payloadCheck = normalizeProjectStagePayload(body.payload);
+      if (!payloadCheck.ok) {
+        sendJson(res, 400, { ok: false, error: payloadCheck.error });
+        return;
+      }
+      const status = normalizeProjectStageStatus(body.status) || 'COMPLETED';
+      const bumpVersion = body.bumpVersion === true;
+      const hasPayload = body.payload !== undefined;
+      const projectRows = await sql`
+        SELECT project_id FROM sales_os.projects_registry
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        LIMIT 1
+      `;
+      if (projectRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Proyek tidak ditemukan untuk tenant ini.' });
+        return;
+      }
+      const saved = await sql`
+        INSERT INTO sales_os.project_stage_outputs (
+          tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${stageKey}, ${status}, 1,
+          ${JSON.stringify(payloadCheck.payload)}::jsonb, ${user.email}, NOW()
+        )
+        ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+          status = EXCLUDED.status,
+          version = CASE
+            WHEN ${bumpVersion} THEN sales_os.project_stage_outputs.version + 1
+            ELSE sales_os.project_stage_outputs.version
+          END,
+          payload = CASE
+            WHEN ${hasPayload} THEN EXCLUDED.payload
+            ELSE sales_os.project_stage_outputs.payload
+          END,
+          updated_by = EXCLUDED.updated_by,
+          updated_at = NOW()
+        RETURNING stage_key, status, version, payload, updated_by, updated_at
+      `;
+      const row = saved[0];
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: `${projectId}:${stageKey}`,
+        summary: `Perbarui tahap proyek ${stageKey} (${status}).`,
+        details: { projectId, stageKey, status, version: Number(row.version || 1), bumpVersion },
+      }).catch(() => {});
+      sendJson(res, 200, {
+        ok: true,
+        stage: {
+          stageKey: String(row.stage_key || stageKey),
+          status: String(row.status || status),
+          version: Number(row.version || 1),
+          payload: row.payload && typeof row.payload === 'object' ? row.payload : {},
+          updatedBy: row.updated_by ? String(row.updated_by) : null,
+          updatedAt: row.updated_at || null,
+        },
+      });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/documents' && req.method === 'POST') {
+      if (!canWriteProjectStage(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM, ADMIN, dan DIREKSI yang dapat mengunggah dokumen proyek.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || '').trim();
+      const docType = normalizeProjectDocType(body.docType);
+      const filename = sanitizeUploadFilename(body.filename);
+      const contentBase64 = String(body.contentBase64 || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      if (!docType) {
+        sendJson(res, 400, { ok: false, error: 'docType harus brosur atau pricelist.' });
+        return;
+      }
+      if (!contentBase64) {
+        sendJson(res, 400, { ok: false, error: 'contentBase64 wajib diisi.' });
+        return;
+      }
+      if (!isAllowedProjectDocFilename(docType, filename)) {
+        sendJson(res, 400, { ok: false, error: 'Tipe berkas tidak sesuai untuk dokumen ini.' });
+        return;
+      }
+      const cleanB64 = contentBase64.includes(',') ? contentBase64.split(',')[1] : contentBase64;
+      const fileBuffer = Buffer.from(cleanB64, 'base64');
+      if (fileBuffer.length === 0) {
+        sendJson(res, 400, { ok: false, error: 'Berkas kosong/tidak valid.' });
+        return;
+      }
+      if (fileBuffer.length > PROJECT_DOC_MAX_BYTES) {
+        sendJson(res, 400, { ok: false, error: 'Ukuran berkas maksimal 15 MB.' });
+        return;
+      }
+      const projectRows = await sql`
+        SELECT project_id FROM sales_os.projects_registry
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        LIMIT 1
+      `;
+      if (projectRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Proyek tidak ditemukan untuk tenant ini.' });
+        return;
+      }
+      const dir = path.join(getIsolatedStorageDir(user.tenantId, projectId), 'project-docs');
+      await fs.mkdir(dir, { recursive: true });
+      const storageAbsPath = path.join(dir, projectDocStorageFileName(docType, filename));
+      const previous = await sql`
+        SELECT storage_path FROM sales_os.project_documents
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId} AND doc_type = ${docType}
+        LIMIT 1
+      `;
+      await fs.writeFile(storageAbsPath, fileBuffer);
+      const storagePath = path.relative(process.cwd(), storageAbsPath);
+      const mimeType = resolveProjectDocMime(filename, body.mimeType);
+      const saved = await sql`
+        INSERT INTO sales_os.project_documents (
+          tenant_id, project_id, doc_type, filename, mime_type, size_bytes, storage_path, uploaded_by, updated_at
+        ) VALUES (
+          ${user.tenantId}, ${projectId}, ${docType}, ${filename}, ${mimeType},
+          ${fileBuffer.length}, ${storagePath}, ${user.email}, NOW()
+        )
+        ON CONFLICT (tenant_id, project_id, doc_type) DO UPDATE SET
+          filename = EXCLUDED.filename,
+          mime_type = EXCLUDED.mime_type,
+          size_bytes = EXCLUDED.size_bytes,
+          storage_path = EXCLUDED.storage_path,
+          uploaded_by = EXCLUDED.uploaded_by,
+          updated_at = NOW()
+        RETURNING doc_type, filename, mime_type, size_bytes, updated_at
+      `;
+      const prevPath = previous[0]?.storage_path ? path.resolve(process.cwd(), String(previous[0].storage_path)) : '';
+      if (prevPath && prevPath !== path.resolve(storageAbsPath)) {
+        await fs.unlink(prevPath).catch(() => {});
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: `${projectId}:${docType}`,
+        summary: `Unggah dokumen proyek ${docType} (${filename}).`,
+        details: { projectId, docType, filename, sizeBytes: fileBuffer.length },
+      }).catch(() => {});
+      const doc = saved[0];
+      sendJson(res, 201, {
+        ok: true,
+        document: {
+          docType: String(doc.doc_type || docType),
+          filename: String(doc.filename || filename),
+          mimeType: String(doc.mime_type || mimeType),
+          sizeBytes: Number(doc.size_bytes || fileBuffer.length),
+          updatedAt: doc.updated_at || null,
+        },
+      });
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/documents/download' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '').trim();
+      const docType = normalizeProjectDocType(parsedUrl.searchParams.get('docType'));
+      if (!projectId || !docType) {
+        sendJson(res, 400, { ok: false, error: 'projectId dan docType wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT filename, mime_type, storage_path
+        FROM sales_os.project_documents
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId} AND doc_type = ${docType}
+        LIMIT 1
+      `;
+      if (rows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Dokumen belum diunggah.' });
+        return;
+      }
+      const root = getIsolatedStorageDir(user.tenantId, projectId);
+      const filePath = path.resolve(process.cwd(), String(rows[0].storage_path || ''));
+      if (!filePath.startsWith(root + path.sep) || !fsSync.existsSync(filePath)) {
+        sendJson(res, 404, { ok: false, error: 'Berkas dokumen tidak ditemukan di penyimpanan.' });
+        return;
+      }
+      const stat = await fs.stat(filePath);
+      const safeDownloadName = sanitizeUploadFilename(rows[0].filename) || `${docType}.bin`;
+      res.writeHead(200, {
+        'Content-Length': stat.size,
+        'Content-Type': String(rows[0].mime_type || 'application/octet-stream'),
+        'Content-Disposition': `attachment; filename="${safeDownloadName}"`,
+        'Cache-Control': 'private, no-store',
+      });
+      fsSync.createReadStream(filePath).pipe(res);
+      return;
+    }
+
+    if (pathname === '/api/tenant/projects/cluster-coords' && req.method === 'PATCH') {
+      if (!canWriteProjectStage(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM, ADMIN, dan DIREKSI yang dapat mengubah titik koordinat proyek.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || '').trim();
+      if (!projectId) {
+        sendJson(res, 400, { ok: false, error: 'projectId wajib diisi.' });
+        return;
+      }
+      const normalized = normalizeClusterCoords(body.clusterCoords);
+      if (!normalized.ok) {
+        sendJson(res, 400, { ok: false, error: normalized.error });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.projects_registry
+        SET cluster_coords = ${JSON.stringify(normalized.coords)}::jsonb,
+            updated_at = NOW()
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        RETURNING project_id
+      `;
+      if (updated.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Proyek tidak ditemukan untuk tenant ini.' });
+        return;
+      }
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'SYSTEM',
+        targetId: `${projectId}:cluster-coords`,
+        summary: `Perbarui ${normalized.coords.length} titik koordinat cluster proyek.`,
+        details: { projectId, total: normalized.coords.length },
+      }).catch(() => {});
+      sendJson(res, 200, { ok: true, clusterCoords: normalized.coords });
       return;
     }
 
@@ -9863,7 +10190,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // Setujui SPKB (Sales In-House pemilik lead): nomor final diberikan di sini.
+    // Terbitkan SPKB langsung oleh SE/internal (tanpa persetujuan Sales In-House). Nomor final diberikan di sini.
     if (pathname === '/api/spkb/documents/approve' && req.method === 'POST') {
       if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
         sendJson(res, 403, { ok: false, error: 'Mitra eksternal tidak berhak menerbitkan SPKB resmi.' });
@@ -9885,20 +10212,6 @@ const server = http.createServer(async (req, res) => {
       const existing = existingRows[0];
       if (existing?.status === 'ISSUED') {
         sendJson(res, 200, { ok: true, alreadyIssued: true, document: existing });
-        return;
-      }
-      if (existing?.status !== 'MENUNGGU_PERSETUJUAN') {
-        sendJson(res, 409, { ok: false, error: 'SPKB belum diajukan untuk persetujuan Sales In-House.' });
-        return;
-      }
-      const approverEmail = String(existing.sales_in_house_email || '').toLowerCase();
-      const emailLower = String(user.email || '').toLowerCase();
-      const approverOverrideRoles = ['IT', 'SUPERADMIN', 'SUPERADMIN_IT'];
-      if (emailLower !== approverEmail && !approverOverrideRoles.includes(user.role)) {
-        sendJson(res, 403, {
-          ok: false,
-          error: 'Hanya Sales In-House pemilik lead yang dapat menyetujui SPKB ini.',
-        });
         return;
       }
       const prepared = await prepareSpkbDocument({
@@ -9966,6 +10279,43 @@ const server = http.createServer(async (req, res) => {
           updated_at = NOW()
         RETURNING *
       `;
+      const vaultUnitLabel =
+        prepared.unitsSnapshot
+          .map((u: any) => String(u.unitCode || '').trim())
+          .filter(Boolean)
+          .join(', ') || String(docPayload.blockUnit || '');
+      const vaultLeadName = String(docPayload.buyerName || '').trim() || 'Konsumen';
+      const vaultFileName = `SPKB ${spkbNumber}`;
+      const existingVaultRows = await sql`
+        SELECT id, file_data_url, review_notes FROM sales_os.vault_documents
+        WHERE tenant_id = ${user.tenantId} AND lead_id = ${leadId}::uuid AND doc_type = 'SPKB'
+        LIMIT 1
+      `;
+      const existingVault = existingVaultRows[0];
+      const existingVaultIsAuto =
+        !existingVault || (!existingVault.file_data_url && existingVault.review_notes !== 'Diunggah manual');
+      if (existingVault && existingVaultIsAuto) {
+        await sql`
+          UPDATE sales_os.vault_documents
+          SET file_name = ${vaultFileName}, status = 'TERVERIFIKASI', reviewed_by = ${user.email},
+              review_notes = 'Dibuat otomatis dari SPKB terbit', project_id = ${projectId},
+              lead_name = ${vaultLeadName}, unit_interest = ${vaultUnitLabel}, owner_se_email = ${user.email},
+              payment_method = ${prepared.method}, updated_at = NOW()
+          WHERE id = ${existingVault.id}::uuid
+        `;
+      } else if (!existingVault) {
+        await sql`
+          INSERT INTO sales_os.vault_documents (
+            tenant_id, project_id, lead_id, owner_se_email, lead_name, unit_interest,
+            doc_type, file_name, file_size, status, reviewed_by, review_notes,
+            consumer_ref, payment_method, expires_at
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, ${leadId}::uuid, ${user.email}, ${vaultLeadName}, ${vaultUnitLabel},
+            'SPKB', ${vaultFileName}, '-', 'TERVERIFIKASI', ${user.email}, 'Dibuat otomatis dari SPKB terbit',
+            ${`LEAD:${leadId}`}, ${prepared.method}, (CURRENT_DATE + INTERVAL '10 years')::date
+          )
+        `;
+      }
       await recordAuditLog({
         tenantId: user.tenantId,
         actorEmail: user.email,
@@ -13443,6 +13793,54 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
+async function ensureProjectStageOutputsTable(): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.project_stage_outputs (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      stage_key TEXT NOT NULL CHECK (stage_key IN (
+        'input', 'surat_cinta_99', 'riset_pasar', 'target_penjualan',
+        'kalender_konten', 'playbook', 'rute_harian', 'website_landing'
+      )),
+      status TEXT NOT NULL DEFAULT 'READY' CHECK (status IN ('LOCKED', 'READY', 'IN_PROGRESS', 'COMPLETED')),
+      version INTEGER NOT NULL DEFAULT 1,
+      payload JSONB NOT NULL DEFAULT '{}'::jsonb,
+      updated_by TEXT,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (tenant_id, project_id, stage_key)
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_project_stage_outputs_lookup
+      ON sales_os.project_stage_outputs (tenant_id, project_id, stage_key)
+  `;
+}
+
+async function ensureProjectDocumentTable(): Promise<void> {
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.project_documents (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      tenant_id TEXT NOT NULL,
+      project_id TEXT NOT NULL,
+      doc_type TEXT NOT NULL CHECK (doc_type IN ('brosur', 'pricelist')),
+      filename TEXT NOT NULL,
+      mime_type TEXT NOT NULL DEFAULT 'application/octet-stream',
+      size_bytes INTEGER NOT NULL DEFAULT 0,
+      storage_path TEXT NOT NULL,
+      uploaded_by TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (tenant_id, project_id, doc_type)
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_project_documents_lookup
+      ON sales_os.project_documents (tenant_id, project_id, doc_type)
+  `;
+}
+
 async function ensureSeOpsTables(): Promise<void> {
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.se_field_logs (
@@ -13693,6 +14091,8 @@ async function ensureSeOpsTables(): Promise<void> {
   await ensureAuthTablesAndSeeds();
   await ensureUnitInventoryTablesAndSeeds();
   await ensureTruthTables();
+  await ensureProjectDocumentTable();
+  await ensureProjectStageOutputsTable();
   await ensureNurtureTablesAndSeeds();
   await sql`
     ALTER TABLE sales_os.pipeline_leads
@@ -13822,7 +14222,10 @@ async function ensureSeOpsTables(): Promise<void> {
   await sql`
     ALTER TABLE sales_os.vault_documents
       ADD COLUMN IF NOT EXISTS file_data_url TEXT,
-      ADD COLUMN IF NOT EXISTS mime_type TEXT
+      ADD COLUMN IF NOT EXISTS mime_type TEXT,
+      ADD COLUMN IF NOT EXISTS consumer_ref TEXT,
+      ADD COLUMN IF NOT EXISTS payment_method TEXT,
+      ADD COLUMN IF NOT EXISTS warranty_expires_at DATE
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.bank_applications (
@@ -14111,6 +14514,37 @@ async function ensureSeOpsTables(): Promise<void> {
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       UNIQUE (tenant_id, lead_id, stage_key)
     )
+  `;
+  await sql`
+    INSERT INTO sales_os.vault_documents (
+      tenant_id, project_id, lead_id, owner_se_email, lead_name, unit_interest,
+      doc_type, file_name, file_size, status, reviewed_by, review_notes,
+      consumer_ref, payment_method, expires_at
+    )
+    SELECT
+      s.tenant_id,
+      s.project_id,
+      s.lead_id::uuid,
+      COALESCE(l.owner_se_email, s.approved_by, s.created_by, 'system'),
+      COALESCE(l.full_name, s.payload->>'buyerName', 'Konsumen'),
+      COALESCE(s.units_snapshot->0->>'unitCode', s.payload->>'blockUnit', ''),
+      'SPKB',
+      'SPKB ' || s.spkb_number,
+      '-',
+      'TERVERIFIKASI',
+      s.approved_by,
+      'Dibuat otomatis dari SPKB terbit',
+      'LEAD:' || s.lead_id,
+      s.payment_method,
+      (CURRENT_DATE + INTERVAL '10 years')::date
+    FROM sales_os.spkb_documents s
+    LEFT JOIN sales_os.pipeline_leads l ON l.id = s.lead_id::uuid
+    WHERE s.status = 'ISSUED'
+      AND s.lead_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+      AND NOT EXISTS (
+        SELECT 1 FROM sales_os.vault_documents v
+        WHERE v.tenant_id = s.tenant_id AND v.lead_id = s.lead_id::uuid AND v.doc_type = 'SPKB'
+      )
   `;
 }
 

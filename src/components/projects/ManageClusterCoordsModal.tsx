@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   X,
   Compass,
+  Pencil,
 } from 'lucide-react';
 import {
   type CompanyProject,
@@ -15,6 +16,7 @@ import {
   getProjectCoordinates,
   saveProjectCoordinates,
 } from '../../lib/projects/projects-data';
+import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface ManageClusterCoordsModalProps {
   isOpen: boolean;
@@ -38,15 +40,61 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
   const [koordinat, setKoordinat] = useState('');
   const [keterangan, setKeterangan] = useState('');
   const [isPrimary, setIsPrimary] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
+  const resetForm = () => {
+    setNamaCluster('');
+    setKoordinat('');
+    setKeterangan('');
+    setIsPrimary(false);
+    setEditingId(null);
+  };
+
+  const syncCoordsToServer = async (locations: ProjectGpsLocation[]) => {
+    try {
+      const session = loadAuthSession();
+      const res = await fetch('/api/tenant/projects/cluster-coords', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: JSON.stringify({ projectId: project.id, clusterCoords: locations }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error || 'Koordinat tersimpan lokal, gagal sinkron ke server.');
+      }
+    } catch {
+      setErrorMsg('Koordinat tersimpan lokal, gagal sinkron ke server.');
+    }
+  };
+
+  const persistCoords = (updated: ProjectGpsLocation[]) => {
+    setCoordsList(updated);
+    saveProjectCoordinates(project.id, updated);
+    onCoordinatesUpdated(updated);
+    void syncCoordsToServer(updated);
+  };
+
   const handleCopyCoord = (loc: ProjectGpsLocation) => {
     navigator.clipboard.writeText(loc.koordinat);
     setCopiedId(loc.id);
     setTimeout(() => setCopiedId(null), 2000);
+  };
+
+  const handleStartEdit = (loc: ProjectGpsLocation) => {
+    setEditingId(loc.id);
+    setNamaCluster(loc.namaCluster);
+    setKoordinat(loc.koordinat);
+    setKeterangan(loc.keterangan || '');
+    setIsPrimary(Boolean(loc.isPrimary));
+    setErrorMsg(null);
   };
 
   const handleAddLocation = (e: React.FormEvent) => {
@@ -66,11 +114,35 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
       setErrorMsg('Format koordinat tidak valid. Gunakan format "Lat, Lng" (contoh: -7.674150, 110.844320).');
       return;
     }
+    const formattedCoord = `${parts[0].toFixed(6)}, ${parts[1].toFixed(6)}`;
+
+    if (editingId) {
+      let updated = coordsList.map((loc) =>
+        loc.id === editingId
+          ? {
+              ...loc,
+              namaCluster: trimmedName,
+              koordinat: formattedCoord,
+              keterangan: keterangan.trim() || undefined,
+              isPrimary,
+            }
+          : loc,
+      );
+      if (isPrimary) {
+        updated = updated.map((loc) => ({ ...loc, isPrimary: loc.id === editingId }));
+      }
+      if (!updated.some((loc) => loc.isPrimary) && updated.length > 0) {
+        updated = updated.map((loc, idx) => (idx === 0 ? { ...loc, isPrimary: true } : loc));
+      }
+      persistCoords(updated);
+      resetForm();
+      return;
+    }
 
     const newLoc: ProjectGpsLocation = {
       id: `loc-${Date.now()}`,
       namaCluster: trimmedName,
-      koordinat: `${parts[0].toFixed(6)}, ${parts[1].toFixed(6)}`,
+      koordinat: formattedCoord,
       keterangan: keterangan.trim() || undefined,
       isPrimary: isPrimary || coordsList.length === 0,
     };
@@ -81,15 +153,8 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
     }
     updated.push(newLoc);
 
-    setCoordsList(updated);
-    saveProjectCoordinates(project.id, updated);
-    onCoordinatesUpdated(updated);
-
-    // Reset form
-    setNamaCluster('');
-    setKoordinat('');
-    setKeterangan('');
-    setIsPrimary(false);
+    persistCoords(updated);
+    resetForm();
   };
 
   const handleDeleteLocation = (locId: string) => {
@@ -98,14 +163,12 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
       return;
     }
 
-    const updated = coordsList.filter((l) => l.id !== locId);
+    let updated = coordsList.filter((l) => l.id !== locId);
     if (!updated.some((l) => l.isPrimary) && updated.length > 0) {
-      updated[0].isPrimary = true;
+      updated = updated.map((loc, idx) => (idx === 0 ? { ...loc, isPrimary: true } : loc));
     }
-
-    setCoordsList(updated);
-    saveProjectCoordinates(project.id, updated);
-    onCoordinatesUpdated(updated);
+    if (editingId === locId) resetForm();
+    persistCoords(updated);
   };
 
   const handleSetPrimary = (locId: string) => {
@@ -114,13 +177,11 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
       isPrimary: l.id === locId,
     }));
 
-    setCoordsList(updated);
-    saveProjectCoordinates(project.id, updated);
-    onCoordinatesUpdated(updated);
+    persistCoords(updated);
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/70 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-espresso/70 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="w-full max-w-2xl bg-white border border-warmborder rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         {/* Header Modal */}
         <div className="p-5 border-b border-warmborder bg-sandstone/40 flex items-center justify-between">
@@ -156,7 +217,7 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
           {/* Form Tambah Titik Cluster Baru */}
           <form onSubmit={handleAddLocation} className="p-4 rounded-2xl bg-sandstone/40 border border-warmborder space-y-3">
             <span className="text-[10px] font-bold uppercase tracking-wider text-terracotta block">
-              + Tambah Titik Koordinat Cluster Baru
+              {editingId ? 'Edit Titik Koordinat Cluster' : '+ Tambah Titik Koordinat Cluster Baru'}
             </span>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -206,13 +267,22 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
                 />
               </div>
 
-              <div className="sm:col-span-4 flex items-end">
+              <div className="sm:col-span-4 flex items-end gap-1.5">
+                {editingId && (
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    className="h-9 px-3 rounded-xl border border-warmborder bg-white hover:bg-sandstone text-espresso font-bold text-xs cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                )}
                 <button
                   type="submit"
                   className="w-full h-9 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
                 >
-                  <Plus className="size-3.5" />
-                  <span>Tambahkan Titik</span>
+                  {editingId ? <CheckCircle2 className="size-3.5" /> : <Plus className="size-3.5" />}
+                  <span>{editingId ? 'Simpan Perubahan' : 'Tambahkan Titik'}</span>
                 </button>
               </div>
             </div>
@@ -279,6 +349,15 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
                     </div>
 
                     <div className="flex items-center gap-1.5 pl-7 sm:pl-0 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => handleStartEdit(loc)}
+                        className="p-1.5 rounded-lg border border-warmborder hover:bg-sandstone text-warmmuted hover:text-espresso cursor-pointer transition-colors"
+                        title="Edit Titik"
+                      >
+                        <Pencil className="size-3.5" />
+                      </button>
+
                       {!loc.isPrimary && (
                         <button
                           type="button"
