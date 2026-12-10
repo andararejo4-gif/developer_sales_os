@@ -3,6 +3,17 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-270 | 2026-12-10 | Fix Routing Portal `LANDOWNER` (`ff3ae28`), Backup & Migrasi DB `0051`+`0053` `hades`, & Update Kontrak KSO The Park (Net 15% / Lahan 30% 12 Bln / Tempo 80%)
+- Oleh: Saya (IT-kantor)
+- Status: selesai (live di `hades`, `main` sinkron `origin/main`)
+- Ubah:
+  - `src/App.tsx` (commit `ff3ae28`): cegah `simpleLayoutActive` memantulkan peran portal (`LANDOWNER`, `SALES_PARTNER`, `REFERRAL_PARTNER`, `CLIPPER`, `DIGITAL_MARKETING`) dari `/dashboard` ke `/hari-ini`, dan arahkan `LANDOWNER` langsung ke `/dashboard`.
+  - DB Produksi `hades`: backup `pg_dump` ke `/home/Hades01/backups/devsales_pre_0051_0053_20261210.sql.gz` (`61 MB`), jalankan `db/migrations/0051_spkb_issue_workflow.sql` (`sales_os.spkb_number_counters` terbuat) dan `db/migrations/0053_unit_invoice_bank_transfer.sql` (`checkout_url` nullable + 11 kolom baru `payment_invoices`, `UPDATE 12`).
+  - Kontrak KSO `the-park-sukoharjo` (`landowner@andararejomakmur.co.id`) diperbarui via `POST /api/v2/kso/agreements` sebagai `SUPERADMIN_IT`: `REV_SHARE_NET 15%` bersih (potongan tambahan `0%`), `land_installment_pct: 30%` / `12` bulan, `cash_tempo_release_pct: 80%`, syarat Cash Keras langsung, KPR setelah akad, & catatan PPJB skema tempo KSO.
+- Alasan/keputusan: menutup 2 temuan kritis audit Bagian A di DB produksi, memperbaiki bug routing `LANDOWNER` yang tertangkap saat uji Chrome DevTools MCP, dan menerapkan skema KSO final *The Park Townhouse Sukoharjo*.
+- Verifikasi: Chrome DevTools MCP di `https://developerproperti.giivepro.com` (`LANDOWNER` desktop/HP 375px/dark mode + bottom sheet, `SUPERADMIN_IT` unlocked, `SM` terkunci), uji API 6 role (`hades :3040`), cek SQL `spkb_number_counters` & `payment_invoices`, cek respons live `LANDOWNER` (`Nagoya A.02` Rp 990 jt → Rp 148,5 jt `15% bersih`).
+- Berikutnya: -
+
 ## P-269 | 2026-12-10 | Kunci Perubahan Komisi, Skema Mitra, & Kontrak KSO Khusus `SUPERADMIN` & `SUPERADMIN_IT`
 - Oleh: Saya (IT-kantor)
 - Status: selesai (merged ke `main`, pushed `origin/main`, deployed ke `hades`)
