@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-272 | 2026-12-10 | Fix Proyek DB Tertimpa 3 Proyek Default Saat Simpan Dokumen / Status (`App.tsx` & `JalurProyek.tsx`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor`; belum deploy ke `contabo-vps`)
+- Ubah: `src/App.tsx` (`onProjectUpdated` pada `JalurProyek` & tombol `Sold Out` kini memperbarui item proyek yang cocok secara in-place di state `projects` dari PostgreSQL alih-alih menimpa seluruh array dengan hasil `loadAllProjects()` / `COMPANY_PROJECTS`), `src/components/JalurProyek.tsx` (pastikan `handleSaveDocuments` & `onCoordinatesUpdated` meneruskan objek proyek aktif dengan dokumen dan koordinat terbaru ke `onProjectUpdated`).
+- Alasan/keputusan: sebelumnya `loadAllProjects()` di `projects-data.ts` jatuh ke 3 proyek statis (`The Park`, `Andara Village`, `Griya Andara Asri`) ketika `devos_projects` di `localStorage` kosong; saat klik `Simpan Dokumen` di proyek DB seperti `Green Gumulan`, `setProjects(updatedProjects)` mengganti 6+ proyek DB menjadi 3 proyek statis tersebut dan memindahkan proyek aktif ke `The Park`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.69s`, `index-NKqtISUB.js`, `JalurProyek-Qktd_9qH.js`, exit 0).
+- Berikutnya: deploy frontend `dist/` ke `contabo-vps` bila disetujui user, lalu uji ulang ubah titik koordinat & `Simpan Dokumen` pada `Green Gumulan`.
+
 ## P-271 | 2026-12-10 | Merge Pembaruan `origin/main` (`ff3ae28`..`a01a8e9`) ke `IT-kantor` & Deploy Gabungan ke Contabo
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`; `main` tidak disentuh)

@@ -544,7 +544,21 @@ export function JalurProyek({
       katalogFile: nextKatalog,
       pricelistFile: nextPricelist,
     });
-    onProjectUpdated?.(updatedProjects);
+    const hasCurrentInUpdated = updatedProjects.some((p) => p.id === projectId);
+    const syncedList = hasCurrentInUpdated
+      ? updatedProjects
+      : project
+        ? [
+            ...updatedProjects,
+            {
+              ...project,
+              katalogFile: nextKatalog,
+              pricelistFile: nextPricelist,
+              titikKoordinatList: projectCoords,
+            },
+          ]
+        : updatedProjects;
+    onProjectUpdated?.(syncedList);
     setKatalogFile(null);
     setPricelistFile(null);
 
@@ -1306,6 +1320,14 @@ export function JalurProyek({
             initialEditCoord={editingClusterCoord}
             onCoordinatesUpdated={(updatedList) => {
               setProjectCoords(updatedList);
+              const primaryLoc = updatedList.find((l) => l.isPrimary) || updatedList[0];
+              onProjectUpdated?.([
+                {
+                  ...project,
+                  titikKoordinatList: updatedList,
+                  ...(primaryLoc ? { koordinatGps: primaryLoc.koordinat } : {}),
+                },
+              ]);
               setToastMessage("Titik koordinat cluster berhasil diperbarui.");
             }}
           />

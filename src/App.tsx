@@ -2637,7 +2637,10 @@ export default function App() {
                         type="button"
                         onClick={() => {
                           const nextStatus = activeProject.status === 'sold_out' ? 'aktif' : 'sold_out';
-                          setProjects(updateProjectStatus(activeProject.id, nextStatus));
+                          updateProjectStatus(activeProject.id, nextStatus);
+                          setProjects((prev) =>
+                            prev.map((p) => (p.id === activeProject.id ? { ...p, status: nextStatus } : p))
+                          );
                           setToast(
                             nextStatus === 'sold_out'
                               ? `Proyek "${activeProject.nama}" ditandai SOLD OUT / Arsip.`
@@ -3177,7 +3180,22 @@ export default function App() {
               projectName={activeProject.nama}
               project={activeProject}
               userRole={role}
-              onProjectUpdated={(updatedProjects) => setProjects(updatedProjects)}
+              onProjectUpdated={(updatedProjects) => {
+                const byId = new Map(updatedProjects.map((u) => [u.id, u]));
+                setProjects((prev) =>
+                  prev.map((p) => {
+                    const match = byId.get(p.id);
+                    if (!match) return p;
+                    return {
+                      ...p,
+                      katalogFile: match.katalogFile ?? p.katalogFile,
+                      pricelistFile: match.pricelistFile ?? p.pricelistFile,
+                      titikKoordinatList: match.titikKoordinatList ?? p.titikKoordinatList,
+                      koordinatGps: match.koordinatGps ?? p.koordinatGps,
+                    };
+                  })
+                );
+              }}
               onOpenStage={(stageKey) => {
                 if (stageKey === 'surat_cinta_99') openView('surat_cinta');
                 else if (stageKey === 'riset_pasar') openView('riset');
