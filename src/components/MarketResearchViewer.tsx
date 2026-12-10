@@ -118,18 +118,12 @@ export function MarketResearchViewer({
   onClose,
 }: MarketResearchViewerProps) {
   const [report, setReport] = useState<MarketResearchReport | null>(() => {
-    const raw = loadPersistedState<MarketResearchReport | null>(
-      `devos_market_research_${projectId}`,
-      getMarketResearchReport({ projectId, isDemoMode })
-    );
+    const raw = getMarketResearchReport({ projectId, isDemoMode });
     return adaptReportToProject(raw, projectName, project);
   });
 
   useEffect(() => {
-    const raw = loadPersistedState<MarketResearchReport | null>(
-      `devos_market_research_${projectId}`,
-      getMarketResearchReport({ projectId, isDemoMode })
-    );
+    const raw = getMarketResearchReport({ projectId, isDemoMode });
     setReport(adaptReportToProject(raw, projectName, project));
   }, [projectId, projectName, project, isDemoMode]);
 
@@ -219,7 +213,6 @@ export function MarketResearchViewer({
         const updated = adaptReportToProject(gen.risetPasar.report as MarketResearchReport, projectName, project);
         if (updated) {
           setReport(updated);
-          savePersistedState(`devos_market_research_${projectId}`, updated);
           if (updated.personas.length > 0) {
             setSelectedPersona(updated.personas[0]);
           }
@@ -231,7 +224,6 @@ export function MarketResearchViewer({
         const updated = regenerateMarketResearch(projectId, projectName, userRole);
         const adapted = adaptReportToProject(updated, projectName, project) || updated;
         setReport(adapted);
-        savePersistedState(`devos_market_research_${projectId}`, adapted);
         void saveProjectStageState(projectId, 'riset_pasar', {
           status: 'COMPLETED',
           payload: { report: adapted },

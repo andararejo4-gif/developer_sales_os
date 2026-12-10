@@ -1,5 +1,6 @@
 import { loadAuthSession } from '../auth/dummy-accounts';
-import { loadPersistedState, savePersistedState } from '../navigation/router';
+
+const inMemoryStageCache = new Map<string, ProjectStageState>();
 
 export type ProjectStageKey =
   | 'input'
@@ -57,7 +58,7 @@ export function getCachedProjectStageState(
   projectId: string,
   stageKey: ProjectStageKey,
 ): ProjectStageState | null {
-  return loadPersistedState<ProjectStageState | null>(cacheKey(projectId, stageKey), null);
+  return inMemoryStageCache.get(cacheKey(projectId, stageKey)) ?? null;
 }
 
 export async function fetchProjectStageStates(
@@ -75,7 +76,7 @@ export async function fetchProjectStageStates(
       .map(normalizeState)
       .filter((state: ProjectStageState | null): state is ProjectStageState => Boolean(state));
     for (const state of states) {
-      savePersistedState(cacheKey(projectId, state.stageKey), state);
+      inMemoryStageCache.set(cacheKey(projectId, state.stageKey), state);
     }
     return states;
   } catch {
@@ -108,7 +109,7 @@ export async function saveProjectStageState(
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.ok) return null;
     const state = normalizeState(json.stage);
-    if (state) savePersistedState(cacheKey(projectId, state.stageKey), state);
+    if (state) inMemoryStageCache.set(cacheKey(projectId, state.stageKey), state);
     return state;
   } catch {
     return null;
@@ -138,9 +139,7 @@ export async function generateProjectIntelligenceStages(
       return { ok: false, error: json?.error || 'Gagal generate Surat Cinta & Riset Pasar.' };
     }
     if (json.suratCinta) {
-      savePersistedState(`devos_loveletter_points_${projectId}`, json.suratCinta.points);
-      savePersistedState(`devos_claim_ledger_${projectId}`, json.suratCinta.claims);
-      savePersistedState(cacheKey(projectId, 'surat_cinta_99'), {
+      inMemoryStageCache.set(cacheKey(projectId, 'surat_cinta_99'), {
         stageKey: 'surat_cinta_99',
         status: 'COMPLETED',
         version: Number(json.suratCinta.version || 1),
@@ -150,8 +149,7 @@ export async function generateProjectIntelligenceStages(
       });
     }
     if (json.risetPasar?.report) {
-      savePersistedState(`devos_market_research_${projectId}`, json.risetPasar.report);
-      savePersistedState(cacheKey(projectId, 'riset_pasar'), {
+      inMemoryStageCache.set(cacheKey(projectId, 'riset_pasar'), {
         stageKey: 'riset_pasar',
         status: 'COMPLETED',
         version: Number(json.risetPasar.version || 1),

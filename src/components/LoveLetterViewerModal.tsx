@@ -102,13 +102,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   }, [canVerifyLegal, viewMode]);
 
   const [claimRecords, setClaimRecords] = useState<Record<number, ClaimVerificationRecord>>(() => {
-    const saved = loadPersistedState<Record<number, ClaimVerificationRecord> | null>(
-      `devos_claim_ledger_${projectId}`,
-      null
-    );
-    if (saved) return saved;
-
-    // Default seeded claim ledger status
+    // Default seeded claim ledger status (selalu disinkronkan ulang dari server)
     const initial: Record<number, ClaimVerificationRecord> = {};
     const rawDefault = getLoveLetterPoints(projectId);
     const defaultPoints = Array.isArray(rawDefault) ? rawDefault : [];
@@ -180,7 +174,6 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       const serverStale = isStaleParkTemplate(serverPoints, projectId, effectiveLocation);
       if (serverPoints.length > 0 && !serverStale) {
         setPoints(serverPoints);
-        savePersistedState(`devos_loveletter_points_${projectId}`, serverPoints);
         if (payload.claims && typeof payload.claims === 'object') {
           setClaimRecords(payload.claims as Record<number, ClaimVerificationRecord>);
         }
@@ -219,7 +212,6 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
         ...prev,
         [pointNum]: { ...current, status: nextStatus },
       };
-      savePersistedState(`devos_claim_ledger_${projectId}`, updated);
       if (canVerifyLegal) {
         void saveProjectStageState(projectId, 'surat_cinta_99', {
           status: 'COMPLETED',

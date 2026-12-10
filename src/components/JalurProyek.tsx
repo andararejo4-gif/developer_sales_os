@@ -28,10 +28,6 @@ import {
   Pencil,
 } from "lucide-react";
 import {
-  loadPersistedState,
-  savePersistedState,
-} from "../lib/navigation/router";
-import {
   type CompanyProject,
   getProjectCoordinates,
   type ProjectGpsLocation,
@@ -224,17 +220,10 @@ export function JalurProyek({
 }: JalurProyekProps) {
   const projectId = project?.id || "the-park-sukoharjo";
 
-  const [stages, setStages] = useState<ProjectStageItem[]>(() => {
-    return hydrateStageIcons(
-      loadPersistedState<ProjectStageItem[]>(`devos_jalur_stages_${projectId}`, [])
-    );
-  });
+  const [stages, setStages] = useState<ProjectStageItem[]>([]);
 
   useEffect(() => {
-    const loaded = hydrateStageIcons(
-      loadPersistedState<ProjectStageItem[]>(`devos_jalur_stages_${projectId}`, [])
-    );
-    setStages(loaded);
+    setStages([]);
   }, [projectId]);
 
   useEffect(() => {
@@ -245,11 +234,7 @@ export function JalurProyek({
         states.map((state) => [state.stageKey, state])
       );
       setStages((prev) => {
-        const base = hydrateStageIcons(
-          prev.length > 0
-            ? prev
-            : loadPersistedState<ProjectStageItem[]>(`devos_jalur_stages_${projectId}`, [])
-        );
+        const base = hydrateStageIcons(prev);
         const source = base.length > 0 ? base : buildInitialStages();
         return source.map((stage) => {
           const server = byKey.get(stage.key);
@@ -417,13 +402,11 @@ export function JalurProyek({
       setToastMessage("Hanya SM, ADMIN, dan DIREKSI yang dapat mengubah tahap proyek.");
       return;
     }
-    setStages((prev) => {
-      const next = prev.map((stage) =>
+    setStages((prev) =>
+      prev.map((stage) =>
         stage.key === stageKey ? { ...stage, status: "COMPLETED" as const } : stage,
-      );
-      savePersistedState(`devos_jalur_stages_${projectId}`, next);
-      return next;
-    });
+      ),
+    );
     void saveProjectStageState(projectId, stageKey as ProjectStageKey, {
       status: "COMPLETED",
     });
@@ -439,7 +422,6 @@ export function JalurProyek({
     }
     const initialStages = buildInitialStages(katalogInput, pricelistInput);
     setStages(initialStages);
-    savePersistedState(`devos_jalur_stages_${projectId}`, initialStages);
     for (const stage of initialStages) {
       void saveProjectStageState(projectId, stage.key as ProjectStageKey, {
         status: stage.status,
@@ -456,7 +438,6 @@ export function JalurProyek({
     if (!canManageProject) return;
     const freshStages = buildInitialStages(katalogInput, pricelistInput);
     setStages(freshStages);
-    savePersistedState(`devos_jalur_stages_${projectId}`, freshStages);
     for (const stage of freshStages) {
       void saveProjectStageState(projectId, stage.key as ProjectStageKey, {
         status: stage.status,
@@ -593,7 +574,6 @@ export function JalurProyek({
         }
         return s;
       });
-      savePersistedState(`devos_jalur_stages_${projectId}`, next);
       return next;
     });
     setShowDocumentModal(false);
@@ -621,15 +601,13 @@ export function JalurProyek({
         if (gen.ok) {
           const nextVer =
             stageKey === "surat_cinta_99" ? gen.suratCinta?.version : gen.risetPasar?.version;
-          setStages((prev) => {
-            const next = prev.map((s) =>
+          setStages((prev) =>
+            prev.map((s) =>
               s.key === stageKey
                 ? { ...s, version: nextVer || s.version + 1, status: "COMPLETED" as const }
                 : s,
-            );
-            savePersistedState(`devos_jalur_stages_${projectId}`, next);
-            return next;
-          });
+            ),
+          );
           setToastMessage(
             `${stageKey === "surat_cinta_99" ? "Surat Cinta 99" : "Riset Pasar"} berhasil di-generate ulang dari dokumen & GPS (${gen.poisCount || 0} fasilitas).`,
           );
@@ -641,29 +619,25 @@ export function JalurProyek({
       return;
     }
     window.setTimeout(() => {
-      setStages((prev) => {
-        const next = prev.map((s) =>
+      setStages((prev) =>
+        prev.map((s) =>
           s.key === stageKey
             ? { ...s, version: s.version + 1, status: "COMPLETED" as const }
             : s,
-        );
-        savePersistedState(`devos_jalur_stages_${projectId}`, next);
-        return next;
-      });
+        ),
+      );
       void saveProjectStageState(projectId, stageKey as ProjectStageKey, {
         status: "COMPLETED",
         bumpVersion: true,
       }).then((state) => {
         if (!state) return;
-        setStages((prev) => {
-          const next = prev.map((stage) =>
+        setStages((prev) =>
+          prev.map((stage) =>
             stage.key === stageKey
               ? { ...stage, status: state.status, version: state.version }
               : stage,
-          );
-          savePersistedState(`devos_jalur_stages_${projectId}`, next);
-          return next;
-        });
+          ),
+        );
       });
       setRegeneratingKey(null);
       setToastMessage(`Tahap ${stageKey} berhasil di-regenerate ke versi baru!`);

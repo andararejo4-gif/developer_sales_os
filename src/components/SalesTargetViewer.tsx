@@ -73,20 +73,14 @@ export function SalesTargetViewer({
     }
     return loadPersistedState<ScenarioType>(`devos_target_scenario_${projectId}`, 'realistis');
   });
-  const [unitsInput, setUnitsInput] = useState<number>(() =>
-    loadPersistedState<number>(`devos_target_units_${projectId}`, totalUnits)
-  );
-  const [priceInput, setPriceInput] = useState<number>(() =>
-    loadPersistedState<number>(`devos_target_price_${projectId}`, avgPriceIdr)
-  );
-  const [seCountInput, setSeCountInput] = useState<number>(() =>
-    loadPersistedState<number>(`devos_target_se_${projectId}`, seHeadcount)
-  );
+  const [unitsInput, setUnitsInput] = useState<number>(totalUnits);
+  const [priceInput, setPriceInput] = useState<number>(avgPriceIdr);
+  const [seCountInput, setSeCountInput] = useState<number>(seHeadcount);
 
   useEffect(() => {
-    setUnitsInput(loadPersistedState<number>(`devos_target_units_${projectId}`, totalUnits));
-    setPriceInput(loadPersistedState<number>(`devos_target_price_${projectId}`, avgPriceIdr));
-    setSeCountInput(loadPersistedState<number>(`devos_target_se_${projectId}`, seHeadcount));
+    setUnitsInput(totalUnits);
+    setPriceInput(avgPriceIdr);
+    setSeCountInput(seHeadcount);
   }, [projectId, totalUnits, avgPriceIdr, seHeadcount]);
   const [isExporting, setIsExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -97,12 +91,6 @@ export function SalesTargetViewer({
       setQueryParam('tab', scenario);
     }
   }, [scenario, projectId, variant]);
-
-  useEffect(() => {
-    savePersistedState(`devos_target_units_${projectId}`, unitsInput);
-    savePersistedState(`devos_target_price_${projectId}`, priceInput);
-    savePersistedState(`devos_target_se_${projectId}`, seCountInput);
-  }, [unitsInput, priceInput, seCountInput, projectId]);
 
   useEffect(() => {
     let cancelled = false;

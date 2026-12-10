@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { CheckSquare, Plus, Square, Trash2 } from 'lucide-react';
-import { loadPersistedState, savePersistedState } from '../lib/navigation/router';
+import { loadAuthSession } from '../lib/auth/dummy-accounts';
 
 export interface PlaybookChecklistItem {
   id: string;
@@ -20,18 +20,55 @@ const DEFAULT_CHECKLIST_ITEMS: PlaybookChecklistItem[] = [
 
 export const PlaybookDailyChecklist: React.FC<{ userEmail?: string }> = ({ userEmail = 'se' }) => {
   const todayKey = new Date().toISOString().slice(0, 10);
-  const storageKey = `devos_playbook_checklist_${userEmail}_${todayKey}`;
+  const stateKey = `playbook_daily_checklist_${userEmail}_${todayKey}`;
 
-  const [items, setItems] = useState<PlaybookChecklistItem[]>(() =>
-    loadPersistedState<PlaybookChecklistItem[]>(storageKey, DEFAULT_CHECKLIST_ITEMS)
-  );
+  const [items, setItems] = useState<PlaybookChecklistItem[]>(DEFAULT_CHECKLIST_ITEMS);
+  const loadedFromServerRef = useRef(false);
   const [newTitle, setNewTitle] = useState('');
   const [newType, setNewType] = useState<'Tambahan' | 'Izin'>('Tambahan');
   const [newNote, setNewNote] = useState('');
 
   useEffect(() => {
-    savePersistedState(storageKey, items);
-  }, [storageKey, items]);
+    let cancelled = false;
+    loadedFromServerRef.current = false;
+    const session = loadAuthSession();
+    fetch(`/api/state?stateKey=${encodeURIComponent(stateKey)}`, {
+      credentials: 'include',
+      headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled) return;
+        const serverItems = json?.payload?.items;
+        if (Array.isArray(serverItems) && serverItems.length > 0) {
+          setItems(serverItems as PlaybookChecklistItem[]);
+        }
+        loadedFromServerRef.current = true;
+      })
+      .catch(() => {
+        loadedFromServerRef.current = true;
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [stateKey]);
+
+  useEffect(() => {
+    if (!loadedFromServerRef.current) return;
+    const session = loadAuthSession();
+    const timer = window.setTimeout(() => {
+      void fetch('/api/state', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: JSON.stringify({ stateKey, payload: { items } }),
+      }).catch(() => {});
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [stateKey, items]);
 
   const doneCount = items.filter((i) => i.status === 'TERLAKSANA').length;
 
