@@ -25,6 +25,7 @@ import {
   Plus,
   ExternalLink,
   Copy,
+  Pencil,
 } from "lucide-react";
 import {
   loadPersistedState,
@@ -329,6 +330,8 @@ export function JalurProyek({
     "";
   const [isClusterCoordsModalOpen, setIsClusterCoordsModalOpen] =
     useState(false);
+  const [editingClusterCoord, setEditingClusterCoord] =
+    useState<ProjectGpsLocation | null>(null);
   const [projectCoords, setProjectCoords] = useState<ProjectGpsLocation[]>(() =>
     getProjectCoordinates(project),
   );
@@ -1135,7 +1138,10 @@ export function JalurProyek({
                       </span>
                       <button
                         type="button"
-                        onClick={() => setIsClusterCoordsModalOpen(true)}
+                        onClick={() => {
+                          setEditingClusterCoord(null);
+                          setIsClusterCoordsModalOpen(true);
+                        }}
                         className="text-[10px] font-bold px-2.5 py-1 rounded-lg bg-terracotta text-white hover:bg-terracotta/90 cursor-pointer shadow-2xs flex items-center gap-1 transition-colors"
                       >
                         <Plus className="size-3" />
@@ -1182,6 +1188,18 @@ export function JalurProyek({
                           </div>
 
                           <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingClusterCoord(loc);
+                                setIsClusterCoordsModalOpen(true);
+                              }}
+                              className="p-1.5 rounded-lg hover:bg-sandstone text-warmmuted hover:text-espresso cursor-pointer transition-colors"
+                              title="Edit Titik Koordinat"
+                              aria-label={`Edit ${loc.namaCluster}`}
+                            >
+                              <Pencil className="size-3" />
+                            </button>
                             <button
                               type="button"
                               onClick={() => {
@@ -1280,8 +1298,12 @@ export function JalurProyek({
         {project && (
           <ManageClusterCoordsModal
             isOpen={isClusterCoordsModalOpen}
-            onClose={() => setIsClusterCoordsModalOpen(false)}
+            onClose={() => {
+              setIsClusterCoordsModalOpen(false);
+              setEditingClusterCoord(null);
+            }}
             project={project}
+            initialEditCoord={editingClusterCoord}
             onCoordinatesUpdated={(updatedList) => {
               setProjectCoords(updatedList);
               setToastMessage("Titik koordinat cluster berhasil diperbarui.");

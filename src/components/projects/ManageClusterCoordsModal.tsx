@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   MapPin,
   Plus,
@@ -23,6 +23,7 @@ interface ManageClusterCoordsModalProps {
   onClose: () => void;
   project: CompanyProject;
   onCoordinatesUpdated: (updatedList: ProjectGpsLocation[]) => void;
+  initialEditCoord?: ProjectGpsLocation | null;
 }
 
 export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> = ({
@@ -30,6 +31,7 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
   onClose,
   project,
   onCoordinatesUpdated,
+  initialEditCoord = null,
 }) => {
   const [coordsList, setCoordsList] = useState<ProjectGpsLocation[]>(() =>
     getProjectCoordinates(project)
@@ -43,6 +45,25 @@ export const ManageClusterCoordsModal: React.FC<ManageClusterCoordsModalProps> =
   const [editingId, setEditingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setCoordsList(getProjectCoordinates(project));
+    setErrorMsg(null);
+    if (initialEditCoord) {
+      setEditingId(initialEditCoord.id);
+      setNamaCluster(initialEditCoord.namaCluster);
+      setKoordinat(initialEditCoord.koordinat);
+      setKeterangan(initialEditCoord.keterangan || '');
+      setIsPrimary(Boolean(initialEditCoord.isPrimary));
+    } else {
+      setEditingId(null);
+      setNamaCluster('');
+      setKoordinat('');
+      setKeterangan('');
+      setIsPrimary(false);
+    }
+  }, [isOpen, project, initialEditCoord]);
 
   if (!isOpen) return null;
 

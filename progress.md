@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-270 | 2026-12-10 | Tambah Tombol Edit di Setiap Baris Titik Koordinat GPS Multi-Cluster (`JalurProyek`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/projects/ManageClusterCoordsModal.tsx` (tambah prop `initialEditCoord` & `useEffect` agar modal langsung masuk mode edit titik saat dibuka dari tombol edit baris), `src/components/JalurProyek.tsx` (tambah tombol `Edit` ikon `Pencil` di sebelah `Salin` & `Buka Peta` pada daftar `Titik Koordinat GPS Multi-Cluster`).
+- Alasan/keputusan: memudahkan user mengedit koordinat langsung dari baris titik di modal "Dokumen & Parameter Proyek" tanpa harus mencari ulang di dalam popup kelola.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.04s`, `JalurProyek-CJVTVQsl.js`, exit 0).
+- Berikutnya: -
+
 ## P-269 | 2026-12-10 | Merge `origin/main` (`0099daf`) ke `IT-kantor` Lokal + Standarisasi Penamaan `- Oleh:` + Deploy Backend ke Contabo
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (terdeploy ke Contabo; `main` tidak disentuh; belum push `origin/IT-kantor`)
