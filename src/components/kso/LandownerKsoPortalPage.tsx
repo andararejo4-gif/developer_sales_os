@@ -7,14 +7,18 @@ import {
   Map as MapIcon,
   Landmark,
   CheckCircle2,
+  CheckCheck,
   Clock,
-  TrendingUp,
   Lock,
   Search,
+  Info,
+  X,
+  Bookmark,
+  AlertCircle,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
-interface KsoAgreementSummary {
+export interface KsoAgreementSummary {
   id: string;
   project_id: string;
   project_name: string;
@@ -23,11 +27,12 @@ interface KsoAgreementSummary {
   scheme_type: 'REV_SHARE_GROSS' | 'REV_SHARE_NET' | 'UNIT_SPLIT' | 'PER_UNIT_RELEASE';
   share_percentage: number;
   agreed_land_price_per_sqm?: number;
+  deduction_rules?: Record<string, number> | string;
   effective_date?: string;
   status: string;
 }
 
-interface KsoSiteplanUnit {
+export interface KsoSiteplanUnit {
   id: string;
   unitCode: string;
   cluster: string;
@@ -38,13 +43,15 @@ interface KsoSiteplanUnit {
   status: string;
   allocationOwner: string;
   estimatedLandownerShare: number;
+  shareFormulaLabel?: string;
+  deductionTotalPct?: number;
   paymentScheme: string;
   kprStatus: string;
   kprBank: string;
   updatedAt?: string;
 }
 
-interface KsoSettlementRow {
+export interface KsoSettlementRow {
   id: string;
   unit_code: string;
   payment_milestone: string;
@@ -58,7 +65,17 @@ interface KsoSettlementRow {
   created_at: string;
 }
 
-interface KsoLegalMilestoneRow {
+export interface KsoDisbursementRow {
+  unitCode: string;
+  cluster: string;
+  soldDate: string | null;
+  salePrice: number;
+  landownerShare: number;
+  status: 'CAIR' | 'DITAHAN' | 'MENUNGGU';
+  paidAt: string | null;
+}
+
+export interface KsoLegalMilestoneRow {
   id: string;
   milestone_code: string;
   title: string;
@@ -69,6 +86,37 @@ interface KsoLegalMilestoneRow {
   document_name?: string;
 }
 
+export interface KsoKpiSummary {
+  totalUnits: number;
+  soldOrBookedUnits: number;
+  availableUnits: number;
+  holdUnits: number;
+  bookingUnits: number;
+  soldUnits: number;
+  absorptionPct: number;
+  gmvTotal: number;
+  soldGmvTotal?: number;
+  bookedGmvTotal?: number;
+  totalEntitlement: number;
+  confirmedEntitlement?: number;
+  estimatedEntitlement?: number;
+  totalPaid: number;
+  totalEscrow: number;
+  totalPending?: number;
+  deductionTotalPct?: number;
+  formulaLabel?: string;
+  payoutRules?: {
+    cashKerasTrigger: string;
+    kprTrigger: string;
+    cashTempoReleasePct: number;
+    landInstallmentPct?: number;
+    landInstallmentMonths?: number;
+    landownerAllotmentNote?: string;
+  };
+}
+
+type CanonicalUnitStatus = 'tersedia' | 'dipesan' | 'terjual';
+
 const formatIdr = (val: number) =>
   new Intl.NumberFormat('id-ID', {
     style: 'currency',
@@ -76,17 +124,73 @@ const formatIdr = (val: number) =>
     maximumFractionDigits: 0,
   }).format(Math.max(0, Math.round(Number(val || 0))));
 
+const formatDateId = (raw?: string | null) => {
+  if (!raw) return '-';
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return String(raw);
+  return new Intl.DateTimeFormat('id-ID', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+};
+
 const SCHEME_LABELS: Record<string, string> = {
   REV_SHARE_GROSS: 'Bagi Hasil Gross',
-  REV_SHARE_NET: 'Bagi Hasil Net',
+  REV_SHARE_NET: 'Bagi Hasil Bersih',
   UNIT_SPLIT: 'Bagi Unit / Kavling',
   PER_UNIT_RELEASE: 'Bayar Bertahap per Unit',
 };
+
+const MILESTONE_LABELS: Record<string, string> = {
+  BOOKING: 'Tanda Jadi',
+  DP: 'Uang Muka (DP)',
+  KPR_DISBURSEMENT: 'Pencairan Akad KPR',
+  CASH_TERMIN: 'Pembayaran Termin',
+};
+
+const LEGAL_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Belum Dimulai',
+  IN_PROGRESS: 'Sedang Diproses',
+  VERIFIED: 'Selesai & Terverifikasi',
+};
+
+export function normalizeUnitStatus(raw: string): CanonicalUnitStatus {
+  const s = String(raw || '').trim().toLowerCase();
+  if (['terjual', 'sold', 'contract', 'akad'].includes(s)) return 'terjual';
+  if (['booking', 'booked', 'hold', 'dipesan', 'kpr'].includes(s)) return 'dipesan';
+  return 'tersedia';
+}
+
+function isPriceRangeLabel(raw?: string): boolean {
+  const txt = String(raw || '').trim();
+  if (!txt) return true;
+  return /rp\s*\d|juta|miliar|</i.test(txt);
+}
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
   return session?.token ? { Authorization: `Bearer ${session.token}` } : {};
 }
+
+const CARD_INFO: Record<string, { title: string; text: string }> = {
+  units: {
+    title: 'Unit Terjual',
+    text: 'Jumlah unit rumah yang sudah terjual resmi (akad) dibandingkan total seluruh kavling proyek.',
+  },
+  sales: {
+    title: 'Total Penjualan',
+    text: 'Total nilai harga jual dari seluruh unit yang sudah terjual dan unit yang sedang dipesan.',
+  },
+  share: {
+    title: 'Bagian Anda',
+    text: 'Hak bagi hasil bersih pemilik lahan di luar PPN, PPh, komisi, dan biaya lain sesuai kontrak KSO. Dibedakan antara nilai pasti (unit terjual) dan perkiraan (unit dipesan).',
+  },
+  payout: {
+    title: 'Pencairan',
+    text: 'Cash Keras cair langsung saat lunas. KPR cair setelah akad. Cash Tempo ditahan (escrow) saat DP/PPJB dan cair saat uang masuk konsumen mencapai ambang batas kontrak (default 80%).',
+  },
+};
 
 export const LandownerKsoPortalPage: React.FC<{
   userName?: string;
@@ -95,22 +199,27 @@ export const LandownerKsoPortalPage: React.FC<{
   const [agreements, setAgreements] = useState<KsoAgreementSummary[]>([]);
   const [selectedProjectId, setSelectedProjectId] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [loadingProject, setLoadingProject] = useState(false);
   const [error, setError] = useState('');
 
-  const [kpis, setKpis] = useState<any>(null);
+  const [kpis, setKpis] = useState<KsoKpiSummary | null>(null);
   const [activeAgreement, setActiveAgreement] = useState<KsoAgreementSummary | null>(null);
   const [siteplanUnits, setSiteplanUnits] = useState<KsoSiteplanUnit[]>([]);
   const [settlements, setSettlements] = useState<KsoSettlementRow[]>([]);
+  const [disbursementRows, setDisbursementRows] = useState<KsoDisbursementRow[]>([]);
   const [milestones, setMilestones] = useState<KsoLegalMilestoneRow[]>([]);
 
-  const [statusFilter, setStatusFilter] = useState<string>('semua');
+  const [statusFilter, setStatusFilter] = useState<'semua' | 'tersedia' | 'dipesan' | 'terjual' | 'jatah'>('semua');
   const [selectedUnit, setSelectedUnit] = useState<KsoSiteplanUnit | null>(null);
-  const [activeTab, setActiveTab] = useState<'keuangan' | 'kpr' | 'legal' | 'lapangan'>('keuangan');
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
+  const [openInfoKey, setOpenInfoKey] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'pencairan' | 'legal' | 'semua_unit'>('pencairan');
   const [unitSearch, setUnitSearch] = useState('');
 
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setError('');
     fetch('/api/v2/kso/projects', { credentials: 'include', headers: getAuthHeaders() })
       .then((r) => r.json())
       .then((json) => {
@@ -125,7 +234,7 @@ export const LandownerKsoPortalPage: React.FC<{
         }
       })
       .catch(() => {
-        if (active) setError('Gagal memuat data portal KSO.');
+        if (active) setError('Gagal memuat data portal pemilik lahan. Periksa koneksi lalu muat ulang halaman.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -138,6 +247,7 @@ export const LandownerKsoPortalPage: React.FC<{
   useEffect(() => {
     if (!selectedProjectId) return;
     let active = true;
+    setLoadingProject(true);
     const headers = getAuthHeaders();
     const pid = encodeURIComponent(selectedProjectId);
     Promise.all([
@@ -150,7 +260,12 @@ export const LandownerKsoPortalPage: React.FC<{
         if (!active) return;
         if (sumRes?.ok) {
           setKpis(sumRes.kpis || null);
-          setActiveAgreement(sumRes.agreement || agreements.find((a) => a.project_id === selectedProjectId) || null);
+          setActiveAgreement(
+            sumRes.agreement || agreements.find((a) => a.project_id === selectedProjectId) || null
+          );
+          setDisbursementRows(Array.isArray(sumRes.disbursementRows) ? sumRes.disbursementRows : []);
+        } else {
+          setDisbursementRows([]);
         }
         if (siteRes?.ok && Array.isArray(siteRes.units)) {
           setSiteplanUnits(siteRes.units);
@@ -170,23 +285,113 @@ export const LandownerKsoPortalPage: React.FC<{
           setMilestones([]);
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setError('Sebagian data proyek gagal dimuat. Coba muat ulang halaman.');
+      })
+      .finally(() => {
+        if (active) setLoadingProject(false);
+      });
 
     return () => {
       active = false;
     };
   }, [selectedProjectId, agreements]);
 
+  // Tutup bottom sheet & tooltip saat tombol Escape ditekan (R-32)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (mobileSheetOpen) setMobileSheetOpen(false);
+        if (openInfoKey) setOpenInfoKey(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileSheetOpen, openInfoKey]);
+
+  const filterCounts = useMemo(() => {
+    let tersedia = 0;
+    let dipesan = 0;
+    let terjual = 0;
+    let jatah = 0;
+    for (const u of siteplanUnits) {
+      const st = normalizeUnitStatus(u.status);
+      if (st === 'tersedia') tersedia += 1;
+      else if (st === 'dipesan') dipesan += 1;
+      else terjual += 1;
+      if (String(u.allocationOwner || '').toUpperCase() === 'LANDOWNER') jatah += 1;
+    }
+    return { semua: siteplanUnits.length, tersedia, dipesan, terjual, jatah };
+  }, [siteplanUnits]);
+
   const filteredSiteplan = useMemo(() => {
     return siteplanUnits.filter((u) => {
-      const s = u.status.toLowerCase();
-      if (statusFilter === 'tersedia') return s === 'tersedia' || s === 'available';
-      if (statusFilter === 'booking') return s === 'booking' || s === 'booked' || s === 'hold';
-      if (statusFilter === 'terjual') return s === 'terjual' || s === 'sold' || s === 'contract';
-      if (statusFilter === 'jatah') return u.allocationOwner === 'LANDOWNER';
+      const st = normalizeUnitStatus(u.status);
+      if (statusFilter === 'tersedia') return st === 'tersedia';
+      if (statusFilter === 'dipesan') return st === 'dipesan';
+      if (statusFilter === 'terjual') return st === 'terjual';
+      if (statusFilter === 'jatah') return String(u.allocationOwner || '').toUpperCase() === 'LANDOWNER';
       return true;
     });
   }, [siteplanUnits, statusFilter]);
+
+  const clusteredSiteplan = useMemo(() => {
+    const groups = new Map<
+      string,
+      { cluster: string; units: KsoSiteplanUnit[]; totalInCluster: number; soldInCluster: number; bookedInCluster: number }
+    >();
+    const allStats = new Map<string, { total: number; sold: number; booked: number }>();
+
+    for (const u of siteplanUnits) {
+      const key = String(u.cluster || 'Utama').trim() || 'Utama';
+      const cur = allStats.get(key) || { total: 0, sold: 0, booked: 0 };
+      cur.total += 1;
+      const st = normalizeUnitStatus(u.status);
+      if (st === 'terjual') cur.sold += 1;
+      if (st === 'dipesan') cur.booked += 1;
+      allStats.set(key, cur);
+    }
+
+    for (const u of filteredSiteplan) {
+      const key = String(u.cluster || 'Utama').trim() || 'Utama';
+      const existing = groups.get(key);
+      if (existing) {
+        existing.units.push(u);
+      } else {
+        const st = allStats.get(key) || { total: 0, sold: 0, booked: 0 };
+        groups.set(key, {
+          cluster: key,
+          units: [u],
+          totalInCluster: st.total,
+          soldInCluster: st.sold,
+          bookedInCluster: st.booked,
+        });
+      }
+    }
+
+    return Array.from(groups.values());
+  }, [siteplanUnits, filteredSiteplan]);
+
+  const allClusterProgress = useMemo(() => {
+    const map = new Map<string, { cluster: string; total: number; tersedia: number; dipesan: number; terjual: number }>();
+    for (const u of siteplanUnits) {
+      const key = String(u.cluster || 'Utama').trim() || 'Utama';
+      const cur = map.get(key) || { cluster: key, total: 0, tersedia: 0, dipesan: 0, terjual: 0 };
+      cur.total += 1;
+      const st = normalizeUnitStatus(u.status);
+      cur[st] += 1;
+      map.set(key, cur);
+    }
+    return Array.from(map.values());
+  }, [siteplanUnits]);
+
+  const filteredDisbursements = useMemo(() => {
+    const q = unitSearch.trim().toLowerCase();
+    if (!q) return disbursementRows;
+    return disbursementRows.filter(
+      (r) => r.unitCode.toLowerCase().includes(q) || r.cluster.toLowerCase().includes(q)
+    );
+  }, [disbursementRows, unitSearch]);
 
   const filteredSettlements = useMemo(() => {
     const q = unitSearch.trim().toLowerCase();
@@ -198,441 +403,986 @@ export const LandownerKsoPortalPage: React.FC<{
     );
   }, [settlements, unitSearch]);
 
+  const filteredUnitList = useMemo(() => {
+    const q = unitSearch.trim().toLowerCase();
+    if (!q) return siteplanUnits;
+    return siteplanUnits.filter(
+      (u) => u.unitCode.toLowerCase().includes(q) || u.cluster.toLowerCase().includes(q)
+    );
+  }, [siteplanUnits, unitSearch]);
+
   if (loading) {
     return (
-      <div className="bg-white border border-warmborder rounded-2xl p-8 text-center text-xs text-warmmuted">
-        Memuat Portal Transparansi Pemilik Lahan KSO...
+      <div
+        role="status"
+        aria-live="polite"
+        className="bg-white border border-warmborder rounded-2xl p-8 text-center text-sm text-warmmuted"
+      >
+        Memuat ringkasan proyek dan bagian pemilik lahan...
       </div>
     );
   }
 
   if (agreements.length === 0) {
     return (
-      <div className="bg-white border border-warmborder rounded-2xl p-8 text-center space-y-2">
-        <Landmark className="size-8 text-terracotta mx-auto" />
-        <h2 className="text-base font-extrabold text-espresso">
-          Portal Pemilik Lahan KSO ({userName})
+      <div className="bg-white border border-warmborder rounded-2xl p-6 sm:p-8 text-center space-y-3">
+        <Landmark className="size-9 text-terracotta mx-auto" aria-hidden="true" />
+        <h2 className="text-lg font-extrabold text-espresso">
+          Portal Pemilik Lahan ({userName})
         </h2>
-        <p className="text-xs text-warmmuted max-w-md mx-auto">
-          {error || 'Belum ada perjanjian KSO aktif yang ditautkan ke email akun Anda. Hubungi Admin atau Sales Manager developer untuk menautkan proyek KSO.'}
+        <p className="text-sm text-warmmuted max-w-md mx-auto leading-relaxed">
+          {error ||
+            'Belum ada proyek yang ditautkan ke akun Anda. Hubungi pengelola developer untuk menautkan perjanjian bagi hasil proyek Anda.'}
         </p>
       </div>
     );
   }
 
   const currentProjMeta = agreements.find((a) => a.project_id === selectedProjectId) || agreements[0];
-  const schemeBadge = activeAgreement
-    ? `${SCHEME_LABELS[activeAgreement.scheme_type] || activeAgreement.scheme_type} ${activeAgreement.share_percentage}%`
-    : 'Skema KSO Aktif';
+  const totalUnits = kpis?.totalUnits ?? siteplanUnits.length;
+  const soldUnits = kpis?.soldUnits ?? filterCounts.terjual;
+  const bookedUnits = kpis?.bookingUnits ?? filterCounts.dipesan;
+  const availableUnits = kpis?.availableUnits ?? filterCounts.tersedia;
+  const soldPct = totalUnits > 0 ? Math.min(100, Math.round((soldUnits / totalUnits) * 100)) : 0;
 
-  return (
-    <div className="space-y-5 mb-20 md:mb-0">
-      {/* Header & Konteks Proyek */}
-      <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-6 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="px-2.5 py-0.5 rounded-md bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1">
-              <Lock className="size-3" /> Read-Only Portal KSO
-            </span>
-            <span className="px-2.5 py-0.5 rounded-md bg-amber-100 text-terracotta border border-amber-200 text-[11px] font-bold">
-              {schemeBadge}
-            </span>
+  const totalSales = kpis?.gmvTotal ?? 0;
+  const confirmedShare = kpis?.confirmedEntitlement ?? kpis?.totalEntitlement ?? 0;
+  const estimatedShare = kpis?.estimatedEntitlement ?? 0;
+  const totalPaid = kpis?.totalPaid ?? 0;
+  const totalHeld = kpis?.totalEscrow ?? 0;
+  const totalPending = kpis?.totalPending ?? Math.max(0, confirmedShare - totalPaid - totalHeld);
+  const hasAnyActivity = soldUnits > 0 || bookedUnits > 0 || totalSales > 0 || confirmedShare > 0 || totalPaid > 0 || totalHeld > 0;
+
+  const schemeLabel = activeAgreement
+    ? `${SCHEME_LABELS[activeAgreement.scheme_type] || activeAgreement.scheme_type} ${activeAgreement.share_percentage}%`
+    : 'Perjanjian Bagi Hasil Aktif';
+
+  const formulaSummary =
+    kpis?.formulaLabel ||
+    (activeAgreement
+      ? activeAgreement.scheme_type === 'REV_SHARE_NET' && (kpis?.deductionTotalPct ?? 0) > 0
+        ? `${activeAgreement.share_percentage}% × harga bersih (setelah potongan kontrak ${kpis?.deductionTotalPct}%)`
+        : `${activeAgreement.share_percentage}% × harga jual`
+      : 'Sesuai perjanjian KSO');
+
+  const handleSelectUnit = (unit: KsoSiteplanUnit) => {
+    setSelectedUnit(unit);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSheetOpen(true);
+    }
+  };
+
+  const renderStatusBadge = (rawStatus: string, large = false) => {
+    const st = normalizeUnitStatus(rawStatus);
+    const sizeCls = large ? 'px-3 py-1.5 text-sm font-bold gap-1.5' : 'px-2.5 py-1 text-sm font-semibold gap-1.5';
+    if (st === 'terjual') {
+      return (
+        <span
+          className={`inline-flex items-center rounded-lg border bg-stone-100 border-stone-400 text-stone-900 ${sizeCls}`}
+        >
+          <CheckCheck className="size-4 shrink-0" aria-hidden="true" />
+          <span>Terjual</span>
+        </span>
+      );
+    }
+    if (st === 'dipesan') {
+      return (
+        <span
+          className={`inline-flex items-center rounded-lg border bg-sky-100 border-sky-300 text-sky-900 ${sizeCls}`}
+        >
+          <Clock className="size-4 shrink-0" aria-hidden="true" />
+          <span>Dipesan</span>
+        </span>
+      );
+    }
+    return (
+      <span
+        className={`inline-flex items-center rounded-lg border bg-emerald-100 border-emerald-300 text-emerald-900 ${sizeCls}`}
+      >
+        <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+        <span>Tersedia</span>
+      </span>
+    );
+  };
+
+  const renderPayoutStatusBadge = (status: 'CAIR' | 'DITAHAN' | 'MENUNGGU') => {
+    if (status === 'CAIR') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-bold bg-emerald-100 text-emerald-900 border border-emerald-300">
+          <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          <span>Cair</span>
+        </span>
+      );
+    }
+    if (status === 'DITAHAN') {
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-bold bg-amber-100 text-amber-900 border border-amber-300">
+          <Clock className="size-4 shrink-0" aria-hidden="true" />
+          <span>Ditahan</span>
+        </span>
+      );
+    }
+    return (
+      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-sm font-bold bg-stone-100 text-espresso border border-warmborder">
+        <Clock className="size-4 shrink-0" aria-hidden="true" />
+        <span>Menunggu</span>
+      </span>
+    );
+  };
+
+  const renderInfoButton = (key: keyof typeof CARD_INFO) => {
+    const isOpen = openInfoKey === key;
+    return (
+      <button
+        type="button"
+        onClick={() => setOpenInfoKey(isOpen ? null : key)}
+        aria-label={`Penjelasan ${CARD_INFO[key].title}`}
+        aria-expanded={isOpen}
+        className="size-9 -mr-1.5 -mt-1.5 rounded-lg inline-flex items-center justify-center text-warmmuted hover:text-espresso hover:bg-sandstone/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta cursor-pointer shrink-0"
+      >
+        <Info className="size-4" aria-hidden="true" />
+      </button>
+    );
+  };
+
+  const renderUnitDetailBody = (unit: KsoSiteplanUnit) => {
+    const st = normalizeUnitStatus(unit.status);
+    const isLandownerAllot = String(unit.allocationOwner || '').toUpperCase() === 'LANDOWNER';
+    const hasCustomType = !isPriceRangeLabel(unit.unitType);
+    const unitFormula = unit.shareFormulaLabel || formulaSummary;
+
+    return (
+      <div className="space-y-4 text-sm">
+        {/* 1. Nama Unit & Status Besar */}
+        <div className="p-4 rounded-xl bg-sandstone/60 border border-warmborder flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-lg font-extrabold text-espresso leading-tight">{unit.unitCode}</p>
+            <p className="text-sm text-warmmuted mt-0.5">Cluster {unit.cluster}</p>
+            {isLandownerAllot && (
+              <span className="inline-flex items-center gap-1.5 mt-2 px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-400 text-sm font-bold">
+                <Bookmark className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Jatah Anda</span>
+              </span>
+            )}
           </div>
-          <h2 className="text-lg sm:text-xl font-extrabold text-espresso">
-            {currentProjMeta.project_name}
-          </h2>
-          <p className="text-xs text-warmmuted">
-            Developer: <strong className="text-espresso">{currentProjMeta.developer_name || '-'}</strong> · {currentProjMeta.location_label || '-'}
+          <div className="shrink-0">{renderStatusBadge(unit.status, true)}</div>
+        </div>
+
+        {/* 2. Tipe & Luas Tanah / Bangunan */}
+        <div className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder space-y-1">
+          <p className="text-sm font-medium text-warmmuted">Tipe &amp; Luas Unit</p>
+          <p className="text-base font-bold text-espresso">
+            {hasCustomType ? `${unit.unitType} · ` : ''}
+            Luas Tanah {unit.ltSqm} m² / Bangunan {unit.lbSqm} m²
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5 print:hidden">
+        {/* 3. Harga Jual Pasti */}
+        <div className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder flex items-center justify-between gap-3">
+          <span className="text-sm font-medium text-warmmuted">Harga Jual</span>
+          <strong className="text-base font-extrabold text-espresso tabular-nums">
+            {formatIdr(unit.priceCash)}
+          </strong>
+        </div>
+
+        {/* 4. Bagian Anda + Rincian Cara Hitung */}
+        <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-1.5">
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm font-bold text-terracotta">Bagian Anda</span>
+            <strong className="text-lg font-extrabold text-terracotta tabular-nums">
+              {formatIdr(unit.estimatedLandownerShare)}
+            </strong>
+          </div>
+          <p className="text-sm text-espresso/90 leading-snug">
+            Hitungan: <span className="font-semibold">{unitFormula}</span>
+          </p>
+        </div>
+
+        {/* 5. Alokasi dengan penjelasan 1 kalimat */}
+        <div className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder space-y-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-sm font-medium text-warmmuted">Alokasi Kavling</span>
+            <strong className="text-sm font-bold text-espresso">
+              {isLandownerAllot ? 'Jatah Pemilik Lahan' : 'Jatah Penjualan Developer'}
+            </strong>
+          </div>
+          <p className="text-sm text-warmmuted leading-snug">
+            {isLandownerAllot
+              ? kpis?.payoutRules?.landownerAllotmentNote ||
+                'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.'
+              : 'Unit ini dipasarkan developer dan hasil penjualannya dibagi sesuai persentase perjanjian.'}
+          </p>
+        </div>
+
+        {/* 6. Info Proses Penjualan / KPR: HANYA tampil jika Dipesan atau Terjual */}
+        {st !== 'tersedia' && (
+          <div className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder space-y-2">
+            <p className="text-sm font-bold text-espresso">Progres Transaksi</p>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-warmmuted">Pembaruan Terakhir</span>
+              <strong className="text-sm text-espresso">{formatDateId(unit.updatedAt)}</strong>
+            </div>
+            {unit.paymentScheme && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-warmmuted">Cara Bayar</span>
+                <strong className="text-sm text-espresso">{unit.paymentScheme}</strong>
+              </div>
+            )}
+            {unit.kprStatus && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-warmmuted">Tahap Proses</span>
+                <strong className="text-sm text-espresso">{unit.kprStatus}</strong>
+              </div>
+            )}
+            {unit.kprBank && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-warmmuted">Bank Penyalur</span>
+                <strong className="text-sm text-espresso">{unit.kprBank}</strong>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const todayPrintLabel = formatDateId(new Date().toISOString());
+
+  return (
+    <div className="space-y-6 pb-24 lg:pb-8 text-sm">
+      {error && (
+        <div
+          role="alert"
+          className="p-4 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-sm flex items-start gap-2.5 print:hidden"
+        >
+          <AlertCircle className="size-5 shrink-0 mt-0.5" aria-hidden="true" />
+          <span>{error}</span>
+        </div>
+      )}
+
+      {/* Header & Konteks Proyek */}
+      <header className="bg-white border border-warmborder rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-1.5 min-w-0">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="px-3 py-1 rounded-lg bg-emerald-100 text-emerald-900 border border-emerald-300 text-sm font-bold inline-flex items-center gap-1.5">
+              <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+              <span>Read-Only Portal KSO</span>
+            </span>
+            <span className="px-3 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-sm font-bold">
+              {schemeLabel}
+            </span>
+            {(kpis?.payoutRules?.landInstallmentPct ?? 0) > 0 && (
+              <span className="px-3 py-1 rounded-lg bg-sandstone text-espresso border border-warmborder text-sm font-semibold">
+                Alokasi Lahan {kpis?.payoutRules?.landInstallmentPct}%
+                {(kpis?.payoutRules?.landInstallmentMonths ?? 0) > 0
+                  ? ` (${kpis?.payoutRules?.landInstallmentMonths} bln s.d. lunas)`
+                  : ''}
+              </span>
+            )}
+          </div>
+          <h1 className="text-xl sm:text-2xl font-extrabold text-espresso leading-snug">
+            {currentProjMeta.project_name}
+          </h1>
+          <p className="text-sm text-warmmuted">
+            Developer: <strong className="text-espresso">{currentProjMeta.developer_name || '-'}</strong>
+            {currentProjMeta.location_label ? ` · ${currentProjMeta.location_label}` : ''}
+          </p>
+          <p className="hidden print:block text-sm text-warmmuted">
+            Tanggal Cetak Laporan: <strong className="text-espresso">{todayPrintLabel}</strong> · Rumus: {formulaSummary}
+          </p>
+        </div>
+
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 print:hidden">
           {agreements.length > 1 && (
-            <select
-              aria-label="Pilih Proyek KSO"
-              value={selectedProjectId}
-              onChange={(e) => setSelectedProjectId(e.target.value)}
-              className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone/40 text-xs font-bold text-espresso cursor-pointer"
-            >
-              {agreements.map((a) => (
-                <option key={a.id} value={a.project_id}>
-                  {a.project_name}
-                </option>
-              ))}
-            </select>
+            <label className="flex flex-col gap-1">
+              <span className="sr-only">Pilih Proyek</span>
+              <select
+                aria-label="Pilih Proyek KSO"
+                value={selectedProjectId}
+                onChange={(e) => setSelectedProjectId(e.target.value)}
+                className="min-h-11 px-3.5 rounded-xl border border-warmborder bg-sandstone/50 text-sm font-bold text-espresso cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+              >
+                {agreements.map((a) => (
+                  <option key={a.id} value={a.project_id}>
+                    {a.project_name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           <button
             type="button"
             onClick={() => window.print()}
-            className="h-9 px-3.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+            className="min-h-11 px-4 rounded-xl bg-espresso hover:opacity-90 active:scale-[0.99] text-white text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta transition-opacity"
           >
-            <Printer className="size-3.5" />
+            <Printer className="size-4 shrink-0" aria-hidden="true" />
             <span>Unduh Laporan PDF Bulanan</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Baris 1: 4 Kartu KPI Utama (F126) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="bg-white border border-warmborder rounded-2xl p-4">
-          <p className="text-[11px] text-warmmuted font-medium">Serapan Unit</p>
-          <p className="text-xl font-extrabold text-espresso mt-1">
-            {kpis?.soldOrBookedUnits ?? 0} / {kpis?.totalUnits ?? 0}
-          </p>
-          <p className="text-[11px] text-olive font-semibold mt-0.5">
-            {kpis?.absorptionPct ?? 0}% Terserap
-          </p>
-        </div>
-        <div className="bg-white border border-warmborder rounded-2xl p-4">
-          <p className="text-[11px] text-warmmuted font-medium">Total Nilai Penjualan (GMV)</p>
-          <p className="text-lg sm:text-xl font-extrabold text-espresso mt-1 truncate">
-            {formatIdr(kpis?.gmvTotal ?? 0)}
-          </p>
-          <p className="text-[11px] text-warmmuted mt-0.5">Akumulasi unit terjual/booking</p>
-        </div>
-        <div className="bg-white border border-warmborder rounded-2xl p-4">
-          <p className="text-[11px] text-warmmuted font-medium">Total Hak Bagi Hasil KSO</p>
-          <p className="text-lg sm:text-xl font-extrabold text-terracotta mt-1 truncate">
-            {formatIdr(kpis?.totalEntitlement ?? 0)}
-          </p>
-          <p className="text-[11px] text-warmmuted mt-0.5">Hak bersih pemilik lahan</p>
-        </div>
-        <div className="bg-white border border-warmborder rounded-2xl p-4">
-          <p className="text-[11px] text-warmmuted font-medium">Status Pencairan</p>
-          <p className="text-sm sm:text-base font-extrabold text-olive mt-1 truncate">
-            Cair: {formatIdr(kpis?.totalPaid ?? 0)}
-          </p>
-          <p className="text-[11px] text-amber-700 font-semibold mt-0.5 truncate">
-            Escrow: {formatIdr(kpis?.totalEscrow ?? 0)}
-          </p>
-        </div>
-      </div>
-
-      {/* Baris 2: Peta Siteplan Kavling Interaktif (65% kiri + 35% kanan) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-extrabold text-espresso flex items-center gap-2">
-              <MapIcon className="size-4 text-terracotta" />
-              <span>Peta Kavling Real-Time ({filteredSiteplan.length} Unit)</span>
-            </h3>
-            <div className="flex flex-wrap gap-1.5 print:hidden">
-              {[
-                { id: 'semua', label: 'Semua' },
-                { id: 'tersedia', label: 'Tersedia' },
-                { id: 'booking', label: 'Booking / KPR' },
-                { id: 'terjual', label: 'Akad / Sold' },
-                { id: 'jatah', label: 'Jatah Pemilik Lahan' },
-              ].map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  onClick={() => setStatusFilter(f.id)}
-                  className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold cursor-pointer border ${
-                    statusFilter === f.id
-                      ? 'bg-espresso text-white border-espresso'
-                      : 'bg-sandstone/50 text-espresso border-warmborder hover:bg-sandstone'
-                  }`}
-                >
-                  {f.label}
-                </button>
-              ))}
+      {/* 4 Kartu Ringkasan Utama (2 kolom di HP, 4 kolom di Desktop) */}
+      <section aria-label="Ringkasan Proyek" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        {/* Kartu 1: Unit Terjual */}
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+          <div>
+            <div className="flex items-start justify-between gap-1">
+              <p className="text-sm font-semibold text-warmmuted">Unit Terjual</p>
+              <span className="print:hidden">{renderInfoButton('units')}</span>
+            </div>
+            {openInfoKey === 'units' && (
+              <p className="mt-2 p-2.5 rounded-lg bg-sandstone text-sm text-espresso border border-warmborder leading-snug">
+                {CARD_INFO.units.text}
+              </p>
+            )}
+            <p className="text-xl sm:text-2xl font-extrabold text-espresso mt-1.5 tabular-nums">
+              {soldUnits} <span className="text-base font-semibold text-warmmuted">dari {totalUnits}</span>
+            </p>
+            <div
+              className="w-full h-2.5 rounded-full bg-sandstone border border-warmborder mt-2.5 overflow-hidden"
+              role="progressbar"
+              aria-valuenow={soldPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Progres unit terjual ${soldPct} persen`}
+            >
+              <div
+                className="h-full bg-olive rounded-full transition-all"
+                style={{ width: `${soldPct}%` }}
+              />
             </div>
           </div>
+          <div className="pt-1 flex flex-wrap gap-x-3 gap-y-1 text-sm text-warmmuted">
+            <span>Tersedia: <strong className="text-espresso">{availableUnits}</strong></span>
+            <span>Dipesan: <strong className="text-espresso">{bookedUnits}</strong></span>
+            <span>Terjual: <strong className="text-espresso">{soldUnits}</strong></span>
+          </div>
+        </div>
 
-          {filteredSiteplan.length === 0 ? (
-            <div className="py-8 text-center text-xs text-warmmuted">
-              Belum ada unit kavling yang tercatat pada filter ini.
+        {/* Kartu 2: Total Penjualan */}
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+          <div>
+            <div className="flex items-start justify-between gap-1">
+              <p className="text-sm font-semibold text-warmmuted">Total Penjualan</p>
+              <span className="print:hidden">{renderInfoButton('sales')}</span>
             </div>
-          ) : (
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">
-              {filteredSiteplan.map((u) => {
-                const s = u.status.toLowerCase();
-                const isSelected = selectedUnit?.id === u.id;
-                const isLandownerAllot = u.allocationOwner === 'LANDOWNER';
-                const colorCls = isLandownerAllot
-                  ? 'bg-amber-100 border-amber-400 text-amber-900'
-                  : s === 'terjual' || s === 'sold' || s === 'contract'
-                  ? 'bg-stone-200 border-stone-400 text-stone-700'
-                  : s === 'booking' || s === 'booked' || s === 'hold'
-                  ? 'bg-sky-50 border-sky-300 text-sky-900'
-                  : 'bg-lime-50 border-lime-300 text-olive';
+            {openInfoKey === 'sales' && (
+              <p className="mt-2 p-2.5 rounded-lg bg-sandstone text-sm text-espresso border border-warmborder leading-snug">
+                {CARD_INFO.sales.text}
+              </p>
+            )}
+            <p className="text-lg sm:text-2xl font-extrabold text-espresso mt-1.5 break-words tabular-nums">
+              {formatIdr(totalSales)}
+            </p>
+          </div>
+          <p className="text-sm text-warmmuted leading-snug">
+            {totalSales === 0
+              ? 'Belum ada penjualan. Angka akan muncul setelah unit pertama dipesan.'
+              : `Dari ${soldUnits} unit terjual dan ${bookedUnits} unit dipesan.`}
+          </p>
+        </div>
+
+        {/* Kartu 3: Bagian Anda */}
+        <div className="bg-white border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+          <div>
+            <div className="flex items-start justify-between gap-1">
+              <p className="text-sm font-bold text-terracotta">Bagian Anda</p>
+              <span className="print:hidden">{renderInfoButton('share')}</span>
+            </div>
+            {openInfoKey === 'share' && (
+              <p className="mt-2 p-2.5 rounded-lg bg-sandstone text-sm text-espresso border border-warmborder leading-snug">
+                {CARD_INFO.share.text}
+              </p>
+            )}
+            <p className="text-lg sm:text-2xl font-extrabold text-terracotta mt-1.5 break-words tabular-nums">
+              {formatIdr(confirmedShare)}
+            </p>
+            <p className="text-sm text-warmmuted mt-0.5">Sudah pasti (unit terjual)</p>
+          </div>
+          <div className="pt-1 border-t border-warmborder/70 text-sm">
+            {confirmedShare === 0 && estimatedShare === 0 ? (
+              <p className="text-warmmuted leading-snug">
+                Belum ada penjualan. Rumus: {formulaSummary}.
+              </p>
+            ) : (
+              <p className="text-warmmuted">
+                Perkiraan dipesan:{' '}
+                <strong className="text-espresso tabular-nums">{formatIdr(estimatedShare)}</strong>
+              </p>
+            )}
+          </div>
+        </div>
+
+        {/* Kartu 4: Pencairan */}
+        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+          <div>
+            <div className="flex items-start justify-between gap-1">
+              <p className="text-sm font-semibold text-warmmuted">Pencairan</p>
+              <span className="print:hidden">{renderInfoButton('payout')}</span>
+            </div>
+            {openInfoKey === 'payout' && (
+              <p className="mt-2 p-2.5 rounded-lg bg-sandstone text-sm text-espresso border border-warmborder leading-snug">
+                {CARD_INFO.payout.text}
+              </p>
+            )}
+            <p className="text-lg sm:text-2xl font-extrabold text-olive mt-1.5 break-words tabular-nums">
+              {formatIdr(totalPaid)}
+            </p>
+            <p className="text-sm text-warmmuted mt-0.5">
+              Sudah Cair (Cash Keras langsung · KPR akad · Tempo {kpis?.payoutRules?.cashTempoReleasePct ?? 80}%)
+            </p>
+          </div>
+          <div className="pt-1 border-t border-warmborder/70 space-y-1 text-sm">
+            {!hasAnyActivity ? (
+              <p className="text-warmmuted leading-snug">
+                Pencairan mulai tercatat setelah ada unit dipesan dan akad.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-warmmuted">Dana Ditahan</span>
+                  <strong className="text-amber-800 tabular-nums">{formatIdr(totalHeld)}</strong>
+                </div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-warmmuted">Menunggu</span>
+                  <strong className="text-espresso tabular-nums">{formatIdr(totalPending)}</strong>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
+
+      {/* Ringkasan Progress per Cluster khusus untuk Cetak PDF (identik dengan Peta) */}
+      <section className="hidden print:block bg-white border border-warmborder rounded-2xl p-5 space-y-3">
+        <h2 className="text-base font-extrabold text-espresso">Progres Penjualan per Cluster</h2>
+        <table className="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-warmborder text-warmmuted">
+              <th className="py-2 pr-3">Cluster</th>
+              <th className="py-2 px-3 text-right">Total Unit</th>
+              <th className="py-2 px-3 text-right">Tersedia</th>
+              <th className="py-2 px-3 text-right">Dipesan</th>
+              <th className="py-2 pl-3 text-right">Terjual</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-warmborder/60">
+            {allClusterProgress.map((c) => (
+              <tr key={c.cluster}>
+                <td className="py-2 pr-3 font-bold text-espresso">{c.cluster}</td>
+                <td className="py-2 px-3 text-right tabular-nums">{c.total}</td>
+                <td className="py-2 px-3 text-right tabular-nums">{c.tersedia}</td>
+                <td className="py-2 px-3 text-right tabular-nums">{c.dipesan}</td>
+                <td className="py-2 pl-3 text-right font-bold tabular-nums">{c.terjual}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+
+      {/* Peta Kavling (Dikelompokkan per Cluster) + Panel Detail Kavling Desktop */}
+      <section aria-label="Peta Kavling" className="grid grid-cols-1 lg:grid-cols-12 gap-5 print:hidden">
+        <div className="lg:col-span-8 bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-4">
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base sm:text-lg font-extrabold text-espresso flex items-center gap-2">
+                <MapIcon className="size-5 text-terracotta shrink-0" aria-hidden="true" />
+                <span>Peta Kavling ({filteredSiteplan.length} Unit)</span>
+              </h2>
+              {loadingProject && (
+                <span className="text-sm text-warmmuted">Memperbarui data...</span>
+              )}
+            </div>
+
+            {/* Legenda Status (Warna + Ikon + Teks) */}
+            <div
+              aria-label="Legenda status kavling"
+              className="flex flex-wrap items-center gap-2 sm:gap-3 p-3 rounded-xl bg-sandstone/50 border border-warmborder text-sm"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-900">
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+                <span>Tersedia</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-sky-900">
+                <Clock className="size-4 shrink-0" aria-hidden="true" />
+                <span>Dipesan</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-stone-800">
+                <CheckCheck className="size-4 shrink-0" aria-hidden="true" />
+                <span>Terjual</span>
+              </span>
+              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-900 px-2 py-0.5 rounded-md border-2 border-dashed border-amber-500 bg-amber-50">
+                <Bookmark className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Jatah Anda</span>
+              </span>
+            </div>
+
+            {/* Filter dengan Counter */}
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filter status kavling">
+              {(
+                [
+                  { id: 'semua', label: `Semua (${filterCounts.semua})` },
+                  { id: 'tersedia', label: `Tersedia (${filterCounts.tersedia})` },
+                  { id: 'dipesan', label: `Dipesan (${filterCounts.dipesan})` },
+                  { id: 'terjual', label: `Terjual (${filterCounts.terjual})` },
+                  { id: 'jatah', label: `Jatah Anda (${filterCounts.jatah})` },
+                ] as const
+              ).map((f) => {
+                const active = statusFilter === f.id;
                 return (
                   <button
-                    key={u.id}
+                    key={f.id}
                     type="button"
-                    onClick={() => setSelectedUnit(u)}
-                    className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${colorCls} ${
-                      isSelected ? 'ring-2 ring-espresso shadow-xs' : 'hover:opacity-90'
+                    aria-pressed={active}
+                    onClick={() => setStatusFilter(f.id)}
+                    className={`min-h-11 px-3.5 rounded-xl text-sm font-bold cursor-pointer border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+                      active
+                        ? 'bg-espresso text-white border-espresso'
+                        : 'bg-sandstone/50 text-espresso border-warmborder hover:bg-sandstone'
                     }`}
                   >
-                    <div className="font-extrabold text-xs truncate">{u.unitCode}</div>
-                    <div className="text-[10px] opacity-80 truncate">{u.unitType}</div>
-                    <div className="text-[9px] font-bold uppercase mt-1 truncate">
-                      {isLandownerAllot ? 'Jatah Lahan' : u.status}
-                    </div>
+                    {f.label}
                   </button>
                 );
               })}
             </div>
-          )}
-        </div>
+          </div>
 
-        {/* Panel Kanan: Detail Kavling Terpilih (PII Disamarkan) */}
-        <div className="lg:col-span-4 bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
-          <h3 className="text-sm font-extrabold text-espresso flex items-center gap-2">
-            <Building2 className="size-4 text-terracotta" />
-            <span>Detail Kavling Terpilih</span>
-          </h3>
-          {selectedUnit ? (
-            <div className="space-y-2.5 text-xs">
-              <div className="p-3 rounded-xl bg-sandstone/40 border border-warmborder flex items-center justify-between">
-                <div>
-                  <p className="font-extrabold text-sm text-espresso">{selectedUnit.unitCode}</p>
-                  <p className="text-[11px] text-warmmuted">{selectedUnit.cluster} · {selectedUnit.unitType}</p>
-                </div>
-                <span className="px-2 py-0.5 rounded-md bg-white border border-warmborder font-bold text-[11px] uppercase">
-                  {selectedUnit.status}
-                </span>
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div className="p-2.5 rounded-lg bg-sandstone/30 border border-warmborder">
-                  <p className="text-[10px] text-warmmuted">Luas Tanah / Bangunan</p>
-                  <p className="font-bold text-espresso">LT {selectedUnit.ltSqm} / LB {selectedUnit.lbSqm} m²</p>
-                </div>
-                <div className="p-2.5 rounded-lg bg-sandstone/30 border border-warmborder">
-                  <p className="text-[10px] text-warmmuted">Alokasi Kavling</p>
-                  <p className="font-bold text-espresso">{selectedUnit.allocationOwner}</p>
-                </div>
-              </div>
-              <div className="p-2.5 rounded-lg bg-sandstone/30 border border-warmborder flex justify-between">
-                <span className="text-warmmuted">Harga Jual Resmi</span>
-                <strong className="text-espresso">{formatIdr(selectedUnit.priceCash)}</strong>
-              </div>
-              <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 flex justify-between">
-                <span className="text-terracotta font-semibold">Estimasi Hak KSO</span>
-                <strong className="text-terracotta">{formatIdr(selectedUnit.estimatedLandownerShare)}</strong>
-              </div>
-              <div className="p-2.5 rounded-lg bg-sandstone/30 border border-warmborder space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-warmmuted">Skema / Tahap KPR</span>
-                  <strong className="text-espresso">{selectedUnit.paymentScheme} · {selectedUnit.kprStatus}</strong>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-warmmuted">Bank Mitra</span>
-                  <strong className="text-espresso">{selectedUnit.kprBank}</strong>
-                </div>
-              </div>
+          {clusteredSiteplan.length === 0 ? (
+            <div className="py-10 px-4 text-center rounded-xl bg-sandstone/40 border border-warmborder space-y-2">
+              <p className="text-sm font-bold text-espresso">Tidak ada kavling pada filter ini.</p>
+              <p className="text-sm text-warmmuted">
+                Pilih filter Semua untuk melihat seluruh kavling yang tersedia di proyek ini.
+              </p>
             </div>
           ) : (
-            <p className="text-xs text-warmmuted">Klik salah satu kavling di peta untuk melihat detail.</p>
+            <div className="space-y-5">
+              {clusteredSiteplan.map((group) => (
+                <div key={group.cluster} className="space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-warmborder">
+                    <h3 className="text-base font-extrabold text-espresso">
+                      Cluster {group.cluster}
+                    </h3>
+                    <span className="text-sm font-semibold text-warmmuted">
+                      Terjual {group.soldInCluster} dari {group.totalInCluster}
+                      {group.bookedInCluster > 0 ? ` · Dipesan ${group.bookedInCluster}` : ''}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 gap-2.5">
+                    {group.units.map((u) => {
+                      const st = normalizeUnitStatus(u.status);
+                      const isSelected = selectedUnit?.id === u.id;
+                      const isLandownerAllot = String(u.allocationOwner || '').toUpperCase() === 'LANDOWNER';
+
+                      const statusCls =
+                        st === 'terjual'
+                          ? 'bg-stone-100 border-stone-400 text-stone-900'
+                          : st === 'dipesan'
+                          ? 'bg-sky-50 border-sky-400 text-sky-900'
+                          : 'bg-emerald-50 border-emerald-400 text-emerald-900';
+
+                      const statusText = st === 'terjual' ? 'Terjual' : st === 'dipesan' ? 'Dipesan' : 'Tersedia';
+
+                      return (
+                        <button
+                          key={u.id}
+                          type="button"
+                          onClick={() => handleSelectUnit(u)}
+                          aria-pressed={isSelected}
+                          aria-label={`Kavling ${u.unitCode}, status ${statusText}${isLandownerAllot ? ', Jatah Anda' : ''}`}
+                          className={`min-h-[68px] p-3 rounded-xl text-left transition-all cursor-pointer flex flex-col justify-between gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${statusCls} ${
+                            isLandownerAllot ? 'border-2 border-dashed border-amber-500' : 'border'
+                          } ${isSelected ? 'ring-2 ring-espresso ring-offset-1 shadow-xs' : 'hover:opacity-90 active:scale-[0.98]'}`}
+                        >
+                          <div className="flex items-start justify-between gap-1 w-full">
+                            <span className="font-extrabold text-sm leading-tight break-words">
+                              {u.unitCode}
+                            </span>
+                            {st === 'terjual' ? (
+                              <CheckCheck className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            ) : st === 'dipesan' ? (
+                              <Clock className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            ) : (
+                              <CheckCircle2 className="size-4 shrink-0 mt-0.5" aria-hidden="true" />
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-semibold leading-none">{statusText}</span>
+                            {isLandownerAllot && (
+                              <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-400 text-xs font-bold leading-none">
+                                Jatah Anda
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
           )}
         </div>
-      </div>
 
-      {/* Baris 3: 4 Tab Navigasi Detail */}
-      <div className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-xs">
-        <div className="p-3 sm:p-4 border-b border-warmborder bg-sandstone/30 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { id: 'keuangan', label: 'Keuangan & Pencairan KSO', icon: Landmark },
-              { id: 'kpr', label: 'Progres KPR & Akad', icon: TrendingUp },
-              { id: 'legal', label: 'Legalitas & Dokumen', icon: ShieldCheck },
-              { id: 'lapangan', label: 'Progres Penjualan Unit', icon: FileText },
-            ].map((t) => {
+        {/* Panel Detail Kavling: Desktop (lg+) */}
+        <aside
+          aria-label="Detail Kavling Terpilih"
+          className="hidden lg:block lg:col-span-4 bg-white border border-warmborder rounded-2xl p-5 space-y-4 lg:sticky lg:top-4 self-start"
+        >
+          <h2 className="text-base font-extrabold text-espresso flex items-center gap-2">
+            <Building2 className="size-5 text-terracotta shrink-0" aria-hidden="true" />
+            <span>Detail Kavling Terpilih</span>
+          </h2>
+          {selectedUnit ? (
+            renderUnitDetailBody(selectedUnit)
+          ) : (
+            <p className="text-sm text-warmmuted">
+              Pilih salah satu kavling di peta untuk melihat harga jual dan hitungan bagian Anda.
+            </p>
+          )}
+        </aside>
+      </section>
+
+      {/* Bottom Sheet Detail Kavling: Mobile & Tablet (< lg) */}
+      {mobileSheetOpen && selectedUnit && (
+        <div
+          className="fixed inset-0 z-50 lg:hidden flex items-end justify-center print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="mobile-unit-sheet-title"
+        >
+          <button
+            type="button"
+            aria-label="Tutup panel detail kavling"
+            onClick={() => setMobileSheetOpen(false)}
+            className="fixed inset-0 bg-black/55 cursor-pointer"
+          />
+          <div className="relative z-10 w-full max-w-xl bg-white border-t border-warmborder rounded-t-2xl p-5 pb-8 max-h-[85dvh] overflow-y-auto shadow-2xl space-y-4">
+            <div className="w-12 h-1.5 rounded-full bg-warmborder mx-auto" aria-hidden="true" />
+            <div className="flex items-center justify-between gap-3">
+              <h2
+                id="mobile-unit-sheet-title"
+                className="text-base font-extrabold text-espresso flex items-center gap-2"
+              >
+                <Building2 className="size-5 text-terracotta shrink-0" aria-hidden="true" />
+                <span>Detail Kavling Terpilih</span>
+              </h2>
+              <button
+                type="button"
+                onClick={() => setMobileSheetOpen(false)}
+                aria-label="Tutup detail kavling"
+                className="min-h-11 min-w-11 rounded-xl border border-warmborder bg-sandstone/50 text-espresso inline-flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+            {renderUnitDetailBody(selectedUnit)}
+          </div>
+        </div>
+      )}
+
+      {/* Bagian Bawah: Rincian Pencairan (Prioritas 5), Legalitas, & Daftar Semua Unit */}
+      <section aria-label="Rincian Pencairan dan Laporan" className="bg-white border border-warmborder rounded-2xl overflow-hidden">
+        <div className="p-4 sm:p-5 border-b border-warmborder bg-sandstone/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Tab rincian proyek">
+            {(
+              [
+                { id: 'pencairan', label: 'Rincian Pencairan', icon: Landmark },
+                { id: 'legal', label: 'Legalitas Lahan', icon: ShieldCheck },
+                { id: 'semua_unit', label: 'Daftar Semua Unit', icon: FileText },
+              ] as const
+            ).map((t) => {
               const Icon = t.icon;
+              const active = activeTab === t.id;
               return (
                 <button
                   key={t.id}
                   type="button"
-                  onClick={() => setActiveTab(t.id as any)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${
-                    activeTab === t.id
-                      ? 'bg-espresso text-white'
-                      : 'bg-white border border-warmborder text-warmmuted hover:text-espresso'
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`min-h-11 px-4 rounded-xl text-sm font-bold inline-flex items-center gap-2 cursor-pointer border transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta ${
+                    active
+                      ? 'bg-espresso text-white border-espresso'
+                      : 'bg-white border-warmborder text-espresso hover:bg-sandstone/60'
                   }`}
                 >
-                  <Icon className="size-3.5" />
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
                   <span>{t.label}</span>
                 </button>
               );
             })}
           </div>
-          <div className="relative w-full sm:w-56 print:hidden">
-            <Search className="size-3.5 text-warmmuted absolute left-3 top-1/2 -translate-y-1/2" />
+
+          <div className="relative w-full sm:w-64">
+            <label htmlFor="kso-unit-search" className="sr-only">
+              Cari nomor kavling
+            </label>
+            <Search
+              className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
+              aria-hidden="true"
+            />
             <input
+              id="kso-unit-search"
               type="text"
               value={unitSearch}
               onChange={(e) => setUnitSearch(e.target.value)}
               placeholder="Cari nomor kavling..."
-              className="w-full h-8 pl-8 pr-3 rounded-lg border border-warmborder text-xs bg-white"
+              className="w-full min-h-11 pl-10 pr-3.5 rounded-xl border border-warmborder text-sm bg-white text-espresso placeholder:text-warmmuted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
             />
           </div>
         </div>
 
-        <div className="p-4 sm:p-5">
-          {activeTab === 'keuangan' && (
-            filteredSettlements.length === 0 ? (
-              <p className="text-xs text-warmmuted text-center py-6">
-                Belum ada mutasi bagi hasil atau termin pencairan yang dicatat pada proyek ini.
+        <div className="p-4 sm:p-5 space-y-5">
+          {/* Tab 1: Rincian Pencairan (juga selalu tampil saat Cetak PDF) */}
+          <div className={activeTab === 'pencairan' ? 'block space-y-5' : 'hidden print:block space-y-5'}>
+            <div className="space-y-1">
+              <h2 className="text-base font-extrabold text-espresso">
+                Rincian Pencairan per Unit Terjual
+              </h2>
+              <p className="text-sm text-warmmuted">
+                Syarat cair: Cash Keras ({kpis?.payoutRules?.cashKerasTrigger || 'langsung saat lunas'}), KPR ({kpis?.payoutRules?.kprTrigger || 'setelah akad'}), Cash Tempo (dana ditahan saat DP/PPJB) cair saat uang masuk mencapai {kpis?.payoutRules?.cashTempoReleasePct ?? 80}%. Data pribadi pembeli tidak ditampilkan.
               </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-warmborder text-[11px] uppercase text-warmmuted">
-                      <th className="py-2.5 px-3">Unit</th>
-                      <th className="py-2.5 px-3">Termin</th>
-                      <th className="py-2.5 px-3 text-right">Dana Masuk</th>
-                      <th className="py-2.5 px-3 text-right">Pengurang</th>
-                      <th className="py-2.5 px-3 text-right">Hak Bersih KSO</th>
-                      <th className="py-2.5 px-3">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-warmborder/60">
-                    {filteredSettlements.map((s) => (
-                      <tr key={s.id}>
-                        <td className="py-2.5 px-3 font-bold text-espresso">{s.unit_code}</td>
-                        <td className="py-2.5 px-3">{s.payment_milestone}</td>
-                        <td className="py-2.5 px-3 text-right">{formatIdr(s.gross_inflow)}</td>
-                        <td className="py-2.5 px-3 text-right text-warmmuted">{formatIdr(s.deductions_total)}</td>
-                        <td className="py-2.5 px-3 text-right font-extrabold text-terracotta">
-                          {formatIdr(s.landowner_net_entitlement)}
-                        </td>
-                        <td className="py-2.5 px-3">
-                          <span
-                            className={`px-2 py-0.5 rounded text-[10px] font-bold ${
-                              s.disbursement_status === 'PAID'
-                                ? 'bg-lime-100 text-olive'
-                                : 'bg-amber-50 text-amber-700'
-                            }`}
-                          >
-                            {s.disbursement_status === 'PAID' ? 'SUDAH CAIR' : 'ESCROW'}
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )
-          )}
+            </div>
 
-          {activeTab === 'kpr' && (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="border-b border-warmborder text-[11px] uppercase text-warmmuted">
-                    <th className="py-2.5 px-3">Kavling</th>
-                    <th className="py-2.5 px-3">Tipe</th>
-                    <th className="py-2.5 px-3">Skema</th>
-                    <th className="py-2.5 px-3">Bank Mitra</th>
-                    <th className="py-2.5 px-3">Tahap Penjualan / KPR</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-warmborder/60">
-                  {siteplanUnits
-                    .filter((u) => !unitSearch.trim() || u.unitCode.toLowerCase().includes(unitSearch.trim().toLowerCase()))
-                    .map((u) => (
-                      <tr key={u.id}>
-                        <td className="py-2.5 px-3 font-bold text-espresso">{u.unitCode}</td>
-                        <td className="py-2.5 px-3">{u.unitType}</td>
-                        <td className="py-2.5 px-3">{u.paymentScheme}</td>
-                        <td className="py-2.5 px-3">{u.kprBank}</td>
-                        <td className="py-2.5 px-3 font-semibold">{u.kprStatus}</td>
+            {filteredDisbursements.length === 0 ? (
+              <div className="p-5 rounded-xl bg-sandstone/40 border border-warmborder text-center space-y-1">
+                <p className="text-sm font-bold text-espresso">Belum ada unit terjual.</p>
+                <p className="text-sm text-warmmuted">
+                  Daftar pencairan per unit akan muncul otomatis setelah unit pertama terjual dan masuk tahap akad.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< md) */}
+                <div className="space-y-3 md:hidden print:hidden">
+                  {filteredDisbursements.map((row) => (
+                    <div
+                      key={row.unitCode}
+                      className="p-4 rounded-xl border border-warmborder bg-sandstone/30 space-y-2.5"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="text-base font-extrabold text-espresso">{row.unitCode}</p>
+                          <p className="text-sm text-warmmuted">Tanggal: {formatDateId(row.soldDate)}</p>
+                        </div>
+                        {renderPayoutStatusBadge(row.status)}
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 pt-2 border-t border-warmborder/70">
+                        <div>
+                          <p className="text-sm text-warmmuted">Nilai Penjualan</p>
+                          <p className="text-sm font-bold text-espresso tabular-nums">{formatIdr(row.salePrice)}</p>
+                        </div>
+                        <div>
+                          <p className="text-sm text-warmmuted">Bagian Anda</p>
+                          <p className="text-sm font-extrabold text-terracotta tabular-nums">
+                            {formatIdr(row.landownerShare)}
+                          </p>
+                        </div>
+                      </div>
+                      <p className="text-sm text-warmmuted">
+                        Tanggal Cair: <strong className="text-espresso">{formatDateId(row.paidAt)}</strong>
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Desktop & Print Table (md+) */}
+                <div className="hidden md:block print:block overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-warmborder text-warmmuted">
+                        <th className="py-3 px-3">Unit</th>
+                        <th className="py-3 px-3">Tanggal</th>
+                        <th className="py-3 px-3 text-right">Nilai Penjualan</th>
+                        <th className="py-3 px-3 text-right">Bagian Anda</th>
+                        <th className="py-3 px-3">Status</th>
+                        <th className="py-3 px-3">Tanggal Cair</th>
                       </tr>
-                    ))}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody className="divide-y divide-warmborder/60">
+                      {filteredDisbursements.map((row) => (
+                        <tr key={row.unitCode}>
+                          <td className="py-3 px-3 font-bold text-espresso">{row.unitCode}</td>
+                          <td className="py-3 px-3 text-espresso">{formatDateId(row.soldDate)}</td>
+                          <td className="py-3 px-3 text-right text-espresso tabular-nums">
+                            {formatIdr(row.salePrice)}
+                          </td>
+                          <td className="py-3 px-3 text-right font-extrabold text-terracotta tabular-nums">
+                            {formatIdr(row.landownerShare)}
+                          </td>
+                          <td className="py-3 px-3">{renderPayoutStatusBadge(row.status)}</td>
+                          <td className="py-3 px-3 text-espresso">{formatDateId(row.paidAt)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+
+            {/* Riwayat Transfer / Termin Dicatat (jika ada) */}
+            {filteredSettlements.length > 0 && (
+              <div className="pt-4 border-t border-warmborder space-y-3">
+                <h3 className="text-base font-extrabold text-espresso">Riwayat Pencatatan Pencairan</h3>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="border-b border-warmborder text-warmmuted">
+                        <th className="py-2.5 px-3">Unit</th>
+                        <th className="py-2.5 px-3">Tahap</th>
+                        <th className="py-2.5 px-3 text-right">Dana Masuk</th>
+                        <th className="py-2.5 px-3 text-right">Bagian Anda</th>
+                        <th className="py-2.5 px-3">Status</th>
+                        <th className="py-2.5 px-3">Tanggal Cair</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-warmborder/60">
+                      {filteredSettlements.map((s) => (
+                        <tr key={s.id}>
+                          <td className="py-2.5 px-3 font-bold text-espresso">{s.unit_code}</td>
+                          <td className="py-2.5 px-3 text-espresso">
+                            {MILESTONE_LABELS[s.payment_milestone] || s.payment_milestone}
+                          </td>
+                          <td className="py-2.5 px-3 text-right text-espresso tabular-nums">
+                            {formatIdr(s.gross_inflow)}
+                          </td>
+                          <td className="py-2.5 px-3 text-right font-extrabold text-terracotta tabular-nums">
+                            {formatIdr(s.landowner_net_entitlement)}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {renderPayoutStatusBadge(s.disbursement_status === 'PAID' ? 'CAIR' : 'DITAHAN')}
+                          </td>
+                          <td className="py-2.5 px-3 text-espresso">{formatDateId(s.paid_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Tab 2: Legalitas Lahan */}
+          {activeTab === 'legal' && (
+            <div className="space-y-3 print:hidden">
+              <h2 className="text-base font-extrabold text-espresso">Tahapan Legalitas Lahan</h2>
+              {milestones.length === 0 ? (
+                <div className="p-5 rounded-xl bg-sandstone/40 border border-warmborder text-center">
+                  <p className="text-sm text-warmmuted">
+                    Belum ada catatan tahapan legalitas (perizinan, pecah sertifikat, atau akta KSO) yang diunggah developer.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {milestones.map((m) => (
+                    <div
+                      key={m.id}
+                      className="p-4 rounded-xl border border-warmborder bg-sandstone/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="flex items-start gap-3">
+                        {m.status === 'VERIFIED' ? (
+                          <CheckCircle2 className="size-5 text-olive shrink-0 mt-0.5" aria-hidden="true" />
+                        ) : (
+                          <Clock className="size-5 text-terracotta shrink-0 mt-0.5" aria-hidden="true" />
+                        )}
+                        <div>
+                          <p className="text-sm font-bold text-espresso">
+                            {m.milestone_code} · {m.title}
+                          </p>
+                          <p className="text-sm text-warmmuted mt-0.5">
+                            Target: {formatDateId(m.target_date)} · Selesai: {formatDateId(m.completed_date)}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="px-3 py-1 rounded-lg bg-white border border-warmborder text-sm font-bold text-espresso self-start sm:self-center">
+                        {LEGAL_STATUS_LABELS[m.status] || m.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
 
-          {activeTab === 'legal' && (
-            milestones.length === 0 ? (
-              <p className="text-xs text-warmmuted text-center py-6">
-                Belum ada milestone legalitas lahan (KKPR, PBG, Pecah SHGB, Akta KSO) yang diinput developer.
-              </p>
-            ) : (
-              <div className="space-y-2.5">
-                {milestones.map((m) => (
-                  <div
-                    key={m.id}
-                    className="p-3 rounded-xl border border-warmborder bg-sandstone/20 flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      {m.status === 'VERIFIED' ? (
-                        <CheckCircle2 className="size-4 text-olive shrink-0" />
-                      ) : (
-                        <Clock className="size-4 text-terracotta shrink-0" />
-                      )}
-                      <div>
-                        <p className="text-xs font-bold text-espresso">
-                          {m.milestone_code} · {m.title}
-                        </p>
-                        <p className="text-[11px] text-warmmuted">
-                          Target: {m.target_date || '-'} · Selesai: {m.completed_date || '-'}
-                        </p>
-                      </div>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-white border border-warmborder text-[10px] font-bold">
-                      {m.status}
-                    </span>
+          {/* Tab 3: Daftar Semua Unit */}
+          {activeTab === 'semua_unit' && (
+            <div className="space-y-3 print:hidden">
+              <h2 className="text-base font-extrabold text-espresso">
+                Daftar Semua Kavling ({filteredUnitList.length} Unit)
+              </h2>
+              {filteredUnitList.length === 0 ? (
+                <div className="p-5 rounded-xl bg-sandstone/40 border border-warmborder text-center">
+                  <p className="text-sm text-warmmuted">Tidak ada kavling yang cocok dengan pencarian Anda.</p>
+                </div>
+              ) : (
+                <>
+                  {/* Mobile Cards (< md) */}
+                  <div className="space-y-2.5 md:hidden">
+                    {filteredUnitList.map((u) => (
+                      <button
+                        key={u.id}
+                        type="button"
+                        onClick={() => handleSelectUnit(u)}
+                        className="w-full text-left p-4 rounded-xl border border-warmborder bg-sandstone/30 hover:bg-sandstone/50 cursor-pointer space-y-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div>
+                            <p className="text-base font-extrabold text-espresso">{u.unitCode}</p>
+                            <p className="text-sm text-warmmuted">Cluster {u.cluster}</p>
+                          </div>
+                          {renderStatusBadge(u.status)}
+                        </div>
+                        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-warmborder/70">
+                          <span className="text-sm text-warmmuted">Harga: {formatIdr(u.priceCash)}</span>
+                          <span className="text-sm font-extrabold text-terracotta">
+                            Bagian: {formatIdr(u.estimatedLandownerShare)}
+                          </span>
+                        </div>
+                      </button>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )
-          )}
 
-          {activeTab === 'lapangan' && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
-                <div className="p-3.5 rounded-xl bg-lime-50/80 border border-lime-200">
-                  <p className="text-olive font-medium">Unit Tersedia</p>
-                  <p className="text-xl font-extrabold text-olive mt-1">{kpis?.availableUnits ?? 0}</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
-                  <p className="text-amber-800 font-medium">Unit Hold</p>
-                  <p className="text-xl font-extrabold text-amber-800 mt-1">{kpis?.holdUnits ?? 0}</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-sky-50/80 border border-sky-200">
-                  <p className="text-sky-800 font-medium">Booking / Proses KPR</p>
-                  <p className="text-xl font-extrabold text-sky-800 mt-1">{kpis?.bookingUnits ?? 0}</p>
-                </div>
-                <div className="p-3.5 rounded-xl bg-stone-100 border border-warmborder">
-                  <p className="text-espresso font-medium">Akad / Terjual</p>
-                  <p className="text-xl font-extrabold text-espresso mt-1">{kpis?.soldUnits ?? 0}</p>
-                </div>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="border-b border-warmborder text-[11px] uppercase text-warmmuted">
-                      <th className="py-2.5 px-3">Kavling</th>
-                      <th className="py-2.5 px-3">Cluster &amp; Tipe</th>
-                      <th className="py-2.5 px-3 text-right">Harga Jual</th>
-                      <th className="py-2.5 px-3">Status Penjualan</th>
-                      <th className="py-2.5 px-3 text-right">Estimasi Hak KSO</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-warmborder/60">
-                    {siteplanUnits
-                      .filter((u) => !unitSearch.trim() || u.unitCode.toLowerCase().includes(unitSearch.trim().toLowerCase()))
-                      .map((u) => (
-                        <tr key={u.id}>
-                          <td className="py-2.5 px-3 font-bold text-espresso">{u.unitCode}</td>
-                          <td className="py-2.5 px-3">{u.cluster} · {u.unitType}</td>
-                          <td className="py-2.5 px-3 text-right">{formatIdr(u.priceCash)}</td>
-                          <td className="py-2.5 px-3 font-semibold uppercase">{u.status}</td>
-                          <td className="py-2.5 px-3 text-right font-bold text-terracotta">{formatIdr(u.estimatedLandownerShare)}</td>
+                  {/* Desktop Table (md+) */}
+                  <div className="hidden md:block overflow-x-auto">
+                    <table className="w-full text-left border-collapse text-sm">
+                      <thead>
+                        <tr className="border-b border-warmborder text-warmmuted">
+                          <th className="py-3 px-3">Kavling</th>
+                          <th className="py-3 px-3">Cluster</th>
+                          <th className="py-3 px-3 text-right">Harga Jual</th>
+                          <th className="py-3 px-3">Status</th>
+                          <th className="py-3 px-3 text-right">Bagian Anda</th>
                         </tr>
-                      ))}
-                  </tbody>
-                </table>
-              </div>
+                      </thead>
+                      <tbody className="divide-y divide-warmborder/60">
+                        {filteredUnitList.map((u) => (
+                          <tr
+                            key={u.id}
+                            onClick={() => handleSelectUnit(u)}
+                            className="hover:bg-sandstone/40 cursor-pointer"
+                          >
+                            <td className="py-3 px-3 font-bold text-espresso">{u.unitCode}</td>
+                            <td className="py-3 px-3 text-espresso">{u.cluster}</td>
+                            <td className="py-3 px-3 text-right text-espresso tabular-nums">
+                              {formatIdr(u.priceCash)}
+                            </td>
+                            <td className="py-3 px-3">{renderStatusBadge(u.status)}</td>
+                            <td className="py-3 px-3 text-right font-extrabold text-terracotta tabular-nums">
+                              {formatIdr(u.estimatedLandownerShare)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </div>
-      </div>
+      </section>
     </div>
   );
 };

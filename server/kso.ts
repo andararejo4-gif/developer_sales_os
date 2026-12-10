@@ -49,6 +49,12 @@ export interface KsoAgreementInput {
     pph_final_pct?: number;
     agent_commission_pct?: number;
     marketing_fee_pct?: number;
+    land_installment_pct?: number;
+    land_installment_months?: number;
+    cash_keras_trigger?: string;
+    kpr_trigger?: string;
+    cash_tempo_release_pct?: number;
+    landowner_allotment_note?: string;
   };
   effectiveDate?: string;
   status?: 'ACTIVE' | 'DRAFT' | 'CLOSED';
@@ -139,6 +145,146 @@ async function resolveAgreementForProject(params: {
   return rows[0] || null;
 }
 
+export interface KsoShareCalculation {
+  amount: number;
+  netBase: number;
+  deductionTotalPct: number;
+  sharePct: number;
+  formulaLabel: string;
+}
+
+export interface KsoPayoutRules {
+  cashKerasTrigger: string;
+  kprTrigger: string;
+  cashTempoReleasePct: number;
+  landInstallmentPct: number;
+  landInstallmentMonths: number;
+  landownerAllotmentNote: string;
+}
+
+export function parsePayoutRules(agreement: any): KsoPayoutRules {
+  let rules: Record<string, any> = {};
+  if (typeof agreement?.deduction_rules === 'string') {
+    try {
+      rules = JSON.parse(agreement.deduction_rules);
+    } catch {
+      rules = {};
+    }
+  } else if (agreement?.deduction_rules && typeof agreement.deduction_rules === 'object') {
+    rules = agreement.deduction_rules;
+  }
+  const rawPct = Number(rules.cash_tempo_release_pct);
+  const cashTempoReleasePct =
+    Number.isFinite(rawPct) && rawPct > 0 && rawPct <= 100 ? Math.round(rawPct) : 80;
+  const rawLandPct = Number(rules.land_installment_pct);
+  const landInstallmentPct =
+    Number.isFinite(rawLandPct) && rawLandPct >= 0 && rawLandPct <= 100
+      ? Math.round(rawLandPct * 100) / 100
+      : 0;
+  const rawLandMonths = Number(rules.land_installment_months);
+  const landInstallmentMonths =
+    Number.isFinite(rawLandMonths) && rawLandMonths >= 0 && rawLandMonths <= 120
+      ? Math.round(rawLandMonths)
+      : 0;
+  return {
+    cashKerasTrigger: String(rules.cash_keras_trigger || 'Langsung dibayarkan saat pelunasan'),
+    kprTrigger: String(rules.kpr_trigger || 'Cair setelah akad KPR'),
+    cashTempoReleasePct,
+    landInstallmentPct,
+    landInstallmentMonths,
+    landownerAllotmentNote: String(
+      rules.landowner_allotment_note ||
+        'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.'
+    ),
+  };
+}
+
+export function parseDeductionTotalPct(agreement: any): number {
+  if (!agreement || String(agreement.scheme_type || '') !== 'REV_SHARE_NET') return 0;
+  let rules: Record<string, any> = {};
+  if (typeof agreement.deduction_rules === 'string') {
+    try {
+      rules = JSON.parse(agreement.deduction_rules);
+    } catch {
+      rules = {};
+    }
+  } else if (agreement.deduction_rules && typeof agreement.deduction_rules === 'object') {
+    rules = agreement.deduction_rules;
+  }
+  const sum =
+    Number(rules.ppn_pct || 0) +
+    Number(rules.pph_final_pct || 0) +
+    Number(rules.agent_commission_pct || 0) +
+    Number(rules.marketing_fee_pct || 0);
+  if (!Number.isFinite(sum) || sum <= 0) return 0;
+  return Math.min(100, Math.round(sum * 100) / 100);
+}
+
+export function calculateKsoUnitShare(params: {
+  priceCash: number;
+  ltSqm?: number;
+  agreement: any;
+  allocation?: { allocation_owner?: string; calculated_share_amount?: number | string | null } | null;
+}): KsoShareCalculation {
+  const priceCash = Math.max(0, Math.round(Number(params.priceCash || 0)));
+  const ltSqm = Math.max(0, Number(params.ltSqm || 0));
+  const agreement = params.agreement;
+  const alloc = params.allocation;
+  const sharePct = Math.max(0, Number(agreement?.share_percentage || 0));
+  const schemeType = String(agreement?.scheme_type || 'REV_SHARE_NET');
+  const deductionTotalPct = parseDeductionTotalPct(agreement);
+
+  if (alloc?.calculated_share_amount && Number(alloc.calculated_share_amount) > 0) {
+    return {
+      amount: Math.round(Number(alloc.calculated_share_amount)),
+      netBase: priceCash,
+      deductionTotalPct,
+      sharePct,
+      formulaLabel: 'Nominal tetap sesuai alokasi kontrak KSO',
+    };
+  }
+
+  if (String(alloc?.allocation_owner || '').toUpperCase() === 'LANDOWNER' && schemeType === 'UNIT_SPLIT') {
+    return {
+      amount: priceCash,
+      netBase: priceCash,
+      deductionTotalPct: 0,
+      sharePct: 100,
+      formulaLabel: '100% jatah kavling pemilik lahan',
+    };
+  }
+
+  if (schemeType === 'PER_UNIT_RELEASE') {
+    const landPrice = Math.max(0, Math.round(Number(agreement?.agreed_land_price_per_sqm || 0)));
+    return {
+      amount: Math.round(ltSqm * landPrice),
+      netBase: Math.round(ltSqm * landPrice),
+      deductionTotalPct: 0,
+      sharePct: 0,
+      formulaLabel: `Luas tanah (${ltSqm} m²) × harga lahan per m²`,
+    };
+  }
+
+  if (schemeType === 'REV_SHARE_NET') {
+    const netBase = Math.max(0, Math.round((priceCash * (100 - deductionTotalPct)) / 100));
+    const amount = Math.round((netBase * sharePct) / 100);
+    const formulaLabel =
+      deductionTotalPct > 0
+        ? `${sharePct}% × harga bersih (setelah potongan kontrak ${deductionTotalPct}%)`
+        : `${sharePct}% bersih (di luar PPN, PPh, komisi, dan biaya lain)`;
+    return { amount, netBase, deductionTotalPct, sharePct, formulaLabel };
+  }
+
+  const amount = Math.round((priceCash * sharePct) / 100);
+  return {
+    amount,
+    netBase: priceCash,
+    deductionTotalPct: 0,
+    sharePct,
+    formulaLabel: `${sharePct}% × harga jual`,
+  };
+}
+
 export async function getKsoProjectSummary(params: {
   tenantId: string;
   projectId: string;
@@ -150,7 +296,7 @@ export async function getKsoProjectSummary(params: {
     return null;
   }
 
-  const [projRows, unitRows, settlementRows] = await Promise.all([
+  const [projRows, unitRows, allocRows, settlementRows] = await Promise.all([
     sql`
       SELECT project_id, project_name, developer_name, location_label, project_type, total_units
       FROM sales_os.projects_registry
@@ -158,36 +304,117 @@ export async function getKsoProjectSummary(params: {
       LIMIT 1
     `,
     sql`
-      SELECT unit_code, status, price_cash
+      SELECT unit_code, cluster, lt_sqm, status, price_cash, updated_at
       FROM sales_os.project_units
       WHERE tenant_id = ${params.tenantId} AND project_id = ${params.projectId}
+      ORDER BY cluster ASC, unit_code ASC
     `,
     agreement
       ? sql`
-          SELECT gross_inflow, deductions_total, landowner_net_entitlement, disbursement_status
+          SELECT unit_code, allocation_owner, calculated_share_amount
+          FROM sales_os.kso_unit_allocations
+          WHERE tenant_id = ${params.tenantId} AND agreement_id = ${agreement.id}
+        `
+      : Promise.resolve([]),
+    agreement
+      ? sql`
+          SELECT unit_code, gross_inflow, deductions_total, landowner_net_entitlement, disbursement_status, paid_at, created_at
           FROM sales_os.kso_settlements
           WHERE tenant_id = ${params.tenantId} AND agreement_id = ${agreement.id}
+          ORDER BY created_at DESC
         `
       : Promise.resolve([]),
   ]);
 
+  const allocByUnit = new Map<string, any>(allocRows.map((a: any) => [String(a.unit_code), a]));
   const totalUnits = Math.max(Number(projRows[0]?.total_units || 0), unitRows.length);
   const statusOf = (u: any) => String(u.status || '').toLowerCase();
   const soldUnits = unitRows.filter((u: any) => ['terjual', 'sold', 'contract'].includes(statusOf(u)));
-  const bookingUnits = unitRows.filter((u: any) => ['booking', 'booked'].includes(statusOf(u)));
+  const bookingUnits = unitRows.filter((u: any) => ['booking', 'booked', 'hold'].includes(statusOf(u)));
   const holdUnits = unitRows.filter((u: any) => statusOf(u) === 'hold');
-  const availableUnitsCount = Math.max(0, totalUnits - soldUnits.length - bookingUnits.length - holdUnits.length);
+  const availableUnitsCount = Math.max(0, totalUnits - soldUnits.length - bookingUnits.length);
 
   const soldOrBooked = [...soldUnits, ...bookingUnits];
   const gmvTotal = soldOrBooked.reduce((acc: number, u: any) => acc + Number(u.price_cash || 0), 0);
+  const soldGmvTotal = soldUnits.reduce((acc: number, u: any) => acc + Number(u.price_cash || 0), 0);
+  const bookedGmvTotal = bookingUnits.reduce((acc: number, u: any) => acc + Number(u.price_cash || 0), 0);
 
-  const totalEntitlement = settlementRows.reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
+  const settlementsByUnit = new Map<string, any[]>();
+  for (const s of settlementRows as any[]) {
+    const code = String(s.unit_code || '');
+    const list = settlementsByUnit.get(code) || [];
+    list.push(s);
+    settlementsByUnit.set(code, list);
+  }
+
+  let confirmedEntitlement = 0;
+  const disbursementRows = soldUnits.map((u: any) => {
+    const code = String(u.unit_code);
+    const alloc = allocByUnit.get(code);
+    const calc = calculateKsoUnitShare({
+      priceCash: Number(u.price_cash || 0),
+      ltSqm: Number(u.lt_sqm || 0),
+      agreement,
+      allocation: alloc,
+    });
+    const unitSettlements = settlementsByUnit.get(code) || [];
+    const recordedSum = unitSettlements.reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
+    const paidSum = unitSettlements
+      .filter((s: any) => s.disbursement_status === 'PAID')
+      .reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
+    const escrowSum = unitSettlements
+      .filter((s: any) => s.disbursement_status !== 'PAID')
+      .reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
+    const landownerShare = recordedSum > 0 ? recordedSum : calc.amount;
+    confirmedEntitlement += landownerShare;
+
+    const paidDates = unitSettlements
+      .filter((s: any) => s.disbursement_status === 'PAID' && s.paid_at)
+      .map((s: any) => String(s.paid_at));
+    let disbursementStatus: 'CAIR' | 'DITAHAN' | 'MENUNGGU' = 'MENUNGGU';
+    if (paidSum > 0 && paidSum >= landownerShare) {
+      disbursementStatus = 'CAIR';
+    } else if (escrowSum > 0 || paidSum > 0) {
+      disbursementStatus = 'DITAHAN';
+    }
+
+    return {
+      unitCode: code,
+      cluster: String(u.cluster || 'Utama'),
+      soldDate: u.updated_at ? String(u.updated_at) : null,
+      salePrice: Math.max(0, Math.round(Number(u.price_cash || 0))),
+      landownerShare,
+      status: disbursementStatus,
+      paidAt: paidDates[0] || null,
+    };
+  });
+
+  const estimatedEntitlement = bookingUnits.reduce((acc: number, u: any) => {
+    const alloc = allocByUnit.get(String(u.unit_code));
+    const calc = calculateKsoUnitShare({
+      priceCash: Number(u.price_cash || 0),
+      ltSqm: Number(u.lt_sqm || 0),
+      agreement,
+      allocation: alloc,
+    });
+    return acc + calc.amount;
+  }, 0);
+
+  const totalRecordedEntitlement = settlementRows.reduce(
+    (acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0),
+    0
+  );
   const totalPaid = settlementRows
     .filter((s: any) => s.disbursement_status === 'PAID')
     .reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
-  const totalEscrow = Math.max(0, totalEntitlement - totalPaid);
+  const totalEscrow = settlementRows
+    .filter((s: any) => s.disbursement_status !== 'PAID')
+    .reduce((acc: number, s: any) => acc + Number(s.landowner_net_entitlement || 0), 0);
+  const totalEntitlement = Math.max(confirmedEntitlement, totalRecordedEntitlement);
+  const totalPending = Math.max(0, totalEntitlement - totalPaid - totalEscrow);
 
-  const absorptionPct = totalUnits > 0 ? Math.round((soldOrBooked.length / totalUnits) * 1000) / 10 : 0;
+  const absorptionPct = totalUnits > 0 ? Math.round((soldUnits.length / totalUnits) * 1000) / 10 : 0;
+  const sampleCalc = calculateKsoUnitShare({ priceCash: 100_000_000, ltSqm: 100, agreement });
 
   return {
     project: projRows[0] || { project_id: params.projectId, project_name: params.projectId },
@@ -201,10 +428,19 @@ export async function getKsoProjectSummary(params: {
       soldUnits: soldUnits.length,
       absorptionPct,
       gmvTotal,
+      soldGmvTotal,
+      bookedGmvTotal,
       totalEntitlement,
+      confirmedEntitlement,
+      estimatedEntitlement,
       totalPaid,
       totalEscrow,
+      totalPending,
+      deductionTotalPct: sampleCalc.deductionTotalPct,
+      formulaLabel: sampleCalc.formulaLabel,
+      payoutRules: parsePayoutRules(agreement),
     },
+    disbursementRows,
   };
 }
 
@@ -246,30 +482,33 @@ export async function getKsoProjectSiteplan(params: {
   const items = units.map((u: any) => {
     const alloc = allocByUnit.get(String(u.unit_code));
     const kpr = kprByUnit.get(String(u.unit_code));
-
-    const sharePct = Number(agreement?.share_percentage || 0);
     const priceCash = Number(u.price_cash || 0);
-    const estShare =
-      alloc?.calculated_share_amount && Number(alloc.calculated_share_amount) > 0
-        ? Number(alloc.calculated_share_amount)
-        : agreement?.scheme_type === 'PER_UNIT_RELEASE'
-        ? Number(u.lt_sqm || 0) * Number(agreement?.agreed_land_price_per_sqm || 0)
-        : Math.round((priceCash * sharePct) / 100);
+    const rawStatus = String(u.status || 'tersedia').toLowerCase();
+    const isAvailable = rawStatus === 'tersedia' || rawStatus === 'available';
+
+    const share = calculateKsoUnitShare({
+      priceCash,
+      ltSqm: Number(u.lt_sqm || 0),
+      agreement,
+      allocation: alloc,
+    });
 
     return {
       id: String(u.id),
       unitCode: String(u.unit_code),
       cluster: String(u.cluster || 'Utama'),
-      unitType: String(u.unit_type || '-'),
+      unitType: String(u.unit_type || ''),
       ltSqm: Number(u.lt_sqm || 0),
       lbSqm: Number(u.lb_sqm || 0),
       priceCash,
       status: String(u.status || 'tersedia'),
       allocationOwner: String(alloc?.allocation_owner || 'DEVELOPER'),
-      estimatedLandownerShare: estShare,
-      paymentScheme: kpr ? 'KPR' : '-',
-      kprStatus: kpr?.status ? String(kpr.status) : String(u.status || 'tersedia').toUpperCase(),
-      kprBank: kpr?.target_bank ? String(kpr.target_bank) : '-',
+      estimatedLandownerShare: share.amount,
+      shareFormulaLabel: share.formulaLabel,
+      deductionTotalPct: share.deductionTotalPct,
+      paymentScheme: isAvailable ? '' : kpr ? 'KPR' : 'Pembelian Unit',
+      kprStatus: isAvailable ? '' : kpr?.status ? String(kpr.status) : '',
+      kprBank: isAvailable ? '' : kpr?.target_bank ? String(kpr.target_bank) : '',
       updatedAt: u.updated_at,
     };
   });
@@ -345,11 +584,21 @@ export async function upsertKsoAgreement(input: KsoAgreementInput) {
   } else if (String(userRows[0].role) !== 'LANDOWNER') {
     throw new Error('Email sudah terdaftar dengan role lain. Gunakan email lain untuk akun Pemilik Lahan.');
   }
-  const rules = input.deductionRules || {
-    ppn_pct: 0,
-    pph_final_pct: 2.5,
-    agent_commission_pct: 2.5,
-    marketing_fee_pct: 2.0,
+  const rawRules = input.deductionRules || {};
+  const rules = {
+    ppn_pct: Math.max(0, Math.min(100, Number(rawRules.ppn_pct ?? 0) || 0)),
+    pph_final_pct: Math.max(0, Math.min(100, Number(rawRules.pph_final_pct ?? 0) || 0)),
+    agent_commission_pct: Math.max(0, Math.min(100, Number(rawRules.agent_commission_pct ?? 0) || 0)),
+    marketing_fee_pct: Math.max(0, Math.min(100, Number(rawRules.marketing_fee_pct ?? 0) || 0)),
+    land_installment_pct: Math.max(0, Math.min(100, Number(rawRules.land_installment_pct ?? 0) || 0)),
+    land_installment_months: Math.max(0, Math.min(120, Math.round(Number(rawRules.land_installment_months ?? 0) || 0))),
+    cash_keras_trigger: String(rawRules.cash_keras_trigger || 'Langsung dibayarkan saat pelunasan').trim(),
+    kpr_trigger: String(rawRules.kpr_trigger || 'Cair setelah akad KPR').trim(),
+    cash_tempo_release_pct: Math.max(1, Math.min(100, Math.round(Number(rawRules.cash_tempo_release_pct ?? 80) || 80))),
+    landowner_allotment_note: String(
+      rawRules.landowner_allotment_note ||
+        'Unit ini dialokasikan sesuai PPJB untuk pembayaran atas lahan dengan skema tempo KSO.'
+    ).trim(),
   };
   const rows = await sql`
     INSERT INTO sales_os.kso_agreements (

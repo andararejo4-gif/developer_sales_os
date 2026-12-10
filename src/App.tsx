@@ -1026,14 +1026,21 @@ export default function App() {
     };
   }, []);
 
-  // Tata letak sederhana memakai "Hari Ini" sebagai beranda.
+  // Tata letak sederhana memakai "Hari Ini" sebagai beranda (kecuali peran portal khusus).
+  // Pemilik Lahan (LANDOWNER) langsung mendarat di Portal KSO (/dashboard).
   useEffect(() => {
     if (!simpleLayoutActive) return;
-    if (activeView === 'dashboard') {
+    if (role === 'LANDOWNER' && activeView === 'today') {
+      setActiveView('dashboard');
+      navigateToView('dashboard');
+      return;
+    }
+    const isPortalRole = ['LANDOWNER', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER', 'DIGITAL_MARKETING'].includes(role);
+    if (!isPortalRole && activeView === 'dashboard') {
       setActiveView('today');
       navigateToView('today');
     }
-  }, [simpleLayoutActive, activeView]);
+  }, [simpleLayoutActive, activeView, role]);
 
   // Peran di luar cakupan (mitra, pemilik lahan, dll) tetap memakai dashboard lama.
   useEffect(() => {

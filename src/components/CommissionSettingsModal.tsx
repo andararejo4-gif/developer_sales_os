@@ -102,6 +102,8 @@ export function CommissionSettingsModal({
 }: CommissionSettingsModalProps) {
   const effectiveProjectId = projectId || '_default';
   const draftKey = `devos_commission_draft_${effectiveProjectId}`;
+  const currentRole = String(loadAuthSession()?.role || '').toUpperCase();
+  const canEditCommission = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(currentRole);
 
   const [comm, setComm] = useState<CommissionStructure>(() => {
     const initial = loadPersistedState<CommissionStructure>(draftKey, getCommissionStructure());
@@ -455,6 +457,12 @@ export function CommissionSettingsModal({
             </div>
           </div>
 
+          {!canEditCommission && (
+            <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+              Mode lihat saja. Perubahan aturan komisi hanya dapat dilakukan oleh Superadmin Platform atau Superadmin IT.
+            </p>
+          )}
+
           {toast && <p className="text-xs font-bold text-terracotta text-center">{toast}</p>}
 
           <div className="pt-2 flex justify-end gap-2">
@@ -469,10 +477,14 @@ export function CommissionSettingsModal({
             )}
             <button
               type="submit"
-              disabled={saving}
-              className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-50 font-bold text-white shadow-sm cursor-pointer"
+              disabled={saving || !canEditCommission}
+              className="px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 disabled:opacity-50 disabled:cursor-not-allowed font-bold text-white shadow-sm cursor-pointer"
             >
-              {saving ? 'Menyimpan...' : 'Simpan Aturan Komisi'}
+              {!canEditCommission
+                ? 'Khusus Superadmin Platform / IT'
+                : saving
+                ? 'Menyimpan...'
+                : 'Simpan Aturan Komisi'}
             </button>
           </div>
         </form>
