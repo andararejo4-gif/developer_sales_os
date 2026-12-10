@@ -5,11 +5,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-276 | 2026-12-10 | Pindahkan Data Bisnis 8 Tahap & Checklist Playbook dari `localStorage` ke Server-Only
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (ter-push ke `origin/IT-kantor`; belum deploy ke `contabo-vps`)
+- Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
 - Ubah: `src/lib/projects/project-stages.ts` (ganti cache `localStorage` menjadi `inMemoryStageCache` per sesi agar output 8 tahap selalu bersumber dari `/api/tenant/projects/pipeline-stages`), `src/components/JalurProyek.tsx`, `src/components/LoveLetterViewerModal.tsx`, `src/components/MarketResearchViewer.tsx`, `src/components/SalesTargetViewer.tsx` (hapus simpan/muat `localStorage` untuk data bisnis `devos_jalur_stages_*`, `devos_loveletter_points_*`, `devos_claim_ledger_*`, `devos_market_research_*`, `devos_target_units/price/se_*`), & `src/components/PlaybookDailyChecklist.tsx` (simpan checklist harian ke PostgreSQL `/api/state` `app_state_kv`).
 - Alasan/keputusan: mencegah kebocoran/kemunculan kembali data lama dari `localStorage` lintas proyek maupun lintas perangkat; `localStorage` disisakan untuk sesi login, preferensi tab/filter UI, dan antrean offline lapangan.
-- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts tests/project-assets.test.ts tests/projects-data.test.ts` (21 pass, 0 fail), `rtk bun run build` (`✓ built in 2.75s`, `index-BdzndzJF.js`, exit 0).
-- Berikutnya: deploy frontend `dist/` ke `contabo-vps` bila disetujui user.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts tests/project-assets.test.ts tests/projects-data.test.ts` (21 pass, 0 fail), `rtk bun run build` (`✓ built in 2.75s`, `index-BdzndzJF.js`); deploy frontend `dist/` ke `contabo-vps` → `INDEX:index-BdzndzJF.js`, `ASSET_JALUR/MR/LL:200`, `ROOT:200`, `API:200`.
+- Berikutnya: hard-refresh browser untuk menggunakan bundle server-only baru.
 
 ## P-275 | 2026-12-10 | Auto-Refresh Cache Stale The Park (`RSUD Ir. Soekarno` / `Solo Baru`) di Surat Cinta & Riset Pasar
 - Oleh: Saya (cerberus/IT-kantor)
