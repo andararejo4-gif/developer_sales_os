@@ -1,15 +1,18 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   CheckCircle2,
   Clock,
   CreditCard,
   Download,
   FileText,
+  Landmark,
   Layers,
   Printer,
   RefreshCw,
   ShieldCheck,
   Sparkles,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -38,6 +41,22 @@ export interface PaymentInvoiceRecord {
   status: 'PENDING' | 'PAID' | 'EXPIRED' | 'REFUNDED' | string;
   checkout_url?: string;
   paid_at?: string | null;
+  lead_id?: string | null;
+  payment_method?: string | null;
+  bank_account_id?: string | null;
+  bank_snapshot?: {
+    bankName?: string;
+    accountNumber?: string;
+    accountHolder?: string;
+    branch?: string;
+  } | null;
+  payment_proof_mime?: string | null;
+  payment_proof_uploaded_at?: string | null;
+  payment_proof_uploaded_by?: string | null;
+  has_payment_proof?: boolean;
+  confirmed_at?: string | null;
+  confirmed_by?: string | null;
+  reject_reason?: string | null;
   created_by?: string;
   created_at?: string;
 }
@@ -105,6 +124,13 @@ function getInvoiceTypeLabel(inv: PaymentInvoiceRecord): string {
     return 'Booking Fee Unit';
   }
   return 'Top-up Saldo AIC';
+}
+
+function isBankTransferUnitInvoice(inv: PaymentInvoiceRecord): boolean {
+  return (
+    inv.invoice_type === 'BOOKING_FEE' &&
+    (String(inv.provider || '') === 'BANK_TRANSFER' || String(inv.payment_method || '') === 'BANK_TRANSFER')
+  );
 }
 
 interface LeadOption {
@@ -182,11 +208,236 @@ export function exportInvoicesCsv(invoices: PaymentInvoiceRecord[], filename = '
   URL.revokeObjectURL(url);
 }
 
+const UnitPaymentPanel: React.FC<{
+  invoice: PaymentInvoiceRecord;
+  canConfirm: boolean;
+  onUpdated: (inv: PaymentInvoiceRecord) => void;
+}> = ({ invoice, canConfirm, onUpdated }) => {
+  const [proofUrl, setProofUrl] = useState<string | null>(null);
+  const [proofBusy, setProofBusy] = useState(false);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const bank = invoice.bank_snapshot || {};
+
+  useEffect(() => {
+    let active = true;
+    setProofUrl(null);
+    if (invoice.has_payment_proof) {
+      fetch(`/api/payments/proof?invoiceNo=${encodeURIComponent(invoice.invoice_no)}`, { headers: getAuthHeaders() })
+        .then((res) => res.json())
+        .then((json) => {
+          if (active && json.ok && json.dataUrl) setProofUrl(String(json.dataUrl));
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [invoice.invoice_no, invoice.has_payment_proof]);
+
+  const handleFile = async (file: File | null) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setMessage({ type: 'err', text: 'Ukuran bukti maksimal 5 MB.' });
+      return;
+    }
+    setProofBusy(true);
+    setMessage(null);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('read-failed'));
+        reader.readAsDataURL(file);
+      });
+      const res = await fetch('/api/payments/proof', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ invoiceNo: invoice.invoice_no, fileDataUrl: dataUrl }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok && json.invoice) {
+        onUpdated(json.invoice);
+        setMessage({ type: 'ok', text: 'Bukti transfer terunggah. Menunggu konfirmasi SM/Admin.' });
+      } else {
+        setMessage({ type: 'err', text: json.error || 'Gagal mengunggah bukti transfer.' });
+      }
+    } catch {
+      setMessage({ type: 'err', text: 'Gagal membaca atau mengunggah file bukti.' });
+    } finally {
+      setProofBusy(false);
+    }
+  };
+
+  const handleConfirm = async (action: 'CONFIRM' | 'REJECT') => {
+    let reason = '';
+    if (action === 'REJECT') {
+      reason = (window.prompt('Alasan penolakan bukti transfer:') || '').trim();
+      if (!reason) return;
+    } else if (
+      !window.confirm(
+        `Konfirmasi invoice ${invoice.invoice_no} sebagai LUNAS? Pastikan dana sudah masuk ke rekening resmi proyek.`
+      )
+    ) {
+      return;
+    }
+    setConfirmBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch('/api/payments/confirm', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ invoiceNo: invoice.invoice_no, action, reason }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok && json.invoice) {
+        onUpdated(json.invoice);
+        setMessage({
+          type: 'ok',
+          text:
+            action === 'CONFIRM'
+              ? 'Pembayaran dikonfirmasi LUNAS.'
+              : 'Bukti ditolak. Minta pembeli mengunggah bukti baru.',
+        });
+      } else {
+        setMessage({ type: 'err', text: json.error || 'Gagal memproses konfirmasi pembayaran.' });
+      }
+    } catch {
+      setMessage({ type: 'err', text: 'Gagal menghubungi server pembayaran.' });
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-terracotta/40 bg-amber-50/60 p-4 space-y-2 text-[11px]">
+      <div className="flex items-center gap-1.5 font-bold text-espresso">
+        <Landmark className="size-3.5 text-terracotta" />
+        <span>Transfer ke Rekening Resmi Proyek</span>
+      </div>
+      <div className="font-mono text-sm font-bold text-espresso">
+        {bank.bankName || '-'} · {bank.accountNumber || '-'}
+      </div>
+      <div className="text-stone-700">
+        a.n. <strong>{bank.accountHolder || '-'}</strong>
+        {bank.branch ? ` · ${bank.branch}` : ''}
+      </div>
+      <div className="text-stone-700">
+        Nominal: <strong>{formatIdr(invoice.amount_idr)}</strong> (transfer tepat sampai digit terakhir, cantumkan No.
+        Invoice di berita transfer).
+      </div>
+
+      {invoice.reject_reason && (
+        <div className="flex items-start gap-1.5 rounded-lg bg-rose-50 border border-rose-200 p-2 text-rose-800">
+          <AlertTriangle className="size-3.5 mt-0.5 shrink-0" />
+          <span>
+            Bukti sebelumnya ditolak: {invoice.reject_reason}. Silakan unggah bukti baru.
+          </span>
+        </div>
+      )}
+
+      {proofUrl ? (
+        <div className="space-y-1">
+          <div className="font-bold text-espresso">Bukti transfer terunggah</div>
+          {String(invoice.payment_proof_mime || '').startsWith('image/') ? (
+            <img src={proofUrl} alt="Bukti transfer" className="max-h-56 rounded-lg border border-warmborder" />
+          ) : (
+            <a
+              href={proofUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 font-bold text-terracotta underline"
+            >
+              <FileText className="size-3.5" /> Buka bukti PDF
+            </a>
+          )}
+          <div className="text-stone-600">
+            Diunggah {formatDateTime(invoice.payment_proof_uploaded_at)} oleh{' '}
+            {invoice.payment_proof_uploaded_by || '-'}
+          </div>
+        </div>
+      ) : invoice.has_payment_proof ? (
+        <div className="text-stone-600">Memuat bukti transfer...</div>
+      ) : (
+        <div className="text-stone-600">Belum ada bukti transfer.</div>
+      )}
+
+      {invoice.status === 'PENDING' && (
+        <div className="flex flex-wrap items-center gap-2 no-print pt-1">
+          <label className="px-3 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer">
+            <Upload className="size-3.5" />
+            <span>
+              {proofBusy
+                ? 'Mengunggah...'
+                : invoice.has_payment_proof
+                ? 'Ganti Bukti Transfer'
+                : 'Unggah Bukti Transfer'}
+            </span>
+            <input
+              type="file"
+              accept="image/*,application/pdf"
+              className="hidden"
+              disabled={proofBusy}
+              onChange={(e) => void handleFile(e.target.files?.[0] || null)}
+            />
+          </label>
+          {canConfirm && invoice.has_payment_proof && (
+            <>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => void handleConfirm('CONFIRM')}
+                className="px-3 py-1.5 rounded-lg bg-olive hover:bg-olive/90 text-white font-bold cursor-pointer disabled:opacity-60"
+              >
+                {confirmBusy ? 'Memproses...' : 'Konfirmasi Lunas'}
+              </button>
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => void handleConfirm('REJECT')}
+                className="px-3 py-1.5 rounded-lg bg-white border border-rose-300 text-rose-700 font-bold cursor-pointer disabled:opacity-60"
+              >
+                Tolak Bukti
+              </button>
+            </>
+          )}
+        </div>
+      )}
+
+      {canConfirm && invoice.status === 'PENDING' && !invoice.has_payment_proof && (
+        <div className="text-[10px] text-stone-500">
+          Tombol Konfirmasi Lunas aktif setelah bukti transfer diunggah.
+        </div>
+      )}
+      {invoice.confirmed_at && invoice.status === 'PAID' && (
+        <div className="text-emerald-700 font-semibold">
+          Dikonfirmasi {formatDateTime(invoice.confirmed_at)} oleh {invoice.confirmed_by || '-'}
+        </div>
+      )}
+      {message && (
+        <div
+          className={`rounded-lg px-2 py-1.5 font-semibold ${
+            message.type === 'ok'
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+              : 'bg-rose-50 text-rose-800 border border-rose-200'
+          }`}
+        >
+          {message.text}
+        </div>
+      )}
+    </div>
+  );
+};
+
 export const InvoiceDetailModal: React.FC<{
   invoice: PaymentInvoiceRecord | null;
   companyName?: string;
+  canConfirm?: boolean;
+  onInvoiceUpdated?: (inv: PaymentInvoiceRecord) => void;
   onClose: () => void;
-}> = ({ invoice, companyName = 'Developer Sales OS', onClose }) => {
+}> = ({ invoice, companyName = 'Developer Sales OS', canConfirm = false, onInvoiceUpdated, onClose }) => {
   if (!invoice) return null;
 
   const isPaid = invoice.status === 'PAID';
@@ -203,10 +454,11 @@ export const InvoiceDetailModal: React.FC<{
   const subtotalIdr = Number(invoice.subtotal_idr ?? totalIdr - ppnIdr);
   const receiptNo = String(invoice.reference_code || invoice.invoice_no);
   const paidDateLabel = formatDateTime(invoice.paid_at || invoice.created_at);
-  const paymentMethodLabel =
-    String(invoice.provider || '').includes('MIDTRANS')
-      ? 'Midtrans Snap (QRIS / VA)'
-      : 'Payment Gateway (Sandbox)';
+  const paymentMethodLabel = isBankTransferUnitInvoice(invoice)
+    ? 'Transfer Bank (Rekening Resmi Proyek)'
+    : String(invoice.provider || '').includes('MIDTRANS')
+    ? 'Midtrans Snap (QRIS / VA)'
+    : 'Payment Gateway (Sandbox)';
 
   return (
     <div className="fixed inset-0 z-70 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
@@ -294,6 +546,14 @@ export const InvoiceDetailModal: React.FC<{
               {formatIdr(totalIdr)} {isPaid ? `paid on ${paidDateLabel}` : `due by ${formatDateTime(invoice.due_at || invoice.created_at)}`}
             </p>
           </div>
+
+          {isBankTransferUnitInvoice(invoice) && (
+            <UnitPaymentPanel
+              invoice={invoice}
+              canConfirm={canConfirm}
+              onUpdated={onInvoiceUpdated || (() => {})}
+            />
+          )}
 
           {/* Tabel Itemized */}
           <div>
@@ -617,6 +877,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         body: JSON.stringify({
           invoiceType: 'BOOKING_FEE',
           projectId,
+          leadId: selectedLeadId || undefined,
           referenceCode: leadPaymentKind,
           description: leadDescription.trim() || autoDesc,
           amountIdr: amountNum,
@@ -635,7 +896,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         setLeadDescription('');
         setFeedback({
           type: 'ok',
-          text: `Invoice pembayaran lead ${json.invoice.invoice_no} diterbitkan (PENDING).`,
+          text: `Invoice ${json.invoice.invoice_no} diterbitkan (PENDING). Pembeli transfer ke rekening resmi proyek, unggah bukti, lalu SM/Admin mengonfirmasi lunas.`,
         });
       } else {
         setFeedback({ type: 'err', text: json.error || 'Gagal membuat invoice pembayaran lead.' });
@@ -647,35 +908,9 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     }
   };
 
-  const handleSettleLeadPayment = async (invoiceNo: string, targetStatus: 'PAID' | 'REFUNDED' = 'PAID') => {
-    setSettlingNo(invoiceNo);
-    setFeedback(null);
-    try {
-      const res = await fetch('/api/payments/dummy-settle', {
-        method: 'POST',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({ invoiceNo, targetStatus }),
-      });
-      const json = await res.json();
-      if (res.ok && json.ok) {
-        if (json.invoice) {
-          setInvoices((prev) => prev.map((inv) => (inv.invoice_no === invoiceNo ? json.invoice : inv)));
-          setSelectedInvoice(json.invoice);
-        }
-        setFeedback({
-          type: 'ok',
-          text: `Invoice ${invoiceNo} diperbarui menjadi ${targetStatus}.`,
-        });
-        void fetchSummary();
-      } else {
-        setFeedback({ type: 'err', text: json.error || 'Gagal memperbarui status pembayaran.' });
-      }
-    } catch {
-      setFeedback({ type: 'err', text: 'Gagal menghubungi server pembayaran.' });
-    } finally {
-      setSettlingNo(null);
-    }
+  const handleInvoiceUpdated = (inv: PaymentInvoiceRecord) => {
+    setInvoices((prev) => prev.map((row) => (row.invoice_no === inv.invoice_no ? inv : row)));
+    setSelectedInvoice(inv);
   };
 
   const handleSubscribePlan = async (planCode: 'gold' | 'platinum' | 'diamond') => {
@@ -920,7 +1155,9 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   <span>Buat Invoice Pembayaran Lead / Konsumen</span>
                 </h3>
                 <p className="text-xs text-warmmuted mt-0.5">
-                  Pilih prospek dari pipeline atau isi manual data pembeli untuk menerbitkan invoice Booking Fee, DP, Termin, atau Pelunasan KPR.
+                  Pilih prospek dari pipeline atau isi manual data pembeli untuk menerbitkan invoice Booking Fee, DP,
+                  Termin, atau Pelunasan. Invoice unit memakai rekening resmi proyek (transfer bank, tanpa Midtrans); bukti
+                  transfer dikonfirmasi SM/Admin.
                 </p>
               </div>
 
@@ -1123,38 +1360,32 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                             {inv.status === 'PAID' ? <CheckCircle2 className="size-3" /> : <Clock className="size-3" />}
                             {inv.status}
                           </span>
+                          {inv.has_payment_proof && (
+                            <div className="text-[10px] text-olive font-semibold mt-0.5">Bukti terunggah</div>
+                          )}
                         </td>
                         <td className="py-3 px-4 text-warmmuted">{formatDateTime(inv.paid_at || inv.created_at)}</td>
                         <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
-                          {inv.status === 'PENDING' && String(inv.checkout_url || '').startsWith('http') && (
-                            <a
-                              href={String(inv.checkout_url)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="px-2.5 py-1.5 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white font-bold inline-flex items-center gap-1"
+                          {inv.status === 'PENDING' &&
+                            String(inv.provider || '').includes('MIDTRANS') &&
+                            String(inv.checkout_url || '').startsWith('http') && (
+                              <a
+                                href={String(inv.checkout_url)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder border border-warmborder text-espresso font-bold inline-flex items-center gap-1"
+                              >
+                                Bayar Midtrans (legacy)
+                              </a>
+                            )}
+                          {inv.status === 'PENDING' && canSettleLeadPayments && isBankTransferUnitInvoice(inv) && (
+                            <button
+                              type="button"
+                              onClick={() => setSelectedInvoice(inv)}
+                              className="px-2.5 py-1.5 rounded-lg bg-olive hover:bg-olive/90 text-white font-bold cursor-pointer"
                             >
-                              Bayar Midtrans
-                            </a>
-                          )}
-                          {inv.status === 'PENDING' && canSettleLeadPayments && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={settlingNo === inv.invoice_no}
-                                onClick={() => void handleCheckMidtransStatus(inv.invoice_no)}
-                                className="px-2.5 py-1.5 rounded-lg bg-sandstone hover:bg-warmborder border border-warmborder text-espresso font-bold cursor-pointer disabled:opacity-60"
-                              >
-                                {settlingNo === inv.invoice_no ? 'Mengecek...' : 'Cek Midtrans'}
-                              </button>
-                              <button
-                                type="button"
-                                disabled={settlingNo === inv.invoice_no}
-                                onClick={() => void handleSettleLeadPayment(inv.invoice_no, 'PAID')}
-                                className="px-2.5 py-1.5 rounded-lg bg-olive hover:bg-olive/90 text-white font-bold cursor-pointer disabled:opacity-60"
-                              >
-                                Tandai Lunas
-                              </button>
-                            </>
+                              Bukti &amp; Konfirmasi
+                            </button>
                           )}
                           <button
                             type="button"
@@ -1658,6 +1889,8 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
       <InvoiceDetailModal
         invoice={selectedInvoice}
         companyName={companyName}
+        canConfirm={canSettleLeadPayments}
+        onInvoiceUpdated={handleInvoiceUpdated}
         onClose={() => setSelectedInvoice(null)}
       />
 

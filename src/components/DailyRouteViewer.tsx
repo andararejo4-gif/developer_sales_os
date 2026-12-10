@@ -26,6 +26,10 @@ import {
   savePersistedState,
 } from '../lib/navigation/router';
 import type { DailyRoutePlan, DailyRouteWaypoint } from '../lib/playbook/types';
+import {
+  canManageProjectStages,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 
 const VALID_DAYS = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
@@ -83,6 +87,7 @@ export function DailyRouteViewer({
   variant = 'modal',
   onClose,
 }: DailyRouteViewerProps) {
+  const canManageStage = canManageProjectStages(userRole);
   const [selectedDay, setSelectedDay] = useState<string>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
     if (urlTab && VALID_DAYS.includes(urlTab)) return urlTab;
@@ -206,11 +211,15 @@ export function DailyRouteViewer({
   }, [selectedDay, projectId, variant, userEmail, userRole]);
 
   const persistWaypoints = async (next: CustomWaypoint[]) => {
+    if (!canManageStage) {
+      showToast('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat mengubah rute proyek.');
+      return;
+    }
     const reordered = next.map((w, idx) => ({ ...w, order: idx + 1 }));
     setWaypoints(reordered);
     savePersistedState(`devos_route_wp_${projectId}_${selectedDay}`, reordered);
     try {
-      await fetch('/api/se/routes', {
+      const res = await fetch('/api/se/routes', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -219,8 +228,16 @@ export function DailyRouteViewer({
         },
         body: JSON.stringify({ dayName: selectedDay, waypoints: reordered }),
       });
+      if (!res.ok) {
+        showToast('Rute tersimpan lokal, tetapi gagal sinkron ke server.');
+        return;
+      }
+      void saveProjectStageState(projectId, 'rute_harian', {
+        status: 'COMPLETED',
+        payload: { dayName: selectedDay, totalWaypoints: reordered.length },
+      });
     } catch {
-      /* fallback ke localStorage */
+      showToast('Rute tersimpan lokal, tetapi gagal sinkron ke server.');
     }
   };
 
@@ -454,27 +471,29 @@ export function DailyRouteViewer({
                 <MapPin className="size-4 text-terracotta shrink-0" />
                 <span>Titik Kunjungan Lapangan Terurut ({waypoints.length} Titik)</span>
               </h3>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleResetDefaultRoute}
-                  className="min-h-[44px] px-3 rounded-xl bg-white border border-warmborder text-warmmuted hover:text-espresso text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <RotateCcw className="size-3.5" />
-                  <span>Rekomendasi AI</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetFormFields();
-                    setShowAddForm((prev) => !prev);
-                  }}
-                  className="min-h-[44px] px-3.5 rounded-xl bg-espresso text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Plus className="size-4 text-amber-400" />
-                  <span>Tambah Titik Manual</span>
-                </button>
-              </div>
+              {canManageStage && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleResetDefaultRoute}
+                    className="min-h-[44px] px-3 rounded-xl bg-white border border-warmborder text-warmmuted hover:text-espresso text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <RotateCcw className="size-3.5" />
+                    <span>Rekomendasi AI</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetFormFields();
+                      setShowAddForm((prev) => !prev);
+                    }}
+                    className="min-h-[44px] px-3.5 rounded-xl bg-espresso text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Plus className="size-4 text-amber-400" />
+                    <span>Tambah Titik Manual</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             {showAddForm && (
@@ -766,22 +785,26 @@ export function DailyRouteViewer({
                           Tidak Input GPS
                         </button>
 
-                        <button
-                          type="button"
-                          onClick={() => handleEditWaypoint(wp)}
-                          aria-label="Edit Titik"
-                          className="min-h-[40px] min-w-[40px] rounded-xl bg-sandstone hover:bg-warmborder text-espresso grid place-items-center cursor-pointer"
-                        >
-                          <Edit3 className="size-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteWaypoint(wp.order)}
-                          aria-label="Hapus Titik"
-                          className="min-h-[40px] min-w-[40px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 grid place-items-center cursor-pointer"
-                        >
-                          <Trash2 className="size-4" />
-                        </button>
+                        {canManageStage && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleEditWaypoint(wp)}
+                              aria-label="Edit Titik"
+                              className="min-h-[40px] min-w-[40px] rounded-xl bg-sandstone hover:bg-warmborder text-espresso grid place-items-center cursor-pointer"
+                            >
+                              <Edit3 className="size-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteWaypoint(wp.order)}
+                              aria-label="Hapus Titik"
+                              className="min-h-[40px] min-w-[40px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 grid place-items-center cursor-pointer"
+                            >
+                              <Trash2 className="size-4" />
+                            </button>
+                          </>
+                        )}
                       </div>
 
                       {/* Status Validasi / Preview Foto / Form Alasan Tidak Input GPS */}

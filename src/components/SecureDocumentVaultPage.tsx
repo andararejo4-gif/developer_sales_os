@@ -3,6 +3,7 @@ import {
   ShieldCheck,
   Lock,
   Upload,
+  Camera,
   Clock,
   Building2,
   Search,
@@ -20,11 +21,12 @@ import {
   X,
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { imageFileToPdf } from '../lib/vault/imageToPdf';
 
 export interface VaultDocument {
   id: string;
   leadId?: string | null;
-  docType: 'KTP' | 'NPWP' | 'SLIP_GAJI' | 'REKENING_KORAN' | 'SURAT_NIKAH' | 'SPT_TAHUNAN';
+  docType: string;
   leadName: string;
   unitInterest: string;
   fileName: string;
@@ -36,7 +38,38 @@ export interface VaultDocument {
   status: 'TERVERIFIKASI' | 'PERLU_REVIEW' | 'DITOLAK' | 'EXPIRED';
   reviewedBy?: string | null;
   accessGrantedBanks: string[];
+  paymentMethod?: string | null;
+  warrantyExpiresAt?: string | null;
 }
+
+const DOC_TYPE_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: 'KTP', label: 'KTP' },
+  { value: 'KK', label: 'Kartu Keluarga' },
+  { value: 'NPWP', label: 'NPWP' },
+  { value: 'SLIP_GAJI', label: 'Slip Gaji 3 Bln' },
+  { value: 'REKENING_KORAN', label: 'Rekening Koran 3 Bln' },
+  { value: 'SURAT_NIKAH', label: 'Buku / Surat Nikah' },
+  { value: 'SPT_TAHUNAN', label: 'SPT Tahunan PPh 21' },
+  { value: 'SPKB', label: 'SPKB' },
+  { value: 'PPJB', label: 'PPJB' },
+  { value: 'AJB', label: 'AJB' },
+  { value: 'BAST', label: 'BAST Serah Terima' },
+  { value: 'GARANSI', label: 'Surat Garansi' },
+  { value: 'LAINNYA', label: 'Dokumen Lainnya' },
+];
+
+const PAYMENT_METHOD_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: '', label: 'Belum ditentukan' },
+  { value: 'CASH_KERAS', label: 'Cash Keras' },
+  { value: 'CASH_TEMPO', label: 'Cash Tempo' },
+  { value: 'KPR', label: 'KPR' },
+  { value: 'LAINNYA', label: 'Lainnya' },
+];
+
+const docTypeLabel = (value: string) =>
+  DOC_TYPE_OPTIONS.find((opt) => opt.value === value)?.label || value;
+const paymentMethodLabel = (value?: string | null) =>
+  PAYMENT_METHOD_OPTIONS.find((opt) => opt.value === (value || ''))?.label || '-';
 
 interface PipelineLeadOption {
   id: string;
@@ -57,6 +90,7 @@ interface SecureDocumentVaultPageProps {
   projectName?: string;
   projectId?: string;
   userRole?: string;
+  onOpenTickets?: (leadId: string, unit?: string, mode?: 'new' | 'list') => void;
 }
 
 const BANK_OPTIONS = ['Bank BSI', 'Bank BTN', 'Bank Mandiri', 'Bank BRI'] as const;
@@ -104,6 +138,8 @@ function mapApiDoc(row: any): VaultDocument {
     status: (row.status || 'PERLU_REVIEW') as VaultDocument['status'],
     reviewedBy: row.reviewed_by ? String(row.reviewed_by) : null,
     accessGrantedBanks: banks,
+    paymentMethod: row.payment_method ? String(row.payment_method) : null,
+    warrantyExpiresAt: row.warranty_expires_at ? String(row.warranty_expires_at).slice(0, 10) : null,
   };
 }
 
@@ -111,6 +147,7 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
   projectName = 'The Park Townhouse Sukoharjo',
   projectId = 'the-park-sukoharjo',
   userRole = 'SE',
+  onOpenTickets,
 }) => {
   const [documents, setDocuments] = useState<VaultDocument[]>([]);
   const [leads, setLeads] = useState<PipelineLeadOption[]>([]);
@@ -132,6 +169,12 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
     { docType: 'KTP', fileName: '', fileSize: '1.0 MB' },
   ]);
   const [selectedBanks, setSelectedBanks] = useState<string[]>(['Bank BSI']);
+  const [paymentMethod, setPaymentMethod] = useState('');
+  const [warrantyExpiresAt, setWarrantyExpiresAt] = useState('');
+  const [convertingIdx, setConvertingIdx] = useState<number | null>(null);
+  const [eligibilityKey, setEligibilityKey] = useState<string | null>(null);
+  const [eligibility, setEligibility] = useState<any | null>(null);
+  const [eligibilityLoading, setEligibilityLoading] = useState(false);
   const [editingDocId, setEditingDocId] = useState<string | null>(null);
   const [editDocType, setEditDocType] = useState<VaultDocument['docType']>('KTP');
   const [editFileName, setEditFileName] = useState('');
@@ -228,6 +271,64 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
     reader.readAsDataURL(file);
   };
 
+  // Kamera langsung -> PDF (satu foto = satu dokumen)
+  const handleCameraCapture = async (idx: number, file: File | undefined) => {
+    if (!file) return;
+    setConvertingIdx(idx);
+    try {
+      const pdf = await imageFileToPdf(file);
+      if (pdf.fileSize.endsWith('MB') && Number.parseFloat(pdf.fileSize) > 5) {
+        showToastMsg('Hasil foto melebihi 5 MB. Ambil ulang dengan resolusi lebih rendah.');
+        return;
+      }
+      handleDraftChange(idx, {
+        fileName: pdf.fileName,
+        fileSize: pdf.fileSize,
+        fileDataUrl: pdf.fileDataUrl,
+        mimeType: pdf.mimeType,
+      });
+      showToastMsg('Foto kamera diubah menjadi PDF dan siap diunggah.');
+    } catch (err) {
+      showToastMsg(err instanceof Error ? err.message : 'Gagal mengubah foto menjadi PDF.');
+    } finally {
+      setConvertingIdx(null);
+    }
+  };
+
+  const loadEligibility = async (key: string, leadId: string | null, unit: string) => {
+    if (!leadId && !unit) {
+      showToastMsg('Grup ini belum tertaut ke lead. Pilih dari Lead saat mengunggah dokumen.');
+      return;
+    }
+    if (eligibilityKey === key) {
+      setEligibilityKey(null);
+      setEligibility(null);
+      return;
+    }
+    setEligibilityLoading(true);
+    setEligibilityKey(key);
+    try {
+      const params = new URLSearchParams();
+      if (leadId) params.set('leadId', leadId);
+      if (unit) params.set('unit', unit);
+      const res = await fetch(`/api/vault/eligibility?${params.toString()}`, {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        showToastMsg(json.error || 'Gagal memeriksa kelayakan garansi.');
+        setEligibility(null);
+        return;
+      }
+      setEligibility(json);
+    } catch {
+      showToastMsg('Gagal memeriksa kelayakan garansi.');
+    } finally {
+      setEligibilityLoading(false);
+    }
+  };
+
   const handleAddDocuments = async (e: React.FormEvent) => {
     e.preventDefault();
     if (inputMode === 'LEAD' && !selectedLeadId) {
@@ -255,6 +356,8 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
           leadId: inputMode === 'LEAD' ? selectedLeadId : null,
           leadName: inputMode === 'MANUAL' ? manualLeadName.trim() : undefined,
           unitInterest: unitInterest.trim(),
+          paymentMethod: paymentMethod || null,
+          warrantyExpiresAt: warrantyExpiresAt || null,
           documents: validDocs.map((d) => ({
             docType: d.docType,
             fileName: d.fileName.trim(),
@@ -274,6 +377,8 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
       setDocuments((prev) => [...created, ...prev]);
       setDraftDocs([{ docType: 'KTP', fileName: '', fileSize: '1.0 MB' }]);
       setManualLeadName('');
+      setPaymentMethod('');
+      setWarrantyExpiresAt('');
       setShowAddForm(false);
       showToastMsg(`${created.length} dokumen berhasil disimpan ke database.`);
     } catch {
@@ -424,7 +529,7 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
   const groupedByUser = useMemo(() => {
     const map = new Map<
       string,
-      { key: string; leadName: string; unitInterest: string; docs: VaultDocument[] }
+      { key: string; leadId: string | null; leadName: string; unitInterest: string; docs: VaultDocument[] }
     >();
     for (const doc of filteredDocs) {
       const key = `${doc.leadId || doc.leadName.toLowerCase()}__${doc.leadName}`;
@@ -434,6 +539,7 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
       } else {
         map.set(key, {
           key,
+          leadId: doc.leadId || null,
           leadName: doc.leadName,
           unitInterest: doc.unitInterest,
           docs: [doc],
@@ -464,13 +570,13 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h1 className="text-lg sm:text-xl font-extrabold text-espresso">Dokumen Vault KPR</h1>
+                <h1 className="text-lg sm:text-xl font-extrabold text-espresso">Dokumen Vault</h1>
                 <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-olive/10 text-olive text-[11px] font-bold border border-olive/20">
                   <ShieldCheck className="size-3" /> Data Nyata PostgreSQL
                 </span>
               </div>
               <p className="text-xs text-warmmuted mt-1">
-                {projectName} · Berkas Pemohon KPR Dikelompokkan per Nama Debitur &amp; Hak Akses Perbankan
+                {projectName} · Berkas konsumen dikelompokkan per nama debitur, siap untuk KPR maupun pembayaran langsung
               </p>
             </div>
           </div>
@@ -625,12 +731,11 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                     }
                     className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold"
                   >
-                    <option value="KTP">KTP</option>
-                    <option value="NPWP">NPWP</option>
-                    <option value="SLIP_GAJI">Slip Gaji 3 Bln</option>
-                    <option value="REKENING_KORAN">Rekening Koran 3 Bln</option>
-                    <option value="SURAT_NIKAH">Buku / Surat Nikah</option>
-                    <option value="SPT_TAHUNAN">SPT Tahunan PPh 21</option>
+                    {DOC_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div className="sm:col-span-5">
@@ -643,12 +748,29 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                     required
                   />
                 </div>
-                <div className="sm:col-span-3">
+                <div className="sm:col-span-3 space-y-1">
                   <input
                     type="file"
+                    accept="application/pdf,image/*"
                     onChange={(e) => handleFilePick(idx, e.target.files?.[0])}
                     className="w-full text-[11px] text-warmmuted file:mr-2 file:py-1 file:px-2 file:rounded-lg file:border-0 file:bg-espresso file:text-white file:font-semibold"
                   />
+                  <label className="inline-flex items-center gap-1 text-[11px] font-bold text-terracotta cursor-pointer">
+                    <Camera className="size-3.5" />
+                    {convertingIdx === idx ? 'Memproses foto...' : 'Ambil dari kamera (PDF)'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      className="hidden"
+                      disabled={convertingIdx === idx}
+                      onChange={async (e) => {
+                        const picked = e.target.files?.[0];
+                        await handleCameraCapture(idx, picked);
+                        e.target.value = '';
+                      }}
+                    />
+                  </label>
                 </div>
                 <div className="sm:col-span-1 flex justify-end">
                   {draftDocs.length > 1 && (
@@ -664,6 +786,38 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                 </div>
               </div>
             ))}
+          </div>
+
+          {/* Metode bayar & masa garansi (konteks dokumen, bukan nominal) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div>
+              <label className="font-bold text-espresso block mb-1">Metode Pembayaran Konsumen</label>
+              <select
+                value={paymentMethod}
+                onChange={(e) => setPaymentMethod(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-semibold"
+              >
+                {PAYMENT_METHOD_OPTIONS.map((opt) => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-bold text-espresso block mb-1">
+                Akhir Masa Garansi (opsional, untuk BAST/Garansi)
+              </label>
+              <input
+                type="date"
+                value={warrantyExpiresAt}
+                onChange={(e) => setWarrantyExpiresAt(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-semibold"
+              />
+              <p className="text-[11px] text-warmmuted mt-1">
+                Kosongkan bila belum tahu. Status garansi di Keluhan tampil “Belum diketahui”, bukan dikarang.
+              </p>
+            </div>
           </div>
 
           {/* Akses Bank */}
@@ -738,12 +892,11 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
             className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso"
           >
             <option value="ALL">Semua Tipe Berkas</option>
-            <option value="KTP">KTP</option>
-            <option value="NPWP">NPWP</option>
-            <option value="SLIP_GAJI">Slip Gaji</option>
-            <option value="REKENING_KORAN">Rekening Koran</option>
-            <option value="SURAT_NIKAH">Buku Nikah</option>
-            <option value="SPT_TAHUNAN">SPT Tahunan</option>
+            {DOC_TYPE_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>
+                {opt.label}
+              </option>
+            ))}
           </select>
 
           <select
@@ -791,7 +944,88 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                 <span className="px-2.5 py-1 rounded-full bg-white border border-warmborder text-[11px] font-bold text-espresso">
                   {group.docs.length} Dokumen Tersimpan
                 </span>
+                {group.leadId && onOpenTickets && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenTickets(
+                          group.leadId as string,
+                          group.unitInterest && group.unitInterest !== '-' ? group.unitInterest : undefined,
+                          'new'
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-full bg-terracotta text-white border border-terracotta text-[11px] font-bold hover:opacity-90 cursor-pointer"
+                    >
+                      Buat Tiket Keluhan
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onOpenTickets(
+                          group.leadId as string,
+                          group.unitInterest && group.unitInterest !== '-' ? group.unitInterest : undefined,
+                          'list'
+                        )
+                      }
+                      className="px-2.5 py-1 rounded-full bg-white border border-warmborder text-[11px] font-bold text-espresso hover:bg-sandstone cursor-pointer"
+                    >
+                      Lihat Tiket
+                    </button>
+                  </>
+                )}
+                {!group.leadId && (
+                  <span className="px-2.5 py-1 rounded-full bg-white border border-warmborder text-[11px] font-medium text-warmmuted">
+                    Tautkan ke lead untuk tiket
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => loadEligibility(group.key, group.leadId, group.unitInterest)}
+                  className="px-2.5 py-1 rounded-full bg-white border border-warmborder text-[11px] font-bold text-espresso hover:bg-sandstone cursor-pointer"
+                >
+                  {eligibilityKey === group.key && eligibilityLoading
+                    ? 'Memeriksa...'
+                    : eligibilityKey === group.key
+                      ? 'Tutup Cek Garansi'
+                      : 'Cek Syarat Garansi'}
+                </button>
               </div>
+
+              {eligibilityKey === group.key && eligibility && (
+                <div className="px-5 py-3 bg-sandstone/40 border-b border-warmborder text-[11px] flex flex-wrap items-center gap-2">
+                  <span className="font-bold text-espresso">Syarat dokumen:</span>
+                  {['SPKB', 'PPJB', 'AJB', 'BAST'].map((type) => {
+                    const present = Array.isArray(eligibility.presentTypes)
+                      ? eligibility.presentTypes.includes(type)
+                      : false;
+                    return (
+                      <span
+                        key={type}
+                        className={`px-2 py-0.5 rounded font-bold ${
+                          present ? 'bg-olive/10 text-olive' : 'bg-white text-warmmuted border border-warmborder'
+                        }`}
+                      >
+                        {type} {present ? '✓' : 'belum ada'}
+                      </span>
+                    );
+                  })}
+                  <span
+                    className={`px-2 py-0.5 rounded font-bold ${
+                      eligibility.warrantyStatus === 'AKTIF'
+                        ? 'bg-olive/10 text-olive'
+                        : eligibility.warrantyStatus === 'HABIS'
+                          ? 'bg-rose-50 text-rose-700'
+                          : 'bg-white text-warmmuted border border-warmborder'
+                    }`}
+                  >
+                    Garansi:{' '}
+                    {eligibility.warrantyStatus === 'BELUM_DIKETAHUI'
+                      ? 'Belum diketahui'
+                      : `${eligibility.warrantyStatus}${eligibility.warrantyExpiresAt ? ` s/d ${eligibility.warrantyExpiresAt}` : ''}`}
+                  </span>
+                </div>
+              )}
 
               {/* Daftar Dokumen Milik Pengguna Tersebut */}
               <div className="divide-y divide-warmborder">
@@ -803,8 +1037,18 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                     <div className="space-y-1 min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <span className="px-2 py-0.5 rounded bg-espresso text-white text-[10px] font-bold">
-                          {doc.docType}
+                          {docTypeLabel(doc.docType)}
                         </span>
+                        {doc.paymentMethod && (
+                          <span className="px-2 py-0.5 rounded bg-sandstone text-[10px] font-bold text-espresso border border-warmborder">
+                            {paymentMethodLabel(doc.paymentMethod)}
+                          </span>
+                        )}
+                        {doc.warrantyExpiresAt && (
+                          <span className="px-2 py-0.5 rounded bg-sandstone text-[10px] font-bold text-espresso border border-warmborder">
+                            Garansi s/d {doc.warrantyExpiresAt}
+                          </span>
+                        )}
                         <span className="font-mono text-xs font-bold text-espresso flex items-center gap-1.5">
                           <FileText className="size-3.5 text-terracotta" /> {doc.fileName}
                         </span>
@@ -921,15 +1165,14 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                         <label className="font-bold text-espresso block mb-1">Tipe Dokumen</label>
                         <select
                           value={editDocType}
-                          onChange={(e) => setEditDocType(e.target.value as VaultDocument['docType'])}
+                          onChange={(e) => setEditDocType(e.target.value)}
                           className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold"
                         >
-                          <option value="KTP">KTP</option>
-                          <option value="NPWP">NPWP</option>
-                          <option value="SLIP_GAJI">Slip Gaji 3 Bln</option>
-                          <option value="REKENING_KORAN">Rekening Koran 3 Bln</option>
-                          <option value="SURAT_NIKAH">Buku / Surat Nikah</option>
-                          <option value="SPT_TAHUNAN">SPT Tahunan PPh 21</option>
+                          {DOC_TYPE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
                       <div className="sm:col-span-3">
@@ -1025,9 +1268,13 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
               {!previewDoc.fileDataUrl ? (
                 <div className="text-center space-y-2 py-10 max-w-md">
                   <FileText className="size-10 text-warmmuted mx-auto" />
-                  <p className="text-sm font-bold text-espresso">File preview belum tersedia untuk dokumen lama</p>
+                  <p className="text-sm font-bold text-espresso">
+                    {previewDoc.docType === 'SPKB' ? 'SPKB tercatat dari modul SPKB' : 'File preview belum tersedia untuk dokumen lama'}
+                  </p>
                   <p className="text-xs text-warmmuted">
-                    Dokumen ini diunggah sebelum fitur preview file aktif. Silakan unggah ulang berkas pada form Unggah Dokumen Debitur agar file dapat dilihat langsung di sini.
+                    {previewDoc.docType === 'SPKB'
+                      ? 'Dokumen SPKB dibuat otomatis saat SPKB diterbitkan. Buka menu Pipeline → SPKB untuk melihat atau mencetak dokumen aslinya.'
+                      : 'Dokumen ini diunggah sebelum fitur preview file aktif. Silakan unggah ulang berkas pada form Unggah Dokumen Debitur agar file dapat dilihat langsung di sini.'}
                   </p>
                 </div>
               ) : previewDoc.mimeType?.startsWith('image/') ||

@@ -172,15 +172,15 @@ export function buildRoleGreetingAndNotifications(
     if (vaultPending > 0) {
       notifications.push({
         id: 'sm-vault-pending',
-        title: `${vaultPending} Berkas Vault KPR Menunggu Approval`,
+        title: `${vaultPending} Berkas Dokumen Vault Menunggu Approval`,
         badge: 'Approval Vault',
         tone: 'espresso',
-        summary: 'Dokumen debitur di Vault KPR membutuhkan review dan persetujuan Sales Manager.',
+        summary: 'Dokumen konsumen di Dokumen Vault membutuhkan review dan persetujuan Sales Manager.',
         details: [
           { label: 'Berkas Pending', value: `${vaultPending} dokumen` },
           { label: 'Pengajuan KPR', value: `${kprApps} aplikasi` },
         ],
-        ctaLabel: 'Buka Vault KPR',
+        ctaLabel: 'Buka Dokumen Vault',
         action: { type: 'view', target: 'vault' },
       });
     }
@@ -240,19 +240,19 @@ export function buildRoleGreetingAndNotifications(
     ];
   } else if (role === 'ADMIN') {
     subtitle =
-      'Antrean verifikasi booking H+1, dokumen Vault KPR debitur, dan progres pengajuan KPR bank sudah dirangkum di menu Notifikasi.';
+      'Antrean verifikasi booking H+1, dokumen Vault konsumen, dan progres pengajuan KPR bank sudah dirangkum di menu Notifikasi.';
     if (vaultPending > 0) {
       notifications.push({
         id: 'admin-vault-review',
         title: `${vaultPending} Dokumen Vault Perlu Verifikasi`,
-        badge: 'Vault KPR',
+        badge: 'Dokumen Vault',
         tone: 'rose',
-        summary: 'Periksa kelengkapan KTP, NPWP, slip gaji, dan dokumen debitur di Vault KPR.',
+        summary: 'Periksa kelengkapan KTP, KK, NPWP, slip gaji, dan dokumen konsumen di Dokumen Vault.',
         details: [
           { label: 'Perlu Review', value: `${vaultPending} berkas` },
           { label: 'Total Pengajuan KPR', value: `${kprApps} aplikasi` },
         ],
-        ctaLabel: 'Verifikasi Vault KPR',
+        ctaLabel: 'Verifikasi Dokumen Vault',
         action: { type: 'view', target: 'vault' },
       });
     }

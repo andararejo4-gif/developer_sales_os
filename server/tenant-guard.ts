@@ -215,7 +215,8 @@ export async function resolveTenantByProjectSlug(slug: string): Promise<{
   const rows = await sql`
     SELECT tenant_id, project_id, slug, project_name, developer_name, location_label
     FROM sales_os.projects_registry
-    WHERE slug = ${cleanSlug}
+    WHERE slug = ${cleanSlug} OR project_id = ${cleanSlug}
+    ORDER BY (slug = ${cleanSlug}) DESC
     LIMIT 1
   `;
   if (rows.length === 0) return null;

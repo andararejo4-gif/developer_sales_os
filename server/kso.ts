@@ -1,4 +1,5 @@
 import { sql } from './db';
+import { hashPassword } from './auth';
 import type { RoleKey } from '../src/data';
 
 export function isLandownerRole(role: RoleKey): boolean {
@@ -52,6 +53,7 @@ export interface KsoAgreementInput {
   effectiveDate?: string;
   status?: 'ACTIVE' | 'DRAFT' | 'CLOSED';
   notes?: string;
+  password?: string;
   actorEmail: string;
 }
 
@@ -318,11 +320,31 @@ export async function getKsoProjectLegalMilestones(params: {
 
 export async function upsertKsoAgreement(input: KsoAgreementInput) {
   const userRows = await sql`
-    SELECT id FROM sales_os.app_users
-    WHERE tenant_id = ${input.tenantId} AND LOWER(email) = LOWER(${input.landownerEmail})
+    SELECT id, role FROM sales_os.app_users
+    WHERE LOWER(email) = LOWER(${input.landownerEmail})
     LIMIT 1
   `;
-  const landownerUserId = userRows[0]?.id ? String(userRows[0].id) : null;
+  let landownerUserId = userRows[0]?.id ? String(userRows[0].id) : null;
+  let accountCreated = false;
+  if (!landownerUserId) {
+    const password = String(input.password || '');
+    if (password.length < 8) {
+      throw new Error('Akun Pemilik Lahan belum ada. Isi password minimal 8 karakter agar akun dibuat otomatis.');
+    }
+    const inserted = await sql`
+      INSERT INTO sales_os.app_users (
+        email, name, role, tenant_id, project_id, phone, password_hash, is_active, totp_enabled
+      ) VALUES (
+        ${input.landownerEmail.toLowerCase()}, ${input.landownerName}, 'LANDOWNER',
+        ${input.tenantId}, ${input.projectId}, '', ${hashPassword(password)}, TRUE, FALSE
+      )
+      RETURNING id
+    `;
+    landownerUserId = String(inserted[0].id);
+    accountCreated = true;
+  } else if (String(userRows[0].role) !== 'LANDOWNER') {
+    throw new Error('Email sudah terdaftar dengan role lain. Gunakan email lain untuk akun Pemilik Lahan.');
+  }
   const rules = input.deductionRules || {
     ppn_pct: 0,
     pph_final_pct: 2.5,
@@ -355,7 +377,7 @@ export async function upsertKsoAgreement(input: KsoAgreementInput) {
       updated_at = NOW()
     RETURNING *
   `;
-  return rows[0];
+  return { agreement: rows[0], accountCreated };
 }
 
 export async function recordKsoSettlement(params: {

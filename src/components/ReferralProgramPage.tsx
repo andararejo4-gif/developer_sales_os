@@ -232,9 +232,25 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       }
       if (cfgRes.ok) {
         const cJson = await cfgRes.json();
-        if (cJson.config) {
-          setPartnerConfig({ ...DEFAULT_PARTNER_CONFIG, ...cJson.config, projectId, projectName });
+        // Abaikan config rusak (JSON string berlapis / peta karakter {"0":..}) agar tidak ditulis balik.
+        let parsedCfg: any = cJson.config;
+        for (let i = 0; i < 3 && typeof parsedCfg === 'string'; i++) {
+          try {
+            parsedCfg = JSON.parse(parsedCfg);
+          } catch {
+            parsedCfg = null;
+            break;
+          }
         }
+        const isPlainCfg =
+          parsedCfg &&
+          typeof parsedCfg === 'object' &&
+          !Array.isArray(parsedCfg) &&
+          !Object.keys(parsedCfg).some((k) => /^\d+$/.test(k));
+        if (isPlainCfg) {
+          setPartnerConfig({ ...DEFAULT_PARTNER_CONFIG, ...parsedCfg, projectId, projectName });
+        }
+        setPendingSchemeApprovals(Array.isArray(cJson.pending) ? cJson.pending : []);
       }
       if (linkRes.ok) {
         const lJson = await linkRes.json();
@@ -278,6 +294,13 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     return 'REFERRAL_PARTNER';
   });
   const [showConfigModal, setShowConfigModal] = useState(false);
+  const [pendingSchemeApprovals, setPendingSchemeApprovals] = useState<Array<{
+    id: string;
+    requested_by: string;
+    created_at: string;
+    payload_json?: { config?: { referralPartner?: { defaultAmount?: number }; salesPartner?: { commissionPercent?: number } } };
+  }>>([]);
+  const canApproveScheme = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(String(userRole || ''));
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -325,6 +348,22 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   const showToastMsg = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleDecideScheme = async (approvalId: string, action: 'approve' | 'reject') => {
+    const res = await fetch(`/api/approvals/${action}`, {
+      method: 'POST',
+      credentials: 'include',
+      headers: getAuthHeaders(),
+      body: JSON.stringify({ approvalId }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || !json.ok) {
+      showToastMsg(json.error || 'Gagal memproses persetujuan skema');
+      return;
+    }
+    showToastMsg(action === 'approve' ? 'Skema mitra disetujui & diterapkan' : 'Pengajuan skema ditolak');
+    await loadReferralData();
   };
 
   const ensureProjectTrackingUrl = async (targetProjId: string): Promise<string> => {
@@ -2053,6 +2092,46 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </div>
 
             <div className="space-y-4 text-xs">
+              {canApproveScheme && pendingSchemeApprovals.length > 0 && (
+                <div className="p-3 rounded-xl border border-amber-300 bg-amber-50 space-y-2">
+                  <span className="font-bold text-amber-900 block">
+                    Menunggu persetujuan Anda ({pendingSchemeApprovals.length})
+                  </span>
+                  {pendingSchemeApprovals.map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex items-center justify-between gap-2 bg-white rounded-lg border border-warmborder px-3 py-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-semibold text-espresso truncate">
+                          Referral {row.payload_json?.config?.referralPartner?.defaultAmount ?? '-'}% · Sales Partner{' '}
+                          {row.payload_json?.config?.salesPartner?.commissionPercent ?? '-'}%
+                        </p>
+                        <p className="text-[10px] text-warmmuted">
+                          {row.requested_by} · {String(row.created_at || '').slice(0, 16).replace('T', ' ')}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => handleDecideScheme(row.id, 'approve')}
+                          className="h-7 px-2.5 rounded-lg bg-olive text-white text-[11px] font-semibold cursor-pointer"
+                        >
+                          Setujui
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDecideScheme(row.id, 'reject')}
+                          className="h-7 px-2.5 rounded-lg border border-warmborder text-[11px] font-medium text-espresso hover:bg-sandstone cursor-pointer"
+                        >
+                          Tolak
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
               {/* Bagian 1: Referral Partner (Konsumen / Advokat) */}
               {activePartnerTab === 'REFERRAL_PARTNER' && (
               <div className="p-4 rounded-xl bg-sandstone/40 border border-warmborder space-y-3">
@@ -2283,19 +2362,33 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 type="button"
                 onClick={async () => {
                   setPartnerConfig(DEFAULT_PARTNER_CONFIG);
-                  await fetch('/api/partner-config', {
+                  const res = await fetch('/api/partner-config', {
                     method: 'PUT',
                     credentials: 'include',
                     headers: getAuthHeaders(),
                     body: JSON.stringify({ projectId, config: DEFAULT_PARTNER_CONFIG }),
                   });
-                  showToastMsg('Skema dikembalikan ke default blueprint');
+                  const json = await res.json().catch(() => ({}));
+                  if (!res.ok || !json.ok) {
+                    showToastMsg(json.error || 'Gagal mereset skema mitra');
+                    return;
+                  }
+                  showToastMsg(
+                    json.pendingApproval
+                      ? 'Pengajuan reset skema terkirim untuk persetujuan SM/Admin'
+                      : 'Skema dikembalikan ke default blueprint'
+                  );
                 }}
                 className="h-8 px-3 rounded-lg border border-warmborder text-xs text-warmmuted hover:text-espresso cursor-pointer"
               >
                 Reset Default
               </button>
               <div className="flex items-center gap-2">
+                {userRole === 'SE' && (
+                  <span className="text-[10px] text-warmmuted max-w-[180px]">
+                    Perubahan dari SE dikirim ke SM/Admin untuk disetujui.
+                  </span>
+                )}
                 <button
                   type="button"
                   onClick={() => setShowConfigModal(false)}
@@ -2311,18 +2404,27 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       updatedAt: new Date().toISOString(),
                     };
                     setPartnerConfig(updated);
-                    await fetch('/api/partner-config', {
+                    const res = await fetch('/api/partner-config', {
                       method: 'PUT',
                       credentials: 'include',
                       headers: getAuthHeaders(),
                       body: JSON.stringify({ projectId, config: updated }),
                     });
+                    const json = await res.json().catch(() => ({}));
+                    if (!res.ok || !json.ok) {
+                      showToastMsg(json.error || 'Gagal menyimpan skema mitra');
+                      return;
+                    }
                     setShowConfigModal(false);
-                    showToastMsg('Konfigurasi skema mitra berhasil disimpan ke database');
+                    showToastMsg(
+                      json.pendingApproval
+                        ? 'Pengajuan skema terkirim. Menunggu persetujuan SM/Admin.'
+                        : 'Konfigurasi skema mitra berhasil disimpan ke database'
+                    );
                   }}
                   className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold cursor-pointer"
                 >
-                  Terapkan Skema
+                  {userRole === 'SE' ? 'Ajukan Persetujuan' : 'Terapkan Skema'}
                 </button>
               </div>
             </div>

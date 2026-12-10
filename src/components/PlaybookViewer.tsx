@@ -17,7 +17,12 @@ import {
   Target,
   CheckCircle2,
 } from 'lucide-react';
-import { getPlaybook, initProjectPlaybook } from '../lib/playbook/playbook-generator';
+import {
+  exportProjectPlaybooks,
+  getPlaybook,
+  importProjectPlaybooks,
+  initProjectPlaybook,
+} from '../lib/playbook/playbook-generator';
 import { generatePlaybookDocx } from '../lib/exporters/playbook-docx';
 import {
   getQueryParam,
@@ -25,6 +30,11 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../lib/navigation/router';
+import {
+  canManageProjectStages,
+  fetchProjectStageStates,
+  saveProjectStageState,
+} from '../lib/projects/project-stages';
 import type { PlaybookPlan, PlaybookRole } from '../lib/playbook/types';
 
 type PlaybookTab = 'sop' | 'scripts' | 'bant' | 'kpi' | 'funnel' | 'roleplay';
@@ -49,6 +59,7 @@ export function PlaybookViewer({
   variant = 'modal',
   onClose,
 }: PlaybookViewerProps) {
+  const canManageStage = canManageProjectStages(userRole);
   const isSeOnly = userRole === 'SE';
   const [role, setRole] = useState<PlaybookRole>(() =>
     isSeOnly
@@ -64,6 +75,21 @@ export function PlaybookViewer({
     if (isSeOnly && role !== 'SE') setRole('SE');
     setPlaybook(getPlaybook(projectId, effectiveRole, isDemoMode));
   }, [projectId, effectiveRole, isDemoMode, isSeOnly, role]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then((states) => {
+      const state = states?.find((s) => s.stageKey === 'playbook');
+      if (cancelled || !state) return;
+      const plans = (state.payload as { plans?: Record<string, PlaybookPlan> }).plans;
+      if (!plans || typeof plans !== 'object') return;
+      importProjectPlaybooks(projectId, plans);
+      setPlaybook(getPlaybook(projectId, effectiveRole, isDemoMode));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, effectiveRole, isDemoMode]);
 
   const [activeTab, setActiveTab] = useState<PlaybookTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
@@ -103,8 +129,16 @@ export function PlaybookViewer({
   };
 
   const handleInitPlaybook = () => {
+    if (!canManageStage) {
+      setToastMessage('Akses ditolak: Hanya SM, ADMIN, dan DIREKSI yang dapat mengaktifkan playbook proyek.');
+      return;
+    }
     initProjectPlaybook(projectId);
     setPlaybook(getPlaybook(projectId, role, isDemoMode));
+    void saveProjectStageState(projectId, 'playbook', {
+      status: 'COMPLETED',
+      payload: { plans: exportProjectPlaybooks(projectId) },
+    });
     setToastMessage(`Playbook penjualan 5 peran untuk ${projectName} berhasil diaktifkan!`);
   };
 
@@ -283,14 +317,18 @@ export function PlaybookViewer({
                   Playbook Penjualan &amp; SOP (SE, TL, SM, Digital Marketing, Admin) belum dibuat untuk <strong>{projectName}</strong>.
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={handleInitPlaybook}
-                className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer shadow-xs inline-flex items-center gap-2"
-              >
-                <Sparkles className="size-4" />
-                <span>Buat Playbook Proyek Ini</span>
-              </button>
+              {canManageStage ? (
+                <button
+                  type="button"
+                  onClick={handleInitPlaybook}
+                  className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer shadow-xs inline-flex items-center gap-2"
+                >
+                  <Sparkles className="size-4" />
+                  <span>Buat Playbook Proyek Ini</span>
+                </button>
+              ) : (
+                <p className="text-[11px] text-warmmuted">Hanya SM, ADMIN, dan DIREKSI yang dapat membuat playbook proyek.</p>
+              )}
             </div>
           ) : (
             <>

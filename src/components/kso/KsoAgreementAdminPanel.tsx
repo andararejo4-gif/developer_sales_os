@@ -25,10 +25,13 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   const [landownerEmail, setLandownerEmail] = useState('');
   const [landownerName, setLandownerName] = useState('');
+  const [landownerPassword, setLandownerPassword] = useState('');
   const [schemeType, setSchemeType] = useState<'REV_SHARE_NET' | 'REV_SHARE_GROSS' | 'UNIT_SPLIT' | 'PER_UNIT_RELEASE'>('REV_SHARE_NET');
   const [sharePercentage, setSharePercentage] = useState(35);
 
+  const [settlementAgreementId, setSettlementAgreementId] = useState('');
   const [settlementUnit, setSettlementUnit] = useState('');
+  const [unitOptions, setUnitOptions] = useState<{ code: string; label: string }[]>([]);
   const [settlementGross, setSettlementGross] = useState(50000000);
   const [settlementMilestone, setSettlementMilestone] = useState<'BOOKING' | 'DP' | 'KPR_DISBURSEMENT' | 'CASH_TERMIN'>('DP');
   const [settlementStatus, setSettlementStatus] = useState<'ESCROW' | 'PAID'>('ESCROW');
@@ -54,7 +57,28 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   useEffect(() => {
     void loadAgreements();
+    void fetch(`/api/v2/kso/projects/${encodeURIComponent(projectId)}/siteplan`, {
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!json?.ok || !Array.isArray(json.units)) return;
+        setUnitOptions(
+          json.units.map((u: any) => ({
+            code: String(u.unitCode),
+            label: `${u.unitCode} — ${u.cluster}${u.unitType && u.unitType !== '-' ? ` (${u.unitType})` : ''}`,
+          })),
+        );
+      })
+      .catch(() => {});
   }, [projectId]);
+
+  useEffect(() => {
+    if (agreements.length > 0 && !agreements.some((a) => a.id === settlementAgreementId)) {
+      setSettlementAgreementId(String(agreements[0].id));
+    }
+  }, [agreements]);
 
   const showMsg = (msg: string) => {
     setToast(msg);
@@ -74,13 +98,19 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           projectId,
           landownerEmail: landownerEmail.trim(),
           landownerName: landownerName.trim() || 'Pemilik Lahan KSO',
+          password: landownerPassword,
           schemeType,
           sharePercentage: Number(sharePercentage || 35),
         }),
       });
       const json = await res.json();
       if (res.ok && json.ok) {
-        showMsg('Kontrak KSO berhasil disimpan.');
+        showMsg(
+          json.accountCreated
+            ? 'Akun Pemilik Lahan dibuat & kontrak KSO disimpan.'
+            : 'Kontrak KSO berhasil disimpan.',
+        );
+        setLandownerPassword('');
         await loadAgreements();
       } else {
         showMsg(json.error || 'Gagal menyimpan kontrak KSO.');
@@ -92,7 +122,8 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   const handleRecordSettlement = async (e: React.FormEvent) => {
     e.preventDefault();
-    const activeAg = agreements[0];
+    const activeAg =
+      agreements.find((a) => String(a.id) === settlementAgreementId) || agreements[0];
     if (!activeAg) {
       showMsg('Buat kontrak KSO terlebih dahulu sebelum mencatat termin.');
       return;
@@ -106,7 +137,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
         body: JSON.stringify({
           agreementId: activeAg.id,
           projectId,
-          unitCode: settlementUnit.trim() || 'A.01',
+          unitCode: settlementUnit.trim(),
           paymentMilestone: settlementMilestone,
           grossInflow: Number(settlementGross || 0),
           disbursementStatus: settlementStatus,
@@ -209,6 +240,14 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             placeholder="Nama Pemilik Lahan"
             className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
           />
+          <input
+            type="password"
+            value={landownerPassword}
+            onChange={(e) => setLandownerPassword(e.target.value)}
+            placeholder="Password akun (min. 8, hanya jika akun baru)"
+            autoComplete="new-password"
+            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
+          />
           <select
             value={schemeType}
             onChange={(e) => setSchemeType(e.target.value as any)}
@@ -242,13 +281,32 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
             <Landmark className="size-4 text-terracotta" /> 2. Catat Termin Bagi Hasil
           </h3>
-          <input
-            type="text"
+          <select
+            required
+            value={settlementAgreementId}
+            onChange={(e) => setSettlementAgreementId(e.target.value)}
+            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+          >
+            {agreements.length === 0 && <option value="">Belum ada kontrak KSO</option>}
+            {agreements.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.landowner_name} ({a.landowner_email}) · {a.share_percentage}%
+              </option>
+            ))}
+          </select>
+          <select
+            required
             value={settlementUnit}
             onChange={(e) => setSettlementUnit(e.target.value)}
-            placeholder="Kode Kavling (mis. A.01)"
-            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs"
-          />
+            className="w-full h-9 px-3 rounded-xl border border-warmborder text-xs bg-white"
+          >
+            <option value="">Pilih Kode Kavling</option>
+            {unitOptions.map((u) => (
+              <option key={u.code} value={u.code}>
+                {u.label}
+              </option>
+            ))}
+          </select>
           <select
             value={settlementMilestone}
             onChange={(e) => setSettlementMilestone(e.target.value as any)}
