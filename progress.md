@@ -3,8 +3,16 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-269 | 2026-12-10 | Merge `origin/main` (`0099daf`) ke `IT-kantor` Lokal + Standarisasi Penamaan `- Oleh:`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; belum push `origin/IT-kantor`)
+- Ubah: `progress.md` (selesaikan konflik merge `P-255`, simpan entri `P-255 (main)` sebagai `Hades (Main)` & entri `IT-kantor` `P-255..P-268` sebagai `Saya (cerberus/IT-kantor)`), `AGENTS.md` (standar `- Oleh: Saya (cerberus/IT-kantor) | Hades (Main)`), merge `origin/main` -> `IT-kantor` (`d22eeb7`: 13 file `server/*` & `tests/*` media/poster/video/AI dari `Hades (Main)`), & fast-forward `main` lokal ke `0099daf`.
+- Alasan/keputusan: menyelaraskan pembaruan media/poster/AI dari `Hades (Main)` dengan pekerjaan `IT-kantor` lokal serta memperjelas kepemilikan entri `progress.md`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/poster-variety.test.ts tests/selling-video.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (37 pass, 0 fail), `python -m py_compile server/poster-composer.py` (exit 0).
+- Berikutnya: `git push origin IT-kantor` bila disetujui user.
+
 ## P-268 | 2026-12-10 | Deploy Produksi P-267 ke Contabo via Akun cerberus
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (deploy produksi); UAT browser per role belum
 - Ubah: server produksi Contabo `vmi3815704` -> bundle `~/developer-sales-os-api/dist-server.mjs` (sha256 `ce45b7d5...`) + frontend `/var/www/developer-sales-os` (index `assets/index-Clip4z0y.js`, `sw.js`, `workbox-5910460b.js`, `assets/`); migrasi `0056_project_documents`, `0057_project_stage_outputs` diterapkan ke DB `sales_os@127.0.0.1:5433`
 - Alasan/keputusan: user minta deploy pakai akun `cerberus` tanpa menyentuh Hermes/WA Baileys; hanya PM2 `developer-sales-os-api` (id 4) yang direstart, service Hermes tidak disentuh
@@ -13,7 +21,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: backup sebelum deploy di `/home/Hades01/db-backup/sales_os-pre-p267-20261210-0943.dump`, `frontend-pre-p267-20261210-0943.tgz`, `dist-server.mjs.pre-p267-20261210-0943`; staging `/tmp/deploy-p267/`; rollback = kembalikan file backup lalu `pm2 restart developer-sales-os-api --update-env`
 
 ## P-267 | 2026-12-10 | Jalur Proyek Tahap 2-8 Server-Backed + Gate Role SM/ADMIN/DIREKSI
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0057_project_stage_outputs.sql` (baru: tabel output 8 tahap, status/version/payload JSONB, unique per tenant/proyek/tahap), `server/project-stages.ts` + `tests/project-stages.test.ts` (baru: validasi key/status/payload 5 MB, role write), `src/lib/projects/project-stages.ts` (baru: fetch/save/cache/role), `server/index.ts` (`GET/PUT /api/tenant/projects/pipeline-stages`, audit, gate docs/coords ke `canWriteProjectStage`), `src/components/JalurProyek.tsx` (overlay status server, tombol Selesai manual, regen bumpVersion), `LoveLetterViewerModal`, `MarketResearchViewer`, `SalesTargetViewer`, `ContentCalendarViewer` (simpan/hydrate payload, gate role, error sinkron jujur), `PlaybookViewer` + `playbook-generator.ts` (export/import map 5 peran), `DailyRouteViewer` (gate edit rute + status server), `ProjectWebsitePreview` + `App.tsx` (config website server, consent + POST `/api/public/leads`, prop `userRole`)
 - Alasan/keputusan: user pilih Opsi B (semua tahap persisten lintas device) dan hanya role SM/ADMIN/DIREKSI yang boleh mengisi/mengubah tahap; SE tetap read-only untuk tahap proyek
@@ -22,7 +30,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: write tahap ditolak server (403) untuk role lain; data lama tanpa baris server tetap pakai cache lokal sampai disimpan ulang; lead website butuh slug proyek yang cocok di `projects_registry`
 
 ## P-266 | 2026-12-10 | Fix Jalur Proyek: Upload Dokumen Server, Z-Index Modal, Edit Titik Cluster
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0056_project_documents.sql` (baru: tabel `sales_os.project_documents` + unique/index), `server/project-assets.ts` (baru: validasi tipe/ukuran berkas, normalisasi koordinat), `server/index.ts` (boot `ensureProjectDocumentTable`; `GET/POST /api/tenant/projects/documents`, `GET .../download`, `PATCH /api/tenant/projects/cluster-coords`; simpan berkas di `storage/<tenant>/<project>/project-docs/`, audit), `src/components/JalurProyek.tsx` (unggah berkas asli base64 max 15 MB, ambil metadata dokumen server, unduh blob asli, simpan nama dari hasil server), `src/components/projects/ManageClusterCoordsModal.tsx` (`z-[70]`, mode edit titik + `Pencil`, sinkron PATCH ke server, fix mutasi primary saat hapus), `src/App.tsx` (`mapDbProject` pakai `localById` untuk semua tenant; `cluster_coords` server hanya bila tidak kosong, pertahankan `id`/`keterangan`), `tests/project-assets.test.ts` (baru: 6 tes helper)
 - Alasan/keputusan: user memilih simpan berkas asli di server (bukan hanya nama) + perbaikan hanya di modal Tahap 1; koordinat harus bisa diedit dan persisten lintas device
@@ -31,7 +39,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: berkas disimpan dengan nama tetap `brosur.<ext>`/`pricelist.<ext>` (nama asli di DB); role UI lama tetap `DEVELOPER_OWNER/DIREKSI/SALES_MANAGER/SM`; endpoint server mengizinkan ADMIN/IT/SM/DIREKSI; migrasi 0056 wajib jalan di DB produksi saat deploy (boot juga membuat tabel)
 
 ## P-265 | 2026-12-09 | Revisi SPKB: Tanpa Approval, Tanggal Cash Keras, Auto-Muncul di Vault
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + backfill lokal); UAT browser belum
 - Ubah: `server/index.ts` (`/api/spkb/documents/approve` terbit langsung dari status apa pun kecuali ISSUED; gate MENUNGGU + cek approver dihapus; saat terbit, upsert baris `vault_documents` doc_type SPKB status TERVERIFIKASI; boot `ensureSeOpsTables` backfill SPKB ISSUED yang belum punya baris Vault + kolom vault 0052), `src/components/spkb/SpkbDocumentModal.tsx` (tombol "Terbitkan SPKB" untuk status non-ISSUED; alur Ajukan/Setujui/Tolak dihapus; jatuh tempo cash keras kini tanggal konkret dari DP atau tanggal tanda tangan + 1 bulan), `src/components/SecureDocumentVaultPage.tsx` (pesan preview untuk baris SPKB otomatis)
 - Alasan/keputusan: user menegaskan SPKB tidak perlu persetujuan Sales In-House (SE menentukan); SPKB terbit harus langsung terlihat di Dokumen Vault; dokumen menampilkan tanggal pelunasan jelas
@@ -40,7 +48,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: endpoint `/submit` dan `/reject` lama dibiarkan (tidak dipakai UI); baris Vault SPKB tanpa file (preview mengarahkan ke menu Pipeline → SPKB); fallback tanggal cash keras = tanggal tanda tangan + 1 bulan bila DP belum diisi
 
 ## P-264 | 2026-12-09 | SPKB: Approval Sales In-House, Auto-Syarat Vault, Lampiran Pembayaran
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0055_spkb_approval_and_payment_marks.sql` (baru: kolom approval `sales_in_house_email/submitted_*/approved_*/rejected_at/reject_reason` + index pending; tabel `spkb_payment_marks`), `server/index.ts` (`/submit`+`/approve` ganti `/issue`+`/reject`; `GET/POST /api/spkb/documents/payments` — saran otomatis dari `payment_invoices` PAID + override manual; `summarizeVaultForLead` & `/api/vault/eligibility` menambah `SPKB` bila `spkb_documents.status='ISSUED'` cocok unit; boot ALTER + tabel marks), `src/lib/spkb/spkb-types.ts` (status `MENUNGGU_PERSETUJUAN`; `buildSpkbAttachmentHtml` cetak lampiran saja + kolom status), `src/components/spkb/SpkbDocumentModal.tsx` (tombol Ajukan/Setujui/Tolak, gate cetak ISSUED/CANCELLED, panel Lampiran Pembayaran)
 - Alasan/keputusan: SPKB final harus disetujui SE pemilik lead sebelum nomor terbit; SPKB terbit otomatis memenuhi syarat dokumen di Cek Syarat Garansi; lampiran pembayaran boleh diperbarui dari invoice PAID dan dikoreksi manual tanpa mengubah SPKB utama
@@ -49,7 +57,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: approval memakai `owner_se_email` lead (override IT/SUPERADMIN/SUPERADMIN_IT); nomor tetap diberikan saat approve, ditolak kembal ke DRAFT tanpa membuang nomor; lampiran AUTO memakai kumulatif nominal invoice PAID, begitu disimpan manual menjadi MANUAL
 
 ## P-263 | 2026-12-09 | SPKB: Lampiran Skema Pembayaran Cash Keras
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode); UAT browser belum
 - Ubah: `src/lib/spkb/spkb-types.ts` (tambah halaman lampiran "SKEMA PEMBAYARAN CASH KERAS": Tanda Jadi + DP + Pelunasan, jatuh tempo `cashKerasDueDate` atau "maks 1 bulan kalender setelah DP dikonfirmasi", harga unit total + catatan sisa DP; render `${schedulePage}${cashKerasPage}`; CASH_TEMPO tetap lampiran jadwal angsuran; KPR/LAINNYA tanpa lampiran)
 - Alasan/keputusan: permintaan user — cash keras & cash tempo punya lampiran sesuai metode; cash keras jatuh tempo maksimal 1 bulan dari pembayaran DP; KPR tanpa lampiran karena pembayaran lewat bank pihak ketiga
@@ -58,7 +66,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: layout lampiran cash keras mengikuti gaya lampiran angsuran yang ada (kop, tabel, tanda tangan), bukan salinan persis "SKEMA PEMBAYARAN KAVLING" pada PDF contoh
 
 ## P-262 | 2026-12-09 | Fase 4: Tiket Keluhan Terikat Unit & Kelayakan After-Sales
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0054_after_sales_unit_eligibility.sql` (baru: `complaint_tickets.unit_id/eligibility_id/claim_type/closed_at/closed_by/resolution_note`; tabel `after_sales_eligibility`; index; backfill unit exact-match; 4 FK), `server/index.ts` (audit `COMPLAINT`/`AFTER_SALES_ELIGIBILITY`; filter unit di `summarizeVaultForLead` + `GET /api/vault/documents`; `GET/POST /api/after-sales/eligibility`; rewrite `GET/POST/PATCH/DELETE /api/complaints` — wajib lead+unit, gating kelayakan, klaim GARANSI ditolak bila HABIS, tutup tiket wajib catatan, filter project/unit/lead + scoping peran; boot schema; kartu `complaints-sla` di `/api/today-tasks`), `src/components/CustomerComplaintsPage.tsx` (rewrite: unit searchable, panel kelayakan+verifikasi Admin/SM, detail tiket + dokumen Vault, tutup tiket, filter, badge legacy), `src/components/SecureDocumentVaultPage.tsx` (tombol Buat/Lihat Tiket per konsumen + prop `onOpenTickets`; konsumen manual dinonaktifkan), `src/lib/navigation/router.ts` (`removeQueryParam`), `src/App.tsx` (wiring `onNavigate` + `onOpenTickets` lewat query `leadId/unit/buat`)
 - Alasan/keputusan: tiket harus terikat konsumen+unit agar riwayat garansi per unit; kelayakan diverifikasi manual Admin/SM (akad, bayar ke developer, serah terima) — otomasi bukti transfer ditunda; invoice PAID hanya sinyal
@@ -67,7 +75,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: klaim GARANSI tanpa tanggal garansi tetap boleh dengan status "Belum diketahui" (tidak dikarang); backfill unit hanya exact match, lead tidak ditebak dari nama; params query dibersihkan setelah dipakai agar tidak menempel
 
 ## P-261 | 2026-12-09 | Fase 3: Invoice Unit Tanpa Midtrans — Rekening Resmi, Bukti Transfer, Konfirmasi Manual
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0053_unit_invoice_bank_transfer.sql` (baru: `checkout_url` nullable; kolom `lead_id`, `payment_method`, `bank_account_id`, `bank_snapshot`, `payment_proof_*`, `confirmed_*`, `reject_reason`; index lead; backfill metode lama), `server/index.ts` (POST `/api/payments/invoices` tipe BOOKING_FEE kini insert invoice `BANK_TRANSFER` memakai rekening aktif `company_bank_accounts` proyek — tanpa Midtrans, `checkout_url NULL`; baru `GET/POST /api/payments/proof` (JPG/PNG/WebP/PDF ≤5 MB) dan `POST /api/payments/confirm` (SM/Admin/Direksi/IT; CONFIRM wajib bukti → PAID + unit booked; REJECT simpan alasan); dummy-settle & check-status menolak invoice unit; daftar invoice + billing summary tidak lagi mengirim base64 bukti, cukup `has_payment_proof`), `src/components/billing/TransactionsInvoicesPage.tsx` (form kirim `leadId`; baru `UnitPaymentPanel` di detail invoice: rekening tujuan, unggah/ganti bukti, preview gambar/PDF, Konfirmasi Lunas/Tolak; aksi tabel unit jadi "Bukti & Konfirmasi", link Midtrans hanya untuk invoice legacy)
 - Alasan/keputusan: pembayaran unit bukan transaksi SaaS; uang masuk ke rekening perusahaan sehingga PAID hanya lahir dari konfirmasi manusia setelah bukti ada; Midtrans tetap dipakai paket/AIC
@@ -76,7 +84,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: invoice lama (dummy/Midtrans) tetap legacy dan tombol settle-nya dihapus dari UI unit; tidak ada auto-paid. Rekening dipilih otomatis: proyek → `all` → primary
 
 ## P-260 | 2026-12-08 | Dokumen Vault Fase 2: Rename, Kamera→PDF, Tautan Keluhan & Garansi
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0052_vault_consumer_link.sql` (baru: `vault_documents.consumer_ref/payment_method/warranty_expires_at`, index consumer; `complaint_tickets.lead_id/vault_doc_types/warranty_status/warranty_expires_at` dengan guard `to_regclass`), `server/index.ts` (`GET /api/vault/eligibility` — syarat SPKB/PPJB/AJB/BAST + status garansi; allowlist tipe dokumen Vault (KTP, KK, NPWP, SPKB, PPJB, AJB, BAST, GARANSI, LAINNYA, …); POST/PATCH terima `paymentMethod`/`warrantyExpiresAt` + `consumer_ref` stabil (`LEAD:<uuid>` / `MANUAL:<nama>`); complaints POST/PATCH tautkan `leadId` dan simpan snapshot vault dihitung server; kolom baru di boot CREATE TABLE), baru `src/lib/vault/imageToPdf.ts` (JPEG→PDF 1 halaman tanpa dependensi), `src/components/SecureDocumentVaultPage.tsx` (judul “Dokumen Vault”, tipe dokumen baru, metode bayar, tombol kamera→PDF per baris, tombol “Cek Syarat Garansi” per konsumen), `src/components/CustomerComplaintsPage.tsx` (pilih lead dari Vault + panel verifikasi + badge garansi jujur), rename label di `App.tsx`, `MobileMoreSheet.tsx`, `RoleNotificationCenter.tsx`, `src/lib/ux/labels.ts`
 - Alasan/keputusan: Vault dipakai semua skema bayar, bukan hanya KPR; ID konsumen stabil agar dokumen tetap terikat saat lead berubah; garansi hanya dilaporkan bila ada tanggal dari dokumen (BAST/GARANSI), selain itu “Belum diketahui” — tidak dikarang; kamera→PDF dibuat sendiri (tanpa library) agar unggahan dari HP tetap PDF resmi
@@ -85,7 +93,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: pipeline/SPKB tidak diubah. `file_data_url` menyimpan base64 PDF (batas 5 MB per dokumen). Backend lokal perlu restart sebelum uji UI
 
 ## P-259 | 2026-12-08 | SPKB: Nomor Otomatis, Harga Wajib dari Master, Metode Bayar Lengkap, Terbit dari Booking
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: sebagian (inti SPKB selesai & terverifikasi; Dokumen Vault, after-sales, invoice non-Midtrans belum)
 - Ubah: `db/migrations/0051_spkb_issue_workflow.sql` (baru: kolom `status/issued_seq/issued_at/issued_by/cancelled_at/cancel_reason/payment_method/tenor_months/units_snapshot/price_snapshot_idr`; unique index nomor hanya untuk `status='ISSUED'`; tabel `spkb_number_counters`), `server/index.ts` (`GET /api/spkb/units` master unit; `POST /api/spkb/documents` kini draft — tolak harga beda master, tanpa nomor; baru `POST /api/spkb/documents/issue` — nomor atomik `SPKB/(proyek-cluster-unit)/XII/2026/001`, snapshot unit+harga, tolak ubah setelah terbit; baru `POST /api/spkb/documents/cancel`; helper `normalizeSpkbPayment`/`spkbUnitCode`/`buildSpkbNumber`; audit pakai `summary`/`details` sesuai signature `recordAuditLog`), `src/lib/spkb/spkb-types.ts` (payload baru: metode `CASH_KERAS|CASH_TEMPO|KPR|LAINNYA`, tenor bebas, `bookingFeeIncludedInDp`, `units[]`, `installments[]`, `dpPaidAt`, `cashKerasDueDate`; `addCalendarMonth` clamp akhir bulan; `buildInstallmentSchedule` pembulatan tepat; format rupiah; template cetak: tabel multi-unit, klausul Cash Keras 1 bulan kalender, lampiran jadwal, watermark DRAFT, klausul bukti bayar diperlunak), baru `src/components/spkb/IdrInput.tsx`, `src/components/spkb/SpkbDocumentModal.tsx` (pilih unit dari master, harga read-only, tombol Simpan Draft / Terbitkan SPKB / Batalkan, status badge)
 - Alasan/keputusan: nomor lama dirakit di frontend (`SPKB-TPT-xxxx/bulan/tanggal`) sehingga tidak unik & bisa dobel; harga diketik bebas; SPKB hanya bisa dicetak dari 3 metode. Nomor sekarang hanya lahir saat terbit (draft tidak menghabiskan nomor), urutan global per tenant lewat upsert counter, snapshot unit/harga disimpan agar master berubah tidak mengubah surat lama
@@ -94,7 +102,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: **aturan sudah dikonfirmasi user (2026-12-08)** — urutan nomor global per tenant (tidak reset per proyek/bulan), bulan Romawi dari tanggal terbit, booking fee **bagian dari DP**. Nilai form DP bisa diisi persen atau nominal (yang terakhir diubah jadi acuan), `dpAmountIdr` = total kewajiban DP, `dpRemainingAmountIdr` = DP - booking fee, `remainingAmountIdr` = harga - total DP; backend menolak booking fee > DP atau DP > harga. Pipeline 10 tahap tidak diubah; SPKB terbit tidak memindahkan tahap. Belum deploy, backend lokal perlu restart agar endpoint baru aktif
 
 ## P-258 | 2026-12-08 | UX Sederhana Fase 0-2: Beranda "Hari Ini", Nav ≤6 Menu, Persetujuan, Produk & Berkas Bertab
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: sebagian (typecheck/build selesai, belum UAT browser, belum deploy)
 - Ubah: `server/index.ts` (baru `GET /api/today-tasks` — agregasi tugas per peran, cache 60 detik, cakupan SE=lead sendiri, TL/SM=lead tim via `supervisor_email`, ADMIN/DIREKSI=semua; baru `GET /api/approvals` — daftar `server_approvals` PENDING/APPROVED_1 untuk role approver; baru `GET/PUT /api/ux-progress` — mode `simple|advanced` + progres wizard 5 langkah di `app_state_kv` (`project_id='__global__'`, key `ux_prefs`, insert pakai `sql.json` agar tidak double-encode)), `src/lib/navigation/router.ts` (view baru `today`, `approvals`, `guide`, `product`, `files`, `settings`; path `/hari-ini`, `/persetujuan`, `/panduan`, `/produk-harga`, `/berkas-pembayaran`, `/pengaturan`; pathname `/` → `today`), baru `src/lib/ux/nav-config.ts` (menu per peran + Lainnya + `SIMPLE_LAYOUT_ROLES`), baru `src/lib/ux/labels.ts` (kamus istilah awam, 15 glossary, label jenis persetujuan), baru `src/lib/ux/preferences.ts` (muat/simpan preferensi + 5 langkah setup), baru `src/components/shell/SimpleSidebarNav.tsx`, `src/components/home/TodayPage.tsx` + `TaskCard.tsx`, `src/components/approvals/ApprovalsInboxPage.tsx`, `src/components/onboarding/GuidePage.tsx` + `SetupChecklist.tsx`, `src/components/settings/ProductSettingsPage.tsx` (tab Daftar Unit / Harga & Skema / Komisi & Mitra), `src/components/settings/UxSettingsPage.tsx`, `src/components/files/FilesPaymentsPage.tsx` (tab Booking / Berkas / Pengajuan Bank / Tagihan), `src/App.tsx` (state `uxPrefs` + `activeTab`, sidebar beralih ke `SimpleSidebarNav` saat mode sederhana, 6 blok view baru, dashboard lama tetap dipakai di Mode Lanjutan dan untuk peran non-internal, header menampilkan jabatan awam), `src/components/mobile/MobileBottomNav.tsx` (prop `simpleMode` → tab SE `Hari Ini / Lead / Unit / Lainnya`); lanjutan 7 peran lain masuk mode sederhana: `src/lib/ux/nav-config.ts` (case DIGITAL_MARKETING/SALES_PARTNER/REFERRAL_PARTNER/LANDOWNER/CLIPPER/SUPERADMIN/SUPERADMIN_IT + SALES_MANAGER alias SM; item `portal*`, `campaign`, `brosur`, `keunggulan`, `tenant`), `server/index.ts` (`/api/today-tasks` cabang per peran: marketing lead 7 hari/kampanye AKTIF/konten UNDER_REVIEW; mitra lead `referral_leads` + pencairan `partner_withdrawals` by `partner_email`/`user_email`; clipper konten & `clipper_view_logs` menunggu verifikasi; pemilik lahan settlement `kso_settlements` (join `kso_agreements.landowner_email`) + milestone 30 hari; superadmin persetujuan/proyek `projects_registry`/pengguna aktif), `src/components/shell/SimpleSidebarNav.tsx` (prop opsional `onOpenSuperAdmin`), `src/components/mobile/MobileBottomNav.tsx` (`SIMPLE_NAV_BY_ROLE`), `src/components/home/TodayPage.tsx` (CTA kosong → portal untuk peran tanpa menu lead)
 - Alasan/keputusan: sidebar lama 15-25 entri berisi istilah internal (Vault, KSO, AIC, Radar SLA), beberapa entri hanya anchor ke dashboard raksasa yang sama, ada duplikasi menu; pengguna awam butuh beranda tugas + maksimal 6 menu. Mode Lanjutan tetap menyimpan semua menu lama agar tidak ada fitur yang hilang; peran mitra/landowner/kreator/Superadmin ikut disederhanakan dengan menu portal masing-masing, bukan dihapus. Unit & komisi digabung satu halaman bertab, booking/berkas/bank/tagihan satu halaman bertab; komponen lama (`SecureDocumentVaultPage`, `BankSubmissionWorkflowPage`, `TransactionsInvoicesPage`, `CommissionSettingsModal`) dipakai ulang di dalam tab, bukan ditulis ulang
@@ -103,7 +111,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: teks penolakan persetujuan diwajibkan di klien, `POST /api/approvals/reject` belum menyimpan `reason`; wizard setup hanya menyimpan centang di `app_state_kv`, belum ada seeding data demo; cara balik ke mode sederhana dari Mode Lanjutan = tombol `Kembali ke Tampilan Sederhana` di bawah sidebar lama (semua peran) atau buka `/pengaturan`; tugas mitra/clipper/landowner memakai tabel yang masih kosong di DB lokal sehingga kartu tampil 0
 
 ## P-257 | 2026-12-08 | Skema Komisi Mitra: Edit SM/Admin, Persetujuan untuk SE; Sinkron Unit ke Feed Publik
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: sebagian (belum diuji UI, belum deploy)
 - Ubah: `server/index.ts` (`PUT /api/partner-config`: SM/Admin/Direksi simpan langsung, SE buat `server_approvals` tipe `PARTNER_SCHEME` → 202 `pendingApproval`, role lain 403; `GET` ikut kirim `pending`; `POST /api/approvals/approve` menerapkan config ke `partner_scheme_configs`; baru `POST /api/approvals/reject`; baru `POST /api/units/sync` upsert `project_units` role SM/Admin/IT), `server/security-ops.ts` (union `approvalType` + `PARTNER_SCHEME`), `server/tenant-guard.ts` (`resolveTenantByProjectSlug` fallback ke `project_id`), `src/components/ReferralProgramPage.tsx` (panel `Menunggu persetujuan` + Setujui/Tolak, tombol SE jadi `Ajukan Persetujuan`, toast pending), `src/App.tsx` (tombol `Sinkronkan Unit` di Inventori Unit + handler `/api/units/sync`), `src/components/PublicProjectSitePage.tsx` (hapus fallback keras Sukoharjo: judul `Proyek Properti`, alamat generik, baris harga dihitung dari unit feed; card `Simulasi Angsuran KPR` → `Simulasi Skema Pembayaran` + pilihan Cash Keras / Cash Tempo 12 / Cash Tempo 24 / KPR, DP & tenor hanya tampil untuk KPR), `server/index.ts` (`GET /api/public/site/:slug` tambah `priceCash6/12/24` dari `app_state_kv` key `devos_units_<projectId>`, fallback multiplier cash), `src/components/CommissionSettingsModal.tsx` (section baru `Komisi Mitra Eksternal (%)`: Sales Partner & Referral, baca/tulis ke `/api/partner-config` — satu sumber dengan panel Referral, merge config lama agar field lain tidak hilang; section `Alokasi Pool Pembagian Internal` + box validasi 100% dihapus karena duplikat/berpotensi tabrakan dengan tarif per cara bayar — field share tetap dikirim apa adanya ke server)
 - Alasan/keputusan: `PUT /api/partner-config` sebelumnya tanpa cek role sehingga SE bisa ubah komisi sendiri; unit proyek baru (sadewa) hanya ada di localStorage → `project_units` 0 baris, feed publik kosong; link referral memakai `project_id` sedangkan resolver hanya mencocokkan `slug` sehingga 404 "Feed sedang sinkronisasi"; rate SP/Referral selalu kembali 1,75/0,5 karena `${JSON.stringify(cfg)}::jsonb` menyimpan **jsonb string** (double-encode) → GET string di-spread jadi peta karakter `{"0":"{",...}` dan tiap simpan menulis ulang sampah; diperbaiki: insert pakai `sql.json(cfg)`, GET lepas filter `tenant_id` (PK `project_id`), `normalizeSchemeConfig` pulihkan data lama, frontend abaikan config rusak; baris DB lokal sudah dibersihkan (referral 1%, SP 1,5%)
@@ -112,7 +120,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: status unit disinkronkan ke nilai kanonik (`available/hold/booked/sold`), `price_kpr` pakai `hargaCash24` bila ada; pengajuan SE kedaluwarsa 168 jam
 
 ## P-256 | 2026-12-08 | Halaman Publik Proyek: Badge Terjual Merah, Simulasi Angsuran, Brosur WA 0882-0073-92379, Reservasi Ganti Jadwal Live
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
 - Ubah: `src/components/PublicProjectSitePage.tsx` (badge status: tersedia hijau / terjual rose / booking amber / hold; card terjual berlatar rose; judul `Simulasi Angsuran KPR`; tombol `Minta Brosur via WhatsApp` ke `wa.me/62882007392379` dengan teks "minta brosur dikirim ke Klaten"; section `#live` diganti form `Pesan Reservasi Unit` + `intent: 'RESERVASI'`), `server/index.ts` (POST `/api/public/leads`: `intent` RESERVASI → `stage=BOOKING` + `sales_notes`; owner = `supervisor_se_email` SP pemilik `k` via `smart_links.created_by`, fallback seRef/round-robin)
 - Alasan/keputusan: pemilik link `k=ARI-8CDF-SP` → `ari@andararejomakmur.co.id` → supervisor `nefa@`; brosur tidak dikirim otomatis, cukup tautan WA (pilihan user)
@@ -121,7 +129,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: `/api/public/live` & tabel appointments tidak diubah; belum dideploy.
 
 ## P-255 | 2026-12-08 | KSO Pemilik Lahan: Kode Kavling Dropdown, Multi-Landowner per Proyek, Buat Akun + Password oleh SM
-- Oleh: Saya (IT-kantor)
+- Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
 - Ubah: `src/components/kso/KsoAgreementAdminPanel.tsx` (dropdown kavling dari `/api/v2/kso/projects/:id/siteplan`; input password akun; select kontrak/landowner di form Catat Termin), `server/kso.ts` (`upsertKsoAgreement` buat akun `LANDOWNER` otomatis + `hashPassword`, tolak email berrole lain, return `{ agreement, accountCreated }`), `server/index.ts` (POST agreements terima `password`, error jadi 400, respons `accountCreated`)
 - Alasan/keputusan: 1 proyek bisa punya >1 pemilik lahan; SM tidak wajib buat akun lewat menu Kelola User lebih dulu, password diisi saat menautkan kontrak
@@ -130,7 +138,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: password hanya dipakai saat akun belum ada; akun existing tidak diubah passwordnya. Belum dideploy.
 
 ## P-255 (main) | 2026-12-08 | Kunci Global `flow-api` (`FLOW_PAUSED` + Blokir Publik), Fix `reference_count` Flow, Sinkron-Deploy Gabungan `P-207..P-209` + `P-254`, & Polish Poster QC 10/10
-- Oleh: Tim (repo main)
+- Oleh: Hades (Main)
 - Status: selesai (live di `hades` `77.216.192.122`; `FLOW_PAUSED=true`, `FLOW_ALLOW_PUBLIC=false`, `HERMES_MEDIA_PAUSED=true`, `HERMES_API_URL=http://127.0.0.1:8090`)
 - Ubah:
   - Server `hades` `/opt/flow-service/`: `app.py` (backup `app.py.bak-20261208`) & `.env` tambah guard global `FLOW_PAUSED=true` (HTTP 503) & `FLOW_ALLOW_PUBLIC=false` (HTTP 403 untuk trafik publik/Cloudflare); `flow_engine.py` (backup `.bak-20261208`) kecualikan ikon `flow_alert_sphere.svg` (`prompt-warning`) pada `reference_count()` agar bebas `REFERENCE_STUCK`; `/home/Hades01/developer-sales-os-api/.env` arahkan `HERMES_API_URL=http://127.0.0.1:8090`.
