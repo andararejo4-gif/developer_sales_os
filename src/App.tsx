@@ -451,7 +451,17 @@ export default function App() {
           const mapDbProject = (p: any, localMatchMap?: Map<string, CompanyProject>): CompanyProject => {
             const pid = String(p.project_id);
             const localMatch = localMatchMap?.get(pid);
-            const serverCoords = Array.isArray(p.cluster_coords) ? p.cluster_coords : [];
+            const rawCoords =
+              typeof p.cluster_coords === 'string'
+                ? (() => {
+                    try {
+                      return JSON.parse(p.cluster_coords);
+                    } catch {
+                      return [];
+                    }
+                  })()
+                : p.cluster_coords;
+            const serverCoords = Array.isArray(rawCoords) ? rawCoords : [];
             const coordsList = serverCoords.length > 0
               ? serverCoords.map((c: any, idx: number) => ({
                   id: String(c.id || `gps-${idx + 1}`),

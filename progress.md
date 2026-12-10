@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-277 | 2026-12-10 | Fix Double-Encode JSONB `cluster_coords` di `PATCH /api/tenant/projects/cluster-coords` & DB Produksi
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`)
+- Ubah: `server/index.ts` (`PATCH /api/tenant/projects/cluster-coords` gunakan `sql.json(...)` alih-alih `${JSON.stringify(...)}::jsonb` agar tidak double-encoded menjadi JSONB string, plus parse defensif di `generate-stages`), `src/App.tsx` (`mapDbProject` parse defensif bila `cluster_coords` berupa string JSON), & DB produksi `contabo-vps` (`UPDATE 2` mengubah `cluster_coords` JSONB string menjadi array valid).
+- Alasan/keputusan: sebelumnya `PATCH /api/tenant/projects/cluster-coords` menyimpan `cluster_coords` sebagai JSONB string (`jtype = string`), sehingga `Array.isArray(p.cluster_coords)` bernilai `false` dan UI jatuh kembali ke koordinat default lama (`-6.974500, 110.363500`) padahal `-7.722472, 110.616583` sudah tersimpan di DB.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build` 560 modules (`9.18 MB`) + `node --check`, `rtk bun run build` (`✓ built in 2.65s`, `index-yt7yeAbk.js`); di Contabo: `UPDATE 2`, `green-gumulan-klaten | array | -7.722472, 110.616583`, `pid 6710` `online`, `HEALTH:ok`, `ROOT:200`, `HERMES:active`.
+- Berikutnya: hard-refresh browser, cek koordinat *Green Gumulan* (`-7.722472, 110.616583`) lalu klik `Simpan Dokumen` untuk memperbarui Riset Pasar & Surat Cinta 99 dengan koordinat baru tersebut.
+
 ## P-276 | 2026-12-10 | Pindahkan Data Bisnis 8 Tahap & Checklist Playbook dari `localStorage` ke Server-Only
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)

@@ -1891,8 +1891,18 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const proj = projRows[0];
-      const clusters: ProjectClusterInput[] = Array.isArray(proj.cluster_coords)
-        ? (proj.cluster_coords as ProjectClusterInput[])
+      const rawClusterCoords =
+        typeof proj.cluster_coords === 'string'
+          ? (() => {
+              try {
+                return JSON.parse(proj.cluster_coords);
+              } catch {
+                return [];
+              }
+            })()
+          : proj.cluster_coords;
+      const clusters: ProjectClusterInput[] = Array.isArray(rawClusterCoords)
+        ? (rawClusterCoords as ProjectClusterInput[])
         : [];
       const [unitRows, docRows, existingStageRows] = await Promise.all([
         sql`
@@ -2195,7 +2205,7 @@ const server = http.createServer(async (req, res) => {
       }
       const updated = await sql`
         UPDATE sales_os.projects_registry
-        SET cluster_coords = ${JSON.stringify(normalized.coords)}::jsonb,
+        SET cluster_coords = ${sql.json(normalized.coords as any)},
             updated_at = NOW()
         WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
         RETURNING project_id
