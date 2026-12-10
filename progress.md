@@ -3,10 +3,10 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-271 | 2026-12-10 | Merge Pembaruan `origin/main` (`ff3ae28`) ke `IT-kantor` & Push ke `origin/IT-kantor` (Tanpa Deploy)
+## P-271 | 2026-12-10 | Merge Pembaruan `origin/main` (`ff3ae28`..`a01a8e9`) ke `IT-kantor` & Push ke `origin/IT-kantor` (Tanpa Deploy)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor`; sengaja tidak di-deploy ke server)
-- Ubah: merge `origin/main` (`3489af8`, `8c77ddc`, `ff3ae28`: KSO/Landowner portal mobile-first & adjustable rules, RBAC komisi/mitra/KSO khusus `SUPERADMIN`/`SUPERADMIN_IT`, routing sederhana `/dashboard` & `LANDOWNER`) ke `IT-kantor` (`6636428`: 0 konflik kode), & selesaikan konflik `progress.md` dengan mempertahankan `P-268 (main)` + `P-269 (main)` sebagai `Hades (Main)` serta entri `IT-kantor` (`P-267..P-270`) utuh sebagai `Saya (cerberus/IT-kantor)`.
+- Ubah: merge `origin/main` (`3489af8`, `8c77ddc`, `ff3ae28`, `a01a8e9`: KSO/Landowner portal mobile-first & adjustable rules, RBAC komisi/mitra/KSO khusus `SUPERADMIN`/`SUPERADMIN_IT`, routing sederhana `/dashboard` & `LANDOWNER`, catatan `P-270 (main)` migrasi `0051`/`0053` & kontrak KSO) ke `IT-kantor` (0 konflik kode), & selesaikan konflik `progress.md` dengan mempertahankan `P-268 (main)`..`P-270 (main)` sebagai `Hades (Main)` serta entri `IT-kantor` (`P-267..P-270`) utuh sebagai `Saya (cerberus/IT-kantor)`.
 - Alasan/keputusan: menyatukan pembaruan terbaru dari `Hades (Main)` dengan perbaikan `IT-kantor` (`P-255..P-270`, termasuk tombol edit titik koordinat `P-270` dan Jalur Proyek server-backed) di branch `IT-kantor`; deploy ke server ditunda sesuai arahan user.
 - Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/kso-landowner.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (17 pass, 0 fail), `bun build server/index.ts --target=node` (559 modules, `9.15 MB`) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.34s`, `JalurProyek-CAJvb2sB.js`, exit 0).
 - Berikutnya: tunggu kabar tim untuk koordinasi deploy gabungan ke `contabo-vps` (tanpa menimpa ulang).
@@ -35,6 +35,17 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `/api/health` ok + dbConnected true; endpoint baru `pipeline-stages` balas 401 (bukan 404); tabel `project_documents` + `project_stage_outputs` ada; `PUBLIC_SITE_HTTP=200`; 2 sesi WA Baileys kembali `CONNECTED` setelah restart; `flow-api`, `hermes-dashboard`, `video-clipper-watcher` tetap `active`; PM2 app restart 17 -> 18
 - Berikutnya: UAT browser Jalur Proyek tahap 2-8 dengan SM/ADMIN/DIREKSI dan SE read-only; minta user hard-refresh/PWA update
 - Catatan: backup sebelum deploy di `/home/Hades01/db-backup/sales_os-pre-p267-20261210-0943.dump`, `frontend-pre-p267-20261210-0943.tgz`, `dist-server.mjs.pre-p267-20261210-0943`; staging `/tmp/deploy-p267/`; rollback = kembalikan file backup lalu `pm2 restart developer-sales-os-api --update-env`
+
+## P-270 (main) | 2026-12-10 | Fix Routing Portal `LANDOWNER` (`ff3ae28`), Backup & Migrasi DB `0051`+`0053` `hades`, & Update Kontrak KSO The Park (Net 15% / Lahan 30% 12 Bln / Tempo 80%)
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades`, `main` sinkron `origin/main`)
+- Ubah:
+  - `src/App.tsx` (commit `ff3ae28`): cegah `simpleLayoutActive` memantulkan peran portal (`LANDOWNER`, `SALES_PARTNER`, `REFERRAL_PARTNER`, `CLIPPER`, `DIGITAL_MARKETING`) dari `/dashboard` ke `/hari-ini`, dan arahkan `LANDOWNER` langsung ke `/dashboard`.
+  - DB Produksi `hades`: backup `pg_dump` ke `/home/Hades01/backups/devsales_pre_0051_0053_20261210.sql.gz` (`61 MB`), jalankan `db/migrations/0051_spkb_issue_workflow.sql` (`sales_os.spkb_number_counters` terbuat) dan `db/migrations/0053_unit_invoice_bank_transfer.sql` (`checkout_url` nullable + 11 kolom baru `payment_invoices`, `UPDATE 12`).
+  - Kontrak KSO `the-park-sukoharjo` (`landowner@andararejomakmur.co.id`) diperbarui via `POST /api/v2/kso/agreements` sebagai `SUPERADMIN_IT`: `REV_SHARE_NET 15%` bersih (potongan tambahan `0%`), `land_installment_pct: 30%` / `12` bulan, `cash_tempo_release_pct: 80%`, syarat Cash Keras langsung, KPR setelah akad, & catatan PPJB skema tempo KSO.
+- Alasan/keputusan: menutup 2 temuan kritis audit Bagian A di DB produksi, memperbaiki bug routing `LANDOWNER` yang tertangkap saat uji Chrome DevTools MCP, dan menerapkan skema KSO final *The Park Townhouse Sukoharjo*.
+- Verifikasi: Chrome DevTools MCP di `https://developerproperti.giivepro.com` (`LANDOWNER` desktop/HP 375px/dark mode + bottom sheet, `SUPERADMIN_IT` unlocked, `SM` terkunci), uji API 6 role (`hades :3040`), cek SQL `spkb_number_counters` & `payment_invoices`, cek respons live `LANDOWNER` (`Nagoya A.02` Rp 990 jt → Rp 148,5 jt `15% bersih`).
+- Berikutnya: -
 
 ## P-269 (main) | 2026-12-10 | Kunci Perubahan Komisi, Skema Mitra, & Kontrak KSO Khusus `SUPERADMIN` & `SUPERADMIN_IT`
 - Oleh: Hades (Main)
