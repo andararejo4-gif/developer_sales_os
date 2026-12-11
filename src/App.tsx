@@ -1974,6 +1974,18 @@ export default function App() {
               <Layers className="size-4 shrink-0" />
               <span>Jalur Proyek (8 Tahap)</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('referral'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'referral'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <Share2 className="size-4 shrink-0" />
+              <span>Mitra &amp; Program Referral</span>
+            </button>
           </>
         )}
 

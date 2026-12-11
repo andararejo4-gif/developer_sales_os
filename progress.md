@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-290 | 2026-12-11 | Samakan Menu `Mitra & Program Referral` di Sidebar Mode Lanjutan `DIREKSI`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/App.tsx` (tambahkan tombol `Mitra & Program Referral` -> `openView('referral')` di blok `{role === 'DIREKSI' && (...)}` pada `renderSidebarNav()`).
+- Alasan/keputusan: pada mode sederhana (`SimpleSidebarNav`) role `DIREKSI` memiliki menu `Mitra`, sedangkan pada mode lanjutan (`renderSidebarNav()`) menu tersebut terlewat.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.83s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-289 | 2026-12-11 | Hapus Duplikasi Menu `KSO Pemilik Lahan` di Sidebar `DIREKSI`
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
