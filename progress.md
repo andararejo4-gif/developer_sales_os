@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-298 | 2026-12-11 | Hapus Flash Dummy `INITIAL_HIERARCHY_DATA` Saat Refresh `ItCommandCenterDashboard`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (inisialisasi `hierarchyData` ke `[]` + `loadingHierarchy = true`, tampilkan indikator muat DB alih-alih merender dummy *PT Graha Mandiri Propertindo* / *The Park* saat fetch berjalan).
+- Alasan/keputusan: sebelumnya `useState(INITIAL_HIERARCHY_DATA)` membuat data dummy muncul sekilas setiap kali halaman di-refresh sebelum API `/api/superadmin/hierarchy` selesai.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.49s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-297 | 2026-12-11 | Auto-Sinkronkan Role Sesi dari `/api/auth/me` Saat Refresh / Fokus Tab
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

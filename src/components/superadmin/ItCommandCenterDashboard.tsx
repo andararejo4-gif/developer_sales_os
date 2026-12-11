@@ -283,10 +283,11 @@ export function ItCommandCenterDashboard({
   onOpenSuperadminModal,
   onImpersonateUser,
 }: ItCommandCenterDashboardProps) {
-  const [hierarchyData, setHierarchyData] = useState<DeveloperHierarchyItem[]>(INITIAL_HIERARCHY_DATA);
+  const [hierarchyData, setHierarchyData] = useState<DeveloperHierarchyItem[]>([]);
+  const [loadingHierarchy, setLoadingHierarchy] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState('');
-  const [expandedDevId, setExpandedDevId] = useState<string | null>('dev-001');
-  const [expandedProjId, setExpandedProjId] = useState<string | null>('the-park-sukoharjo');
+  const [expandedDevId, setExpandedDevId] = useState<string | null>(null);
+  const [expandedProjId, setExpandedProjId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   // Modal State for Edit/Add User
@@ -333,6 +334,7 @@ export function ItCommandCenterDashboard({
           : INITIAL_HIERARCHY_DATA;
       const merged = baseList.map((d) => (dbMap[d.id] ? { ...d, plan: dbMap[d.id].overriddenPlan } : d));
       setHierarchyData(merged);
+      setLoadingHierarchy(false);
       if (merged[0]) {
         setExpandedDevId(merged[0].id);
         if (merged[0].projects[0]) {
@@ -814,6 +816,11 @@ export function ItCommandCenterDashboard({
 
         {/* Tree List Hierarchy */}
         <div className="space-y-4">
+          {loadingHierarchy && hierarchyData.length === 0 ? (
+            <div className="rounded-2xl border border-warmborder bg-white p-6 text-center text-xs font-semibold text-warmmuted">
+              Memuat hierarki developer &amp; tim dari database...
+            </div>
+          ) : null}
           {filteredHierarchy.map((dev) => {
             const isDevExpanded = expandedDevId === dev.id;
 
