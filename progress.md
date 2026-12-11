@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-282 | 2026-12-11 | Tampilkan Menu `KSO Pemilik Lahan` di SimpleSidebarNav (`nav-config.ts`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (siap deploy `contabo-vps`)
+- Ubah: `src/lib/ux/nav-config.ts` (tambahkan `ITEM.kso` berlabel `KSO Pemilik Lahan` ke bagian `more` untuk role `SM`/`SALES_MANAGER`, `ADMIN`/`IT`, `DIREKSI`, dan `SUPERADMIN`/`SUPERADMIN_IT`).
+- Alasan/keputusan: `ITEM.kso` sebelumnya hanya terdefinisi di kamus `ITEM` tetapi belum dimasukkan ke `getUxNavForRole()` sehingga pengguna mode sederhana tidak melihat menu `KSO Pemilik Lahan` di sidebar.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.76s`).
+- Berikutnya: deploy `P-280` + `P-281` + `P-282` ke `contabo-vps`.
+
 ## P-281 | 2026-12-11 | Pertahankan Proyek Pilihan Terakhir saat Refresh (Fix `loadSavedProjectId`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (siap deploy `contabo-vps`)

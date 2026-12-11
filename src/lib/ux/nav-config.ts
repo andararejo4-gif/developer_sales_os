@@ -52,7 +52,7 @@ const ITEM: Record<string, UxNavItem> = {
   kb: { id: 'kb', label: 'Panduan Produk (KB)', view: 'kb', icon: 'database' },
   calendar: { id: 'calendar', label: 'Kalender Konten', view: 'kalender', icon: 'calendar' },
   playbook: { id: 'playbook', label: 'Playbook', view: 'playbook', icon: 'book' },
-  kso: { id: 'kso', label: 'Bagi Hasil Pemilik Lahan', view: 'kso', icon: 'handshake', advanced: true },
+  kso: { id: 'kso', label: 'KSO Pemilik Lahan', view: 'kso', icon: 'handshake', advanced: true },
   vault: { id: 'vault', label: 'Berkas Pembeli', view: 'vault', icon: 'folder' },
   kprBank: { id: 'kpr-bank', label: 'Pengajuan Bank', view: 'kpr_bank', icon: 'receipt' },
   transaksi: { id: 'transaksi', label: 'Tagihan & Pembayaran', view: 'transaksi', icon: 'receipt' },
@@ -86,18 +86,18 @@ export function getUxNavForRole(role: string): UxRoleNav {
     case 'SALES_MANAGER':
       return {
         main: [ITEM.today, ITEM.team, ITEM.leads, ITEM.product, ITEM.files, ITEM.settings],
-        more: [ITEM.approvals, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.transaksi, ITEM.pricelist, ITEM.guide],
+        more: [ITEM.approvals, ITEM.kso, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.transaksi, ITEM.pricelist, ITEM.guide],
       };
     case 'ADMIN':
     case 'IT':
       return {
         main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users, ITEM.settings],
-        more: [ITEM.approvals, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.guide],
+        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.guide],
       };
     case 'DIREKSI':
       return {
         main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users, ITEM.settings],
-        more: [ITEM.approvals, ITEM.product, ITEM.controlTower, ITEM.partner, ITEM.vault, ITEM.guide],
+        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.controlTower, ITEM.partner, ITEM.vault, ITEM.guide],
       };
     case 'DIGITAL_MARKETING':
       return {
@@ -128,7 +128,7 @@ export function getUxNavForRole(role: string): UxRoleNav {
     case 'SUPERADMIN_IT':
       return {
         main: [ITEM.today, ITEM.tenant, ITEM.users, ITEM.approvals, ITEM.settings],
-        more: [ITEM.product, ITEM.files, ITEM.partner, ITEM.pricelist, ITEM.guide],
+        more: [ITEM.kso, ITEM.product, ITEM.files, ITEM.partner, ITEM.pricelist, ITEM.guide],
       };
     default:
       return {
