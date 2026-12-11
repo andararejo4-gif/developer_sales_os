@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Landmark, Plus, CheckCircle2, ShieldCheck, Pencil } from 'lucide-react';
+import { Landmark, Plus, CheckCircle2, ShieldCheck, Pencil, AlertCircle } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface KsoAgreementAdminPanelProps {
@@ -35,6 +35,9 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   const canEditKsoAgreement = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(currentRole);
   const [agreements, setAgreements] = useState<any[]>([]);
   const [toast, setToast] = useState('');
+  const [toastType, setToastType] = useState<'success' | 'error'>('success');
+  const [settlementNotice, setSettlementNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [milestoneNotice, setMilestoneNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [landownerEmail, setLandownerEmail] = useState('');
@@ -108,9 +111,10 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
     }
   }, [agreements]);
 
-  const showMsg = (msg: string) => {
+  const showMsg = (msg: string, type: 'success' | 'error' = 'success') => {
+    setToastType(type);
     setToast(msg);
-    setTimeout(() => setToast(''), 3500);
+    setTimeout(() => setToast(''), 4000);
   };
 
   const handleEditAgreement = (ag: any) => {
@@ -207,10 +211,13 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   const handleRecordSettlement = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSettlementNotice(null);
     const activeAg =
       agreements.find((a) => String(a.id) === settlementAgreementId) || agreements[0];
     if (!activeAg) {
-      showMsg('Buat kontrak KSO terlebih dahulu sebelum mencatat termin.');
+      const msg = 'Buat kontrak KSO terlebih dahulu sebelum mencatat termin.';
+      setSettlementNotice({ ok: false, text: msg });
+      showMsg(msg, 'error');
       return;
     }
     setSaving(true);
@@ -228,12 +235,20 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           disbursementStatus: settlementStatus,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (res.ok && json.ok) {
-        showMsg('Termin bagi hasil KSO berhasil dicatat.');
+        const msg = `Termin ${settlementUnit.trim()} (Rp ${new Intl.NumberFormat('id-ID').format(Number(settlementGross || 0))}) berhasil dicatat.`;
+        setSettlementNotice({ ok: true, text: msg });
+        showMsg(msg, 'success');
       } else {
-        showMsg(json.error || 'Gagal mencatat termin KSO.');
+        const msg = json.error || `Gagal mencatat termin KSO (HTTP ${res.status}).`;
+        setSettlementNotice({ ok: false, text: msg });
+        showMsg(msg, 'error');
       }
+    } catch {
+      const msg = 'Koneksi gagal saat mencatat termin KSO. Silakan coba lagi.';
+      setSettlementNotice({ ok: false, text: msg });
+      showMsg(msg, 'error');
     } finally {
       setSaving(false);
     }
@@ -241,6 +256,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   const handleSaveMilestone = async (e: React.FormEvent) => {
     e.preventDefault();
+    setMilestoneNotice(null);
     setSaving(true);
     try {
       const res = await fetch('/api/v2/kso/legal-milestones', {
@@ -254,12 +270,20 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           status: milestoneStatus,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (res.ok && json.ok) {
-        showMsg('Milestone legalitas KSO diperbarui.');
+        const msg = 'Milestone legalitas KSO berhasil diperbarui.';
+        setMilestoneNotice({ ok: true, text: msg });
+        showMsg(msg, 'success');
       } else {
-        showMsg(json.error || 'Gagal memperbarui milestone legal.');
+        const msg = json.error || `Gagal memperbarui milestone legal (HTTP ${res.status}).`;
+        setMilestoneNotice({ ok: false, text: msg });
+        showMsg(msg, 'error');
       }
+    } catch {
+      const msg = 'Koneksi gagal saat memperbarui milestone legal.';
+      setMilestoneNotice({ ok: false, text: msg });
+      showMsg(msg, 'error');
     } finally {
       setSaving(false);
     }
@@ -636,8 +660,25 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             disabled={saving}
             className="w-full min-h-11 rounded-xl bg-terracotta text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
           >
-            Catat Mutasi Bagi Hasil
+            {saving ? 'Menyimpan...' : 'Catat Mutasi Bagi Hasil'}
           </button>
+          {settlementNotice && (
+            <div
+              role="status"
+              className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                settlementNotice.ok
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
+              }`}
+            >
+              {settlementNotice.ok ? (
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{settlementNotice.text}</span>
+            </div>
+          )}
         </form>
 
         {/* Form 3: Milestone Legalitas */}
@@ -680,10 +721,44 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             disabled={saving}
             className="w-full min-h-11 rounded-xl bg-olive text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50"
           >
-            Perbarui Status Legal
+            {saving ? 'Menyimpan...' : 'Perbarui Status Legal'}
           </button>
+          {milestoneNotice && (
+            <div
+              role="status"
+              className={`p-3 rounded-xl border text-xs font-semibold flex items-center gap-2 ${
+                milestoneNotice.ok
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-rose-50 border-rose-200 text-rose-900'
+              }`}
+            >
+              {milestoneNotice.ok ? (
+                <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+              ) : (
+                <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+              )}
+              <span>{milestoneNotice.text}</span>
+            </div>
+          )}
         </form>
       </div>
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-20 sm:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50 p-3.5 rounded-2xl border shadow-xl text-xs font-bold flex items-center gap-2 ${
+            toastType === 'success'
+              ? 'bg-emerald-600 border-emerald-500 text-white'
+              : 'bg-rose-600 border-rose-500 text-white'
+          }`}
+        >
+          {toastType === 'success' ? (
+            <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
+          ) : (
+            <AlertCircle className="size-4 shrink-0" aria-hidden="true" />
+          )}
+          <span>{toast}</span>
+        </div>
+      )}
     </div>
   );
 };

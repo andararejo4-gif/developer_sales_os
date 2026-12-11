@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-285 | 2026-12-11 | Notifikasi Inline & Floating Toast pada Catat Mutasi & Progres Legalitas KSO
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/kso/KsoAgreementAdminPanel.tsx` (tambahkan `settlementNotice` & `milestoneNotice` inline di bawah tombol submit masing-masing form, `catch` error handling, state loading `Menyimpan...`, serta floating toast sukses/error fixed di `bottom-20 sm:bottom-6` agar selalu terlihat di mobile).
+- Alasan/keputusan: sebelumnya `toast` hanya muncul di bagian paling atas halaman sehingga tidak terlihat saat user mengisi form **2. Catat Termin Bagi Hasil** di layar mobile, dan error jaringan tidak tertangkap.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.43s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-284 | 2026-12-11 | Format Pemisah Ribuan Titik (`50.000.000`) pada Input Nominal Dana Masuk KSO
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
