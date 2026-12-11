@@ -48,6 +48,9 @@ export interface KsoSiteplanUnit {
   paymentScheme: string;
   kprStatus: string;
   kprBank: string;
+  buyerName?: string;
+  buyerStage?: string;
+  salesName?: string;
   updatedAt?: string;
 }
 
@@ -607,10 +610,22 @@ export const LandownerKsoPortalPage: React.FC<{
           </p>
         </div>
 
-        {/* 6. Info Proses Penjualan / KPR: HANYA tampil jika Dipesan atau Terjual */}
+        {/* 6. Info Proses Penjualan / KPR & Nama Lead (tanpa No. HP / data pribadi) */}
         {st !== 'tersedia' && (
           <div className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder space-y-2">
-            <p className="text-sm font-bold text-espresso">Progres Transaksi</p>
+            <p className="text-sm font-bold text-espresso">Progres Transaksi &amp; Pembeli</p>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm text-warmmuted">Nama Pembeli / Lead</span>
+              <strong className="text-sm text-espresso text-right">
+                {unit.buyerName || 'Belum terhubung di Pipeline / KPR'}
+              </strong>
+            </div>
+            {unit.salesName && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-warmmuted">Sales Penanggung Jawab</span>
+                <strong className="text-sm text-espresso">{unit.salesName}</strong>
+              </div>
+            )}
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm text-warmmuted">Pembaruan Terakhir</span>
               <strong className="text-sm text-espresso">{formatDateId(unit.updatedAt)}</strong>
@@ -633,6 +648,9 @@ export const LandownerKsoPortalPage: React.FC<{
                 <strong className="text-sm text-espresso">{unit.kprBank}</strong>
               </div>
             )}
+            <p className="text-[11px] text-warmmuted pt-1 border-t border-warmborder/70">
+              Nomor HP &amp; data pribadi pembeli disembunyikan demi privasi.
+            </p>
           </div>
         )}
       </div>

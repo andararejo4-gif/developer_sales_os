@@ -455,7 +455,7 @@ export async function getKsoProjectSiteplan(params: {
     return null;
   }
 
-  const [units, allocations, kprApps] = await Promise.all([
+  const [units, allocations, kprApps, pipelineLeads] = await Promise.all([
     sql`
       SELECT id, unit_code, cluster, unit_type, lt_sqm, lb_sqm, price_cash, price_kpr, status, updated_at
       FROM sales_os.project_units
@@ -470,18 +470,39 @@ export async function getKsoProjectSiteplan(params: {
         `
       : Promise.resolve([]),
     sql`
-      SELECT unit_code, target_bank, status, updated_at
+      SELECT unit_code, applicant_name, target_bank, status, updated_at
       FROM sales_os.bank_applications
       WHERE tenant_id = ${params.tenantId}
     `,
+    sql`
+      SELECT full_name, unit_interest, stage, payment_scheme, owner_se_name
+      FROM sales_os.pipeline_leads
+      WHERE tenant_id = ${params.tenantId}
+        AND COALESCE(unit_interest, '') <> ''
+      ORDER BY updated_at DESC NULLS LAST, created_at DESC
+    `.catch(() => []),
   ]);
 
   const allocByUnit = new Map<string, any>(allocations.map((a: any) => [String(a.unit_code), a]));
   const kprByUnit = new Map<string, any>(kprApps.map((k: any) => [String(k.unit_code || '').trim(), k]));
+  const findLeadForUnit = (unitCode: string) => {
+    const code = unitCode.trim().toLowerCase();
+    if (!code) return null;
+    const matches = (pipelineLeads as any[]).filter((l) => {
+      const ui = String(l.unit_interest || '').trim().toLowerCase();
+      return ui === code || ui.startsWith(`${code} `) || ui.startsWith(`${code}(`) || ui.includes(code);
+    });
+    if (matches.length === 0) return null;
+    const wonOrBooked = matches.find((m) =>
+      ['CLOSED_WON', 'AKAD', 'PPJB', 'BOOKING', 'SP3K', 'DEAL'].includes(String(m.stage || '').toUpperCase()),
+    );
+    return wonOrBooked || matches[0];
+  };
 
   const items = units.map((u: any) => {
     const alloc = allocByUnit.get(String(u.unit_code));
     const kpr = kprByUnit.get(String(u.unit_code));
+    const matchedLead = findLeadForUnit(String(u.unit_code));
     const priceCash = Number(u.price_cash || 0);
     const rawStatus = String(u.status || 'tersedia').toLowerCase();
     const isAvailable = rawStatus === 'tersedia' || rawStatus === 'available';
@@ -506,7 +527,16 @@ export async function getKsoProjectSiteplan(params: {
       estimatedLandownerShare: share.amount,
       shareFormulaLabel: share.formulaLabel,
       deductionTotalPct: share.deductionTotalPct,
-      paymentScheme: isAvailable ? '' : kpr ? 'KPR' : 'Pembelian Unit',
+      buyerName: isAvailable ? '' : String(kpr?.applicant_name || matchedLead?.full_name || '').trim(),
+      buyerStage: isAvailable ? '' : String(kpr?.status || matchedLead?.stage || '').trim(),
+      salesName: isAvailable ? '' : String(matchedLead?.owner_se_name || '').trim(),
+      paymentScheme: isAvailable
+        ? ''
+        : kpr
+          ? 'KPR'
+          : matchedLead?.payment_scheme
+            ? String(matchedLead.payment_scheme)
+            : 'Pembelian Unit',
       kprStatus: isAvailable ? '' : kpr?.status ? String(kpr.status) : '',
       kprBank: isAvailable ? '' : kpr?.target_bank ? String(kpr.target_bank) : '',
       updatedAt: u.updated_at,

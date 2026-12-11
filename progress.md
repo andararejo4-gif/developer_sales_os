@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-300 | 2026-12-11 | Tampilkan Nama Pembeli / Lead (Tanpa No. HP / PII) saat Unit Diklik di Portal Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `server/kso.ts` (`getKsoProjectSiteplan` ikut membaca `applicant_name` dari `bank_applications` & `full_name`/`owner_se_name` dari `pipeline_leads` untuk unit yang sudah `Dipesan`/`Terjual`, tanpa mengembalikan `phone_wa`, email, atau alamat), `src/components/kso/LandownerKsoPortalPage.tsx` (tampilkan *Nama Pembeli / Lead* & *Sales Penanggung Jawab* pada panel Detail Kavling saat unit non-tersedia diklik).
+- Alasan/keputusan: pemilik lahan perlu mengetahui nama lead/pembeli pada kavling yang dipesan/terjual tanpa membuka nomor HP maupun data pribadi lainnya.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 4.22s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-299 | 2026-12-11 | Hapus Teks `Hitungan: 15% bersih (...)` & `Rumus:` di Portal Landowner
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
