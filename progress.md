@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-297 | 2026-12-11 | Auto-Sinkronkan Role Sesi dari `/api/auth/me` Saat Refresh / Fokus Tab
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/App.tsx` (tambah `useEffect` memanggil `GET /api/auth/me` saat mount/fokus tab untuk menyinkronkan `role`, `name`, `tenantId`, & `projectId` ke `authSession` dan `localStorage`).
+- Alasan/keputusan: sebelumnya `localStorage` menyimpan `role` lama (`SALES_PARTNER`) hingga user logout manual, sehingga akun yang baru diubah menjadi `DIREKSI` di DB tetap membuka Dashboard Sales Partner.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.05s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-296 | 2026-12-11 | Fix Kontras Kartu Terpilih Modal `Override Paket Langganan Developer`
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

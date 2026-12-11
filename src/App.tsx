@@ -224,6 +224,55 @@ export default function App() {
     loadAuthSession() ? 'dashboard' : 'homepage'
   );
   const [role, setRole] = useState<RoleKey>(() => loadAuthSession()?.role ?? 'SE');
+
+  // Sinkronkan role & profil sesi terbaru dari PostgreSQL (/api/auth/me) agar perubahan role di DB langsung berlaku tanpa harus logout manual
+  useEffect(() => {
+    if (!authSession?.token) return;
+    let cancelled = false;
+    const syncMe = () => {
+      const impBackup = loadImpersonatorBackup();
+      const headers: HeadersInit = {
+        Authorization: `Bearer ${authSession.token}`,
+        ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+        ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+      };
+      void fetch('/api/auth/me', { credentials: 'include', headers })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (cancelled || !json?.ok || !json.user?.role) return;
+          const nextRole = json.user.role as RoleKey;
+          const nextName = String(json.user.name || authSession.name || '').trim();
+          const nextTenant = String(json.user.tenantId || authSession.tenantId || '').trim();
+          const nextProj = String(authSession.projectId || json.user.projectId || '').trim();
+          if (
+            nextRole !== authSession.role ||
+            (nextName && nextName !== authSession.name) ||
+            (nextTenant && nextTenant !== authSession.tenantId)
+          ) {
+            const synced: AuthSession = {
+              ...authSession,
+              role: nextRole,
+              name: nextName || authSession.name,
+              tenantId: nextTenant || authSession.tenantId,
+              projectId: nextProj || authSession.projectId,
+            };
+            saveAuthSession(synced);
+            setAuthSession(synced);
+            setRole(nextRole);
+          }
+        })
+        .catch(() => {});
+    };
+    syncMe();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') syncMe();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authSession?.token, authSession?.email, authSession?.role]);
   const baseRoleUser = USERS_BY_ROLE[role] || USERS_BY_ROLE.SE;
   const user = useMemo(
     () => ({
