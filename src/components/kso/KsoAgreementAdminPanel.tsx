@@ -137,6 +137,19 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
     }
   }, [agreements]);
 
+  // Auto-hubungkan lead dari Pipeline jika unit yang dipilih sudah punya prospek/pembeli
+  useEffect(() => {
+    const code = settlementUnit.trim().toLowerCase();
+    if (!code || leadOptions.length === 0) return;
+    const matched = leadOptions.find((l) => {
+      const ui = l.unitInterest.trim().toLowerCase();
+      return ui === code || ui.startsWith(`${code} `) || ui.startsWith(`${code}(`) || ui.includes(code);
+    });
+    if (matched) {
+      setSettlementLeadId(matched.id);
+    }
+  }, [settlementUnit, leadOptions]);
+
   const showMsg = (msg: string, type: 'success' | 'error' = 'success') => {
     setToastType(type);
     setToast(msg);

@@ -484,24 +484,49 @@ export async function getKsoProjectSiteplan(params: {
 
   const allocByUnit = new Map<string, any>(allocations.map((a: any) => [String(a.unit_code), a]));
   const kprByUnit = new Map<string, any>(kprApps.map((k: any) => [String(k.unit_code || '').trim(), k]));
-  const findLeadForUnit = (unitCode: string) => {
+  const stageLabelMap: Record<string, string> = {
+    NEW: 'Lead Baru',
+    CONTACTED: 'Follow-up',
+    APPOINTMENT: 'Jadwal Survei',
+    VISITED: 'Sudah Survei',
+    HOT_NEGOTIATION: 'Negosiasi',
+    BOOKING: 'Booking Fee',
+    DP_KPR_PROCESS: 'Proses DP & KPR',
+    PPJB_AKAD: 'PPJB / Akad',
+    CLOSED_WON: 'Akad / Terjual',
+    CLOSED_LOST: 'Batal',
+  };
+  const stagePriority = [
+    'CLOSED_WON',
+    'PPJB_AKAD',
+    'DP_KPR_PROCESS',
+    'BOOKING',
+    'HOT_NEGOTIATION',
+    'VISITED',
+    'APPOINTMENT',
+    'CONTACTED',
+    'NEW',
+  ];
+  const findLeadsForUnit = (unitCode: string) => {
     const code = unitCode.trim().toLowerCase();
-    if (!code) return null;
+    if (!code) return [] as any[];
     const matches = (pipelineLeads as any[]).filter((l) => {
+      if (String(l.stage || '').toUpperCase() === 'CLOSED_LOST') return false;
       const ui = String(l.unit_interest || '').trim().toLowerCase();
       return ui === code || ui.startsWith(`${code} `) || ui.startsWith(`${code}(`) || ui.includes(code);
     });
-    if (matches.length === 0) return null;
-    const wonOrBooked = matches.find((m) =>
-      ['CLOSED_WON', 'AKAD', 'PPJB', 'BOOKING', 'SP3K', 'DEAL'].includes(String(m.stage || '').toUpperCase()),
-    );
-    return wonOrBooked || matches[0];
+    return matches.sort((a, b) => {
+      const ia = stagePriority.indexOf(String(a.stage || '').toUpperCase());
+      const ib = stagePriority.indexOf(String(b.stage || '').toUpperCase());
+      return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+    });
   };
 
   const items = units.map((u: any) => {
     const alloc = allocByUnit.get(String(u.unit_code));
     const kpr = kprByUnit.get(String(u.unit_code));
-    const matchedLead = findLeadForUnit(String(u.unit_code));
+    const matchedLeads = findLeadsForUnit(String(u.unit_code));
+    const matchedLead = matchedLeads[0] || null;
     const priceCash = Number(u.price_cash || 0);
     const rawStatus = String(u.status || 'tersedia').toLowerCase();
     const isAvailable = rawStatus === 'tersedia' || rawStatus === 'available';
@@ -512,6 +537,9 @@ export async function getKsoProjectSiteplan(params: {
       agreement,
       allocation: alloc,
     });
+
+    const rawStage = String(kpr?.status || matchedLead?.stage || '').trim().toUpperCase();
+    const buyerStageLabel = stageLabelMap[rawStage] || rawStage;
 
     return {
       id: String(u.id),
@@ -526,11 +554,18 @@ export async function getKsoProjectSiteplan(params: {
       estimatedLandownerShare: share.amount,
       shareFormulaLabel: share.formulaLabel,
       deductionTotalPct: share.deductionTotalPct,
-      buyerName: isAvailable ? '' : String(kpr?.applicant_name || matchedLead?.full_name || '').trim(),
-      buyerStage: isAvailable ? '' : String(kpr?.status || matchedLead?.stage || '').trim(),
-      salesName: isAvailable ? '' : String(matchedLead?.owner_se_name || '').trim(),
+      buyerName: String(kpr?.applicant_name || matchedLead?.full_name || '').trim(),
+      buyerStage: buyerStageLabel,
+      salesName: String(matchedLead?.owner_se_name || '').trim(),
+      activeLeadsCount: matchedLeads.length,
+      activeLeadsPreview: matchedLeads.slice(0, 5).map((l: any) => ({
+        name: String(l.full_name || '').trim(),
+        stage: stageLabelMap[String(l.stage || '').toUpperCase()] || String(l.stage || ''),
+        paymentScheme: String(l.payment_scheme || ''),
+        salesName: String(l.owner_se_name || ''),
+      })),
       paymentScheme: isAvailable
-        ? ''
+        ? String(matchedLead?.payment_scheme || '')
         : kpr
           ? 'KPR'
           : matchedLead?.payment_scheme
@@ -542,9 +577,25 @@ export async function getKsoProjectSiteplan(params: {
     };
   });
 
+  const activeAllLeads = (pipelineLeads as any[]).filter(
+    (l) => String(l.stage || '').toUpperCase() !== 'CLOSED_LOST',
+  );
+  const pipelineSummary = {
+    totalActiveLeads: activeAllLeads.length,
+    surveyOrNegoCount: activeAllLeads.filter((l) =>
+      ['APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION'].includes(String(l.stage || '').toUpperCase()),
+    ).length,
+    bookingOrKprCount: activeAllLeads.filter((l) =>
+      ['BOOKING', 'DP_KPR_PROCESS'].includes(String(l.stage || '').toUpperCase()),
+    ).length,
+    akadCount: activeAllLeads.filter((l) =>
+      ['PPJB_AKAD', 'CLOSED_WON'].includes(String(l.stage || '').toUpperCase()),
+    ).length,
+  };
+
   const leadOptions = isLandownerRole(params.role)
     ? []
-    : (pipelineLeads as any[]).map((l) => ({
+    : activeAllLeads.map((l) => ({
         id: String(l.id || ''),
         fullName: String(l.full_name || '').trim(),
         unitInterest: String(l.unit_interest || '').trim(),
@@ -553,7 +604,31 @@ export async function getKsoProjectSiteplan(params: {
         salesName: String(l.owner_se_name || '').trim(),
       })).filter((l) => l.fullName);
 
-  return { agreement, units: items, leadOptions };
+  return { agreement, units: items, leadOptions, pipelineSummary };
+}
+
+export async function syncPipelineLeadToUnitStatus(
+  tenantId: string,
+  unitInterest: string,
+  stage: string,
+) {
+  const cleanInterest = String(unitInterest || '').trim().toLowerCase();
+  const cleanStage = String(stage || '').trim().toUpperCase();
+  if (!cleanInterest || !['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD', 'CLOSED_WON'].includes(cleanStage)) {
+    return;
+  }
+  const nextStatus = ['PPJB_AKAD', 'CLOSED_WON'].includes(cleanStage) ? 'SOLD' : 'BOOKING';
+  await sql`
+    UPDATE sales_os.project_units
+    SET status = ${nextStatus}, updated_at = NOW()
+    WHERE tenant_id = ${tenantId}
+      AND (
+        LOWER(unit_code) = ${cleanInterest}
+        OR ${cleanInterest} LIKE LOWER(unit_code) || ' %'
+        OR ${cleanInterest} LIKE LOWER(unit_code) || '(%'
+      )
+      AND LOWER(COALESCE(status, 'AVAILABLE')) NOT IN ('sold', 'terjual', 'contract')
+  `.catch(() => {});
 }
 
 export async function getKsoProjectSettlements(params: {

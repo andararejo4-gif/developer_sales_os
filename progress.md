@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-305 | 2026-12-11 | Sinkronisasi Otomatis CRM/Pipeline <-> Status Unit & Pop-up Portal Landowner (Tanpa PII)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `server/kso.ts` (`syncPipelineLeadToUnitStatus` & `getKsoProjectSiteplan` mengembalikan `buyerStage`, `activeLeadsCount`, `activeLeadsPreview`, dan `pipelineSummary` tanpa PII), `server/index.ts` (panggil `syncPipelineLeadToUnitStatus` di `POST`/`PATCH /api/pipeline/leads`), `src/components/kso/KsoAgreementAdminPanel.tsx` (auto-pilih lead Pipeline saat unit dipilih di form termin), `src/components/kso/LandownerKsoPortalPage.tsx` (tampilkan tahap CRM/Pipeline & daftar prospek aktif kavling tanpa no. HP/email).
+- Alasan/keputusan: perubahan tahap lead di Pipeline (`BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`/`CLOSED_WON`) otomatis mengubah status unit & tampil real-time di Portal Pemilik Lahan tanpa membuka data pribadi.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 2.85s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-304 | 2026-12-11 | Hubungkan Catat Termin KSO (SM/Admin) ke Lead Pipeline
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

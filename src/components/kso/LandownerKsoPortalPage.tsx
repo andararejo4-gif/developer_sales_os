@@ -53,6 +53,13 @@ export interface KsoSiteplanUnit {
   buyerName?: string;
   buyerStage?: string;
   salesName?: string;
+  activeLeadsCount?: number;
+  activeLeadsPreview?: Array<{
+    name: string;
+    stage: string;
+    paymentScheme?: string;
+    salesName?: string;
+  }>;
   updatedAt?: string;
 }
 
@@ -621,16 +628,22 @@ export const LandownerKsoPortalPage: React.FC<{
           </p>
         </div>
 
-        {/* 6. Info Proses Penjualan / KPR & Nama Lead (tanpa No. HP / data pribadi) */}
-        {st !== 'tersedia' && (
+        {/* 6. Info Proses Penjualan / KPR & Progres CRM Pipeline (tanpa No. HP / data pribadi) */}
+        {(st !== 'tersedia' || (unit.activeLeadsPreview?.length ?? 0) > 0) && (
           <div className="p-3.5 rounded-xl bg-sandstone/40 border border-warmborder space-y-2">
-            <p className="text-sm font-bold text-espresso">Progres Transaksi &amp; Pembeli</p>
+            <p className="text-sm font-bold text-espresso">Progres CRM / Pipeline &amp; Pembeli</p>
             <div className="flex items-center justify-between gap-2">
               <span className="text-sm text-warmmuted">Nama Pembeli / Lead</span>
               <strong className="text-sm text-espresso text-right">
-                {unit.buyerName || 'Belum terhubung di Pipeline / KPR'}
+                {unit.buyerName || 'Belum ada lead terhubung di Pipeline'}
               </strong>
             </div>
+            {unit.buyerStage && (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm text-warmmuted">Tahap CRM / Pipeline</span>
+                <strong className="text-sm text-terracotta">{unit.buyerStage}</strong>
+              </div>
+            )}
             {unit.salesName && (
               <div className="flex items-center justify-between gap-2">
                 <span className="text-sm text-warmmuted">Sales Penanggung Jawab</span>
@@ -659,8 +672,23 @@ export const LandownerKsoPortalPage: React.FC<{
                 <strong className="text-sm text-espresso">{unit.kprBank}</strong>
               </div>
             )}
+            {(unit.activeLeadsPreview?.length ?? 0) > 1 && (
+              <div className="pt-2 border-t border-warmborder/70 space-y-1">
+                <p className="text-xs font-bold text-warmmuted">
+                  Prospek Aktif di Pipeline ({unit.activeLeadsPreview!.length})
+                </p>
+                {unit.activeLeadsPreview!.map((lp, idx) => (
+                  <div key={`${lp.name}-${idx}`} className="flex items-center justify-between gap-2 text-xs">
+                    <span className="text-espresso font-semibold truncate">{lp.name}</span>
+                    <span className="text-warmmuted shrink-0">
+                      {lp.stage}{lp.salesName ? ` · ${lp.salesName}` : ''}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
             <p className="text-[11px] text-warmmuted pt-1 border-t border-warmborder/70">
-              Nomor HP &amp; data pribadi pembeli disembunyikan demi privasi.
+              Nomor HP, email &amp; data pribadi lead disembunyikan demi privasi.
             </p>
           </div>
         )}

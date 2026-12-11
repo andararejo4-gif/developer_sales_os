@@ -215,6 +215,7 @@ import {
   recordKsoSettlement,
   revertKsoSettlement,
   upsertKsoUnitAllocation,
+  syncPipelineLeadToUnitStatus,
   upsertKsoAgreement,
   upsertKsoLegalMilestone,
 } from './kso';
@@ -3639,6 +3640,7 @@ const server = http.createServer(async (req, res) => {
       `;
 
       const leadRow = upserted[0];
+      await syncPipelineLeadToUnitStatus(user.tenantId, unitInterest, stage);
 
       const analysisRow = await sql`
         INSERT INTO sales_os.lead_ai_analyses (
@@ -3989,6 +3991,7 @@ const server = http.createServer(async (req, res) => {
         summary: `${user.name} (${user.role}) memperbarui data lead "${nextFullName}" (Tahap: ${nextStage}, BANT: ${nextBant.total}/12)`,
         details: { stage: nextStage, bantTotal: nextBant.total, lostReason: nextLostReason },
       });
+      await syncPipelineLeadToUnitStatus(user.tenantId, nextUnitInterest, nextStage);
 
       // Otomasi Kantong B Kreator saat lead beratribusi creator_code naik tahap (idempoten per lead + entry_type)
       const leadCreatorCode = String(updatedRows[0]?.creator_code || prev.creator_code || '').trim().toUpperCase();
