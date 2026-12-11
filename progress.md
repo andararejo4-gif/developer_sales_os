@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-295 | 2026-12-11 | Fix `SUPERADMIN_IT` Berubah Jadi `SE` Saat Edit/Hapus User (`X-Impersonate-Tenant`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (hapus header `X-Impersonate-Tenant` pada `PATCH`/`DELETE /api/org/users`, kirim `tenantId` lewat body/query), `server/auth.ts` (`deleteTenantUser` mendukung `tenantIdOverride` untuk `SUPERADMIN`/`SUPERADMIN_IT`), `server/index.ts` (teruskan query `tenantId` ke `deleteTenantUser`).
+- Alasan/keputusan: di `server/auth.ts`, mengirim `X-Impersonate-Tenant` tanpa `X-Impersonate-Email` membuat auth meng-impersonate user pertama di tenant tersebut (`Raka Pratama` · `SE`), sehingga ditolak dengan *Tidak memiliki akses mengubah data user.*.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 3.01s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-294 | 2026-12-11 | Hapus Badge `Bagi Hasil Bersih` & `Alokasi Lahan` di Header Portal Landowner
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

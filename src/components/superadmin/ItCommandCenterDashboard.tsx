@@ -463,7 +463,6 @@ export function ItCommandCenterDashboard({
     const headers: HeadersInit = {
       'Content-Type': 'application/json',
       ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
-      ...(devId ? { 'X-Impersonate-Tenant': devId } : {}),
     };
 
     if (user) {
@@ -566,14 +565,16 @@ export function ItCommandCenterDashboard({
     if (!confirm('Yakin ingin menghapus akun ini dari database proyek?')) return;
     const session = loadAuthSession();
     try {
-      const res = await fetch(`/api/org/users?id=${encodeURIComponent(userId)}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: {
-          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
-          ...(devId ? { 'X-Impersonate-Tenant': devId } : {}),
+      const res = await fetch(
+        `/api/org/users?id=${encodeURIComponent(userId)}&tenantId=${encodeURIComponent(devId)}`,
+        {
+          method: 'DELETE',
+          credentials: 'include',
+          headers: {
+            ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+          },
         },
-      });
+      );
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) {
         triggerToast(json.error || `Gagal menghapus akun (HTTP ${res.status}).`);

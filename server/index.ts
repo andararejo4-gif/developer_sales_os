@@ -6627,7 +6627,8 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'ID user wajib diisi.' });
         return;
       }
-      const result = await deleteTenantUser(user, targetUserId);
+      const targetTenantId = String(parsedUrl.searchParams.get('tenantId') || '').trim() || undefined;
+      const result = await deleteTenantUser(user, targetUserId, targetTenantId);
       if (!result.ok) {
         sendJson(res, 400, result);
         return;

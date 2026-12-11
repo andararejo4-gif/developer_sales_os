@@ -1351,16 +1351,24 @@ export async function updateTenantUser(
   };
 }
 
-export async function deleteTenantUser(actor: AuthenticatedUser, targetUserId: string) {
+export async function deleteTenantUser(
+  actor: AuthenticatedUser,
+  targetUserId: string,
+  tenantIdOverride?: string,
+) {
   if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
     return { ok: false as const, error: 'Tidak memiliki akses menghapus user.' };
   }
   if (actor.userId && actor.userId === targetUserId) {
     return { ok: false as const, error: 'Tidak dapat menghapus akun Anda sendiri.' };
   }
+  const targetTenantId =
+    ['SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role) && tenantIdOverride
+      ? tenantIdOverride
+      : actor.tenantId;
   const existingRows = await sql`
     SELECT id, email, name, role FROM sales_os.app_users
-    WHERE id = ${targetUserId}::uuid AND tenant_id = ${actor.tenantId} AND deleted_at IS NULL
+    WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId} AND deleted_at IS NULL
     LIMIT 1
   `;
   if (existingRows.length === 0) {
@@ -1375,7 +1383,7 @@ export async function deleteTenantUser(actor: AuthenticatedUser, targetUserId: s
         deleted_at = NOW(),
         deleted_by = ${actor.email},
         updated_at = NOW()
-    WHERE id = ${targetUserId}::uuid AND tenant_id = ${actor.tenantId}
+    WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId}
   `;
   return {
     ok: true as const,
