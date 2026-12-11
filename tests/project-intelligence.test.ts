@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test';
 import {
   buildClaimLedgerFromPoints,
+  buildDynamicContentCalendar,
+  buildDynamicDailyRoutes,
   buildDynamicMarketResearchReport,
+  buildDynamicPlaybookByRole,
   parseCoordString,
 } from '../server/project-intelligence';
 
@@ -65,5 +68,62 @@ describe('server/project-intelligence', () => {
     ]);
     expect(ledger[1].grade).toBe('GRADE_A');
     expect(ledger[1].evidenceRef).toContain('OpenStreetMap');
+  });
+
+  test('buildDynamicContentCalendar menghasilkan slot spesifik Green Gumulan tanpa bocoran The Park', () => {
+    const cal = buildDynamicContentCalendar({
+      projectId: 'green-gumulan-klaten',
+      projectName: 'Green Gumulan',
+      city: 'Klaten Tengah, Kab. Klaten',
+      segment: 'Subsidi',
+      units: [{ unit_code: 'A1', lb_sqm: 36, lt_sqm: 60, price_cash_keras: 166_000_000 }],
+      pois: [{ name: 'RSUD Bagas Waras Klaten', category: 'Kesehatan', distanceKm: 1.8, driveMinutes: 5 }],
+      version: 1,
+    });
+    expect(cal.projectName).toBe('Green Gumulan');
+    expect(cal.slots.length).toBeGreaterThan(20);
+    const serialized = JSON.stringify(cal);
+    expect(serialized).not.toMatch(/The Park|Solo Baru|RS Indriati|Solo Raya/i);
+    expect(serialized).toContain('Green Gumulan');
+  });
+
+  test('buildDynamicDailyRoutes memakai koordinat cluster & POI proyek tanpa RS Indriati/Trangsan', () => {
+    const routes = buildDynamicDailyRoutes({
+      projectId: 'green-gumulan-klaten',
+      projectName: 'Green Gumulan',
+      city: 'Klaten Tengah, Kab. Klaten',
+      clusters: [
+        {
+          id: 'c1',
+          namaCluster: 'Gerbang Utama & Marketing Gallery',
+          koordinat: '-7.722471, 110.616575',
+          isPrimary: true,
+        },
+      ],
+      pois: [
+        { name: 'RSUD Bagas Waras Klaten', category: 'Kesehatan', distanceKm: 1.8, driveMinutes: 5 },
+        { name: 'Pasar Klaten', category: 'Belanja & Mal', distanceKm: 2.2, driveMinutes: 7 },
+      ],
+    });
+    expect(routes.Senin.startPoint.lat).toBeCloseTo(-7.722471, 4);
+    expect(routes.Senin.startPoint.lng).toBeCloseTo(110.616575, 4);
+    const serialized = JSON.stringify(routes);
+    expect(serialized).not.toMatch(/The Park|Solo Baru|RS Indriati|Trangsan/i);
+    expect(serialized).toContain('RSUD Bagas Waras Klaten');
+  });
+
+  test('buildDynamicPlaybookByRole memakai data proyek tanpa Nagoya/Osaka/Tokyo', () => {
+    const byRole = buildDynamicPlaybookByRole({
+      projectId: 'green-gumulan-klaten',
+      projectName: 'Green Gumulan',
+      city: 'Klaten Tengah, Kab. Klaten',
+      segment: 'Subsidi',
+      units: [{ unit_code: 'A1', lb_sqm: 36, lt_sqm: 60, price_cash_keras: 166_000_000 }],
+      totalUnits: 7,
+    });
+    expect(byRole.SE.projectName).toBe('Green Gumulan');
+    const serialized = JSON.stringify(byRole);
+    expect(serialized).not.toMatch(/The Park|Solo Baru|Nagoya|Osaka|Tokyo/i);
+    expect(serialized).toContain('Green Gumulan');
   });
 });

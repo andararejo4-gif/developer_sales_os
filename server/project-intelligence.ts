@@ -1,4 +1,19 @@
+import type {
+  ContentCalendarPlan,
+  ContentFormat,
+  ContentPlatform,
+  ContentSlot,
+} from '../src/lib/content-calendar/types';
 import type { LoveLetterPoint } from '../src/lib/love-letter/points-data';
+import type {
+  BantDimension,
+  DailyRoutePlan,
+  DailyRouteWaypoint,
+  KpiItem,
+  PlaybookPlan,
+  PlaybookRole,
+  SopStep,
+} from '../src/lib/playbook/types';
 import type {
   CompetitorProperty,
   FacilityCategory,
@@ -603,4 +618,446 @@ export async function lookupPoisForClusters(clusters: ProjectClusterInput[]): Pr
   const parsed = parseCoordString(primary?.koordinat);
   if (!parsed) return [];
   return fetchNearbyPoisFromOsm(parsed.lat, parsed.lng, 10000).catch(() => []);
+}
+
+export function buildDynamicContentCalendar(input: {
+  projectId: string;
+  projectName: string;
+  city: string;
+  segment: string;
+  units: ProjectUnitRow[];
+  pois: RealPoiItem[];
+  version?: number;
+}): ContentCalendarPlan {
+  const version = Math.max(1, Number(input.version || 1));
+  const loc = input.city.trim() || 'Area Proyek';
+  const seg = input.segment.trim() || 'Hunian';
+  const projectTag = `#${input.projectName.replace(/[^a-zA-Z0-9]/g, '') || 'Properti'}`;
+  const locTag = `#${loc.split(',')[0].replace(/[^a-zA-Z0-9]/g, '') || 'Hunian'}`;
+  const unitTypes = Array.from(
+    new Set(input.units.map((u) => String(u.unit_type || u.cluster_name || '').trim()).filter(Boolean))
+  ).slice(0, 3);
+  const sampleType = unitTypes[0] || (seg === 'Subsidi' ? 'Tipe Subsidi' : 'Tipe Pilihan');
+  const unitPrices = input.units
+    .map((u) => Number(u.price_cash_keras || u.price_kpr || 0))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const minJt = unitPrices.length > 0 ? Math.round(Math.min(...unitPrices) / 1_000_000) : /subsidi/i.test(seg) ? 166 : 450;
+  const nearPoi = input.pois[0]?.name || `pusat layanan ${loc}`;
+  const nearPoi2 = input.pois[1]?.name || `fasilitas pendidikan ${loc}`;
+
+  const tofuTemplates: Array<{
+    title: string;
+    brief: string;
+    caption: string;
+    format: ContentFormat;
+    platform: ContentPlatform;
+    cta: string;
+  }> = [
+    {
+      title: `Tips Cek Legalitas & SHM Sebelum Booking Rumah di ${loc}`,
+      brief: `Edukasi pembeli pemula mengenai pentingnya kejelasan sertifikat, PBG, dan rekening resmi PT sebelum transfer tanda jadi.`,
+      caption: `Jangan asal booking sebelum cek legalitasnya! Di ${input.projectName} (${loc}), seluruh transaksi memakai rekening resmi developer dan SPKB bernomor resmi.`,
+      format: 'Carousel Edukasi',
+      platform: 'Instagram',
+      cta: 'Simpan checklist ini sebelum Anda survei lokasi akhir pekan ini.',
+    },
+    {
+      title: `Kenapa Lokasi Dekat ${nearPoi} Jadi Incaran Keluarga di ${loc}?`,
+      brief: `Video POV rute akses dari ${input.projectName} menuju ${nearPoi} dengan estimasi waktu tempuh nyata.`,
+      caption: `Mobilitas harian jauh lebih hemat waktu bila rumah dekat ${nearPoi}. Dari ${input.projectName}, akses ke fasilitas utama di ${loc} sangat terjangkau.`,
+      format: 'Reels / Video Pendek',
+      platform: 'TikTok',
+      cta: 'Komen "LOKASI" untuk kirim pin koordinat Google Maps resmi.',
+    },
+    {
+      title: `Cara Menghitung Kemampuan Cicilan KPR untuk Segmen ${seg}`,
+      brief: `Panduan sederhana rasio cicilan maksimal 30% dari penghasilan bulanan beserta simulasi DP ringan.`,
+      caption: `Ingin punya rumah ${seg} di ${loc} mulai Rp ${minJt} Jt? Pelajari rumus aman cicilan KPR agar lolos verifikasi bank tanpa beban berlebih.`,
+      format: 'Thread / Teks Analisis',
+      platform: 'X',
+      cta: 'Kirim DM "SIMULASI" untuk rincian angsuran resmi dari pricelist.',
+    },
+  ];
+
+  const mofuTemplates: Array<{
+    title: string;
+    brief: string;
+    caption: string;
+    format: ContentFormat;
+    platform: ContentPlatform;
+    cta: string;
+  }> = [
+    {
+      title: `Tour Unit ${sampleType} ${input.projectName} — Tata Ruang & Pencahayaan`,
+      brief: `Video walkthrough memperlihatkan tata ruang, ventilasi, kamar tidur, dan area carport sesuai brosur resmi.`,
+      caption: `Lihat langsung kelegaan ${sampleType} di ${input.projectName} (${loc}). Tata ruang fungsional, nyaman untuk keluarga muda, dan lingkungan tertata.`,
+      format: 'Video Walkthrough / Room Tour',
+      platform: 'Instagram',
+      cta: 'Jadwalkan kunjungan lokasi bersama tim sales kami minggu ini.',
+    },
+    {
+      title: `Perbandingan Skema Bayar: Cash Keras, Cash Tempo, & KPR Bank`,
+      brief: `Infografis perbandingan keuntungan masing-masing cara bayar di pricelist resmi ${input.projectName}.`,
+      caption: `Pilih cara bayar paling nyaman untuk keluarga Anda di ${input.projectName}. Mulai dari Cash Keras hemat, Cash Tempo bertahap, hingga KPR Bank.`,
+      format: 'Carousel Edukasi',
+      platform: 'Facebook',
+      cta: 'Klik link WhatsApp untuk konsultasi skema pembayaran sesuai budget Anda.',
+    },
+    {
+      title: `Akses Lengkap Sekitar ${input.projectName}: ${nearPoi} & ${nearPoi2}`,
+      brief: `Peta visual fasilitas kesehatan, sekolah, dan pusat belanja di sekitar koordinat GPS proyek.`,
+      caption: `Tinggal di ${input.projectName} berarti dekat dengan ${nearPoi} serta ${nearPoi2} di kawasan ${loc}. Semua kebutuhan keluarga mudah dijangkau.`,
+      format: 'Single Image + Visual Quote',
+      platform: 'Instagram',
+      cta: 'Tanya jarak dari tempat kerja Anda via WhatsApp kami.',
+    },
+  ];
+
+  const bofuTemplates: Array<{
+    title: string;
+    brief: string;
+    caption: string;
+    format: ContentFormat;
+    platform: ContentPlatform;
+    cta: string;
+  }> = [
+    {
+      title: `Update Stok Unit ${input.projectName} (${input.units.length || 'Terbatas'} Unit) — Harga Mulai Rp ${minJt} Jt`,
+      brief: `Tampilkan ketersediaan kavling terkini dari Site Plan dan ajakan kunci unit sebelum harga naik.`,
+      caption: `Kesempatan memiliki hunian ${seg} di ${input.projectName} (${loc}) mulai Rp ${minJt} Jt sesuai pricelist resmi. Amankan blok pilihan Anda sebelum terisi.`,
+      format: 'Story Interaktif Q&A',
+      platform: 'Instagram',
+      cta: 'Klik WhatsApp sekarang untuk kunci unit & dapatkan SPKB resmi.',
+    },
+    {
+      title: `Testimoni & Progres Pemberkasan KPR Pembeli ${input.projectName}`,
+      brief: `Cerita pendampingan tim sales & admin mulai dari survei lokasi hingga verifikasi dokumen KPR.`,
+      caption: `Beli rumah pertama di ${loc} tidak perlu bingung. Tim ${input.projectName} mendampingi penuh mulai dari pilih kavling hingga akad kredit.`,
+      format: 'Reels / Video Pendek',
+      platform: 'TikTok',
+      cta: 'Konsultasikan kesiapan berkas KPR Anda gratis hari ini.',
+    },
+  ];
+
+  const slots: ContentSlot[] = [];
+  for (let day = 1; day <= 30; day++) {
+    const t = tofuTemplates[(day - 1) % tofuTemplates.length];
+    const m = mofuTemplates[(day - 1) % mofuTemplates.length];
+    const b = bofuTemplates[(day - 1) % bofuTemplates.length];
+    const rows: Array<{
+      order: 1 | 2 | 3;
+      time: string;
+      stage: 'TOFU' | 'MOFU' | 'BOFU';
+      tpl: typeof t;
+      llPoint: number;
+    }> = [
+      { order: 1, time: '09:00 WIB', stage: 'TOFU', tpl: t, llPoint: 1 + ((day - 1) % 25) },
+      { order: 2, time: '14:00 WIB', stage: 'MOFU', tpl: m, llPoint: 26 + ((day - 1) % 30) },
+      { order: 3, time: '19:30 WIB', stage: 'BOFU', tpl: b, llPoint: 60 + ((day - 1) % 35) },
+    ];
+    for (const r of rows) {
+      slots.push({
+        id: `slot-${input.projectId}-d${day}-${r.order}`,
+        dayNumber: day,
+        slotOrder: r.order,
+        scheduledTime: r.time,
+        funnelStage: r.stage,
+        track: day % 2 === 0 ? 'SALES_IN_HOUSE' : 'OFFICIAL',
+        platform: r.tpl.platform,
+        format: r.tpl.format,
+        title: `Hari ${day}: ${r.tpl.title}`,
+        brief: r.tpl.brief,
+        caption: r.tpl.caption,
+        hashtags: [projectTag, locTag, `#Rumah${seg.replace(/\s+/g, '')}`, '#DeveloperSalesOS'],
+        cta: r.tpl.cta,
+        sourceFactId: `FAC_${r.stage}_${day}`,
+        sourceLoveLetterPoint: r.llPoint,
+        status: 'DRAFT',
+      });
+    }
+  }
+
+  return {
+    id: `calendar-${input.projectId}-v${version}`,
+    projectId: input.projectId,
+    projectName: input.projectName,
+    version,
+    monthPeriod: new Date().toLocaleDateString('id-ID', { month: 'long', year: 'numeric' }),
+    activePlatforms: ['Instagram', 'TikTok', 'Facebook', 'X', 'YouTube Shorts'],
+    hasSalesTrack: true,
+    slots,
+    totalSlots: slots.length,
+    postedSlotsCount: 0,
+    generatedAt: new Date().toISOString(),
+  };
+}
+
+export function buildDynamicDailyRoutes(input: {
+  projectId: string;
+  projectName: string;
+  city: string;
+  clusters: ProjectClusterInput[];
+  pois: RealPoiItem[];
+}): Record<string, DailyRoutePlan> {
+  const loc = input.city.trim() || 'Area Proyek';
+  const primaryCluster = input.clusters.find((c) => c.isPrimary) || input.clusters[0];
+  const parsedPrimary = parseCoordString(primaryCluster?.koordinat) || { lat: -7.705, lng: 110.605 };
+  const startPoint = {
+    name: `${primaryCluster?.namaCluster || 'Lokasi Proyek'} — ${input.projectName}`,
+    lat: parsedPrimary.lat,
+    lng: parsedPrimary.lng,
+  };
+
+  const toWaypointCategory = (cat: RealPoiItem['category']): DailyRouteWaypoint['category'] => {
+    if (cat === 'Kesehatan' || cat === 'Pendidikan') return 'Perkantoran & RS';
+    if (cat === 'Perbelanjaan') return 'Pasar & Sentra Niaga';
+    if (cat === 'Transportasi') return 'Perbankan & Finansial';
+    return 'Perumahan Sekitar';
+  };
+
+  const poiWaypoints: DailyRouteWaypoint[] =
+    input.pois.length > 0
+      ? input.pois.slice(0, 12).map((poi, idx) => ({
+          order: idx + 1,
+          name: poi.name,
+          category: toWaypointCategory(poi.category),
+          coordinates: {
+            lat: Number((parsedPrimary.lat + ((idx % 4) - 1.5) * 0.008).toFixed(6)),
+            lng: Number((parsedPrimary.lng + (Math.floor(idx / 4) - 1) * 0.008).toFixed(6)),
+          },
+          estimatedDriveMinutes: poi.driveMinutes,
+          canvassingDurationMinutes: 75,
+          canvassingObjective: `Penyebaran brosur ${input.projectName} & edukasi prospek di sekitar ${poi.name} (${poi.distanceKm.toFixed(1)} km).`,
+          flyersTarget: 15,
+          leadTarget: 2,
+        }))
+      : [
+          {
+            order: 1,
+            name: `Pusat Perkantoran & Layanan Publik ${loc}`,
+            category: 'Perkantoran & RS',
+            coordinates: { lat: Number((parsedPrimary.lat + 0.006).toFixed(6)), lng: Number((parsedPrimary.lng + 0.006).toFixed(6)) },
+            estimatedDriveMinutes: 7,
+            canvassingDurationMinutes: 90,
+            canvassingObjective: `Kanvasing karyawan & pengunjung di sekitar pusat layanan ${loc}.`,
+            flyersTarget: 15,
+            leadTarget: 2,
+          },
+          {
+            order: 2,
+            name: `Sentra Pasar & Ruko Komersial ${loc}`,
+            category: 'Pasar & Sentra Niaga',
+            coordinates: { lat: Number((parsedPrimary.lat - 0.005).toFixed(6)), lng: Number((parsedPrimary.lng + 0.007).toFixed(6)) },
+            estimatedDriveMinutes: 9,
+            canvassingDurationMinutes: 90,
+            canvassingObjective: `Kunjungan pemilik usaha & pedagang di koridor niaga ${loc}.`,
+            flyersTarget: 15,
+            leadTarget: 3,
+          },
+          {
+            order: 3,
+            name: `Kantor Cabang Bank & Lembaga Pembiayaan ${loc}`,
+            category: 'Perbankan & Finansial',
+            coordinates: { lat: Number((parsedPrimary.lat + 0.004).toFixed(6)), lng: Number((parsedPrimary.lng - 0.006).toFixed(6)) },
+            estimatedDriveMinutes: 10,
+            canvassingDurationMinutes: 60,
+            canvassingObjective: `Koordinasi marketing officer KPR & edukasi nasabah sekitar ${loc}.`,
+            flyersTarget: 10,
+            leadTarget: 2,
+          },
+        ];
+
+  const days = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'];
+  const plans: Record<string, DailyRoutePlan> = {};
+  for (let dIdx = 0; dIdx < days.length; dIdx++) {
+    const dayName = days[dIdx];
+    const slice: DailyRouteWaypoint[] = [];
+    for (let k = 0; k < Math.min(4, poiWaypoints.length); k++) {
+      const wp = poiWaypoints[(dIdx * 2 + k) % poiWaypoints.length];
+      slice.push({ ...wp, order: k + 1 });
+    }
+    const totalLead = slice.reduce((s, w) => s + w.leadTarget, 0);
+    plans[dayName] = {
+      id: `route-${input.projectId}-${dayName.toLowerCase()}`,
+      projectId: input.projectId,
+      projectName: input.projectName,
+      dayName,
+      routeName: `Rute Kanvasing ${dayName} — Koridor ${loc}`,
+      startPoint,
+      waypoints: slice,
+      totalDistanceKm: Number((slice.length * 3.2).toFixed(1)),
+      estimatedHours: 6,
+      totalLeadTarget: totalLead,
+      hourlySchedule: [
+        {
+          timeRange: '08:00 - 08:30 WIB',
+          activity: 'Morning Briefing & Cek Stok Unit',
+          location: `Kantor Pemasaran ${input.projectName}`,
+          notes: `Siapkan brosur & pricelist resmi ${input.projectName} sebelum berangkat.`,
+        },
+        ...slice.map((wp, i) => ({
+          timeRange: `${9 + i * 2}:00 - ${11 + i * 2}:00 WIB`,
+          activity: `Kanvasing Titik ${wp.order}: ${wp.name}`,
+          location: `${wp.name} (${loc})`,
+          notes: wp.canvassingObjective,
+        })),
+        {
+          timeRange: '16:30 - 17:30 WIB',
+          activity: 'Input Laporan Harian & Follow-Up WhatsApp',
+          location: `Basecamp ${input.projectName}`,
+          notes: 'Catat seluruh kontak prospek ke Pipeline CRM sebelum jam 18:00 WIB.',
+        },
+      ],
+    };
+  }
+  return plans;
+}
+
+export function buildDynamicPlaybookByRole(input: {
+  projectId: string;
+  projectName: string;
+  city: string;
+  segment: string;
+  units: ProjectUnitRow[];
+  totalUnits: number;
+}): Record<PlaybookRole, PlaybookPlan> {
+  const loc = input.city.trim() || 'Area Proyek';
+  const seg = input.segment.trim() || 'Hunian';
+  const isSubsidi = /subsidi|flpp/i.test(seg);
+  const unitPrices = input.units
+    .map((u) => Number(u.price_cash_keras || u.price_kpr || 0))
+    .filter((n) => Number.isFinite(n) && n > 0);
+  const minJt = unitPrices.length > 0 ? Math.round(Math.min(...unitPrices) / 1_000_000) : isSubsidi ? 166 : 450;
+  const maxJt = unitPrices.length > 0 ? Math.round(Math.max(...unitPrices) / 1_000_000) : isSubsidi ? 205 : 650;
+
+  const bantCriteria: BantDimension[] = [
+    {
+      dimension: 'Budget',
+      weightPercent: 30,
+      minScoreToPass: 7,
+      indicatorPassing: isSubsidi
+        ? `Penghasilan memenuhi syarat KPR Subsidi / FLPP atau siap DP & cicilan unit ${input.projectName} (Rp ${minJt}-${maxJt} Jt).`
+        : `Penghasilan keluarga atau kesiapan dana DP/Cash sesuai pricelist ${input.projectName} (Rp ${minJt}-${maxJt} Jt).`,
+      qualificationQuestions: [
+        'Apakah Anda berencana membeli dengan skema KPR Bank, Cash Tempo, atau Cash Keras?',
+        'Berapa estimasi cicilan bulanan atau DP yang paling nyaman bagi keluarga Anda?',
+      ],
+    },
+    {
+      dimension: 'Authority',
+      weightPercent: 25,
+      minScoreToPass: 7,
+      indicatorPassing: 'Calon pembeli adalah pengambil keputusan utama bersama pasangan/keluarga.',
+      qualificationQuestions: [
+        `Siapa yang akan mendampingi Anda saat survei lokasi ${input.projectName} di ${loc}?`,
+        'Atas nama siapa sertifikat dan pengajuan KPR/SPKB akan diproses?',
+      ],
+    },
+    {
+      dimension: 'Need',
+      weightPercent: 25,
+      minScoreToPass: 7,
+      indicatorPassing: `Membutuhkan hunian ${seg} di kawasan ${loc} dengan akses dekat pusat aktivitas harian.`,
+      qualificationQuestions: [
+        'Apakah rumah ini untuk hunian pribadi keluarga atau investasi?',
+        `Apakah lokasi di ${loc} sudah sesuai dengan jarak kerja & sekolah keluarga Anda?`,
+      ],
+    },
+    {
+      dimension: 'Timeline',
+      weightPercent: 20,
+      minScoreToPass: 7,
+      indicatorPassing: 'Target survei dan booking dalam 14-30 hari ke depan.',
+      qualificationQuestions: [
+        'Kapan target Anda mulai menempati rumah atau mengunci kavling pilihan?',
+      ],
+    },
+  ];
+
+  const monthlyTarget = Math.max(1, Math.min(10, Math.ceil((input.units.length || input.totalUnits || 4) / 3)));
+  const roles: PlaybookRole[] = ['SE', 'TL', 'SM', 'DIGITAL_MARKETING', 'ADMIN'];
+  const out = {} as Record<PlaybookRole, PlaybookPlan>;
+
+  for (const role of roles) {
+    const sopSteps: SopStep[] =
+      role === 'SE'
+        ? [
+            {
+              timeOrFrequency: '08:00 - 09:00 WIB',
+              channel: 'WhatsApp / DM',
+              activityName: 'Respon Lead Masuk & Morning Briefing',
+              instruction: `Balas seluruh lead ${input.projectName} dalam SLA <= 5 menit dan siapkan brosur/pricelist resmi.`,
+              targetOutput: '100% lead baru terespons',
+              slaMinutes: 5,
+            },
+            {
+              timeOrFrequency: '09:00 - 15:00 WIB',
+              channel: 'Canvassing',
+              activityName: `Kanvasing & Follow-Up Lapangan (${loc})`,
+              instruction: `Jalankan rute GPS sekitar ${loc}, bagikan brosur resmi ${input.projectName}, dan arahkan prospek ke survei lokasi.`,
+              targetOutput: '15 brosur terdistribusi & 2+ prospek baru',
+            },
+            {
+              timeOrFrequency: '16:00 - 18:00 WIB',
+              channel: 'Telepon / Calling',
+              activityName: 'Kualifikasi BANT & Jadwalkan Survei',
+              instruction: `Evaluasi skor BANT >= 7 dan input progres ke Pipeline CRM sebelum laporan harian.`,
+              targetOutput: 'Laporan harian 13 item terisi',
+            },
+          ]
+        : [
+            {
+              timeOrFrequency: 'Harian 08:30 WIB',
+              channel: 'Supervisi',
+              activityName: `Review Pipeline & Kinerja ${input.projectName}`,
+              instruction: `Pantau SLA respon tim, status stok unit di ${loc}, dan progres berkas/pembayaran pembeli.`,
+              targetOutput: 'Zero lead terlewat & stok unit sinkron',
+            },
+          ];
+
+    const kpiMetrics: KpiItem[] = [
+      {
+        metric: `Closing / Booking Unit ${input.projectName}`,
+        targetPeriod: 'Bulanan',
+        targetValue: `${monthlyTarget} Unit`,
+        scoringWeightPercent: 50,
+        minimumAcceptableValue: `${Math.max(1, Math.floor(monthlyTarget * 0.7))} Unit`,
+      },
+      {
+        metric: 'SLA Respon Lead Pertama',
+        targetPeriod: 'Harian',
+        targetValue: '<= 5 Menit',
+        scoringWeightPercent: 25,
+        minimumAcceptableValue: '<= 15 Menit',
+      },
+      {
+        metric: 'Kelengkapan Input Pipeline & Dokumen',
+        targetPeriod: 'Mingguan',
+        targetValue: '100%',
+        scoringWeightPercent: 25,
+        minimumAcceptableValue: '90%',
+      },
+    ];
+
+    out[role] = {
+      id: `pb-${input.projectId}-${role.toLowerCase()}`,
+      projectId: input.projectId,
+      projectName: input.projectName,
+      role,
+      version: 1,
+      title: `Playbook ${role} — ${input.projectName} (${loc})`,
+      aiMode: 'semi_ai',
+      monthlyUnitTarget: monthlyTarget,
+      reverseFunnelTargets: {
+        leads: monthlyTarget * 40,
+        hotProspects: monthlyTarget * 8,
+        surveyVisits: monthlyTarget * 4,
+        bookings: monthlyTarget,
+      },
+      bantCriteria,
+      sopSteps,
+      kpiMetrics,
+    };
+  }
+  return out;
 }

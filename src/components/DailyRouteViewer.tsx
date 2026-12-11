@@ -28,6 +28,8 @@ import {
 import type { DailyRoutePlan, DailyRouteWaypoint } from '../lib/playbook/types';
 import {
   canManageProjectStages,
+  fetchProjectStageStates,
+  generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
 
@@ -94,16 +96,30 @@ export function DailyRouteViewer({
     return loadPersistedState<string>(`devos_route_day_${projectId}`, 'Senin');
   });
 
-  const baseRoute: DailyRoutePlan = generateDailyRoutePlan(selectedDay);
-  const [waypoints, setWaypoints] = useState<CustomWaypoint[]>(() =>
-    normalizeWaypoints(
-      loadPersistedState<unknown>(
-        `devos_route_wp_${projectId}_${selectedDay}`,
-        baseRoute.waypoints
-      ),
-      baseRoute.waypoints
-    )
-  );
+  const isStaleWaypointsForProject = (wps: unknown, pid: string): boolean => {
+    if (!Array.isArray(wps) || wps.length === 0) return true;
+    if (pid === 'proj-the-park-01') return false;
+    const sample = JSON.stringify(wps.slice(0, 4));
+    return /The Park|Solo Baru|RS Indriati|Trangsan|Satya Negara|Pakuwon Mall|BSI KC/i.test(sample);
+  };
+
+  const isStaleRouteForProject = (plan: DailyRoutePlan | null | undefined, pid: string): boolean => {
+    if (!plan || !Array.isArray(plan.waypoints) || plan.waypoints.length === 0) return true;
+    if (pid === 'proj-the-park-01') return false;
+    return isStaleWaypointsForProject(plan.waypoints, pid);
+  };
+
+  const [serverRoutes, setServerRoutes] = useState<Record<string, DailyRoutePlan> | null>(null);
+  const baseRoute: DailyRoutePlan =
+    serverRoutes?.[selectedDay] || generateDailyRoutePlan(selectedDay);
+  const [waypoints, setWaypoints] = useState<CustomWaypoint[]>(() => {
+    const localSaved = loadPersistedState<unknown>(
+      `devos_route_wp_${projectId}_${selectedDay}`,
+      null
+    );
+    const parsed = normalizeWaypoints(localSaved, baseRoute.waypoints);
+    return isStaleWaypointsForProject(parsed, projectId) ? baseRoute.waypoints : parsed;
+  });
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingOrder, setEditingOrder] = useState<number | null>(null);
   const [wpName, setWpName] = useState('');
@@ -173,12 +189,15 @@ export function DailyRouteViewer({
     : baseRoute.waypoints;
 
   const effectiveWaypoints: CustomWaypoint[] = isRainMode
-    ? safeWaypoints.map((w) => ({
-        ...w,
-        name: indoorSubstitutes[w.name] || `${w.name} (Zona Indoor / Beratap)`,
-        category: (indoorSubstitutes[w.name] ? 'Pusat Belanja & Mal' : w.category) as DailyRouteWaypoint['category'],
-        canvassingObjective: `Replan Hujan: Sapa pengunjung di area beratap/indoor tanpa basah kuyup. ${w.canvassingObjective}`,
-      }))
+    ? safeWaypoints.map((w) => {
+        const matchedIndoor = projectId === 'proj-the-park-01' ? indoorSubstitutes[w.name] : undefined;
+        return {
+          ...w,
+          name: matchedIndoor || `${w.name} (Zona Indoor / Beratap)`,
+          category: (matchedIndoor ? 'Pusat Belanja & Mal' : w.category) as DailyRouteWaypoint['category'],
+          canvassingObjective: `Replan Hujan: Sapa pengunjung di area beratap/indoor tanpa basah kuyup. ${w.canvassingObjective}`,
+        };
+      })
     : safeWaypoints;
 
   const showToast = (msg: string) => {
@@ -187,28 +206,60 @@ export function DailyRouteViewer({
   };
 
   useEffect(() => {
+    if (projectId === 'proj-the-park-01') {
+      setServerRoutes(null);
+      return;
+    }
+    let cancelled = false;
+    fetchProjectStageStates(projectId).then(async (states) => {
+      if (cancelled) return;
+      const state = states?.find((s) => s.stageKey === 'rute_harian');
+      const routesMap = (state?.payload as { routes?: Record<string, DailyRoutePlan> } | undefined)?.routes;
+      if (routesMap && routesMap[selectedDay] && !isStaleRouteForProject(routesMap[selectedDay], projectId)) {
+        setServerRoutes(routesMap);
+        return;
+      }
+      const gen = await generateProjectIntelligenceStages(projectId, ['rute_harian']);
+      if (cancelled || !gen.ok || !gen.ruteHarian?.routes) return;
+      const nextRoutes = gen.ruteHarian.routes as Record<string, DailyRoutePlan>;
+      setServerRoutes(nextRoutes);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  useEffect(() => {
     savePersistedState(`devos_route_day_${projectId}`, selectedDay);
     if (variant === 'page') {
       setQueryParam('tab', selectedDay);
     }
+    const fallbackPlan = serverRoutes?.[selectedDay] || generateDailyRoutePlan(selectedDay);
     const localSaved = loadPersistedState<unknown>(
       `devos_route_wp_${projectId}_${selectedDay}`,
       null
     );
-    setWaypoints(normalizeWaypoints(localSaved, generateDailyRoutePlan(selectedDay).waypoints));
+    const parsedLocal = normalizeWaypoints(localSaved, fallbackPlan.waypoints);
+    const initialWps =
+      localSaved && !isStaleWaypointsForProject(parsedLocal, projectId)
+        ? parsedLocal
+        : fallbackPlan.waypoints;
+    setWaypoints(initialWps);
 
-    fetch(`/api/se/routes?day=${encodeURIComponent(selectedDay)}`, {
-      headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
-    })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((json) => {
-        if (json?.ok && Array.isArray(json.waypoints) && json.waypoints.length > 0) {
-          setWaypoints(json.waypoints);
-          savePersistedState(`devos_route_wp_${projectId}_${selectedDay}`, json.waypoints);
-        }
+    if (projectId === 'proj-the-park-01') {
+      fetch(`/api/se/routes?day=${encodeURIComponent(selectedDay)}`, {
+        headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
       })
-      .catch(() => {});
-  }, [selectedDay, projectId, variant, userEmail, userRole]);
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (json?.ok && Array.isArray(json.waypoints) && json.waypoints.length > 0) {
+            setWaypoints(json.waypoints);
+            savePersistedState(`devos_route_wp_${projectId}_${selectedDay}`, json.waypoints);
+          }
+        })
+        .catch(() => {});
+    }
+  }, [selectedDay, projectId, variant, userEmail, userRole, serverRoutes]);
 
   const persistWaypoints = async (next: CustomWaypoint[]) => {
     if (!canManageStage) {

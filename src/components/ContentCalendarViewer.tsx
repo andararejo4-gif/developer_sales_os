@@ -50,6 +50,7 @@ import {
 import {
   canManageProjectStages,
   fetchProjectStageStates,
+  generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
 import type {
@@ -140,13 +141,30 @@ export function ContentCalendarViewer({
     };
   });
 
+  const isStaleCalendarForProject = (cal: ContentCalendarPlan | null | undefined, pid: string): boolean => {
+    if (!cal || !Array.isArray(cal.slots) || cal.slots.length === 0) return true;
+    if (pid === 'proj-the-park-01') return false;
+    const sample = JSON.stringify(cal.slots.slice(0, 6));
+    return /The Park|Solo Baru|RS Indriati|Solo Raya/i.test(sample);
+  };
+
   useEffect(() => {
     const saved = loadPersistedState<ContentCalendarPlan | null>(
       `devos_cal_plan_${projectId}`,
       null
     );
-    if (saved && Array.isArray(saved.slots) && saved.slots.length >= totalDaysInMonth * 3) {
+    if (
+      saved &&
+      Array.isArray(saved.slots) &&
+      saved.slots.length >= totalDaysInMonth * 3 &&
+      !isStaleCalendarForProject(saved, projectId)
+    ) {
       setCalendar(saved);
+      return;
+    }
+    if (projectId !== 'proj-the-park-01') {
+      // Tunggu hasil fetch/generate dari backend agar tidak menampilkan template The Park.
+      setCalendar(null);
       return;
     }
     const base = getContentCalendar(projectId, 1, isDemoMode);
@@ -168,13 +186,22 @@ export function ContentCalendarViewer({
 
   useEffect(() => {
     let cancelled = false;
-    fetchProjectStageStates(projectId).then((states) => {
+    fetchProjectStageStates(projectId).then(async (states) => {
+      if (cancelled) return;
       const state = states?.find((s) => s.stageKey === 'kalender_konten');
-      if (cancelled || !state) return;
-      const stored = (state.payload as { calendar?: ContentCalendarPlan }).calendar;
-      if (!stored || !Array.isArray(stored.slots) || stored.slots.length === 0) return;
-      setCalendar(stored);
-      savePersistedState(`devos_cal_plan_${projectId}`, stored);
+      const stored = (state?.payload as { calendar?: ContentCalendarPlan } | undefined)?.calendar;
+      if (stored && !isStaleCalendarForProject(stored, projectId)) {
+        setCalendar(stored);
+        savePersistedState(`devos_cal_plan_${projectId}`, stored);
+        return;
+      }
+      if (projectId !== 'proj-the-park-01') {
+        const gen = await generateProjectIntelligenceStages(projectId, ['kalender_konten']);
+        if (cancelled || !gen.ok || !gen.kalenderKonten?.calendar) return;
+        const nextCal = gen.kalenderKonten.calendar as ContentCalendarPlan;
+        setCalendar(nextCal);
+        savePersistedState(`devos_cal_plan_${projectId}`, nextCal);
+      }
     });
     return () => {
       cancelled = true;

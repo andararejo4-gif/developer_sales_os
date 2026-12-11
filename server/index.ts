@@ -30,7 +30,10 @@ import {
 import { generateGroundedLoveLetter } from './love-letter-generator';
 import {
   buildClaimLedgerFromPoints,
+  buildDynamicContentCalendar,
+  buildDynamicDailyRoutes,
   buildDynamicMarketResearchReport,
+  buildDynamicPlaybookByRole,
   extractTextFromProjectDocs,
   lookupPoisForClusters,
   mapDbUnitsToOnboardingUnits,
@@ -1876,7 +1879,7 @@ const server = http.createServer(async (req, res) => {
       }
       const requestedStages = Array.isArray(body.stages) && body.stages.length > 0
         ? body.stages.map((s: unknown) => String(s))
-        : ['surat_cinta_99', 'riset_pasar'];
+        : ['surat_cinta_99', 'riset_pasar', 'kalender_konten', 'playbook', 'rute_harian'];
 
       const projRows = await sql`
         SELECT p.project_id, p.project_name,
@@ -1925,7 +1928,7 @@ const server = http.createServer(async (req, res) => {
           SELECT stage_key, version
           FROM sales_os.project_stage_outputs
           WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
-            AND stage_key IN ('surat_cinta_99', 'riset_pasar')
+            AND stage_key IN ('surat_cinta_99', 'riset_pasar', 'kalender_konten', 'playbook', 'rute_harian')
         `.catch(() => []),
       ]);
 
@@ -1948,6 +1951,9 @@ const server = http.createServer(async (req, res) => {
 
       let suratCintaResult: { points: unknown[]; claims: Record<number, unknown>; version: number } | null = null;
       let risetPasarResult: { report: unknown; version: number } | null = null;
+      let kalenderKontenResult: { calendar: unknown; version: number } | null = null;
+      let playbookResult: { byRole: unknown; version: number } | null = null;
+      let ruteHarianResult: { routes: unknown; version: number } | null = null;
 
       if (requestedStages.includes('surat_cinta_99')) {
         const mappedClusters = clusters
@@ -2034,6 +2040,100 @@ const server = http.createServer(async (req, res) => {
         };
       }
 
+      if (requestedStages.includes('kalender_konten')) {
+        const nextVer = (versionByStage.get('kalender_konten') || 0) + 1;
+        const calendar = buildDynamicContentCalendar({
+          projectId,
+          projectName,
+          city,
+          segment,
+          units: unitRows as ProjectUnitRow[],
+          pois,
+          version: nextVer,
+        });
+        const payload = JSON.parse(JSON.stringify({ calendar }));
+        const savedCal = await sql`
+          INSERT INTO sales_os.project_stage_outputs (
+            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, 'kalender_konten', 'COMPLETED', 1,
+            ${sql.json(payload as any)}, ${user.email}, NOW()
+          )
+          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+            status = 'COMPLETED',
+            version = sales_os.project_stage_outputs.version + 1,
+            payload = EXCLUDED.payload,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = NOW()
+          RETURNING version
+        `;
+        kalenderKontenResult = {
+          calendar,
+          version: Number(savedCal[0]?.version || nextVer),
+        };
+      }
+
+      if (requestedStages.includes('playbook')) {
+        const byRole = buildDynamicPlaybookByRole({
+          projectId,
+          projectName,
+          city,
+          segment,
+          units: unitRows as ProjectUnitRow[],
+          totalUnits: Number(proj.total_units || unitRows.length || 4),
+        });
+        const payload = JSON.parse(JSON.stringify({ byRole }));
+        const savedPb = await sql`
+          INSERT INTO sales_os.project_stage_outputs (
+            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, 'playbook', 'COMPLETED', 1,
+            ${sql.json(payload as any)}, ${user.email}, NOW()
+          )
+          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+            status = 'COMPLETED',
+            version = sales_os.project_stage_outputs.version + 1,
+            payload = EXCLUDED.payload,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = NOW()
+          RETURNING version
+        `;
+        playbookResult = {
+          byRole,
+          version: Number(savedPb[0]?.version || (versionByStage.get('playbook') || 0) + 1),
+        };
+      }
+
+      if (requestedStages.includes('rute_harian')) {
+        const routes = buildDynamicDailyRoutes({
+          projectId,
+          projectName,
+          city,
+          clusters,
+          pois,
+        });
+        const payload = JSON.parse(JSON.stringify({ routes }));
+        const savedRt = await sql`
+          INSERT INTO sales_os.project_stage_outputs (
+            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+          ) VALUES (
+            ${user.tenantId}, ${projectId}, 'rute_harian', 'COMPLETED', 1,
+            ${sql.json(payload as any)}, ${user.email}, NOW()
+          )
+          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+            status = 'COMPLETED',
+            version = sales_os.project_stage_outputs.version + 1,
+            payload = EXCLUDED.payload,
+            updated_by = EXCLUDED.updated_by,
+            updated_at = NOW()
+          RETURNING version
+        `;
+        ruteHarianResult = {
+          routes,
+          version: Number(savedRt[0]?.version || (versionByStage.get('rute_harian') || 0) + 1),
+        };
+      }
+
       await recordAuditLog({
         tenantId: user.tenantId,
         actorEmail: user.email,
@@ -2052,6 +2152,9 @@ const server = http.createServer(async (req, res) => {
         extractedChars: extractedText.length,
         suratCinta: suratCintaResult,
         risetPasar: risetPasarResult,
+        kalenderKonten: kalenderKontenResult,
+        playbook: playbookResult,
+        ruteHarian: ruteHarianResult,
       });
       return;
     }

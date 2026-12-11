@@ -33,6 +33,7 @@ import {
 import {
   canManageProjectStages,
   fetchProjectStageStates,
+  generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
 import type { PlaybookPlan, PlaybookRole } from '../lib/playbook/types';
@@ -67,24 +68,46 @@ export function PlaybookViewer({
       : loadPersistedState<PlaybookRole>(`devos_playbook_role_${projectId}`, initialRole)
   );
   const effectiveRole: PlaybookRole = isSeOnly ? 'SE' : role;
-  const [playbook, setPlaybook] = useState<PlaybookPlan | null>(() =>
-    getPlaybook(projectId, effectiveRole, isDemoMode)
-  );
+  const isStalePlaybookForProject = (plan: PlaybookPlan | null | undefined, pid: string): boolean => {
+    if (!plan) return true;
+    if (pid === 'proj-the-park-01') return false;
+    const sample = JSON.stringify(plan).slice(0, 3000);
+    return /The Park|Solo Baru|RS Indriati|Nagoya|Osaka|Tokyo/i.test(sample);
+  };
+
+  const [playbook, setPlaybook] = useState<PlaybookPlan | null>(() => {
+    const initial = getPlaybook(projectId, effectiveRole, isDemoMode);
+    return isStalePlaybookForProject(initial, projectId) ? null : initial;
+  });
 
   useEffect(() => {
     if (isSeOnly && role !== 'SE') setRole('SE');
-    setPlaybook(getPlaybook(projectId, effectiveRole, isDemoMode));
+    const candidate = getPlaybook(projectId, effectiveRole, isDemoMode);
+    setPlaybook(isStalePlaybookForProject(candidate, projectId) ? null : candidate);
   }, [projectId, effectiveRole, isDemoMode, isSeOnly, role]);
 
   useEffect(() => {
     let cancelled = false;
-    fetchProjectStageStates(projectId).then((states) => {
+    fetchProjectStageStates(projectId).then(async (states) => {
+      if (cancelled) return;
       const state = states?.find((s) => s.stageKey === 'playbook');
-      if (cancelled || !state) return;
-      const plans = (state.payload as { plans?: Record<string, PlaybookPlan> }).plans;
-      if (!plans || typeof plans !== 'object') return;
-      importProjectPlaybooks(projectId, plans);
-      setPlaybook(getPlaybook(projectId, effectiveRole, isDemoMode));
+      const payload = state?.payload as
+        | { byRole?: Record<string, PlaybookPlan>; plans?: Record<string, PlaybookPlan> }
+        | undefined;
+      const plans = payload?.byRole || payload?.plans;
+      const candidatePlan = plans?.[effectiveRole];
+      if (plans && typeof plans === 'object' && !isStalePlaybookForProject(candidatePlan, projectId)) {
+        importProjectPlaybooks(projectId, plans);
+        setPlaybook(getPlaybook(projectId, effectiveRole, isDemoMode));
+        return;
+      }
+      if (projectId !== 'proj-the-park-01') {
+        const gen = await generateProjectIntelligenceStages(projectId, ['playbook']);
+        if (cancelled || !gen.ok || !gen.playbook?.byRole) return;
+        const dynamicPlans = gen.playbook.byRole as Record<string, PlaybookPlan>;
+        importProjectPlaybooks(projectId, dynamicPlans);
+        setPlaybook(dynamicPlans[effectiveRole] || getPlaybook(projectId, effectiveRole, isDemoMode));
+      }
     });
     return () => {
       cancelled = true;

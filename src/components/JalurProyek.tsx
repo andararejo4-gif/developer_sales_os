@@ -572,6 +572,15 @@ export function JalurProyek({
         if (gen.ok && s.key === "riset_pasar" && gen.risetPasar) {
           return { ...s, status: "COMPLETED" as const, version: gen.risetPasar.version };
         }
+        if (gen.ok && s.key === "kalender_konten" && gen.kalenderKonten) {
+          return { ...s, status: "COMPLETED" as const, version: gen.kalenderKonten.version };
+        }
+        if (gen.ok && s.key === "playbook" && gen.playbook) {
+          return { ...s, status: "COMPLETED" as const, version: gen.playbook.version };
+        }
+        if (gen.ok && s.key === "rute_harian" && gen.ruteHarian) {
+          return { ...s, status: "COMPLETED" as const, version: gen.ruteHarian.version };
+        }
         return s;
       });
       return next;
@@ -579,7 +588,7 @@ export function JalurProyek({
     setShowDocumentModal(false);
     setToastMessage(
       gen.ok
-        ? `Dokumen & GPS tersimpan! Surat Cinta 99 & Riset Pasar otomatis dibuat (${gen.poisCount || 0} fasilitas sekitar).`
+        ? `Dokumen & GPS tersimpan! Surat Cinta, Riset Pasar, Kalender, Playbook, & Rute Harian dibuat (${gen.poisCount || 0} fasilitas sekitar).`
         : hasBothDocs
           ? "Dokumen brosur & pricelist tersimpan. Tahap 1 ditandai Selesai."
           : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar Tahap 1 berstatus Selesai.",
@@ -596,11 +605,25 @@ export function JalurProyek({
     }
 
     setRegeneratingKey(stageKey);
-    if (stageKey === "surat_cinta_99" || stageKey === "riset_pasar") {
+    if (
+      stageKey === "surat_cinta_99" ||
+      stageKey === "riset_pasar" ||
+      stageKey === "kalender_konten" ||
+      stageKey === "playbook" ||
+      stageKey === "rute_harian"
+    ) {
       void generateProjectIntelligenceStages(projectId, [stageKey]).then((gen) => {
         if (gen.ok) {
           const nextVer =
-            stageKey === "surat_cinta_99" ? gen.suratCinta?.version : gen.risetPasar?.version;
+            stageKey === "surat_cinta_99"
+              ? gen.suratCinta?.version
+              : stageKey === "riset_pasar"
+                ? gen.risetPasar?.version
+                : stageKey === "kalender_konten"
+                  ? gen.kalenderKonten?.version
+                  : stageKey === "playbook"
+                    ? gen.playbook?.version
+                    : gen.ruteHarian?.version;
           setStages((prev) =>
             prev.map((s) =>
               s.key === stageKey
@@ -609,7 +632,7 @@ export function JalurProyek({
             ),
           );
           setToastMessage(
-            `${stageKey === "surat_cinta_99" ? "Surat Cinta 99" : "Riset Pasar"} berhasil di-generate ulang dari dokumen & GPS (${gen.poisCount || 0} fasilitas).`,
+            `Tahap ${stageKey} berhasil di-generate ulang dari dokumen & GPS (${gen.poisCount || 0} fasilitas).`,
           );
         } else {
           setToastMessage(gen.error || "Gagal generate ulang dari dokumen & GPS.");

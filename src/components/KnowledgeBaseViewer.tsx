@@ -20,6 +20,10 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../lib/navigation/router';
+import {
+  fetchProjectStageStates,
+  generateProjectIntelligenceStages,
+} from '../lib/projects/project-stages';
 
 type KbTab = 'facts' | 'unit_sim';
 const VALID_KB_TABS: KbTab[] = ['facts', 'unit_sim'];
@@ -49,31 +53,142 @@ export const KnowledgeBaseViewer: React.FC<{
     loadPersistedState<string>(`devos_kb_category_${projectId}`, 'semua')
   );
 
+  const isStaleKbForProject = (list: KbFact[]): boolean => {
+    if (!Array.isArray(list) || list.length === 0) return true;
+    if (isThePark) return false;
+    const sample = JSON.stringify(list.slice(0, 6));
+    return /The Park|Solo Baru|RS Indriati|Nagoya|Osaka|Tokyo/i.test(sample);
+  };
+
+  const buildKbFactsFromStages = (
+    suratPayload: any,
+    risetPayload: any,
+  ): KbFact[] => {
+    const out: KbFact[] = [];
+    const points = Array.isArray(suratPayload?.points)
+      ? suratPayload.points
+      : Array.isArray(suratPayload?.poin_keunggulan)
+        ? suratPayload.poin_keunggulan
+        : [];
+    const toKbCategory = (raw: string): KbFact['category'] => {
+      const s = raw.toLowerCase();
+      if (s.includes('lokasi') || s.includes('akses')) return 'lokasi_akses';
+      if (s.includes('fasilitas') && s.includes('unit')) return 'fasilitas_unit';
+      if (s.includes('fasilitas')) return 'fasilitas_kawasan';
+      if (s.includes('legal')) return 'legalitas';
+      if (s.includes('harga') || s.includes('tipe')) return 'tipe_harga';
+      if (s.includes('bayar') || s.includes('skema') || s.includes('promo')) return 'skema_pembayaran_promo';
+      if (s.includes('spesifikasi') || s.includes('bangun')) return 'spesifikasi_bangunan';
+      return 'identitas';
+    };
+    points.slice(0, 18).forEach((pt: any, idx: number) => {
+      const title = String(pt?.title || pt?.judul || `Keunggulan #${idx + 1}`).trim();
+      const desc = String(pt?.description || pt?.deskripsi || pt?.narrative || '').trim();
+      const cat = toKbCategory(String(pt?.category || pt?.kategori || ''));
+      if (title || desc) {
+        out.push({
+          fact_id: `kb-sc-${idx + 1}`,
+          category: cat,
+          key: title,
+          value: desc || title,
+          source_citation: `Surat Cinta 99 — ${projectName}`,
+          status: 'terverifikasi',
+          confidence: 0.95,
+          boleh_publik: true,
+        });
+      }
+    });
+    const report = risetPayload?.report || risetPayload?.market_research;
+    const facilities = Array.isArray(report?.publicFacilities) ? report.publicFacilities : [];
+    facilities.slice(0, 8).forEach((f: any, idx: number) => {
+      out.push({
+        fact_id: `kb-fac-${idx + 1}`,
+        category: 'lokasi_akses',
+        key: String(f?.name || `Fasilitas #${idx + 1}`),
+        value: `${String(f?.category || 'Fasilitas Publik')} · Jarak ${String(f?.distanceLabel || f?.travelTime || '-')}`,
+        source_citation: `Riset Pasar OSM — ${projectName}`,
+        status: 'terverifikasi',
+        confidence: 0.95,
+        boleh_publik: true,
+      });
+    });
+    return out;
+  };
+
   // Facts store per project (hanya The Park yang memiliki fakta kurasi awal)
   const [facts, setFacts] = useState<KbFact[]>(() => {
-    return loadPersistedState<KbFact[]>(
+    const saved = loadPersistedState<KbFact[]>(
       `devos_kb_facts_${projectId}`,
       isThePark ? THE_PARK_KB_FACTS : []
     );
+    return isStaleKbForProject(saved) && !isThePark ? [] : saved;
   });
 
+  const [dynamicUnitCatalog, setDynamicUnitCatalog] = useState<
+    Array<{ label: string; priceKprIdr: number }>
+  >([]);
+
+  const hydrateKbFromServer = async (forceRegen = false) => {
+    if (isThePark) {
+      setFacts(THE_PARK_KB_FACTS);
+      return;
+    }
+    const states = await fetchProjectStageStates(projectId);
+    let suratState = states?.find((s) => s.stageKey === 'surat_cinta_99')?.payload;
+    let risetState = states?.find((s) => s.stageKey === 'riset_pasar')?.payload;
+    if (forceRegen || !suratState || !risetState) {
+      const gen = await generateProjectIntelligenceStages(projectId, ['surat_cinta_99', 'riset_pasar']);
+      if (gen.ok) {
+        if (gen.suratCinta) suratState = { points: gen.suratCinta.points, claims: gen.suratCinta.claims };
+        if (gen.risetPasar) risetState = { report: gen.risetPasar.report };
+      }
+    }
+    const generated = buildKbFactsFromStages(suratState, risetState);
+    if (generated.length > 0) {
+      setFacts(generated);
+      savePersistedState(`devos_kb_facts_${projectId}`, generated);
+    }
+  };
+
   useEffect(() => {
-    const loaded = loadPersistedState<KbFact[]>(
-      `devos_kb_facts_${projectId}`,
-      isThePark ? THE_PARK_KB_FACTS : []
-    );
-    setFacts(loaded);
+    if (isThePark) {
+      setFacts(THE_PARK_KB_FACTS);
+      setDynamicUnitCatalog([]);
+      return;
+    }
+    const loaded = loadPersistedState<KbFact[]>(`devos_kb_facts_${projectId}`, []);
+    if (!isStaleKbForProject(loaded)) {
+      setFacts(loaded);
+    } else {
+      setFacts([]);
+      void hydrateKbFromServer(false);
+    }
+    let active = true;
+    fetch(`/api/units?projectId=${encodeURIComponent(projectId)}`, { credentials: 'include' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.units)) return;
+        const mapped = json.units
+          .map((u: any) => ({
+            label: `${String(u.block || u.unit_code || 'Unit')} (${String(u.unit_type || u.type || 'Tipe Standar')})`,
+            priceKprIdr: Number(u.price_kpr || u.price_cash || u.price || 0),
+          }))
+          .filter((u: { label: string; priceKprIdr: number }) => u.priceKprIdr > 0);
+        if (mapped.length > 0) setDynamicUnitCatalog(mapped);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
   }, [projectId, isThePark]);
 
   const handleInitKb = () => {
-    // Inisialisasi KB dasar untuk proyek baru
-    const initialFacts = THE_PARK_KB_FACTS.map((f) => ({
-      ...f,
-      value: f.value.replace(/The Park Townhouse Sukoharjo|The Park Townhouse/g, projectName),
-      source_citation: `Dokumen Resmi ${projectName}`,
-    }));
-    setFacts(initialFacts);
-    savePersistedState(`devos_kb_facts_${projectId}`, initialFacts);
+    if (isThePark) {
+      setFacts(THE_PARK_KB_FACTS);
+      savePersistedState(`devos_kb_facts_${projectId}`, THE_PARK_KB_FACTS);
+      return;
+    }
+    void hydrateKbFromServer(true);
   };
 
   const [expandedFactId, setExpandedFactId] = useState<string | null>(null);
@@ -88,9 +203,14 @@ export const KnowledgeBaseViewer: React.FC<{
   const [customTenorYears, setCustomTenorYears] = useState<number>(12);
   const [simInterestRate, setSimInterestRate] = useState(6.5);
 
+  const effectiveUnitCatalog = isThePark
+    ? PLAYBOOK_UNIT_CATALOG
+    : dynamicUnitCatalog.length > 0
+      ? dynamicUnitCatalog
+      : [{ label: `${projectName} - Tipe Standar`, priceKprIdr: 500_000_000 }];
   const isCustomUnit = simUnitMode === 'CUSTOM';
   const selectedSimUnit = !isCustomUnit
-    ? PLAYBOOK_UNIT_CATALOG[Number(simUnitMode)] || PLAYBOOK_UNIT_CATALOG[0]
+    ? effectiveUnitCatalog[Number(simUnitMode)] || effectiveUnitCatalog[0]
     : null;
   const simPrice = isCustomUnit
     ? Math.max(0, Number(customUnitPriceIdr) || 0)
@@ -580,7 +700,7 @@ export const KnowledgeBaseViewer: React.FC<{
 
               {activePicker === 'unit' && (
                 <>
-                  {PLAYBOOK_UNIT_CATALOG.map((u, idx) => {
+                  {effectiveUnitCatalog.map((u, idx) => {
                     const active = simUnitMode === String(idx);
                     return (
                       <button

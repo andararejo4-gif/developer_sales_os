@@ -116,15 +116,31 @@ export async function saveProjectStageState(
   }
 }
 
+export type GeneratableStageKey =
+  | 'surat_cinta_99'
+  | 'riset_pasar'
+  | 'kalender_konten'
+  | 'playbook'
+  | 'rute_harian';
+
 export async function generateProjectIntelligenceStages(
   projectId: string,
-  stages: Array<'surat_cinta_99' | 'riset_pasar'> = ['surat_cinta_99', 'riset_pasar'],
+  stages: GeneratableStageKey[] = [
+    'surat_cinta_99',
+    'riset_pasar',
+    'kalender_konten',
+    'playbook',
+    'rute_harian',
+  ],
 ): Promise<{
   ok: boolean;
   poisCount?: number;
   extractedChars?: number;
   suratCinta?: { points: unknown[]; claims: Record<string, unknown>; version: number } | null;
   risetPasar?: { report: unknown; version: number } | null;
+  kalenderKonten?: { calendar: unknown; version: number } | null;
+  playbook?: { byRole: unknown; version: number } | null;
+  ruteHarian?: { routes: unknown; version: number } | null;
   error?: string;
 }> {
   try {
@@ -136,8 +152,9 @@ export async function generateProjectIntelligenceStages(
     });
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.ok) {
-      return { ok: false, error: json?.error || 'Gagal generate Surat Cinta & Riset Pasar.' };
+      return { ok: false, error: json?.error || 'Gagal generate output tahap proyek.' };
     }
+    const nowIso = new Date().toISOString();
     if (json.suratCinta) {
       inMemoryStageCache.set(cacheKey(projectId, 'surat_cinta_99'), {
         stageKey: 'surat_cinta_99',
@@ -145,7 +162,7 @@ export async function generateProjectIntelligenceStages(
         version: Number(json.suratCinta.version || 1),
         payload: { points: json.suratCinta.points, claims: json.suratCinta.claims },
         updatedBy: null,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
       });
     }
     if (json.risetPasar?.report) {
@@ -155,7 +172,37 @@ export async function generateProjectIntelligenceStages(
         version: Number(json.risetPasar.version || 1),
         payload: { report: json.risetPasar.report },
         updatedBy: null,
-        updatedAt: new Date().toISOString(),
+        updatedAt: nowIso,
+      });
+    }
+    if (json.kalenderKonten?.calendar) {
+      inMemoryStageCache.set(cacheKey(projectId, 'kalender_konten'), {
+        stageKey: 'kalender_konten',
+        status: 'COMPLETED',
+        version: Number(json.kalenderKonten.version || 1),
+        payload: { calendar: json.kalenderKonten.calendar },
+        updatedBy: null,
+        updatedAt: nowIso,
+      });
+    }
+    if (json.playbook?.byRole) {
+      inMemoryStageCache.set(cacheKey(projectId, 'playbook'), {
+        stageKey: 'playbook',
+        status: 'COMPLETED',
+        version: Number(json.playbook.version || 1),
+        payload: { byRole: json.playbook.byRole },
+        updatedBy: null,
+        updatedAt: nowIso,
+      });
+    }
+    if (json.ruteHarian?.routes) {
+      inMemoryStageCache.set(cacheKey(projectId, 'rute_harian'), {
+        stageKey: 'rute_harian',
+        status: 'COMPLETED',
+        version: Number(json.ruteHarian.version || 1),
+        payload: { routes: json.ruteHarian.routes },
+        updatedBy: null,
+        updatedAt: nowIso,
       });
     }
     return json;

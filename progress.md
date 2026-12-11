@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-280 | 2026-12-11 | Hapus Hardcode *The Park* di Kalender Konten, Playbook 5 Peran, Rute Harian, KB, & Pipeline
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (siap deploy `contabo-vps`)
+- Ubah: `server/project-intelligence.ts` (`buildDynamicContentCalendar`, `buildDynamicDailyRoutes`, `buildDynamicPlaybookByRole`), `server/index.ts` (`POST /api/tenant/projects/generate-stages` kini men-generate & menyimpan seluruh 5 tahap ke `project_stage_outputs`), `src/lib/projects/project-stages.ts`, `src/components/JalurProyek.tsx`, `src/components/ContentCalendarViewer.tsx`, `src/components/DailyRouteViewer.tsx`, `src/components/PlaybookViewer.tsx`, `src/components/KnowledgeBaseViewer.tsx`, `src/components/PipelinePage.tsx`, `tests/project-intelligence.test.ts`.
+- Alasan/keputusan: proyek non-The Park (seperti *Green Gumulan*, *Jomboran*) sebelumnya jatuh ke template *The Park / Solo Baru / RS Indriati / Nagoya-Osaka-Tokyo* di tahap 5–7, Knowledge Base, dan draft WA Pipeline. Kini seluruhnya di-generate dari DB proyek, unit, koordinat cluster, dan POI OSM, serta viewer otomatis men-generate ulang bila cache lama masih berisi template *The Park*.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (16 pass, 0 fail), `bun build server/index.ts --target=node` (9.20 MB) + `node --check`, `rtk bun run build` (`✓ built in 4.78s`).
+- Berikutnya: konfirmasi deploy `P-280` (backend + frontend) ke `contabo-vps`.
+
 ## P-279 | 2026-12-10 | Fix HTTP 500 `generate-stages` (Nama Kolom SQL `project_type`, `cluster`, `price_cash`) & Hapus Fallback Template Palsu Surat Cinta
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & siap deploy `contabo-vps`)

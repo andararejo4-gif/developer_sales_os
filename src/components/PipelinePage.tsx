@@ -1101,7 +1101,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const draft = (
       customDrafts[draftKey] ??
       lead.latest_analysis?.followup_draft_message ??
-      `Selamat sore ${lead.full_name}, saya ${user.name} dari The Park Townhouse Sukoharjo.`
+      `Selamat sore ${lead.full_name}, saya ${user.name} dari ${user.proyek || 'tim pemasaran kami'}.`
     ).trim();
 
     if (!draft) {
@@ -2245,7 +2245,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             const draftMsg =
               customDrafts[draftKey] ??
               analysis?.followup_draft_message ??
-              `Selamat sore ${lead.full_name}, saya ${user.name} dari The Park Townhouse Sukoharjo.`;
+              `Selamat sore ${lead.full_name}, saya ${user.name} dari ${user.proyek || 'tim pemasaran kami'}.`;
             const noReplyNeeded = !isAiWorking && isNoReplyNeeded(lead);
             const chatTurns = lead.chat_turns || [];
             const isCustMsgLong =
