@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-301 | 2026-12-11 | Fix Playbook/Kalender/Rute/Kompetitor `the-park-sukoharjo` & Tambah Fitur Atur Jatah Kavling KSO
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy bersama `P-300` ke `contabo-vps`)
+- Ubah: `src/components/ContentCalendarViewer.tsx`, `src/components/PlaybookViewer.tsx`, `src/components/DailyRouteViewer.tsx` (cek ID `the-park-sukoharjo` || `proj-the-park-01` agar proyek *The Park* tidak dianggap stale/kosong), `src/components/MarketResearchViewer.tsx` (tab *Kompetitor* menampilkan seluruh kompetitor meski filter radius di tab *Fasilitas Publik* aktif), `server/kso.ts` (`upsertKsoUnitAllocation`), `server/index.ts` (`POST /api/v2/kso/unit-allocations` + audit log), `src/components/kso/KsoAgreementAdminPanel.tsx` (bagian *4. Atur Jatah Kavling Pemilik Lahan (Jatah Anda)* untuk SM/Admin/Direksi).
+- Alasan/keputusan: proyek *The Park* memakai ID `the-park-sukoharjo` (bukan `proj-the-park-01`), sehingga sebelumnya terhapus oleh guard stale dan role `SE` tidak bisa generate ulang; tab *Kompetitor* juga ikut terfilter oleh radius tab sebelah; dan SM/Admin kini bisa menandai unit *Jatah Anda* di portal KSO.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 2.49s`), deploy backend + frontend (`P-300` + `P-301`) ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-300 | 2026-12-11 | Tampilkan Nama Pembeli / Lead (Tanpa No. HP / PII) saat Unit Diklik di Portal Landowner
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

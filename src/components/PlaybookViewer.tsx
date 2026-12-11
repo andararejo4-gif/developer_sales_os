@@ -68,9 +68,12 @@ export function PlaybookViewer({
       : loadPersistedState<PlaybookRole>(`devos_playbook_role_${projectId}`, initialRole)
   );
   const effectiveRole: PlaybookRole = isSeOnly ? 'SE' : role;
+  const isTheParkProject = (pid: string): boolean =>
+    pid === 'the-park-sukoharjo' || pid === 'proj-the-park-01';
+
   const isStalePlaybookForProject = (plan: PlaybookPlan | null | undefined, pid: string): boolean => {
     if (!plan) return true;
-    if (pid === 'proj-the-park-01') return false;
+    if (isTheParkProject(pid)) return false;
     const sample = JSON.stringify(plan).slice(0, 3000);
     return /The Park|Solo Baru|RS Indriati|Nagoya|Osaka|Tokyo/i.test(sample);
   };
@@ -101,7 +104,7 @@ export function PlaybookViewer({
         setPlaybook(getPlaybook(projectId, effectiveRole, isDemoMode));
         return;
       }
-      if (projectId !== 'proj-the-park-01') {
+      if (!isTheParkProject(projectId)) {
         const gen = await generateProjectIntelligenceStages(projectId, ['playbook']);
         if (cancelled || !gen.ok || !gen.playbook?.byRole) return;
         const dynamicPlans = gen.playbook.byRole as Record<string, PlaybookPlan>;

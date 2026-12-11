@@ -214,6 +214,7 @@ import {
   listKsoAgreements,
   recordKsoSettlement,
   revertKsoSettlement,
+  upsertKsoUnitAllocation,
   upsertKsoAgreement,
   upsertKsoLegalMilestone,
 } from './kso';
@@ -2583,6 +2584,41 @@ const server = http.createServer(async (req, res) => {
         actorEmail: user.email,
       });
       sendJson(res, 200, { ok: true, milestone });
+      return;
+    }
+
+    if (pathname === '/api/v2/kso/unit-allocations' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya SM/Admin/Direksi yang dapat mengatur jatah kavling pemilik lahan.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const agreementId = String(body.agreementId || '').trim();
+      const projectId = String(body.projectId || '').trim();
+      const unitCode = String(body.unitCode || '').trim();
+      const allocationOwner = String(body.allocationOwner || '').toUpperCase() === 'LANDOWNER' ? 'LANDOWNER' : 'DEVELOPER';
+      if (!agreementId || !projectId || !unitCode) {
+        sendJson(res, 400, { ok: false, error: 'agreementId, projectId, dan unitCode wajib diisi.' });
+        return;
+      }
+      const allocation = await upsertKsoUnitAllocation({
+        tenantId: user.tenantId,
+        agreementId,
+        projectId,
+        unitCode,
+        allocationOwner,
+      });
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'KSO_UNIT_ALLOCATION',
+        targetId: `${projectId}:${unitCode}`,
+        afterData: { allocationOwner },
+      });
+      sendJson(res, 200, { ok: true, allocation });
       return;
     }
 

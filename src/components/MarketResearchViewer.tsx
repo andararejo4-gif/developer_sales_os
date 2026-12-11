@@ -729,7 +729,7 @@ export function MarketResearchViewer({
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {filteredCompetitors.map((comp) => {
+                {(filteredCompetitors.length > 0 ? filteredCompetitors : report.competitors).map((comp) => {
                   const strengthsList =
                     comp.strengths.length > 1
                       ? comp.strengths

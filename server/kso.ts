@@ -775,6 +775,28 @@ export async function revertKsoSettlement(params: {
   return { deleted, nextUnitStatus };
 }
 
+export async function upsertKsoUnitAllocation(params: {
+  tenantId: string;
+  agreementId: string;
+  projectId: string;
+  unitCode: string;
+  allocationOwner: 'DEVELOPER' | 'LANDOWNER';
+}) {
+  const owner = params.allocationOwner === 'LANDOWNER' ? 'LANDOWNER' : 'DEVELOPER';
+  const rows = await sql`
+    INSERT INTO sales_os.kso_unit_allocations (
+      tenant_id, agreement_id, project_id, unit_code, allocation_owner
+    ) VALUES (
+      ${params.tenantId}, ${params.agreementId}::uuid, ${params.projectId}, ${params.unitCode}, ${owner}
+    )
+    ON CONFLICT (agreement_id, unit_code) DO UPDATE SET
+      allocation_owner = EXCLUDED.allocation_owner,
+      updated_at = NOW()
+    RETURNING *
+  `;
+  return rows[0];
+}
+
 export async function upsertKsoLegalMilestone(params: {
   tenantId: string;
   projectId: string;
@@ -853,4 +875,26 @@ export async function revertKsoSettlement(params: {
   }
 
   return { deleted, nextUnitStatus };
+}
+
+export async function upsertKsoUnitAllocation(params: {
+  tenantId: string;
+  agreementId: string;
+  projectId: string;
+  unitCode: string;
+  allocationOwner: 'DEVELOPER' | 'LANDOWNER';
+}) {
+  const owner = params.allocationOwner === 'LANDOWNER' ? 'LANDOWNER' : 'DEVELOPER';
+  const rows = await sql`
+    INSERT INTO sales_os.kso_unit_allocations (
+      tenant_id, agreement_id, project_id, unit_code, allocation_owner
+    ) VALUES (
+      ${params.tenantId}, ${params.agreementId}::uuid, ${params.projectId}, ${params.unitCode}, ${owner}
+    )
+    ON CONFLICT (agreement_id, unit_code) DO UPDATE SET
+      allocation_owner = EXCLUDED.allocation_owner,
+      updated_at = NOW()
+    RETURNING *
+  `;
+  return rows[0];
 }

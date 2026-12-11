@@ -141,9 +141,12 @@ export function ContentCalendarViewer({
     };
   });
 
+  const isTheParkProject = (pid: string): boolean =>
+    pid === 'the-park-sukoharjo' || pid === 'proj-the-park-01';
+
   const isStaleCalendarForProject = (cal: ContentCalendarPlan | null | undefined, pid: string): boolean => {
     if (!cal || !Array.isArray(cal.slots) || cal.slots.length === 0) return true;
-    if (pid === 'proj-the-park-01') return false;
+    if (isTheParkProject(pid)) return false;
     const sample = JSON.stringify(cal.slots.slice(0, 6));
     return /The Park|Solo Baru|RS Indriati|Solo Raya/i.test(sample);
   };
@@ -162,7 +165,7 @@ export function ContentCalendarViewer({
       setCalendar(saved);
       return;
     }
-    if (projectId !== 'proj-the-park-01') {
+    if (!isTheParkProject(projectId)) {
       // Tunggu hasil fetch/generate dari backend agar tidak menampilkan template The Park.
       setCalendar(null);
       return;
@@ -195,7 +198,7 @@ export function ContentCalendarViewer({
         savePersistedState(`devos_cal_plan_${projectId}`, stored);
         return;
       }
-      if (projectId !== 'proj-the-park-01') {
+      if (!isTheParkProject(projectId)) {
         const gen = await generateProjectIntelligenceStages(projectId, ['kalender_konten']);
         if (cancelled || !gen.ok || !gen.kalenderKonten?.calendar) return;
         const nextCal = gen.kalenderKonten.calendar as ContentCalendarPlan;

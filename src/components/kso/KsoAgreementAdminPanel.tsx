@@ -65,7 +65,8 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
 
   const [settlementAgreementId, setSettlementAgreementId] = useState('');
   const [settlementUnit, setSettlementUnit] = useState('');
-  const [unitOptions, setUnitOptions] = useState<{ code: string; label: string }[]>([]);
+  const [unitOptions, setUnitOptions] = useState<{ code: string; label: string; allocationOwner: string }[]>([]);
+  const [togglingUnitCode, setTogglingUnitCode] = useState<string | null>(null);
   const [settlementGross, setSettlementGross] = useState(50000000);
   const [settlementMilestone, setSettlementMilestone] = useState<'BOOKING' | 'DP' | 'KPR_DISBURSEMENT' | 'CASH_TERMIN'>('DP');
   const [settlementStatus, setSettlementStatus] = useState<'ESCROW' | 'PAID'>('ESCROW');
@@ -118,6 +119,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           json.units.map((u: any) => ({
             code: String(u.unitCode),
             label: `${u.unitCode} (${u.cluster})`,
+            allocationOwner: String(u.allocationOwner || 'DEVELOPER').toUpperCase(),
           })),
         );
       })
@@ -309,6 +311,48 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
       showMsg(msg, 'error');
     } finally {
       setRevertingId(null);
+    }
+  };
+
+  const handleToggleUnitAllocation = async (unitCode: string, currentOwner: string) => {
+    const activeAg =
+      agreements.find((a) => String(a.id) === settlementAgreementId) || agreements[0];
+    if (!activeAg) {
+      showMsg('Buat kontrak KSO terlebih dahulu sebelum mengatur jatah kavling.', 'error');
+      return;
+    }
+    const nextOwner = currentOwner === 'LANDOWNER' ? 'DEVELOPER' : 'LANDOWNER';
+    setTogglingUnitCode(unitCode);
+    try {
+      const res = await fetch('/api/v2/kso/unit-allocations', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({
+          agreementId: activeAg.id,
+          projectId,
+          unitCode,
+          allocationOwner: nextOwner,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok) {
+        setUnitOptions((prev) =>
+          prev.map((u) => (u.code === unitCode ? { ...u, allocationOwner: nextOwner } : u)),
+        );
+        showMsg(
+          nextOwner === 'LANDOWNER'
+            ? `${unitCode} ditandai sebagai Jatah Pemilik Lahan (Jatah Anda).`
+            : `${unitCode} dikembalikan menjadi Jatah Penjualan Developer.`,
+          'success',
+        );
+      } else {
+        showMsg(json.error || `Gagal memperbarui jatah kavling (HTTP ${res.status}).`, 'error');
+      }
+    } catch {
+      showMsg('Koneksi gagal saat menyimpan jatah kavling.', 'error');
+    } finally {
+      setTogglingUnitCode(null);
     }
   };
 
@@ -799,6 +843,43 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             </div>
           )}
         </form>
+      </div>
+
+      {/* 4. Atur Jatah Kavling Pemilik Lahan (Jatah Anda) */}
+      <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
+            <Landmark className="size-4 text-amber-600" aria-hidden="true" /> 4. Atur Jatah Kavling Pemilik Lahan (Jatah Anda)
+          </h3>
+          <span className="text-xs text-warmmuted">
+            Klik kavling untuk menandai / melepas status <strong>Jatah Anda</strong> di Portal Pemilik Lahan
+          </span>
+        </div>
+        {unitOptions.length === 0 ? (
+          <p className="text-xs text-warmmuted py-2">Belum ada unit terdaftar pada proyek ini.</p>
+        ) : (
+          <div className="flex flex-wrap gap-2">
+            {unitOptions.map((u) => {
+              const isLandowner = u.allocationOwner === 'LANDOWNER';
+              return (
+                <button
+                  key={u.code}
+                  type="button"
+                  disabled={togglingUnitCode === u.code}
+                  onClick={() => handleToggleUnitAllocation(u.code, u.allocationOwner)}
+                  className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all cursor-pointer disabled:opacity-50 ${
+                    isLandowner
+                      ? 'bg-amber-100 border-amber-400 text-amber-950 ring-1 ring-amber-400/50'
+                      : 'bg-sandstone/40 border-warmborder text-espresso hover:bg-sandstone'
+                  }`}
+                >
+                  <span>{u.code}</span>
+                  {isLandowner && <span className="ml-1.5 text-[10px] font-black text-terracotta">· Jatah Anda</span>}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Riwayat Mutasi Bagi Hasil & Pembalikan Status Unit */}

@@ -96,16 +96,19 @@ export function DailyRouteViewer({
     return loadPersistedState<string>(`devos_route_day_${projectId}`, 'Senin');
   });
 
+  const isTheParkProject = (pid: string): boolean =>
+    pid === 'the-park-sukoharjo' || pid === 'proj-the-park-01';
+
   const isStaleWaypointsForProject = (wps: unknown, pid: string): boolean => {
     if (!Array.isArray(wps) || wps.length === 0) return true;
-    if (pid === 'proj-the-park-01') return false;
+    if (isTheParkProject(pid)) return false;
     const sample = JSON.stringify(wps.slice(0, 4));
     return /The Park|Solo Baru|RS Indriati|Trangsan|Satya Negara|Pakuwon Mall|BSI KC/i.test(sample);
   };
 
   const isStaleRouteForProject = (plan: DailyRoutePlan | null | undefined, pid: string): boolean => {
     if (!plan || !Array.isArray(plan.waypoints) || plan.waypoints.length === 0) return true;
-    if (pid === 'proj-the-park-01') return false;
+    if (isTheParkProject(pid)) return false;
     return isStaleWaypointsForProject(plan.waypoints, pid);
   };
 
@@ -190,7 +193,7 @@ export function DailyRouteViewer({
 
   const effectiveWaypoints: CustomWaypoint[] = isRainMode
     ? safeWaypoints.map((w) => {
-        const matchedIndoor = projectId === 'proj-the-park-01' ? indoorSubstitutes[w.name] : undefined;
+        const matchedIndoor = isTheParkProject(projectId) ? indoorSubstitutes[w.name] : undefined;
         return {
           ...w,
           name: matchedIndoor || `${w.name} (Zona Indoor / Beratap)`,
@@ -206,7 +209,7 @@ export function DailyRouteViewer({
   };
 
   useEffect(() => {
-    if (projectId === 'proj-the-park-01') {
+    if (isTheParkProject(projectId)) {
       setServerRoutes(null);
       return;
     }
@@ -246,7 +249,7 @@ export function DailyRouteViewer({
         : fallbackPlan.waypoints;
     setWaypoints(initialWps);
 
-    if (projectId === 'proj-the-park-01') {
+    if (isTheParkProject(projectId)) {
       fetch(`/api/se/routes?day=${encodeURIComponent(selectedDay)}`, {
         headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
       })
