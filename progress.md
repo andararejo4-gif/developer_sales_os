@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-289 | 2026-12-11 | Hapus Duplikasi Menu `KSO Pemilik Lahan` di Sidebar `DIREKSI`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/App.tsx` (hapus tombol `KSO Pemilik Lahan` duplikat di blok `{role === 'DIREKSI' && (...)}` pada `renderSidebarNav()`).
+- Alasan/keputusan: di blok sidebar `DIREKSI`, `KSO Pemilik Lahan` muncul dua kali (sebelum dan sesudah `Jalur Proyek (8 Tahap)`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.89s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-288 | 2026-12-11 | Siteplan & Simulator KPR Dinamis di `KnowledgeBaseViewer` (Hapus Hardcode 35 Unit / Nagoya-Osaka-Tokyo)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
