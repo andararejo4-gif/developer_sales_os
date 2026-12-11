@@ -2523,6 +2523,8 @@ const server = http.createServer(async (req, res) => {
         disbursementStatus: (String(body.disbursementStatus || 'ESCROW') as any),
         transferReceiptUrl: body.transferReceiptUrl ? String(body.transferReceiptUrl) : '',
         notes: body.notes ? String(body.notes) : '',
+        leadId: body.leadId ? String(body.leadId) : undefined,
+        buyerName: body.buyerName ? String(body.buyerName) : undefined,
         actorEmail: user.email,
       });
       sendJson(res, 201, { ok: true, settlement });

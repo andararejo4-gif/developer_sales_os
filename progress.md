@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-304 | 2026-12-11 | Hubungkan Catat Termin KSO (SM/Admin) ke Lead Pipeline
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `server/kso.ts` (`getKsoProjectSiteplan` mengembalikan `leadOptions` untuk non-Landowner, & `recordKsoSettlement` menerima `leadId`/`buyerName` lalu menyinkronkan `unit_interest` & `stage` di `sales_os.pipeline_leads`), `server/index.ts` (teruskan `leadId` & `buyerName` pada `POST /api/v2/kso/settlements`), `src/components/kso/KsoAgreementAdminPanel.tsx` (dropdown *Pilih pembeli atau lead dari Pipeline* pada form *2. Catat Termin Bagi Hasil*).
+- Alasan/keputusan: saat SM/Admin mencatat mutasi KSO, nama pembeli/lead dari Pipeline langsung terhubung ke kavling dan tampil di pop-up Portal Pemilik Lahan (tanpa PII).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 2.45s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-303 | 2026-12-11 | Pop-up Interaktif Detail Kavling (Desktop & Mobile) di Portal Landowner
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

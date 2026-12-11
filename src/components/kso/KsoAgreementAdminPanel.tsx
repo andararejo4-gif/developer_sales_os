@@ -66,6 +66,8 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   const [settlementAgreementId, setSettlementAgreementId] = useState('');
   const [settlementUnit, setSettlementUnit] = useState('');
   const [unitOptions, setUnitOptions] = useState<{ code: string; label: string; allocationOwner: string }[]>([]);
+  const [leadOptions, setLeadOptions] = useState<Array<{ id: string; fullName: string; unitInterest: string; stage: string; salesName: string }>>([]);
+  const [settlementLeadId, setSettlementLeadId] = useState('');
   const [togglingUnitCode, setTogglingUnitCode] = useState<string | null>(null);
   const [settlementGross, setSettlementGross] = useState(50000000);
   const [settlementMilestone, setSettlementMilestone] = useState<'BOOKING' | 'DP' | 'KPR_DISBURSEMENT' | 'CASH_TERMIN'>('DP');
@@ -122,6 +124,9 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             allocationOwner: String(u.allocationOwner || 'DEVELOPER').toUpperCase(),
           })),
         );
+        if (Array.isArray(json.leadOptions)) {
+          setLeadOptions(json.leadOptions);
+        }
       })
       .catch(() => {});
   }, [projectId]);
@@ -243,6 +248,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
     }
     setSaving(true);
     try {
+      const selectedLead = leadOptions.find((l) => l.id === settlementLeadId);
       const res = await fetch('/api/v2/kso/settlements', {
         method: 'POST',
         credentials: 'include',
@@ -254,6 +260,8 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           paymentMilestone: settlementMilestone,
           grossInflow: Number(settlementGross || 0),
           disbursementStatus: settlementStatus,
+          ...(settlementLeadId ? { leadId: settlementLeadId } : {}),
+          ...(selectedLead?.fullName ? { buyerName: selectedLead.fullName } : {}),
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -719,6 +727,19 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             {unitOptions.map((u) => (
               <option key={u.code} value={u.code}>
                 {u.label}
+              </option>
+            ))}
+          </select>
+          <select
+            aria-label="Pilih pembeli atau lead dari Pipeline"
+            value={settlementLeadId}
+            onChange={(e) => setSettlementLeadId(e.target.value)}
+            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
+          >
+            <option value="">Hubungkan Pembeli / Lead (Opsional)</option>
+            {leadOptions.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.fullName}{l.unitInterest ? ` · ${l.unitInterest}` : ''}{l.salesName ? ` (${l.salesName})` : ''}
               </option>
             ))}
           </select>

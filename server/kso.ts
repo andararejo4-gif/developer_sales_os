@@ -475,10 +475,9 @@ export async function getKsoProjectSiteplan(params: {
       WHERE tenant_id = ${params.tenantId}
     `,
     sql`
-      SELECT full_name, unit_interest, stage, payment_scheme, owner_se_name
+      SELECT id, full_name, unit_interest, stage, payment_scheme, owner_se_name
       FROM sales_os.pipeline_leads
       WHERE tenant_id = ${params.tenantId}
-        AND COALESCE(unit_interest, '') <> ''
       ORDER BY updated_at DESC NULLS LAST, created_at DESC
     `.catch(() => []),
   ]);
@@ -543,7 +542,18 @@ export async function getKsoProjectSiteplan(params: {
     };
   });
 
-  return { agreement, units: items };
+  const leadOptions = isLandownerRole(params.role)
+    ? []
+    : (pipelineLeads as any[]).map((l) => ({
+        id: String(l.id || ''),
+        fullName: String(l.full_name || '').trim(),
+        unitInterest: String(l.unit_interest || '').trim(),
+        stage: String(l.stage || '').trim(),
+        paymentScheme: String(l.payment_scheme || '').trim(),
+        salesName: String(l.owner_se_name || '').trim(),
+      })).filter((l) => l.fullName);
+
+  return { agreement, units: items, leadOptions };
 }
 
 export async function getKsoProjectSettlements(params: {
@@ -670,6 +680,8 @@ export async function recordKsoSettlement(params: {
   disbursementStatus?: 'ESCROW' | 'PAID';
   transferReceiptUrl?: string;
   notes?: string;
+  leadId?: string;
+  buyerName?: string;
   actorEmail: string;
 }) {
   const agRows = await sql`
@@ -698,6 +710,7 @@ export async function recordKsoSettlement(params: {
       : Math.round((netBase * Number(ag.share_percentage || 0)) / 100);
 
   const status = params.disbursementStatus === 'PAID' ? 'PAID' : 'ESCROW';
+  const noteText = params.notes || (params.buyerName ? `Pembeli: ${params.buyerName}` : '');
   const rows = await sql`
     INSERT INTO sales_os.kso_settlements (
       tenant_id, agreement_id, project_id, unit_code, payment_milestone,
@@ -706,17 +719,17 @@ export async function recordKsoSettlement(params: {
     ) VALUES (
       ${params.tenantId}, ${params.agreementId}::uuid, ${params.projectId}, ${params.unitCode || '-'},
       ${params.paymentMilestone}, ${gross}, ${deductions}, ${entitlement},
-      ${status}, ${params.transferReceiptUrl || ''}, ${params.notes || ''},
+      ${status}, ${params.transferReceiptUrl || ''}, ${noteText},
       ${status === 'PAID' ? new Date().toISOString() : null}, ${params.actorEmail}
     )
     RETURNING *
   `;
   const cleanUnitCode = String(params.unitCode || '').trim();
+  const nextUnitStatus =
+    params.paymentMilestone === 'KPR_DISBURSEMENT' || status === 'PAID'
+      ? 'SOLD'
+      : 'BOOKING';
   if (cleanUnitCode && cleanUnitCode !== '-') {
-    const nextUnitStatus =
-      params.paymentMilestone === 'KPR_DISBURSEMENT' || status === 'PAID'
-        ? 'SOLD'
-        : 'BOOKING';
     await sql`
       UPDATE sales_os.project_units
       SET status = ${nextUnitStatus}, updated_at = NOW()
@@ -725,6 +738,22 @@ export async function recordKsoSettlement(params: {
         AND LOWER(unit_code) = LOWER(${cleanUnitCode})
         AND LOWER(COALESCE(status, 'AVAILABLE')) NOT IN ('sold', 'terjual', 'contract')
     `;
+  }
+  const cleanLeadId = String(params.leadId || '').trim();
+  if (cleanLeadId && cleanUnitCode && cleanUnitCode !== '-') {
+    const nextLeadStage = nextUnitStatus === 'SOLD' ? 'CLOSED_WON' : 'BOOKING';
+    await sql`
+      UPDATE sales_os.pipeline_leads
+      SET unit_interest = ${cleanUnitCode},
+          stage = CASE
+            WHEN stage IN ('CLOSED_WON', 'AKAD') THEN stage
+            ELSE ${nextLeadStage}
+          END,
+          booking_fee_paid = TRUE,
+          updated_at = NOW()
+      WHERE id = ${cleanLeadId}::uuid
+        AND tenant_id = ${params.tenantId}
+    `.catch(() => {});
   }
   return rows[0];
 }
