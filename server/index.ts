@@ -6595,6 +6595,7 @@ const server = http.createServer(async (req, res) => {
         projectId: body.projectId !== undefined ? String(body.projectId) : undefined,
         isActive: body.isActive !== undefined ? Boolean(body.isActive) : undefined,
         password: body.password !== undefined ? String(body.password) : undefined,
+        tenantId: body.tenantId !== undefined ? String(body.tenantId) : undefined,
       });
       if (!result.ok) {
         sendJson(res, 400, result);

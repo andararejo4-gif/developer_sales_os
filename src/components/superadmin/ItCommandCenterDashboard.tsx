@@ -454,11 +454,44 @@ export function ItCommandCenterDashboard({
     setFormRole(u.role);
   };
 
-  const handleSaveUser = (e: React.FormEvent) => {
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingUser) return;
 
     const { user, devId, projId } = editingUser;
+    const session = loadAuthSession();
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json',
+      ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      ...(devId ? { 'X-Impersonate-Tenant': devId } : {}),
+    };
+
+    if (user) {
+      try {
+        const res = await fetch('/api/org/users', {
+          method: 'PATCH',
+          credentials: 'include',
+          headers,
+          body: JSON.stringify({
+            userId: user.id,
+            name: formName,
+            email: formEmail,
+            phone: formPhone,
+            role: formRole,
+            projectId: projId,
+            tenantId: devId,
+          }),
+        });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok || !json.ok) {
+          triggerToast(json.error || `Gagal menyimpan perubahan akun (HTTP ${res.status}).`);
+          return;
+        }
+      } catch {
+        triggerToast('Koneksi gagal saat menyimpan perubahan akun ke server.');
+        return;
+      }
+    }
 
     setHierarchyData((prev) =>
       prev.map((dev) => {
@@ -529,8 +562,27 @@ export function ItCommandCenterDashboard({
     setEditingUser(null);
   };
 
-  const handleDeleteUser = (userId: string, devId: string, projId: string) => {
+  const handleDeleteUser = async (userId: string, devId: string, projId: string) => {
     if (!confirm('Yakin ingin menghapus akun ini dari database proyek?')) return;
+    const session = loadAuthSession();
+    try {
+      const res = await fetch(`/api/org/users?id=${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: {
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+          ...(devId ? { 'X-Impersonate-Tenant': devId } : {}),
+        },
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) {
+        triggerToast(json.error || `Gagal menghapus akun (HTTP ${res.status}).`);
+        return;
+      }
+    } catch {
+      triggerToast('Koneksi gagal saat menghapus akun dari server.');
+      return;
+    }
     setHierarchyData((prev) =>
       prev.map((dev) => {
         if (dev.id !== devId) return dev;

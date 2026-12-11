@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-292 | 2026-12-11 | Persist Edit & Hapus User `ItCommandCenterDashboard` ke Backend (`PATCH`/`DELETE /api/org/users`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (`handleSaveUser` & `handleDeleteUser` kini memanggil `PATCH`/`DELETE /api/org/users` dengan header `Authorization` + `X-Impersonate-Tenant`), `server/auth.ts` (`updateTenantUser` menerima `tenantId` opsional untuk `SUPERADMIN`/`SUPERADMIN_IT`), `server/index.ts` (teruskan `body.tenantId` ke `updateTenantUser`).
+- Alasan/keputusan: sebelumnya *Edit Akun* & *Hapus Akun* di panel *Hierarki Tenant & Support* hanya mengubah state React di memori browser tanpa memanggil API, sehingga kembali ke role lama (`SALES_PARTNER`) saat refresh.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 3.40s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-291 | 2026-12-11 | Bersihkan Hash `#section` Saat Navigasi & Jangan Paksa `dashboard` di Rute Non-Dashboard
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

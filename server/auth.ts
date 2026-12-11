@@ -1243,6 +1243,7 @@ export async function updateTenantUser(
     projectId?: string;
     isActive?: boolean;
     password?: string;
+    tenantId?: string;
   }
 ) {
   if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
@@ -1252,10 +1253,15 @@ export async function updateTenantUser(
     return { ok: false as const, error: 'Tidak dapat menonaktifkan akun Anda sendiri.' };
   }
 
+  const targetTenantId =
+    ['SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role) && params.tenantId
+      ? params.tenantId
+      : actor.tenantId;
+
   const existingRows = await sql`
     SELECT id, email, role
     FROM sales_os.app_users
-    WHERE id = ${targetUserId}::uuid AND tenant_id = ${actor.tenantId}
+    WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId}
     LIMIT 1
   `;
   if (existingRows.length === 0) {
@@ -1318,7 +1324,7 @@ export async function updateTenantUser(
       password_hash = COALESCE(${nextPasswordHash}, password_hash),
       updated_at = NOW()
     WHERE id = ${targetUserId}::uuid
-      AND tenant_id = ${actor.tenantId}
+      AND tenant_id = ${targetTenantId}
     RETURNING id, email, name, role, tenant_id, project_id, phone, is_active, totp_enabled, created_at
   `;
 
