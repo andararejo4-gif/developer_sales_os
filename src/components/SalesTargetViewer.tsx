@@ -290,13 +290,13 @@ export function SalesTargetViewer({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-6">
+        <div className="p-6 overflow-y-auto flex-1 bg-sandstone space-y-6">
           {/* Banner Otoritas Peran */}
           <div
             className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
               canEditScenario
-                ? 'bg-amber-50/80 border-amber-200 text-amber-900'
-                : 'bg-stone-100 border-warmborder text-warmmuted'
+                ? 'bg-white border-terracotta/40 text-warmmuted'
+                : 'bg-white border-warmborder text-warmmuted'
             }`}
           >
             <div className="flex items-center gap-2.5">
@@ -512,10 +512,10 @@ export function SalesTargetViewer({
                     <th className="py-3 px-3">Kumulatif</th>
                     <th className="py-3 px-3">Sisa Unit</th>
                     <th className="py-3 px-4">Target Omset</th>
-                    <th className="py-3 px-3 bg-amber-50/50 text-terracotta">Booking (1.5x)</th>
-                    <th className="py-3 px-3 bg-amber-50/50 text-terracotta">Survei (6x)</th>
-                    <th className="py-3 px-3 bg-amber-50/50 text-terracotta">Kontak (40x)</th>
-                    <th className="py-3 px-3 bg-amber-50/50 text-terracotta">Leads (120x)</th>
+                    <th className="py-3 px-3 bg-sandstone/70 text-terracotta">Booking (1.5x)</th>
+                    <th className="py-3 px-3 bg-sandstone/70 text-terracotta">Survei (6x)</th>
+                    <th className="py-3 px-3 bg-sandstone/70 text-terracotta">Kontak (40x)</th>
+                    <th className="py-3 px-3 bg-sandstone/70 text-terracotta">Leads (120x)</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-warmborder">
@@ -530,16 +530,16 @@ export function SalesTargetViewer({
                       <td className="py-3 px-4 font-mono font-bold text-olive">
                         {formatRupiah(row.monthlyRevenueIdr)}
                       </td>
-                      <td className="py-3 px-3 bg-amber-50/30 font-bold text-espresso">
+                      <td className="py-3 px-3 bg-sandstone/30 font-bold text-espresso">
                         {row.reverseFunnel.requiredBookings}
                       </td>
-                      <td className="py-3 px-3 bg-amber-50/30 font-bold text-espresso">
+                      <td className="py-3 px-3 bg-sandstone/30 font-bold text-espresso">
                         {row.reverseFunnel.requiredSiteVisits}
                       </td>
-                      <td className="py-3 px-3 bg-amber-50/30 font-medium text-warmmuted">
+                      <td className="py-3 px-3 bg-sandstone/30 font-medium text-warmmuted">
                         {row.reverseFunnel.requiredContacts}
                       </td>
-                      <td className="py-3 px-3 bg-amber-50/30 font-medium text-warmmuted">
+                      <td className="py-3 px-3 bg-sandstone/30 font-medium text-warmmuted">
                         {row.reverseFunnel.requiredLeads}
                       </td>
                     </tr>

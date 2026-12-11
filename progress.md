@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-302 | 2026-12-11 | Fix Kontras Mode Gelap Banner & Tabel `SalesTargetViewer`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/SalesTargetViewer.tsx` (ganti latar body `bg-[#FBF9F5]` -> `bg-sandstone`, banner otoritas `bg-amber-50/80`/`bg-stone-100` -> `bg-white border-terracotta/40`, dan header/sel tabel `bg-amber-50/*` -> `bg-sandstone/*` agar teks `text-espresso` & `text-warmmuted` terbaca jelas di dark theme).
+- Alasan/keputusan: di mode gelap, latar statis krem/amber terang membuat teks terang di dalam banner *Wewenang Pengaturan Skenario: Sales Manager (SM)* tidak terlihat.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.65s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-301 | 2026-12-11 | Fix Playbook/Kalender/Rute/Kompetitor `the-park-sukoharjo` & Tambah Fitur Atur Jatah Kavling KSO
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy bersama `P-300` ke `contabo-vps`)
