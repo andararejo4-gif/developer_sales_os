@@ -1132,7 +1132,7 @@ export function ItCommandCenterDashboard({
                         onClick={() => setSelectedTier(tier)}
                         className={`p-3.5 rounded-2xl border cursor-pointer transition-all ${
                           isSelected
-                            ? `bg-purple-50/70 ${meta.border} ring-2 ring-purple-300`
+                            ? 'bg-sandstone border-purple-500 ring-2 ring-purple-500/40'
                             : 'bg-white border-warmborder hover:bg-sandstone/30'
                         }`}
                       >

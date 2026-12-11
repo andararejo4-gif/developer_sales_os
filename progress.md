@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-296 | 2026-12-11 | Fix Kontras Kartu Terpilih Modal `Override Paket Langganan Developer`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (ganti latar kartu terpilih dari `bg-purple-50/70` ke token adaptif tema `bg-sandstone border-purple-500 ring-2 ring-purple-500/40`).
+- Alasan/keputusan: pada mode gelap, `bg-purple-50/70` tetap terang sementara `text-espresso`/`text-warmmuted` berwarna terang sehingga teks di kartu terpilih tidak terbaca.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.82s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-295 | 2026-12-11 | Fix `SUPERADMIN_IT` Berubah Jadi `SE` Saat Edit/Hapus User (`X-Impersonate-Tenant`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
