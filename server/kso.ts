@@ -681,6 +681,21 @@ export async function recordKsoSettlement(params: {
     )
     RETURNING *
   `;
+  const cleanUnitCode = String(params.unitCode || '').trim();
+  if (cleanUnitCode && cleanUnitCode !== '-') {
+    const nextUnitStatus =
+      params.paymentMilestone === 'KPR_DISBURSEMENT' || status === 'PAID'
+        ? 'SOLD'
+        : 'BOOKING';
+    await sql`
+      UPDATE sales_os.project_units
+      SET status = ${nextUnitStatus}, updated_at = NOW()
+      WHERE tenant_id = ${params.tenantId}
+        AND project_id = ${params.projectId}
+        AND LOWER(unit_code) = LOWER(${cleanUnitCode})
+        AND LOWER(COALESCE(status, 'AVAILABLE')) NOT IN ('sold', 'terjual', 'contract')
+    `;
+  }
   return rows[0];
 }
 

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-286 | 2026-12-11 | Sinkronkan Status Unit (`BOOKING`/`SOLD`) saat Catat Termin KSO & Auto-Refresh Portal Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `server/kso.ts` (`recordKsoSettlement` otomatis memperbarui `sales_os.project_units.status` menjadi `SOLD` untuk `KPR_DISBURSEMENT`/`PAID` atau `BOOKING` untuk `BOOKING`/`DP`/`CASH_TERMIN` tanpa menurunkan status `SOLD`), `src/components/kso/LandownerKsoPortalPage.tsx` (tambah listener `focus`/`visibilitychange` untuk auto-refresh summary, siteplan, settlements, & milestones saat berpindah tab).
+- Alasan/keputusan: sebelumnya `recordKsoSettlement` hanya menulis ke `kso_settlements` tanpa memperbarui status kavling di `project_units`, sehingga kartu *Unit Terjual / Dipesan*, *Total Penjualan*, *Bagian Anda*, dan *Peta Kavling* di Portal Pemilik Lahan tetap `0` / `Tersedia`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.20 MB) + `node --check`, `rtk bun run build` (`✓ built in 2.60s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-285 | 2026-12-11 | Notifikasi Inline & Floating Toast pada Catat Mutasi & Progres Legalitas KSO
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

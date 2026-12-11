@@ -244,6 +244,22 @@ export const LandownerKsoPortalPage: React.FC<{
     };
   }, []);
 
+  const [refreshTick, setRefreshTick] = useState(0);
+
+  useEffect(() => {
+    const triggerRefresh = () => {
+      if (document.visibilityState === 'visible') {
+        setRefreshTick((t) => t + 1);
+      }
+    };
+    window.addEventListener('focus', triggerRefresh);
+    document.addEventListener('visibilitychange', triggerRefresh);
+    return () => {
+      window.removeEventListener('focus', triggerRefresh);
+      document.removeEventListener('visibilitychange', triggerRefresh);
+    };
+  }, []);
+
   useEffect(() => {
     if (!selectedProjectId) return;
     let active = true;
@@ -295,7 +311,7 @@ export const LandownerKsoPortalPage: React.FC<{
     return () => {
       active = false;
     };
-  }, [selectedProjectId, agreements]);
+  }, [selectedProjectId, agreements, refreshTick]);
 
   // Tutup bottom sheet & tooltip saat tombol Escape ditekan (R-32)
   useEffect(() => {
