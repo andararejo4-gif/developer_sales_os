@@ -90,6 +90,9 @@ export function navigateToView(view: DashboardView, tab?: string): void {
   const targetPath = getPathnameForView(view);
   const url = new URL(window.location.href);
   url.pathname = targetPath;
+  if (view !== 'dashboard' && view !== 'today') {
+    url.hash = '';
+  }
   if (tab) {
     url.searchParams.set('tab', tab);
   } else {

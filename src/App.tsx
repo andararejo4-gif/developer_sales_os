@@ -996,6 +996,8 @@ export default function App() {
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
+      const pathView = getViewFromPathname(window.location.pathname);
+      if (pathView !== 'dashboard' && pathView !== 'today') return;
       const hashId = window.location.hash.replace(/^#/, '');
       if (hashId) {
         setActiveView('dashboard');

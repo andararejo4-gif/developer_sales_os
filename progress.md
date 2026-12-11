@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-291 | 2026-12-11 | Bersihkan Hash `#section` Saat Navigasi & Jangan Paksa `dashboard` di Rute Non-Dashboard
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/lib/navigation/router.ts` (`navigateToView` menghapus `url.hash` saat berpindah ke view selain `dashboard`/`today`), `src/App.tsx` (efek `window.location.hash` saat mount hanya memaksa `setActiveView('dashboard')` jika pathname berada di `dashboard`/`today`).
+- Alasan/keputusan: sebelumnya `#eskalasi-persetujuan` terbawa ke `/program-referral#eskalasi-persetujuan` dan membuat efek hash mount menarik halaman kembali ke `Dashboard DIREKSI` meski URL `/program-referral`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.21s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-290 | 2026-12-11 | Samakan Menu `Mitra & Program Referral` di Sidebar Mode Lanjutan `DIREKSI`
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
