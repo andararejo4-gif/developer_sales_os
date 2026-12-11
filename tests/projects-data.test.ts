@@ -42,6 +42,22 @@ describe("Company Projects Multi-Project Architecture", () => {
     saveSelectedProjectId("andara-village");
     expect(loadSavedProjectId()).toBe("andara-village");
 
+    // Proyek DB non-seed (tidak ada di COMPANY_PROJECTS) juga harus dipertahankan saat refresh
+    const origLocalStorage = (globalThis as { localStorage?: Storage }).localStorage;
+    if (!origLocalStorage) {
+      const store = new Map<string, string>();
+      (globalThis as { localStorage?: unknown }).localStorage = {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => { store.set(k, v); },
+        removeItem: (k: string) => { store.delete(k); },
+      };
+    }
+    saveSelectedProjectId("green-gumulan");
+    expect(loadSavedProjectId()).toBe("green-gumulan");
+    if (!origLocalStorage) {
+      delete (globalThis as { localStorage?: unknown }).localStorage;
+    }
+
     // reset ke default
     saveSelectedProjectId(DEFAULT_PROJECT_ID);
     expect(loadSavedProjectId()).toBe(DEFAULT_PROJECT_ID);

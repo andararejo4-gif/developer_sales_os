@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-281 | 2026-12-11 | Pertahankan Proyek Pilihan Terakhir saat Refresh (Fix `loadSavedProjectId`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (siap deploy `contabo-vps`)
+- Ubah: `src/lib/projects/projects-data.ts` (`loadSavedProjectId` langsung mengembalikan ID proyek tersimpan di `localStorage` tanpa memfilternya terhadap daftar proyek statis `loadAllProjects()`), `tests/projects-data.test.ts` (tambah uji persistensi ID proyek DB non-seed seperti `green-gumulan`).
+- Alasan/keputusan: sebelumnya `loadSavedProjectId()` menolak ID proyek dari PostgreSQL yang tidak ada di `COMPANY_PROJECTS` statis, sehingga setiap refresh halaman langsung jatuh balik ke `the-park-sukoharjo` dan menimpa pilihan terakhir user.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/projects-data.test.ts` (8 pass, 0 fail), `rtk bun run build` (`✓ built in 2.83s`).
+- Berikutnya: deploy `P-280` + `P-281` ke `contabo-vps`.
+
 ## P-280 | 2026-12-11 | Hapus Hardcode *The Park* di Kalender Konten, Playbook 5 Peran, Rute Harian, KB, & Pipeline
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (siap deploy `contabo-vps`)

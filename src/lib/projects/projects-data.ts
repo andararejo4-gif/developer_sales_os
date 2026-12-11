@@ -460,10 +460,8 @@ let inMemoryProjectId = DEFAULT_PROJECT_ID;
 export function loadSavedProjectId(): string {
   try {
     if (typeof localStorage === "undefined") return inMemoryProjectId;
-    const saved =
-      localStorage.getItem(PROJECT_STORAGE_KEY) || inMemoryProjectId;
-    const all = loadAllProjects();
-    if (saved && all.some((p) => p.id === saved)) {
+    const saved = (localStorage.getItem(PROJECT_STORAGE_KEY) || "").trim();
+    if (saved) {
       return saved;
     }
     return inMemoryProjectId;
