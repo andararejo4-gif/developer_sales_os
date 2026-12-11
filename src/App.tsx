@@ -5982,6 +5982,7 @@ export default function App() {
           onOpenReferral: () => openView('referral'),
           onOpenGaransi: () => openView('garansi'),
           onOpenKprBank: () => openView('kpr_bank'),
+          onOpenKso: () => openView('kso'),
           onOpenControlTower: () => openView('control_tower'),
           onOpenUnitPark: () => openView('unit_park'),
           onOpenKinerjaSe: () => openView('kinerja_se'),

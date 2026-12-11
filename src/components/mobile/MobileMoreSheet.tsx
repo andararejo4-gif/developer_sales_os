@@ -33,6 +33,7 @@ import {
   Lock,
   Share2,
   Wrench,
+  Landmark,
   ReceiptText,
 } from 'lucide-react';
 import type { RoleKey, UserProfile } from '../../data';
@@ -54,6 +55,7 @@ export interface MobileMoreActions {
   onOpenReferral?: () => void;
   onOpenGaransi?: () => void;
   onOpenKprBank?: () => void;
+  onOpenKso?: () => void;
   onOpenControlTower?: () => void;
   onOpenSuperadmin: () => void;
   onOpenUnitPark?: () => void;
@@ -182,6 +184,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
     { label: 'Pantau Proses KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
+    { label: 'KSO Pemilik Lahan', subtitle: 'Akun pemilik lahan, skema bagi hasil & progres unit', icon: Landmark, onClick: actions.onOpenKso, tone: 'terracotta' },
   ];
 
   const isPlatformInternal = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
@@ -200,6 +203,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
     { label: 'Pantau Proses KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
+    { label: 'KSO Pemilik Lahan', subtitle: 'Akun pemilik lahan, skema bagi hasil & progres unit', icon: Landmark, onClick: actions.onOpenKso, tone: 'terracotta' },
   ];
 
   const isExternalPartner =
@@ -219,6 +223,15 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       icon: ShieldCheck,
       onClick: actions.onOpenSuperadmin,
       tone: 'amber',
+    });
+  }
+  if (actions.onOpenKso && (role === 'DIREKSI' || isPlatformInternal)) {
+    projectMenuItems.push({
+      label: 'KSO Pemilik Lahan',
+      subtitle: 'Akun pemilik lahan, skema bagi hasil & progres unit',
+      icon: Landmark,
+      onClick: actions.onOpenKso,
+      tone: 'terracotta',
     });
   }
 
