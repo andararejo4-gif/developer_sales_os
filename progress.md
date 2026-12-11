@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-294 | 2026-12-11 | Hapus Badge `Bagi Hasil Bersih` & `Alokasi Lahan` di Header Portal Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (hapus badge `{schemeLabel}` dan `Alokasi Lahan ...` di header Portal KSO serta konstanta `SCHEME_LABELS` yang tidak terpakai).
+- Alasan/keputusan: sesuai permintaan user agar header Portal Pemilik Lahan lebih ringkas hanya menampilkan badge `Read-Only Portal KSO`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.65s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-293 | 2026-12-11 | Hapus Teks `Rumus: 15% bersih (...)` pada Kartu `Bagian Anda` Portal Landowner
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

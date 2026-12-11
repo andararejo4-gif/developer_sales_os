@@ -135,13 +135,6 @@ const formatDateId = (raw?: string | null) => {
   }).format(d);
 };
 
-const SCHEME_LABELS: Record<string, string> = {
-  REV_SHARE_GROSS: 'Bagi Hasil Gross',
-  REV_SHARE_NET: 'Bagi Hasil Bersih',
-  UNIT_SPLIT: 'Bagi Unit / Kavling',
-  PER_UNIT_RELEASE: 'Bayar Bertahap per Unit',
-};
-
 const MILESTONE_LABELS: Record<string, string> = {
   BOOKING: 'Tanda Jadi',
   DP: 'Uang Muka (DP)',
@@ -469,10 +462,6 @@ export const LandownerKsoPortalPage: React.FC<{
   const totalPending = kpis?.totalPending ?? Math.max(0, confirmedShare - totalPaid - totalHeld);
   const hasAnyActivity = soldUnits > 0 || bookedUnits > 0 || totalSales > 0 || confirmedShare > 0 || totalPaid > 0 || totalHeld > 0;
 
-  const schemeLabel = activeAgreement
-    ? `${SCHEME_LABELS[activeAgreement.scheme_type] || activeAgreement.scheme_type} ${activeAgreement.share_percentage}%`
-    : 'Perjanjian Bagi Hasil Aktif';
-
   const formulaSummary =
     kpis?.formulaLabel ||
     (activeAgreement
@@ -684,17 +673,6 @@ export const LandownerKsoPortalPage: React.FC<{
               <Lock className="size-3.5 shrink-0" aria-hidden="true" />
               <span>Read-Only Portal KSO</span>
             </span>
-            <span className="px-3 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 text-sm font-bold">
-              {schemeLabel}
-            </span>
-            {(kpis?.payoutRules?.landInstallmentPct ?? 0) > 0 && (
-              <span className="px-3 py-1 rounded-lg bg-sandstone text-espresso border border-warmborder text-sm font-semibold">
-                Alokasi Lahan {kpis?.payoutRules?.landInstallmentPct}%
-                {(kpis?.payoutRules?.landInstallmentMonths ?? 0) > 0
-                  ? ` (${kpis?.payoutRules?.landInstallmentMonths} bln s.d. lunas)`
-                  : ''}
-              </span>
-            )}
           </div>
           <h1 className="text-xl sm:text-2xl font-extrabold text-espresso leading-snug">
             {currentProjMeta.project_name}
