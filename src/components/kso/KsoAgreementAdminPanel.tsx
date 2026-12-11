@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Landmark, Plus, CheckCircle2, ShieldCheck, Pencil, AlertCircle } from 'lucide-react';
+import { Landmark, Plus, CheckCircle2, ShieldCheck, Pencil, AlertCircle, RotateCcw } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface KsoAgreementAdminPanelProps {
@@ -38,6 +38,9 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [settlementNotice, setSettlementNotice] = useState<{ ok: boolean; text: string } | null>(null);
   const [milestoneNotice, setMilestoneNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [settlements, setSettlements] = useState<any[]>([]);
+  const [confirmRevertRow, setConfirmRevertRow] = useState<any | null>(null);
+  const [revertingId, setRevertingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [landownerEmail, setLandownerEmail] = useState('');
@@ -86,8 +89,24 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
     }
   };
 
+  const loadSettlements = async () => {
+    try {
+      const res = await fetch(`/api/v2/kso/projects/${encodeURIComponent(projectId)}/settlements`, {
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok) {
+        setSettlements(Array.isArray(json.settlements) ? json.settlements : []);
+      }
+    } catch {
+      /* ignore */
+    }
+  };
+
   useEffect(() => {
     void loadAgreements();
+    void loadSettlements();
     void fetch(`/api/v2/kso/projects/${encodeURIComponent(projectId)}/siteplan`, {
       credentials: 'include',
       headers: getAuthHeaders(),
@@ -240,6 +259,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
         const msg = `Termin ${settlementUnit.trim()} (Rp ${new Intl.NumberFormat('id-ID').format(Number(settlementGross || 0))}) berhasil dicatat.`;
         setSettlementNotice({ ok: true, text: msg });
         showMsg(msg, 'success');
+        void loadSettlements();
       } else {
         const msg = json.error || `Gagal mencatat termin KSO (HTTP ${res.status}).`;
         setSettlementNotice({ ok: false, text: msg });
@@ -251,6 +271,44 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
       showMsg(msg, 'error');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleConfirmRevertSettlement = async () => {
+    if (!confirmRevertRow?.id) return;
+    const rowId = String(confirmRevertRow.id);
+    const unitLabel = String(confirmRevertRow.unit_code || '-');
+    setRevertingId(rowId);
+    try {
+      const res = await fetch(`/api/v2/kso/settlements/${encodeURIComponent(rowId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && json.ok) {
+        const statusLabel =
+          json.nextUnitStatus === 'AVAILABLE'
+            ? 'Tersedia'
+            : json.nextUnitStatus === 'BOOKING'
+              ? 'Dipesan'
+              : 'Terjual';
+        const msg = `Mutasi ${unitLabel} dibatalkan. Status unit dikembalikan ke ${statusLabel}.`;
+        setSettlementNotice({ ok: true, text: msg });
+        showMsg(msg, 'success');
+        setConfirmRevertRow(null);
+        void loadSettlements();
+      } else {
+        const msg = json.error || `Gagal membatalkan mutasi (HTTP ${res.status}).`;
+        setSettlementNotice({ ok: false, text: msg });
+        showMsg(msg, 'error');
+      }
+    } catch {
+      const msg = 'Koneksi gagal saat membatalkan mutasi KSO.';
+      setSettlementNotice({ ok: false, text: msg });
+      showMsg(msg, 'error');
+    } finally {
+      setRevertingId(null);
     }
   };
 
@@ -742,6 +800,109 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           )}
         </form>
       </div>
+
+      {/* Riwayat Mutasi Bagi Hasil & Pembalikan Status Unit */}
+      <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
+            <RotateCcw className="size-4 text-terracotta" aria-hidden="true" /> Riwayat Mutasi Bagi Hasil ({settlements.length})
+          </h3>
+          <span className="text-xs text-warmmuted">Batalkan mutasi untuk mengembalikan status kavling</span>
+        </div>
+        {settlements.length === 0 ? (
+          <p className="text-xs text-warmmuted py-2">Belum ada mutasi bagi hasil tercatat pada proyek ini.</p>
+        ) : (
+          <div className="space-y-2">
+            {settlements.map((s) => (
+              <div
+                key={s.id}
+                className="p-3 rounded-xl bg-sandstone/40 border border-warmborder flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-espresso">{s.unit_code}</span>
+                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-warmborder text-espresso">
+                      {s.payment_milestone}
+                    </span>
+                    <span
+                      className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                        s.disbursement_status === 'PAID'
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      {s.disbursement_status === 'PAID' ? 'Sudah Cair' : 'Escrow (Ditahan)'}
+                    </span>
+                  </div>
+                  <p className="text-xs text-warmmuted tabular-nums">
+                    Masuk: <strong className="text-espresso">Rp {new Intl.NumberFormat('id-ID').format(Number(s.gross_inflow || 0))}</strong>
+                    {' · '}
+                    Hak Lahan: <strong className="text-terracotta">Rp {new Intl.NumberFormat('id-ID').format(Number(s.landowner_net_entitlement || 0))}</strong>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setConfirmRevertRow(s)}
+                  disabled={revertingId === s.id}
+                  className="px-3 min-h-9 rounded-xl border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <RotateCcw className="size-3.5" aria-hidden="true" />
+                  <span>Balikkan Status</span>
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {confirmRevertRow && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi pembalikan status mutasi KSO"
+          className="fixed inset-0 z-50 bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white border border-warmborder rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-start gap-3">
+              <div className="size-10 rounded-xl bg-rose-100 text-rose-700 grid place-items-center shrink-0">
+                <AlertCircle className="size-5" aria-hidden="true" />
+              </div>
+              <div className="space-y-1">
+                <h4 className="text-sm font-extrabold text-espresso">
+                  Konfirmasi Batalkan Mutasi &amp; Balikkan Status
+                </h4>
+                <p className="text-xs text-warmmuted leading-relaxed">
+                  Anda yakin ingin membatalkan mutasi{' '}
+                  <strong className="text-espresso">{confirmRevertRow.unit_code}</strong> ({confirmRevertRow.payment_milestone}) senilai{' '}
+                  <strong className="text-espresso tabular-nums">
+                    Rp {new Intl.NumberFormat('id-ID').format(Number(confirmRevertRow.gross_inflow || 0))}
+                  </strong>
+                  ? Jika tidak ada mutasi lain pada kavling ini, status unit akan dikembalikan ke{' '}
+                  <strong className="text-emerald-700">Tersedia</strong>.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmRevertRow(null)}
+                disabled={Boolean(revertingId)}
+                className="px-4 min-h-10 rounded-xl border border-warmborder bg-white text-espresso text-xs font-bold cursor-pointer hover:bg-sandstone disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmRevertSettlement}
+                disabled={Boolean(revertingId)}
+                className="px-4 min-h-10 rounded-xl bg-rose-600 text-white text-xs font-bold cursor-pointer hover:bg-rose-700 disabled:opacity-50"
+              >
+                {revertingId ? 'Memproses...' : 'Ya, Balikkan Status'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       {toast && (
         <div
           role="status"

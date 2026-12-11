@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-287 | 2026-12-11 | Batalkan Mutasi KSO & Kembalikan Status Unit dengan Modal Konfirmasi (SM/Admin)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `server/kso.ts` (`revertKsoSettlement` menghapus mutasi dan menghitung ulang status `project_units` menjadi `AVAILABLE`/`BOOKING`/`SOLD`), `server/index.ts` (`DELETE /api/v2/kso/settlements/:id` + audit log), `src/components/kso/KsoAgreementAdminPanel.tsx` (daftar *Riwayat Mutasi Bagi Hasil*, tombol *Balikkan Status*, & modal konfirmasi sebelum eksekusi), DB produksi (`DELETE 4` mutasi test + `UPDATE 2` unit `Nagoya A.08` & `Nagoya A.09` kembali ke `AVAILABLE`).
+- Alasan/keputusan: memudahkan SM/Admin/Direksi membatalkan salah input termin KSO dan mengembalikan status kavling secara aman dengan konfirmasi eksplisit.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.21 MB) + `node --check`, `rtk bun run build` (`✓ built in 2.58s`), deploy backend + frontend ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-286 | 2026-12-11 | Sinkronkan Status Unit (`BOOKING`/`SOLD`) saat Catat Termin KSO & Auto-Refresh Portal Landowner
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

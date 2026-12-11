@@ -699,6 +699,52 @@ export async function recordKsoSettlement(params: {
   return rows[0];
 }
 
+export async function revertKsoSettlement(params: {
+  tenantId: string;
+  settlementId: string;
+}) {
+  const deletedRows = await sql`
+    DELETE FROM sales_os.kso_settlements
+    WHERE id = ${params.settlementId}::uuid AND tenant_id = ${params.tenantId}
+    RETURNING *
+  `;
+  const deleted = deletedRows[0];
+  if (!deleted) {
+    throw new Error('Mutasi bagi hasil KSO tidak ditemukan atau sudah dibatalkan.');
+  }
+
+  const projectId = String(deleted.project_id || '');
+  const unitCode = String(deleted.unit_code || '').trim();
+  let nextUnitStatus: 'AVAILABLE' | 'BOOKING' | 'SOLD' = 'AVAILABLE';
+
+  if (projectId && unitCode && unitCode !== '-') {
+    const remaining = await sql`
+      SELECT payment_milestone, disbursement_status
+      FROM sales_os.kso_settlements
+      WHERE tenant_id = ${params.tenantId}
+        AND project_id = ${projectId}
+        AND LOWER(unit_code) = LOWER(${unitCode})
+    `;
+    if (remaining.length > 0) {
+      const hasSold = remaining.some(
+        (r: any) =>
+          String(r.payment_milestone) === 'KPR_DISBURSEMENT' ||
+          String(r.disbursement_status) === 'PAID',
+      );
+      nextUnitStatus = hasSold ? 'SOLD' : 'BOOKING';
+    }
+    await sql`
+      UPDATE sales_os.project_units
+      SET status = ${nextUnitStatus}, updated_at = NOW()
+      WHERE tenant_id = ${params.tenantId}
+        AND project_id = ${projectId}
+        AND LOWER(unit_code) = LOWER(${unitCode})
+    `;
+  }
+
+  return { deleted, nextUnitStatus };
+}
+
 export async function upsertKsoLegalMilestone(params: {
   tenantId: string;
   projectId: string;
@@ -731,4 +777,50 @@ export async function upsertKsoLegalMilestone(params: {
     RETURNING *
   `;
   return rows[0];
+}
+
+export async function revertKsoSettlement(params: {
+  tenantId: string;
+  settlementId: string;
+}) {
+  const deletedRows = await sql`
+    DELETE FROM sales_os.kso_settlements
+    WHERE id = ${params.settlementId}::uuid AND tenant_id = ${params.tenantId}
+    RETURNING *
+  `;
+  const deleted = deletedRows[0];
+  if (!deleted) {
+    throw new Error('Mutasi bagi hasil KSO tidak ditemukan atau sudah dibatalkan.');
+  }
+
+  const projectId = String(deleted.project_id || '');
+  const unitCode = String(deleted.unit_code || '').trim();
+  let nextUnitStatus: 'AVAILABLE' | 'BOOKING' | 'SOLD' = 'AVAILABLE';
+
+  if (projectId && unitCode && unitCode !== '-') {
+    const remaining = await sql`
+      SELECT payment_milestone, disbursement_status
+      FROM sales_os.kso_settlements
+      WHERE tenant_id = ${params.tenantId}
+        AND project_id = ${projectId}
+        AND LOWER(unit_code) = LOWER(${unitCode})
+    `;
+    if (remaining.length > 0) {
+      const hasSold = remaining.some(
+        (r: any) =>
+          String(r.payment_milestone) === 'KPR_DISBURSEMENT' ||
+          String(r.disbursement_status) === 'PAID',
+      );
+      nextUnitStatus = hasSold ? 'SOLD' : 'BOOKING';
+    }
+    await sql`
+      UPDATE sales_os.project_units
+      SET status = ${nextUnitStatus}, updated_at = NOW()
+      WHERE tenant_id = ${params.tenantId}
+        AND project_id = ${projectId}
+        AND LOWER(unit_code) = LOWER(${unitCode})
+    `;
+  }
+
+  return { deleted, nextUnitStatus };
 }

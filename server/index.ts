@@ -213,6 +213,7 @@ import {
   isLandownerRole,
   listKsoAgreements,
   recordKsoSettlement,
+  revertKsoSettlement,
   upsertKsoAgreement,
   upsertKsoLegalMilestone,
 } from './kso';
@@ -2524,6 +2525,42 @@ const server = http.createServer(async (req, res) => {
         actorEmail: user.email,
       });
       sendJson(res, 201, { ok: true, settlement });
+      return;
+    }
+
+    if (pathname.startsWith('/api/v2/kso/settlements/') && req.method === 'DELETE') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi yang dapat membatalkan mutasi KSO.' });
+        return;
+      }
+      const settlementId = decodeURIComponent(pathname.replace('/api/v2/kso/settlements/', '').trim());
+      if (!settlementId) {
+        sendJson(res, 400, { ok: false, error: 'ID mutasi KSO wajib diisi.' });
+        return;
+      }
+      try {
+        const result = await revertKsoSettlement({
+          tenantId: user.tenantId,
+          settlementId,
+        });
+        await recordAuditLog({
+          tenantId: user.tenantId,
+          actorEmail: user.email,
+          actorName: user.name,
+          actorRole: user.role,
+          action: 'DELETE',
+          targetEntity: 'KSO_SETTLEMENT',
+          targetId: settlementId,
+          afterData: {
+            unitCode: result.deleted.unit_code,
+            projectId: result.deleted.project_id,
+            nextUnitStatus: result.nextUnitStatus,
+          },
+        });
+        sendJson(res, 200, { ok: true, ...result });
+      } catch (err: any) {
+        sendJson(res, 404, { ok: false, error: err?.message || 'Gagal membatalkan mutasi KSO.' });
+      }
       return;
     }
 
