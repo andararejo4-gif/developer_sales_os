@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-288 | 2026-12-11 | Siteplan & Simulator KPR Dinamis di `KnowledgeBaseViewer` (Hapus Hardcode 35 Unit / Nagoya-Osaka-Tokyo)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/KnowledgeBaseViewer.tsx` (perbaiki fetch `/api/units?projectId=...` membaca `json.data` dengan header `Authorization: Bearer`, serta render *Siteplan & Denah Tipe Unit* dan dropdown *Pilih Tipe Unit* Simulator KPR secara dinamis dari unit proyek aktif di DB).
+- Alasan/keputusan: `/api/units` mengembalikan `json.data` (bukan `json.units`) dan memerlukan token Bearer, sedangkan kartu 3 cluster (*Nagoya/Osaka/Tokyo*) di tab `Siteplan & KPR` sebelumnya masih JSX statis sehingga muncul pada *Green Gumulan* dan proyek lainnya.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.69s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-287 | 2026-12-11 | Batalkan Mutasi KSO & Kembalikan Status Unit dengan Modal Konfirmasi (SM/Admin)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

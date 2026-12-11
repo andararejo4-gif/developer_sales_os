@@ -24,6 +24,7 @@ import {
   fetchProjectStageStates,
   generateProjectIntelligenceStages,
 } from '../lib/projects/project-stages';
+import { loadAuthSession } from '../lib/auth/dummy-accounts';
 
 type KbTab = 'facts' | 'unit_sim';
 const VALID_KB_TABS: KbTab[] = ['facts', 'unit_sim'];
@@ -127,6 +128,10 @@ export const KnowledgeBaseViewer: React.FC<{
   const [dynamicUnitCatalog, setDynamicUnitCatalog] = useState<
     Array<{ label: string; priceKprIdr: number }>
   >([]);
+  const [dynamicSiteplanCards, setDynamicSiteplanCards] = useState<
+    Array<{ cluster: string; badge: string; specs: string }>
+  >([]);
+  const [dynamicUnitsCount, setDynamicUnitsCount] = useState<number>(0);
 
   const hydrateKbFromServer = async (forceRegen = false) => {
     if (isThePark) {
@@ -154,6 +159,8 @@ export const KnowledgeBaseViewer: React.FC<{
     if (isThePark) {
       setFacts(THE_PARK_KB_FACTS);
       setDynamicUnitCatalog([]);
+      setDynamicSiteplanCards([]);
+      setDynamicUnitsCount(0);
       return;
     }
     const loaded = loadPersistedState<KbFact[]>(`devos_kb_facts_${projectId}`, []);
@@ -164,23 +171,82 @@ export const KnowledgeBaseViewer: React.FC<{
       void hydrateKbFromServer(false);
     }
     let active = true;
-    fetch(`/api/units?projectId=${encodeURIComponent(projectId)}`, { credentials: 'include' })
+    const session = loadAuthSession();
+    const headers: HeadersInit = session?.token
+      ? { Authorization: `Bearer ${session.token}` }
+      : {};
+    fetch(`/api/units?projectId=${encodeURIComponent(projectId)}`, {
+      credentials: 'include',
+      headers,
+    })
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
-        if (!active || !json?.ok || !Array.isArray(json.units)) return;
-        const mapped = json.units
+        if (!active || !json?.ok) return;
+        const rawRows = Array.isArray(json.data)
+          ? json.data
+          : Array.isArray(json.units)
+            ? json.units
+            : [];
+        setDynamicUnitsCount(rawRows.length);
+        const mapped = rawRows
           .map((u: any) => ({
-            label: `${String(u.block || u.unit_code || 'Unit')} (${String(u.unit_type || u.type || 'Tipe Standar')})`,
+            label: `${String(u.unit_code || u.block || 'Unit')} (${String(u.unit_type || u.type || 'Tipe Standar')})`,
             priceKprIdr: Number(u.price_kpr || u.price_cash || u.price || 0),
           }))
           .filter((u: { label: string; priceKprIdr: number }) => u.priceKprIdr > 0);
-        if (mapped.length > 0) setDynamicUnitCatalog(mapped);
+        setDynamicUnitCatalog(mapped);
+
+        const byCluster = new Map<string, any[]>();
+        for (const u of rawRows) {
+          const cl = String(u.cluster || 'Utama').trim() || 'Utama';
+          const arr = byCluster.get(cl) || [];
+          arr.push(u);
+          byCluster.set(cl, arr);
+        }
+        const cards = Array.from(byCluster.entries()).map(([clusterName, list]) => {
+          const prices = list
+            .map((u) => Number(u.price_kpr || u.price_cash || u.price || 0))
+            .filter((n) => n > 0);
+          const minPrice = prices.length > 0 ? Math.min(...prices) : 0;
+          const types = Array.from(
+            new Set(list.map((u) => String(u.unit_type || '').trim()).filter(Boolean)),
+          );
+          const lts = list.map((u) => Number(u.lt_sqm || 0)).filter((n) => n > 0);
+          const lbs = list.map((u) => Number(u.lb_sqm || 0)).filter((n) => n > 0);
+          const ltText =
+            lts.length > 0
+              ? Math.min(...lts) === Math.max(...lts)
+                ? `${Math.min(...lts)} m²`
+                : `${Math.min(...lts)}–${Math.max(...lts)} m²`
+              : '-';
+          const lbText =
+            lbs.length > 0
+              ? Math.min(...lbs) === Math.max(...lbs)
+                ? `${Math.min(...lbs)} m²`
+                : `${Math.min(...lbs)}–${Math.max(...lbs)} m²`
+              : '-';
+          const avail = list.filter((u) =>
+            ['tersedia', 'available'].includes(String(u.status || 'tersedia').toLowerCase()),
+          ).length;
+          const minPriceText =
+            minPrice >= 1_000_000_000
+              ? `Rp${(minPrice / 1_000_000_000).toFixed(2).replace(/\.00$/, '')} M`
+              : minPrice > 0
+                ? `Rp${Math.round(minPrice / 1_000_000)} Jt`
+                : 'Sesuai Pricelist';
+          return {
+            cluster: `Cluster ${clusterName}`,
+            badge: `${types.slice(0, 2).join(' / ') || 'Tipe Standar'} · Mulai ${minPriceText}`,
+            specs: `LT ${ltText} / LB ${lbText} · ${list.length} Unit (${avail} Tersedia) · ${projectName}`,
+          };
+        });
+        setDynamicSiteplanCards(cards);
       })
       .catch(() => {});
     return () => {
       active = false;
     };
-  }, [projectId, isThePark]);
+  }, [projectId, isThePark, projectName]);
 
   const handleInitKb = () => {
     if (isThePark) {
@@ -349,39 +415,52 @@ export const KnowledgeBaseViewer: React.FC<{
       {/* TAB 2: SITEPLAN, DENAH & SIMULASI CICILAN KPR */}
       {activeTab === 'unit_sim' && (
         <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
-          {/* Siteplan & Denah 3 Klaster */}
+          {/* Siteplan & Denah Klaster Proyek */}
           <div className="space-y-3">
             <h4 className="text-sm font-extrabold text-espresso flex items-center gap-2">
               <Home className="size-4 text-terracotta shrink-0" />
-              <span>Siteplan &amp; Denah Tipe Unit (35 Unit Boutique)</span>
+              <span>
+                {isThePark
+                  ? 'Siteplan & Denah Tipe Unit (35 Unit Boutique)'
+                  : `Siteplan & Denah Tipe Unit (${dynamicUnitsCount} Unit ${projectName})`}
+              </span>
             </h4>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
-              {[
-                {
-                  cluster: 'Cluster Nagoya (Jl. Tentara Pelajar)',
-                  badge: 'Tipe 75/95/110 · Mulai Rp698 Jt',
-                  specs: 'LT 63 m² / LB 75 m² · 2 Lantai Japandi Modern · 3 KT · 2 KM · Garasi Dalam · Lokasi Clubhouse (Kolam Renang, Gym, Mini Golf).',
-                },
-                {
-                  cluster: 'Cluster Osaka (Koridor Jl. Jend. Sudirman)',
-                  badge: 'Tipe 95/110 · Mulai Rp900 Jt',
-                  specs: 'LT 90–110 m² / LB 95–110 m² · 2 Lantai Japandi Modern · Garasi Dalam · One-Gate RFID & Smart Door Lock.',
-                },
-                {
-                  cluster: 'Cluster Tokyo (Koridor Jl. Jend. Sudirman)',
-                  badge: 'Tipe 75/95 · Mulai Rp830 Jt',
-                  specs: 'LT 90–125 m² / LB 75–95 m² · 2 Lantai Japandi Modern · Garasi Dalam · One-Gate RFID & Smart Door Lock.',
-                },
-              ].map((c) => (
-                <div key={c.cluster} className="p-3.5 sm:p-4 rounded-2xl bg-sandstone/40 border border-warmborder space-y-2">
-                  <span className="inline-block px-2.5 py-0.5 rounded-md bg-amber-100 text-terracotta text-[11px] font-extrabold">
-                    {c.badge}
-                  </span>
-                  <p className="font-extrabold text-espresso">{c.cluster}</p>
-                  <p className="text-warmmuted leading-relaxed">{c.specs}</p>
-                </div>
-              ))}
-            </div>
+            {!isThePark && dynamicSiteplanCards.length === 0 ? (
+              <div className="p-4 rounded-2xl bg-sandstone/40 border border-warmborder text-xs text-warmmuted">
+                Belum ada unit terdaftar untuk <strong className="text-espresso">{projectName}</strong>. Tambahkan unit di menu <strong>Stok Unit &amp; Harga</strong>.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                {(isThePark
+                  ? [
+                      {
+                        cluster: 'Cluster Nagoya (Jl. Tentara Pelajar)',
+                        badge: 'Tipe 75/95/110 · Mulai Rp698 Jt',
+                        specs: 'LT 63 m² / LB 75 m² · 2 Lantai Japandi Modern · 3 KT · 2 KM · Garasi Dalam · Lokasi Clubhouse (Kolam Renang, Gym, Mini Golf).',
+                      },
+                      {
+                        cluster: 'Cluster Osaka (Koridor Jl. Jend. Sudirman)',
+                        badge: 'Tipe 95/110 · Mulai Rp900 Jt',
+                        specs: 'LT 90–110 m² / LB 95–110 m² · 2 Lantai Japandi Modern · Garasi Dalam · One-Gate RFID & Smart Door Lock.',
+                      },
+                      {
+                        cluster: 'Cluster Tokyo (Koridor Jl. Jend. Sudirman)',
+                        badge: 'Tipe 75/95 · Mulai Rp830 Jt',
+                        specs: 'LT 90–125 m² / LB 75–95 m² · 2 Lantai Japandi Modern · Garasi Dalam · One-Gate RFID & Smart Door Lock.',
+                      },
+                    ]
+                  : dynamicSiteplanCards
+                ).map((c) => (
+                  <div key={c.cluster} className="p-3.5 sm:p-4 rounded-2xl bg-sandstone/40 border border-warmborder space-y-2">
+                    <span className="inline-block px-2.5 py-0.5 rounded-md bg-amber-100 text-terracotta text-[11px] font-extrabold">
+                      {c.badge}
+                    </span>
+                    <p className="font-extrabold text-espresso">{c.cluster}</p>
+                    <p className="text-warmmuted leading-relaxed">{c.specs}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Simulasi Cicilan KPR Interaktif */}
