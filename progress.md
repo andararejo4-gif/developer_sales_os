@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-299 | 2026-12-11 | Hapus Teks `Hitungan: 15% bersih (...)` & `Rumus:` di Portal Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (hapus baris `Hitungan: {unitFormula}` di kartu *Bagian Anda* pada panel Detail Kavling, hapus `· Rumus: {formulaSummary}` pada footer cetak, serta bersihkan variabel `formulaSummary` & `unitFormula`).
+- Alasan/keputusan: sesuai permintaan user untuk menghilangkan keterangan rumus/hitungan persentase dari dashboard Landowner.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.81s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-298 | 2026-12-11 | Hapus Flash Dummy `INITIAL_HIERARCHY_DATA` Saat Refresh `ItCommandCenterDashboard`
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

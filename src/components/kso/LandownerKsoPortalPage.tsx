@@ -196,7 +196,7 @@ export const LandownerKsoPortalPage: React.FC<{
   const [error, setError] = useState('');
 
   const [kpis, setKpis] = useState<KsoKpiSummary | null>(null);
-  const [activeAgreement, setActiveAgreement] = useState<KsoAgreementSummary | null>(null);
+  const [, setActiveAgreement] = useState<KsoAgreementSummary | null>(null);
   const [siteplanUnits, setSiteplanUnits] = useState<KsoSiteplanUnit[]>([]);
   const [settlements, setSettlements] = useState<KsoSettlementRow[]>([]);
   const [disbursementRows, setDisbursementRows] = useState<KsoDisbursementRow[]>([]);
@@ -462,14 +462,6 @@ export const LandownerKsoPortalPage: React.FC<{
   const totalPending = kpis?.totalPending ?? Math.max(0, confirmedShare - totalPaid - totalHeld);
   const hasAnyActivity = soldUnits > 0 || bookedUnits > 0 || totalSales > 0 || confirmedShare > 0 || totalPaid > 0 || totalHeld > 0;
 
-  const formulaSummary =
-    kpis?.formulaLabel ||
-    (activeAgreement
-      ? activeAgreement.scheme_type === 'REV_SHARE_NET' && (kpis?.deductionTotalPct ?? 0) > 0
-        ? `${activeAgreement.share_percentage}% × harga bersih (setelah potongan kontrak ${kpis?.deductionTotalPct}%)`
-        : `${activeAgreement.share_percentage}% × harga jual`
-      : 'Sesuai perjanjian KSO');
-
   const handleSelectUnit = (unit: KsoSiteplanUnit) => {
     setSelectedUnit(unit);
     if (typeof window !== 'undefined' && window.innerWidth < 1024) {
@@ -554,7 +546,6 @@ export const LandownerKsoPortalPage: React.FC<{
     const st = normalizeUnitStatus(unit.status);
     const isLandownerAllot = String(unit.allocationOwner || '').toUpperCase() === 'LANDOWNER';
     const hasCustomType = !isPriceRangeLabel(unit.unitType);
-    const unitFormula = unit.shareFormulaLabel || formulaSummary;
 
     return (
       <div className="space-y-4 text-sm">
@@ -598,9 +589,6 @@ export const LandownerKsoPortalPage: React.FC<{
               {formatIdr(unit.estimatedLandownerShare)}
             </strong>
           </div>
-          <p className="text-sm text-espresso/90 leading-snug">
-            Hitungan: <span className="font-semibold">{unitFormula}</span>
-          </p>
         </div>
 
         {/* 5. Alokasi dengan penjelasan 1 kalimat */}
@@ -682,7 +670,7 @@ export const LandownerKsoPortalPage: React.FC<{
             {currentProjMeta.location_label ? ` · ${currentProjMeta.location_label}` : ''}
           </p>
           <p className="hidden print:block text-sm text-warmmuted">
-            Tanggal Cetak Laporan: <strong className="text-espresso">{todayPrintLabel}</strong> · Rumus: {formulaSummary}
+            Tanggal Cetak Laporan: <strong className="text-espresso">{todayPrintLabel}</strong>
           </p>
         </div>
 
