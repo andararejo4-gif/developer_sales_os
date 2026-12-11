@@ -15,6 +15,8 @@ import {
   X,
   Bookmark,
   AlertCircle,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
@@ -467,9 +469,18 @@ export const LandownerKsoPortalPage: React.FC<{
 
   const handleSelectUnit = (unit: KsoSiteplanUnit) => {
     setSelectedUnit(unit);
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-      setMobileSheetOpen(true);
-    }
+    setMobileSheetOpen(true);
+  };
+
+  const selectedUnitIdx = selectedUnit
+    ? siteplanUnits.findIndex((u) => u.id === selectedUnit.id)
+    : -1;
+
+  const handleStepUnit = (delta: -1 | 1) => {
+    if (siteplanUnits.length === 0) return;
+    const baseIdx = selectedUnitIdx >= 0 ? selectedUnitIdx : 0;
+    const nextIdx = (baseIdx + delta + siteplanUnits.length) % siteplanUnits.length;
+    setSelectedUnit(siteplanUnits[nextIdx]);
   };
 
   const renderStatusBadge = (rawStatus: string, large = false) => {
@@ -1044,10 +1055,10 @@ export const LandownerKsoPortalPage: React.FC<{
         </aside>
       </section>
 
-      {/* Bottom Sheet Detail Kavling: Mobile & Tablet (< lg) */}
+      {/* Pop-up Interaktif Detail Kavling (Mobile Bottom Sheet + Desktop Modal) */}
       {mobileSheetOpen && selectedUnit && (
         <div
-          className="fixed inset-0 z-50 lg:hidden flex items-end justify-center print:hidden"
+          className="fixed inset-0 z-50 flex items-end lg:items-center justify-center p-0 lg:p-4 print:hidden"
           role="dialog"
           aria-modal="true"
           aria-labelledby="mobile-unit-sheet-title"
@@ -1056,28 +1067,55 @@ export const LandownerKsoPortalPage: React.FC<{
             type="button"
             aria-label="Tutup panel detail kavling"
             onClick={() => setMobileSheetOpen(false)}
-            className="fixed inset-0 bg-black/55 cursor-pointer"
+            className="fixed inset-0 bg-black/60 backdrop-blur-xs cursor-pointer"
           />
-          <div className="relative z-10 w-full max-w-xl bg-white border-t border-warmborder rounded-t-2xl p-5 pb-8 max-h-[85dvh] overflow-y-auto shadow-2xl space-y-4">
-            <div className="w-12 h-1.5 rounded-full bg-warmborder mx-auto" aria-hidden="true" />
+          <div className="relative z-10 w-full max-w-xl lg:max-w-lg bg-white border-t lg:border border-warmborder rounded-t-2xl lg:rounded-2xl p-5 pb-7 max-h-[88dvh] overflow-y-auto shadow-2xl space-y-4">
+            <div className="w-12 h-1.5 rounded-full bg-warmborder mx-auto lg:hidden" aria-hidden="true" />
             <div className="flex items-center justify-between gap-3">
-              <h2
-                id="mobile-unit-sheet-title"
-                className="text-base font-extrabold text-espresso flex items-center gap-2"
-              >
-                <Building2 className="size-5 text-terracotta shrink-0" aria-hidden="true" />
-                <span>Detail Kavling Terpilih</span>
-              </h2>
+              <div className="min-w-0">
+                <h2
+                  id="mobile-unit-sheet-title"
+                  className="text-base font-extrabold text-espresso flex items-center gap-2"
+                >
+                  <Building2 className="size-5 text-terracotta shrink-0" aria-hidden="true" />
+                  <span>Detail Kavling Terpilih</span>
+                </h2>
+                {siteplanUnits.length > 1 && selectedUnitIdx >= 0 && (
+                  <p className="text-xs text-warmmuted mt-0.5">
+                    Kavling {selectedUnitIdx + 1} dari {siteplanUnits.length}
+                  </p>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileSheetOpen(false)}
                 aria-label="Tutup detail kavling"
-                className="min-h-11 min-w-11 rounded-xl border border-warmborder bg-sandstone/50 text-espresso inline-flex items-center justify-center cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
+                className="min-h-10 min-w-10 rounded-xl border border-warmborder bg-sandstone/50 text-espresso inline-flex items-center justify-center cursor-pointer hover:bg-sandstone focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
               >
                 <X className="size-5" aria-hidden="true" />
               </button>
             </div>
             {renderUnitDetailBody(selectedUnit)}
+            {siteplanUnits.length > 1 && (
+              <div className="pt-2 border-t border-warmborder flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleStepUnit(-1)}
+                  className="px-3.5 min-h-10 rounded-xl border border-warmborder bg-sandstone/50 hover:bg-sandstone text-xs font-bold text-espresso inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <ChevronLeft className="size-4" aria-hidden="true" />
+                  <span>Kavling Sebelumnya</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleStepUnit(1)}
+                  className="px-3.5 min-h-10 rounded-xl border border-warmborder bg-sandstone/50 hover:bg-sandstone text-xs font-bold text-espresso inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <span>Kavling Berikutnya</span>
+                  <ChevronRight className="size-4" aria-hidden="true" />
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

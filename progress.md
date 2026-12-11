@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-303 | 2026-12-11 | Pop-up Interaktif Detail Kavling (Desktop & Mobile) di Portal Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (`handleSelectUnit` selalu membuka modal pop-up detail kavling baik di desktop maupun mobile, dilengkapi indeks `Kavling X dari Y` serta tombol navigasi *Kavling Sebelumnya* / *Kavling Berikutnya*).
+- Alasan/keputusan: sebelumnya di layar desktop pop-up tidak muncul saat kavling diklik (hanya memperbarui panel kanan), sehingga kurang interaktif.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.58s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-302 | 2026-12-11 | Fix Kontras Mode Gelap Banner & Tabel `SalesTargetViewer`
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
