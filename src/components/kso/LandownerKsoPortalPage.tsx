@@ -818,7 +818,7 @@ export const LandownerKsoPortalPage: React.FC<{
           <div className="pt-1 border-t border-warmborder/70 text-sm">
             {confirmedShare === 0 && estimatedShare === 0 ? (
               <p className="text-warmmuted leading-snug">
-                Belum ada penjualan. Rumus: {formulaSummary}.
+                Belum ada penjualan.
               </p>
             ) : (
               <p className="text-warmmuted">

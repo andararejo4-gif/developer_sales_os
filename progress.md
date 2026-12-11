@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-293 | 2026-12-11 | Hapus Teks `Rumus: 15% bersih (...)` pada Kartu `Bagian Anda` Portal Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (hapus teks `Rumus: {formulaSummary}.` pada state kosong kartu *Bagian Anda*, menyisakan `Belum ada penjualan.`).
+- Alasan/keputusan: sesuai permintaan user agar kartu *Bagian Anda* lebih bersih tanpa keterangan rumus tersebut.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.87s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-292 | 2026-12-11 | Persist Edit & Hapus User `ItCommandCenterDashboard` ke Backend (`PATCH`/`DELETE /api/org/users`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
