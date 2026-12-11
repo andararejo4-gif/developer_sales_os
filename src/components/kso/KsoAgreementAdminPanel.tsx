@@ -607,15 +607,21 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             <option value="KPR_DISBURSEMENT">Pencairan Akad KPR</option>
             <option value="CASH_TERMIN">Termin Cash Tempo / Cash Keras</option>
           </select>
-          <input
-            type="number"
-            min={0}
-            aria-label="Dana masuk bruto"
-            value={settlementGross}
-            onChange={(e) => setSettlementGross(Number(e.target.value))}
-            placeholder="Dana Masuk Bruto (Rp)"
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          />
+          <div className="relative flex items-center">
+            <span className="absolute left-3 text-xs font-bold text-warmmuted pointer-events-none">Rp</span>
+            <input
+              type="text"
+              inputMode="numeric"
+              aria-label="Dana masuk bruto"
+              value={settlementGross > 0 ? new Intl.NumberFormat('id-ID').format(settlementGross) : ''}
+              onChange={(e) => {
+                const digits = e.target.value.replace(/\D/g, '');
+                setSettlementGross(digits ? Number(digits) : 0);
+              }}
+              placeholder="Dana Masuk Bruto (contoh: 50.000.000)"
+              className="w-full min-h-10 pl-9 pr-3 rounded-xl border border-warmborder text-sm bg-white text-espresso tabular-nums"
+            />
+          </div>
           <select
             aria-label="Status pencairan"
             value={settlementStatus}

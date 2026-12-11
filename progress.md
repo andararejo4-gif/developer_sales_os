@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-284 | 2026-12-11 | Format Pemisah Ribuan Titik (`50.000.000`) pada Input Nominal Dana Masuk KSO
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `src/components/kso/KsoAgreementAdminPanel.tsx` (ubah input `Dana masuk bruto` dari `type="number"` menjadi `type="text"` `inputMode="numeric"` berformat `Intl.NumberFormat('id-ID')` + prefix `Rp`, sambil tetap menyimpan angka numerik ke state `settlementGross`).
+- Alasan/keputusan: angka `50000000` sulit dibaca sekilas; pemisah ribuan titik (`50.000.000`) mencegah salah ketik nol.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.72s`), deploy frontend `dist/` ke `contabo-vps`.
+- Berikutnya: -
+
 ## P-283 | 2026-12-11 | Tampilkan `KSO Pemilik Lahan` di Menu Lainnya Mobile (`MobileMoreSheet.tsx`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
