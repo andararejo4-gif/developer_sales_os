@@ -32,13 +32,15 @@ export interface UxRoleNav {
 }
 
 const ITEM: Record<string, UxNavItem> = {
-  today: { id: 'today', label: 'Hari Ini', view: 'today', icon: 'home' },
-  leads: { id: 'leads', label: 'Lead', view: 'pipeline', icon: 'users' },
-  leadsTeam: { id: 'leads-team', label: 'Lead Tim', view: 'pipeline', icon: 'users' },
+  today: { id: 'today', label: 'Beranda', view: 'today', icon: 'home' },
+  dasborSm: { id: 'dasbor-sm', label: 'Dasbor', view: 'today', icon: 'home' },
+  leads: { id: 'leads', label: 'Pipeline', view: 'pipeline', icon: 'users' },
+  leadsTeam: { id: 'leads-team', label: 'Pipeline Tim', view: 'pipeline', icon: 'users' },
   product: { id: 'product', label: 'Produk & Harga', view: 'product', icon: 'package' },
   files: { id: 'files', label: 'Berkas & Pembayaran', view: 'files', icon: 'folder' },
   approvals: { id: 'approvals', label: 'Persetujuan', view: 'approvals', icon: 'check' },
-  team: { id: 'team', label: 'Kinerja Tim', view: 'kinerja_se', icon: 'chart' },
+  team: { id: 'team', label: 'Tim Saya', view: 'kinerja_se', tab: 'tim', icon: 'users' },
+  teamSm: { id: 'team-sm', label: 'Absen & Tim', view: 'kinerja_se', tab: 'tim', icon: 'users' },
   guide: { id: 'guide', label: 'Panduan', view: 'guide', icon: 'book' },
   settings: { id: 'settings', label: 'Pengaturan', view: 'settings', icon: 'settings' },
   users: { id: 'users', label: 'Pengguna', view: 'org_users', icon: 'users' },
@@ -46,17 +48,20 @@ const ITEM: Record<string, UxNavItem> = {
   partner: { id: 'partner', label: 'Mitra', view: 'referral', icon: 'handshake' },
   referral: { id: 'referral', label: 'Link & Mitra', view: 'referral', icon: 'link' },
   payments: { id: 'payments', label: 'Pembayaran', view: 'files', tab: 'pembayaran', icon: 'receipt' },
-  reports: { id: 'reports', label: 'Laporan Harian', view: 'kinerja_se', icon: 'chart' },
+  reports: { id: 'reports', label: 'KPI & Laporan', view: 'kinerja_se', tab: 'laporan', icon: 'chart' },
+  reportsSm: { id: 'reports-sm', label: 'Laporan', view: 'kinerja_se', tab: 'laporan', icon: 'chart' },
   route: { id: 'route', label: 'Rute Harian', view: 'rute', icon: 'map' },
-  attendance: { id: 'attendance', label: 'Absen & GPS', view: 'lapangan', icon: 'map' },
+  attendance: { id: 'attendance', label: 'Absen', view: 'lapangan', tab: 'absen', icon: 'map' },
   kb: { id: 'kb', label: 'Panduan Produk (KB)', view: 'kb', icon: 'database' },
   calendar: { id: 'calendar', label: 'Kalender Konten', view: 'kalender', icon: 'calendar' },
+  contentBank: { id: 'content-bank', label: 'Bank Konten', view: 'kalender', tab: 'bank', icon: 'folder' },
+  socialAnalytics: { id: 'social-analytics', label: 'Analitik Sosmed', view: 'dashboard', tab: 'analitik', icon: 'chart' },
   playbook: { id: 'playbook', label: 'Playbook', view: 'playbook', icon: 'book' },
   kso: { id: 'kso', label: 'KSO Pemilik Lahan', view: 'kso', icon: 'handshake', advanced: true },
   vault: { id: 'vault', label: 'Berkas Pembeli', view: 'vault', icon: 'folder' },
   kprBank: { id: 'kpr-bank', label: 'Pengajuan Bank', view: 'kpr_bank', icon: 'receipt' },
   transaksi: { id: 'transaksi', label: 'Tagihan & Pembayaran', view: 'transaksi', icon: 'receipt' },
-  komisi: { id: 'komisi', label: 'Aturan Komisi', view: 'komisi', icon: 'settings' },
+  komisi: { id: 'komisi', label: 'Komisi', view: 'komisi', icon: 'receipt' },
   controlTower: { id: 'control-tower', label: 'Ringkasan Semua Proyek', view: 'control_tower', icon: 'chart' },
   pricelist: { id: 'pricelist', label: 'Pricelist Mitra', view: 'pricelist', icon: 'package' },
   portal: { id: 'portal', label: 'Portal Mitra', view: 'dashboard', icon: 'home' },
@@ -69,40 +74,40 @@ const ITEM: Record<string, UxNavItem> = {
   tenant: { id: 'tenant', label: 'Proyek & Tenant', view: 'control_tower', icon: 'layers' },
 };
 
-// Maksimal 6 entri utama per peran; sisanya di "Lainnya".
+// Maksimal 4-5 entri utama per peran di Tampilan Sederhana; sisanya di "Lainnya".
 export function getUxNavForRole(role: string): UxRoleNav {
   switch (role) {
     case 'SE':
       return {
-        main: [ITEM.today, ITEM.leads, ITEM.product, ITEM.referral, ITEM.guide],
-        more: [ITEM.calendar, ITEM.playbook, ITEM.route, ITEM.attendance, ITEM.kb, ITEM.reports, ITEM.settings],
+        main: [ITEM.today, ITEM.attendance, ITEM.leads, ITEM.reports],
+        more: [ITEM.product, ITEM.referral, ITEM.guide, ITEM.settings],
       };
     case 'TL':
       return {
-        main: [ITEM.today, ITEM.leadsTeam, ITEM.approvals, ITEM.team, ITEM.guide],
-        more: [ITEM.calendar, ITEM.playbook, ITEM.route, ITEM.reports, ITEM.kb, ITEM.settings],
+        main: [ITEM.today, ITEM.attendance, ITEM.team, ITEM.leadsTeam],
+        more: [ITEM.reports, ITEM.approvals, ITEM.product, ITEM.settings],
       };
     case 'SM':
     case 'SALES_MANAGER':
       return {
-        main: [ITEM.today, ITEM.team, ITEM.leads, ITEM.product, ITEM.files, ITEM.settings],
-        more: [ITEM.approvals, ITEM.kso, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.transaksi, ITEM.pricelist, ITEM.guide],
+        main: [ITEM.dasborSm, ITEM.teamSm, ITEM.komisi, ITEM.reportsSm],
+        more: [ITEM.leadsTeam, ITEM.approvals, ITEM.product, ITEM.files, ITEM.kso, ITEM.settings],
       };
     case 'ADMIN':
     case 'IT':
       return {
-        main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users, ITEM.settings],
-        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.guide],
+        main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users],
+        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.settings],
       };
     case 'DIREKSI':
       return {
-        main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users, ITEM.settings],
-        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.controlTower, ITEM.partner, ITEM.vault, ITEM.guide],
+        main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users],
+        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.controlTower, ITEM.partner, ITEM.vault, ITEM.settings],
       };
     case 'DIGITAL_MARKETING':
       return {
-        main: [ITEM.today, ITEM.campaign, ITEM.leads, ITEM.calendar, ITEM.brosur, ITEM.settings],
-        more: [ITEM.pricelist, ITEM.files, ITEM.product, ITEM.guide],
+        main: [ITEM.socialAnalytics, ITEM.contentBank],
+        more: [],
       };
     case 'SALES_PARTNER':
       return {
