@@ -6,9 +6,9 @@
   --color-sandstone: #f5f2eb;
   --color-espresso: #1c1917;
   --color-warmmuted: #57534e;
-  --color-terracotta: #b45309;
+  --color-terracotta: #92400e;
   --color-olive: #3f6212;
-  --color-warmborder: #e2dbce;
+  --color-warmborder: #d6cec0;
   --color-surface: #ffffff;
 }
 
@@ -25,11 +25,49 @@
     overflow-x: hidden;
   }
 
+  a[href],
+  button:not(:disabled),
+  summary,
+  select:not(:disabled),
+  label[for],
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"]:not([aria-disabled="true"]),
+  [role="switch"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  input:disabled,
+  textarea:disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
+  :where(a[href], button, input, select, textarea, summary, [tabindex]):focus-visible {
+    outline: 3px solid var(--color-terracotta);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
   @media (max-width: 767px) {
     input,
     textarea,
     select {
       font-size: 16px !important;
+      scroll-margin-bottom: 120px;
     }
   }
 }

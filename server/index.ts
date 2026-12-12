@@ -3376,14 +3376,35 @@ const server = http.createServer(async (req, res) => {
             ORDER BY l.created_at DESC
           `;
 
+      // Lookup kode SE & TL dari app_users agar label Pipeline seragam: "nama lead (SE 001 Nefa - TL 001 Nefa)"
+      const tenantStaffRows = await sql`
+        SELECT LOWER(email) AS email_lower, name, role, COALESCE(staff_code, '') AS staff_code,
+               LOWER(COALESCE(team_leader_email, '')) AS team_leader_email
+        FROM sales_os.app_users
+        WHERE tenant_id = ${user.tenantId}
+      `.catch(() => [] as any[]);
+      const staffByEmail = new Map<string, any>();
+      for (const s of tenantStaffRows as any[]) {
+        staffByEmail.set(String(s.email_lower || ''), s);
+      }
+
       // Riwayat chat baru dibuka bila login sudah diverifikasi server (API masih memercayai header klien).
       const turnsByLead =
         process.env.WA_HISTORY_API === 'on' ? await getTurnsForLeads(leads as any[]).catch(() => new Map()) : new Map();
-      const enrichedLeads = leads.map((l: any) => ({
-        ...l,
-        chat_turns: turnsByLead.get(`${String(l.owner_se_email).toLowerCase()}|${l.phone_wa}`) || [],
-        is_ai_analyzing: isLeadCurrentlyAnalyzing(String(l.id)),
-      }));
+      const enrichedLeads = leads.map((l: any) => {
+        const seEmail = String(l.owner_se_email || '').toLowerCase();
+        const seUser = staffByEmail.get(seEmail);
+        const tlEmail = String(seUser?.team_leader_email || '').toLowerCase();
+        const tlUser = tlEmail ? staffByEmail.get(tlEmail) : null;
+        return {
+          ...l,
+          owner_se_code: String(seUser?.staff_code || ''),
+          owner_tl_name: String(tlUser?.name || ''),
+          owner_tl_code: String(tlUser?.staff_code || ''),
+          chat_turns: turnsByLead.get(`${seEmail}|${l.phone_wa}`) || [],
+          is_ai_analyzing: isLeadCurrentlyAnalyzing(String(l.id)),
+        };
+      });
 
       sendJson(res, 200, { ok: true, leads: enrichedLeads });
       return;
@@ -7392,18 +7413,19 @@ const server = http.createServer(async (req, res) => {
       const bookingStages = ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
       const openStages = ['NEW', 'CONTACTED'];
       const projectFilter = projectIdParam ? sql`AND project_id = ${projectIdParam}` : sql``;
-      const [leadRows, userRows, vaultRows, kprRows, invoiceRows, escRows, unitRows, logRows, approvalRows, complaintRows] =
+      const [leadRows, userRows, vaultRows, kprRows, invoiceRows, escRows, unitRows, logRows, approvalRows, complaintRows, commRuleRows] =
         await Promise.all([
-          sql`SELECT id, full_name, owner_se_email, stage, response_time_seconds, is_in_pool, next_action_date FROM sales_os.pipeline_leads WHERE tenant_id = ${user.tenantId}`.catch(() => []),
-          sql`SELECT id, name, email, role, supervisor_email, is_active FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}`.catch(() => []),
+          sql`SELECT id, full_name, phone_wa, owner_se_email, owner_se_name, stage, response_time_seconds, is_in_pool, next_action_date, created_at FROM sales_os.pipeline_leads WHERE tenant_id = ${user.tenantId}`.catch(() => []),
+          sql`SELECT id, name, email, role, supervisor_email, COALESCE(staff_code, '') AS staff_code, COALESCE(team_leader_email, '') AS team_leader_email, COALESCE(sales_manager_email, '') AS sales_manager_email, is_active FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}`.catch(() => []),
           sql`SELECT id, status FROM sales_os.vault_documents WHERE tenant_id = ${user.tenantId} ${projectFilter}`.catch(() => []),
           sql`SELECT id, status FROM sales_os.bank_applications WHERE tenant_id = ${user.tenantId} ${projectFilter}`.catch(() => []),
           sql`SELECT id, status FROM sales_os.payment_invoices WHERE tenant_id = ${user.tenantId}`.catch(() => []),
           sql`SELECT id, status FROM sales_os.escalation_requests WHERE tenant_id = ${user.tenantId}`.catch(() => []),
           sql`SELECT id, unit_code, status, price_cash FROM sales_os.project_units WHERE tenant_id = ${user.tenantId} ${projectFilter}`.catch(() => []),
-          sql`SELECT se_email FROM sales_os.se_field_logs WHERE created_at >= CURRENT_DATE`.catch(() => []),
+          sql`SELECT se_email, se_name, log_type, payload, created_at FROM sales_os.se_field_logs WHERE created_at >= CURRENT_DATE ORDER BY created_at DESC`.catch(() => []),
           sql`SELECT id, status FROM sales_os.server_approvals WHERE tenant_id = ${user.tenantId} AND status IN ('PENDING', 'APPROVED_1')`.catch(() => []),
           sql`SELECT id, status, reported_at, sla_target_hours FROM sales_os.complaint_tickets WHERE tenant_id = ${user.tenantId} AND closed_at IS NULL ${projectFilter}`.catch(() => []),
+          sql`SELECT COALESCE(company_commission_cap_percent, 3.50) AS cap_pct FROM sales_os.commission_rules WHERE tenant_id = ${user.tenantId} ORDER BY updated_at DESC LIMIT 1`.catch(() => []),
         ]);
 
       const seList = userRows.filter((u: any) => u.role === 'SE' && u.is_active);
@@ -7615,8 +7637,103 @@ const server = http.createServer(async (req, res) => {
         push({ id: 'users', title: 'Pengguna aktif', hint: 'Akun aktif di tenant ini.', count: activeUsers, ctaLabel: 'Kelola pengguna', targetView: 'org_users', tone: 'info' });
       }
 
+      // Ringkasan terarah untuk Tampilan Sederhana (SE, TL, SM)
+      const userByEmail = new Map<string, any>();
+      for (const u of userRows as any[]) {
+        userByEmail.set(String(u.email || '').toLowerCase(), u);
+      }
+      const attendanceLogsToday = (logRows as any[]).filter((l: any) => {
+        const lt = String(l.log_type || '').toLowerCase();
+        return lt === 'attendance' || lt === 'checkin' || lt === 'absen';
+      });
+      const latestAttendanceByEmail = new Map<string, any>();
+      for (const l of attendanceLogsToday) {
+        const em = String(l.se_email || '').toLowerCase();
+        if (!em || latestAttendanceByEmail.has(em)) continue;
+        const p = l.payload && typeof l.payload === 'object' ? l.payload : {};
+        const checkInTime = String(p.checkInTime || p.check_in_at || l.created_at || '');
+        const photoUrl = String(p.photoDataUrl || p.photoUrl || p.photo_url || '');
+        latestAttendanceByEmail.set(em, {
+          email: em,
+          name: String(l.se_name || userByEmail.get(em)?.name || em),
+          checkInAt: checkInTime,
+          photoUrl,
+        });
+      }
+      const myAttendance = latestAttendanceByEmail.get(emailLower) || null;
+      const teamMembersForSummary = (userRows as any[])
+        .filter((u: any) => u.is_active && ['SE', 'TL'].includes(String(u.role || '').toUpperCase()))
+        .filter((u: any) => {
+          if (user.role === 'TL') {
+            return (
+              String(u.team_leader_email || '').toLowerCase() === emailLower ||
+              String(u.supervisor_email || '').toLowerCase() === emailLower
+            );
+          }
+          return true;
+        });
+      const teamAttendanceList = teamMembersForSummary.map((m: any) => {
+        const em = String(m.email || '').toLowerCase();
+        const att = latestAttendanceByEmail.get(em);
+        return {
+          email: em,
+          name: String(m.name || em),
+          role: String(m.role || 'SE'),
+          staffCode: String(m.staff_code || ''),
+          checkedIn: Boolean(att),
+          checkInAt: att?.checkInAt || null,
+          photoUrl: att?.photoUrl || '',
+        };
+      });
+      const dueFollowupList = scopedLeads
+        .filter(
+          (l: any) =>
+            !bookingStages.includes(String(l.stage)) &&
+            Boolean(l.next_action_date) &&
+            String(l.next_action_date).slice(0, 10) <= todayIso
+        )
+        .slice(0, 6)
+        .map((l: any) => {
+          const seU = userByEmail.get(String(l.owner_se_email || '').toLowerCase());
+          const tlU = seU?.team_leader_email
+            ? userByEmail.get(String(seU.team_leader_email).toLowerCase())
+            : null;
+          return {
+            id: String(l.id),
+            full_name: String(l.full_name || ''),
+            phone_wa: String(l.phone_wa || ''),
+            stage: String(l.stage || 'NEW'),
+            next_action_date: String(l.next_action_date || '').slice(0, 10),
+            owner_se_name: String(l.owner_se_name || seU?.name || ''),
+            owner_se_code: String(seU?.staff_code || ''),
+            owner_tl_name: String(tlU?.name || ''),
+            owner_tl_code: String(tlU?.staff_code || ''),
+          };
+        });
+      const leadsAddedToday = scopedLeads.filter(
+        (l: any) => l.created_at && String(l.created_at).slice(0, 10) === todayIso
+      ).length;
+      const commissionCapPercent = Number((commRuleRows as any[])[0]?.cap_pct || 3.5);
+
       tasks.sort((a, b) => b.count - a.count);
-      const payload = { ok: true, role: user.role, generatedAt: new Date().toISOString(), tasks };
+      const payload = {
+        ok: true,
+        role: user.role,
+        generatedAt: new Date().toISOString(),
+        tasks,
+        simpleSummary: {
+          todayIso,
+          leadsAddedToday,
+          targetLeadsDaily: 3,
+          dueFollowupCount: followUpToday,
+          dueFollowupList,
+          needResponseCount: needResponse,
+          myBookingsCount: myBookings,
+          myAttendance,
+          teamAttendanceList,
+          commissionCapPercent,
+        },
+      };
       todayTasksCache.set(cacheKey, { at: Date.now(), data: payload });
       sendJson(res, 200, payload);
       return;
@@ -9698,7 +9815,7 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
-    // ATURAN KOMISI PENJUALAN MULTI-TENANT (DESIMAL + PER CARA PEMBAYARAN)
+    // ATURAN KOMISI PENJUALAN MULTI-TENANT (DESIMAL + PER CARA PEMBAYARAN + PAGU PERUSAHAAN 3,5%)
     if (pathname === '/api/commission-rules' && req.method === 'GET') {
       const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '_default').trim() || '_default';
       const rows = await sql`
@@ -9708,6 +9825,7 @@ const server = http.createServer(async (req, res) => {
           tl_share_percent,
           se_share_percent,
           affiliator_share_percent,
+          COALESCE(company_commission_cap_percent, 3.50) AS company_commission_cap_percent,
           payment_rules_json,
           updated_by,
           updated_at
@@ -9727,6 +9845,7 @@ const server = http.createServer(async (req, res) => {
               tlSharePercent: Number(row.tl_share_percent),
               seSharePercent: Number(row.se_share_percent),
               affiliatorSharePercent: Number(row.affiliator_share_percent),
+              companyCommissionCapPercent: Number(row.company_commission_cap_percent || 3.5),
               paymentRules: Array.isArray(row.payment_rules_json) ? row.payment_rules_json : [],
               updatedBy: row.updated_by || '',
               updatedAt: row.updated_at || null,
@@ -9737,10 +9856,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/commission-rules' && req.method === 'PUT') {
-      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT', 'SM', 'SALES_MANAGER'].includes(user.role)) {
         sendJson(res, 403, {
           ok: false,
-          error: 'Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah aturan komisi.',
+          error: 'Hanya Sales Manager, Superadmin Platform, atau Superadmin IT yang dapat mengubah aturan komisi.',
         });
         return;
       }
@@ -9750,6 +9869,10 @@ const server = http.createServer(async (req, res) => {
         const n = Number(String(v ?? 0).replace(',', '.'));
         return Number.isFinite(n) && n >= 0 ? Math.min(100, Math.round(n * 100) / 100) : 0;
       };
+      const isSuperRole = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      const companyCommissionCapPercent = isSuperRole && body.companyCommissionCapPercent !== undefined
+        ? Math.max(0.5, Math.min(10, toPct(body.companyCommissionCapPercent) || 3.5))
+        : 3.5;
       const companySharePercent = toPct(body.companySharePercent);
       const smSharePercent = toPct(body.smSharePercent);
       const tlSharePercent = toPct(body.tlSharePercent);
@@ -9773,16 +9896,27 @@ const server = http.createServer(async (req, res) => {
         }))
         .filter((r: { label: string }) => r.label.length > 0);
 
+      for (const pr of paymentRules) {
+        const rowSum = Math.round((pr.sePercent + pr.smPercent + pr.tlPercent + pr.affiliatorPercent) * 100) / 100;
+        if (rowSum > companyCommissionCapPercent + 0.001) {
+          sendJson(res, 400, {
+            ok: false,
+            error: `Total komisi "${pr.label}" (${rowSum}%) melebihi pagu komisi perusahaan ${companyCommissionCapPercent}%.`,
+          });
+          return;
+        }
+      }
+
       await sql`
         INSERT INTO sales_os.commission_rules (
           tenant_id, project_id,
           company_share_percent, sm_share_percent, tl_share_percent, se_share_percent, affiliator_share_percent,
-          payment_rules_json, updated_by, updated_at
+          company_commission_cap_percent, payment_rules_json, updated_by, updated_at
         )
         VALUES (
           ${user.tenantId}, ${projectId},
           ${companySharePercent}, ${smSharePercent}, ${tlSharePercent}, ${seSharePercent}, ${affiliatorSharePercent},
-          ${JSON.stringify(paymentRules)}::jsonb, ${user.email}, NOW()
+          ${companyCommissionCapPercent}, ${JSON.stringify(paymentRules)}::jsonb, ${user.email}, NOW()
         )
         ON CONFLICT (tenant_id, project_id) DO UPDATE SET
           company_share_percent = EXCLUDED.company_share_percent,
@@ -9790,10 +9924,110 @@ const server = http.createServer(async (req, res) => {
           tl_share_percent = EXCLUDED.tl_share_percent,
           se_share_percent = EXCLUDED.se_share_percent,
           affiliator_share_percent = EXCLUDED.affiliator_share_percent,
+          company_commission_cap_percent = EXCLUDED.company_commission_cap_percent,
           payment_rules_json = EXCLUDED.payment_rules_json,
           updated_by = EXCLUDED.updated_by,
           updated_at = NOW()
       `;
+      sendJson(res, 200, { ok: true, companyCommissionCapPercent });
+      return;
+    }
+
+    // BANK KONTEN MULTI-FILE (Digital Marketing & Tim)
+    if (pathname === '/api/content-bank' && req.method === 'GET') {
+      const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || '_default').trim() || '_default';
+      const rows = await sql`
+        SELECT id, project_id, category, file_name, mime_type, file_size_bytes, public_url, uploaded_by_name, uploaded_by_email, created_at
+        FROM sales_os.content_bank_files
+        WHERE tenant_id = ${user.tenantId}
+          AND (project_id = ${projectId} OR project_id = '_default')
+        ORDER BY created_at DESC
+        LIMIT 200
+      `.catch(() => [] as any[]);
+      sendJson(res, 200, { ok: true, files: rows });
+      return;
+    }
+
+    if (pathname === '/api/content-bank/upload' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || user.projectId || '_default').trim() || '_default';
+      const category = String(body.category || 'Umum').trim().slice(0, 60) || 'Umum';
+      const rawName = String(body.fileName || 'berkas').trim();
+      const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'berkas';
+      const mimeType = String(body.mimeType || 'application/octet-stream').trim().slice(0, 100);
+      const dataBase64 = String(body.dataBase64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!dataBase64) {
+        sendJson(res, 400, { ok: false, error: 'Isi berkas kosong.' });
+        return;
+      }
+      const buf = Buffer.from(dataBase64, 'base64');
+      if (buf.length > 20 * 1024 * 1024) {
+        sendJson(res, 400, { ok: false, error: 'Ukuran berkas melebihi batas maksimal 20 MB.' });
+        return;
+      }
+      const dir = path.join(process.cwd(), 'storage', 'content-bank', user.tenantId.replace(/[^a-zA-Z0-9_-]/g, '_'));
+      fs.mkdirSync(dir, { recursive: true });
+      const storedFileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${safeName}`;
+      const fullPath = path.join(dir, storedFileName);
+      fs.writeFileSync(fullPath, buf);
+
+      const inserted = await sql`
+        INSERT INTO sales_os.content_bank_files (
+          tenant_id, project_id, category, file_name, mime_type, file_size_bytes,
+          storage_path, public_url, uploaded_by_email, uploaded_by_name
+        )
+        VALUES (
+          ${user.tenantId}, ${projectId}, ${category}, ${rawName}, ${mimeType}, ${buf.length},
+          ${fullPath}, '', ${user.email}, ${user.name || user.email}
+        )
+        RETURNING id, project_id, category, file_name, mime_type, file_size_bytes, uploaded_by_name, created_at
+      `;
+      const row = inserted[0];
+      const publicUrl = `/api/content-bank/file?id=${encodeURIComponent(String(row.id))}`;
+      await sql`UPDATE sales_os.content_bank_files SET public_url = ${publicUrl} WHERE id = ${row.id}`;
+      sendJson(res, 201, { ok: true, file: { ...row, public_url: publicUrl } });
+      return;
+    }
+
+    if (pathname === '/api/content-bank/file' && req.method === 'GET') {
+      const id = String(parsedUrl.searchParams.get('id') || '').trim();
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: 'ID berkas wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        SELECT file_name, mime_type, storage_path
+        FROM sales_os.content_bank_files
+        WHERE id = ${id} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `.catch(() => [] as any[]);
+      const row = rows[0];
+      if (!row || !row.storage_path || !fs.existsSync(row.storage_path)) {
+        sendJson(res, 404, { ok: false, error: 'Berkas tidak ditemukan.' });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': row.mime_type || 'application/octet-stream',
+        'Content-Disposition': `inline; filename="${String(row.file_name || 'file').replace(/"/g, '')}"`,
+      });
+      fs.createReadStream(row.storage_path).pipe(res);
+      return;
+    }
+
+    if (pathname === '/api/content-bank' && req.method === 'DELETE') {
+      const id = String(parsedUrl.searchParams.get('id') || '').trim();
+      if (!id) {
+        sendJson(res, 400, { ok: false, error: 'ID berkas wajib diisi.' });
+        return;
+      }
+      const rows = await sql`
+        DELETE FROM sales_os.content_bank_files
+        WHERE id = ${id} AND tenant_id = ${user.tenantId}
+        RETURNING storage_path
+      `.catch(() => [] as any[]);
+      if (rows[0]?.storage_path && fs.existsSync(rows[0].storage_path)) {
+        try { fs.unlinkSync(rows[0].storage_path); } catch { /* abaikan */ }
+      }
       sendJson(res, 200, { ok: true });
       return;
     }

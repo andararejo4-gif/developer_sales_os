@@ -1,0 +1,514 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowRightLeft,
+  CalendarCheck2,
+  CheckCircle2,
+  MessageCircle,
+  Phone,
+  Plus,
+  RefreshCw,
+  Search,
+  X,
+} from 'lucide-react';
+import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { formatLeadDisplayLabel } from '../../lib/pipeline/lead-label';
+import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
+import { SimpleLeadWizardModal } from './SimpleLeadWizardModal';
+
+interface SimpleLeadItem {
+  id: string;
+  full_name: string;
+  phone_wa: string;
+  source?: string;
+  stage: string;
+  owner_se_email?: string;
+  owner_se_name?: string;
+  owner_se_code?: string;
+  owner_tl_name?: string;
+  owner_tl_code?: string;
+  next_action?: string;
+  next_action_date?: string | null;
+  sales_notes?: string;
+  created_at?: string;
+}
+
+interface SimplePipelinePageProps {
+  role: string;
+  projectName: string;
+  initialTab?: string;
+}
+
+const STAGE_META: { code: string; label: string; badgeClass: string }[] = [
+  { code: 'NEW', label: 'Lead Baru', badgeClass: 'bg-sky-100 text-sky-900 border-sky-300' },
+  { code: 'CONTACTED', label: 'Sudah Dihubungi', badgeClass: 'bg-amber-100 text-amber-900 border-amber-300' },
+  { code: 'QUALIFIED', label: 'Minat Serius', badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
+  { code: 'VISIT_SCHEDULED', label: 'Jadwal Survei', badgeClass: 'bg-orange-100 text-orange-900 border-orange-300' },
+  { code: 'VISITED', label: 'Sudah Survei', badgeClass: 'bg-teal-100 text-teal-900 border-teal-300' },
+  { code: 'BOOKING', label: 'Booking Fee', badgeClass: 'bg-lime-100 text-olive border-lime-400' },
+  { code: 'DP_KPR_PROCESS', label: 'Proses DP / KPR', badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-400' },
+  { code: 'PPJB_AKAD', label: 'PPJB / Akad', badgeClass: 'bg-emerald-200 text-emerald-950 border-emerald-500' },
+  { code: 'CLOSED_WON', label: 'Terjual (Closing)', badgeClass: 'bg-olive text-white border-olive' },
+  { code: 'LOST', label: 'Batal / Tidak Jadi', badgeClass: 'bg-stone-200 text-stone-800 border-stone-400' },
+];
+
+function getStageMeta(code: string) {
+  return STAGE_META.find((s) => s.code === code) || {
+    code,
+    label: code || 'Baru',
+    badgeClass: 'bg-sandstone text-espresso border-warmborder',
+  };
+}
+
+function normalizeWaPhone(phone: string): string {
+  const digits = String(phone || '').replace(/[^0-9]/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('0')) return `62${digits.slice(1)}`;
+  return digits;
+}
+
+export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
+  role,
+  projectName,
+  initialTab,
+}) => {
+  const [activeTab, setActiveTab] = useState<'pipeline' | 'followup'>(
+    initialTab === 'followup' ? 'followup' : 'pipeline'
+  );
+  const [leads, setLeads] = useState<SimpleLeadItem[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState('');
+  const [stageFilter, setStageFilter] = useState<string>('ALL');
+  const [seFilter, setSeFilter] = useState<string>('ALL');
+  const [showAddModal, setShowAddModal] = useState(initialTab === 'new');
+  const [movingLead, setMovingLead] = useState<SimpleLeadItem | null>(null);
+  const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const isTeamRole = ['TL', 'SM', 'SALES_MANAGER', 'ADMIN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(
+    String(role || '').toUpperCase()
+  );
+
+  const loadLeads = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const session = loadAuthSession();
+      const res = await fetch('/api/pipeline/leads', {
+        credentials: 'include',
+        headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.ok) throw new Error(json?.error || 'Gagal memuat data Pipeline.');
+      setLeads(Array.isArray(json.leads) ? json.leads : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLeads();
+  }, [loadLeads]);
+
+  useEffect(() => {
+    if (initialTab === 'new') setShowAddModal(true);
+    if (initialTab === 'followup') setActiveTab('followup');
+  }, [initialTab]);
+
+  useEffect(() => {
+    if (!movingLead) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setMovingLead(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [movingLead]);
+
+  const seOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const l of leads) {
+      const email = String(l.owner_se_email || '').toLowerCase();
+      if (email && !map.has(email)) {
+        map.set(email, l.owner_se_name || email);
+      }
+    }
+    return Array.from(map.entries());
+  }, [leads]);
+
+  const filteredLeads = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return leads.filter((l) => {
+      if (stageFilter !== 'ALL' && l.stage !== stageFilter) return false;
+      if (seFilter !== 'ALL' && String(l.owner_se_email || '').toLowerCase() !== seFilter) return false;
+      if (!q) return true;
+      const label = formatLeadDisplayLabel(l).toLowerCase();
+      return label.includes(q) || String(l.phone_wa || '').toLowerCase().includes(q);
+    });
+  }, [leads, search, stageFilter, seFilter]);
+
+  const handleChangeStage = async (lead: SimpleLeadItem, nextStage: string) => {
+    setUpdatingId(lead.id);
+    try {
+      const session = loadAuthSession();
+      const res = await fetch(`/api/pipeline/leads/${encodeURIComponent(lead.id)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: JSON.stringify({ stage: nextStage }),
+      });
+      if (!res.ok) throw new Error('Gagal mengubah tahap lead.');
+      setLeads((prev) => prev.map((item) => (item.id === lead.id ? { ...item, stage: nextStage } : item)));
+      setMovingLead(null);
+    } catch {
+      setError('Gagal mengubah status lead. Coba ulangi.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const handleCompleteFollowup = async (lead: SimpleLeadItem) => {
+    setUpdatingId(lead.id);
+    const nextDate = new Date();
+    nextDate.setDate(nextDate.getDate() + 3);
+    const nextIso = nextDate.toISOString().slice(0, 10);
+    try {
+      const session = loadAuthSession();
+      const res = await fetch(`/api/pipeline/leads/${encodeURIComponent(lead.id)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: JSON.stringify({
+          nextActionDate: nextIso,
+          nextAction: `Sudah dihubungi, tindak lanjut berikutnya ${nextIso}`,
+          ...(lead.stage === 'NEW' ? { stage: 'CONTACTED' } : {}),
+        }),
+      });
+      if (!res.ok) throw new Error('Gagal memperbarui checklist.');
+      setLeads((prev) =>
+        prev.map((item) =>
+          item.id === lead.id
+            ? {
+                ...item,
+                next_action_date: nextIso,
+                stage: item.stage === 'NEW' ? 'CONTACTED' : item.stage,
+              }
+            : item
+        )
+      );
+    } catch {
+      setError('Gagal menandai tindak lanjut selesai. Coba lagi.');
+    } finally {
+      setUpdatingId(null);
+    }
+  };
+
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const tomorrowDate = new Date();
+  tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+  const tomorrowIso = tomorrowDate.toISOString().slice(0, 10);
+
+  const followupGroups = useMemo(() => {
+    const active = filteredLeads.filter((l) => !['CLOSED_WON', 'LOST'].includes(l.stage));
+    const dueOrOverdue = active.filter((l) => l.next_action_date && String(l.next_action_date).slice(0, 10) <= todayIso);
+    const tomorrow = active.filter((l) => l.next_action_date && String(l.next_action_date).slice(0, 10) === tomorrowIso);
+    const upcoming = active.filter((l) => l.next_action_date && String(l.next_action_date).slice(0, 10) > tomorrowIso);
+    const unscheduled = active.filter((l) => !l.next_action_date);
+    return { dueOrOverdue, tomorrow, upcoming, unscheduled };
+  }, [filteredLeads, todayIso, tomorrowIso]);
+
+  return (
+    <div className="space-y-5 pb-8">
+      {/* Header + 1 Tombol Aksi Utama */}
+      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-bold text-terracotta">
+              {isTeamRole ? 'Pipeline Tim' : 'Pipeline & Tindak Lanjut'}
+            </p>
+            <h1 className="text-2xl font-extrabold text-espresso mt-0.5">
+              Daftar Prospek ({filteredLeads.length})
+            </h1>
+          </div>
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setShowAddModal(true)}
+              className="flex-1 sm:flex-none min-h-[50px] px-5 rounded-xl bg-terracotta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+            >
+              <Plus className="size-5" aria-hidden="true" />
+              <span>Input Lead Baru</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void loadLeads()}
+              aria-label="Muat ulang daftar pipeline"
+              className="min-h-[50px] min-w-[50px] rounded-xl border-2 border-warmborder bg-white text-espresso grid place-items-center hover:bg-sandstone shrink-0"
+            >
+              <RefreshCw className={`size-5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        {/* Tab: Pipeline vs Checklist Tindak Lanjut */}
+        <div role="tablist" aria-label="Mode tampilan Pipeline" className="grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'pipeline'}
+            onClick={() => setActiveTab('pipeline')}
+            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold ${
+              activeTab === 'pipeline'
+                ? 'border-terracotta bg-amber-50 text-terracotta'
+                : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
+            }`}
+          >
+            Pipeline ({filteredLeads.length})
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'followup'}
+            onClick={() => setActiveTab('followup')}
+            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold inline-flex items-center justify-center gap-2 ${
+              activeTab === 'followup'
+                ? 'border-terracotta bg-amber-50 text-terracotta'
+                : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
+            }`}
+          >
+            <CalendarCheck2 className="size-5 shrink-0" aria-hidden="true" />
+            <span>Checklist ({followupGroups.dueOrOverdue.length})</span>
+          </button>
+        </div>
+
+        {/* Pencarian & Filter */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="relative sm:col-span-1">
+            <Search className="size-5 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <input
+              type="search"
+              aria-label="Cari nama lead atau nomor WA"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari nama lead / WA..."
+              className="w-full min-h-[48px] pl-11 pr-4 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
+            />
+          </div>
+          <select
+            aria-label="Filter tahap pipeline"
+            value={stageFilter}
+            onChange={(e) => setStageFilter(e.target.value)}
+            className="min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
+          >
+            <option value="ALL">Semua Tahap</option>
+            {STAGE_META.map((s) => (
+              <option key={s.code} value={s.code}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+          {isTeamRole && seOptions.length > 0 && (
+            <select
+              aria-label="Filter anggota SE"
+              value={seFilter}
+              onChange={(e) => setSeFilter(e.target.value)}
+              className="min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
+            >
+              <option value="ALL">Semua Sales (SE)</option>
+              {seOptions.map(([email, name]) => (
+                <option key={email} value={email}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+      </header>
+
+      {error && <PageErrorState message={error} onRetry={() => void loadLeads()} />}
+
+      {loading && leads.length === 0 ? (
+        <PageLoadingState message="Memuat daftar prospek Pipeline..." />
+      ) : filteredLeads.length === 0 ? (
+        <PageEmptyState
+          title="Belum ada lead yang cocok"
+          description="Tambahkan lead baru pertama Anda dengan 2 langkah singkat, atau ubah filter pencarian di atas."
+          actionLabel="Input Lead Baru"
+          onAction={() => setShowAddModal(true)}
+        />
+      ) : activeTab === 'pipeline' ? (
+        <div className="space-y-3">
+          {filteredLeads.map((lead) => {
+            const stageInfo = getStageMeta(lead.stage);
+            const waNumber = normalizeWaPhone(lead.phone_wa);
+            return (
+              <article
+                key={lead.id}
+                className="bg-white border-2 border-warmborder rounded-2xl p-4 sm:p-5 space-y-3.5"
+              >
+                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <h2 className="text-lg font-extrabold text-espresso leading-snug">
+                      {formatLeadDisplayLabel(lead)}
+                    </h2>
+                    <p className="text-sm text-warmmuted mt-0.5">
+                      WA: {lead.phone_wa || '-'}
+                      {lead.next_action_date ? ` · Jadwal: ${String(lead.next_action_date).slice(0, 10)}` : ''}
+                    </p>
+                  </div>
+                  <span
+                    className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-sm font-extrabold self-start shrink-0 ${stageInfo.badgeClass}`}
+                  >
+                    {stageInfo.label}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2.5 pt-1">
+                  <button
+                    type="button"
+                    disabled={updatingId === lead.id}
+                    onClick={() => setMovingLead(lead)}
+                    className="min-h-[48px] px-3 rounded-xl bg-espresso text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-95"
+                  >
+                    <ArrowRightLeft className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Pindah Tahap</span>
+                  </button>
+                  <a
+                    href={waNumber ? `https://wa.me/${waNumber}` : '#'}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={`min-h-[48px] px-3 rounded-xl border-2 border-lime-700/40 bg-lime-50 text-olive text-sm font-extrabold inline-flex items-center justify-center gap-1.5 ${
+                      !waNumber ? 'pointer-events-none opacity-50' : ''
+                    }`}
+                  >
+                    <MessageCircle className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Chat WA</span>
+                  </a>
+                  <a
+                    href={lead.phone_wa ? `tel:${lead.phone_wa}` : '#'}
+                    className={`min-h-[48px] px-3 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-sandstone ${
+                      !lead.phone_wa ? 'pointer-events-none opacity-50' : ''
+                    }`}
+                  >
+                    <Phone className="size-4 shrink-0" aria-hidden="true" />
+                    <span>Telepon</span>
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      ) : (
+        /* CHECKLIST TINDAK LANJUT BERDASARKAN TANGGAL RENCANA */
+        <div className="space-y-5">
+          {[
+            { title: 'Jatuh Tempo Hari Ini / Terlewat', items: followupGroups.dueOrOverdue, urgent: true },
+            { title: 'Jadwal Besok', items: followupGroups.tomorrow, urgent: false },
+            { title: 'Akan Datang', items: followupGroups.upcoming, urgent: false },
+            { title: 'Belum Ada Tanggal Rencana', items: followupGroups.unscheduled, urgent: false },
+          ].map((group) => (
+            <section key={group.title} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+              <h2 className={`text-base font-extrabold ${group.urgent ? 'text-rose-800' : 'text-espresso'}`}>
+                {group.title} ({group.items.length})
+              </h2>
+              {group.items.length === 0 ? (
+                <p className="text-sm text-warmmuted">Tidak ada daftar di kelompok ini.</p>
+              ) : (
+                <ul className="divide-y divide-warmborder">
+                  {group.items.map((lead) => (
+                    <li key={lead.id} className="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-base font-bold text-espresso">{formatLeadDisplayLabel(lead)}</p>
+                        <p className="text-sm text-warmmuted mt-0.5">
+                          Rencana: {lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : 'Belum dijadwalkan'} ·{' '}
+                          {getStageMeta(lead.stage).label}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={updatingId === lead.id}
+                        onClick={() => void handleCompleteFollowup(lead)}
+                        className="min-h-[48px] px-4 rounded-xl bg-olive text-white text-sm font-extrabold inline-flex items-center gap-1.5 shrink-0 hover:opacity-95 disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="size-4" aria-hidden="true" />
+                        <span>{updatingId === lead.id ? 'Menyimpan...' : 'Selesai'}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {/* Bottom Sheet / Modal Pindah Tahap (Ramah Jempol Usia 50-60 Tahun) */}
+      {movingLead && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Pilih tahap baru untuk lead"
+          className="fixed inset-0 z-50 bg-black/60 p-3 sm:p-6 flex items-end sm:items-center justify-center"
+          onClick={() => setMovingLead(null)}
+        >
+          <div
+            className="w-full max-w-md bg-white rounded-3xl border-2 border-warmborder max-h-[85dvh] overflow-y-auto p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-terracotta">Pindah Tahap Pipeline</p>
+                <h3 className="text-lg font-extrabold text-espresso mt-0.5 truncate">
+                  {formatLeadDisplayLabel(movingLead)}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMovingLead(null)}
+                aria-label="Tutup pilihan tahap"
+                className="size-11 rounded-xl border-2 border-warmborder grid place-items-center text-espresso shrink-0"
+              >
+                <X className="size-5" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              {STAGE_META.map((s) => {
+                const isCurrent = movingLead.stage === s.code;
+                return (
+                  <button
+                    key={s.code}
+                    type="button"
+                    disabled={updatingId === movingLead.id}
+                    onClick={() => void handleChangeStage(movingLead, s.code)}
+                    className={`w-full min-h-[50px] px-4 rounded-xl border-2 text-left text-base font-extrabold flex items-center justify-between ${
+                      isCurrent
+                        ? 'border-terracotta bg-amber-50 text-terracotta'
+                        : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
+                    }`}
+                  >
+                    <span>{s.label}</span>
+                    {isCurrent && <span className="text-xs font-extrabold uppercase">Tahap Saat Ini</span>}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <SimpleLeadWizardModal
+        isOpen={showAddModal}
+        projectName={projectName}
+        onClose={() => setShowAddModal(false)}
+        onCreated={() => void loadLeads()}
+      />
+    </div>
+  );
+};

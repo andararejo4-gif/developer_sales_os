@@ -3,6 +3,19 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-306 | 2026-12-12 | Perbaikan Flow & UI Tampilan Sederhana Per Role (SE, TL, SM, DM) + Migrasi `0058`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (live di `hades`, Tampilan Lengkap/Mode Lanjutan tidak diubah)
+- Ubah:
+  - DB `hades`: backup `pg_dump` ke `/home/Hades01/backups/devsales_pre_0058_flow_ui_20261212.sql.gz` (61 MB), jalankan `db/migrations/0058_org_hierarchy_and_commission_cap.sql` (relasi SE-TL-SM, `staff_code`, pagu komisi perusahaan 3,5%, tabel `content_bank_files`).
+  - `server/index.ts`: perkaya `GET /api/pipeline/leads` dengan `owner_se_code`/`owner_tl_name`/`owner_tl_code`, tambah `simpleSummary` di `GET /api/today-tasks`, buka CRUD komisi SM berpagu 3,5% di `PUT /api/commission-rules`, tambah API Bank Konten multi-file `/api/content-bank*`.
+  - `src/index.css`, `src/components/ui/PageStateView.tsx`, `src/lib/pipeline/lead-label.ts`: perbaiki kontras Deep Terracotta `#92400e` (WCAG 6.34:1 di Sandstone, 7.09:1 di tombol), `cursor: pointer`, `focus-visible` 3px, komponen Loading/Empty/Error standar, dan label seragam `"nama lead (SE 001 Nefa - TL 001 Nefa)"`.
+  - `src/lib/ux/nav-config.ts`, `src/components/shell/SimpleSidebarNav.tsx`, `src/components/mobile/MobileBottomNav.tsx`, `src/App.tsx`: navigasi Tampilan Sederhana maks 4-5 menu per role (DM hanya Analitik Sosmed & Bank Konten), terisolasi penuh di `simpleLayoutActive`.
+  - `src/components/home/TodayPage.tsx`, `src/components/simple/SimpleAttendancePage.tsx`, `src/components/simple/SimpleLeadWizardModal.tsx`, `src/components/simple/SimplePipelinePage.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx`, `src/components/simple/SimpleCommissionCrudPage.tsx`, `src/components/simple/SimpleDmPages.tsx`: alur lengkap SE (Absen foto 08.00-08.10, Beranda 3 blok tanpa Chat/Call/Door-to-Door, Form Lead 2 langkah + layar langkah berikutnya, Pipeline tap-to-move + Checklist tanggal rencana, KPI Posting kanal+link, Laporan otomatis), TL (Absen, Tim, Pipeline Tim, Laporan), SM (Dasbor absen foto+jam, Performa, Komisi CRUD 3,5%, Laporan), DM (Analitik Sosmed & Bank Konten multi-file upload + indikator progres).
+- Alasan/keputusan: memenuhi Brief Perbaikan Flow & UI khusus Tampilan Sederhana ramah usia 50-60 tahun (tombol >=48px, teks >=14-16px, kontras outdoor) tanpa menyentuh Tampilan Lengkap.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (exit 0, 13.93s), `bun build server/index.ts --target=node` (9.23 MB) + `node --check` (exit 0), audit `EM_DASH=0` & `Sparkles=0`, `contrast-check.py` PASS AA+/AAA.
+- Berikutnya: uji dengan akun demo per role (SE, TL, SM, DM), lalu commit/push & deploy ke `hades` saat disetujui.
+
 ## P-305 | 2026-12-11 | Sinkronisasi Otomatis CRM/Pipeline <-> Status Unit & Pop-up Portal Landowner (Tanpa PII)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

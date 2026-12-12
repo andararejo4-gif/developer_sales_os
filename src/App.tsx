@@ -168,6 +168,12 @@ const PartnerPricelistPage = lazy(() => import('./components/PartnerPricelistPag
 const LandownerKsoPortalPage = lazy(() => import('./components/kso/LandownerKsoPortalPage').then((m) => ({ default: m.LandownerKsoPortalPage })));
 const KsoAgreementAdminPanel = lazy(() => import('./components/kso/KsoAgreementAdminPanel').then((m) => ({ default: m.KsoAgreementAdminPanel })));
 const ExecutiveControlTowerPage = lazy(() => import('./components/ExecutiveControlTowerPage').then((m) => ({ default: m.ExecutiveControlTowerPage })));
+const SimpleAttendancePage = lazy(() => import('./components/simple/SimpleAttendancePage').then((m) => ({ default: m.SimpleAttendancePage })));
+const SimplePipelinePage = lazy(() => import('./components/simple/SimplePipelinePage').then((m) => ({ default: m.SimplePipelinePage })));
+const SimpleSeKpiAndReportPage = lazy(() => import('./components/simple/SimpleSeKpiAndReportPage').then((m) => ({ default: m.SimpleSeKpiAndReportPage })));
+const SimpleCommissionCrudPage = lazy(() => import('./components/simple/SimpleCommissionCrudPage').then((m) => ({ default: m.SimpleCommissionCrudPage })));
+const SimpleDmSocialAnalyticsPage = lazy(() => import('./components/simple/SimpleDmPages').then((m) => ({ default: m.SimpleDmSocialAnalyticsPage })));
+const SimpleDmContentBankPage = lazy(() => import('./components/simple/SimpleDmPages').then((m) => ({ default: m.SimpleDmContentBankPage })));
 import {
   DEFAULT_ITEMS,
   PERIODS,
@@ -1091,7 +1097,7 @@ export default function App() {
   // Pemilik Lahan (LANDOWNER) langsung mendarat di Portal KSO (/dashboard).
   useEffect(() => {
     if (!simpleLayoutActive) return;
-    if (role === 'LANDOWNER' && activeView === 'today') {
+    if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING') && activeView === 'today') {
       setActiveView('dashboard');
       navigateToView('dashboard');
       return;
@@ -1727,14 +1733,17 @@ export default function App() {
       return;
     }
     setIsMobileMoreOpen(false);
-    if (tab === 'dashboard') openView(simpleLayoutActive ? 'today' : 'dashboard');
+    if (tab === 'dashboard') openView(simpleLayoutActive && role !== 'DIGITAL_MARKETING' && role !== 'LANDOWNER' ? 'today' : 'dashboard');
     else if (tab === 'today') openView('today');
     else if (tab === 'unit_park') openView('product');
     else if (tab === 'jalur') openView('jalur');
     else if (tab === 'riset') openView('riset');
     else if (tab === 'pipeline') openView('pipeline');
     else if (tab === 'rute') openView('rute');
-    else if (tab === 'lapangan') openView('lapangan');
+    else if (tab === 'lapangan') openView('lapangan', 'absen');
+    else if (tab === 'kinerja_se') openView('kinerja_se');
+    else if (tab === 'komisi') openView('komisi');
+    else if (tab === 'kalender') openView('kalender', role === 'DIGITAL_MARKETING' ? 'bank' : undefined);
     else if (tab === 'kb') openView('kb');
     else if (tab === 'pricelist') openView('pricelist');
     else if (tab === 'surat_cinta') openView('surat_cinta');
@@ -3226,14 +3235,21 @@ export default function App() {
             />
           )}
 
-          {activeView === 'pipeline' && (
-            <PipelinePage
-              user={user}
-              role={role}
-              initialFilter={pipelineTargetFilter}
-              onDataChanged={fetchSeRealDashboard}
-            />
-          )}
+          {activeView === 'pipeline' &&
+            (simpleLayoutActive && ['SE', 'TL', 'SM'].includes(role) ? (
+              <SimplePipelinePage
+                role={role}
+                projectName={activeProject.nama}
+                initialTab={activeTab}
+              />
+            ) : (
+              <PipelinePage
+                user={user}
+                role={role}
+                initialFilter={pipelineTargetFilter}
+                onDataChanged={fetchSeRealDashboard}
+              />
+            ))}
 
           {activeView === 'jalur' && (
             <JalurProyek
@@ -3309,16 +3325,22 @@ export default function App() {
             />
           )}
 
-          {activeView === 'kalender' && (
-            <ContentCalendarViewer
-              variant="page"
-              projectId={activeProject.id}
-              projectName={activeProject.nama}
-              userEmail={user.email}
-              userRole={role}
-              onDataChanged={fetchSeRealDashboard}
-            />
-          )}
+          {activeView === 'kalender' &&
+            (simpleLayoutActive && role === 'DIGITAL_MARKETING' ? (
+              <SimpleDmContentBankPage
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+              />
+            ) : (
+              <ContentCalendarViewer
+                variant="page"
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                userEmail={user.email}
+                userRole={role}
+                onDataChanged={fetchSeRealDashboard}
+              />
+            ))}
 
           {activeView === 'playbook' && (
             <PlaybookViewer
@@ -3339,25 +3361,34 @@ export default function App() {
             />
           )}
 
-          {activeView === 'lapangan' && (
-            <FieldOpsModal
-              variant="page"
-              projectId={activeProject.id}
-              project={activeProject}
-              projectName={activeProject.nama}
-              currentSeName={user.name}
-              userEmail={user.email}
-              userRole={role}
-              userProfile={user}
-              hideAiGuide={role === 'SE'}
-              planCode={effectivePlanCode}
-              onDataChanged={fetchSeRealDashboard}
-              onUpgradeRequest={() => {
-                openView('transaksi');
-                setToast('Buka Transaksi & Invoice untuk melihat atau upgrade paket langganan');
-              }}
-            />
-          )}
+          {activeView === 'lapangan' &&
+            (simpleLayoutActive && ['SE', 'TL'].includes(role) ? (
+              <SimpleAttendancePage
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                userName={user.name}
+                userEmail={user.email}
+                onGoHome={() => openView('today')}
+              />
+            ) : (
+              <FieldOpsModal
+                variant="page"
+                projectId={activeProject.id}
+                project={activeProject}
+                projectName={activeProject.nama}
+                currentSeName={user.name}
+                userEmail={user.email}
+                userRole={role}
+                userProfile={user}
+                hideAiGuide={role === 'SE'}
+                planCode={effectivePlanCode}
+                onDataChanged={fetchSeRealDashboard}
+                onUpgradeRequest={() => {
+                  openView('transaksi');
+                  setToast('Buka Transaksi & Invoice untuk melihat atau upgrade paket langganan');
+                }}
+              />
+            ))}
 
           {activeView === 'website' && (
             <ProjectWebsitePreview
@@ -3381,14 +3412,21 @@ export default function App() {
             />
           )}
 
-          {activeView === 'komisi' && (
-            <CommissionSettingsModal
-              variant="page"
-              projectId={activeProject.id}
-              projectName={activeProject.nama}
-              onSaved={() => setToast('Aturan komisi berhasil diperbarui')}
-            />
-          )}
+          {activeView === 'komisi' &&
+            (simpleLayoutActive && ['SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) ? (
+              <SimpleCommissionCrudPage
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                role={role}
+              />
+            ) : (
+              <CommissionSettingsModal
+                variant="page"
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                onSaved={() => setToast('Aturan komisi berhasil diperbarui')}
+              />
+            ))}
 
           {activeView === 'kb' && (
             <KnowledgeBaseViewer
@@ -4484,7 +4522,16 @@ export default function App() {
           {/* ========================================================================= */}
           {/* HALAMAN MANDIRI: PANTAU KINERJA 3 SE */}
           {/* ========================================================================= */}
-          {activeView === 'kinerja_se' && (
+          {activeView === 'kinerja_se' && simpleLayoutActive && role === 'SE' && (
+            <SimpleSeKpiAndReportPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              userName={user.name}
+              userEmail={user.email}
+              initialTab={activeTab}
+            />
+          )}
+          {activeView === 'kinerja_se' && !(simpleLayoutActive && role === 'SE') && (
             <div className="space-y-6">
               {/* Header Halaman */}
               <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -5207,7 +5254,14 @@ export default function App() {
           {/* ========================================================================= */}
           {/* ROLE 7: DIGITAL MARKETING DASHBOARD (MODUL O, BIAYA IKLAN, CPL, S18) */}
           {/* ========================================================================= */}
-          {activeView === 'dashboard' && role === 'DIGITAL_MARKETING' && (
+          {activeView === 'dashboard' && role === 'DIGITAL_MARKETING' && simpleLayoutActive && (
+            <SimpleDmSocialAnalyticsPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              onGoToBank={() => openView('kalender', 'bank')}
+            />
+          )}
+          {activeView === 'dashboard' && role === 'DIGITAL_MARKETING' && !simpleLayoutActive && (
             <div className="space-y-6">
               {/* Summary Cards Digital Marketing */}
               <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
@@ -5944,15 +5998,23 @@ export default function App() {
       {/* Mobile Bottom Navigation & Popup Sheet "Lainnya" */}
       <MobileBottomNav
         role={role}
-        simpleMode={simpleLayoutActive && role === 'SE'}
+        simpleMode={simpleLayoutActive}
         activeTab={
-          role === 'SE' && simpleLayoutActive
-            ? activeView === 'today'
-              ? 'today'
-              : activeView === 'pipeline'
-              ? 'pipeline'
-              : activeView === 'product' || activeView === 'unit_park'
-              ? 'unit_park'
+          simpleLayoutActive
+            ? role === 'DIGITAL_MARKETING'
+              ? activeView === 'kalender'
+                ? 'kalender'
+                : 'dashboard'
+              : role === 'SE' || role === 'TL'
+              ? activeView === 'today' || activeView === 'lapangan' || activeView === 'pipeline' || activeView === 'kinerja_se'
+                ? activeView
+                : 'lainnya'
+              : role === 'SM'
+              ? activeView === 'today' || activeView === 'kinerja_se' || activeView === 'komisi' || activeView === 'pipeline'
+                ? activeView
+                : 'lainnya'
+              : activeView === 'today' || activeView === 'pipeline' || activeView === 'kb' || activeView === 'pricelist' || activeView === 'surat_cinta'
+              ? activeView
               : 'lainnya'
             : role === 'SE'
             ? activeView === 'dashboard' ||
@@ -5984,8 +6046,14 @@ export default function App() {
         }
         isMoreOpen={isMobileMoreOpen}
         isOtherViewActive={
-          role === 'SE' && simpleLayoutActive
-            ? activeView !== 'today' && activeView !== 'pipeline' && activeView !== 'product' && activeView !== 'unit_park'
+          simpleLayoutActive
+            ? role === 'DIGITAL_MARKETING'
+              ? false
+              : role === 'SE' || role === 'TL'
+              ? !['today', 'lapangan', 'pipeline', 'kinerja_se'].includes(activeView)
+              : role === 'SM'
+              ? !['today', 'kinerja_se', 'komisi', 'pipeline'].includes(activeView)
+              : !['today', 'pipeline', 'kb', 'pricelist', 'surat_cinta'].includes(activeView)
             : role === 'SE'
             ? activeView !== 'dashboard' &&
               activeView !== 'pipeline' &&

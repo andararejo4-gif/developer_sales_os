@@ -10,6 +10,9 @@ import {
   Database,
   HeartHandshake,
   ReceiptText,
+  Camera,
+  TrendingUp,
+  FolderOpen,
 } from 'lucide-react';
 
 export type MobileNavTab =
@@ -20,6 +23,9 @@ export type MobileNavTab =
   | 'pipeline'
   | 'rute'
   | 'lapangan'
+  | 'kinerja_se'
+  | 'komisi'
+  | 'kalender'
   | 'kb'
   | 'surat_cinta'
   | 'pricelist'
@@ -64,10 +70,44 @@ const SE_SIMPLE_NAV_ITEMS: {
   label: string;
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
-  { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
-  { id: 'pipeline', label: 'Lead', icon: Users },
-  { id: 'unit_park', label: 'Unit', icon: Layers },
+  { id: 'today', label: 'Beranda', icon: LayoutDashboard },
+  { id: 'lapangan', label: 'Absen', icon: Camera },
+  { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'kinerja_se', label: 'Laporan', icon: TrendingUp },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
+const TL_SIMPLE_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'today', label: 'Beranda', icon: LayoutDashboard },
+  { id: 'lapangan', label: 'Absen', icon: Camera },
+  { id: 'kinerja_se', label: 'Tim', icon: TrendingUp },
+  { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
+const SM_SIMPLE_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'today', label: 'Dasbor', icon: LayoutDashboard },
+  { id: 'kinerja_se', label: 'Tim', icon: Users },
+  { id: 'komisi', label: 'Komisi', icon: ReceiptText },
+  { id: 'pipeline', label: 'Pipeline', icon: TrendingUp },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
+const DM_SIMPLE_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Analitik', icon: TrendingUp },
+  { id: 'kalender', label: 'Bank Konten', icon: FolderOpen },
 ];
 
 const SALES_PARTNER_NAV_ITEMS: {
@@ -96,15 +136,10 @@ const PARTNER_NAV_ITEMS: {
 
 const SIMPLE_NAV_BY_ROLE: Record<string, { id: MobileNavTab; label: string; icon: React.ComponentType<{ className?: string }> }[]> = {
   SE: SE_SIMPLE_NAV_ITEMS,
-  TL: SE_SIMPLE_NAV_ITEMS,
-  SM: SE_SIMPLE_NAV_ITEMS,
-  SALES_MANAGER: SE_SIMPLE_NAV_ITEMS,
-  DIGITAL_MARKETING: [
-    { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
-    { id: 'pipeline', label: 'Lead', icon: Users },
-    { id: 'kb', label: 'Brosur', icon: Database },
-    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
-  ],
+  TL: TL_SIMPLE_NAV_ITEMS,
+  SM: SM_SIMPLE_NAV_ITEMS,
+  SALES_MANAGER: SM_SIMPLE_NAV_ITEMS,
+  DIGITAL_MARKETING: DM_SIMPLE_NAV_ITEMS,
   SALES_PARTNER: [
     { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
     { id: 'pipeline', label: 'Lead', icon: Users },
@@ -158,12 +193,20 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     : role === 'REFERRAL_PARTNER' || role === 'CLIPPER'
     ? PARTNER_NAV_ITEMS
     : DEFAULT_NAV_ITEMS;
+  const gridColsClass =
+    navItems.length === 2
+      ? 'grid-cols-2'
+      : navItems.length === 3
+      ? 'grid-cols-3'
+      : navItems.length === 4
+      ? 'grid-cols-4'
+      : 'grid-cols-5';
   return (
     <nav
       aria-label="Navigasi Bawah Mobile"
-      className="fixed inset-x-0 bottom-0 z-30 md:hidden bg-white border-t border-warmborder pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-30 md:hidden bg-white border-t-2 border-warmborder pb-[env(safe-area-inset-bottom)]"
     >
-      <div className={`grid ${navItems.length === 4 ? 'grid-cols-4' : 'grid-cols-5'} h-16 max-w-lg mx-auto px-1`}>
+      <div className={`grid ${gridColsClass} min-h-[64px] max-w-lg mx-auto px-1`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -179,19 +222,19 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               aria-current={isActive && item.id !== 'lainnya' ? 'page' : undefined}
               aria-expanded={item.id === 'lainnya' ? isMoreOpen : undefined}
               aria-controls={item.id === 'lainnya' ? 'mobile-more-sheet' : undefined}
-              className={`relative flex flex-col items-center justify-center gap-1 min-h-[44px] min-w-[44px] px-1 transition-colors cursor-pointer active:bg-sandstone/70 ${
-                isActive ? 'text-terracotta font-bold' : 'text-warmmuted font-medium hover:text-espresso'
+              className={`relative flex flex-col items-center justify-center gap-1 min-h-[56px] min-w-[48px] px-1 transition-colors cursor-pointer active:bg-sandstone/70 ${
+                isActive ? 'text-terracotta font-extrabold' : 'text-espresso/75 font-semibold hover:text-espresso'
               }`}
             >
-              {/* Indikator aktif berbasis bentuk (garis atas 2px) */}
+              {/* Indikator aktif berbasis bentuk (garis atas 3px) */}
               <span
                 aria-hidden="true"
-                className={`absolute top-0 inset-x-3 h-0.5 rounded-b-full transition-opacity ${
+                className={`absolute top-0 inset-x-3 h-[3px] rounded-b-full transition-opacity ${
                   isActive ? 'bg-terracotta opacity-100' : 'opacity-0'
                 }`}
               />
-              <Icon className={`size-5 shrink-0 ${isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} />
-              <span className="text-[10px] leading-tight tracking-tight truncate max-w-full">
+              <Icon className={`size-5 shrink-0 ${isActive ? 'stroke-[2.25]' : 'stroke-[1.75]'}`} aria-hidden="true" />
+              <span className="text-xs leading-tight tracking-tight truncate max-w-full">
                 {item.label}
               </span>
             </button>
