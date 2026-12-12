@@ -4734,6 +4734,53 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/se/field-logs' && req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const photoDataUrl = String(body.photoDataUrl || '').trim();
+      const notes = String(body.notes || '').trim();
+      const rows = await sql`
+        SELECT id, payload FROM sales_os.se_field_logs
+        WHERE LOWER(se_email) = LOWER(${user.email})
+          AND LOWER(log_type) IN ('attendance', 'checkin', 'absen')
+          AND created_at >= CURRENT_DATE
+        ORDER BY created_at DESC
+        LIMIT 1
+      `.catch(() => [] as any[]);
+      if (!rows[0]) {
+        sendJson(res, 404, { ok: false, error: 'Data absen hari ini tidak ditemukan.' });
+        return;
+      }
+      const nextPayload = {
+        ...(rows[0].payload && typeof rows[0].payload === 'object' ? rows[0].payload : {}),
+        ...(photoDataUrl ? { photoDataUrl } : {}),
+        editedAt: new Date().toISOString(),
+      };
+      const updated = await sql`
+        UPDATE sales_os.se_field_logs
+        SET photo_data_url = CASE WHEN ${photoDataUrl} <> '' THEN ${photoDataUrl} ELSE photo_data_url END,
+            notes = CASE WHEN ${notes} <> '' THEN ${notes} ELSE notes END,
+            payload = ${sql.json(nextPayload)}
+        WHERE id = ${rows[0].id}
+        RETURNING id, created_at
+      `;
+      todayTasksCache.clear();
+      sendJson(res, 200, { ok: true, updated: updated[0] });
+      return;
+    }
+
+    if (pathname === '/api/se/field-logs' && req.method === 'DELETE') {
+      const deleted = await sql`
+        DELETE FROM sales_os.se_field_logs
+        WHERE LOWER(se_email) = LOWER(${user.email})
+          AND LOWER(log_type) IN ('attendance', 'checkin', 'absen')
+          AND created_at >= CURRENT_DATE
+        RETURNING id
+      `.catch(() => [] as any[]);
+      todayTasksCache.clear();
+      sendJson(res, 200, { ok: true, deletedCount: deleted.length });
+      return;
+    }
+
     if (pathname === '/api/se/field-logs' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const logType = String(body.logType || 'GPS').toUpperCase();
@@ -4752,7 +4799,7 @@ const server = http.createServer(async (req, res) => {
           ${String(body.locationLabel || '')},
           ${body.lat !== undefined ? Number(body.lat) : null},
           ${body.lng !== undefined ? Number(body.lng) : null},
-          ${body.photoDataUrl ? String(body.photoDataUrl) : null},
+          ${body.photoDataUrl || payload?.photoDataUrl ? String(body.photoDataUrl || payload.photoDataUrl) : null},
           ${body.durationSeconds !== undefined ? Number(body.durationSeconds) : null},
           ${body.outcome ? String(body.outcome) : null},
           ${String(body.notes || '')},
@@ -4760,6 +4807,7 @@ const server = http.createServer(async (req, res) => {
         )
         RETURNING *
       `;
+      todayTasksCache.clear();
 
       // Sinkronkan otomatis ke counter Laporan Harian SE (Item 2 Telepon / Item 4 Canvassing manual saja)
       const isAutoRecorded = Boolean(payload?.autoRecorded);
