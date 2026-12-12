@@ -1518,12 +1518,12 @@ export function ContentCalendarViewer({
                         {/* Badge Header */}
                         <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/10">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
+                            className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${
                               slot.funnelStage === 'TOFU'
-                                ? 'bg-amber-200/70 text-amber-950'
+                                ? 'bg-amber-200/70 text-amber-950 border-amber-400/40'
                                 : slot.funnelStage === 'MOFU'
-                                ? 'bg-emerald-200/70 text-emerald-950'
-                                : 'bg-orange-200/70 text-orange-950'
+                                ? 'bg-emerald-200/70 text-emerald-950 border-emerald-400/40'
+                                : 'bg-orange-200/70 text-orange-950 border-orange-400/40'
                             }`}
                           >
                             {slot.funnelStage} · {slot.scheduledTime}

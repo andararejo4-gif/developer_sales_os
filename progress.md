@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-309 | 2026-12-12 | Fix Kontras Dark Theme Badge `-200` (`TOFU`/`MOFU`/`BOFU`) di Kalender Konten
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, belum di-push/deploy)
+- Ubah: `src/index.css` (tambahkan override `html.dark` untuk kelas `bg-*-200` seperti `bg-amber-200`, `bg-emerald-200`, `bg-orange-200`, dll. serta `.text-orange-950`/`.text-yellow-950`), `src/components/ContentCalendarViewer.tsx` (tambahkan border tipis pada badge `TOFU`/`MOFU`/`BOFU`).
+- Alasan/keputusan: sebelumnya `text-amber-950`/`text-emerald-950` diubah jadi terang di `html.dark`, tetapi background `bg-amber-200/70` & `bg-emerald-200/70` tetap terang sehingga teks pill tidak terbaca di mode gelap.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.24s`).
+- Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` bila diminta.
+
 ## P-308 | 2026-12-12 | Pilihan Cara Bayar Auto-Debit 3 Bulan vs Sekali Bayar di UI Billing & Checkout
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (terverifikasi lokal, siap disambungkan tim ke API Midtrans Subscriptions)
