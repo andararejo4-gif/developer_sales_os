@@ -3322,6 +3322,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/pipeline/leads' && req.method === 'GET') {
       const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT'].includes(user.role);
       const isSuperadminAll = user.role === 'SUPERADMIN_IT' && !req.headers['x-tenant-id'];
+      const mineOnly = parsedUrl.searchParams.get('mineOnly') === '1';
       const leads = isSuperadminAll
         ? await sql`
             SELECT l.*,
@@ -3347,6 +3348,21 @@ const server = http.createServer(async (req, res) => {
               ) AS latest_analysis
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
+            ORDER BY l.created_at DESC
+          `
+        : mineOnly
+        ? await sql`
+            SELECT l.*,
+              (
+                SELECT row_to_json(a)
+                FROM sales_os.lead_ai_analyses a
+                WHERE a.lead_id = l.id
+                ORDER BY a.created_at DESC
+                LIMIT 1
+              ) AS latest_analysis
+            FROM sales_os.pipeline_leads l
+            WHERE l.tenant_id = ${user.tenantId}
+              AND LOWER(l.owner_se_email) = LOWER(${user.email})
             ORDER BY l.created_at DESC
           `
         : await sql`
@@ -4097,25 +4113,29 @@ const server = http.createServer(async (req, res) => {
     // 7. DELETE LEAD
     if (patchMatch && req.method === 'DELETE') {
       const leadId = patchMatch[1];
-      const isManagerOrAdmin = ['TL', 'SM', 'ADMIN', 'DIREKSI', 'IT'].includes(user.role);
+      const isManagerOrAdmin = ['TL', 'SM', 'SALES_MANAGER', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
       const deletedRows = isManagerOrAdmin
         ? await sql`DELETE FROM sales_os.pipeline_leads WHERE id = ${leadId} AND tenant_id = ${user.tenantId} RETURNING *`
-        : await sql`DELETE FROM sales_os.pipeline_leads WHERE id = ${leadId} AND owner_se_email = ${user.email} AND tenant_id = ${user.tenantId} RETURNING *`;
+        : await sql`DELETE FROM sales_os.pipeline_leads WHERE id = ${leadId} AND LOWER(owner_se_email) = LOWER(${user.email}) AND tenant_id = ${user.tenantId} RETURNING *`;
 
-      if (deletedRows.length > 0) {
-        await recordAuditLog({
-          tenantId: user.tenantId,
-          actorEmail: user.email,
-          actorName: user.name,
-          actorRole: user.role,
-          action: 'DELETE',
-          targetEntity: 'LEAD',
-          targetId: leadId,
-          summary: `${user.name} (${user.role}) menghapus data lead "${deletedRows[0].full_name}" (${deletedRows[0].phone_wa})`,
-          details: deletedRows[0],
-        });
+      if (deletedRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan atau bukan milik Anda.' });
+        return;
       }
-      sendJson(res, 200, { ok: true });
+
+      todayTasksCache.clear();
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'DELETE',
+        targetEntity: 'LEAD',
+        targetId: leadId,
+        summary: `${user.name} (${user.role}) menghapus data lead "${deletedRows[0].full_name}" (${deletedRows[0].phone_wa})`,
+        details: deletedRows[0],
+      });
+      sendJson(res, 200, { ok: true, deletedId: leadId });
       return;
     }
 
@@ -10011,6 +10031,30 @@ const server = http.createServer(async (req, res) => {
         'Content-Disposition': `inline; filename="${String(row.file_name || 'file').replace(/"/g, '')}"`,
       });
       fs.createReadStream(row.storage_path).pipe(res);
+      return;
+    }
+
+    if (pathname === '/api/content-bank' && req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const id = String(body.id || '').trim();
+      const fileName = String(body.fileName || '').trim().slice(0, 140);
+      const category = String(body.category || '').trim().slice(0, 60);
+      if (!id || !fileName) {
+        sendJson(res, 400, { ok: false, error: 'ID dan nama berkas wajib diisi.' });
+        return;
+      }
+      const updated = await sql`
+        UPDATE sales_os.content_bank_files
+        SET file_name = ${fileName},
+            category = CASE WHEN ${category} <> '' THEN ${category} ELSE category END
+        WHERE id = ${id} AND tenant_id = ${user.tenantId}
+        RETURNING id, project_id, category, file_name, mime_type, file_size_bytes, public_url, uploaded_by_name, created_at
+      `.catch(() => [] as any[]);
+      if (!updated[0]) {
+        sendJson(res, 404, { ok: false, error: 'Berkas tidak ditemukan.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, file: updated[0] });
       return;
     }
 

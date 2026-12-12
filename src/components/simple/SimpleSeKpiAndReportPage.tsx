@@ -1,5 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Copy, ExternalLink, FileText, Link2, Plus } from 'lucide-react';
+import {
+  CalendarClock,
+  CheckCircle2,
+  ChevronDown,
+  Clock,
+  Copy,
+  ExternalLink,
+  FileText,
+  Home,
+  Link2,
+  Pencil,
+  Plus,
+  Trash2,
+  Users,
+  X,
+} from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
 
@@ -20,6 +35,10 @@ interface PostingItem {
 
 const CHANNELS = ['Instagram', 'TikTok', 'Facebook', 'WhatsApp Status', 'YouTube'];
 
+function getTodayStorageKey() {
+  return `devos_simple_kpi_postings_${new Date().toISOString().slice(0, 10)}`;
+}
+
 export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> = ({
   projectId,
   projectName,
@@ -31,13 +50,16 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
   const [postUrl, setPostUrl] = useState('');
   const [postings, setPostings] = useState<PostingItem[]>(() => {
     try {
-      const todayKey = `devos_simple_kpi_postings_${new Date().toISOString().slice(0, 10)}`;
-      const raw = localStorage.getItem(todayKey);
+      const raw = localStorage.getItem(getTodayStorageKey());
       return raw ? JSON.parse(raw) : [];
     } catch {
       return [];
     }
   });
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editChannel, setEditChannel] = useState(CHANNELS[0]);
+  const [editUrl, setEditUrl] = useState('');
+  const [showWaPreview, setShowWaPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -45,9 +67,19 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
   const [reportData, setReportData] = useState<{
     attendanceTime: string | null;
     leadsToday: number;
+    targetLeadsDaily: number;
     dueFollowupCount: number;
     bookingsCount: number;
   } | null>(null);
+
+  const persistPostings = (nextList: PostingItem[]) => {
+    setPostings(nextList);
+    try {
+      localStorage.setItem(getTodayStorageKey(), JSON.stringify(nextList));
+    } catch {
+      /* abaikan */
+    }
+  };
 
   const loadSummary = useCallback(async () => {
     setReportLoading(true);
@@ -58,6 +90,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
         setReportData({
           attendanceTime: json.simpleSummary.myAttendance?.checkInAt || null,
           leadsToday: Number(json.simpleSummary.leadsAddedToday || 0),
+          targetLeadsDaily: Number(json.simpleSummary.targetLeadsDaily || 3),
           dueFollowupCount: Number(json.simpleSummary.dueFollowupCount || 0),
           bookingsCount: Number(json.simpleSummary.myBookingsCount || 0),
         });
@@ -103,20 +136,38 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
         url: trimmed,
         createdAt: new Date().toISOString(),
       };
-      const nextList = [nextItem, ...postings];
-      setPostings(nextList);
-      try {
-        const todayKey = `devos_simple_kpi_postings_${new Date().toISOString().slice(0, 10)}`;
-        localStorage.setItem(todayKey, JSON.stringify(nextList));
-      } catch {
-        /* abaikan */
-      }
+      persistPostings([nextItem, ...postings]);
       setPostUrl('');
     } catch {
       setError('Gagal menyimpan posting. Coba lagi.');
     } finally {
       setSaving(false);
     }
+  };
+
+  const startEditPosting = (item: PostingItem) => {
+    setEditingId(item.id);
+    setEditChannel(item.channel);
+    setEditUrl(item.url);
+    setError(null);
+  };
+
+  const handleSaveEditPosting = (id: string) => {
+    const trimmed = editUrl.trim();
+    if (!trimmed) {
+      setError('Link postingan tidak boleh kosong.');
+      return;
+    }
+    persistPostings(
+      postings.map((p) => (p.id === id ? { ...p, channel: editChannel, url: trimmed } : p))
+    );
+    setEditingId(null);
+    setError(null);
+  };
+
+  const handleDeletePosting = (id: string) => {
+    persistPostings(postings.filter((p) => p.id !== id));
+    if (editingId === id) setEditingId(null);
   };
 
   const todayLabel = new Date().toLocaleDateString('id-ID', {
@@ -126,16 +177,27 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
     year: 'numeric',
   });
 
+  const attendanceJamText = reportData?.attendanceTime
+    ? new Date(reportData.attendanceTime).toLocaleTimeString('id-ID', {
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      }) + ' WIB'
+    : 'Belum absen';
+
+  const leadsPct = Math.min(
+    100,
+    Math.round(((reportData?.leadsToday ?? 0) / Math.max(1, reportData?.targetLeadsDaily ?? 3)) * 100)
+  );
+  const postingTarget = 3;
+  const postingPct = Math.min(100, Math.round((postings.length / postingTarget) * 100));
+
   const autoReportText = [
     `Laporan Harian SE - ${userName}`,
     `Proyek: ${projectName}`,
     `Tanggal: ${todayLabel}`,
-    `1. Absen Masuk: ${
-      reportData?.attendanceTime
-        ? new Date(reportData.attendanceTime).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false }) + ' WIB'
-        : 'Belum tercatat'
-    }`,
-    `2. Lead Baru Hari Ini: ${reportData?.leadsToday ?? 0} lead`,
+    `1. Absen Masuk: ${attendanceJamText}`,
+    `2. Lead Baru Hari Ini: ${reportData?.leadsToday ?? 0} / ${reportData?.targetLeadsDaily ?? 3} lead`,
     `3. Tindak Lanjut Jatuh Tempo Tersisa: ${reportData?.dueFollowupCount ?? 0} lead`,
     `4. Booking Aktif: ${reportData?.bookingsCount ?? 0} unit`,
     `5. KPI Posting Konten (${postings.length} link):`,
@@ -150,7 +212,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2500);
     } catch {
-      setError('Browser memblokir salin otomatis. Silakan salin teks laporan secara manual.');
+      setError('Browser memblokir salin otomatis. Buka "Lihat Format Teks WA" lalu salin manual.');
     }
   };
 
@@ -250,26 +312,89 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
               />
             ) : (
               <ul className="divide-y divide-warmborder">
-                {postings.map((item) => (
-                  <li key={item.id} className="py-3 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-terracotta">
-                        <Link2 className="size-4" aria-hidden="true" />
-                        {item.channel}
-                      </span>
-                      <p className="text-sm text-espresso truncate mt-0.5">{item.url}</p>
-                    </div>
-                    <a
-                      href={item.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="min-h-[44px] min-w-[44px] rounded-xl border border-warmborder grid place-items-center text-espresso hover:bg-sandstone shrink-0"
-                      aria-label={`Buka link ${item.channel}`}
-                    >
-                      <ExternalLink className="size-4" aria-hidden="true" />
-                    </a>
-                  </li>
-                ))}
+                {postings.map((item) => {
+                  const isEditing = editingId === item.id;
+                  return (
+                    <li key={item.id} className="py-3.5 first:pt-0 last:pb-0">
+                      {isEditing ? (
+                        <div className="space-y-3 bg-sandstone/50 p-3.5 rounded-xl border border-warmborder">
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                            <select
+                              aria-label="Ubah kanal posting"
+                              value={editChannel}
+                              onChange={(e) => setEditChannel(e.target.value)}
+                              className="min-h-[46px] px-3 rounded-xl border-2 border-warmborder bg-white text-sm font-bold text-espresso"
+                            >
+                              {CHANNELS.map((c) => (
+                                <option key={c} value={c}>{c}</option>
+                              ))}
+                            </select>
+                            <input
+                              aria-label="Ubah link posting"
+                              type="url"
+                              value={editUrl}
+                              onChange={(e) => setEditUrl(e.target.value)}
+                              className="sm:col-span-2 min-h-[46px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-sm text-espresso"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <button
+                              type="button"
+                              onClick={() => handleSaveEditPosting(item.id)}
+                              className="min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-extrabold"
+                            >
+                              Simpan Perubahan
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setEditingId(null)}
+                              className="min-h-[44px] px-4 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-bold inline-flex items-center gap-1"
+                            >
+                              <X className="size-4" aria-hidden="true" /> Batal
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-terracotta">
+                              <Link2 className="size-4" aria-hidden="true" />
+                              {item.channel}
+                            </span>
+                            <p className="text-base text-espresso truncate mt-0.5">{item.url}</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <a
+                              href={item.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-warmborder grid place-items-center text-espresso hover:bg-sandstone"
+                              aria-label={`Buka link ${item.channel}`}
+                            >
+                              <ExternalLink className="size-4" aria-hidden="true" />
+                            </a>
+                            <button
+                              type="button"
+                              onClick={() => startEditPosting(item)}
+                              aria-label={`Edit posting ${item.channel}`}
+                              className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-warmborder grid place-items-center text-espresso hover:bg-sandstone"
+                            >
+                              <Pencil className="size-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeletePosting(item.id)}
+                              aria-label={`Hapus posting ${item.channel}`}
+                              className="min-h-[44px] min-w-[44px] rounded-xl border-2 border-rose-300 bg-rose-50 grid place-items-center text-rose-700 hover:bg-rose-100"
+                            >
+                              <Trash2 className="size-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </section>
@@ -279,38 +404,170 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
       {tab === 'laporan' && (
         <div className="space-y-4">
           {reportLoading ? (
-            <PageLoadingState message="Menyusun laporan harian otomatis..." />
+            <PageLoadingState message="Menyusun ringkasan laporan harian otomatis..." />
           ) : (
-            <div className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
-              <div className="flex items-center gap-2.5">
-                <FileText className="size-6 text-terracotta shrink-0" aria-hidden="true" />
-                <div>
-                  <h2 className="text-lg font-extrabold text-espresso">Laporan Harian Terbentuk Otomatis</h2>
-                  <p className="text-sm text-warmmuted">Data diambil otomatis dari Absen, Pipeline, dan KPI Posting Anda.</p>
+            <div className="space-y-4">
+              {/* Kartu Identitas Laporan & Status Absen */}
+              <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-bold text-terracotta">{todayLabel}</p>
+                    <h2 className="text-xl font-extrabold text-espresso mt-0.5">{userName}</h2>
+                    <p className="text-sm text-warmmuted">{projectName}</p>
+                  </div>
+                  <div
+                    className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 self-start sm:self-center ${
+                      reportData?.attendanceTime
+                        ? 'border-lime-700/30 bg-lime-50 text-olive'
+                        : 'border-amber-400 bg-amber-50 text-terracotta'
+                    }`}
+                  >
+                    <Clock className="size-5 shrink-0" aria-hidden="true" />
+                    <div className="text-left">
+                      <p className="text-xs font-bold uppercase tracking-wide">Absen Masuk</p>
+                      <p className="text-base font-extrabold tabular-nums">{attendanceJamText}</p>
+                    </div>
+                  </div>
                 </div>
-              </div>
 
-              <pre className="whitespace-pre-wrap font-sans text-base leading-relaxed text-espresso bg-sandstone rounded-xl p-4 border border-warmborder">
-                {autoReportText}
-              </pre>
+                {/* 4 Kartu Ringkasan Visual */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                  <div className="rounded-2xl bg-sandstone/70 border border-warmborder p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-espresso">
+                        <Users className="size-4 text-terracotta" aria-hidden="true" /> Lead Baru Hari Ini
+                      </span>
+                      <span className="text-2xl font-extrabold text-espresso tabular-nums">
+                        {reportData?.leadsToday ?? 0}
+                        <span className="text-sm font-semibold text-warmmuted"> / {reportData?.targetLeadsDaily ?? 3}</span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-white overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${leadsPct >= 100 ? 'bg-olive' : 'bg-terracotta'}`}
+                        style={{ width: `${Math.max(8, leadsPct)}%` }}
+                      />
+                    </div>
+                  </div>
 
-              <button
-                type="button"
-                onClick={() => void handleCopyReport()}
-                className="w-full min-h-[54px] px-6 rounded-2xl bg-espresso text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
-              >
-                {copied ? (
-                  <>
-                    <CheckCircle2 className="size-5" aria-hidden="true" />
-                    <span>Laporan Disalin! Siap Kirim ke WA</span>
-                  </>
+                  <div className="rounded-2xl bg-sandstone/70 border border-warmborder p-4 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-sm font-bold text-espresso">
+                        <Link2 className="size-4 text-terracotta" aria-hidden="true" /> KPI Posting Hari Ini
+                      </span>
+                      <span className="text-2xl font-extrabold text-espresso tabular-nums">
+                        {postings.length}
+                        <span className="text-sm font-semibold text-warmmuted"> / {postingTarget}</span>
+                      </span>
+                    </div>
+                    <div className="h-2.5 rounded-full bg-white overflow-hidden">
+                      <div
+                        className={`h-full rounded-full ${postingPct >= 100 ? 'bg-olive' : 'bg-terracotta'}`}
+                        style={{ width: `${Math.max(8, postingPct)}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl bg-white border-2 border-warmborder p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <CalendarClock className="size-5 text-rose-700 shrink-0" aria-hidden="true" />
+                      <span className="text-sm font-bold text-espresso">Jatuh Tempo Tersisa</span>
+                    </div>
+                    <span className="text-2xl font-extrabold text-espresso tabular-nums">
+                      {reportData?.dueFollowupCount ?? 0}
+                    </span>
+                  </div>
+
+                  <div className="rounded-2xl bg-white border-2 border-warmborder p-4 flex items-center justify-between">
+                    <div className="flex items-center gap-2.5">
+                      <Home className="size-5 text-olive shrink-0" aria-hidden="true" />
+                      <span className="text-sm font-bold text-espresso">Booking Aktif</span>
+                    </div>
+                    <span className="text-2xl font-extrabold text-espresso tabular-nums">
+                      {reportData?.bookingsCount ?? 0}
+                    </span>
+                  </div>
+                </div>
+              </section>
+
+              {/* Rincian Link Posting dalam Laporan */}
+              <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-extrabold text-espresso">Bukti Posting Hari Ini ({postings.length})</h3>
+                  <button
+                    type="button"
+                    onClick={() => setTab('kpi')}
+                    className="min-h-[40px] px-3 rounded-lg text-sm font-bold text-terracotta hover:bg-sandstone"
+                  >
+                    Kelola Posting
+                  </button>
+                </div>
+                {postings.length === 0 ? (
+                  <p className="text-sm text-warmmuted">Belum ada link posting yang dicatat hari ini.</p>
                 ) : (
-                  <>
-                    <Copy className="size-5" aria-hidden="true" />
-                    <span>Salin Laporan untuk WhatsApp</span>
-                  </>
+                  <ul className="space-y-2">
+                    {postings.map((p, idx) => (
+                      <li key={p.id} className="rounded-xl bg-sandstone/60 px-3.5 py-2.5 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <span className="text-xs font-extrabold text-terracotta uppercase">
+                            #{idx + 1} · {p.channel}
+                          </span>
+                          <p className="text-sm font-semibold text-espresso truncate">{p.url}</p>
+                        </div>
+                        <a
+                          href={p.url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="min-h-[40px] min-w-[40px] rounded-lg border border-warmborder bg-white grid place-items-center text-espresso shrink-0"
+                          aria-label={`Buka posting ${p.channel}`}
+                        >
+                          <ExternalLink className="size-4" aria-hidden="true" />
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
                 )}
-              </button>
+              </section>
+
+              {/* Aksi Utama: Salin Laporan WA + Preview Collapsible */}
+              <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => void handleCopyReport()}
+                  className="w-full min-h-[54px] px-6 rounded-2xl bg-espresso text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+                >
+                  {copied ? (
+                    <>
+                      <CheckCircle2 className="size-5" aria-hidden="true" />
+                      <span>Laporan Disalin! Siap Kirim ke WhatsApp</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="size-5" aria-hidden="true" />
+                      <span>Salin Laporan untuk WhatsApp</span>
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  aria-expanded={showWaPreview}
+                  onClick={() => setShowWaPreview((prev) => !prev)}
+                  className="w-full min-h-[46px] px-4 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-bold inline-flex items-center justify-between hover:bg-sandstone"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <FileText className="size-4 text-terracotta" aria-hidden="true" />
+                    Lihat Format Teks WhatsApp
+                  </span>
+                  <ChevronDown className={`size-4 transition-transform ${showWaPreview ? 'rotate-180' : ''}`} aria-hidden="true" />
+                </button>
+
+                {showWaPreview && (
+                  <pre className="whitespace-pre-wrap font-sans text-sm leading-relaxed text-espresso bg-sandstone rounded-xl p-4 border border-warmborder">
+                    {autoReportText}
+                  </pre>
+                )}
+              </section>
             </div>
           )}
         </div>

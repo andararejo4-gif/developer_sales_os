@@ -5,10 +5,12 @@ import {
   FileText,
   FolderOpen,
   Image as ImageIcon,
+  Pencil,
   RefreshCw,
   Trash2,
   TrendingUp,
   Upload,
+  X,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
@@ -170,6 +172,9 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
   const [error, setError] = useState<string | null>(null);
   const [category, setCategory] = useState(CATEGORIES[0]);
   const [queue, setQueue] = useState<UploadQueueItem[]>([]);
+  const [editingFile, setEditingFile] = useState<BankFileRecord | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editCat, setEditCat] = useState(CATEGORIES[0]);
   const inputRef = useRef<HTMLInputElement | null>(null);
 
   const loadFiles = useCallback(async () => {
@@ -274,6 +279,26 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
     });
     if (res.ok) {
       setFiles((prev) => prev.filter((f) => f.id !== id));
+    }
+  };
+
+  const handleSaveEditFile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingFile || !editName.trim()) return;
+    const session = loadAuthSession();
+    const res = await fetch('/api/content-bank', {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+      },
+      body: JSON.stringify({ id: editingFile.id, fileName: editName.trim(), category: editCat }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (res.ok && json?.file) {
+      setFiles((prev) => prev.map((f) => (f.id === editingFile.id ? { ...f, ...json.file } : f)));
+      setEditingFile(null);
     }
   };
 
@@ -433,6 +458,18 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
                     </a>
                     <button
                       type="button"
+                      onClick={() => {
+                        setEditingFile(f);
+                        setEditName(f.file_name);
+                        setEditCat(f.category || CATEGORIES[0]);
+                      }}
+                      aria-label={`Edit berkas ${f.file_name}`}
+                      className="size-11 rounded-xl border-2 border-warmborder bg-white text-espresso grid place-items-center hover:bg-sandstone shrink-0"
+                    >
+                      <Pencil className="size-4" aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => void handleDeleteFile(f.id)}
                       aria-label={`Hapus berkas ${f.file_name}`}
                       className="size-11 rounded-xl border-2 border-rose-300 bg-rose-50 text-rose-700 grid place-items-center hover:bg-rose-100 shrink-0"
@@ -444,6 +481,79 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
               </article>
             );
           })}
+        </div>
+      )}
+
+      {editingFile && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit berkas Bank Konten"
+          className="fixed inset-0 z-50 bg-black/60 p-4 grid place-items-center"
+          onClick={() => setEditingFile(null)}
+        >
+          <form
+            onSubmit={handleSaveEditFile}
+            className="w-full max-w-md bg-white rounded-3xl border-2 border-warmborder p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-lg font-extrabold text-espresso">Edit Berkas</h3>
+              <button
+                type="button"
+                onClick={() => setEditingFile(null)}
+                aria-label="Tutup edit berkas"
+                className="size-10 rounded-xl border-2 border-warmborder grid place-items-center text-espresso"
+              >
+                <X className="size-4" aria-hidden="true" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label htmlFor="edit-bank-name" className="block text-sm font-bold text-espresso mb-1">
+                  Nama Berkas
+                </label>
+                <input
+                  id="edit-bank-name"
+                  type="text"
+                  required
+                  value={editName}
+                  onChange={(e) => setEditName(e.target.value)}
+                  className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
+                />
+              </div>
+              <div>
+                <label htmlFor="edit-bank-cat" className="block text-sm font-bold text-espresso mb-1">
+                  Kategori
+                </label>
+                <select
+                  id="edit-bank-cat"
+                  value={editCat}
+                  onChange={(e) => setEditCat(e.target.value)}
+                  className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
+                >
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="flex gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setEditingFile(null)}
+                className="min-h-[48px] px-4 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-bold"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                className="flex-1 min-h-[48px] px-4 rounded-xl bg-terracotta text-white text-sm font-extrabold"
+              >
+                Simpan Perubahan
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
