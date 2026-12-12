@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { formatLeadDisplayLabel } from '../../lib/pipeline/lead-label';
+import type { UnitProperty } from '../../data';
 import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
 import { SimpleLeadWizardModal } from './SimpleLeadWizardModal';
 
@@ -46,6 +47,7 @@ interface SimpleLeadItem {
 interface SimplePipelinePageProps {
   role: string;
   projectName: string;
+  units?: UnitProperty[];
   initialTab?: string;
 }
 
@@ -63,7 +65,29 @@ const STAGE_META: { code: string; label: string; badgeClass: string }[] = [
 ];
 
 const LEAD_SOURCES = ['Instagram', 'TikTok', 'Facebook', 'WhatsApp', 'Referral', 'Kunjungan Lokasi', 'Lainnya'];
-const PAYMENT_SCHEMES = ['KPR', 'Cash Keras', 'Cicilan Bertahap', 'Belum Menentukan'];
+const PAYMENT_SCHEMES = ['KPR', 'Cash Keras', 'Cicilan 12 Bulan', 'Cicilan 24 Bulan', 'Cicilan Bertahap', 'Belum Menentukan'];
+
+function resolveUnitPriceByScheme(unit: UnitProperty | undefined, scheme: string): number {
+  if (!unit) return 0;
+  const s = String(scheme || '').toLowerCase();
+  if (s.includes('24')) return unit.hargaCash24 || unit.hargaCash12 || unit.hargaCashKeras || 0;
+  if (s.includes('12') || s.includes('cicilan')) return unit.hargaCash12 || unit.hargaCashKeras || 0;
+  if (s.includes('6')) return unit.hargaCash6 || unit.hargaCashKeras || 0;
+  return unit.hargaCashKeras || 0;
+}
+
+function findMatchingUnit(units: UnitProperty[], unitInterest?: string, clusterInterest?: string): UnitProperty | undefined {
+  const target = String(unitInterest || '').trim().toLowerCase();
+  if (!target) return undefined;
+  return units.find((u) => {
+    const combined = `${u.cluster} ${u.namaUnit}`.trim().toLowerCase();
+    if (combined === target || u.namaUnit.toLowerCase() === target) return true;
+    if (clusterInterest && u.cluster.toLowerCase() === clusterInterest.toLowerCase() && target.includes(u.namaUnit.toLowerCase())) {
+      return true;
+    }
+    return false;
+  });
+}
 
 function getStageMeta(code: string) {
   return STAGE_META.find((s) => s.code === code) || {
@@ -95,6 +119,7 @@ function formatDateTimeId(iso?: string | null): string {
 export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   role,
   projectName,
+  units = [],
   initialTab,
 }) => {
   const [activeTab, setActiveTab] = useState<'pipeline' | 'followup'>(
@@ -115,8 +140,10 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     phoneWa: '',
     domicile: '',
     source: '',
+    selectedUnitId: '',
     clusterInterest: '',
     unitInterest: '',
+    unitPriceIdr: 0,
     paymentScheme: '',
     nextActionDate: '',
     salesNotes: '',
@@ -182,17 +209,50 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const openEditModal = (lead: SimpleLeadItem) => {
     setDetailLead(null);
     setEditingLead(lead);
+    const matched = findMatchingUnit(units, lead.unit_interest, lead.cluster_interest);
+    const scheme = lead.payment_scheme || PAYMENT_SCHEMES[0];
     setEditDraft({
       fullName: lead.full_name || '',
       phoneWa: lead.phone_wa || '',
       domicile: lead.domicile || '',
       source: lead.source || LEAD_SOURCES[0],
-      clusterInterest: lead.cluster_interest || projectName,
-      unitInterest: lead.unit_interest || '',
-      paymentScheme: lead.payment_scheme || PAYMENT_SCHEMES[0],
+      selectedUnitId: matched?.id || '',
+      clusterInterest: matched ? matched.cluster : lead.cluster_interest || projectName,
+      unitInterest: matched ? `${matched.cluster} ${matched.namaUnit}` : lead.unit_interest || '',
+      unitPriceIdr: matched ? resolveUnitPriceByScheme(matched, scheme) : Number(lead.unit_price_idr || 0),
+      paymentScheme: scheme,
       nextActionDate: lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : '',
       salesNotes: lead.sales_notes || '',
     });
+  };
+
+  const handleSelectEditUnit = (unitId: string) => {
+    const chosen = units.find((u) => u.id === unitId);
+    if (!chosen) {
+      setEditDraft((p) => ({
+        ...p,
+        selectedUnitId: '',
+        unitInterest: '',
+        unitPriceIdr: 0,
+      }));
+      return;
+    }
+    setEditDraft((p) => ({
+      ...p,
+      selectedUnitId: chosen.id,
+      clusterInterest: chosen.cluster,
+      unitInterest: `${chosen.cluster} ${chosen.namaUnit}`,
+      unitPriceIdr: resolveUnitPriceByScheme(chosen, p.paymentScheme),
+    }));
+  };
+
+  const handleChangeEditScheme = (scheme: string) => {
+    const chosen = units.find((u) => u.id === editDraft.selectedUnitId);
+    setEditDraft((p) => ({
+      ...p,
+      paymentScheme: scheme,
+      unitPriceIdr: chosen ? resolveUnitPriceByScheme(chosen, scheme) : p.unitPriceIdr,
+    }));
   };
 
   const handleSaveEdit = async (e: React.FormEvent) => {
@@ -220,6 +280,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           source: editDraft.source,
           clusterInterest: editDraft.clusterInterest.trim(),
           unitInterest: editDraft.unitInterest.trim(),
+          unitPriceIdr: Number(editDraft.unitPriceIdr || 0),
           paymentScheme: editDraft.paymentScheme,
           nextActionDate: editDraft.nextActionDate || null,
           salesNotes: editDraft.salesNotes.trim(),
@@ -238,6 +299,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                 source: editDraft.source,
                 cluster_interest: editDraft.clusterInterest.trim(),
                 unit_interest: editDraft.unitInterest.trim(),
+                unit_price_idr: Number(editDraft.unitPriceIdr || 0),
                 payment_scheme: editDraft.paymentScheme,
                 next_action_date: editDraft.nextActionDate || null,
                 sales_notes: editDraft.salesNotes.trim(),
@@ -823,7 +885,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                   <select
                     id="edit-lead-pay"
                     value={editDraft.paymentScheme}
-                    onChange={(e) => setEditDraft((p) => ({ ...p, paymentScheme: e.target.value }))}
+                    onChange={(e) => handleChangeEditScheme(e.target.value)}
                     className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
                   >
                     {PAYMENT_SCHEMES.map((s) => (
@@ -835,16 +897,25 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label htmlFor="edit-lead-unit" className="block text-sm font-bold text-espresso mb-1">
-                    Minat Unit / Kavling
+                    Pilih Unit / Kavling (Dari Produk)
                   </label>
-                  <input
+                  <select
                     id="edit-lead-unit"
-                    type="text"
-                    value={editDraft.unitInterest}
-                    onChange={(e) => setEditDraft((p) => ({ ...p, unitInterest: e.target.value }))}
-                    placeholder="Contoh: A.02"
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                  />
+                    value={editDraft.selectedUnitId}
+                    onChange={(e) => handleSelectEditUnit(e.target.value)}
+                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
+                  >
+                    <option value="">
+                      {editDraft.unitInterest && !editDraft.selectedUnitId
+                        ? `Tersimpan: ${editDraft.unitInterest}`
+                        : 'Pilih unit produk...'}
+                    </option>
+                    {units.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.cluster} {u.namaUnit} ({u.tipeUnit}) · {formatRupiah(resolveUnitPriceByScheme(u, editDraft.paymentScheme))} [{u.status}]
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label htmlFor="edit-lead-date" className="block text-sm font-bold text-espresso mb-1">
@@ -859,6 +930,16 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                   />
                 </div>
               </div>
+              {editDraft.unitPriceIdr > 0 && (
+                <div className="rounded-xl bg-amber-50 border border-terracotta/40 px-4 py-3 flex items-center justify-between gap-2 text-sm">
+                  <span className="font-bold text-espresso">
+                    Harga Otomatis ({editDraft.unitInterest || 'Unit terpilih'} · {editDraft.paymentScheme})
+                  </span>
+                  <span className="text-base font-extrabold text-terracotta tabular-nums">
+                    {formatRupiah(editDraft.unitPriceIdr)}
+                  </span>
+                </div>
+              )}
               <div>
                 <label htmlFor="edit-lead-notes" className="block text-sm font-bold text-espresso mb-1">
                   Catatan Sales
@@ -989,6 +1070,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
       <SimpleLeadWizardModal
         isOpen={showAddModal}
         projectName={projectName}
+        units={units}
         onClose={() => setShowAddModal(false)}
         onCreated={() => void loadLeads()}
       />

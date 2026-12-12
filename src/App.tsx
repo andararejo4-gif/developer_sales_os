@@ -3240,6 +3240,7 @@ export default function App() {
               <SimplePipelinePage
                 role={role}
                 projectName={activeProject.nama}
+                units={units}
                 initialTab={activeTab}
               />
             ) : (

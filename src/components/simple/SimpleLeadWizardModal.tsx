@@ -1,16 +1,32 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, Plus, X } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import type { UnitProperty } from '../../data';
 
 interface SimpleLeadWizardModalProps {
   isOpen: boolean;
   projectName: string;
+  units?: UnitProperty[];
   onClose: () => void;
   onCreated: () => void;
 }
 
 const LEAD_SOURCES = ['Instagram', 'TikTok', 'Facebook', 'WhatsApp', 'Referral', 'Kunjungan Lokasi'];
-const PAYMENT_SCHEMES = ['KPR', 'Cash Keras', 'Cicilan Bertahap', 'Belum Menentukan'];
+const PAYMENT_SCHEMES = ['KPR', 'Cash Keras', 'Cicilan 12 Bulan', 'Cicilan 24 Bulan', 'Belum Menentukan'];
+
+function resolveUnitPrice(unit: UnitProperty | undefined, scheme: string): number {
+  if (!unit) return 0;
+  const s = scheme.toLowerCase();
+  if (s.includes('24')) return unit.hargaCash24 || unit.hargaCash12 || unit.hargaCashKeras || 0;
+  if (s.includes('12') || s.includes('cicilan')) return unit.hargaCash12 || unit.hargaCashKeras || 0;
+  if (s.includes('6')) return unit.hargaCash6 || unit.hargaCashKeras || 0;
+  return unit.hargaCashKeras || 0;
+}
+
+function formatRupiahShort(val: number): string {
+  if (!val || val <= 0) return 'Harga belum diatur';
+  return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
+}
 
 function addDaysIso(days: number): string {
   const d = new Date();
@@ -21,6 +37,7 @@ function addDaysIso(days: number): string {
 export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
   isOpen,
   projectName,
+  units = [],
   onClose,
   onCreated,
 }) => {
@@ -28,12 +45,19 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
   const [fullName, setFullName] = useState('');
   const [phoneWa, setPhoneWa] = useState('');
   const [source, setSource] = useState(LEAD_SOURCES[0]);
+  const [selectedUnitId, setSelectedUnitId] = useState('');
   const [nextActionDate, setNextActionDate] = useState(() => addDaysIso(1));
   const [paymentScheme, setPaymentScheme] = useState(PAYMENT_SCHEMES[0]);
   const [salesNotes, setSalesNotes] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [savedLeadName, setSavedLeadName] = useState('');
+
+  const selectedUnit = useMemo(
+    () => units.find((u) => u.id === selectedUnitId),
+    [units, selectedUnitId]
+  );
+  const autoPrice = resolveUnitPrice(selectedUnit, paymentScheme);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -51,6 +75,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
     setFullName('');
     setPhoneWa('');
     setSource(LEAD_SOURCES[0]);
+    setSelectedUnitId('');
     setNextActionDate(addDaysIso(1));
     setPaymentScheme(PAYMENT_SCHEMES[0]);
     setSalesNotes('');
@@ -92,7 +117,9 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
           fullName: fullName.trim(),
           phoneWa: phoneWa.trim(),
           source,
-          clusterInterest: projectName,
+          clusterInterest: selectedUnit ? selectedUnit.cluster : projectName,
+          unitInterest: selectedUnit ? `${selectedUnit.cluster} ${selectedUnit.namaUnit}` : '',
+          unitPriceIdr: autoPrice,
           paymentScheme,
           salesNotes: salesNotes.trim(),
           nextAction: `Follow-up jadwal ${nextActionDate}`,
@@ -224,6 +251,35 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
 
         {step === 2 && (
           <div className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="wizard-lead-unit" className="block text-base font-bold text-espresso">
+                Pilih Unit Diminati (Harga Otomatis)
+              </label>
+              <select
+                id="wizard-lead-unit"
+                value={selectedUnitId}
+                onChange={(e) => setSelectedUnitId(e.target.value)}
+                className="w-full min-h-[50px] px-4 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
+              >
+                <option value="">Belum memilih unit spesifik</option>
+                {units.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.cluster} {u.namaUnit} ({u.tipeUnit} · LT {u.luasTanah}/LB {u.luasBangunan}) · {formatRupiahShort(resolveUnitPrice(u, paymentScheme))} [{u.status}]
+                  </option>
+                ))}
+              </select>
+              {selectedUnit && (
+                <div className="rounded-xl bg-amber-50 border border-terracotta/40 px-4 py-3 text-sm space-y-0.5">
+                  <p className="font-extrabold text-espresso">
+                    {selectedUnit.cluster} {selectedUnit.namaUnit} ({selectedUnit.tipeUnit}, LT {selectedUnit.luasTanah} / LB {selectedUnit.luasBangunan})
+                  </p>
+                  <p className="font-extrabold text-terracotta tabular-nums">
+                    Harga Otomatis ({paymentScheme}): {formatRupiahShort(autoPrice)}
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="space-y-2">
               <span className="block text-base font-bold text-espresso">Tanggal Rencana Tindak Lanjut</span>
               <div className="grid grid-cols-3 gap-2">
