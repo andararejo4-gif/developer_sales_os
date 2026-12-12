@@ -3,6 +3,22 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-307 | 2026-12-12 | Pilihan Cara Bayar Auto-Debit 3 Bulan vs Sekali Bayar di UI Billing & Checkout
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, siap disambungkan tim ke API Midtrans Subscriptions)
+- Ubah: `src/components/billing/TransactionsInvoicesPage.tsx` (tambah pilihan *Bayar Manual per 3 Bulan (Midtrans Snap)* vs *Auto-Debit Otomatis per 3 Bulan (Midtrans Recurring — Kartu Kredit / GoPay)* di modal konfirmasi paket, beserta pengiriman `billingCycleMode` & `autoDebitChannel` ke `POST /api/billing/subscribe-plan`), `src/components/PaymentCheckoutPage.tsx` (tambah info skema langganan per 3 bulan & auto-debit Midtrans pada invoice `PLAN_SUBSCRIPTION`).
+- Alasan/keputusan: memastikan antarmuka cara bayar sudah siap mendukung skema auto-debit per 3 bulan sebelum tim menyambungkan API Midtrans Subscriptions (`/v1/subscriptions`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.84s`).
+- Berikutnya: tim menyambungkan backend API Midtrans Subscriptions / Tokenization (`credit_card` & `gopay`), atau deploy frontend ke `contabo-vps` bila diminta.
+
+## P-306 | 2026-12-12 | Tombol & Halaman Khusus Batalkan Langganan SaaS Developer
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `db/migrations/0059_subscription_cancellations.sql` (tabel `sales_os.subscription_cancellations` & kolom `auto_renew`, `cancel_requested_at`, `cancel_reason_code`, `cancel_reason_note` di `sales_os.tenants`), `server/index.ts` (`POST /api/billing/cancel-subscription` + metadata `autoRenew`/`cancelRequestedAt` di `GET /api/billing/summary`), `src/lib/navigation/router.ts` (rute `cancel_subscription` -> `/batalkan-langganan`), `src/components/billing/CancelSubscriptionPage.tsx` (halaman khusus pilihan alasan, input teks keterangan, tombol batal, & modal konfirmasi ulang), `src/components/billing/TransactionsInvoicesPage.tsx` (section & tombol *Batalkan Langganan* di paling bawah tab *Pembayaran Paket & Fitur Layanan* setelah tabel invoice), `src/App.tsx`.
+- Alasan/keputusan: sebelumnya belum ada alur pembatalan langganan mandiri untuk developer; perpanjangan otomatis dihentikan tanpa memutus akses sebelum masa aktif berakhir (`plan_expires_at`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.22 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.76s`), deploy backend & frontend ke `contabo-vps` (`developer-sales-os-api` pid `46674` online, `/api/health` OK, `HTTP:200`).
+- Berikutnya: push ke `IT-kantor` bila diperlukan.
+
 ## P-305 | 2026-12-11 | Sinkronisasi Otomatis CRM/Pipeline <-> Status Unit & Pop-up Portal Landowner (Tanpa PII)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)

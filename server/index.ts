@@ -11372,8 +11372,16 @@ const server = http.createServer(async (req, res) => {
     ] as const;
 
     if (pathname === '/api/billing/summary' && req.method === 'GET') {
+      await sql`
+        ALTER TABLE sales_os.tenants
+          ADD COLUMN IF NOT EXISTS auto_renew BOOLEAN NOT NULL DEFAULT true,
+          ADD COLUMN IF NOT EXISTS cancel_requested_at TIMESTAMPTZ,
+          ADD COLUMN IF NOT EXISTS cancel_reason_code TEXT,
+          ADD COLUMN IF NOT EXISTS cancel_reason_note TEXT
+      `.catch(() => {});
       const tenantRows = await sql`
-        SELECT tenant_id, company_name, plan_code, status, is_trial, plan_expires_at, tax_npwp, updated_at
+        SELECT tenant_id, company_name, plan_code, status, is_trial, plan_expires_at, tax_npwp, updated_at,
+               COALESCE(auto_renew, true) AS auto_renew, cancel_requested_at, cancel_reason_code, cancel_reason_note
         FROM sales_os.tenants
         WHERE tenant_id = ${user.tenantId}
         LIMIT 1
@@ -11420,6 +11428,10 @@ const server = http.createServer(async (req, res) => {
           daysRemaining,
           renewalReminderLevel,
           taxNpwp: String(tenantRows[0]?.tax_npwp || ''),
+          autoRenew: tenantRows[0]?.auto_renew !== false,
+          cancelRequestedAt: tenantRows[0]?.cancel_requested_at || null,
+          cancelReasonCode: String(tenantRows[0]?.cancel_reason_code || ''),
+          cancelReasonNote: String(tenantRows[0]?.cancel_reason_note || ''),
         },
         usage: {
           currentUsers: userQuota.currentUsers,
@@ -11555,6 +11567,111 @@ const server = http.createServer(async (req, res) => {
         amountIdr: planMeta.priceIdr,
         initialAic: planMeta.initialAic,
         invoice: finalInvoice,
+      });
+      return;
+    }
+
+    if (pathname === '/api/billing/cancel-subscription' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Direksi, atau IT yang dapat membatalkan langganan.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const reasonCode = String(body.reasonCode || '').trim().toUpperCase().slice(0, 64);
+      const reasonLabel = String(body.reasonLabel || '').trim().slice(0, 160);
+      const reasonNote = String(body.reasonNote || '').trim().slice(0, 1000);
+      if (!reasonCode || !reasonLabel) {
+        sendJson(res, 400, { ok: false, error: 'Pilih alasan pembatalan langganan terlebih dahulu.' });
+        return;
+      }
+      if (reasonCode === 'OTHER' && reasonNote.length < 5) {
+        sendJson(res, 400, { ok: false, error: 'Tuliskan detail alasan pembatalan minimal 5 karakter.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.tenants
+          ADD COLUMN IF NOT EXISTS auto_renew BOOLEAN NOT NULL DEFAULT true,
+          ADD COLUMN IF NOT EXISTS cancel_requested_at TIMESTAMPTZ,
+          ADD COLUMN IF NOT EXISTS cancel_reason_code TEXT,
+          ADD COLUMN IF NOT EXISTS cancel_reason_note TEXT
+      `.catch(() => {});
+      await sql`
+        CREATE TABLE IF NOT EXISTS sales_os.subscription_cancellations (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          tenant_id TEXT NOT NULL REFERENCES sales_os.tenants(tenant_id) ON DELETE CASCADE,
+          plan_code TEXT NOT NULL,
+          reason_code TEXT NOT NULL,
+          reason_label TEXT NOT NULL,
+          reason_note TEXT NOT NULL DEFAULT '',
+          requested_by_email TEXT NOT NULL,
+          requested_by_name TEXT NOT NULL DEFAULT '',
+          requested_by_role TEXT NOT NULL DEFAULT '',
+          effective_until TIMESTAMPTZ,
+          status TEXT NOT NULL DEFAULT 'CANCELLED' CHECK (status IN ('CANCELLED', 'REACTIVATED')),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `.catch(() => {});
+
+      const tenantRows = await sql`
+        SELECT tenant_id, company_name, plan_code, plan_expires_at
+        FROM sales_os.tenants
+        WHERE tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const activePlan = String(tenantRows[0]?.plan_code || 'platinum').toLowerCase();
+      const effectiveUntil = tenantRows[0]?.plan_expires_at || null;
+
+      const inserted = await sql`
+        INSERT INTO sales_os.subscription_cancellations (
+          tenant_id, plan_code, reason_code, reason_label, reason_note,
+          requested_by_email, requested_by_name, requested_by_role, effective_until, status
+        )
+        VALUES (
+          ${user.tenantId}, ${activePlan}, ${reasonCode}, ${reasonLabel}, ${reasonNote},
+          ${user.email}, ${user.name || ''}, ${user.role}, ${effectiveUntil}, 'CANCELLED'
+        )
+        RETURNING id, tenant_id, plan_code, reason_code, reason_label, reason_note, effective_until, status, created_at
+      `;
+
+      await sql`
+        UPDATE sales_os.tenants
+        SET auto_renew = false,
+            cancel_requested_at = NOW(),
+            cancel_reason_code = ${reasonCode},
+            cancel_reason_note = ${reasonNote},
+            updated_at = NOW()
+        WHERE tenant_id = ${user.tenantId}
+      `;
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'BILLING_SUBSCRIPTION_CANCEL',
+        targetId: String(inserted[0]?.id || user.tenantId),
+        afterData: {
+          planCode: activePlan,
+          reasonCode,
+          reasonLabel,
+          reasonNote,
+          effectiveUntil,
+          autoRenew: false,
+        },
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        cancellation: inserted[0] || null,
+        tenant: {
+          autoRenew: false,
+          cancelRequestedAt: inserted[0]?.created_at || new Date().toISOString(),
+          cancelReasonCode: reasonCode,
+          cancelReasonNote: reasonNote,
+          effectiveUntil,
+        },
       });
       return;
     }

@@ -162,6 +162,7 @@ const BankSubmissionWorkflowPage = lazy(() => import('./components/BankSubmissio
 const OrgUserManagementModal = lazy(() => import('./components/OrgUserManagementModal').then((m) => ({ default: m.OrgUserManagementModal })));
 const OrgUserManagementPage = lazy(() => import('./components/OrgUserManagementPage').then((m) => ({ default: m.OrgUserManagementPage })));
 const TransactionsInvoicesPage = lazy(() => import('./components/billing/TransactionsInvoicesPage').then((m) => ({ default: m.TransactionsInvoicesPage })));
+const CancelSubscriptionPage = lazy(() => import('./components/billing/CancelSubscriptionPage').then((m) => ({ default: m.CancelSubscriptionPage })));
 const R2OperationsWorkbench = lazy(() => import('./components/operations/R2OperationsWorkbench').then((m) => ({ default: m.R2OperationsWorkbench })));
 const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel').then((m) => ({ default: m.ItKnowledgeAiPanel })));
 const PartnerPricelistPage = lazy(() => import('./components/PartnerPricelistPage').then((m) => ({ default: m.PartnerPricelistPage })));
@@ -3491,6 +3492,14 @@ export default function App() {
               projectId={activeProject.id}
               projectName={activeProject.nama}
               userRole={role}
+              onOpenCancelSubscription={() => openView('cancel_subscription')}
+            />
+          )}
+
+          {activeView === 'cancel_subscription' && (
+            <CancelSubscriptionPage
+              userRole={role}
+              onBack={() => openView('transaksi')}
             />
           )}
 
