@@ -65,7 +65,7 @@ import {
   type PosterSceneKind,
 } from './poster-engine';
 
-export const POSTER_MODEL = 'Nano Banana Pro';
+export const POSTER_MODEL = 'Nano Banana 3';
 /** Aset yang sudah ada di project Google Flow (akun acc1). */
 export const POSTER_REFERENCE = 'ref-fasad-potret.jpg';
 /** Flat 5 lembar: 4 slide carousel + 1 poster penutup di akhir. */

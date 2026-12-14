@@ -3,6 +3,38 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-317 | 2026-12-14 | Grounded-AI Auto-Generate 5 Stage Proyek (Pricelist/Unit/POI), Fix JSONB Object + SSE `9router`, & Backfill 25/25 Stage Non-Park
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (live di `hades` `https://os.giivepro.com`; 25/25 stage non-Park `COMPLETED` + `object` + 0 bocoran The Park)
+- Ubah:
+  - `server/project-intelligence.ts`: fix `mapDbUnitsToOnboardingUnits` (`unit`, `tipe`, `lt`, `lb`, `keras`, `kpr`), tambah `buildProjectFactsBrief` & 4 fungsi Grounded-AI enrichment (`enrichMarketResearchWithAi`, `enrichPlaybookWithAi`, `enrichContentCalendarWithAi`, `enrichDailyRoutesWithAi`) dengan `stream: false` + parser SSE `9router` + fallback deterministik.
+  - `server/love-letter-generator.ts`: defensive `String(u?.unit || '').trim()`, `stream: false` + parser SSE `9router` (28s).
+  - `server/truth-engine.ts`: auto-deteksi `.venv-doc/bin/python3` + path absolut + ekstraksi baris JSON valid di `runPythonExtractor`.
+  - `server/poi-lookup.ts`: fallback OSM resmi `photon.komoot.io` bila mirror Overpass terblokir.
+  - `server/index.ts`: ekstrak `runProjectStagesGeneration()` (`useAiEditorial: true`, simpan `(${jsonText}::text)::jsonb` native object, isolasi error per stage), auto-trigger background `scheduleAutoGenerateProjectStages()` saat upload pricelist/brosur (`POST /api/tenant/projects/documents`) & auto-heal di `GET /api/tenant/projects/pipeline-stages`.
+  - `src/components/JalurProyek.tsx`: tampilkan pesan status/error nyata saat simpan dokumen & generate AI.
+- Alasan/keputusan: sebelumnya `mapDbUnitsToOnboardingUnits` mismatch menyebabkan crash `TypeError: trim`, `9router` mengirim SSE yang gagal di-parse `resp.json()`, `postgres.js` menyimpan JSONB sebagai string, dan upload dokumen belum memicu background auto-generate di server.
+- Verifikasi: `rtk bun run typecheck` (0 error), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts` (10/10 pass), `bun build server/index.ts --target=node` (`9.28 MB`) + `node --check`, `rtk bun run build` (`✓ built`), deploy backend (`pm2` `pid 47380` online, `/api/health` OK) & frontend (`https://os.giivepro.com/` HTTP 200); backfill 5 proyek non-Park di `hades`: **25/25 stage `COMPLETED` & `jtype = object`**, `aiMode = full_ai`, **0 baris bocoran** The Park/Solo Baru/RS Indriati/Nagoya/Osaka.
+- Berikutnya: refresh browser di `os.giivepro.com` pada 5 proyek non-Park untuk meninjau *Surat Cinta 99*, *Riset Pasar*, *Kalender Konten*, *Playbook*, dan *Rute Harian*.
+
+## P-316 | 2026-12-14 | Migrasi DB-ke-DB 50 Lead Terbaru Nefa (`andara` -> `sales_os`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (live di `hades`, 50/50 masuk tanpa overwrite)
+- Ubah: DB `hades` (`127.0.0.1:5433/sales_os`, tabel `sales_os.pipeline_leads`): stream langsung via `psql COPY` 50 lead unik terbaru `nefa@andara.id` (`andara.public.lead`) ke `nefa@andararejomakmur.co.id` (`project_id='proj-the-park-01'`, `lead_origin='ANDARA_MIGRATION'`, `LEAD->NEW`, `QL->QUALIFIED`, normalisasi HP `62...`, `ON CONFLICT DO NOTHING`). Backup pre-migrasi: `hades:/home/Hades01/backups/sales_os_pipeline_leads_pre_nefa_20261214.sql.gz`.
+- Alasan/keputusan: sampel awal 50 data per SE sesuai Brief Handover Aji (fokus Nefa dulu); sumber `andara` dibaca read-only dan 62 lead eksisting `sales_os` tidak diubah.
+- Verifikasi: `COPY 50` -> `INSERT 0 50` -> `COMMIT`; `sales_os.pipeline_leads` naik `62 -> 112` (`nefa@andararejomakmur.co.id`: `2 -> 52`, 6 owner lain tetap `60`); `andara.public.lead` tetap `208`.
+- Berikutnya: konfirmasi uji tampil di akun Nefa & keputusan migrasi sisa lead Nefa / SE lainnya.
+
+## P-315 | 2026-12-14 | Fix VNC Multi-Akun Google Flow (`Expired`), Upgrade `Nano Banana 3`, Auto-Upload Ref, Sinkron `IT-kantor`, & Uji Live Carousel `acc3`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (live di `hades` & terverifikasi 2 slide carousel via `acc3`; `FLOW_PAUSED=true` & `HERMES_MEDIA_PAUSED=true` terpulihkan)
+- Ubah:
+  - `hades` Hermes + Flow VNC: `/etc/nginx/sites-available/hermes.giivepro.com` (`location ^~ /vnc/` agar tidak dibajak regex `.html/.js/.css`, pindahkan `.bak` duplikat), `/etc/systemd/system/flow-x11vnc.service` (`-nopw` localhost-only di balik `auth_request /_auth`), `/etc/systemd/system/flow-chrome.service` (`TimeoutStopSec=15`), `/opt/flow-service/{flow_account.py,flow_chrome.sh,flow_engine.py,app.py}` (`allow_login`, `project_url` per akun, deteksi ketat `/about` & `accounts.google.com`, status `expired` + auto-failover `NEEDS_LOGIN`, alias `Nano Banana Pro -> Nano Banana 3`, auto-upload referensi on-demand `upload_reference` dari `public/brand/ref-pack-v2/rv2` & `/opt/flow-service/refs`), `/opt/hermes-dashboard/{flow.py,app.py,static/js/pages/settings.js}` (badge `Expired`, tombol `Login Ulang`, sinkron live status). Backup di `/home/Hades01/backups/vnc-fix-20261214/`.
+  - Repo `main`: merge `origin/IT-kantor` (`089a33e`, `P-306..P-314`, 0 konflik kode, `progress.md` digabung rapi tanpa menyentuh DB), `server/poster-planner.ts` (`POSTER_MODEL = 'Nano Banana 3'`), build & deploy `dist-server.mjs` (`9.23 MB`) ke `hades` (`pm2` `developer-sales-os-api` online).
+- Alasan/keputusan: modal VNC sebelumnya 404 karena regex Nginx, `x11vnc` minta password tambahan, Google Flow mengganti `Nano Banana Pro` -> `Nano Banana 3`, dan project Flow akun baru (`acc3`) kosong sehingga butuh auto-upload referensi on-demand.
+- Verifikasi: `nginx -t` OK, `/vnc/vnc.html` & `/vnc/app/ui.js` -> `302` (bukan `404`), `rtk bun run typecheck` (0 error), `rtk bun test tests/poster-variety.test.ts` (7/7 pass, 1052 expect); uji live 2 slide carousel by sistem (`slot-test-carousel2-1797221920696`, akun baru `acc3` project `732c2199-...`): Slide 1 cover (`rv2-N22.jpg`, `FLOATING_PILLS`, auto-upload + QC retry -> `DONE`) & Slide 5 poster penutup (`rv2-N06.jpg`, `SLIM_IVORY_FLOATING_BAR`, auto-upload -> `DONE`), disalin ke `Downloads\uji_carousel_acc3_slide1.png` & `slide5.png`; `FLOW_PAUSED=true` & `HERMES_MEDIA_PAUSED=true` terpulihkan.
+- Berikutnya: review hasil visual 2 slide di `Downloads\`; bila siap produksi, jalankan migrasi `0059`/`0060` + deploy frontend `IT-kantor` dan aktifkan `FLOW_PAUSED=false` / `HERMES_MEDIA_PAUSED=false`.
+
 ## P-314 | 2026-12-14 | Fix Payload JSONB String `pipeline-stages` yang Menyebabkan Surat Cinta & Stage Tampil Kosong
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)

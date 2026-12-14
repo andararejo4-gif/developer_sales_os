@@ -100,15 +100,25 @@ export async function runPythonExtractor(filePath: string): Promise<{
   pages?: ExtractedPage[];
   error?: string;
 }> {
-  const pythonBin = process.env.POSTER_PYTHON || process.env.PYTHON_BIN || 'python';
+  const venvPy = path.join(process.cwd(), '.venv-doc', 'bin', 'python3');
+  const pythonBin =
+    process.env.DOC_PYTHON ||
+    (fs.existsSync(venvPy) ? venvPy : process.env.POSTER_PYTHON || process.env.PYTHON_BIN || 'python3');
+  const absFile = path.isAbsolute(filePath) ? filePath : path.resolve(process.cwd(), filePath);
   const scriptPath = path.join(process.cwd(), 'server', 'doc-extractor.py');
   try {
-    const { stdout } = await execFileAsync(pythonBin, [scriptPath, filePath], {
+    const { stdout } = await execFileAsync(pythonBin, [scriptPath, absFile], {
       maxBuffer: 15 * 1024 * 1024,
-      timeout: 90_000,
+      timeout: 120_000,
     });
-    return JSON.parse(stdout);
+    const lines = String(stdout || '')
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.startsWith('{') && l.endsWith('}'));
+    const jsonLine = lines.find((l) => l.includes('"ok"')) || lines[lines.length - 1] || stdout;
+    return JSON.parse(jsonLine);
   } catch (err: unknown) {
+    console.error('[doc-extractor] failed:', pythonBin, absFile, err instanceof Error ? err.message : err);
     return {
       ok: false,
       error: err instanceof Error ? err.message : 'Gagal menjalankan doc-extractor.py',

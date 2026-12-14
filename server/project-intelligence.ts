@@ -88,14 +88,15 @@ export function mapDbUnitsToOnboardingUnits(rows: ProjectUnitRow[]): OnboardingE
   return rows.map((u, idx) => {
     const cash = Number(u.price_cash_keras || 0);
     const kpr = Number(u.price_kpr || 0);
-    const price = cash > 0 ? cash : kpr > 0 ? kpr : 0;
     return {
-      unitCode: String(u.unit_code || `U-${idx + 1}`),
-      unitType: String(u.unit_type || u.cluster_name || 'Standard'),
-      ltSqm: Number(u.lt_sqm || 0) || null,
-      lbSqm: Number(u.lb_sqm || 0) || null,
-      priceIdr: price > 0 ? price : null,
-      status: String(u.status || 'tersedia'),
+      unit: String(u.unit_code || `U-${idx + 1}`),
+      tipe: String(u.unit_type || u.cluster_name || 'Standard'),
+      lt: Number(u.lt_sqm || 0),
+      lb: Number(u.lb_sqm || 0),
+      keras: cash > 0 ? cash : kpr > 0 ? kpr : null,
+      tempo24: null,
+      kpr: kpr > 0 ? kpr : cash > 0 ? cash : null,
+      status: 'terverifikasi',
     };
   });
 }
@@ -1060,4 +1061,277 @@ export function buildDynamicPlaybookByRole(input: {
     };
   }
   return out;
+}
+
+// ---------------------------------------------------------------------------
+// Grounded-AI Enrichment (Fakta Riil Pricelist/Brosur/Unit/POI -> Dipoles AI)
+// ---------------------------------------------------------------------------
+
+export interface ProjectFactsBrief {
+  projectName: string;
+  city: string;
+  province: string;
+  segment: string;
+  facilities: string;
+  unitSummary: string;
+  pricelistExcerpt: string;
+  poiSummary: string;
+}
+
+export function buildProjectFactsBrief(input: {
+  projectName: string;
+  city: string;
+  province: string;
+  segment: string;
+  facilities: string;
+  units: ProjectUnitRow[];
+  pois: RealPoiItem[];
+  extractedText?: string;
+}): ProjectFactsBrief {
+  const fmtRp = (n: number) => `Rp ${Math.round(n / 1_000_000).toLocaleString('id-ID')} Jt`;
+  const unitLines = input.units.slice(0, 15).map((u) => {
+    const cash = Number(u.price_cash_keras || 0);
+    const kpr = Number(u.price_kpr || 0);
+    const pStr = cash > 0 && kpr > 0 && cash !== kpr
+      ? `Cash ${fmtRp(cash)} / KPR ${fmtRp(kpr)}`
+      : cash > 0
+        ? fmtRp(cash)
+        : kpr > 0
+          ? `KPR ${fmtRp(kpr)}`
+          : 'sesuai pricelist';
+    const dim = u.lb_sqm || u.lt_sqm ? ` (LB ${u.lb_sqm || '-'}m² / LT ${u.lt_sqm || '-'}m²)` : '';
+    return `- ${u.unit_code || 'Unit'} · ${u.unit_type || u.cluster_name || 'Standard'}${dim}: ${pStr} [${u.status || 'tersedia'}]`;
+  });
+  const poiLines = input.pois
+    .slice(0, 12)
+    .map((p) => `- ${p.name} (${p.category}, ${p.distanceKm.toFixed(1)} km / ±${p.driveMinutes} menit)`);
+
+  return {
+    projectName: input.projectName,
+    city: input.city,
+    province: input.province,
+    segment: input.segment,
+    facilities: input.facilities,
+    unitSummary: unitLines.length > 0 ? unitLines.join('\n') : '(Belum ada daftar unit di DB, rujuk teks pricelist terunggah)',
+    pricelistExcerpt: String(input.extractedText || '').trim().slice(0, 3500) || '(Teks dokumen tidak tersedia)',
+    poiSummary: poiLines.length > 0 ? poiLines.join('\n') : '(POI sekitar belum tersedia)',
+  };
+}
+
+function formatFactsBlock(facts: ProjectFactsBrief): string {
+  return [
+    `PROYEK: ${facts.projectName} | KOTA: ${facts.city}${facts.province ? `, ${facts.province}` : ''} | SEGMEN: ${facts.segment}`,
+    `FASILITAS: ${facts.facilities}`,
+    `UNIT & HARGA RESMI (DB/PRICELIST):\n${facts.unitSummary}`,
+    `FASILITAS PUBLIK SEKITAR (GPS/OSM RIIL):\n${facts.poiSummary}`,
+    `KUTIPAN PRICELIST & BROSUR TERUNGGAH:\n${facts.pricelistExcerpt}`,
+  ].join('\n\n');
+}
+
+async function callGroundedJsonAi<T>(systemPrompt: string, userPrompt: string, timeoutMs = 28000): Promise<T | null> {
+  const apiKey = String(process.env.AI_ROUTER_API_KEY || '').trim();
+  if (!apiKey) return null;
+  const apiUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/$/, '');
+  const model = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const resp = await fetch(`${apiUrl}/chat/completions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        stream: false,
+        temperature: 0.35,
+        max_tokens: 2200,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: userPrompt },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    if (!resp.ok) return null;
+    const rawBody = await resp.text();
+    let raw = '';
+    if (rawBody.trimStart().startsWith('data:')) {
+      for (const line of rawBody.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:') || trimmed === 'data: [DONE]') continue;
+        try {
+          const chunk = JSON.parse(trimmed.slice(5).trim()) as {
+            choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+          };
+          const part = chunk?.choices?.[0]?.delta?.content ?? chunk?.choices?.[0]?.message?.content ?? '';
+          if (part) raw += part;
+        } catch {
+          // skip partial chunk
+        }
+      }
+    } else {
+      const data = JSON.parse(rawBody) as { choices?: Array<{ message?: { content?: string } }> };
+      raw = String(data?.choices?.[0]?.message?.content || '').trim();
+    }
+    raw = raw.trim();
+    if (!raw) return null;
+    const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start < 0 || end <= start) return null;
+    return JSON.parse(cleaned.slice(start, end + 1)) as T;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const STRICT_GROUNDING_SYSTEM =
+  'Kamu adalah analis properti senior Indonesia. WAJIB menulis hanya berdasarkan FAKTA PRICELIST, UNIT DB, BROSUR, dan POI GPS yang diberikan. ' +
+  'DILARANG KERAS mengarang harga, promo, cicilan, luas, atau nama tempat yang tidak ada di data fakta. ' +
+  'DILARANG menyebut proyek lain (seperti The Park Sukoharjo / Solo Baru) jika bukan proyek yang diminta. Balas HANYA JSON valid tanpa teks lain.';
+
+export async function enrichMarketResearchWithAi(
+  report: MarketResearchReport,
+  facts: ProjectFactsBrief
+): Promise<MarketResearchReport> {
+  const res = await callGroundedJsonAi<{
+    competitiveEdgeSummary?: string;
+    competitorAdvantages?: string[];
+    personaNotes?: Array<{ painPoints?: string[]; buyingTriggers?: string[] }>;
+  }>(
+    STRICT_GROUNDING_SYSTEM,
+    `Perkaya analisis Riset Pasar untuk "${facts.projectName}" berdasarkan fakta resmi berikut:\n\n${formatFactsBlock(facts)}\n\n` +
+      `Balas JSON persis dengan format:\n` +
+      `{"competitiveEdgeSummary":"ringkasan keunggulan kompetitif 2-3 kalimat berbasis harga pricelist & POI nyata","competitorAdvantages":["keunggulan proyek kita vs kompetitor 1","keunggulan proyek kita vs kompetitor 2"],"personaNotes":[{"painPoints":["2 poin"],"buyingTriggers":["2 poin"]}]}`
+  );
+  if (!res) return report;
+  const next = JSON.parse(JSON.stringify(report)) as MarketResearchReport;
+  if (typeof res.competitiveEdgeSummary === 'string' && res.competitiveEdgeSummary.trim().length > 20) {
+    next.marketShare.competitiveEdgeSummary = res.competitiveEdgeSummary.trim();
+  }
+  if (Array.isArray(res.competitorAdvantages)) {
+    next.competitors.forEach((c, idx) => {
+      const adv = res.competitorAdvantages?.[idx];
+      if (typeof adv === 'string' && adv.trim().length > 15) c.theParkAdvantage = adv.trim();
+    });
+  }
+  if (Array.isArray(res.personaNotes)) {
+    next.personas.forEach((p, idx) => {
+      const note = res.personaNotes?.[idx];
+      if (note && Array.isArray(note.painPoints) && note.painPoints.length > 0) {
+        p.painPoints = note.painPoints.map((x) => String(x).trim()).filter(Boolean).slice(0, 4);
+      }
+      if (note && Array.isArray(note.buyingTriggers) && note.buyingTriggers.length > 0) {
+        p.buyingTriggers = note.buyingTriggers.map((x) => String(x).trim()).filter(Boolean).slice(0, 4);
+      }
+    });
+  }
+  return next;
+}
+
+export async function enrichPlaybookWithAi(
+  byRole: Record<PlaybookRole, PlaybookPlan>,
+  facts: ProjectFactsBrief
+): Promise<Record<PlaybookRole, PlaybookPlan>> {
+  const res = await callGroundedJsonAi<{
+    budgetIndicator?: string;
+    needIndicator?: string;
+    seSopInstructions?: string[];
+    qualificationQuestions?: string[];
+  }>(
+    STRICT_GROUNDING_SYSTEM,
+    `Perkaya Playbook Sales untuk "${facts.projectName}" berdasarkan fakta pricelist & POI berikut:\n\n${formatFactsBlock(facts)}\n\n` +
+      `Balas JSON persis:\n` +
+      `{"budgetIndicator":"indikator lolos BANT Budget sesuai harga pricelist proyek","needIndicator":"indikator kebutuhan sesuai lokasi & POI proyek","seSopInstructions":["instruksi pagi WA/DM","instruksi kanvasing lapangan","instruksi calling & kualifikasi"],"qualificationQuestions":["pertanyaan kualifikasi 1","pertanyaan kualifikasi 2"]}`
+  );
+  if (!res) return byRole;
+  const next = JSON.parse(JSON.stringify(byRole)) as Record<PlaybookRole, PlaybookPlan>;
+  for (const role of Object.keys(next) as PlaybookRole[]) {
+    const plan = next[role];
+    plan.aiMode = 'full_ai';
+    if (res.budgetIndicator && plan.bantCriteria[0]) {
+      plan.bantCriteria[0].indicatorPassing = String(res.budgetIndicator).trim();
+    }
+    if (Array.isArray(res.qualificationQuestions) && res.qualificationQuestions.length > 0 && plan.bantCriteria[0]) {
+      plan.bantCriteria[0].qualificationQuestions = res.qualificationQuestions.map((x) => String(x).trim()).filter(Boolean).slice(0, 3);
+    }
+    if (res.needIndicator && plan.bantCriteria[2]) {
+      plan.bantCriteria[2].indicatorPassing = String(res.needIndicator).trim();
+    }
+    if (role === 'SE' && Array.isArray(res.seSopInstructions)) {
+      plan.sopSteps.forEach((st, idx) => {
+        const ins = res.seSopInstructions?.[idx];
+        if (typeof ins === 'string' && ins.trim().length > 15) st.instruction = ins.trim();
+      });
+    }
+  }
+  return next;
+}
+
+export async function enrichContentCalendarWithAi(
+  calendar: ContentCalendarPlan,
+  facts: ProjectFactsBrief
+): Promise<ContentCalendarPlan> {
+  const sampleSlots = calendar.slots.slice(0, 9).map((s) => ({
+    id: s.id,
+    stage: s.funnelStage,
+    format: s.format,
+    title: s.title,
+  }));
+  const res = await callGroundedJsonAi<{
+    slots?: Array<{ id: string; title?: string; brief?: string; caption?: string }>;
+  }>(
+    STRICT_GROUNDING_SYSTEM,
+    `Perkaya 9 slot konten awal (Hari 1-3) untuk "${facts.projectName}" dengan judul, brief, dan caption natural berbahasa Indonesia berbasis harga pricelist & fasilitas nyata:\n\n${formatFactsBlock(facts)}\n\n` +
+      `Slot target:\n${JSON.stringify(sampleSlots)}\n\n` +
+      `Balas JSON: {"slots":[{"id":"...","title":"...","brief":"...","caption":"..."}]}`
+  );
+  if (!res || !Array.isArray(res.slots)) return calendar;
+  const byId = new Map(res.slots.map((s) => [String(s.id), s]));
+  const next = JSON.parse(JSON.stringify(calendar)) as ContentCalendarPlan;
+  for (const slot of next.slots) {
+    const aiSlot = byId.get(slot.id);
+    if (!aiSlot) continue;
+    if (typeof aiSlot.title === 'string' && aiSlot.title.trim().length > 8) slot.title = aiSlot.title.trim();
+    if (typeof aiSlot.brief === 'string' && aiSlot.brief.trim().length > 15) slot.brief = aiSlot.brief.trim();
+    if (typeof aiSlot.caption === 'string' && aiSlot.caption.trim().length > 25) slot.caption = aiSlot.caption.trim();
+  }
+  return next;
+}
+
+export async function enrichDailyRoutesWithAi(
+  routes: Record<string, DailyRoutePlan>,
+  facts: ProjectFactsBrief
+): Promise<Record<string, DailyRoutePlan>> {
+  const days = Object.keys(routes);
+  const summary = days.map((d) => ({
+    day: d,
+    waypoints: routes[d].waypoints.map((w) => w.name),
+  }));
+  const res = await callGroundedJsonAi<{
+    days?: Array<{ day: string; routeName?: string; objectiveHint?: string }>;
+  }>(
+    STRICT_GROUNDING_SYSTEM,
+    `Perkaya nama rute & strategi kanvasing harian untuk "${facts.projectName}" berdasarkan POI sekitar & harga pricelist resmi:\n\n${formatFactsBlock(facts)}\n\n` +
+      `Daftar hari & titik:\n${JSON.stringify(summary)}\n\n` +
+      `Balas JSON: {"days":[{"day":"Senin","routeName":"...","objectiveHint":"1 kalimat pendekatan kanvasing berbasis harga pricelist & lokasi"}]}`
+  );
+  if (!res || !Array.isArray(res.days)) return routes;
+  const byDay = new Map(res.days.map((d) => [String(d.day), d]));
+  const next = JSON.parse(JSON.stringify(routes)) as Record<string, DailyRoutePlan>;
+  for (const d of days) {
+    const aiDay = byDay.get(d);
+    if (!aiDay) continue;
+    if (typeof aiDay.routeName === 'string' && aiDay.routeName.trim().length > 8) {
+      next[d].routeName = aiDay.routeName.trim();
+    }
+    if (typeof aiDay.objectiveHint === 'string' && aiDay.objectiveHint.trim().length > 15 && next[d].waypoints[0]) {
+      next[d].waypoints[0].canvassingObjective = aiDay.objectiveHint.trim();
+    }
+  }
+  return next;
 }

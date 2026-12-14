@@ -34,6 +34,11 @@ import {
   buildDynamicDailyRoutes,
   buildDynamicMarketResearchReport,
   buildDynamicPlaybookByRole,
+  buildProjectFactsBrief,
+  enrichContentCalendarWithAi,
+  enrichDailyRoutesWithAi,
+  enrichMarketResearchWithAi,
+  enrichPlaybookWithAi,
   extractTextFromProjectDocs,
   lookupPoisForClusters,
   mapDbUnitsToOnboardingUnits,
@@ -41,6 +46,283 @@ import {
   type ProjectClusterInput,
   type ProjectUnitRow,
 } from './project-intelligence';
+
+const CORE_PROJECT_AI_STAGES = [
+  'surat_cinta_99',
+  'riset_pasar',
+  'kalender_konten',
+  'playbook',
+  'rute_harian',
+] as const;
+
+const activeProjectStageJobs = new Set<string>();
+
+export async function runProjectStagesGeneration(params: {
+  tenantId: string;
+  projectId: string;
+  actorEmail: string;
+  stages?: string[];
+  useAi?: boolean;
+}) {
+  const { tenantId, projectId, actorEmail } = params;
+  const useAi = params.useAi !== false;
+  const requestedStages =
+    Array.isArray(params.stages) && params.stages.length > 0
+      ? params.stages.map((s) => String(s))
+      : [...CORE_PROJECT_AI_STAGES];
+
+  const projRows = await sql`
+    SELECT p.project_id, p.project_name,
+           COALESCE(NULLIF(p.location_label, ''), p.city) AS city,
+           p.province,
+           p.project_type AS segment,
+           p.cluster_coords, p.total_units, p.facilities,
+           COALESCE(NULLIF(p.developer_name, ''), t.company_name) AS company_name
+    FROM sales_os.projects_registry p
+    LEFT JOIN sales_os.tenants t ON t.tenant_id = p.tenant_id
+    WHERE p.tenant_id = ${tenantId} AND p.project_id = ${projectId}
+    LIMIT 1
+  `;
+  if (projRows.length === 0) {
+    return { ok: false as const, error: 'Proyek tidak ditemukan untuk tenant ini.' };
+  }
+  const proj = projRows[0];
+  const rawClusterCoords =
+    typeof proj.cluster_coords === 'string'
+      ? (() => {
+          try {
+            return JSON.parse(proj.cluster_coords);
+          } catch {
+            return [];
+          }
+        })()
+      : proj.cluster_coords;
+  const clusters: ProjectClusterInput[] = Array.isArray(rawClusterCoords)
+    ? (rawClusterCoords as ProjectClusterInput[])
+    : [];
+  const [unitRows, docRows, existingStageRows] = await Promise.all([
+    sql`
+      SELECT unit_code, unit_type, cluster AS cluster_name, lt_sqm, lb_sqm,
+             price_cash AS price_cash_keras, price_kpr, status
+      FROM sales_os.project_units
+      WHERE tenant_id = ${tenantId} AND project_id = ${projectId}
+      ORDER BY unit_code ASC
+    `.catch(() => []),
+    sql`
+      SELECT doc_type, filename, storage_path
+      FROM sales_os.project_documents
+      WHERE tenant_id = ${tenantId} AND project_id = ${projectId}
+    `.catch(() => []),
+    sql`
+      SELECT stage_key, version
+      FROM sales_os.project_stage_outputs
+      WHERE tenant_id = ${tenantId} AND project_id = ${projectId}
+        AND stage_key IN ('surat_cinta_99', 'riset_pasar', 'kalender_konten', 'playbook', 'rute_harian')
+    `.catch(() => []),
+  ]);
+
+  const versionByStage = new Map<string, number>();
+  for (const r of existingStageRows) {
+    versionByStage.set(String(r.stage_key), Number(r.version || 0));
+  }
+
+  const [extractedText, pois] = await Promise.all([
+    extractTextFromProjectDocs(docRows as Array<{ doc_type?: string; filename?: string; storage_path?: string }>),
+    lookupPoisForClusters(clusters),
+  ]);
+
+  const projectName = String(proj.project_name || projectId);
+  const city = String(proj.city || 'Lokasi Proyek');
+  const province = String(proj.province || '');
+  const segment = String(proj.segment || 'Menengah');
+  const facilities = String(proj.facilities || 'Keamanan 24 Jam, One Gate System, Akses Jalan Utama');
+  const developerName = String(proj.company_name || 'Pengembang Resmi');
+  const facts = buildProjectFactsBrief({
+    projectName,
+    city,
+    province,
+    segment,
+    facilities,
+    units: unitRows as ProjectUnitRow[],
+    pois,
+    extractedText,
+  });
+
+  const saveStageJsonb = async (stageKey: string, payloadObj: unknown): Promise<number> => {
+    const jsonText = JSON.stringify(payloadObj);
+    const saved = await sql`
+      INSERT INTO sales_os.project_stage_outputs (
+        tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
+      ) VALUES (
+        ${tenantId}, ${projectId}, ${stageKey}, 'COMPLETED', 1,
+        (${jsonText}::text)::jsonb, ${actorEmail}, NOW()
+      )
+      ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
+        status = 'COMPLETED',
+        version = sales_os.project_stage_outputs.version + 1,
+        payload = EXCLUDED.payload,
+        updated_by = EXCLUDED.updated_by,
+        updated_at = NOW()
+      RETURNING version
+    `;
+    return Number(saved[0]?.version || (versionByStage.get(stageKey) || 0) + 1);
+  };
+
+  let suratCintaResult: { points: unknown[]; claims: Record<number, unknown>; version: number } | null = null;
+  let risetPasarResult: { report: unknown; version: number } | null = null;
+  let kalenderKontenResult: { calendar: unknown; version: number } | null = null;
+  let playbookResult: { byRole: unknown; version: number } | null = null;
+  let ruteHarianResult: { routes: unknown; version: number } | null = null;
+  const stageErrors: Record<string, string> = {};
+
+  if (requestedStages.includes('surat_cinta_99')) {
+    try {
+      const mappedClusters = clusters
+        .map((c) => {
+          const p = parseCoordString(c.koordinat);
+          return p
+            ? { name: String(c.namaCluster || 'Cluster Utama'), lat: String(p.lat), lng: String(p.lng) }
+            : null;
+        })
+        .filter((x): x is { name: string; lat: string; lng: string } => Boolean(x));
+
+      const ll = await generateGroundedLoveLetter({
+        developerName,
+        projectName,
+        city,
+        province,
+        facilities,
+        clusters: mappedClusters,
+        verifiedUnits: mapDbUnitsToOnboardingUnits(unitRows as ProjectUnitRow[]),
+        extractedText,
+        nearbyPois: pois,
+        skipExternalLookup: true,
+        useAiEditorial: useAi,
+      });
+      const claims = buildClaimLedgerFromPoints(ll.points);
+      const version = await saveStageJsonb('surat_cinta_99', { points: ll.points, claims });
+      suratCintaResult = { points: ll.points, claims, version };
+    } catch (err) {
+      stageErrors.surat_cinta_99 = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (requestedStages.includes('riset_pasar')) {
+    try {
+      const nextVer = (versionByStage.get('riset_pasar') || 0) + 1;
+      const baseReport = buildDynamicMarketResearchReport({
+        projectId,
+        projectName,
+        city,
+        province,
+        segment,
+        totalUnits: Number(proj.total_units || unitRows.length || 1),
+        facilities,
+        clusters,
+        units: unitRows as ProjectUnitRow[],
+        pois,
+        extractedText,
+        version: nextVer,
+      });
+      const report = useAi ? await enrichMarketResearchWithAi(baseReport, facts) : baseReport;
+      const version = await saveStageJsonb('riset_pasar', { report });
+      risetPasarResult = { report, version };
+    } catch (err) {
+      stageErrors.riset_pasar = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (requestedStages.includes('kalender_konten')) {
+    try {
+      const nextVer = (versionByStage.get('kalender_konten') || 0) + 1;
+      const baseCal = buildDynamicContentCalendar({
+        projectId,
+        projectName,
+        city,
+        segment,
+        units: unitRows as ProjectUnitRow[],
+        pois,
+        version: nextVer,
+      });
+      const calendar = useAi ? await enrichContentCalendarWithAi(baseCal, facts) : baseCal;
+      const version = await saveStageJsonb('kalender_konten', { calendar });
+      kalenderKontenResult = { calendar, version };
+    } catch (err) {
+      stageErrors.kalender_konten = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (requestedStages.includes('playbook')) {
+    try {
+      const basePb = buildDynamicPlaybookByRole({
+        projectId,
+        projectName,
+        city,
+        segment,
+        units: unitRows as ProjectUnitRow[],
+        totalUnits: Number(proj.total_units || unitRows.length || 4),
+      });
+      const byRole = useAi ? await enrichPlaybookWithAi(basePb, facts) : basePb;
+      const version = await saveStageJsonb('playbook', { byRole });
+      playbookResult = { byRole, version };
+    } catch (err) {
+      stageErrors.playbook = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  if (requestedStages.includes('rute_harian')) {
+    try {
+      const baseRoutes = buildDynamicDailyRoutes({
+        projectId,
+        projectName,
+        city,
+        clusters,
+        pois,
+      });
+      const routes = useAi ? await enrichDailyRoutesWithAi(baseRoutes, facts) : baseRoutes;
+      const version = await saveStageJsonb('rute_harian', { routes });
+      ruteHarianResult = { routes, version };
+    } catch (err) {
+      stageErrors.rute_harian = err instanceof Error ? err.message : String(err);
+    }
+  }
+
+  return {
+    ok: true as const,
+    poisCount: pois.length,
+    extractedChars: extractedText.length,
+    suratCinta: suratCintaResult,
+    risetPasar: risetPasarResult,
+    kalenderKonten: kalenderKontenResult,
+    playbook: playbookResult,
+    ruteHarian: ruteHarianResult,
+    stageErrors,
+  };
+}
+
+function scheduleAutoGenerateProjectStages(
+  tenantId: string,
+  projectId: string,
+  actorEmail: string,
+  stages?: string[]
+): boolean {
+  const key = `${tenantId}:${projectId}`;
+  if (activeProjectStageJobs.has(key)) return false;
+  activeProjectStageJobs.add(key);
+  void (async () => {
+    try {
+      const res = await runProjectStagesGeneration({ tenantId, projectId, actorEmail, stages, useAi: true });
+      console.log(
+        `[auto-stages] ${projectId} selesai (ok=${res.ok}, pois=${res.ok ? res.poisCount : 0}, chars=${res.ok ? res.extractedChars : 0})`
+      );
+    } catch (err) {
+      console.error(`[auto-stages] ${projectId} gagal:`, err instanceof Error ? err.message : err);
+    } finally {
+      activeProjectStageJobs.delete(key);
+    }
+  })();
+  return true;
+}
 import { haversineDistanceKm } from './poi-lookup';
 import {
   checkCreatorOriginality,
@@ -1806,30 +2088,58 @@ const server = http.createServer(async (req, res) => {
         WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
         ORDER BY stage_key ASC
       `;
+      const mappedStages = rows.map((row) => {
+        let parsedPayload: Record<string, unknown> = {};
+        if (row.payload && typeof row.payload === 'object') {
+          parsedPayload = row.payload as Record<string, unknown>;
+        } else if (typeof row.payload === 'string' && row.payload.trim().startsWith('{')) {
+          try {
+            const p = JSON.parse(row.payload);
+            if (p && typeof p === 'object') parsedPayload = p as Record<string, unknown>;
+          } catch {
+            parsedPayload = {};
+          }
+        }
+        return {
+          stageKey: String(row.stage_key || ''),
+          status: String(row.status || 'READY'),
+          version: Number(row.version || 1),
+          payload: parsedPayload,
+          updatedBy: row.updated_by ? String(row.updated_by) : null,
+          updatedAt: row.updated_at || null,
+        };
+      });
+
+      // Auto-heal di background jika proyek non-Park sudah punya dokumen/unit tetapi masih ada stage inti yang kosong
+      const isParkProject = projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01';
+      const jobKey = `${user.tenantId}:${projectId}`;
+      if (!isParkProject && !activeProjectStageJobs.has(jobKey)) {
+        const missingStages = CORE_PROJECT_AI_STAGES.filter((sk) => {
+          const found = mappedStages.find((m) => m.stageKey === sk);
+          return !found || found.status !== 'COMPLETED' || Object.keys(found.payload || {}).length === 0;
+        });
+        if (missingStages.length > 0) {
+          void (async () => {
+            try {
+              const docCnt = await sql`
+                SELECT COUNT(*)::int AS cnt FROM sales_os.project_documents
+                WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+              `;
+              if (Number(docCnt[0]?.cnt || 0) > 0) {
+                scheduleAutoGenerateProjectStages(user.tenantId, projectId, user.email, missingStages);
+              }
+            } catch {
+              // ignore
+            }
+          })();
+        }
+      }
+
       sendJson(res, 200, {
         ok: true,
         projectId,
-        stages: rows.map((row) => {
-          let parsedPayload: Record<string, unknown> = {};
-          if (row.payload && typeof row.payload === 'object') {
-            parsedPayload = row.payload as Record<string, unknown>;
-          } else if (typeof row.payload === 'string' && row.payload.trim().startsWith('{')) {
-            try {
-              const p = JSON.parse(row.payload);
-              if (p && typeof p === 'object') parsedPayload = p as Record<string, unknown>;
-            } catch {
-              parsedPayload = {};
-            }
-          }
-          return {
-            stageKey: String(row.stage_key || ''),
-            status: String(row.status || 'READY'),
-            version: Number(row.version || 1),
-            payload: parsedPayload,
-            updatedBy: row.updated_by ? String(row.updated_by) : null,
-            updatedAt: row.updated_at || null,
-          };
-        }),
+        generating: activeProjectStageJobs.has(jobKey),
+        stages: mappedStages,
       });
       return;
     }
@@ -1927,259 +2237,18 @@ const server = http.createServer(async (req, res) => {
       }
       const requestedStages = Array.isArray(body.stages) && body.stages.length > 0
         ? body.stages.map((s: unknown) => String(s))
-        : ['surat_cinta_99', 'riset_pasar', 'kalender_konten', 'playbook', 'rute_harian'];
+        : [...CORE_PROJECT_AI_STAGES];
 
-      const projRows = await sql`
-        SELECT p.project_id, p.project_name,
-               COALESCE(NULLIF(p.location_label, ''), p.city) AS city,
-               p.province,
-               p.project_type AS segment,
-               p.cluster_coords, p.total_units, p.facilities,
-               COALESCE(NULLIF(p.developer_name, ''), t.company_name) AS company_name
-        FROM sales_os.projects_registry p
-        LEFT JOIN sales_os.tenants t ON t.tenant_id = p.tenant_id
-        WHERE p.tenant_id = ${user.tenantId} AND p.project_id = ${projectId}
-        LIMIT 1
-      `;
-      if (projRows.length === 0) {
-        sendJson(res, 404, { ok: false, error: 'Proyek tidak ditemukan untuk tenant ini.' });
+      const genRes = await runProjectStagesGeneration({
+        tenantId: user.tenantId,
+        projectId,
+        actorEmail: user.email,
+        stages: requestedStages,
+        useAi: body.useAi !== false,
+      });
+      if (!genRes.ok) {
+        sendJson(res, 404, { ok: false, error: genRes.error });
         return;
-      }
-      const proj = projRows[0];
-      const rawClusterCoords =
-        typeof proj.cluster_coords === 'string'
-          ? (() => {
-              try {
-                return JSON.parse(proj.cluster_coords);
-              } catch {
-                return [];
-              }
-            })()
-          : proj.cluster_coords;
-      const clusters: ProjectClusterInput[] = Array.isArray(rawClusterCoords)
-        ? (rawClusterCoords as ProjectClusterInput[])
-        : [];
-      const [unitRows, docRows, existingStageRows] = await Promise.all([
-        sql`
-          SELECT unit_code, unit_type, cluster AS cluster_name, lt_sqm, lb_sqm,
-                 price_cash AS price_cash_keras, price_kpr, status
-          FROM sales_os.project_units
-          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
-          ORDER BY unit_code ASC
-        `.catch(() => []),
-        sql`
-          SELECT doc_type, filename, storage_path
-          FROM sales_os.project_documents
-          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
-        `.catch(() => []),
-        sql`
-          SELECT stage_key, version
-          FROM sales_os.project_stage_outputs
-          WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
-            AND stage_key IN ('surat_cinta_99', 'riset_pasar', 'kalender_konten', 'playbook', 'rute_harian')
-        `.catch(() => []),
-      ]);
-
-      const versionByStage = new Map<string, number>();
-      for (const r of existingStageRows) {
-        versionByStage.set(String(r.stage_key), Number(r.version || 0));
-      }
-
-      const [extractedText, pois] = await Promise.all([
-        extractTextFromProjectDocs(docRows as Array<{ doc_type?: string; filename?: string; storage_path?: string }>),
-        lookupPoisForClusters(clusters),
-      ]);
-
-      const projectName = String(proj.project_name || projectId);
-      const city = String(proj.city || 'Lokasi Proyek');
-      const province = String(proj.province || '');
-      const segment = String(proj.segment || 'Menengah');
-      const facilities = String(proj.facilities || 'Keamanan 24 Jam, One Gate System, Akses Jalan Utama');
-      const developerName = String(proj.company_name || 'Pengembang Resmi');
-
-      let suratCintaResult: { points: unknown[]; claims: Record<number, unknown>; version: number } | null = null;
-      let risetPasarResult: { report: unknown; version: number } | null = null;
-      let kalenderKontenResult: { calendar: unknown; version: number } | null = null;
-      let playbookResult: { byRole: unknown; version: number } | null = null;
-      let ruteHarianResult: { routes: unknown; version: number } | null = null;
-
-      if (requestedStages.includes('surat_cinta_99')) {
-        const mappedClusters = clusters
-          .map((c) => {
-            const p = parseCoordString(c.koordinat);
-            return p
-              ? { name: String(c.namaCluster || 'Cluster Utama'), lat: String(p.lat), lng: String(p.lng) }
-              : null;
-          })
-          .filter((x): x is { name: string; lat: string; lng: string } => Boolean(x));
-
-        const ll = await generateGroundedLoveLetter({
-          developerName,
-          projectName,
-          city,
-          province,
-          facilities,
-          clusters: mappedClusters,
-          verifiedUnits: mapDbUnitsToOnboardingUnits(unitRows as ProjectUnitRow[]),
-          extractedText,
-          nearbyPois: pois,
-          skipExternalLookup: true,
-          useAiEditorial: false,
-        });
-        const claims = buildClaimLedgerFromPoints(ll.points);
-        const payload = JSON.parse(JSON.stringify({ points: ll.points, claims }));
-        const savedLl = await sql`
-          INSERT INTO sales_os.project_stage_outputs (
-            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
-          ) VALUES (
-            ${user.tenantId}, ${projectId}, 'surat_cinta_99', 'COMPLETED', 1,
-            ${sql.json(payload as any)}, ${user.email}, NOW()
-          )
-          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
-            status = 'COMPLETED',
-            version = sales_os.project_stage_outputs.version + 1,
-            payload = EXCLUDED.payload,
-            updated_by = EXCLUDED.updated_by,
-            updated_at = NOW()
-          RETURNING version
-        `;
-        suratCintaResult = {
-          points: ll.points,
-          claims,
-          version: Number(savedLl[0]?.version || (versionByStage.get('surat_cinta_99') || 0) + 1),
-        };
-      }
-
-      if (requestedStages.includes('riset_pasar')) {
-        const nextVer = (versionByStage.get('riset_pasar') || 0) + 1;
-        const report = buildDynamicMarketResearchReport({
-          projectId,
-          projectName,
-          city,
-          province,
-          segment,
-          totalUnits: Number(proj.total_units || unitRows.length || 1),
-          facilities,
-          clusters,
-          units: unitRows as ProjectUnitRow[],
-          pois,
-          extractedText,
-          version: nextVer,
-        });
-        const payload = JSON.parse(JSON.stringify({ report }));
-        const savedMr = await sql`
-          INSERT INTO sales_os.project_stage_outputs (
-            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
-          ) VALUES (
-            ${user.tenantId}, ${projectId}, 'riset_pasar', 'COMPLETED', 1,
-            ${sql.json(payload as any)}, ${user.email}, NOW()
-          )
-          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
-            status = 'COMPLETED',
-            version = sales_os.project_stage_outputs.version + 1,
-            payload = EXCLUDED.payload,
-            updated_by = EXCLUDED.updated_by,
-            updated_at = NOW()
-          RETURNING version
-        `;
-        risetPasarResult = {
-          report,
-          version: Number(savedMr[0]?.version || nextVer),
-        };
-      }
-
-      if (requestedStages.includes('kalender_konten')) {
-        const nextVer = (versionByStage.get('kalender_konten') || 0) + 1;
-        const calendar = buildDynamicContentCalendar({
-          projectId,
-          projectName,
-          city,
-          segment,
-          units: unitRows as ProjectUnitRow[],
-          pois,
-          version: nextVer,
-        });
-        const payload = JSON.parse(JSON.stringify({ calendar }));
-        const savedCal = await sql`
-          INSERT INTO sales_os.project_stage_outputs (
-            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
-          ) VALUES (
-            ${user.tenantId}, ${projectId}, 'kalender_konten', 'COMPLETED', 1,
-            ${sql.json(payload as any)}, ${user.email}, NOW()
-          )
-          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
-            status = 'COMPLETED',
-            version = sales_os.project_stage_outputs.version + 1,
-            payload = EXCLUDED.payload,
-            updated_by = EXCLUDED.updated_by,
-            updated_at = NOW()
-          RETURNING version
-        `;
-        kalenderKontenResult = {
-          calendar,
-          version: Number(savedCal[0]?.version || nextVer),
-        };
-      }
-
-      if (requestedStages.includes('playbook')) {
-        const byRole = buildDynamicPlaybookByRole({
-          projectId,
-          projectName,
-          city,
-          segment,
-          units: unitRows as ProjectUnitRow[],
-          totalUnits: Number(proj.total_units || unitRows.length || 4),
-        });
-        const payload = JSON.parse(JSON.stringify({ byRole }));
-        const savedPb = await sql`
-          INSERT INTO sales_os.project_stage_outputs (
-            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
-          ) VALUES (
-            ${user.tenantId}, ${projectId}, 'playbook', 'COMPLETED', 1,
-            ${sql.json(payload as any)}, ${user.email}, NOW()
-          )
-          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
-            status = 'COMPLETED',
-            version = sales_os.project_stage_outputs.version + 1,
-            payload = EXCLUDED.payload,
-            updated_by = EXCLUDED.updated_by,
-            updated_at = NOW()
-          RETURNING version
-        `;
-        playbookResult = {
-          byRole,
-          version: Number(savedPb[0]?.version || (versionByStage.get('playbook') || 0) + 1),
-        };
-      }
-
-      if (requestedStages.includes('rute_harian')) {
-        const routes = buildDynamicDailyRoutes({
-          projectId,
-          projectName,
-          city,
-          clusters,
-          pois,
-        });
-        const payload = JSON.parse(JSON.stringify({ routes }));
-        const savedRt = await sql`
-          INSERT INTO sales_os.project_stage_outputs (
-            tenant_id, project_id, stage_key, status, version, payload, updated_by, updated_at
-          ) VALUES (
-            ${user.tenantId}, ${projectId}, 'rute_harian', 'COMPLETED', 1,
-            ${sql.json(payload as any)}, ${user.email}, NOW()
-          )
-          ON CONFLICT (tenant_id, project_id, stage_key) DO UPDATE SET
-            status = 'COMPLETED',
-            version = sales_os.project_stage_outputs.version + 1,
-            payload = EXCLUDED.payload,
-            updated_by = EXCLUDED.updated_by,
-            updated_at = NOW()
-          RETURNING version
-        `;
-        ruteHarianResult = {
-          routes,
-          version: Number(savedRt[0]?.version || (versionByStage.get('rute_harian') || 0) + 1),
-        };
       }
 
       await recordAuditLog({
@@ -2190,20 +2259,11 @@ const server = http.createServer(async (req, res) => {
         action: 'UPDATE',
         targetEntity: 'SYSTEM',
         targetId: `${projectId}:generate-stages`,
-        summary: `Generate otomatis ${requestedStages.join(' & ')} dari dokumen & GPS (${pois.length} POI).`,
-        details: { projectId, stages: requestedStages, poisCount: pois.length, extractedChars: extractedText.length },
+        summary: `Generate Grounded-AI ${requestedStages.join(' & ')} dari pricelist/brosur & GPS (${genRes.poisCount} POI).`,
+        details: { projectId, stages: requestedStages, poisCount: genRes.poisCount, extractedChars: genRes.extractedChars, stageErrors: genRes.stageErrors },
       }).catch(() => {});
 
-      sendJson(res, 200, {
-        ok: true,
-        poisCount: pois.length,
-        extractedChars: extractedText.length,
-        suratCinta: suratCintaResult,
-        risetPasar: risetPasarResult,
-        kalenderKonten: kalenderKontenResult,
-        playbook: playbookResult,
-        ruteHarian: ruteHarianResult,
-      });
+      sendJson(res, 200, genRes);
       return;
     }
 
@@ -2295,8 +2355,14 @@ const server = http.createServer(async (req, res) => {
         details: { projectId, docType, filename, sizeBytes: fileBuffer.length },
       }).catch(() => {});
       const doc = saved[0];
+      // Otomatis memicu Grounded-AI di background server tiap kali pricelist/brosur diunggah
+      const autoTriggered =
+        docType === 'pricelist' || docType === 'brosur'
+          ? scheduleAutoGenerateProjectStages(user.tenantId, projectId, user.email)
+          : false;
       sendJson(res, 201, {
         ok: true,
+        autoGenerateTriggered: autoTriggered,
         document: {
           docType: String(doc.doc_type || docType),
           filename: String(doc.filename || filename),

@@ -562,7 +562,11 @@ export function JalurProyek({
     });
 
     setIsSavingDocs(true);
-    const gen = await generateProjectIntelligenceStages(projectId).catch(() => ({ ok: false as const }));
+    let genError = "";
+    const gen = await generateProjectIntelligenceStages(projectId).catch((err: unknown) => {
+      genError = err instanceof Error ? err.message : "Generate AI berjalan di background server";
+      return { ok: false as const };
+    });
     setIsSavingDocs(false);
 
     setStages((prev) => {
@@ -599,10 +603,10 @@ export function JalurProyek({
     setShowDocumentModal(false);
     setToastMessage(
       gen.ok
-        ? `Dokumen & GPS tersimpan! Surat Cinta, Riset Pasar, Kalender, Playbook, & Rute Harian dibuat (${gen.poisCount || 0} fasilitas sekitar).`
+        ? `Dokumen & GPS tersimpan! Surat Cinta, Riset Pasar, Kalender, Playbook, & Rute Harian dibuat AI (${gen.poisCount || 0} fasilitas sekitar).`
         : hasBothDocs
-          ? "Dokumen brosur & pricelist tersimpan. Tahap 1 ditandai Selesai."
-          : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar Tahap 1 berstatus Selesai.",
+          ? `Dokumen brosur & pricelist tersimpan. Proses AI sedang berjalan di server (${genError || "muat ulang dalam 15-30 detik"}).`
+          : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar seluruh 5 tahap otomatis dibuat AI.",
     );
   };
 

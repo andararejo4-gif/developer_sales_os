@@ -92,7 +92,65 @@ out center 40;`;
     }
   }
 
-  if (elements.length === 0) return [];
+  if (elements.length === 0) {
+    // Fallback OSM resmi via Komoot Photon API (stabil & bebas blokir IP Overpass)
+    const photonQueries: Array<{ q: string; cat: RealPoiItem['category'] }> = [
+      { q: 'rumah sakit', cat: 'Kesehatan' },
+      { q: 'klinik', cat: 'Kesehatan' },
+      { q: 'sekolah', cat: 'Pendidikan' },
+      { q: 'pasar', cat: 'Perbelanjaan' },
+      { q: 'stasiun', cat: 'Transportasi' },
+      { q: 'masjid', cat: 'Ibadah' },
+      { q: 'alun alun', cat: 'Ruang Terbuka' },
+    ];
+    const seen = new Set<string>();
+    const photonItems: RealPoiItem[] = [];
+    const maxKm = Math.max(radiusMeters / 1000, 6);
+    await Promise.all(
+      photonQueries.map(async ({ q, cat }) => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 7000);
+        try {
+          const url = `https://photon.komoot.io/api?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lng}&limit=6`;
+          const res = await fetch(url, {
+            headers: { 'User-Agent': 'DeveloperSalesOS/1.0' },
+            signal: controller.signal,
+          });
+          if (!res.ok) return;
+          const data = (await res.json().catch(() => null)) as { features?: any[] } | null;
+          for (const f of data?.features || []) {
+            const name = String(f?.properties?.name || '').trim();
+            const coords = f?.geometry?.coordinates;
+            if (!name || !Array.isArray(coords) || coords.length < 2) continue;
+            const pLng = Number(coords[0]);
+            const pLat = Number(coords[1]);
+            if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
+            const distKm = haversineDistanceKm(lat, lng, pLat, pLng);
+            if (distKm > maxKm) continue;
+            const key = name.toLowerCase();
+            if (seen.has(key)) continue;
+            seen.add(key);
+            photonItems.push({
+              name,
+              category: cat,
+              distanceKm: distKm,
+              driveMinutes: estimateDriveMinutes(distKm),
+            });
+          }
+        } catch {
+          // ignore
+        } finally {
+          clearTimeout(timer);
+        }
+      })
+    );
+    photonItems.sort((a, b) => a.distanceKm - b.distanceKm);
+    const topPhoton = photonItems.slice(0, 18);
+    if (topPhoton.length > 0) {
+      poiCache.set(cacheKey, { ts: Date.now(), items: topPhoton });
+    }
+    return topPhoton;
+  }
 
   try {
     const seen = new Set<string>();
