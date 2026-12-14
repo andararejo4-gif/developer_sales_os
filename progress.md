@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-314 | 2026-12-14 | Fix Payload JSONB String `pipeline-stages` yang Menyebabkan Surat Cinta & Stage Tampil Kosong
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/index.ts` (parse `row.payload` JSON string pada `GET /api/tenant/projects/pipeline-stages` agar tidak dikembalikan `{}`), `src/lib/projects/project-stages.ts` (parse `raw.payload` JSON string di `normalizeState`), `src/components/LoveLetterViewerModal.tsx` (arahkan tombol *Generate 99 Keunggulan Proyek Ini* ke `handleRegenerateFromDocs()` untuk proyek non-Park).
+- Alasan/keputusan: `postgres.js` menyimpan `payload` JSONB sebagai JSON string ter-encode sehingga `typeof row.payload === 'object'` bernilai `false` dan API mengembalikan `payload: {}` meskipun 33 KB data `surat_cinta_99` sudah tersimpan di DB.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.15s`).
+- Berikutnya: refresh browser pada `/surat-cinta` untuk melihat 99 poin yang sudah tersimpan di DB.
+
 ## P-313 | 2026-12-14 | Fix Kontras Dark Theme (`bg-[#FBF9F5]`), Hardcode The Park di Playbook/Rute/Kalender, & Jalur Proyek
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)

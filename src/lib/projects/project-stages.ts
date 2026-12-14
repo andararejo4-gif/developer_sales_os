@@ -44,11 +44,22 @@ function cacheKey(projectId: string, stageKey: ProjectStageKey): string {
 function normalizeState(raw: any): ProjectStageState | null {
   const stageKey = String(raw?.stageKey || raw?.stage_key || '').trim();
   if (!stageKey) return null;
+  let payload: Record<string, unknown> = {};
+  if (raw?.payload && typeof raw.payload === 'object') {
+    payload = raw.payload;
+  } else if (typeof raw?.payload === 'string' && raw.payload.trim().startsWith('{')) {
+    try {
+      const p = JSON.parse(raw.payload);
+      if (p && typeof p === 'object') payload = p;
+    } catch {
+      payload = {};
+    }
+  }
   return {
     stageKey: stageKey as ProjectStageKey,
     status: (String(raw?.status || 'READY').toUpperCase() as ProjectStageStatus) || 'READY',
     version: Number(raw?.version || 1),
-    payload: raw?.payload && typeof raw.payload === 'object' ? raw.payload : {},
+    payload,
     updatedBy: raw?.updatedBy ?? raw?.updated_by ?? null,
     updatedAt: raw?.updatedAt ?? raw?.updated_at ?? null,
   };

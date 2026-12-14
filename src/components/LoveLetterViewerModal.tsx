@@ -250,6 +250,10 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
 
   const handleInitLoveLetter = () => {
     if (!canVerifyLegal) return;
+    if (!isParkProject) {
+      void handleRegenerateFromDocs();
+      return;
+    }
     const newPoints = initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
     setPoints(newPoints);
     void saveProjectStageState(projectId, 'surat_cinta_99', {

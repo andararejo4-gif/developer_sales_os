@@ -1809,14 +1809,27 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         ok: true,
         projectId,
-        stages: rows.map((row) => ({
-          stageKey: String(row.stage_key || ''),
-          status: String(row.status || 'READY'),
-          version: Number(row.version || 1),
-          payload: row.payload && typeof row.payload === 'object' ? row.payload : {},
-          updatedBy: row.updated_by ? String(row.updated_by) : null,
-          updatedAt: row.updated_at || null,
-        })),
+        stages: rows.map((row) => {
+          let parsedPayload: Record<string, unknown> = {};
+          if (row.payload && typeof row.payload === 'object') {
+            parsedPayload = row.payload as Record<string, unknown>;
+          } else if (typeof row.payload === 'string' && row.payload.trim().startsWith('{')) {
+            try {
+              const p = JSON.parse(row.payload);
+              if (p && typeof p === 'object') parsedPayload = p as Record<string, unknown>;
+            } catch {
+              parsedPayload = {};
+            }
+          }
+          return {
+            stageKey: String(row.stage_key || ''),
+            status: String(row.status || 'READY'),
+            version: Number(row.version || 1),
+            payload: parsedPayload,
+            updatedBy: row.updated_by ? String(row.updated_by) : null,
+            updatedAt: row.updated_at || null,
+          };
+        }),
       });
       return;
     }
