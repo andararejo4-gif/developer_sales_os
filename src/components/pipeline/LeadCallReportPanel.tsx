@@ -97,8 +97,22 @@ function formatDuration(sec?: number | null): string {
   return rem > 0 ? `${hrs} jam ${rem} menit` : `${hrs} jam`;
 }
 
+function parseCallReportObject(raw: unknown): Partial<LeadCallReportFields> {
+  let curr: unknown = raw;
+  for (let i = 0; i < 2 && typeof curr === 'string'; i++) {
+    try {
+      curr = JSON.parse(curr);
+    } catch {
+      return {};
+    }
+  }
+  return curr && typeof curr === 'object' && !Array.isArray(curr)
+    ? (curr as Partial<LeadCallReportFields>)
+    : {};
+}
+
 function buildInitialReport(lead: CallReportLeadSource): LeadCallReportFields {
-  const saved = lead.call_report && typeof lead.call_report === 'object' ? lead.call_report : {};
+  const saved = parseCallReportObject(lead.call_report);
   const hasRealName = Boolean(lead.full_name && !/^tanpa nama$/i.test(lead.full_name.trim()));
   const defaultIdentity = hasRealName
     ? `${lead.full_name.trim()}${lead.phone_wa ? ` (${lead.phone_wa})` : ''}`
@@ -300,11 +314,10 @@ export const LeadCallReportPanel: React.FC<{
       });
       const json = await res.json();
       if (res.ok && json.ok) {
-        if (json.callReport) {
-          setReport((prev) => ({ ...prev, ...json.callReport }));
-        }
-        if (json.lead && onSaved) {
-          onSaved(json.lead);
+        const savedReport = json.callReport || { ...report, updatedAt: new Date().toISOString() };
+        setReport((prev) => ({ ...prev, ...savedReport }));
+        if (onSaved) {
+          onSaved({ ...(json.lead || {}), id: lead.id, call_report: savedReport });
         }
         setNotice({ type: 'ok', text: 'Call Report lead berhasil disimpan.' });
       } else {

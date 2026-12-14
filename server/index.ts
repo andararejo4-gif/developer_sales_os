@@ -3443,10 +3443,11 @@ const server = http.createServer(async (req, res) => {
         ...callReport,
         updatedAt: new Date().toISOString(),
       };
+      const jsonText = JSON.stringify(payload);
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
-        SET call_report = ${JSON.stringify(payload)}::jsonb,
+        SET call_report = (${jsonText}::text)::jsonb,
             updated_at = NOW()
         WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
         RETURNING *
@@ -3464,7 +3465,8 @@ const server = http.createServer(async (req, res) => {
         details: { context: payload.interactionContext, status: payload.leadStatus },
       });
 
-      sendJson(res, 200, { ok: true, lead: updated[0], callReport: payload });
+      const normalizedLead = updated[0] ? { ...updated[0], call_report: payload } : null;
+      sendJson(res, 200, { ok: true, lead: normalizedLead, callReport: payload });
       return;
     }
 
@@ -3619,10 +3621,11 @@ const server = http.createServer(async (req, res) => {
         ...callReport,
         updatedAt: new Date().toISOString(),
       };
+      const jsonText = JSON.stringify(payload);
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
-        SET call_report = ${JSON.stringify(payload)}::jsonb,
+        SET call_report = (${jsonText}::text)::jsonb,
             updated_at = NOW()
         WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
         RETURNING *
@@ -3640,7 +3643,8 @@ const server = http.createServer(async (req, res) => {
         details: { context: payload.interactionContext, status: payload.leadStatus },
       });
 
-      sendJson(res, 200, { ok: true, lead: updated[0], callReport: payload });
+      const normalizedLead = updated[0] ? { ...updated[0], call_report: payload } : null;
+      sendJson(res, 200, { ok: true, lead: normalizedLead, callReport: payload });
       return;
     }
 
@@ -3782,10 +3786,11 @@ const server = http.createServer(async (req, res) => {
         ...callReport,
         updatedAt: new Date().toISOString(),
       };
+      const jsonText = JSON.stringify(payload);
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
-        SET call_report = ${JSON.stringify(payload)}::jsonb,
+        SET call_report = (${jsonText}::text)::jsonb,
             updated_at = NOW()
         WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
         RETURNING *
@@ -3803,7 +3808,8 @@ const server = http.createServer(async (req, res) => {
         details: { context: payload.interactionContext, status: payload.leadStatus },
       });
 
-      sendJson(res, 200, { ok: true, lead: updated[0], callReport: payload });
+      const normalizedLead = updated[0] ? { ...updated[0], call_report: payload } : null;
+      sendJson(res, 200, { ok: true, lead: normalizedLead, callReport: payload });
       return;
     }
 
@@ -3901,8 +3907,21 @@ const server = http.createServer(async (req, res) => {
         const seUser = staffByEmail.get(seEmail);
         const tlEmail = String(seUser?.team_leader_email || '').toLowerCase();
         const tlUser = tlEmail ? staffByEmail.get(tlEmail) : null;
+        let parsedCallReport: Record<string, unknown> = {};
+        let rawCr: unknown = l.call_report;
+        for (let i = 0; i < 2 && typeof rawCr === 'string'; i++) {
+          try {
+            rawCr = JSON.parse(rawCr);
+          } catch {
+            break;
+          }
+        }
+        if (rawCr && typeof rawCr === 'object' && !Array.isArray(rawCr)) {
+          parsedCallReport = rawCr as Record<string, unknown>;
+        }
         return {
           ...l,
+          call_report: parsedCallReport,
           owner_se_code: String(seUser?.staff_code || ''),
           owner_tl_name: String(tlUser?.name || ''),
           owner_tl_code: String(tlUser?.staff_code || ''),

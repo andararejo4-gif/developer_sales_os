@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-320 | 2026-12-14 | Fix Call Report Reset Setelah Simpan (JSONB Native Object & String Fallback)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/index.ts` (simpan `call_report` sebagai `(${jsonText}::text)::jsonb` native object di `PATCH /api/pipeline/leads/call-report`, kembalikan `call_report` objek langsung di respons `lead`, dan parse `l.call_report` pada `GET /api/pipeline/leads`), `src/components/pipeline/LeadCallReportPanel.tsx` (`parseCallReportObject` untuk decode string JSON bila ada, serta sinkron `onSaved` menjaga `call_report` tetap terisi).
+- Alasan/keputusan: sebelumnya `postgres.js` menyimpan `call_report` sebagai string JSON ter-encode sehingga `typeof lead.call_report === 'object'` bernilai `false` dan `useEffect` mengosongkan kembali kolom Call Report setelah klik Simpan.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.27 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.16s`).
+- Berikutnya: refresh browser pada `/pipeline` — data Call Report yang sudah tersimpan di DB (`Takadakeluarga`, dll.) akan langsung muncul dan tidak reset lagi saat disimpan.
+
 ## P-319 | 2026-12-14 | Fix Crash `Cannot read properties of undefined (reading 'trim')` saat Generate Surat Cinta
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
