@@ -81,7 +81,7 @@ export function buildGroundedLoveLetterPoints(
   const province = String(input.province || '').trim() || 'Indonesia';
   const allFacilities = parseIndividualFacilities(input.facilities || '');
   const clusters = (input.clusters || []).filter((c) => String(c?.name || '').trim());
-  const units = (input.verifiedUnits || []).filter((u: any) => String(u?.unit || u?.unitCode || '').trim());
+  const units = (input.verifiedUnits || []).filter((u) => String(u?.unit || '').trim());
   const ocrText = String(input.extractedText || '');
 
   const points: GroundedLoveLetterPoint[] = [];
@@ -271,17 +271,35 @@ Input:
 ${JSON.stringify(sample.map((p) => ({ number: p.number, title: p.title, narrative: p.narrative })))}`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 10000);
+  const timer = setTimeout(() => controller.abort(), 28000);
   try {
     const res = await fetch(`${apiUrl}/chat/completions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, temperature: 0.3, messages: [{ role: 'user', content: prompt }] }),
+      body: JSON.stringify({ model, stream: false, temperature: 0.3, messages: [{ role: 'user', content: prompt }] }),
       signal: controller.signal,
     });
     if (!res.ok) return { points, enriched: false };
-    const json = (await res.json()) as any;
-    const raw = String(json?.choices?.[0]?.message?.content || '');
+    const rawBody = await res.text();
+    let raw = '';
+    if (rawBody.trimStart().startsWith('data:')) {
+      for (const line of rawBody.split(/\r?\n/)) {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith('data:') || trimmed === 'data: [DONE]') continue;
+        try {
+          const chunk = JSON.parse(trimmed.slice(5).trim()) as {
+            choices?: Array<{ delta?: { content?: string }; message?: { content?: string } }>;
+          };
+          const part = chunk?.choices?.[0]?.delta?.content ?? chunk?.choices?.[0]?.message?.content ?? '';
+          if (part) raw += part;
+        } catch {
+          // skip
+        }
+      }
+    } else {
+      const json = JSON.parse(rawBody) as any;
+      raw = String(json?.choices?.[0]?.message?.content || '');
+    }
     const match = raw.match(/\[[\s\S]*\]/);
     if (!match) return { points, enriched: false };
     const parsed = JSON.parse(match[0]) as Array<{ number: number; title?: string; narrative?: string }>;

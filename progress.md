@@ -3,21 +3,53 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-316 | 2026-12-14 | Fix Crash `Cannot read properties of undefined (reading 'trim')` saat Generate Surat Cinta
+## P-319 | 2026-12-14 | Fix Crash `Cannot read properties of undefined (reading 'trim')` saat Generate Surat Cinta
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/project-intelligence.ts` (`mapDbUnitsToOnboardingUnits` mengembalikan field `unit`, `tipe`, `lt`, `lb`, `keras`, `tempo24`, `kpr`, `status` sesuai interface `OnboardingExtractedUnit`, bukan `unitCode`/`unitType`), `server/love-letter-generator.ts` (aman terhadap `null`/`undefined` pada `.trim()`).
 - Alasan/keputusan: `mapDbUnitsToOnboardingUnits` mengembalikan `unitCode` sehingga `u.unit.trim()` di `buildGroundedLoveLetterPoints` throw `Cannot read properties of undefined (reading 'trim')` untuk setiap proyek yang memiliki unit di DB.
 - Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0).
-- Berikutnya: klik *Generate 99 Keunggulan Proyek Ini* / refresh `/surat-cinta` pada Puri Alam Gayamprit.
+- Berikutnya: -
 
-## P-315 | 2026-12-14 | Fix Timeout Overpass `maps.mail.ru` (9s -> 15s) & Error State Regenerate Surat Cinta
+## P-318 | 2026-12-14 | Fix Timeout Overpass `maps.mail.ru` (9s -> 15s) & Error State Regenerate Surat Cinta
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/poi-lookup.ts` (naikkan timeout `maps.mail.ru` dari `9s` menjadi `15s` karena query area Klaten membutuhkan ±9.8s, hapus `overpass-api.de` yang diblokir permanen, dan perpanjang `CACHE_TTL_MS` jadi 6 jam), `src/components/LoveLetterViewerModal.tsx` (tampilkan `regenError` & indikator loading jika regenerasi gagal).
 - Alasan/keputusan: timeout 9s memutus request Overpass `maps.mail.ru` tepat sebelum selesai (±9.8s), menyebabkan `generate-stages` lambat/gagal dan `Surat Cinta` terus mengulang *Menyusun...* setiap dibuka.
 - Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.71s`).
-- Berikutnya: buka `/surat-cinta` pada Puri Alam Gayamprit (tunggu ±10s sekali untuk cache POI Klaten, selanjutnya instan).
+- Berikutnya: -
+
+## P-317 | 2026-12-14 | Grounded-AI Auto-Generate 5 Stage Proyek (Pricelist/Unit/POI), Fix JSONB Object + SSE `9router`, & Backfill 25/25 Stage Non-Park
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades` `https://os.giivepro.com`; 25/25 stage non-Park `COMPLETED` + `object` + 0 bocoran The Park)
+- Ubah:
+  - `server/project-intelligence.ts`: fix `mapDbUnitsToOnboardingUnits` (`unit`, `tipe`, `lt`, `lb`, `keras`, `kpr`), tambah `buildProjectFactsBrief` & 4 fungsi Grounded-AI enrichment (`enrichMarketResearchWithAi`, `enrichPlaybookWithAi`, `enrichContentCalendarWithAi`, `enrichDailyRoutesWithAi`) dengan `stream: false` + parser SSE `9router` + fallback deterministik.
+  - `server/love-letter-generator.ts`: defensive `String(u?.unit || '').trim()`, `stream: false` + parser SSE `9router` (28s).
+  - `server/truth-engine.ts`: auto-deteksi `.venv-doc/bin/python3` + path absolut + ekstraksi baris JSON valid di `runPythonExtractor`.
+  - `server/poi-lookup.ts`: fallback OSM resmi `photon.komoot.io` bila mirror Overpass terblokir.
+  - `server/index.ts`: ekstrak `runProjectStagesGeneration()` (`useAiEditorial: true`, simpan `(${jsonText}::text)::jsonb` native object, isolasi error per stage), auto-trigger background `scheduleAutoGenerateProjectStages()` saat upload pricelist/brosur (`POST /api/tenant/projects/documents`) & auto-heal di `GET /api/tenant/projects/pipeline-stages`.
+  - `src/components/JalurProyek.tsx`: tampilkan pesan status/error nyata saat simpan dokumen & generate AI.
+- Alasan/keputusan: sebelumnya `mapDbUnitsToOnboardingUnits` mismatch menyebabkan crash `TypeError: trim`, `9router` mengirim SSE yang gagal di-parse `resp.json()`, `postgres.js` menyimpan JSONB sebagai string, dan upload dokumen belum memicu background auto-generate di server.
+- Verifikasi: `rtk bun run typecheck` (0 error), `rtk bun test tests/project-intelligence.test.ts tests/project-stages.test.ts` (10/10 pass), `bun build server/index.ts --target=node` (`9.28 MB`) + `node --check`, `rtk bun run build` (`✓ built`), deploy backend (`pm2` `pid 47380` online, `/api/health` OK) & frontend (`https://os.giivepro.com/` HTTP 200); backfill 5 proyek non-Park di `hades`: **25/25 stage `COMPLETED` & `jtype = object`**, `aiMode = full_ai`, **0 baris bocoran** The Park/Solo Baru/RS Indriati/Nagoya/Osaka.
+- Berikutnya: refresh browser di `os.giivepro.com` pada 5 proyek non-Park untuk meninjau *Surat Cinta 99*, *Riset Pasar*, *Kalender Konten*, *Playbook*, dan *Rute Harian*.
+
+## P-316 | 2026-12-14 | Migrasi DB-ke-DB 50 Lead Terbaru Nefa (`andara` -> `sales_os`)
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades`, 50/50 masuk tanpa overwrite)
+- Ubah: DB `hades` (`127.0.0.1:5433/sales_os`, tabel `sales_os.pipeline_leads`): stream langsung via `psql COPY` 50 lead unik terbaru `nefa@andara.id` (`andara.public.lead`) ke `nefa@andararejomakmur.co.id` (`project_id='proj-the-park-01'`, `lead_origin='ANDARA_MIGRATION'`, `LEAD->NEW`, `QL->QUALIFIED`, normalisasi HP `62...`, `ON CONFLICT DO NOTHING`). Backup pre-migrasi: `hades:/home/Hades01/backups/sales_os_pipeline_leads_pre_nefa_20261214.sql.gz`.
+- Alasan/keputusan: sampel awal 50 data per SE sesuai Brief Handover Aji (fokus Nefa dulu); sumber `andara` dibaca read-only dan 62 lead eksisting `sales_os` tidak diubah.
+- Verifikasi: `COPY 50` -> `INSERT 0 50` -> `COMMIT`; `sales_os.pipeline_leads` naik `62 -> 112` (`nefa@andararejomakmur.co.id`: `2 -> 52`, 6 owner lain tetap `60`); `andara.public.lead` tetap `208`.
+- Berikutnya: konfirmasi uji tampil di akun Nefa & keputusan migrasi sisa lead Nefa / SE lainnya.
+
+## P-315 | 2026-12-14 | Fix VNC Multi-Akun Google Flow (`Expired`), Upgrade `Nano Banana 3`, Auto-Upload Ref, Sinkron `IT-kantor`, & Uji Live Carousel `acc3`
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades` & terverifikasi 2 slide carousel via `acc3`; `FLOW_PAUSED=true` & `HERMES_MEDIA_PAUSED=true` terpulihkan)
+- Ubah:
+  - `hades` Hermes + Flow VNC: `/etc/nginx/sites-available/hermes.giivepro.com` (`location ^~ /vnc/` agar tidak dibajak regex `.html/.js/.css`, pindahkan `.bak` duplikat), `/etc/systemd/system/flow-x11vnc.service` (`-nopw` localhost-only di balik `auth_request /_auth`), `/etc/systemd/system/flow-chrome.service` (`TimeoutStopSec=15`), `/opt/flow-service/{flow_account.py,flow_chrome.sh,flow_engine.py,app.py}` (`allow_login`, `project_url` per akun, deteksi ketat `/about` & `accounts.google.com`, status `expired` + auto-failover `NEEDS_LOGIN`, alias `Nano Banana Pro -> Nano Banana 3`, auto-upload referensi on-demand `upload_reference` dari `public/brand/ref-pack-v2/rv2` & `/opt/flow-service/refs`), `/opt/hermes-dashboard/{flow.py,app.py,static/js/pages/settings.js}` (badge `Expired`, tombol `Login Ulang`, sinkron live status). Backup di `/home/Hades01/backups/vnc-fix-20261214/`.
+  - Repo `main`: merge `origin/IT-kantor` (`089a33e`, `P-306..P-314`, 0 konflik kode, `progress.md` digabung rapi tanpa menyentuh DB), `server/poster-planner.ts` (`POSTER_MODEL = 'Nano Banana 3'`), build & deploy `dist-server.mjs` (`9.23 MB`) ke `hades` (`pm2` `developer-sales-os-api` online).
+- Alasan/keputusan: modal VNC sebelumnya 404 karena regex Nginx, `x11vnc` minta password tambahan, Google Flow mengganti `Nano Banana Pro` -> `Nano Banana 3`, dan project Flow akun baru (`acc3`) kosong sehingga butuh auto-upload referensi on-demand.
+- Verifikasi: `nginx -t` OK, `/vnc/vnc.html` & `/vnc/app/ui.js` -> `302` (bukan `404`), `rtk bun run typecheck` (0 error), `rtk bun test tests/poster-variety.test.ts` (7/7 pass, 1052 expect); uji live 2 slide carousel by sistem (`slot-test-carousel2-1797221920696`, akun baru `acc3` project `732c2199-...`): Slide 1 cover (`rv2-N22.jpg`, `FLOATING_PILLS`, auto-upload + QC retry -> `DONE`) & Slide 5 poster penutup (`rv2-N06.jpg`, `SLIM_IVORY_FLOATING_BAR`, auto-upload -> `DONE`), disalin ke `Downloads\uji_carousel_acc3_slide1.png` & `slide5.png`; `FLOW_PAUSED=true` & `HERMES_MEDIA_PAUSED=true` terpulihkan.
+- Berikutnya: review hasil visual 2 slide di `Downloads\`; bila siap produksi, jalankan migrasi `0059`/`0060` + deploy frontend `IT-kantor` dan aktifkan `FLOW_PAUSED=false` / `HERMES_MEDIA_PAUSED=false`.
 
 ## P-314 | 2026-12-14 | Fix Payload JSONB String `pipeline-stages` yang Menyebabkan Surat Cinta & Stage Tampil Kosong
 - Oleh: Saya (cerberus/IT-kantor)
@@ -83,18 +115,19 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.22 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.76s`), deploy backend & frontend ke `contabo-vps` (`developer-sales-os-api` pid `46674` online, `/api/health` OK, `HTTP:200`).
 - Berikutnya: push ke `IT-kantor` bila diperlukan.
 
-## P-306 | 2026-12-12 | Perbaikan Flow & UI Tampilan Sederhana Per Role (SE, TL, SM, DM) + CRUD Penuh + Migrasi `0058`
-- Oleh: Hades (Main)
-- Status: selesai (live di `hades`, Tampilan Lengkap/Mode Lanjutan tidak diubah)
+## P-306 | 2026-12-12 | Sinkronisasi `IT-kantor` + Perbaikan Flow & UI Tampilan Sederhana (SE, TL, SM, DM), Full CRUD, & Integrasi Unit Produk Pipeline (`5754631`..`35b9d1d`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (live di `hades` & push `origin/main`; Tampilan Lengkap/Mode Lanjutan tidak diubah)
 - Ubah:
+  - Sinkronisasi repo: merge fast-forward `origin/IT-kantor` (`2f1d111`, 45 commit s.d. `P-305`) ke `main` tanpa konflik.
   - DB `hades`: backup `pg_dump` ke `/home/Hades01/backups/devsales_pre_0058_flow_ui_20261212.sql.gz` (61 MB), jalankan `db/migrations/0058_org_hierarchy_and_commission_cap.sql` (relasi SE-TL-SM, `staff_code`, pagu komisi perusahaan 3,5%, tabel `content_bank_files`).
-  - `server/index.ts`: perkaya `GET /api/pipeline/leads` (`?mineOnly=1` strict SE + `owner_se_code`/`owner_tl_name`/`owner_tl_code`), `DELETE /api/pipeline/leads/:id` case-insensitive + 404 guard + clear cache, tambah `simpleSummary` di `GET /api/today-tasks`, buka CRUD komisi SM berpagu 3,5% di `PUT /api/commission-rules`, tambah API Bank Konten multi-file (`GET/POST/PATCH/DELETE /api/content-bank*`).
-  - `src/index.css`, `src/components/ui/PageStateView.tsx`, `src/lib/pipeline/lead-label.ts`: perbaiki kontras Deep Terracotta `#92400e` (WCAG 6.34:1 di Sandstone, 7.09:1 di tombol), `cursor: pointer`, `focus-visible` 3px, komponen Loading/Empty/Error standar, dan label seragam `"nama lead (SE 001 Nefa - TL 001 Nefa)"`.
-  - `src/lib/ux/nav-config.ts`, `src/components/shell/SimpleSidebarNav.tsx`, `src/components/mobile/MobileBottomNav.tsx`, `src/App.tsx`: navigasi Tampilan Sederhana maks 4-5 menu per role (DM hanya Analitik Sosmed & Bank Konten), terisolasi penuh di `simpleLayoutActive`.
-  - `src/components/home/TodayPage.tsx`, `src/components/simple/SimpleAttendancePage.tsx`, `src/components/simple/SimpleLeadWizardModal.tsx`, `src/components/simple/SimplePipelinePage.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx`, `src/components/simple/SimpleCommissionCrudPage.tsx`, `src/components/simple/SimpleDmPages.tsx`: alur lengkap SE (Absen foto 08.00-08.10, Beranda 3 blok tanpa Chat/Call/Door-to-Door, Form Lead 2 langkah + layar langkah berikutnya, Pipeline tombol Detail + Edit + Hapus + Pindah Tahap + Checklist tanggal rencana + isolasi ketat SE, KPI Posting tambah/edit/hapus, Laporan Otomatis visual 4 kartu metrik + progress bar + bukti posting + salin WA), TL, SM (Komisi CRUD 3,5%), DM (Analitik Sosmed & Bank Konten multi-file upload/edit/hapus).
-- Alasan/keputusan: memenuhi Brief Perbaikan Flow & UI khusus Tampilan Sederhana ramah usia 50-60 tahun (tombol >=48px, teks >=14-16px, kontras outdoor) tanpa menyentuh Tampilan Lengkap.
-- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (exit 0, 13.93s), `bun build server/index.ts --target=node` (9.23 MB) + `node --check` (exit 0), audit `EM_DASH=0` & `Sparkles=0`, `contrast-check.py` PASS AA+/AAA.
-- Berikutnya: uji dengan akun demo per role (SE, TL, SM, DM), lalu commit/push & deploy ke `hades` saat disetujui.
+  - `server/index.ts`: `GET /api/pipeline/leads` (`?mineOnly=1` strict SE + `owner_se_code`/`owner_tl_name`/`owner_tl_code`), `DELETE /api/pipeline/leads/:id` case-insensitive + 404 guard + clear cache, `PATCH/DELETE /api/se/field-logs` (edit & hapus absen hari ini), `simpleSummary` di `GET /api/today-tasks`, CRUD komisi SM berpagu 3,5% di `PUT /api/commission-rules`, serta API Bank Konten multi-file (`GET/POST/PATCH/DELETE /api/content-bank*`).
+  - `src/index.css`, `src/components/ui/PageStateView.tsx`, `src/lib/pipeline/lead-label.ts`: perbaikan kontras outdoor Deep Terracotta `#92400e` (WCAG `6.34:1` di Sandstone, `7.09:1` di tombol), `cursor: pointer`, `focus-visible` 3px, komponen Loading/Empty/Error standar, dan label seragam `"nama lead (SE 001 Nefa - TL 001 Nefa)"`.
+  - `src/lib/ux/nav-config.ts`, `src/components/shell/SimpleSidebarNav.tsx`, `src/components/mobile/MobileBottomNav.tsx`, `src/App.tsx`: navigasi Tampilan Sederhana maks 4-5 menu per role (DM hanya Analitik Sosmed & Bank Konten), terisolasi penuh di `simpleLayoutActive`, plus passing `units` produk ke Pipeline.
+  - `src/components/home/TodayPage.tsx`, `src/components/simple/SimpleAttendancePage.tsx`, `src/components/simple/SimpleLeadWizardModal.tsx`, `src/components/simple/SimplePipelinePage.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx`, `src/components/simple/SimpleCommissionCrudPage.tsx`, `src/components/simple/SimpleDmPages.tsx`: alur lengkap SE (Absen foto 08.00-08.10 + edit/hapus, Beranda 3 blok tanpa Chat/Call/Door-to-Door, Form Lead 2 langkah + dropdown Unit Produk & harga otomatis, Pipeline tombol Detail/Edit/Hapus/Pindah Tahap + Checklist tanggal rencana + isolasi ketat SE, KPI Posting tambah/edit/hapus, Laporan Otomatis visual 4 kartu metrik + progress bar + bukti posting + salin WA), TL, SM (Dasbor foto+jam absen & Komisi CRUD 3,5%), DM (Analitik Sosmed & Bank Konten multi-file upload/edit/hapus).
+- Alasan/keputusan: memenuhi Brief Perbaikan Flow & UI khusus Tampilan Sederhana ramah usia 50-60 tahun (tombol >=48px, teks >=14-16px, kontras outdoor, minim ketikan, semua input wajib bisa diedit & dihapus) tanpa menyentuh Tampilan Lengkap.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (exit 0, `3.38s`), `bun build server/index.ts --target=node` (`9.23 MB`) + `node --check` (exit 0), `EM_DASH=0`, `Sparkles=0`, `contrast-check.py` PASS AA+/AAA, deploy live `hades` (`pm2` `developer-sales-os-api` `online`, `GET :3040/api/health` -> `ok: true, dbConnected: true`), push `origin/main` (`35b9d1d`).
+- Berikutnya: uji lapangan akun demo & 1-2 pengguna per role (target Brief 25 Des 2026).
 
 ## P-305 | 2026-12-11 | Sinkronisasi Otomatis CRM/Pipeline <-> Status Unit & Pop-up Portal Landowner (Tanpa PII)
 - Oleh: Saya (cerberus/IT-kantor)
