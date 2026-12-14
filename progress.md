@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-324 | 2026-12-14 | Gabungkan Rekam Suara & Salin Laporan WA ke Form Edit Lead dan Hapus Panel Call Report Duplikat
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PipelinePage.tsx` (hapus `<LeadCallReportPanel />` duplikat, tambah tombol `Rekam Suara ke Catatan` ke `formNotes`, perluas textarea catatan `rows={4}` `min-h-[112px]`, tambah tombol `Salin Laporan WA` di action bar form Edit & Lengkapi Data Lead)
+- Alasan/keputusan: hindari duplikasi dan ketidaksinkronan antara Call Report dan `Catatan Kebutuhan, Anggaran & Konteks Prospek *` yang dibaca AI
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`dist/assets/PipelinePage-CXIMMyi5.js` 226.52 kB, 3.32s)
+- Berikutnya: -
+
 ## P-323 | 2026-12-14 | Tambah Kolom Domisili Lead & Status Lead Valid + Bintang Merah `*` di Call Report
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)

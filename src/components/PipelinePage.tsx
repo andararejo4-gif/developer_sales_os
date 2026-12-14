@@ -27,11 +27,14 @@ import {
   CheckCheck,
   Inbox,
   FileText,
+  Mic,
+  MicOff,
+  Copy,
+  Check,
 } from 'lucide-react';
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
 import { TaskInboxTab } from './pipeline/TaskInboxTab';
 import { BuyerPackModal } from './pipeline/BuyerPackModal';
-import { LeadCallReportPanel, type LeadCallReportFields } from './pipeline/LeadCallReportPanel';
 import { SpkbDocumentModal, type SpkbLeadInput } from './spkb/SpkbDocumentModal';
 import { loadSavedProjectId } from '../lib/projects/projects-data';
 import {
@@ -94,7 +97,6 @@ export interface PipelineLeadRecord {
   pool_reason?: string;
   wa_consent?: 'PENDING' | 'GRANTED' | 'REVOKED';
   last_activity_at?: string;
-  call_report?: Partial<LeadCallReportFields> | null;
   created_at: string;
   updated_at: string;
   latest_analysis?: {
@@ -493,6 +495,119 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [formNotes, setFormNotes] = useState(() =>
     loadPersistedState(`devos_pl_notes_${user.email}`, '')
   );
+  const [isRecordingNotes, setIsRecordingNotes] = useState(false);
+  const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
+  const [leadReportCopied, setLeadReportCopied] = useState(false);
+  const notesRecognitionRef = useRef<any>(null);
+
+  useEffect(() => {
+    return () => {
+      if (notesRecognitionRef.current) {
+        try {
+          notesRecognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
+
+  const toggleNotesVoiceRecording = () => {
+    setVoiceNoteError(null);
+    if (isRecordingNotes) {
+      if (notesRecognitionRef.current) {
+        try {
+          notesRecognitionRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      setIsRecordingNotes(false);
+      return;
+    }
+
+    const SpeechCtor =
+      typeof window !== 'undefined' &&
+      ((window as any).SpeechRecognition || (window as any).webkitSpeechRecognition);
+    if (!SpeechCtor) {
+      setVoiceNoteError('Browser ini belum mendukung rekam suara otomatis. Silakan ketik langsung di kolom catatan.');
+      return;
+    }
+
+    const recognition = new SpeechCtor();
+    recognition.lang = 'id-ID';
+    recognition.continuous = true;
+    recognition.interimResults = false;
+
+    recognition.onresult = (event: any) => {
+      let appended = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        if (event.results[i].isFinal) {
+          appended += `${event.results[i][0].transcript} `;
+        }
+      }
+      if (appended.trim()) {
+        setFormNotes((prev) => `${prev ? `${prev.trim()} ` : ''}${appended.trim()}`);
+      }
+    };
+
+    recognition.onerror = () => {
+      setIsRecordingNotes(false);
+      setVoiceNoteError('Mikrofon tidak dapat diakses. Pastikan izin mikrofon aktif atau ketik langsung.');
+    };
+
+    recognition.onend = () => {
+      setIsRecordingNotes(false);
+    };
+
+    notesRecognitionRef.current = recognition;
+    try {
+      recognition.start();
+      setIsRecordingNotes(true);
+    } catch {
+      setIsRecordingNotes(false);
+      setVoiceNoteError('Gagal memulai rekaman suara.');
+    }
+  };
+
+  const handleCopyLeadReportWa = async () => {
+    const todayLabel = new Date().toLocaleDateString('id-ID', {
+      timeZone: 'Asia/Jakarta',
+      weekday: 'long',
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+    const sourceVal = formSourceSelect === 'LAINNYA' ? formSourceCustom : formSourceSelect;
+    const unitVal = formUnitSelect === 'LAINNYA' ? formUnitCustom : formUnitSelect;
+    const paymentVal = formPaymentSelect === 'LAINNYA' ? formPaymentCustom : formPaymentSelect;
+    const bantTotal =
+      (formBantBSelect === 'LAINNYA' ? formBantBCustomScore : Number(formBantBSelect || 0)) +
+      (formBantASelect === 'LAINNYA' ? formBantACustomScore : Number(formBantASelect || 0)) +
+      (formBantNSelect === 'LAINNYA' ? formBantNCustomScore : Number(formBantNSelect || 0)) +
+      (formBantTSelect === 'LAINNYA' ? formBantTCustomScore : Number(formBantTSelect || 0));
+
+    const lines = [
+      `*CALL REPORT / UPDATE LEAD*`,
+      `• Hari/Tgl: ${todayLabel}`,
+      `• Nama Lead: ${formName.trim() || '-'}`,
+      `• No. WA: ${formPhone.trim() || '-'}`,
+      `• Domisili: ${formDomicile.trim() || '-'}`,
+      `• Asal / Sumber: ${sourceVal || '-'}${formCode.trim() ? ` (${formCode.trim()})` : ''}`,
+      unitVal ? `• Unit Minat: ${unitVal}` : '',
+      paymentVal ? `• Skema Bayar: ${paymentVal}` : '',
+      `• Skor BANT: ${bantTotal}/12`,
+      `• Catatan / Hasil Kontak: ${formNotes.trim() || '-'}`,
+    ].filter(Boolean);
+
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setLeadReportCopied(true);
+      setTimeout(() => setLeadReportCopied(false), 2000);
+    } catch {
+      setVoiceNoteError('Gagal menyalin ke clipboard.');
+    }
+  };
 
   // Form Ingest Pesan WA Masuk
   const [showWaIngestModal, setShowWaIngestModal] = useState(false);
@@ -2008,16 +2123,33 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-bold text-espresso mb-1">
-                Catatan Kebutuhan, Anggaran &amp; Konteks Prospek * (Digunakan AI untuk Analisa &amp; Draf Pesan)
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-bold text-espresso">
+                  Catatan Kebutuhan, Anggaran &amp; Konteks Prospek * (Digunakan AI untuk Analisa &amp; Draf Pesan)
+                </label>
+                <button
+                  type="button"
+                  onClick={toggleNotesVoiceRecording}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                    isRecordingNotes
+                      ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                      : 'bg-sandstone hover:bg-warmborder text-espresso border-warmborder'
+                  }`}
+                >
+                  {isRecordingNotes ? <MicOff className="size-3.5" /> : <Mic className="size-3.5 text-terracotta" />}
+                  <span>{isRecordingNotes ? 'Hentikan Rekaman' : 'Rekam Suara ke Catatan'}</span>
+                </button>
+              </div>
+              {voiceNoteError && (
+                <p className="text-[11px] text-rose-600 font-semibold mb-1.5">{voiceNoteError}</p>
+              )}
               <textarea
                 required
-                rows={3}
+                rows={4}
                 value={formNotes}
                 onChange={(e) => setFormNotes(e.target.value)}
                 placeholder="Contoh: Pasangan keluarga muda ASN & swasta (penghasilan gabungan Rp18 jt/bln), saat ini mengontrak di Sukoharjo. Mencari rumah 3 kamar tipe Gold, tertarik Nagoya B.02 Rp650 jt dengan KPR, berencana survei Sabtu pagi bersama istri."
-                className="w-full p-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
+                className="w-full min-h-[112px] resize-y p-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none leading-relaxed"
               />
             </div>
 
@@ -2031,6 +2163,14 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                 className="min-h-[44px] px-4 rounded-xl bg-sandstone text-espresso text-xs font-bold cursor-pointer"
               >
                 Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleCopyLeadReportWa()}
+                className="min-h-[44px] px-4 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {leadReportCopied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5 text-terracotta" />}
+                <span>{leadReportCopied ? 'Tersalin!' : 'Salin Laporan WA'}</span>
               </button>
               <button
                 type="submit"
@@ -2627,16 +2767,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                         <span>Net Sales (DP Lunas / SP3K)</span>
                       </label>
                     </div>
-
-                    {/* Call Report Per Lead (Rekam Suara / Ringkas AI / Salin WA) */}
-                    <LeadCallReportPanel
-                      lead={lead}
-                      onSaved={(updated) =>
-                        setLeads((prev) =>
-                          prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
-                        )
-                      }
-                    />
 
                     {/* Grid Kiri: Analisis AI · Grid Kanan: Preview Tampilan Chat WhatsApp */}
                     {(analysis || isAiWorking || !isSalesPartner) && (
