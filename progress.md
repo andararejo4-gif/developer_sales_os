@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-312 | 2026-12-14 | Fix Overpass Mirror Banned & Cache Basi Surat Cinta (Puri Alam Gayamprit / Multi-Proyek)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/poi-lookup.ts` (gunakan fallback mirror Overpass `maps.mail.ru/osm/tools/overpass/api/interpreter` & `overpass.kumi.systems` karena `overpass-api.de` memblokir IP server, serta hanya cache hasil non-kosong), `src/components/LoveLetterViewerModal.tsx` (cek `isStaleParkTemplate` di seluruh poin & bersihkan `localStorage` basi agar landmark Solo Baru/RSUD Ir. Soekarno tidak tampil).
+- Alasan/keputusan: `overpass-api.de` mengembalikan ban permanen sehingga POI riil (seperti RSUP dr. Soeradji Tirtonegoro Klaten) kosong dan UI masih menampilkan cache `localStorage` template lama.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.28s`).
+- Berikutnya: uji ulang generate Surat Cinta & Riset Pasar pada Puri Alam Gayamprit setelah deploy.
+
 ## P-311 | 2026-12-14 | Gabungkan Auto DB + Input Manual pada Item Canvassing & Posting Pribadi (Laporan Harian SE)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (terverifikasi lokal, belum di-push/deploy)

@@ -49,7 +49,7 @@ export async function fetchNearbyPoisFromOsm(
     return cached.items;
   }
 
-  const query = `[out:json][timeout:6];
+  const query = `[out:json][timeout:8];
 (
   nwr["amenity"~"hospital|clinic|school|university|college|marketplace|place_of_worship"]["name"](around:${radiusMeters},${lat},${lng});
   nwr["shop"~"mall|supermarket"]["name"](around:${radiusMeters},${lat},${lng});
@@ -60,19 +60,41 @@ export async function fetchNearbyPoisFromOsm(
 );
 out center 40;`;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 7000);
-  try {
-    const res = await fetch('https://overpass-api.de/api/interpreter', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: `data=${encodeURIComponent(query)}`,
-      signal: controller.signal,
-    });
-    if (!res.ok) return [];
-    const json = (await res.json()) as { elements?: any[] };
-    const elements = Array.isArray(json.elements) ? json.elements : [];
+  const OVERPASS_MIRRORS = [
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass-api.de/api/interpreter',
+  ];
 
+  let elements: any[] = [];
+  for (const endpoint of OVERPASS_MIRRORS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 9000);
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': 'DeveloperSalesOS/1.0',
+        },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: controller.signal,
+      });
+      if (!res.ok) continue;
+      const json = (await res.json().catch(() => null)) as { elements?: any[]; remark?: string } | null;
+      if (!json || !Array.isArray(json.elements) || json.elements.length === 0) continue;
+      elements = json.elements;
+      break;
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  if (elements.length === 0) return [];
+
+  try {
     const seen = new Set<string>();
     const results: RealPoiItem[] = [];
     for (const el of elements) {
@@ -111,11 +133,11 @@ out center 40;`;
       if (balanced.length >= 18) break;
     }
 
-    poiCache.set(cacheKey, { ts: Date.now(), items: balanced });
+    if (balanced.length > 0) {
+      poiCache.set(cacheKey, { ts: Date.now(), items: balanced });
+    }
     return balanced;
   } catch {
     return [];
-  } finally {
-    clearTimeout(timer);
   }
 }

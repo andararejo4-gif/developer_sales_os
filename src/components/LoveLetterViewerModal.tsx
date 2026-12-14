@@ -49,10 +49,9 @@ const isStaleParkTemplate = (
   if (projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01') return false;
   if (/sukoharjo|solo baru/i.test(location)) return false;
   const sample = list
-    .slice(0, 12)
     .map((p) => `${p.title} ${p.narrative}`)
     .join(' ');
-  return /RSUD Ir\.?\s*Soekarno|RS Indriati|RS Dr\.?\s*Oen|Pakuwon Mall|Jalur Lingkar Selatan|Solo Baru/i.test(
+  return /RSUD Ir\.?\s*Soekarno|RS Indriati|RS Dr\.?\s*Oen|Pakuwon Mall|Singapore Piaget|Al-Azhar.*(?:Jl\.|Sukoharjo)|Jalur Lingkar Selatan|Solo Baru/i.test(
     sample,
   );
 };
@@ -74,8 +73,15 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     projectId === 'the-park-sukoharjo' || projectId === 'proj-the-park-01';
   const resolvePoints = (): LoveLetterPoint[] | null => {
     const existing = getLoveLetterPoints(projectId);
-    if (existing && existing.length > 0 && !isStaleParkTemplate(existing, projectId, effectiveLocation)) {
-      return existing;
+    if (existing && existing.length > 0) {
+      if (!isStaleParkTemplate(existing, projectId, effectiveLocation)) {
+        return existing;
+      }
+      try {
+        localStorage.removeItem(`devos_loveletter_points_${projectId}`);
+      } catch {
+        // ignore
+      }
     }
     if (isParkProject) {
       return initProjectLoveLetter(projectId, projectName, effectiveLocation, projectType);
