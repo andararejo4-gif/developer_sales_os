@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-325 | 2026-12-14 | Render Form Edit & Isi Manual Inline di Dalam Kartu Lead
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PipelinePage.tsx` (ekstrak form ke `renderLeadFormSection()`, render inline di dalam kartu lead saat `editingLeadId === lead.id`, hapus `window.scrollTo({ top: 0 })` di `openEditLead` ganti ke `scrollIntoView({ block: 'nearest' })`)
+- Alasan/keputusan: saat klik `Edit` atau `Isi manual` pada lead di tengah/bawah daftar, form langsung muncul di kartu lead tersebut tanpa scroll ke atas halaman; input lead baru tetap di atas
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`dist/assets/PipelinePage-CiUj8fPt.js` 226.85 kB, 3.02s)
+- Berikutnya: -
+
 ## P-324 | 2026-12-14 | Gabungkan Rekam Suara & Salin Laporan WA ke Form Edit Lead dan Hapus Panel Call Report Duplikat
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

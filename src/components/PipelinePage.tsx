@@ -941,7 +941,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     setFormBantTSelect(String(lead.bant_t));
     setFormNotes(lead.sales_notes);
     setIsLeadFormOpen(true);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    requestAnimationFrame(() => {
+      document.getElementById(`lead-edit-form-${lead.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
   };
 
   const handleSaveLead = async (e: React.FormEvent) => {
@@ -1345,6 +1347,493 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     effectiveBantT
   );
 
+  const isEditingVisibleLead = Boolean(
+    isLeadFormOpen && editingLeadId && filteredLeads.some((l) => l.id === editingLeadId)
+  );
+
+  const renderLeadFormSection = () => (
+    <section className="bg-white border-2 border-terracotta/40 rounded-2xl p-4 sm:p-6 space-y-4">
+      <div className="flex items-center justify-between border-b border-warmborder pb-3">
+        <div>
+          <h3 className="text-base font-extrabold text-espresso">
+            {editingLeadId ? 'Edit & Lengkapi Data Lead' : 'Input Lead Baru (Otomatis Dianalisis AI)'}
+          </h3>
+          <p className="text-xs text-warmmuted">
+            Isian Anda tersimpan otomatis di browser agar tidak hilang bila halaman ter-reload.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIsLeadFormOpen(false)}
+          className="size-10 rounded-xl bg-sandstone text-espresso flex items-center justify-center cursor-pointer"
+        >
+          <X className="size-5" />
+        </button>
+      </div>
+
+      <form onSubmit={handleSaveLead} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div>
+            <label className="block text-xs font-bold text-espresso mb-1">
+              Nama Calon Pembeli *
+            </label>
+            <input
+              required
+              value={formName}
+              onChange={(e) => setFormName(e.target.value)}
+              placeholder="Contoh: Pak Andi Pratama"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-espresso mb-1">
+              Nomor WhatsApp Aktif *
+            </label>
+            <input
+              required
+              value={formPhone}
+              onChange={(e) => setFormPhone(e.target.value)}
+              placeholder="Contoh: 081234567890"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-espresso mb-1">
+              Domisili (Kecamatan / Kota) *
+            </label>
+            <input
+              required
+              value={formDomicile}
+              onChange={(e) => setFormDomicile(e.target.value)}
+              placeholder="Contoh: Jombor, Bendosari, Sukoharjo"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          {/* Dropdown Sumber Lead + Pilihan Lainnya */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-espresso">Sumber Lead</label>
+            <select
+              value={formSourceSelect}
+              onChange={(e) => setFormSourceSelect(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
+            >
+              {LEAD_SOURCES.map((s) => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+              <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+            </select>
+            {formSourceSelect === 'LAINNYA' && (
+              <input
+                required
+                value={formSourceCustom}
+                onChange={(e) => setFormSourceCustom(e.target.value)}
+                placeholder="Masukkan sumber lead..."
+                className="w-full min-h-[40px] px-3 rounded-xl border border-terracotta bg-amber-50/40 text-xs focus:outline-none"
+              />
+            )}
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-espresso mb-1.5">Kode Konten / Iklan (Opsional)</label>
+            <input
+              value={formCode}
+              onChange={(e) => setFormCode(e.target.value)}
+              placeholder="Kosongkan jika tidak ada"
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs"
+            />
+          </div>
+
+          {/* Dropdown Unit & Cluster Minat + Pilihan Lainnya */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-espresso">Unit &amp; Cluster Minat</label>
+            <select
+              value={formUnitSelect}
+              onChange={(e) => setFormUnitSelect(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
+            >
+              {PLAYBOOK_UNIT_CATALOG.map((u) => (
+                <option key={u.label} value={u.label}>
+                  {u.label} — Rp{(u.priceCashIdr / 1000000).toFixed(0)} Jt
+                </option>
+              ))}
+              <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+            </select>
+            {formUnitSelect === 'LAINNYA' && (
+              <input
+                required
+                value={formUnitCustom}
+                onChange={(e) => setFormUnitCustom(e.target.value)}
+                placeholder="Masukkan unit / cluster minat..."
+                className="w-full min-h-[40px] px-3 rounded-xl border border-terracotta bg-amber-50/40 text-xs focus:outline-none"
+              />
+            )}
+          </div>
+
+          {/* Dropdown Skema Pembayaran + Pilihan Lainnya */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold text-espresso">Skema Pembayaran</label>
+            <select
+              value={formPaymentSelect}
+              onChange={(e) => setFormPaymentSelect(e.target.value)}
+              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
+            >
+              {PAYMENT_SCHEMES.map((p) => (
+                <option key={p.code} value={p.code}>{p.label}</option>
+              ))}
+              <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+            </select>
+            {formPaymentSelect === 'LAINNYA' && (
+              <input
+                required
+                value={formPaymentCustom}
+                onChange={(e) => setFormPaymentCustom(e.target.value)}
+                placeholder="Masukkan skema pembayaran..."
+                className="w-full min-h-[40px] px-3 rounded-xl border border-terracotta bg-amber-50/40 text-xs focus:outline-none"
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Rubrik BANT 0-3 per huruf (Total 12) + Opsi Lainnya di Setiap Dropdown */}
+        <div className="p-4 rounded-2xl bg-sandstone/50 border border-warmborder space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-extrabold text-espresso">
+              Kualifikasi Skor BANT (0–3 per dimensi, Total 0–12 · Playbook §5.2)
+            </span>
+            <span className="px-2.5 py-1 rounded-lg bg-white border border-warmborder text-xs font-extrabold text-terracotta">
+              Total: {previewBant.total}/12 · Grade {previewBant.grade} ({previewBant.statusLabel})
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+            {/* B - Budget */}
+            <div className="space-y-1.5">
+              <label className="block font-bold text-espresso">B — Budget (0–3)</label>
+              <select
+                value={formBantBSelect}
+                onChange={(e) => setFormBantBSelect(e.target.value)}
+                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
+              >
+                <option value="0">0: Belum tahu / &lt; Rp500 jt</option>
+                <option value="1">1: Rp500–649 jt / Gaji &lt; Rp15 jt</option>
+                <option value="2">2: Sesuai unit, DP belum siap penuh</option>
+                <option value="3">3: Dana/DP siap, gaji memenuhi KPR</option>
+                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+              </select>
+              {formBantBSelect === 'LAINNYA' && (
+                <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
+                  <input
+                    required
+                    value={formBantBCustomText}
+                    onChange={(e) => setFormBantBCustomText(e.target.value)}
+                    placeholder="Tuliskan kondisi budget pembeli..."
+                    className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-warmmuted">Skor Budget (0–3):</span>
+                    <select
+                      value={formBantBCustomScore}
+                      onChange={(e) => setFormBantBCustomScore(Number(e.target.value))}
+                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
+                    >
+                      {[0, 1, 2, 3].map((n) => (
+                        <option key={n} value={n}>{n} Poin</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* A - Authority */}
+            <div className="space-y-1.5">
+              <label className="block font-bold text-espresso">A — Authority (0–3)</label>
+              <select
+                value={formBantASelect}
+                onChange={(e) => setFormBantASelect(e.target.value)}
+                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
+              >
+                <option value="0">0: Tidak diketahui</option>
+                <option value="1">1: Pencari info (anak/kerabat)</option>
+                <option value="2">2: Pengambil keputusan, pasangan belum ikut</option>
+                <option value="3">3: Suami-istri/orang tua terlibat penuh</option>
+                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+              </select>
+              {formBantASelect === 'LAINNYA' && (
+                <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
+                  <input
+                    required
+                    value={formBantACustomText}
+                    onChange={(e) => setFormBantACustomText(e.target.value)}
+                    placeholder="Tuliskan pengambil keputusan..."
+                    className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-warmmuted">Skor Authority (0–3):</span>
+                    <select
+                      value={formBantACustomScore}
+                      onChange={(e) => setFormBantACustomScore(Number(e.target.value))}
+                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
+                    >
+                      {[0, 1, 2, 3].map((n) => (
+                        <option key={n} value={n}>{n} Poin</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* N - Need */}
+            <div className="space-y-1.5">
+              <label className="block font-bold text-espresso">N — Need (0–3)</label>
+              <select
+                value={formBantNSelect}
+                onChange={(e) => setFormBantNSelect(e.target.value)}
+                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
+              >
+                <option value="0">0: Belum jelas</option>
+                <option value="1">1: Baru lihat-lihat</option>
+                <option value="2">2: Kebutuhan kamar/lokasi jelas</option>
+                <option value="3">3: Spesifik &amp; cocok nomor unit tertentu</option>
+                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+              </select>
+              {formBantNSelect === 'LAINNYA' && (
+                <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
+                  <input
+                    required
+                    value={formBantNCustomText}
+                    onChange={(e) => setFormBantNCustomText(e.target.value)}
+                    placeholder="Tuliskan kebutuhan spesifik pembeli..."
+                    className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-warmmuted">Skor Need (0–3):</span>
+                    <select
+                      value={formBantNCustomScore}
+                      onChange={(e) => setFormBantNCustomScore(Number(e.target.value))}
+                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
+                    >
+                      {[0, 1, 2, 3].map((n) => (
+                        <option key={n} value={n}>{n} Poin</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* T - Timeline */}
+            <div className="space-y-1.5">
+              <label className="block font-bold text-espresso">T — Timeline (0–3)</label>
+              <select
+                value={formBantTSelect}
+                onChange={(e) => setFormBantTSelect(e.target.value)}
+                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
+              >
+                <option value="0">0: &gt; 12 bulan / tidak tahu</option>
+                <option value="1">1: 6–12 bulan</option>
+                <option value="2">2: 1–6 bulan</option>
+                <option value="3">3: &le; 30 hari / ada pemicu mendesak</option>
+                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
+              </select>
+              {formBantTSelect === 'LAINNYA' && (
+                <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
+                  <input
+                    required
+                    value={formBantTCustomText}
+                    onChange={(e) => setFormBantTCustomText(e.target.value)}
+                    placeholder="Tuliskan target waktu beli..."
+                    className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
+                  />
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] text-warmmuted">Skor Timeline (0–3):</span>
+                    <select
+                      value={formBantTCustomScore}
+                      onChange={(e) => setFormBantTCustomScore(Number(e.target.value))}
+                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
+                    >
+                      {[0, 1, 2, 3].map((n) => (
+                        <option key={n} value={n}>{n} Poin</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+
+        {/* Tombol Masukkan Persona Pembeli (Tanpa Nama Tokoh + Ada Pilihan Lainnya) */}
+        <div className="border border-warmborder rounded-2xl overflow-hidden">
+          <div className="p-3.5 bg-sandstone/60 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <UserCheck className="size-4 text-terracotta" />
+              <span className="text-xs font-extrabold text-espresso">
+                Template Persona: {formPersonaCode} ·{' '}
+                {formPersonaCode === 'LAINNYA'
+                  ? formPersonaProfile.customLabel || 'Lainnya (Kustom)'
+                  : PLAYBOOK_BUYER_PERSONAS[formPersonaCode]?.archetype || 'Umum'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowPersonaDrawer((prev) => !prev)}
+              className="min-h-[38px] px-3 py-1.5 rounded-xl bg-espresso text-white text-xs font-bold cursor-pointer"
+            >
+              {showPersonaDrawer ? 'Tutup Detail Persona' : 'Masukkan Persona Pembeli'}
+            </button>
+          </div>
+
+          {showPersonaDrawer && (
+            <div className="p-4 bg-white space-y-4 border-t border-warmborder">
+              <div>
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2">
+                  Pilih Template Persona Pembeli:
+                </span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                  {(Object.keys(PLAYBOOK_BUYER_PERSONAS) as PersonaCode[]).map((pKey) => {
+                    const pObj = PLAYBOOK_BUYER_PERSONAS[pKey];
+                    const isSel = formPersonaCode === pKey;
+                    return (
+                      <button
+                        key={pKey}
+                        type="button"
+                        onClick={() => handleSelectPersonaPreset(pKey)}
+                        className={`p-3 rounded-xl text-left border text-xs transition-all cursor-pointer ${
+                          isSel
+                            ? 'bg-amber-50 border-terracotta text-espresso font-bold'
+                            : 'bg-sandstone/40 border-warmborder text-warmmuted hover:text-espresso'
+                        }`}
+                      >
+                        <span className="font-extrabold text-terracotta">{pKey}</span> · {pObj.archetype}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {formPersonaCode === 'LAINNYA' && (
+                <div>
+                  <label className="block text-xs font-bold text-espresso mb-1">
+                    Nama / Kategori Persona Pembeli Kustom *
+                  </label>
+                  <input
+                    required
+                    value={formPersonaProfile.customLabel || ''}
+                    onChange={(e) =>
+                      setFormPersonaProfile((prev) => ({
+                        ...prev,
+                        customLabel: e.target.value,
+                      }))
+                    }
+                    placeholder="Contoh: Pasangan Ekspatriat / Pengusaha Kuliner Solo Baru"
+                    className="w-full min-h-[42px] px-3 rounded-xl border border-terracotta bg-amber-50/30 text-xs focus:outline-none"
+                  />
+                </div>
+              )}
+
+              {/* Tabel 8 Dimensi Persona sesuai Gambar Playbook */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                {[
+                  { key: 'profil', label: 'Profil (Usia, Pekerjaan, Penghasilan Gabungan)' },
+                  { key: 'kondisiSaatIni', label: 'Kondisi Saat Ini (Status Tempat Tinggal)' },
+                  { key: 'motivasi', label: 'Motivasi Utama Membeli' },
+                  { key: 'kekhawatiran', label: 'Kekhawatiran / Keberatan Utama' },
+                  { key: 'unitDanSkema', label: 'Unit & Skema yang Cocok' },
+                  { key: 'kanal', label: 'Kanal Masuk' },
+                  { key: 'keunggulanPemicu', label: 'Keunggulan Pemicu (#99 Poin)' },
+                  { key: 'pendekatanClosing', label: 'Pendekatan Closing SE' },
+                ].map((dim) => (
+                  <div key={dim.key}>
+                    <label className="block font-bold text-espresso mb-1">{dim.label}</label>
+                    <textarea
+                      rows={2}
+                      value={formPersonaProfile[dim.key] || ''}
+                      placeholder={`Isi ${dim.label.toLowerCase()}...`}
+                      onChange={(e) =>
+                        setFormPersonaProfile((prev) => ({
+                          ...prev,
+                          [dim.key]: e.target.value,
+                        }))
+                      }
+                      className="w-full p-2.5 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+            <label className="block text-xs font-bold text-espresso">
+              Catatan Kebutuhan, Anggaran &amp; Konteks Prospek * (Digunakan AI untuk Analisa &amp; Draf Pesan)
+            </label>
+            <button
+              type="button"
+              onClick={toggleNotesVoiceRecording}
+              className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                isRecordingNotes
+                  ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                  : 'bg-sandstone hover:bg-warmborder text-espresso border-warmborder'
+              }`}
+            >
+              {isRecordingNotes ? <MicOff className="size-3.5" /> : <Mic className="size-3.5 text-terracotta" />}
+              <span>{isRecordingNotes ? 'Hentikan Rekaman' : 'Rekam Suara ke Catatan'}</span>
+            </button>
+          </div>
+          {voiceNoteError && (
+            <p className="text-[11px] text-rose-600 font-semibold mb-1.5">{voiceNoteError}</p>
+          )}
+          <textarea
+            required
+            rows={4}
+            value={formNotes}
+            onChange={(e) => setFormNotes(e.target.value)}
+            placeholder="Contoh: Pasangan keluarga muda ASN & swasta (penghasilan gabungan Rp18 jt/bln), saat ini mengontrak di Sukoharjo. Mencari rumah 3 kamar tipe Gold, tertarik Nagoya B.02 Rp650 jt dengan KPR, berencana survei Sabtu pagi bersama istri."
+            className="w-full min-h-[112px] resize-y p-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none leading-relaxed"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => {
+              resetForm();
+              setIsLeadFormOpen(false);
+            }}
+            className="min-h-[44px] px-4 rounded-xl bg-sandstone text-espresso text-xs font-bold cursor-pointer"
+          >
+            Batal
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleCopyLeadReportWa()}
+            className="min-h-[44px] px-4 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            {leadReportCopied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5 text-terracotta" />}
+            <span>{leadReportCopied ? 'Tersalin!' : 'Salin Laporan WA'}</span>
+          </button>
+          <button
+            type="submit"
+            disabled={submitting}
+            className="min-h-[44px] px-5 rounded-xl bg-terracotta text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
+          >
+            <Sparkles className="size-4" />
+            <span>{submitting ? 'Menganalisis dengan AI...' : 'Simpan & Analisis dengan AI'}</span>
+          </button>
+        </div>
+      </form>
+    </section>
+  );
+
   return (
     <div className="space-y-4 sm:space-y-5 pb-24 md:pb-6 overflow-x-hidden">
       {/* Header Halaman Pipeline */}
@@ -1701,489 +2190,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       </section>
       )}
 
-      {/* Form Input / Edit Lead + Persona 7 Dimensi + Opsi Lainnya */}
-      {isLeadFormOpen && (
-        <section className="bg-white border-2 border-terracotta/40 rounded-2xl p-4 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between border-b border-warmborder pb-3">
-            <div>
-              <h3 className="text-base font-extrabold text-espresso">
-                {editingLeadId ? 'Edit & Lengkapi Data Lead' : 'Input Lead Baru (Otomatis Dianalisis AI)'}
-              </h3>
-              <p className="text-xs text-warmmuted">
-                Isian Anda tersimpan otomatis di browser agar tidak hilang bila halaman ter-reload.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setIsLeadFormOpen(false)}
-              className="size-10 rounded-xl bg-sandstone text-espresso flex items-center justify-center cursor-pointer"
-            >
-              <X className="size-5" />
-            </button>
-          </div>
-
-          <form onSubmit={handleSaveLead} className="space-y-4">
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1">
-                  Nama Calon Pembeli *
-                </label>
-                <input
-                  required
-                  value={formName}
-                  onChange={(e) => setFormName(e.target.value)}
-                  placeholder="Contoh: Pak Andi Pratama"
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1">
-                  Nomor WhatsApp Aktif *
-                </label>
-                <input
-                  required
-                  value={formPhone}
-                  onChange={(e) => setFormPhone(e.target.value)}
-                  placeholder="Contoh: 081234567890"
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1">
-                  Domisili (Kecamatan / Kota) *
-                </label>
-                <input
-                  required
-                  value={formDomicile}
-                  onChange={(e) => setFormDomicile(e.target.value)}
-                  placeholder="Contoh: Jombor, Bendosari, Sukoharjo"
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-              {/* Dropdown Sumber Lead + Pilihan Lainnya */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-espresso">Sumber Lead</label>
-                <select
-                  value={formSourceSelect}
-                  onChange={(e) => setFormSourceSelect(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
-                >
-                  {LEAD_SOURCES.map((s) => (
-                    <option key={s} value={s}>{s}</option>
-                  ))}
-                  <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                </select>
-                {formSourceSelect === 'LAINNYA' && (
-                  <input
-                    required
-                    value={formSourceCustom}
-                    onChange={(e) => setFormSourceCustom(e.target.value)}
-                    placeholder="Masukkan sumber lead..."
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-terracotta bg-amber-50/40 text-xs focus:outline-none"
-                  />
-                )}
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1.5">Kode Konten / Iklan (Opsional)</label>
-                <input
-                  value={formCode}
-                  onChange={(e) => setFormCode(e.target.value)}
-                  placeholder="Kosongkan jika tidak ada"
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs"
-                />
-              </div>
-
-              {/* Dropdown Unit & Cluster Minat + Pilihan Lainnya */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-espresso">Unit &amp; Cluster Minat</label>
-                <select
-                  value={formUnitSelect}
-                  onChange={(e) => setFormUnitSelect(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
-                >
-                  {PLAYBOOK_UNIT_CATALOG.map((u) => (
-                    <option key={u.label} value={u.label}>
-                      {u.label} — Rp{(u.priceCashIdr / 1000000).toFixed(0)} Jt
-                    </option>
-                  ))}
-                  <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                </select>
-                {formUnitSelect === 'LAINNYA' && (
-                  <input
-                    required
-                    value={formUnitCustom}
-                    onChange={(e) => setFormUnitCustom(e.target.value)}
-                    placeholder="Masukkan unit / cluster minat..."
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-terracotta bg-amber-50/40 text-xs focus:outline-none"
-                  />
-                )}
-              </div>
-
-              {/* Dropdown Skema Pembayaran + Pilihan Lainnya */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-espresso">Skema Pembayaran</label>
-                <select
-                  value={formPaymentSelect}
-                  onChange={(e) => setFormPaymentSelect(e.target.value)}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
-                >
-                  {PAYMENT_SCHEMES.map((p) => (
-                    <option key={p.code} value={p.code}>{p.label}</option>
-                  ))}
-                  <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                </select>
-                {formPaymentSelect === 'LAINNYA' && (
-                  <input
-                    required
-                    value={formPaymentCustom}
-                    onChange={(e) => setFormPaymentCustom(e.target.value)}
-                    placeholder="Masukkan skema pembayaran..."
-                    className="w-full min-h-[40px] px-3 rounded-xl border border-terracotta bg-amber-50/40 text-xs focus:outline-none"
-                  />
-                )}
-              </div>
-            </div>
-
-            {/* Rubrik BANT 0-3 per huruf (Total 12) + Opsi Lainnya di Setiap Dropdown */}
-            <div className="p-4 rounded-2xl bg-sandstone/50 border border-warmborder space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-extrabold text-espresso">
-                  Kualifikasi Skor BANT (0–3 per dimensi, Total 0–12 · Playbook §5.2)
-                </span>
-                <span className="px-2.5 py-1 rounded-lg bg-white border border-warmborder text-xs font-extrabold text-terracotta">
-                  Total: {previewBant.total}/12 · Grade {previewBant.grade} ({previewBant.statusLabel})
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-                {/* B - Budget */}
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-espresso">B — Budget (0–3)</label>
-                  <select
-                    value={formBantBSelect}
-                    onChange={(e) => setFormBantBSelect(e.target.value)}
-                    className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-                  >
-                    <option value="0">0: Belum tahu / &lt; Rp500 jt</option>
-                    <option value="1">1: Rp500–649 jt / Gaji &lt; Rp15 jt</option>
-                    <option value="2">2: Sesuai unit, DP belum siap penuh</option>
-                    <option value="3">3: Dana/DP siap, gaji memenuhi KPR</option>
-                    <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                  </select>
-                  {formBantBSelect === 'LAINNYA' && (
-                    <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
-                      <input
-                        required
-                        value={formBantBCustomText}
-                        onChange={(e) => setFormBantBCustomText(e.target.value)}
-                        placeholder="Tuliskan kondisi budget pembeli..."
-                        className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
-                      />
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-warmmuted">Skor Budget (0–3):</span>
-                        <select
-                          value={formBantBCustomScore}
-                          onChange={(e) => setFormBantBCustomScore(Number(e.target.value))}
-                          className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                        >
-                          {[0, 1, 2, 3].map((n) => (
-                            <option key={n} value={n}>{n} Poin</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* A - Authority */}
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-espresso">A — Authority (0–3)</label>
-                  <select
-                    value={formBantASelect}
-                    onChange={(e) => setFormBantASelect(e.target.value)}
-                    className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-                  >
-                    <option value="0">0: Tidak diketahui</option>
-                    <option value="1">1: Pencari info (anak/kerabat)</option>
-                    <option value="2">2: Pengambil keputusan, pasangan belum ikut</option>
-                    <option value="3">3: Suami-istri/orang tua terlibat penuh</option>
-                    <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                  </select>
-                  {formBantASelect === 'LAINNYA' && (
-                    <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
-                      <input
-                        required
-                        value={formBantACustomText}
-                        onChange={(e) => setFormBantACustomText(e.target.value)}
-                        placeholder="Tuliskan pengambil keputusan..."
-                        className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
-                      />
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-warmmuted">Skor Authority (0–3):</span>
-                        <select
-                          value={formBantACustomScore}
-                          onChange={(e) => setFormBantACustomScore(Number(e.target.value))}
-                          className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                        >
-                          {[0, 1, 2, 3].map((n) => (
-                            <option key={n} value={n}>{n} Poin</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* N - Need */}
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-espresso">N — Need (0–3)</label>
-                  <select
-                    value={formBantNSelect}
-                    onChange={(e) => setFormBantNSelect(e.target.value)}
-                    className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-                  >
-                    <option value="0">0: Belum jelas</option>
-                    <option value="1">1: Baru lihat-lihat</option>
-                    <option value="2">2: Kebutuhan kamar/lokasi jelas</option>
-                    <option value="3">3: Spesifik &amp; cocok nomor unit tertentu</option>
-                    <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                  </select>
-                  {formBantNSelect === 'LAINNYA' && (
-                    <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
-                      <input
-                        required
-                        value={formBantNCustomText}
-                        onChange={(e) => setFormBantNCustomText(e.target.value)}
-                        placeholder="Tuliskan kebutuhan spesifik pembeli..."
-                        className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
-                      />
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-warmmuted">Skor Need (0–3):</span>
-                        <select
-                          value={formBantNCustomScore}
-                          onChange={(e) => setFormBantNCustomScore(Number(e.target.value))}
-                          className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                        >
-                          {[0, 1, 2, 3].map((n) => (
-                            <option key={n} value={n}>{n} Poin</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* T - Timeline */}
-                <div className="space-y-1.5">
-                  <label className="block font-bold text-espresso">T — Timeline (0–3)</label>
-                  <select
-                    value={formBantTSelect}
-                    onChange={(e) => setFormBantTSelect(e.target.value)}
-                    className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-                  >
-                    <option value="0">0: &gt; 12 bulan / tidak tahu</option>
-                    <option value="1">1: 6–12 bulan</option>
-                    <option value="2">2: 1–6 bulan</option>
-                    <option value="3">3: &le; 30 hari / ada pemicu mendesak</option>
-                    <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-                  </select>
-                  {formBantTSelect === 'LAINNYA' && (
-                    <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
-                      <input
-                        required
-                        value={formBantTCustomText}
-                        onChange={(e) => setFormBantTCustomText(e.target.value)}
-                        placeholder="Tuliskan target waktu beli..."
-                        className="w-full min-h-[36px] px-2.5 rounded-lg border border-warmborder text-xs"
-                      />
-                      <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-warmmuted">Skor Timeline (0–3):</span>
-                        <select
-                          value={formBantTCustomScore}
-                          onChange={(e) => setFormBantTCustomScore(Number(e.target.value))}
-                          className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                        >
-                          {[0, 1, 2, 3].map((n) => (
-                            <option key={n} value={n}>{n} Poin</option>
-                          ))}
-                        </select>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Tombol Masukkan Persona Pembeli (Tanpa Nama Tokoh + Ada Pilihan Lainnya) */}
-            <div className="border border-warmborder rounded-2xl overflow-hidden">
-              <div className="p-3.5 bg-sandstone/60 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <UserCheck className="size-4 text-terracotta" />
-                  <span className="text-xs font-extrabold text-espresso">
-                    Template Persona: {formPersonaCode} ·{' '}
-                    {formPersonaCode === 'LAINNYA'
-                      ? formPersonaProfile.customLabel || 'Lainnya (Kustom)'
-                      : PLAYBOOK_BUYER_PERSONAS[formPersonaCode]?.archetype || 'Umum'}
-                  </span>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setShowPersonaDrawer((prev) => !prev)}
-                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-espresso text-white text-xs font-bold cursor-pointer"
-                >
-                  {showPersonaDrawer ? 'Tutup Detail Persona' : 'Masukkan Persona Pembeli'}
-                </button>
-              </div>
-
-              {showPersonaDrawer && (
-                <div className="p-4 bg-white space-y-4 border-t border-warmborder">
-                  <div>
-                    <span className="block text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2">
-                      Pilih Template Persona Pembeli:
-                    </span>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                      {(Object.keys(PLAYBOOK_BUYER_PERSONAS) as PersonaCode[]).map((pKey) => {
-                        const pObj = PLAYBOOK_BUYER_PERSONAS[pKey];
-                        const isSel = formPersonaCode === pKey;
-                        return (
-                          <button
-                            key={pKey}
-                            type="button"
-                            onClick={() => handleSelectPersonaPreset(pKey)}
-                            className={`p-3 rounded-xl text-left border text-xs transition-all cursor-pointer ${
-                              isSel
-                                ? 'bg-amber-50 border-terracotta text-espresso font-bold'
-                                : 'bg-sandstone/40 border-warmborder text-warmmuted hover:text-espresso'
-                            }`}
-                          >
-                            <span className="font-extrabold text-terracotta">{pKey}</span> · {pObj.archetype}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {formPersonaCode === 'LAINNYA' && (
-                    <div>
-                      <label className="block text-xs font-bold text-espresso mb-1">
-                        Nama / Kategori Persona Pembeli Kustom *
-                      </label>
-                      <input
-                        required
-                        value={formPersonaProfile.customLabel || ''}
-                        onChange={(e) =>
-                          setFormPersonaProfile((prev) => ({
-                            ...prev,
-                            customLabel: e.target.value,
-                          }))
-                        }
-                        placeholder="Contoh: Pasangan Ekspatriat / Pengusaha Kuliner Solo Baru"
-                        className="w-full min-h-[42px] px-3 rounded-xl border border-terracotta bg-amber-50/30 text-xs focus:outline-none"
-                      />
-                    </div>
-                  )}
-
-                  {/* Tabel 8 Dimensi Persona sesuai Gambar Playbook */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                    {[
-                      { key: 'profil', label: 'Profil (Usia, Pekerjaan, Penghasilan Gabungan)' },
-                      { key: 'kondisiSaatIni', label: 'Kondisi Saat Ini (Status Tempat Tinggal)' },
-                      { key: 'motivasi', label: 'Motivasi Utama Membeli' },
-                      { key: 'kekhawatiran', label: 'Kekhawatiran / Keberatan Utama' },
-                      { key: 'unitDanSkema', label: 'Unit & Skema yang Cocok' },
-                      { key: 'kanal', label: 'Kanal Masuk' },
-                      { key: 'keunggulanPemicu', label: 'Keunggulan Pemicu (#99 Poin)' },
-                      { key: 'pendekatanClosing', label: 'Pendekatan Closing SE' },
-                    ].map((dim) => (
-                      <div key={dim.key}>
-                        <label className="block font-bold text-espresso mb-1">{dim.label}</label>
-                        <textarea
-                          rows={2}
-                          value={formPersonaProfile[dim.key] || ''}
-                          placeholder={`Isi ${dim.label.toLowerCase()}...`}
-                          onChange={(e) =>
-                            setFormPersonaProfile((prev) => ({
-                              ...prev,
-                              [dim.key]: e.target.value,
-                            }))
-                          }
-                          className="w-full p-2.5 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
-                        />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div>
-              <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                <label className="block text-xs font-bold text-espresso">
-                  Catatan Kebutuhan, Anggaran &amp; Konteks Prospek * (Digunakan AI untuk Analisa &amp; Draf Pesan)
-                </label>
-                <button
-                  type="button"
-                  onClick={toggleNotesVoiceRecording}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
-                    isRecordingNotes
-                      ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
-                      : 'bg-sandstone hover:bg-warmborder text-espresso border-warmborder'
-                  }`}
-                >
-                  {isRecordingNotes ? <MicOff className="size-3.5" /> : <Mic className="size-3.5 text-terracotta" />}
-                  <span>{isRecordingNotes ? 'Hentikan Rekaman' : 'Rekam Suara ke Catatan'}</span>
-                </button>
-              </div>
-              {voiceNoteError && (
-                <p className="text-[11px] text-rose-600 font-semibold mb-1.5">{voiceNoteError}</p>
-              )}
-              <textarea
-                required
-                rows={4}
-                value={formNotes}
-                onChange={(e) => setFormNotes(e.target.value)}
-                placeholder="Contoh: Pasangan keluarga muda ASN & swasta (penghasilan gabungan Rp18 jt/bln), saat ini mengontrak di Sukoharjo. Mencari rumah 3 kamar tipe Gold, tertarik Nagoya B.02 Rp650 jt dengan KPR, berencana survei Sabtu pagi bersama istri."
-                className="w-full min-h-[112px] resize-y p-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none leading-relaxed"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  resetForm();
-                  setIsLeadFormOpen(false);
-                }}
-                className="min-h-[44px] px-4 rounded-xl bg-sandstone text-espresso text-xs font-bold cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleCopyLeadReportWa()}
-                className="min-h-[44px] px-4 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {leadReportCopied ? <Check className="size-3.5 text-emerald-600" /> : <Copy className="size-3.5 text-terracotta" />}
-                <span>{leadReportCopied ? 'Tersalin!' : 'Salin Laporan WA'}</span>
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="min-h-[44px] px-5 rounded-xl bg-terracotta text-white text-xs font-bold flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-50"
-              >
-                <Sparkles className="size-4" />
-                <span>{submitting ? 'Menganalisis dengan AI...' : 'Simpan & Analisis dengan AI'}</span>
-              </button>
-            </div>
-          </form>
-        </section>
-      )}
+      {/* Form Input Lead Baru (Otomatis di Atas jika Bukan Edit Lead di Daftar) */}
+      {isLeadFormOpen && !isEditingVisibleLead && renderLeadFormSection()}
 
       {/* Filter Tahap & Pencarian */}
       <div className="bg-white border border-warmborder rounded-2xl p-4 space-y-3">
@@ -2654,6 +2662,13 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                     </div>
                   </div>
                 </div>
+
+                {/* Form Edit & Lengkapi Data Lead Inline di Dalam Kartu Lead */}
+                {isLeadFormOpen && editingLeadId === lead.id && (
+                  <div id={`lead-edit-form-${lead.id}`} className="mt-4 pt-4 border-t border-warmborder">
+                    {renderLeadFormSection()}
+                  </div>
+                )}
 
                 {/* Panel Detail Lead (Hanya Muncul Saat User Klik Tombol Detail) */}
                 {isExpanded && (
