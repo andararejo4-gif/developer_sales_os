@@ -75,13 +75,13 @@ export function buildGroundedLoveLetterPoints(
   input: GenerateLoveLetterInput,
   pois: RealPoiItem[] = []
 ): GroundedLoveLetterPoint[] {
-  const project = input.projectName.trim() || 'Proyek Hunian';
-  const dev = input.developerName.trim() || 'Pengembang Resmi';
-  const city = input.city.trim() || 'Kota Utama';
-  const province = input.province.trim() || 'Indonesia';
+  const project = String(input.projectName || '').trim() || 'Proyek Hunian';
+  const dev = String(input.developerName || '').trim() || 'Pengembang Resmi';
+  const city = String(input.city || '').trim() || 'Kota Utama';
+  const province = String(input.province || '').trim() || 'Indonesia';
   const allFacilities = parseIndividualFacilities(input.facilities || '');
-  const clusters = (input.clusters || []).filter((c) => c.name.trim());
-  const units = (input.verifiedUnits || []).filter((u) => u.unit.trim());
+  const clusters = (input.clusters || []).filter((c) => String(c?.name || '').trim());
+  const units = (input.verifiedUnits || []).filter((u: any) => String(u?.unit || u?.unitCode || '').trim());
   const ocrText = String(input.extractedText || '');
 
   const points: GroundedLoveLetterPoint[] = [];

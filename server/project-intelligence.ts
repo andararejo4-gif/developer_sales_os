@@ -90,12 +90,14 @@ export function mapDbUnitsToOnboardingUnits(rows: ProjectUnitRow[]): OnboardingE
     const kpr = Number(u.price_kpr || 0);
     const price = cash > 0 ? cash : kpr > 0 ? kpr : 0;
     return {
-      unitCode: String(u.unit_code || `U-${idx + 1}`),
-      unitType: String(u.unit_type || u.cluster_name || 'Standard'),
-      ltSqm: Number(u.lt_sqm || 0) || null,
-      lbSqm: Number(u.lb_sqm || 0) || null,
-      priceIdr: price > 0 ? price : null,
-      status: String(u.status || 'tersedia'),
+      unit: String(u.unit_code || `U-${idx + 1}`),
+      tipe: String(u.unit_type || u.cluster_name || 'Standard'),
+      lt: Number(u.lt_sqm || 0),
+      lb: Number(u.lb_sqm || 0),
+      keras: price > 0 ? price : null,
+      tempo24: null,
+      kpr: kpr > 0 ? kpr : null,
+      status: 'terverifikasi',
     };
   });
 }

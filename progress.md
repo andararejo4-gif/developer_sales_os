@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-316 | 2026-12-14 | Fix Crash `Cannot read properties of undefined (reading 'trim')` saat Generate Surat Cinta
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/project-intelligence.ts` (`mapDbUnitsToOnboardingUnits` mengembalikan field `unit`, `tipe`, `lt`, `lb`, `keras`, `tempo24`, `kpr`, `status` sesuai interface `OnboardingExtractedUnit`, bukan `unitCode`/`unitType`), `server/love-letter-generator.ts` (aman terhadap `null`/`undefined` pada `.trim()`).
+- Alasan/keputusan: `mapDbUnitsToOnboardingUnits` mengembalikan `unitCode` sehingga `u.unit.trim()` di `buildGroundedLoveLetterPoints` throw `Cannot read properties of undefined (reading 'trim')` untuk setiap proyek yang memiliki unit di DB.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0).
+- Berikutnya: klik *Generate 99 Keunggulan Proyek Ini* / refresh `/surat-cinta` pada Puri Alam Gayamprit.
+
 ## P-315 | 2026-12-14 | Fix Timeout Overpass `maps.mail.ru` (9s -> 15s) & Error State Regenerate Surat Cinta
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
