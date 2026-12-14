@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-311 | 2026-12-14 | Gabungkan Auto DB + Input Manual pada Item Canvassing & Posting Pribadi (Laporan Harian SE)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, belum di-push/deploy)
+- Ubah: `server/index.ts` (item #4 Canvassing menggabungkan `autoCanvassingContacts`/`autoCanvassingBrochures`/`autoCanvassingLeads` dari `se_custom_routes`, `se_field_logs`, `daily_manual_activities`, & `pipeline_leads` + input manual `se_daily_notes`; item #5 Posting Pribadi menggabungkan `se_content_slots` berstatus `SUDAH_POSTING` & `daily_manual_activities` + input manual `se_daily_notes`), `src/App.tsx` (label `AUTO + INPUT DB` pada item #4 & #5 di tabel Laporan Harian SE).
+- Alasan/keputusan: agar realisasi Canvassing dan Posting Pribadi otomatis terhitung dari aktivitas nyata di database sekaligus tetap bisa ditambah/koreksi manual lewat tombol `-` / `+`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.17s`).
+- Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` bila siap.
+
 ## P-310 | 2026-12-14 | Call Report Per Lead (Rekam Suara, Ringkas AI, Penanda Kolom Kosong, & Salin WA)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (terverifikasi lokal, belum di-push/deploy)

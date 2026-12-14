@@ -3938,7 +3938,9 @@ export default function App() {
                               <div className="p-2 rounded-lg border border-warmborder bg-sandstone/60 space-y-1.5">
                                 <div className="flex items-center justify-between text-xs font-extrabold text-espresso tabular-nums">
                                   <span>{r.realisasi}</span>
-                                  <span className="text-[10px] font-semibold text-terracotta uppercase">Input DB</span>
+                                  <span className="text-[10px] font-semibold text-terracotta uppercase">
+                                    {[4, 5].includes(r.id) ? 'Auto + Input DB' : 'Input DB'}
+                                  </span>
                                 </div>
                                 {renderActivityCounterControls(r)}
                               </div>
