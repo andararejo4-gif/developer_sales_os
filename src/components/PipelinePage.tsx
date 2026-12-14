@@ -2812,15 +2812,22 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                 {chatTurns.map((t, i) => (
                                   <div
                                     key={`${t.at}-${i}`}
-                                    className={`rounded-2xl p-2.5 shadow-2xs border text-xs text-[#111B21] ${
+                                    className={`rounded-2xl p-2.5 shadow-2xs border text-xs ${
                                       t.from === 'customer'
-                                        ? 'mr-6 rounded-tl-xs bg-white border-black/5'
-                                        : 'ml-6 rounded-tr-xs bg-[#DCF8C6] border-[#c7eab0]'
+                                        ? 'mr-6 rounded-tl-xs bg-white border-warmborder text-espresso'
+                                        : 'ml-6 rounded-tr-xs bg-[#DCF8C6] border-[#c7eab0] text-[#111B21]'
                                     }`}
                                   >
-                                    <p className="flex items-center justify-between gap-2 text-[10px] font-bold text-[#075E54] mb-0.5">
+                                    <p
+                                      className={`flex items-center justify-between gap-2 text-[10px] font-bold mb-0.5 ${
+                                        t.from === 'customer' ? 'text-emerald-700' : 'text-[#075E54]'
+                                      }`}
+                                    >
                                       <span>{t.from === 'customer' ? lead.full_name : `Anda (${user.name.split(' ')[0]})`}</span>
-                                      <time dateTime={t.at} className="font-medium text-[#667781]">
+                                      <time
+                                        dateTime={t.at}
+                                        className={`font-medium ${t.from === 'customer' ? 'text-warmmuted' : 'text-[#667781]'}`}
+                                      >
                                         {new Date(t.at).toLocaleString('id-ID', {
                                           day: 'numeric',
                                           month: 'short',
@@ -2837,8 +2844,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                             )}
 
                             {chatTurns.length === 0 && lead.last_customer_message && (
-                              <div className="mr-6 rounded-2xl rounded-tl-xs bg-white p-2.5 shadow-2xs border border-black/5 text-xs text-[#111B21]">
-                                <p className="text-[10px] font-bold text-[#075E54] mb-0.5">
+                              <div className="mr-6 rounded-2xl rounded-tl-xs bg-white p-2.5 shadow-2xs border border-warmborder text-xs text-espresso">
+                                <p className="text-[10px] font-bold text-emerald-700 mb-0.5">
                                   {lead.full_name}:
                                 </p>
                                 <p className="leading-snug whitespace-pre-line">
@@ -2850,7 +2857,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => toggleMessageExpand(`cust_${lead.id}`)}
-                                    className="mt-1 text-[11px] font-extrabold text-[#075E54] hover:underline cursor-pointer"
+                                    className="mt-1 text-[11px] font-extrabold text-emerald-700 hover:underline cursor-pointer"
                                   >
                                     {isCustMsgExpanded ? 'Tampilkan lebih singkat' : 'Lihat selengkapnya'}
                                   </button>
@@ -2992,7 +2999,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                                         [draftKey]: e.target.value,
                                       }))
                                     }
-                                    className="w-full bg-transparent text-xs text-[#111B21] leading-relaxed focus:outline-none resize-y"
+                                    style={{ backgroundColor: 'transparent', color: '#111B21' }}
+                                    className="w-full !bg-transparent text-xs !text-[#111B21] leading-relaxed focus:outline-none resize-y"
                                   />
                                 ) : (
                                   <div

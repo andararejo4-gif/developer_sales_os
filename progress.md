@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-321 | 2026-12-14 | Fix Kontras Dark Theme Bubble Chat WA & Textarea Draf di `PipelinePage`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `src/components/PipelinePage.tsx` (ubah teks bubble customer dari `text-[#111B21]` -> `text-espresso`, header `text-emerald-700`, border `border-warmborder`, serta kunci `backgroundColor: 'transparent'` & `color: '#111B21'` pada `<textarea>` draf di dalam bubble hijau `#DCF8C6`).
+- Alasan/keputusan: di dark theme, `.bg-white` diubah menjadi `#1c1a17` dan `textarea` diubah menjadi latar gelap sementara `text-[#111B21]` tetap hitam sehingga teks pesan customer tidak terbaca.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.39s`).
+- Berikutnya: -
+
 ## P-320 | 2026-12-14 | Fix Call Report Reset Setelah Simpan (JSONB Native Object & String Fallback)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
