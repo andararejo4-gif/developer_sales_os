@@ -147,7 +147,7 @@ export function ContentCalendarViewer({
   const isStaleCalendarForProject = (cal: ContentCalendarPlan | null | undefined, pid: string): boolean => {
     if (!cal || !Array.isArray(cal.slots) || cal.slots.length === 0) return true;
     if (isTheParkProject(pid)) return false;
-    const sample = JSON.stringify(cal.slots.slice(0, 6));
+    const sample = cal.slots.map((s) => `${s.title} ${s.brief} ${s.caption}`).join(' ');
     return /The Park|Solo Baru|RS Indriati|Solo Raya/i.test(sample);
   };
 

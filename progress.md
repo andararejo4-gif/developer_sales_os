@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-313 | 2026-12-14 | Fix Kontras Dark Theme (`bg-[#FBF9F5]`), Hardcode The Park di Playbook/Rute/Kalender, & Jalur Proyek
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `src/components/PlaybookViewer.tsx`, `src/components/DailyRouteViewer.tsx`, `src/components/JalurProyek.tsx`, `src/components/MarketResearchViewer.tsx`, `src/components/CrmPipelineView.tsx`, `src/components/SuperadminPanel.tsx` (ganti `bg-[#FBF9F5]` -> `bg-sandstone` agar terbaca di dark mode), `src/components/PlaybookViewer.tsx` (ganti skrip & skenario latihan hardcoded The Park/Jombor/RS Indriati menjadi dinamis mengikuti `projectName`), `src/components/DailyRouteViewer.tsx` (hapus fallback `generateDailyRoutePlan` The Park untuk proyek non-Park & bersihkan `localStorage` basi), `src/components/ContentCalendarViewer.tsx` (cek seluruh slot di `isStaleCalendarForProject`), `src/components/JalurProyek.tsx` (auto-hidrasi 8 tahap jika `states` kosong agar tidak tampil *Belum ada jalur proyek*).
+- Alasan/keputusan: di mode gelap latar `bg-[#FBF9F5]` membuat teks terang tidak terbaca, serta template The Park sempat muncul sekilas atau di tab skrip/rute proyek lain.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.91s`).
+- Berikutnya: verifikasi di browser pada proyek Puri Alam Gayamprit setelah deploy.
+
 ## P-312 | 2026-12-14 | Fix Overpass Mirror Banned & Cache Basi Surat Cinta (Puri Alam Gayamprit / Multi-Proyek)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)

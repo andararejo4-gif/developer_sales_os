@@ -433,7 +433,7 @@ export function MarketResearchViewer({
         </div>
 
         {/* Content Body */}
-        <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5]">
+        <div className="p-6 overflow-y-auto flex-1 bg-sandstone">
           {!report ? (
             <div className="p-12 text-center rounded-3xl bg-white border border-dashed border-warmborder space-y-4 my-4">
               <div className="size-16 rounded-2xl bg-sandstone text-warmmuted grid place-items-center mx-auto">

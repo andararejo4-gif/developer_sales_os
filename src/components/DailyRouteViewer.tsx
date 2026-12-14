@@ -113,15 +113,37 @@ export function DailyRouteViewer({
   };
 
   const [serverRoutes, setServerRoutes] = useState<Record<string, DailyRoutePlan> | null>(null);
+  const emptyDynamicRoute: DailyRoutePlan = {
+    id: `route-${projectId}-${selectedDay.toLowerCase()}`,
+    projectId,
+    projectName,
+    dayName: selectedDay,
+    routeName: `Rute Kanvasing ${projectName}`,
+    startPoint: { name: `Gerbang ${projectName}`, lat: -7.7, lng: 110.6 },
+    waypoints: [],
+    totalDistanceKm: 0,
+    estimatedHours: 0,
+    totalLeadTarget: 0,
+    hourlySchedule: [],
+  };
   const baseRoute: DailyRoutePlan =
-    serverRoutes?.[selectedDay] || generateDailyRoutePlan(selectedDay);
+    serverRoutes?.[selectedDay] ||
+    (isTheParkProject(projectId) ? generateDailyRoutePlan(selectedDay) : emptyDynamicRoute);
   const [waypoints, setWaypoints] = useState<CustomWaypoint[]>(() => {
     const localSaved = loadPersistedState<unknown>(
       `devos_route_wp_${projectId}_${selectedDay}`,
       null
     );
     const parsed = normalizeWaypoints(localSaved, baseRoute.waypoints);
-    return isStaleWaypointsForProject(parsed, projectId) ? baseRoute.waypoints : parsed;
+    if (isStaleWaypointsForProject(parsed, projectId)) {
+      try {
+        localStorage.removeItem(`devos_route_wp_${projectId}_${selectedDay}`);
+      } catch {
+        // ignore
+      }
+      return baseRoute.waypoints;
+    }
+    return parsed;
   });
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingOrder, setEditingOrder] = useState<number | null>(null);
@@ -237,12 +259,21 @@ export function DailyRouteViewer({
     if (variant === 'page') {
       setQueryParam('tab', selectedDay);
     }
-    const fallbackPlan = serverRoutes?.[selectedDay] || generateDailyRoutePlan(selectedDay);
+    const fallbackPlan =
+      serverRoutes?.[selectedDay] ||
+      (isTheParkProject(projectId) ? generateDailyRoutePlan(selectedDay) : emptyDynamicRoute);
     const localSaved = loadPersistedState<unknown>(
       `devos_route_wp_${projectId}_${selectedDay}`,
       null
     );
     const parsedLocal = normalizeWaypoints(localSaved, fallbackPlan.waypoints);
+    if (localSaved && isStaleWaypointsForProject(parsedLocal, projectId)) {
+      try {
+        localStorage.removeItem(`devos_route_wp_${projectId}_${selectedDay}`);
+      } catch {
+        // ignore
+      }
+    }
     const initialWps =
       localSaved && !isStaleWaypointsForProject(parsedLocal, projectId)
         ? parsedLocal
@@ -517,7 +548,7 @@ export function DailyRouteViewer({
         </div>
 
         {/* Body Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-5">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-sandstone space-y-5">
           {/* Waypoints Flow + Manual Input Controls */}
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
