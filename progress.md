@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-315 | 2026-12-14 | Fix Timeout Overpass `maps.mail.ru` (9s -> 15s) & Error State Regenerate Surat Cinta
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/poi-lookup.ts` (naikkan timeout `maps.mail.ru` dari `9s` menjadi `15s` karena query area Klaten membutuhkan ±9.8s, hapus `overpass-api.de` yang diblokir permanen, dan perpanjang `CACHE_TTL_MS` jadi 6 jam), `src/components/LoveLetterViewerModal.tsx` (tampilkan `regenError` & indikator loading jika regenerasi gagal).
+- Alasan/keputusan: timeout 9s memutus request Overpass `maps.mail.ru` tepat sebelum selesai (±9.8s), menyebabkan `generate-stages` lambat/gagal dan `Surat Cinta` terus mengulang *Menyusun...* setiap dibuka.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.71s`).
+- Berikutnya: buka `/surat-cinta` pada Puri Alam Gayamprit (tunggu ±10s sekali untuk cache POI Klaten, selanjutnya instan).
+
 ## P-314 | 2026-12-14 | Fix Payload JSONB String `pipeline-stages` yang Menyebabkan Surat Cinta & Stage Tampil Kosong
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)

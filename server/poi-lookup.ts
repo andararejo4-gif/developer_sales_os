@@ -6,7 +6,7 @@ export interface RealPoiItem {
 }
 
 const poiCache = new Map<string, { ts: number; items: RealPoiItem[] }>();
-const CACHE_TTL_MS = 30 * 60 * 1000;
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 
 export function haversineDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -49,7 +49,7 @@ export async function fetchNearbyPoisFromOsm(
     return cached.items;
   }
 
-  const query = `[out:json][timeout:8];
+  const query = `[out:json][timeout:12];
 (
   nwr["amenity"~"hospital|clinic|school|university|college|marketplace|place_of_worship"]["name"](around:${radiusMeters},${lat},${lng});
   nwr["shop"~"mall|supermarket"]["name"](around:${radiusMeters},${lat},${lng});
@@ -60,18 +60,17 @@ export async function fetchNearbyPoisFromOsm(
 );
 out center 40;`;
 
-  const OVERPASS_MIRRORS = [
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass-api.de/api/interpreter',
+  const OVERPASS_MIRRORS: Array<{ url: string; timeoutMs: number }> = [
+    { url: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', timeoutMs: 15000 },
+    { url: 'https://overpass.kumi.systems/api/interpreter', timeoutMs: 6000 },
   ];
 
   let elements: any[] = [];
-  for (const endpoint of OVERPASS_MIRRORS) {
+  for (const mirror of OVERPASS_MIRRORS) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9000);
+    const timer = setTimeout(() => controller.abort(), mirror.timeoutMs);
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(mirror.url, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',

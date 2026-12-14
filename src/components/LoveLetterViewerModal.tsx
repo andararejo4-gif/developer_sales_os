@@ -145,10 +145,12 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
   });
 
   const [isRegenerating, setIsRegenerating] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
 
   const handleRegenerateFromDocs = async () => {
     if (!canVerifyLegal || isRegenerating) return;
     setIsRegenerating(true);
+    setRegenError(null);
     try {
       const gen = await generateProjectIntelligenceStages(projectId, ['surat_cinta_99']);
       if (gen.ok && gen.suratCinta?.points) {
@@ -156,7 +158,11 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
         if (gen.suratCinta.claims) {
           setClaimRecords(gen.suratCinta.claims as Record<number, ClaimVerificationRecord>);
         }
+      } else {
+        setRegenError(gen.error || 'Gagal menyusun Surat Cinta dari server.');
       }
+    } catch {
+      setRegenError('Koneksi ke server terputus saat menyusun Surat Cinta.');
     } finally {
       setIsRegenerating(false);
     }
@@ -413,13 +419,19 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
                 Surat cinta 99 keunggulan kurasi nilai kehidupan belum digenerate untuk <strong>{projectName}</strong>. Masukkan titik koordinat GPS, e-katalog, dan pricelist proyek untuk memicu narasi faktual.
               </p>
             </div>
+            {regenError && (
+              <div className="max-w-md mx-auto p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-800">
+                {regenError}
+              </div>
+            )}
             <button
               type="button"
+              disabled={isRegenerating}
               onClick={handleInitLoveLetter}
-              className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer shadow-xs inline-flex items-center gap-2"
+              className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 disabled:opacity-60 cursor-pointer shadow-xs inline-flex items-center gap-2"
             >
               <Sparkles className="size-4" />
-              <span>Generate 99 Keunggulan Proyek Ini</span>
+              <span>{isRegenerating ? 'Sedang Menyusun 99 Keunggulan...' : 'Generate 99 Keunggulan Proyek Ini'}</span>
             </button>
           </div>
         ) : (
