@@ -425,6 +425,18 @@ export const PaymentCheckoutPage: React.FC<PaymentCheckoutPageProps> = ({
                     ))}
                   </div>
 
+                  {invoice.invoice_type === 'PLAN_SUBSCRIPTION' && (
+                    <div className="p-3 rounded-xl bg-sandstone/60 border border-warmborder space-y-1.5 text-[11px]">
+                      <div className="font-bold text-espresso">
+                        Skema Langganan Per 3 Bulan (Mendukung Auto-Debit Midtrans)
+                      </div>
+                      <p className="text-warmmuted leading-relaxed">
+                        Pembayaran paket berlaku untuk siklus <strong>3 bulan</strong>. Mendukung pembayaran manual (VA/QRIS) maupun{' '}
+                        <strong>Auto-Debit otomatis per 3 bulan</strong> via <strong>Kartu Kredit</strong> atau <strong>GoPay Tokenization</strong> (Midtrans Subscriptions API).
+                      </p>
+                    </div>
+                  )}
+
                   {onboarding && (
                     <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 flex items-start gap-2.5 text-[11px] text-amber-950">
                       <Lock className="size-4 text-amber-700 shrink-0 mt-0.5" />

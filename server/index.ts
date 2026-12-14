@@ -250,7 +250,7 @@ import {
   updateNurtureJob,
   type NurtureTone,
 } from './wa-nurture';
-import { analyzeLeadWithAi } from './ai-engine';
+import { analyzeLeadWithAi, summarizeCallReportWithAi } from './ai-engine';
 import { getTurns, getTurnsForLeads } from './wa-conversation';
 import { isOptOutMessage } from './wa-consent';
 import {
@@ -728,18 +728,84 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
     String(l.source || '').toLowerCase().includes('referral')
   );
 
+  const dayNamesId = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  const wibNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
+  const todayDayName = dayNamesId[wibNow.getUTCDay()] || 'Senin';
+
+  const [todayFieldRows, todayRouteRows, todaySlotRows, todayManualRows] = await Promise.all([
+    sql`
+      SELECT log_type, created_at
+      FROM sales_os.se_field_logs
+      WHERE se_email = ${seEmail}
+        AND (created_at AT TIME ZONE 'Asia/Jakarta')::date = ${todayStr}::date
+      ORDER BY created_at DESC
+    `.catch(() => [] as any[]),
+    sql`
+      SELECT waypoints
+      FROM sales_os.se_custom_routes
+      WHERE se_email = ${seEmail} AND day_name = ${todayDayName}
+      LIMIT 1
+    `.catch(() => [] as any[]),
+    sql`
+      SELECT status, day_number, media_status, platform, format
+      FROM sales_os.se_content_slots
+      WHERE se_email = ${seEmail}
+        AND (report_date = ${todayStr}::date OR day_number = ${getWibClock().dayOfMonth})
+    `.catch(() => [] as any[]),
+    sql`
+      SELECT category, activity_note
+      FROM sales_os.daily_manual_activities
+      WHERE LOWER(user_email) = LOWER(${seEmail})
+        AND activity_date = ${todayStr}::date
+    `.catch(() => [] as any[]),
+  ]);
+
+  const checkInRow = todayFieldRows.find((r: any) => r.log_type === 'CHECK_IN');
+  const checkOutRow = todayFieldRows.find((r: any) => r.log_type === 'CHECK_OUT');
+  const routeWps: any[] = Array.isArray(todayRouteRows[0]?.waypoints) ? todayRouteRows[0].waypoints : [];
+  const routeVisitedCount = routeWps.filter((w) => Boolean(w?.visited)).length;
+  const uploadedSlotRows = todaySlotRows.filter((s: any) => s.status === 'SUDAH_POSTING');
+  const slotsUploadedToday = uploadedSlotRows.length;
+  const slotsReadyToPostToday = todaySlotRows.filter(
+    (s: any) => s.media_status === 'READY' && s.status !== 'SUDAH_POSTING'
+  ).length;
+
   const canvassingPipelineLeads = validLeads.filter((l) =>
     /canvassing|kanvasing|ott/i.test(String(l.source || ''))
   );
-  const effectiveCanvassingLeads = Math.max(
-    Number(daily.canvassing_leads || 0),
-    canvassingPipelineLeads.length
-  );
+  const autoCanvassingContacts =
+    routeVisitedCount +
+    todayFieldRows.filter((r: any) => /canvass|visit|field/i.test(String(r.log_type || ''))).length +
+    todayManualRows.filter((a: any) => /canvass|kanvasing/i.test(String(a.category || ''))).length;
+  const autoCanvassingBrochures = todayManualRows.filter((a: any) =>
+    /brosur|brochure/i.test(String(a.category || ''))
+  ).length;
+  const autoCanvassingLeads = canvassingPipelineLeads.length;
 
-  const totalPostingToday =
-    Number(daily.posted_reels || 0) +
-    Number(daily.posted_wa_status || 0) +
-    Number(daily.posted_stories || 0);
+  const totalCanvassingContacts = autoCanvassingContacts + Number(daily.canvassing_contacts || 0);
+  const totalCanvassingBrochures = autoCanvassingBrochures + Number(daily.canvassing_brochures || 0);
+  const totalCanvassingLeads = autoCanvassingLeads + Number(daily.canvassing_leads || 0);
+
+  let autoReels = 0;
+  let autoWaStatus = 0;
+  let autoStories = 0;
+  for (const s of uploadedSlotRows) {
+    const pf = `${String(s.platform || '')} ${String(s.format || '')}`.toLowerCase();
+    if (/reel|tiktok|youtube|shorts|video/.test(pf)) autoReels += 1;
+    else if (/wa|whatsapp|status/.test(pf)) autoWaStatus += 1;
+    else autoStories += 1;
+  }
+  for (const a of todayManualRows) {
+    const cat = `${String(a.category || '')} ${String(a.activity_note || '')}`.toLowerCase();
+    if (/reel|tiktok|shorts/.test(cat)) autoReels += 1;
+    else if (/wa status|whatsapp status/.test(cat)) autoWaStatus += 1;
+    else if (/post|konten|story|ig/.test(cat)) autoStories += 1;
+  }
+
+  const totalPostedReels = autoReels + Number(daily.posted_reels || 0);
+  const totalPostedWaStatus = autoWaStatus + Number(daily.posted_wa_status || 0);
+  const totalPostedStories = autoStories + Number(daily.posted_stories || 0);
+  const totalPostingToday = totalPostedReels + totalPostedWaStatus + totalPostedStories;
 
   const pipelineWaOutboundCount = leads.filter(
     (l) => Boolean(l.last_sales_message) || Number(l.interaction_count || 0) > 1
@@ -784,7 +850,7 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
       (Math.min(1, validLeads.length / 8) * 25 +
         Math.min(1, totalWaChats / 10) * 25 +
         Math.min(1, Number(daily.dial_count || 0) / 30) * 20 +
-        Math.min(1, Number(daily.canvassing_contacts || 0) / 30) * 15 +
+        Math.min(1, totalCanvassingContacts / 30) * 15 +
         Math.min(1, totalPostingToday / 9) * 15)
     )
   );
@@ -944,12 +1010,10 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
       item: '4. Canvassing: kontak / brosur / lead berizin',
       target: '30 / 50 / 5',
       targetNum: 30,
-      realisasi: `${Number(daily.canvassing_contacts || 0)} / ${Number(daily.canvassing_brochures || 0)} / ${effectiveCanvassingLeads}`,
+      realisasi: `${totalCanvassingContacts} / ${totalCanvassingBrochures} / ${totalCanvassingLeads}`,
       catatan:
         itemNotes['4'] ||
-        (canvassingPipelineLeads.length > 0
-          ? `${canvassingPipelineLeads.length} lead canvassing tercatat di Pipeline`
-          : 'Zona A–E sesuai jadwal hari kerja'),
+        `Auto DB: ${autoCanvassingContacts} rute/kunjungan, ${autoCanvassingLeads} lead · Manual: ${Number(daily.canvassing_contacts || 0)}/${Number(daily.canvassing_brochures || 0)}/${Number(daily.canvassing_leads || 0)}`,
     },
     {
       id: 5,
@@ -957,8 +1021,10 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
       item: '5. Posting pribadi: Reel / WA Status / Story',
       target: '1 / 5 / 3',
       targetNum: 9,
-      realisasi: `${Number(daily.posted_reels || 0)} / ${Number(daily.posted_wa_status || 0)} / ${Number(daily.posted_stories || 0)}`,
-      catatan: itemNotes['5'] || `Total ${totalPostingToday}/9 konten terpublikasi`,
+      realisasi: `${totalPostedReels} / ${totalPostedWaStatus} / ${totalPostedStories}`,
+      catatan:
+        itemNotes['5'] ||
+        `Total ${totalPostingToday}/9 konten · Auto DB: ${autoReels + autoWaStatus + autoStories} · Manual: ${Number(daily.posted_reels || 0) + Number(daily.posted_wa_status || 0) + Number(daily.posted_stories || 0)}`,
     },
     {
       id: 6,
@@ -1159,41 +1225,7 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
     },
   };
 
-  // Quick Status Harian SE (Absensi, Rute Canvassing, Slot Konten Hari Ini)
-  const dayNamesId = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
-  const wibNow = new Date(Date.now() + 7 * 60 * 60 * 1000);
-  const todayDayName = dayNamesId[wibNow.getUTCDay()] || 'Senin';
-
-  const [todayFieldRows, todayRouteRows, todaySlotRows] = await Promise.all([
-    sql`
-      SELECT log_type, created_at
-      FROM sales_os.se_field_logs
-      WHERE se_email = ${seEmail}
-        AND (created_at AT TIME ZONE 'Asia/Jakarta')::date = ${todayStr}::date
-      ORDER BY created_at DESC
-    `.catch(() => [] as any[]),
-    sql`
-      SELECT waypoints
-      FROM sales_os.se_custom_routes
-      WHERE se_email = ${seEmail} AND day_name = ${todayDayName}
-      LIMIT 1
-    `.catch(() => [] as any[]),
-    sql`
-      SELECT status, day_number, media_status
-      FROM sales_os.se_content_slots
-      WHERE se_email = ${seEmail}
-        AND (report_date = ${todayStr}::date OR day_number = ${getWibClock().dayOfMonth})
-    `.catch(() => [] as any[]),
-  ]);
-
-  const checkInRow = todayFieldRows.find((r: any) => r.log_type === 'CHECK_IN');
-  const checkOutRow = todayFieldRows.find((r: any) => r.log_type === 'CHECK_OUT');
-  const routeWps: any[] = Array.isArray(todayRouteRows[0]?.waypoints) ? todayRouteRows[0].waypoints : [];
-  const routeVisitedCount = routeWps.filter((w) => Boolean(w?.visited)).length;
-  const slotsUploadedToday = todaySlotRows.filter((s: any) => s.status === 'SUDAH_POSTING').length;
-  const slotsReadyToPostToday = todaySlotRows.filter(
-    (s: any) => s.media_status === 'READY' && s.status !== 'SUDAH_POSTING'
-  ).length;
+  // Quick Status Harian SE (menggunakan hasil query DB di atas)
 
   const urgentLeads = validLeads.filter((l: any) => {
     const isWa =
@@ -1777,14 +1809,27 @@ const server = http.createServer(async (req, res) => {
       sendJson(res, 200, {
         ok: true,
         projectId,
-        stages: rows.map((row) => ({
-          stageKey: String(row.stage_key || ''),
-          status: String(row.status || 'READY'),
-          version: Number(row.version || 1),
-          payload: row.payload && typeof row.payload === 'object' ? row.payload : {},
-          updatedBy: row.updated_by ? String(row.updated_by) : null,
-          updatedAt: row.updated_at || null,
-        })),
+        stages: rows.map((row) => {
+          let parsedPayload: Record<string, unknown> = {};
+          if (row.payload && typeof row.payload === 'object') {
+            parsedPayload = row.payload as Record<string, unknown>;
+          } else if (typeof row.payload === 'string' && row.payload.trim().startsWith('{')) {
+            try {
+              const p = JSON.parse(row.payload);
+              if (p && typeof p === 'object') parsedPayload = p as Record<string, unknown>;
+            } catch {
+              parsedPayload = {};
+            }
+          }
+          return {
+            stageKey: String(row.stage_key || ''),
+            status: String(row.status || 'READY'),
+            version: Number(row.version || 1),
+            payload: parsedPayload,
+            updatedBy: row.updated_by ? String(row.updated_by) : null,
+            updatedAt: row.updated_at || null,
+          };
+        }),
       });
       return;
     }
@@ -3231,6 +3276,132 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/pipeline/leads/call-report/ai-summarize' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const transcript = String(body.transcript || '').trim();
+      const rawCtx = String(body.interactionContext || 'WhatsApp').trim();
+      const interactionContext = (['Perkenalan', 'WhatsApp', 'Survei Lapangan', 'Lainnya'].includes(rawCtx)
+        ? rawCtx
+        : 'WhatsApp') as 'Perkenalan' | 'WhatsApp' | 'Survei Lapangan' | 'Lainnya';
+
+      if (!leadId) {
+        sendJson(res, 400, { ok: false, error: 'leadId wajib diisi.' });
+        return;
+      }
+      if (!transcript || transcript.length < 3) {
+        sendJson(res, 400, { ok: false, error: 'Cerita atau hasil rekaman minimal 3 karakter.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.pipeline_leads
+          ADD COLUMN IF NOT EXISTS call_report JSONB NOT NULL DEFAULT '{}'::jsonb
+      `.catch(() => {});
+
+      const existingRows = await sql`
+        SELECT id, tenant_id, owner_se_email, full_name, phone_wa, domicile, source, lead_origin,
+               stage, payment_scheme, created_at, response_time_seconds, call_report
+        FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const lead = existingRows[0];
+      if (!lead) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan.' });
+        return;
+      }
+      const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isWideRole && String(lead.owner_se_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Anda tidak memiliki akses ke lead ini.' });
+        return;
+      }
+
+      const existingReport =
+        lead.call_report && typeof lead.call_report === 'object' ? lead.call_report : {};
+
+      const result = await summarizeCallReportWithAi({
+        transcript,
+        interactionContext,
+        lead: {
+          fullName: String(lead.full_name || ''),
+          phoneWa: String(lead.phone_wa || ''),
+          domicile: String(lead.domicile || ''),
+          source: String(lead.source || ''),
+          leadOrigin: lead.lead_origin ? String(lead.lead_origin) : undefined,
+          stage: String(lead.stage || ''),
+          paymentScheme: String(lead.payment_scheme || ''),
+          createdAt: String(lead.created_at || new Date().toISOString()),
+          responseTimeSeconds:
+            typeof lead.response_time_seconds === 'number' ? lead.response_time_seconds : null,
+        },
+        existingReport: body.existingReport && typeof body.existingReport === 'object' ? body.existingReport : existingReport,
+      });
+
+      sendJson(res, 200, { ok: true, callReport: result.callReport, model: result.model });
+      return;
+    }
+
+    if (pathname === '/api/pipeline/leads/call-report' && req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const callReport = body.callReport && typeof body.callReport === 'object' ? body.callReport : null;
+      if (!leadId || !callReport) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan data callReport wajib diisi.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.pipeline_leads
+          ADD COLUMN IF NOT EXISTS call_report JSONB NOT NULL DEFAULT '{}'::jsonb
+      `.catch(() => {});
+
+      const existingRows = await sql`
+        SELECT id, tenant_id, owner_se_email, full_name
+        FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const lead = existingRows[0];
+      if (!lead) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan.' });
+        return;
+      }
+      const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isWideRole && String(lead.owner_se_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Anda tidak memiliki akses mengubah Call Report lead ini.' });
+        return;
+      }
+
+      const payload = {
+        ...callReport,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const updated = await sql`
+        UPDATE sales_os.pipeline_leads
+        SET call_report = ${JSON.stringify(payload)}::jsonb,
+            updated_at = NOW()
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        RETURNING *
+      `;
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'LEAD_CALL_REPORT',
+        targetId: leadId,
+        summary: `${user.name} (${user.role}) memperbarui Call Report untuk "${lead.full_name}"`,
+        details: { context: payload.interactionContext, status: payload.leadStatus },
+      });
+
+      sendJson(res, 200, { ok: true, lead: updated[0], callReport: payload });
+      return;
+    }
+
     if (pathname === '/api/pipeline/leads/reassign' && req.method === 'POST') {
       if (!['TL', 'SM', 'ADMIN', 'DIREKSI', 'IT'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Hanya SM, TL, dan Admin yang berhak menugaskan lead.' });
@@ -3281,6 +3452,132 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/pipeline/leads/call-report/ai-summarize' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const transcript = String(body.transcript || '').trim();
+      const rawCtx = String(body.interactionContext || 'WhatsApp').trim();
+      const interactionContext = (['Perkenalan', 'WhatsApp', 'Survei Lapangan', 'Lainnya'].includes(rawCtx)
+        ? rawCtx
+        : 'WhatsApp') as 'Perkenalan' | 'WhatsApp' | 'Survei Lapangan' | 'Lainnya';
+
+      if (!leadId) {
+        sendJson(res, 400, { ok: false, error: 'leadId wajib diisi.' });
+        return;
+      }
+      if (!transcript || transcript.length < 3) {
+        sendJson(res, 400, { ok: false, error: 'Cerita atau hasil rekaman minimal 3 karakter.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.pipeline_leads
+          ADD COLUMN IF NOT EXISTS call_report JSONB NOT NULL DEFAULT '{}'::jsonb
+      `.catch(() => {});
+
+      const existingRows = await sql`
+        SELECT id, tenant_id, owner_se_email, full_name, phone_wa, domicile, source, lead_origin,
+               stage, payment_scheme, created_at, response_time_seconds, call_report
+        FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const lead = existingRows[0];
+      if (!lead) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan.' });
+        return;
+      }
+      const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isWideRole && String(lead.owner_se_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Anda tidak memiliki akses ke lead ini.' });
+        return;
+      }
+
+      const existingReport =
+        lead.call_report && typeof lead.call_report === 'object' ? lead.call_report : {};
+
+      const result = await summarizeCallReportWithAi({
+        transcript,
+        interactionContext,
+        lead: {
+          fullName: String(lead.full_name || ''),
+          phoneWa: String(lead.phone_wa || ''),
+          domicile: String(lead.domicile || ''),
+          source: String(lead.source || ''),
+          leadOrigin: lead.lead_origin ? String(lead.lead_origin) : undefined,
+          stage: String(lead.stage || ''),
+          paymentScheme: String(lead.payment_scheme || ''),
+          createdAt: String(lead.created_at || new Date().toISOString()),
+          responseTimeSeconds:
+            typeof lead.response_time_seconds === 'number' ? lead.response_time_seconds : null,
+        },
+        existingReport: body.existingReport && typeof body.existingReport === 'object' ? body.existingReport : existingReport,
+      });
+
+      sendJson(res, 200, { ok: true, callReport: result.callReport, model: result.model });
+      return;
+    }
+
+    if (pathname === '/api/pipeline/leads/call-report' && req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const callReport = body.callReport && typeof body.callReport === 'object' ? body.callReport : null;
+      if (!leadId || !callReport) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan data callReport wajib diisi.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.pipeline_leads
+          ADD COLUMN IF NOT EXISTS call_report JSONB NOT NULL DEFAULT '{}'::jsonb
+      `.catch(() => {});
+
+      const existingRows = await sql`
+        SELECT id, tenant_id, owner_se_email, full_name
+        FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const lead = existingRows[0];
+      if (!lead) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan.' });
+        return;
+      }
+      const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isWideRole && String(lead.owner_se_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Anda tidak memiliki akses mengubah Call Report lead ini.' });
+        return;
+      }
+
+      const payload = {
+        ...callReport,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const updated = await sql`
+        UPDATE sales_os.pipeline_leads
+        SET call_report = ${JSON.stringify(payload)}::jsonb,
+            updated_at = NOW()
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        RETURNING *
+      `;
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'LEAD_CALL_REPORT',
+        targetId: leadId,
+        summary: `${user.name} (${user.role}) memperbarui Call Report untuk "${lead.full_name}"`,
+        details: { context: payload.interactionContext, status: payload.leadStatus },
+      });
+
+      sendJson(res, 200, { ok: true, lead: updated[0], callReport: payload });
+      return;
+    }
+
     if (pathname === '/api/pipeline/leads/release-to-pool' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const leadId = String(body.leadId || '');
@@ -3315,6 +3612,132 @@ const server = http.createServer(async (req, res) => {
       });
 
       sendJson(res, 200, { ok: true, lead: updated[0] });
+      return;
+    }
+
+    if (pathname === '/api/pipeline/leads/call-report/ai-summarize' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const transcript = String(body.transcript || '').trim();
+      const rawCtx = String(body.interactionContext || 'WhatsApp').trim();
+      const interactionContext = (['Perkenalan', 'WhatsApp', 'Survei Lapangan', 'Lainnya'].includes(rawCtx)
+        ? rawCtx
+        : 'WhatsApp') as 'Perkenalan' | 'WhatsApp' | 'Survei Lapangan' | 'Lainnya';
+
+      if (!leadId) {
+        sendJson(res, 400, { ok: false, error: 'leadId wajib diisi.' });
+        return;
+      }
+      if (!transcript || transcript.length < 3) {
+        sendJson(res, 400, { ok: false, error: 'Cerita atau hasil rekaman minimal 3 karakter.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.pipeline_leads
+          ADD COLUMN IF NOT EXISTS call_report JSONB NOT NULL DEFAULT '{}'::jsonb
+      `.catch(() => {});
+
+      const existingRows = await sql`
+        SELECT id, tenant_id, owner_se_email, full_name, phone_wa, domicile, source, lead_origin,
+               stage, payment_scheme, created_at, response_time_seconds, call_report
+        FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const lead = existingRows[0];
+      if (!lead) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan.' });
+        return;
+      }
+      const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isWideRole && String(lead.owner_se_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Anda tidak memiliki akses ke lead ini.' });
+        return;
+      }
+
+      const existingReport =
+        lead.call_report && typeof lead.call_report === 'object' ? lead.call_report : {};
+
+      const result = await summarizeCallReportWithAi({
+        transcript,
+        interactionContext,
+        lead: {
+          fullName: String(lead.full_name || ''),
+          phoneWa: String(lead.phone_wa || ''),
+          domicile: String(lead.domicile || ''),
+          source: String(lead.source || ''),
+          leadOrigin: lead.lead_origin ? String(lead.lead_origin) : undefined,
+          stage: String(lead.stage || ''),
+          paymentScheme: String(lead.payment_scheme || ''),
+          createdAt: String(lead.created_at || new Date().toISOString()),
+          responseTimeSeconds:
+            typeof lead.response_time_seconds === 'number' ? lead.response_time_seconds : null,
+        },
+        existingReport: body.existingReport && typeof body.existingReport === 'object' ? body.existingReport : existingReport,
+      });
+
+      sendJson(res, 200, { ok: true, callReport: result.callReport, model: result.model });
+      return;
+    }
+
+    if (pathname === '/api/pipeline/leads/call-report' && req.method === 'PATCH') {
+      const body = await readJsonBody(req);
+      const leadId = String(body.leadId || '').trim();
+      const callReport = body.callReport && typeof body.callReport === 'object' ? body.callReport : null;
+      if (!leadId || !callReport) {
+        sendJson(res, 400, { ok: false, error: 'leadId dan data callReport wajib diisi.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.pipeline_leads
+          ADD COLUMN IF NOT EXISTS call_report JSONB NOT NULL DEFAULT '{}'::jsonb
+      `.catch(() => {});
+
+      const existingRows = await sql`
+        SELECT id, tenant_id, owner_se_email, full_name
+        FROM sales_os.pipeline_leads
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const lead = existingRows[0];
+      if (!lead) {
+        sendJson(res, 404, { ok: false, error: 'Lead tidak ditemukan.' });
+        return;
+      }
+      const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      if (!isWideRole && String(lead.owner_se_email || '').toLowerCase() !== user.email.toLowerCase()) {
+        sendJson(res, 403, { ok: false, error: 'Anda tidak memiliki akses mengubah Call Report lead ini.' });
+        return;
+      }
+
+      const payload = {
+        ...callReport,
+        updatedAt: new Date().toISOString(),
+      };
+
+      const updated = await sql`
+        UPDATE sales_os.pipeline_leads
+        SET call_report = ${JSON.stringify(payload)}::jsonb,
+            updated_at = NOW()
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        RETURNING *
+      `;
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'LEAD_CALL_REPORT',
+        targetId: leadId,
+        summary: `${user.name} (${user.role}) memperbarui Call Report untuk "${lead.full_name}"`,
+        details: { context: payload.interactionContext, status: payload.leadStatus },
+      });
+
+      sendJson(res, 200, { ok: true, lead: updated[0], callReport: payload });
       return;
     }
 
@@ -11698,8 +12121,16 @@ const server = http.createServer(async (req, res) => {
     ] as const;
 
     if (pathname === '/api/billing/summary' && req.method === 'GET') {
+      await sql`
+        ALTER TABLE sales_os.tenants
+          ADD COLUMN IF NOT EXISTS auto_renew BOOLEAN NOT NULL DEFAULT true,
+          ADD COLUMN IF NOT EXISTS cancel_requested_at TIMESTAMPTZ,
+          ADD COLUMN IF NOT EXISTS cancel_reason_code TEXT,
+          ADD COLUMN IF NOT EXISTS cancel_reason_note TEXT
+      `.catch(() => {});
       const tenantRows = await sql`
-        SELECT tenant_id, company_name, plan_code, status, is_trial, plan_expires_at, tax_npwp, updated_at
+        SELECT tenant_id, company_name, plan_code, status, is_trial, plan_expires_at, tax_npwp, updated_at,
+               COALESCE(auto_renew, true) AS auto_renew, cancel_requested_at, cancel_reason_code, cancel_reason_note
         FROM sales_os.tenants
         WHERE tenant_id = ${user.tenantId}
         LIMIT 1
@@ -11746,6 +12177,10 @@ const server = http.createServer(async (req, res) => {
           daysRemaining,
           renewalReminderLevel,
           taxNpwp: String(tenantRows[0]?.tax_npwp || ''),
+          autoRenew: tenantRows[0]?.auto_renew !== false,
+          cancelRequestedAt: tenantRows[0]?.cancel_requested_at || null,
+          cancelReasonCode: String(tenantRows[0]?.cancel_reason_code || ''),
+          cancelReasonNote: String(tenantRows[0]?.cancel_reason_note || ''),
         },
         usage: {
           currentUsers: userQuota.currentUsers,
@@ -11881,6 +12316,111 @@ const server = http.createServer(async (req, res) => {
         amountIdr: planMeta.priceIdr,
         initialAic: planMeta.initialAic,
         invoice: finalInvoice,
+      });
+      return;
+    }
+
+    if (pathname === '/api/billing/cancel-subscription' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Direksi, atau IT yang dapat membatalkan langganan.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const reasonCode = String(body.reasonCode || '').trim().toUpperCase().slice(0, 64);
+      const reasonLabel = String(body.reasonLabel || '').trim().slice(0, 160);
+      const reasonNote = String(body.reasonNote || '').trim().slice(0, 1000);
+      if (!reasonCode || !reasonLabel) {
+        sendJson(res, 400, { ok: false, error: 'Pilih alasan pembatalan langganan terlebih dahulu.' });
+        return;
+      }
+      if (reasonCode === 'OTHER' && reasonNote.length < 5) {
+        sendJson(res, 400, { ok: false, error: 'Tuliskan detail alasan pembatalan minimal 5 karakter.' });
+        return;
+      }
+
+      await sql`
+        ALTER TABLE sales_os.tenants
+          ADD COLUMN IF NOT EXISTS auto_renew BOOLEAN NOT NULL DEFAULT true,
+          ADD COLUMN IF NOT EXISTS cancel_requested_at TIMESTAMPTZ,
+          ADD COLUMN IF NOT EXISTS cancel_reason_code TEXT,
+          ADD COLUMN IF NOT EXISTS cancel_reason_note TEXT
+      `.catch(() => {});
+      await sql`
+        CREATE TABLE IF NOT EXISTS sales_os.subscription_cancellations (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          tenant_id TEXT NOT NULL REFERENCES sales_os.tenants(tenant_id) ON DELETE CASCADE,
+          plan_code TEXT NOT NULL,
+          reason_code TEXT NOT NULL,
+          reason_label TEXT NOT NULL,
+          reason_note TEXT NOT NULL DEFAULT '',
+          requested_by_email TEXT NOT NULL,
+          requested_by_name TEXT NOT NULL DEFAULT '',
+          requested_by_role TEXT NOT NULL DEFAULT '',
+          effective_until TIMESTAMPTZ,
+          status TEXT NOT NULL DEFAULT 'CANCELLED' CHECK (status IN ('CANCELLED', 'REACTIVATED')),
+          created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `.catch(() => {});
+
+      const tenantRows = await sql`
+        SELECT tenant_id, company_name, plan_code, plan_expires_at
+        FROM sales_os.tenants
+        WHERE tenant_id = ${user.tenantId}
+        LIMIT 1
+      `;
+      const activePlan = String(tenantRows[0]?.plan_code || 'platinum').toLowerCase();
+      const effectiveUntil = tenantRows[0]?.plan_expires_at || null;
+
+      const inserted = await sql`
+        INSERT INTO sales_os.subscription_cancellations (
+          tenant_id, plan_code, reason_code, reason_label, reason_note,
+          requested_by_email, requested_by_name, requested_by_role, effective_until, status
+        )
+        VALUES (
+          ${user.tenantId}, ${activePlan}, ${reasonCode}, ${reasonLabel}, ${reasonNote},
+          ${user.email}, ${user.name || ''}, ${user.role}, ${effectiveUntil}, 'CANCELLED'
+        )
+        RETURNING id, tenant_id, plan_code, reason_code, reason_label, reason_note, effective_until, status, created_at
+      `;
+
+      await sql`
+        UPDATE sales_os.tenants
+        SET auto_renew = false,
+            cancel_requested_at = NOW(),
+            cancel_reason_code = ${reasonCode},
+            cancel_reason_note = ${reasonNote},
+            updated_at = NOW()
+        WHERE tenant_id = ${user.tenantId}
+      `;
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'UPDATE',
+        targetEntity: 'BILLING_SUBSCRIPTION_CANCEL',
+        targetId: String(inserted[0]?.id || user.tenantId),
+        afterData: {
+          planCode: activePlan,
+          reasonCode,
+          reasonLabel,
+          reasonNote,
+          effectiveUntil,
+          autoRenew: false,
+        },
+      });
+
+      sendJson(res, 200, {
+        ok: true,
+        cancellation: inserted[0] || null,
+        tenant: {
+          autoRenew: false,
+          cancelRequestedAt: inserted[0]?.created_at || new Date().toISOString(),
+          cancelReasonCode: reasonCode,
+          cancelReasonNote: reasonNote,
+          effectiveUntil,
+        },
       });
       return;
     }

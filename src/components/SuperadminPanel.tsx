@@ -381,7 +381,7 @@ Semua data telah disesuaikan dengan profil ${projectName}. Anda tinggal memilih 
         </div>
 
         {activeTab === 'preseed' ? (
-          <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-6">
+          <div className="p-6 overflow-y-auto flex-1 bg-sandstone space-y-6">
             {/* Header Concierge */}
             <div className="bg-white rounded-3xl border border-warmborder p-6 shadow-xs">
               <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-warmborder pb-4">
@@ -656,7 +656,7 @@ Semua data telah disesuaikan dengan profil ${projectName}. Anda tinggal memilih 
             </div>
 
             {/* Content Table */}
-            <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-4">
+            <div className="p-6 overflow-y-auto flex-1 bg-sandstone space-y-4">
               <div className="bg-white rounded-3xl border border-warmborder shadow-sm overflow-hidden">
                 <div className="p-4 border-b border-warmborder">
                   <h3 className="text-sm font-extrabold text-espresso">Daftar Tenant &amp; Status Feature Flag</h3>
@@ -727,7 +727,7 @@ Semua data telah disesuaikan dengan profil ${projectName}. Anda tinggal memilih 
           </>
         ) : (
           /* TAB 2: KURASI FASILITAS UNGGULAN (POI) */
-          <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-6">
+          <div className="p-6 overflow-y-auto flex-1 bg-sandstone space-y-6">
             {/* Header Metrics */}
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
               <div className="p-3.5 bg-white rounded-2xl border border-warmborder">

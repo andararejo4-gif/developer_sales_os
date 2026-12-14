@@ -3,6 +3,70 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-314 | 2026-12-14 | Fix Payload JSONB String `pipeline-stages` yang Menyebabkan Surat Cinta & Stage Tampil Kosong
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/index.ts` (parse `row.payload` JSON string pada `GET /api/tenant/projects/pipeline-stages` agar tidak dikembalikan `{}`), `src/lib/projects/project-stages.ts` (parse `raw.payload` JSON string di `normalizeState`), `src/components/LoveLetterViewerModal.tsx` (arahkan tombol *Generate 99 Keunggulan Proyek Ini* ke `handleRegenerateFromDocs()` untuk proyek non-Park).
+- Alasan/keputusan: `postgres.js` menyimpan `payload` JSONB sebagai JSON string ter-encode sehingga `typeof row.payload === 'object'` bernilai `false` dan API mengembalikan `payload: {}` meskipun 33 KB data `surat_cinta_99` sudah tersimpan di DB.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.15s`).
+- Berikutnya: refresh browser pada `/surat-cinta` untuk melihat 99 poin yang sudah tersimpan di DB.
+
+## P-313 | 2026-12-14 | Fix Kontras Dark Theme (`bg-[#FBF9F5]`), Hardcode The Park di Playbook/Rute/Kalender, & Jalur Proyek
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `src/components/PlaybookViewer.tsx`, `src/components/DailyRouteViewer.tsx`, `src/components/JalurProyek.tsx`, `src/components/MarketResearchViewer.tsx`, `src/components/CrmPipelineView.tsx`, `src/components/SuperadminPanel.tsx` (ganti `bg-[#FBF9F5]` -> `bg-sandstone` agar terbaca di dark mode), `src/components/PlaybookViewer.tsx` (ganti skrip & skenario latihan hardcoded The Park/Jombor/RS Indriati menjadi dinamis mengikuti `projectName`), `src/components/DailyRouteViewer.tsx` (hapus fallback `generateDailyRoutePlan` The Park untuk proyek non-Park & bersihkan `localStorage` basi), `src/components/ContentCalendarViewer.tsx` (cek seluruh slot di `isStaleCalendarForProject`), `src/components/JalurProyek.tsx` (auto-hidrasi 8 tahap jika `states` kosong agar tidak tampil *Belum ada jalur proyek*).
+- Alasan/keputusan: di mode gelap latar `bg-[#FBF9F5]` membuat teks terang tidak terbaca, serta template The Park sempat muncul sekilas atau di tab skrip/rute proyek lain.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.91s`).
+- Berikutnya: verifikasi di browser pada proyek Puri Alam Gayamprit setelah deploy.
+
+## P-312 | 2026-12-14 | Fix Overpass Mirror Banned & Cache Basi Surat Cinta (Puri Alam Gayamprit / Multi-Proyek)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `server/poi-lookup.ts` (gunakan fallback mirror Overpass `maps.mail.ru/osm/tools/overpass/api/interpreter` & `overpass.kumi.systems` karena `overpass-api.de` memblokir IP server, serta hanya cache hasil non-kosong), `src/components/LoveLetterViewerModal.tsx` (cek `isStaleParkTemplate` di seluruh poin & bersihkan `localStorage` basi agar landmark Solo Baru/RSUD Ir. Soekarno tidak tampil).
+- Alasan/keputusan: `overpass-api.de` mengembalikan ban permanen sehingga POI riil (seperti RSUP dr. Soeradji Tirtonegoro Klaten) kosong dan UI masih menampilkan cache `localStorage` template lama.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.28s`).
+- Berikutnya: uji ulang generate Surat Cinta & Riset Pasar pada Puri Alam Gayamprit setelah deploy.
+
+## P-311 | 2026-12-14 | Gabungkan Auto DB + Input Manual pada Item Canvassing & Posting Pribadi (Laporan Harian SE)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, belum di-push/deploy)
+- Ubah: `server/index.ts` (item #4 Canvassing menggabungkan `autoCanvassingContacts`/`autoCanvassingBrochures`/`autoCanvassingLeads` dari `se_custom_routes`, `se_field_logs`, `daily_manual_activities`, & `pipeline_leads` + input manual `se_daily_notes`; item #5 Posting Pribadi menggabungkan `se_content_slots` berstatus `SUDAH_POSTING` & `daily_manual_activities` + input manual `se_daily_notes`), `src/App.tsx` (label `AUTO + INPUT DB` pada item #4 & #5 di tabel Laporan Harian SE).
+- Alasan/keputusan: agar realisasi Canvassing dan Posting Pribadi otomatis terhitung dari aktivitas nyata di database sekaligus tetap bisa ditambah/koreksi manual lewat tombol `-` / `+`.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.26 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.17s`).
+- Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` bila siap.
+
+## P-310 | 2026-12-14 | Call Report Per Lead (Rekam Suara, Ringkas AI, Penanda Kolom Kosong, & Salin WA)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, belum di-push/deploy)
+- Ubah: `db/migrations/0060_lead_call_reports.sql` (kolom `call_report JSONB` di `sales_os.pipeline_leads`), `server/ai-engine.ts` (`summarizeCallReportWithAi` + fallback deterministik), `server/index.ts` (`POST /api/pipeline/leads/call-report/ai-summarize` & `PATCH /api/pipeline/leads/call-report`), `src/components/pipeline/LeadCallReportPanel.tsx` (panel Call Report per lead dengan konteks *Perkenalan/WhatsApp/Survei Lapangan*, rekam suara Web Speech `id-ID` + input teks, ringkas AI ke kolom identitas/waktu respons/hasil/status/skema bayar/kendala/tindak lanjut, badge penanda & bintang merah kolom penting kosong, tombol simpan DB, & salin format WA), `src/components/PipelinePage.tsx`.
+- Alasan/keputusan: memudahkan evaluasi kualitas lead & kecepatan respons SE di lapangan dengan alur praktis cerita alami -> rangkuman AI -> salin ke WA.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.25 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.34s`).
+- Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` untuk uji coba lapangan bila siap.
+
+## P-309 | 2026-12-12 | Fix Kontras Dark Theme Badge `-200` (`TOFU`/`MOFU`/`BOFU`) di Kalender Konten
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, belum di-push/deploy)
+- Ubah: `src/index.css` (tambahkan override `html.dark` untuk kelas `bg-*-200` seperti `bg-amber-200`, `bg-emerald-200`, `bg-orange-200`, dll. serta `.text-orange-950`/`.text-yellow-950`), `src/components/ContentCalendarViewer.tsx` (tambahkan border tipis pada badge `TOFU`/`MOFU`/`BOFU`).
+- Alasan/keputusan: sebelumnya `text-amber-950`/`text-emerald-950` diubah jadi terang di `html.dark`, tetapi background `bg-amber-200/70` & `bg-emerald-200/70` tetap terang sehingga teks pill tidak terbaca di mode gelap.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.24s`).
+- Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` bila diminta.
+
+## P-308 | 2026-12-12 | Pilihan Cara Bayar Auto-Debit 3 Bulan vs Sekali Bayar di UI Billing & Checkout
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, siap disambungkan tim ke API Midtrans Subscriptions)
+- Ubah: `src/components/billing/TransactionsInvoicesPage.tsx` (tambah pilihan *Bayar Manual per 3 Bulan (Midtrans Snap)* vs *Auto-Debit Otomatis per 3 Bulan (Midtrans Recurring — Kartu Kredit / GoPay)* di modal konfirmasi paket, beserta pengiriman `billingCycleMode` & `autoDebitChannel` ke `POST /api/billing/subscribe-plan`), `src/components/PaymentCheckoutPage.tsx` (tambah info skema langganan per 3 bulan & auto-debit Midtrans pada invoice `PLAN_SUBSCRIPTION`).
+- Alasan/keputusan: memastikan antarmuka cara bayar sudah siap mendukung skema auto-debit per 3 bulan sebelum tim menyambungkan API Midtrans Subscriptions (`/v1/subscriptions`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.84s`).
+- Berikutnya: tim menyambungkan backend API Midtrans Subscriptions / Tokenization (`credit_card` & `gopay`), atau deploy frontend ke `contabo-vps` bila diminta.
+
+## P-307 | 2026-12-12 | Tombol & Halaman Khusus Batalkan Langganan SaaS Developer
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (ter-deploy ke `contabo-vps`)
+- Ubah: `db/migrations/0059_subscription_cancellations.sql` (tabel `sales_os.subscription_cancellations` & kolom `auto_renew`, `cancel_requested_at`, `cancel_reason_code`, `cancel_reason_note` di `sales_os.tenants`), `server/index.ts` (`POST /api/billing/cancel-subscription` + metadata `autoRenew`/`cancelRequestedAt` di `GET /api/billing/summary`), `src/lib/navigation/router.ts` (rute `cancel_subscription` -> `/batalkan-langganan`), `src/components/billing/CancelSubscriptionPage.tsx` (halaman khusus pilihan alasan, input teks keterangan, tombol batal, & modal konfirmasi ulang), `src/components/billing/TransactionsInvoicesPage.tsx` (section & tombol *Batalkan Langganan* di paling bawah tab *Pembayaran Paket & Fitur Layanan* setelah tabel invoice), `src/App.tsx`.
+- Alasan/keputusan: sebelumnya belum ada alur pembatalan langganan mandiri untuk developer; perpanjangan otomatis dihentikan tanpa memutus akses sebelum masa aktif berakhir (`plan_expires_at`).
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.22 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.76s`), deploy backend & frontend ke `contabo-vps` (`developer-sales-os-api` pid `46674` online, `/api/health` OK, `HTTP:200`).
+- Berikutnya: push ke `IT-kantor` bila diperlukan.
+
 ## P-306 | 2026-12-12 | Sinkronisasi `IT-kantor` + Perbaikan Flow & UI Tampilan Sederhana (SE, TL, SM, DM), Full CRUD, & Integrasi Unit Produk Pipeline (`5754631`..`35b9d1d`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (live di `hades` & push `origin/main`; Tampilan Lengkap/Mode Lanjutan tidak diubah)

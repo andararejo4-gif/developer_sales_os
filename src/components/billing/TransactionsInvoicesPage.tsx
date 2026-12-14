@@ -655,12 +655,14 @@ interface TransactionsInvoicesPageProps {
   projectId: string;
   projectName: string;
   userRole: string;
+  onOpenCancelSubscription?: () => void;
 }
 
 export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> = ({
   projectId,
   projectName,
   userRole,
+  onOpenCancelSubscription,
 }) => {
   const [activeTab, setActiveTab] = useState<'lead' | 'service'>('lead');
   const [loading, setLoading] = useState(true);
@@ -685,6 +687,8 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   const [daysRemaining, setDaysRemaining] = useState<number>(90);
   const [renewalReminder, setRenewalReminder] = useState<'CRITICAL_H1' | 'WARNING_H7' | 'NONE'>('NONE');
   const [isTrial, setIsTrial] = useState<boolean>(false);
+  const [autoRenew, setAutoRenew] = useState<boolean>(true);
+  const [cancelRequestedAt, setCancelRequestedAt] = useState<string | null>(null);
   const [taxNpwp, setTaxNpwp] = useState('');
   const [usage, setUsage] = useState<{ currentUsers: number; maxUsers: number; currentProjects: number; maxProjects: number } | null>(null);
   const [customDomain, setCustomDomain] = useState('');
@@ -704,6 +708,8 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
     | { kind: 'AIC'; pkg: { code: string; label: string; aicAmount: number; priceIdr: number } }
     | null
   >(null);
+  const [billingCycleMode, setBillingCycleMode] = useState<'ONE_TIME' | 'AUTO_DEBIT_3M'>('ONE_TIME');
+  const [autoDebitChannel, setAutoDebitChannel] = useState<'credit_card' | 'gopay'>('credit_card');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const canBuyPlan = ['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(userRole);
@@ -722,6 +728,8 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         setDaysRemaining(Number(json.tenant?.daysRemaining ?? 90));
         setRenewalReminder((json.tenant?.renewalReminderLevel || 'NONE') as 'CRITICAL_H1' | 'WARNING_H7' | 'NONE');
         setIsTrial(Boolean(json.tenant?.isTrial));
+        setAutoRenew(json.tenant?.autoRenew !== false);
+        setCancelRequestedAt(json.tenant?.cancelRequestedAt || null);
         setTaxNpwp(String(json.tenant?.taxNpwp || ''));
         if (json.usage) setUsage(json.usage);
         if (json.branding) {
@@ -924,7 +932,9 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         body: JSON.stringify({
           planCode,
           projectId,
-          paymentMethod: 'MIDTRANS_SNAP',
+          paymentMethod: billingCycleMode === 'AUTO_DEBIT_3M' ? `MIDTRANS_RECURRING_${autoDebitChannel.toUpperCase()}` : 'MIDTRANS_SNAP',
+          billingCycleMode,
+          autoDebitChannel: billingCycleMode === 'AUTO_DEBIT_3M' ? autoDebitChannel : undefined,
         }),
       });
       const json = await res.json();
@@ -1786,6 +1796,28 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           </table>
         </div>
       </section>
+
+      {canBuyPlan && onOpenCancelSubscription && (
+        <section className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="text-sm font-extrabold text-espresso">
+              {autoRenew ? 'Pembatalan Langganan Paket SaaS' : 'Status Pembatalan Langganan'}
+            </h3>
+            <p className="text-xs text-warmmuted">
+              {autoRenew
+                ? 'Ingin menghentikan perpanjangan paket Developer Sales OS? Anda dapat mengajukan pembatalan dan mengisi alasan pada halaman khusus.'
+                : `Pembatalan telah diajukan${cancelRequestedAt ? ` (${formatDateTime(cancelRequestedAt)})` : ''}. Akses tetap berjalan sampai akhir masa aktif.`}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenCancelSubscription}
+            className="px-4 py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-xs font-bold text-rose-600 shrink-0 cursor-pointer"
+          >
+            {autoRenew ? 'Batalkan Langganan' : 'Lihat Detail Pembatalan'}
+          </button>
+        </section>
+      )}
         </div>
       )}
 
@@ -1843,13 +1875,87 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
               </div>
 
               <div className="space-y-2 text-xs">
-                <label className="block font-bold text-espresso">Metode Pembayaran &amp; Batas Waktu</label>
-                <div className="p-3 rounded-xl border border-terracotta bg-amber-50/70 text-espresso">
-                  <div className="font-bold">Midtrans Snap (QRIS / Virtual Account / E-Wallet)</div>
-                  <div className="text-[11px] text-warmmuted mt-0.5">
-                    Invoice diterbitkan berstatus <strong>PENDING</strong> dengan batas pembayaran 24 jam. Paket &amp; kuota aktif otomatis (<strong>PAID</strong>) setelah Midtrans menerima pembayaran.
+                <label className="block font-bold text-espresso">Cara Bayar &amp; Skema Langganan</label>
+                {pendingConfirm.kind === 'PLAN' ? (
+                  <div className="space-y-2">
+                    <label
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                        billingCycleMode === 'ONE_TIME'
+                          ? 'border-terracotta bg-amber-50/70'
+                          : 'border-warmborder hover:bg-sandstone/40'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="billingCycleMode"
+                        checked={billingCycleMode === 'ONE_TIME'}
+                        onChange={() => setBillingCycleMode('ONE_TIME')}
+                        className="mt-0.5 accent-terracotta"
+                      />
+                      <div>
+                        <div className="font-bold text-espresso">Bayar Manual per 3 Bulan (Midtrans Snap)</div>
+                        <div className="text-[11px] text-warmmuted mt-0.5">
+                          QRIS, Virtual Account, atau E-Wallet. Batas pembayaran 24 jam, aktif otomatis setelah lunas.
+                        </div>
+                      </div>
+                    </label>
+
+                    <label
+                      className={`flex items-start gap-2.5 p-3 rounded-xl border cursor-pointer transition-colors ${
+                        billingCycleMode === 'AUTO_DEBIT_3M'
+                          ? 'border-terracotta bg-amber-50/70'
+                          : 'border-warmborder hover:bg-sandstone/40'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="billingCycleMode"
+                        checked={billingCycleMode === 'AUTO_DEBIT_3M'}
+                        onChange={() => setBillingCycleMode('AUTO_DEBIT_3M')}
+                        className="mt-0.5 accent-terracotta"
+                      />
+                      <div className="w-full">
+                        <div className="font-bold text-espresso">Auto-Debit Otomatis per 3 Bulan (Midtrans Recurring)</div>
+                        <div className="text-[11px] text-warmmuted mt-0.5">
+                          Penagihan otomatis setiap 3 bulan tanpa perlu transfer manual. Berlaku untuk Kartu Kredit atau GoPay.
+                        </div>
+                        {billingCycleMode === 'AUTO_DEBIT_3M' && (
+                          <div className="mt-2 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setAutoDebitChannel('credit_card')}
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                                autoDebitChannel === 'credit_card'
+                                  ? 'border-terracotta bg-terracotta text-white'
+                                  : 'border-warmborder bg-white text-espresso'
+                              }`}
+                            >
+                              Kartu Kredit (Visa/Mastercard)
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setAutoDebitChannel('gopay')}
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer ${
+                                autoDebitChannel === 'gopay'
+                                  ? 'border-terracotta bg-terracotta text-white'
+                                  : 'border-warmborder bg-white text-espresso'
+                              }`}
+                            >
+                              GoPay Auto-Debit
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </label>
                   </div>
-                </div>
+                ) : (
+                  <div className="p-3 rounded-xl border border-terracotta bg-amber-50/70 text-espresso">
+                    <div className="font-bold">Midtrans Snap (QRIS / Virtual Account / E-Wallet)</div>
+                    <div className="text-[11px] text-warmmuted mt-0.5">
+                      Invoice diterbitkan berstatus <strong>PENDING</strong> dengan batas pembayaran 24 jam. Kuota aktif otomatis (<strong>PAID</strong>) setelah Midtrans menerima pembayaran.
+                    </div>
+                  </div>
+                )}
                 {pendingConfirm.kind === 'PLAN' && !pendingConfirm.isCurrent && daysRemaining > 0 && (
                   <p className="text-[11px] text-olive font-semibold">
                     Sisa {daysRemaining} hari paket {activePlanCode.toUpperCase()} akan dikonversi prorata ke paket {pendingConfirm.plan.label}.

@@ -29,6 +29,7 @@ export type DashboardView =
   | 'control_tower'
   | 'org_users'
   | 'transaksi'
+  | 'cancel_subscription'
   | 'pricelist'
   | 'kso';
 
@@ -63,6 +64,7 @@ export const VIEW_PATHS: Record<DashboardView, string> = {
   control_tower: '/control-tower',
   org_users: '/kelola-user',
   transaksi: '/transaksi',
+  cancel_subscription: '/batalkan-langganan',
   pricelist: '/pricelist',
   kso: '/kso-portal',
 };

@@ -229,7 +229,18 @@ export function JalurProyek({
   useEffect(() => {
     let cancelled = false;
     fetchProjectStageStates(projectId).then((states) => {
-      if (cancelled || !states || states.length === 0) return;
+      if (cancelled) return;
+      if (!states || states.length === 0) {
+        setStages((prev) =>
+          prev.length > 0
+            ? prev
+            : buildInitialStages(
+                remoteDocs.brosur?.filename || project?.katalogFile,
+                remoteDocs.pricelist?.filename || project?.pricelistFile,
+              )
+        );
+        return;
+      }
       const byKey = new Map<string, ProjectStageState>(
         states.map((state) => [state.stageKey, state])
       );
@@ -872,7 +883,7 @@ export function JalurProyek({
         </div>
 
         {/* Content Stages Timeline */}
-        <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-4">
+        <div className="p-6 overflow-y-auto flex-1 bg-sandstone space-y-4">
           {stages.length === 0 ? (
             <div className="p-12 text-center rounded-3xl bg-white border border-dashed border-warmborder space-y-4 my-4">
               <div className="size-16 rounded-2xl bg-sandstone text-warmmuted grid place-items-center mx-auto">

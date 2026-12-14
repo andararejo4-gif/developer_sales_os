@@ -162,6 +162,7 @@ const BankSubmissionWorkflowPage = lazy(() => import('./components/BankSubmissio
 const OrgUserManagementModal = lazy(() => import('./components/OrgUserManagementModal').then((m) => ({ default: m.OrgUserManagementModal })));
 const OrgUserManagementPage = lazy(() => import('./components/OrgUserManagementPage').then((m) => ({ default: m.OrgUserManagementPage })));
 const TransactionsInvoicesPage = lazy(() => import('./components/billing/TransactionsInvoicesPage').then((m) => ({ default: m.TransactionsInvoicesPage })));
+const CancelSubscriptionPage = lazy(() => import('./components/billing/CancelSubscriptionPage').then((m) => ({ default: m.CancelSubscriptionPage })));
 const R2OperationsWorkbench = lazy(() => import('./components/operations/R2OperationsWorkbench').then((m) => ({ default: m.R2OperationsWorkbench })));
 const ItKnowledgeAiPanel = lazy(() => import('./components/it/ItKnowledgeAiPanel').then((m) => ({ default: m.ItKnowledgeAiPanel })));
 const PartnerPricelistPage = lazy(() => import('./components/PartnerPricelistPage').then((m) => ({ default: m.PartnerPricelistPage })));
@@ -3530,6 +3531,14 @@ export default function App() {
               projectId={activeProject.id}
               projectName={activeProject.nama}
               userRole={role}
+              onOpenCancelSubscription={() => openView('cancel_subscription')}
+            />
+          )}
+
+          {activeView === 'cancel_subscription' && (
+            <CancelSubscriptionPage
+              userRole={role}
+              onBack={() => openView('transaksi')}
             />
           )}
 
@@ -3929,7 +3938,9 @@ export default function App() {
                               <div className="p-2 rounded-lg border border-warmborder bg-sandstone/60 space-y-1.5">
                                 <div className="flex items-center justify-between text-xs font-extrabold text-espresso tabular-nums">
                                   <span>{r.realisasi}</span>
-                                  <span className="text-[10px] font-semibold text-terracotta uppercase">Input DB</span>
+                                  <span className="text-[10px] font-semibold text-terracotta uppercase">
+                                    {[4, 5].includes(r.id) ? 'Auto + Input DB' : 'Input DB'}
+                                  </span>
                                 </div>
                                 {renderActivityCounterControls(r)}
                               </div>

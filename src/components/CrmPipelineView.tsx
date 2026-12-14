@@ -308,7 +308,7 @@ export function CrmPipelineView({
         </div>
 
         {/* Body Content */}
-        <div className="p-6 overflow-y-auto flex-1 bg-[#FBF9F5]">
+        <div className="p-6 overflow-y-auto flex-1 bg-sandstone">
           {/* VIEW 1: KANBAN BOARD */}
           {viewMode === 'kanban' && (
             <div className="flex gap-4 overflow-x-auto pb-4 items-start min-h-[480px]">

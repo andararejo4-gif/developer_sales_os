@@ -331,7 +331,7 @@ export function PlaybookViewer({
         </div>
 
         {/* Body Content */}
-        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-[#FBF9F5] space-y-6">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-sandstone space-y-6">
           {!playbook ? (
             <div className="p-12 text-center rounded-3xl bg-white border border-dashed border-warmborder space-y-4 my-4">
               <div className="size-16 rounded-2xl bg-sandstone text-warmmuted grid place-items-center mx-auto">
@@ -371,19 +371,25 @@ export function PlaybookViewer({
                       {[
                         {
                           title: '1. Respon Cepat Lead Baru (SLA ≤ 5 Menit)',
-                          text: 'Selamat [pagi/siang/sore] Bapak/Ibu [Nama], salam kenal. Saya [Nama SE] dari The Park Townhouse Sukoharjo. Untuk unit 2 lantai Japandi Modern mulai Rp698 Jt (sudah garasi dalam & clubhouse tanpa biaya membership). Rencana untuk hunian keluarga atau investasi, Bapak/Ibu?',
+                          text: isTheParkProject(projectId)
+                            ? 'Selamat [pagi/siang/sore] Bapak/Ibu [Nama], salam kenal. Saya [Nama SE] dari The Park Townhouse Sukoharjo. Untuk unit 2 lantai Japandi Modern mulai Rp698 Jt (sudah garasi dalam & clubhouse tanpa biaya membership). Rencana untuk hunian keluarga atau investasi, Bapak/Ibu?'
+                            : `Selamat [pagi/siang/sore] Bapak/Ibu [Nama], salam kenal. Saya [Nama SE] dari ${projectName}. Terima kasih sudah menghubungi kami. Apakah Bapak/Ibu berencana untuk hunian keluarga atau investasi?`,
                         },
                         {
                           title: '2. Skrip Telepon Undangan Survei Akhir Pekan',
-                          text: 'Selamat siang Bapak/Ibu [Nama], izin follow-up info The Park Townhouse Jombor. Sabtu/Minggu ini kami ada sesi private preview show unit. Lebih nyaman mampir pagi jam 10.00 atau sore jam 15.00 bersama pasangan?',
+                          text: isTheParkProject(projectId)
+                            ? 'Selamat siang Bapak/Ibu [Nama], izin follow-up info The Park Townhouse Jombor. Sabtu/Minggu ini kami ada sesi private preview show unit. Lebih nyaman mampir pagi jam 10.00 atau sore jam 15.00 bersama pasangan?'
+                            : `Selamat siang Bapak/Ibu [Nama], izin follow-up info ${projectName}. Sabtu/Minggu ini kami ada sesi private preview lokasi/show unit. Lebih nyaman mampir pagi jam 10.00 atau sore jam 15.00 bersama pasangan?`,
                         },
                         {
                           title: '3. Follow-Up H+1 Pasca-Kunjungan Lokasi',
-                          text: 'Terima kasih sudah meluangkan waktu melihat unit [Cluster] kemarin, Bapak/Ibu [Nama]. Saya lampirkan rincian simulasi cicilan KPR & Cash Bertahap 24 bulan sesuai unit yang paling cocok tadi. Ada bagian yang ingin kita sesuaikan?',
+                          text: 'Terima kasih sudah meluangkan waktu melihat unit [Cluster] kemarin, Bapak/Ibu [Nama]. Saya lampirkan rincian simulasi cicilan KPR & Cash Bertahap sesuai unit yang paling cocok tadi. Ada bagian yang ingin kita sesuaikan?',
                         },
                         {
-                          title: '4. Pengunci Booking Fee Rp5 Juta (Unit Terbatas)',
-                          text: 'Info update Bapak/Ibu [Nama]: unit [Nomor Unit] saat ini tersedia, total proyek hanya 30 unit boutique. Untuk mengunci harga promo bulan ini dan mengamankan kavling, cukup tanda jadi Rp5 juta ke rekening resmi PT Andara Rejo Makmur.',
+                          title: '4. Pengunci Booking Fee (Unit Terbatas)',
+                          text: isTheParkProject(projectId)
+                            ? 'Info update Bapak/Ibu [Nama]: unit [Nomor Unit] saat ini tersedia, total proyek hanya 30 unit boutique. Untuk mengunci harga promo bulan ini dan mengamankan kavling, cukup tanda jadi Rp5 juta ke rekening resmi PT Andara Rejo Makmur.'
+                            : `Info update Bapak/Ibu [Nama]: unit [Nomor Unit] di ${projectName} saat ini masih tersedia. Untuk mengunci harga promo bulan ini dan mengamankan kavling pilihan, tanda jadi dapat ditransfer ke rekening resmi developer.`,
                         },
                       ].map((scr) => (
                         <div key={scr.title} className="p-4 rounded-2xl bg-white border border-warmborder space-y-2.5 flex flex-col justify-between">
@@ -417,11 +423,15 @@ export function PlaybookViewer({
                       {[
                         {
                           keberatan: '"Harganya terasa lebih tinggi dibanding sekitar"',
-                          respon: 'Empati → Jelaskan harga sudah termasuk bangunan 2 lantai (3 KT), garasi dalam tertutup, one-gate RFID + CCTV 24 jam, serta akses seumur hidup Clubhouse (kolam renang, gym, mini golf) tanpa iuran bulanan membership.',
+                          respon: isTheParkProject(projectId)
+                            ? 'Empati → Jelaskan harga sudah termasuk bangunan 2 lantai (3 KT), garasi dalam tertutup, one-gate RFID + CCTV 24 jam, serta akses seumur hidup Clubhouse (kolam renang, gym, mini golf) tanpa iuran bulanan membership.'
+                            : `Empati → Jelaskan nilai tambah ${projectName}: spesifikasi bangunan terjamin, legalitas SHM/PBG resmi, tata kawasan rapi, dan akses dekat fasilitas utama kota.`,
                         },
                         {
-                          keberatan: '"Lokasinya di Jombor agak masuk ke selatan"',
-                          respon: 'Tunjukkan jarak riil: hanya ±7 menit ke RS Indriati & pusat bisnis Solo Baru, akses jalan cor/aspal lebar, lingkungan lebih tenang & privat (bukan jalur bising) untuk tumbuh kembang anak.',
+                          keberatan: '"Lokasinya terasa agak masuk dari jalan utama"',
+                          respon: isTheParkProject(projectId)
+                            ? 'Tunjukkan jarak riil: hanya ±7 menit ke RS Indriati & pusat bisnis Solo Baru, akses jalan cor/aspal lebar, lingkungan lebih tenang & privat (bukan jalur bising) untuk tumbuh kembang anak.'
+                            : `Tunjukkan jarak riil menuju fasilitas publik terdekat dari ${projectName} serta akses jalan yang nyaman, lingkungan lebih tenang dan aman untuk keluarga.`,
                         },
                         {
                           keberatan: '"Takut pengajuan KPR ditolak / ribet berkas"',
@@ -731,17 +741,29 @@ export function PlaybookViewer({
                 {[
                   {
                     title: 'Skenario 1: Keberatan Harga',
-                    objection: '"Harganya mulai Rp698 Juta agak tinggi dibanding perumahan lain di Sukoharjo."',
-                    bestOption: 'A. Jelaskan value 2 lantai, garasi dalam, one-gate RFID, dan fasilitas Clubhouse tanpa iuran membership seumur hidup.',
+                    objection: isTheParkProject(projectId)
+                      ? '"Harganya mulai Rp698 Juta agak tinggi dibanding perumahan lain di Sukoharjo."'
+                      : '"Harganya terasa lebih tinggi dibanding perumahan sekitar."',
+                    bestOption: isTheParkProject(projectId)
+                      ? 'A. Jelaskan value 2 lantai, garasi dalam, one-gate RFID, dan fasilitas Clubhouse tanpa iuran membership seumur hidup.'
+                      : `A. Jelaskan keunggulan spesifikasi, legalitas resmi, dan fasilitas lingkungan di ${projectName} secara faktual.`,
                     badOption: 'B. Langsung menawarkan potongan harga Rp50 Juta tanpa persetujuan SM.',
-                    point: 'Fakta: Nagoya B.02-B.04 sudah termasuk fasilitas clubhouse kolam renang & mini golf.',
+                    point: isTheParkProject(projectId)
+                      ? 'Fakta: Nagoya B.02-B.04 sudah termasuk fasilitas clubhouse kolam renang & mini golf.'
+                      : `Fakta: Seluruh unit ${projectName} menggunakan spesifikasi & harga resmi terverifikasi.`,
                   },
                   {
                     title: 'Skenario 2: Keraguan Lokasi',
-                    objection: '"Lokasinya di Jombor agak masuk ke selatan dibanding Solo Baru."',
-                    bestOption: 'A. Tunjukkan data riil jarak hanya ±7 menit ke RS Indriati & pusat Solo Baru, jalan cor lebar, suasana lebih tenang.',
-                    badOption: 'B. Mengatakan perumahan lain di Solo Baru sering macet dan bising.',
-                    point: 'Fakta: Akses hanya 7-10 menit ke pusat bisnis Solo Baru dengan jalan lebar 2 mobil.',
+                    objection: isTheParkProject(projectId)
+                      ? '"Lokasinya di Jombor agak masuk ke selatan dibanding Solo Baru."'
+                      : '"Lokasinya terasa agak masuk dari jalan raya utama."',
+                    bestOption: isTheParkProject(projectId)
+                      ? 'A. Tunjukkan data riil jarak hanya ±7 menit ke RS Indriati & pusat Solo Baru, jalan cor lebar, suasana lebih tenang.'
+                      : `A. Tunjukkan data jarak riil dari ${projectName} ke rumah sakit, sekolah, dan pusat aktivitas terdekat.`,
+                    badOption: 'B. Mengatakan perumahan lain di sekitar sering macet dan bising.',
+                    point: isTheParkProject(projectId)
+                      ? 'Fakta: Akses hanya 7-10 menit ke pusat bisnis Solo Baru dengan jalan lebar 2 mobil.'
+                      : `Fakta: Lingkungan ${projectName} lebih tenang, aman, dan tetap dekat akses utama.`,
                   },
                   {
                     title: 'Skenario 3: Ketakutan KPR Ditolak',

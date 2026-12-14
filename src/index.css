@@ -114,39 +114,50 @@ html.dark .bg-espresso {
 
 html.dark [class*="bg-amber-50"],
 html.dark [class*="bg-amber-100"],
+html.dark [class*="bg-amber-200"],
 html.dark [class*="bg-yellow-50"],
-html.dark [class*="bg-yellow-100"] {
-  background-color: rgba(217, 119, 6, 0.18) !important;
+html.dark [class*="bg-yellow-100"],
+html.dark [class*="bg-yellow-200"] {
+  background-color: rgba(217, 119, 6, 0.2) !important;
 }
 
 html.dark [class*="bg-orange-50"],
-html.dark [class*="bg-orange-100"] {
-  background-color: rgba(234, 88, 12, 0.18) !important;
+html.dark [class*="bg-orange-100"],
+html.dark [class*="bg-orange-200"] {
+  background-color: rgba(234, 88, 12, 0.2) !important;
 }
 
 html.dark [class*="bg-emerald-50"],
 html.dark [class*="bg-emerald-100"],
+html.dark [class*="bg-emerald-200"],
 html.dark [class*="bg-green-50"],
 html.dark [class*="bg-green-100"],
+html.dark [class*="bg-green-200"],
 html.dark [class*="bg-lime-50"],
-html.dark [class*="bg-lime-100"] {
-  background-color: rgba(16, 185, 129, 0.16) !important;
+html.dark [class*="bg-lime-100"],
+html.dark [class*="bg-lime-200"] {
+  background-color: rgba(16, 185, 129, 0.18) !important;
 }
 
 html.dark [class*="bg-rose-50"],
 html.dark [class*="bg-rose-100"],
+html.dark [class*="bg-rose-200"],
 html.dark [class*="bg-red-50"],
-html.dark [class*="bg-red-100"] {
-  background-color: rgba(244, 63, 94, 0.16) !important;
+html.dark [class*="bg-red-100"],
+html.dark [class*="bg-red-200"] {
+  background-color: rgba(244, 63, 94, 0.18) !important;
 }
 
 html.dark [class*="bg-sky-50"],
 html.dark [class*="bg-sky-100"],
+html.dark [class*="bg-sky-200"],
 html.dark [class*="bg-blue-50"],
 html.dark [class*="bg-blue-100"],
+html.dark [class*="bg-blue-200"],
 html.dark [class*="bg-indigo-50"],
-html.dark [class*="bg-indigo-100"] {
-  background-color: rgba(56, 189, 248, 0.16) !important;
+html.dark [class*="bg-indigo-100"],
+html.dark [class*="bg-indigo-200"] {
+  background-color: rgba(56, 189, 248, 0.18) !important;
 }
 
 html.dark .text-emerald-950,
@@ -163,9 +174,11 @@ html.dark .text-amber-950,
 html.dark .text-amber-900,
 html.dark .text-amber-800,
 html.dark .text-amber-700,
+html.dark .text-yellow-950,
 html.dark .text-yellow-900,
 html.dark .text-yellow-800,
 html.dark .text-yellow-700,
+html.dark .text-orange-950,
 html.dark .text-orange-900,
 html.dark .text-orange-800,
 html.dark .text-orange-700 {
