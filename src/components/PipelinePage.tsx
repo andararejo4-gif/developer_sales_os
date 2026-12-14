@@ -31,6 +31,7 @@ import {
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
 import { TaskInboxTab } from './pipeline/TaskInboxTab';
 import { BuyerPackModal } from './pipeline/BuyerPackModal';
+import { LeadCallReportPanel, type LeadCallReportFields } from './pipeline/LeadCallReportPanel';
 import { SpkbDocumentModal, type SpkbLeadInput } from './spkb/SpkbDocumentModal';
 import { loadSavedProjectId } from '../lib/projects/projects-data';
 import {
@@ -93,6 +94,7 @@ export interface PipelineLeadRecord {
   pool_reason?: string;
   wa_consent?: 'PENDING' | 'GRANTED' | 'REVOKED';
   last_activity_at?: string;
+  call_report?: Partial<LeadCallReportFields> | null;
   created_at: string;
   updated_at: string;
   latest_analysis?: {
@@ -2625,6 +2627,16 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                         <span>Net Sales (DP Lunas / SP3K)</span>
                       </label>
                     </div>
+
+                    {/* Call Report Per Lead (Rekam Suara / Ringkas AI / Salin WA) */}
+                    <LeadCallReportPanel
+                      lead={lead}
+                      onSaved={(updated) =>
+                        setLeads((prev) =>
+                          prev.map((row) => (row.id === updated.id ? { ...row, ...updated } : row))
+                        )
+                      }
+                    />
 
                     {/* Grid Kiri: Analisis AI · Grid Kanan: Preview Tampilan Chat WhatsApp */}
                     {(analysis || isAiWorking || !isSalesPartner) && (

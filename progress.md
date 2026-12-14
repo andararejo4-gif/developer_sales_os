@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-310 | 2026-12-14 | Call Report Per Lead (Rekam Suara, Ringkas AI, Penanda Kolom Kosong, & Salin WA)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (terverifikasi lokal, belum di-push/deploy)
+- Ubah: `db/migrations/0060_lead_call_reports.sql` (kolom `call_report JSONB` di `sales_os.pipeline_leads`), `server/ai-engine.ts` (`summarizeCallReportWithAi` + fallback deterministik), `server/index.ts` (`POST /api/pipeline/leads/call-report/ai-summarize` & `PATCH /api/pipeline/leads/call-report`), `src/components/pipeline/LeadCallReportPanel.tsx` (panel Call Report per lead dengan konteks *Perkenalan/WhatsApp/Survei Lapangan*, rekam suara Web Speech `id-ID` + input teks, ringkas AI ke kolom identitas/waktu respons/hasil/status/skema bayar/kendala/tindak lanjut, badge penanda & bintang merah kolom penting kosong, tombol simpan DB, & salin format WA), `src/components/PipelinePage.tsx`.
+- Alasan/keputusan: memudahkan evaluasi kualitas lead & kecepatan respons SE di lapangan dengan alur praktis cerita alami -> rangkuman AI -> salin ke WA.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.25 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 3.34s`).
+- Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` untuk uji coba lapangan bila siap.
+
 ## P-309 | 2026-12-12 | Fix Kontras Dark Theme Badge `-200` (`TOFU`/`MOFU`/`BOFU`) di Kalender Konten
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (terverifikasi lokal, belum di-push/deploy)

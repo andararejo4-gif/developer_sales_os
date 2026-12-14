@@ -1248,3 +1248,189 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
     completion_tokens: 0,
   };
 }
+
+export interface LeadCallReportData {
+  reportDate: string;
+  leadIdentity: string;
+  leadOrigin: string;
+  leadIncomingTime: string;
+  seResponseTime: string;
+  fastestReplyNote: string;
+  interactionContext: 'Perkenalan' | 'WhatsApp' | 'Survei Lapangan' | 'Lainnya';
+  initialResult: string;
+  leadStatus: string;
+  paymentOption: string;
+  obstacle: string;
+  followUpPlan: string;
+  rawTranscript: string;
+  updatedAt?: string;
+}
+
+export interface SummarizeCallReportInput {
+  transcript: string;
+  interactionContext: 'Perkenalan' | 'WhatsApp' | 'Survei Lapangan' | 'Lainnya';
+  lead: {
+    fullName: string;
+    phoneWa: string;
+    domicile: string;
+    source: string;
+    leadOrigin?: string;
+    stage: string;
+    paymentScheme: string;
+    createdAt: string;
+    responseTimeSeconds?: number | null;
+  };
+  existingReport?: Partial<LeadCallReportData>;
+}
+
+function formatWibDateLabel(iso?: string): string {
+  const d = iso ? new Date(iso) : new Date();
+  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+  return safe.toLocaleDateString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    weekday: 'long',
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+function formatWibTimeLabel(iso?: string): string {
+  const d = iso ? new Date(iso) : new Date();
+  const safe = Number.isNaN(d.getTime()) ? new Date() : d;
+  return safe.toLocaleTimeString('id-ID', {
+    timeZone: 'Asia/Jakarta',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+}
+
+function formatResponseDuration(sec?: number | null): string {
+  if (typeof sec !== 'number' || !Number.isFinite(sec) || sec < 0) return '';
+  if (sec < 60) return `${Math.round(sec)} detik`;
+  const mins = Math.round(sec / 60);
+  if (mins < 60) return `${mins} menit`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  return rem > 0 ? `${hrs} jam ${rem} menit` : `${hrs} jam`;
+}
+
+export async function summarizeCallReportWithAi(
+  input: SummarizeCallReportInput
+): Promise<{ callReport: LeadCallReportData; model: string }> {
+  const routerUrl = (process.env.AI_ROUTER_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
+  const apiKey = process.env.AI_ROUTER_API_KEY || '';
+  const configuredModel = process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis';
+
+  const defaultIdentity =
+    input.lead.fullName && !/^tanpa nama$/i.test(input.lead.fullName.trim())
+      ? `${input.lead.fullName.trim()}${input.lead.phoneWa ? ` (${input.lead.phoneWa})` : ''}`
+      : input.lead.phoneWa || '-';
+  const defaultOrigin =
+    input.existingReport?.leadOrigin ||
+    (input.lead.leadOrigin === 'WA_BAILEYS' ? 'WhatsApp Masuk' : input.lead.source || 'Media Sosial / Manual');
+  const defaultIncomingTime =
+    input.existingReport?.leadIncomingTime || formatWibTimeLabel(input.lead.createdAt);
+  const defaultFastest =
+    input.existingReport?.fastestReplyNote || formatResponseDuration(input.lead.responseTimeSeconds);
+
+  const baseReport: LeadCallReportData = {
+    reportDate: input.existingReport?.reportDate || formatWibDateLabel(input.lead.createdAt),
+    leadIdentity: input.existingReport?.leadIdentity || defaultIdentity,
+    leadOrigin: defaultOrigin,
+    leadIncomingTime: defaultIncomingTime,
+    seResponseTime: input.existingReport?.seResponseTime || '',
+    fastestReplyNote: defaultFastest,
+    interactionContext: input.interactionContext,
+    initialResult: input.existingReport?.initialResult || input.transcript.trim(),
+    leadStatus: input.existingReport?.leadStatus || '',
+    paymentOption: input.existingReport?.paymentOption || formatHumanPaymentScheme(input.lead.paymentScheme) || '',
+    obstacle: input.existingReport?.obstacle || '',
+    followUpPlan: input.existingReport?.followUpPlan || '',
+    rawTranscript: input.transcript.trim(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (!apiKey || !input.transcript.trim()) {
+    return { callReport: baseReport, model: 'DETERMINISTIC' };
+  }
+
+  const systemPrompt = [
+    'Anda adalah asisten perangkum Call Report properti untuk tim Sales Executive (SE) di Indonesia.',
+    'Tugas: ubah cerita lisan/ketikan alami SE menjadi data terstruktur Call Report dalam Bahasa Indonesia yang ringkas, jelas, dan siap disalin ke WhatsApp.',
+    'Sesuaikan gaya ringkasan dengan konteks interaksi: Perkenalan, WhatsApp, atau Survei Lapangan.',
+    'Jika informasi tertentu (seperti skema pembayaran, kendala, jam respons, atau rencana tindak lanjut) tidak disebut dalam cerita, biarkan string kosong "" kecuali sudah ada nilai bawaan yang valid.',
+    'Balas HANYA objek JSON valid dengan key:',
+    'leadIdentity, leadOrigin, leadIncomingTime (HH:MM), seResponseTime (HH:MM), fastestReplyNote, initialResult, leadStatus, paymentOption, obstacle, followUpPlan.',
+  ].join('\n');
+
+  const userPrompt = [
+    `Konteks Interaksi: ${input.interactionContext}`,
+    `Data Bawaan Lead: Nama="${input.lead.fullName}", WA="${input.lead.phoneWa}", Domisili="${input.lead.domicile || '-'}", Asal="${defaultOrigin}", Jam Masuk="${defaultIncomingTime}", Tahap="${input.lead.stage}", Skema="${input.lead.paymentScheme || '-'}", Respons Awal="${defaultFastest || '-'}"`,
+    `Cerita / Rekaman SE:\n"""\n${input.transcript.trim().slice(0, 2500)}\n"""`,
+  ].join('\n\n');
+
+  const modelChain = Array.from(
+    new Set([process.env.WA_ANALYSIS_MODEL || '', configuredModel, ...PREFERRED_ANDARA_MODELS].filter(Boolean))
+  );
+
+  for (const candidateModel of modelChain) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 20000);
+    try {
+      const res = await fetch(`${routerUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model: candidateModel,
+          stream: false,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          max_tokens: 1024,
+          temperature: 0.25,
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) continue;
+      const rawBody = await res.text();
+      const { msgContent, reasoning, model: resolvedModel } = parseRouterCompletionBody(rawBody, candidateModel);
+      const rawText = msgContent.includes('{') ? msgContent : msgContent.trim() || reasoning;
+      const parsed = extractJsonObject(rawText);
+      if (!parsed) continue;
+
+      const pick = (k: string, fallback = '') => {
+        const val = parsed[k];
+        return typeof val === 'string' && val.trim() ? val.trim() : fallback;
+      };
+
+      return {
+        callReport: {
+          ...baseReport,
+          leadIdentity: pick('leadIdentity', baseReport.leadIdentity),
+          leadOrigin: pick('leadOrigin', baseReport.leadOrigin),
+          leadIncomingTime: pick('leadIncomingTime', baseReport.leadIncomingTime),
+          seResponseTime: pick('seResponseTime', baseReport.seResponseTime),
+          fastestReplyNote: pick('fastestReplyNote', baseReport.fastestReplyNote),
+          initialResult: pick('initialResult', baseReport.initialResult),
+          leadStatus: pick('leadStatus', baseReport.leadStatus),
+          paymentOption: pick('paymentOption', baseReport.paymentOption),
+          obstacle: pick('obstacle', baseReport.obstacle),
+          followUpPlan: pick('followUpPlan', baseReport.followUpPlan),
+        },
+        model: resolvedModel,
+      };
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { callReport: baseReport, model: 'DETERMINISTIC-FALLBACK' };
+}
