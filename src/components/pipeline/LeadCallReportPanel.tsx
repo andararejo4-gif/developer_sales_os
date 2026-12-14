@@ -555,11 +555,11 @@ export const LeadCallReportPanel: React.FC<{
                 Deskripsi &amp; Hasil Awal Lead {!report.initialResult.trim() && <span className="text-rose-600">*</span>}
               </label>
               <textarea
-                rows={2}
+                rows={4}
                 value={report.initialResult}
                 onChange={(e) => updateField('initialResult', e.target.value)}
                 placeholder="Ringkasan kebutuhan, minat unit, dan respons awal prospek..."
-                className="w-full rounded-lg border border-warmborder bg-sandstone/30 px-2.5 py-1.5 text-xs text-espresso"
+                className="w-full min-h-[84px] md:min-h-[126px] resize-y rounded-lg border border-warmborder bg-sandstone/30 px-2.5 py-2 text-xs text-espresso leading-relaxed"
               />
             </div>
 

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-322 | 2026-12-14 | Perbesar Tinggi Kolom Deskripsi Call Report di Desktop (+50%)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `src/components/pipeline/LeadCallReportPanel.tsx` (ubah `<textarea>` *Deskripsi & Hasil Awal Lead* dari `rows={2}` menjadi `rows={4}` dengan `min-h-[84px] md:min-h-[126px] resize-y`).
+- Alasan/keputusan: di layar desktop kolom deskripsi 2 baris terlalu sempit untuk membaca riwayat & hasil awal prospek.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.71s`).
+- Berikutnya: -
+
 ## P-321 | 2026-12-14 | Fix Kontras Dark Theme Bubble Chat WA & Textarea Draf di `PipelinePage`
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
