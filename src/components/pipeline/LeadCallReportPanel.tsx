@@ -16,6 +16,7 @@ import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 export interface LeadCallReportFields {
   reportDate: string;
   leadIdentity: string;
+  domicile: string;
   leadOrigin: string;
   leadIncomingTime: string;
   seResponseTime: string;
@@ -123,6 +124,7 @@ function buildInitialReport(lead: CallReportLeadSource): LeadCallReportFields {
   return {
     reportDate: String(saved.reportDate || formatWibDate(lead.created_at)),
     leadIdentity: String(saved.leadIdentity || defaultIdentity),
+    domicile: String(saved.domicile || lead.domicile || ''),
     leadOrigin: String(saved.leadOrigin || defaultOrigin),
     leadIncomingTime: String(saved.leadIncomingTime || formatWibTime(lead.created_at)),
     seResponseTime: String(saved.seResponseTime || ''),
@@ -177,14 +179,14 @@ export const LeadCallReportPanel: React.FC<{
     const missing: string[] = [];
     const hasName = Boolean(lead.full_name && !/^tanpa nama$/i.test(lead.full_name.trim()));
     if (!hasName && !report.leadIdentity.trim()) missing.push('Nama / No. HP Lead');
-    if (!lead.domicile?.trim()) missing.push('Domisili Lead');
+    if (!report.domicile.trim()) missing.push('Domisili Lead');
     if (lead.validity_status !== 'VALID') missing.push('Kelengkapan Lead Valid');
     if (!report.leadOrigin.trim()) missing.push('Asal Lead');
     if (!report.leadIncomingTime.trim()) missing.push('Jam Lead Masuk');
     if (!report.seResponseTime.trim()) missing.push('Jam SE Merespons');
     if (!report.initialResult.trim()) missing.push('Deskripsi & Hasil Awal');
     return missing;
-  }, [lead.domicile, lead.full_name, lead.validity_status, report]);
+  }, [lead.full_name, lead.validity_status, report]);
 
   const speechSupported =
     typeof window !== 'undefined' &&
@@ -486,27 +488,67 @@ export const LeadCallReportPanel: React.FC<{
             </div>
             <div>
               <label className="block text-[11px] font-bold text-warmmuted mb-1">
-                Nama Lead / No. HP {!report.leadIdentity.trim() && <span className="text-rose-600">*</span>}
+                Nama Lead / No. HP {!report.leadIdentity.trim() && <span className="text-rose-500 font-extrabold">*</span>}
               </label>
               <input
                 type="text"
                 value={report.leadIdentity}
                 onChange={(e) => updateField('leadIdentity', e.target.value)}
                 placeholder="Nama atau No. WA"
-                className="w-full rounded-lg border border-warmborder bg-sandstone/30 px-2.5 py-1.5 text-xs text-espresso"
+                className={`w-full rounded-lg border bg-sandstone/30 px-2.5 py-1.5 text-xs text-espresso ${
+                  !report.leadIdentity.trim() ? 'border-rose-400/80' : 'border-warmborder'
+                }`}
               />
             </div>
             <div>
               <label className="block text-[11px] font-bold text-warmmuted mb-1">
-                Asal Lead {!report.leadOrigin.trim() && <span className="text-rose-600">*</span>}
+                Asal Lead {!report.leadOrigin.trim() && <span className="text-rose-500 font-extrabold">*</span>}
               </label>
               <input
                 type="text"
                 value={report.leadOrigin}
                 onChange={(e) => updateField('leadOrigin', e.target.value)}
                 placeholder="Medsos / WhatsApp / Kanvasing"
-                className="w-full rounded-lg border border-warmborder bg-sandstone/30 px-2.5 py-1.5 text-xs text-espresso"
+                className={`w-full rounded-lg border bg-sandstone/30 px-2.5 py-1.5 text-xs text-espresso ${
+                  !report.leadOrigin.trim() ? 'border-rose-400/80' : 'border-warmborder'
+                }`}
               />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-bold text-warmmuted mb-1">
+                Domisili Lead {!report.domicile.trim() && <span className="text-rose-500 font-extrabold">*</span>}
+              </label>
+              <input
+                type="text"
+                value={report.domicile}
+                onChange={(e) => updateField('domicile', e.target.value)}
+                placeholder="Kota / Kecamatan domisili lead"
+                className={`w-full rounded-lg border bg-sandstone/30 px-2.5 py-1.5 text-xs text-espresso ${
+                  !report.domicile.trim() ? 'border-rose-400/80' : 'border-warmborder'
+                }`}
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-warmmuted mb-1">
+                Status Kelengkapan Lead Valid{' '}
+                {lead.validity_status !== 'VALID' && <span className="text-rose-500 font-extrabold">*</span>}
+              </label>
+              <div
+                className={`w-full rounded-lg border px-2.5 py-1.5 text-xs font-bold flex items-center justify-between ${
+                  lead.validity_status === 'VALID'
+                    ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+                    : 'border-rose-400/80 bg-rose-50 text-rose-800'
+                }`}
+              >
+                <span>
+                  {lead.validity_status === 'VALID'
+                    ? 'VALID (Lengkap)'
+                    : 'PERLU DILENGKAPI (Edit Lead / Isi Domisili & Kebutuhan)'}
+                </span>
+              </div>
             </div>
           </div>
 

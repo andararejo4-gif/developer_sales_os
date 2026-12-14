@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-323 | 2026-12-14 | Tambah Kolom Domisili Lead & Status Lead Valid + Bintang Merah `*` di Call Report
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (sedang push & deploy ke `contabo-vps`)
+- Ubah: `src/components/pipeline/LeadCallReportPanel.tsx` (tambahkan input *Domisili Lead* & indikator *Status Kelengkapan Lead Valid* di dalam form Call Report dengan tanda bintang merah `*` & border merah bila belum lengkap), `server/index.ts` (`PATCH /api/pipeline/leads/call-report` ikut menyinkronkan `domicile` ke `sales_os.pipeline_leads`).
+- Alasan/keputusan: sebelumnya banner peringatan menyebut `Domisili Lead, Kelengkapan Lead Valid`, namun kedua kolom tersebut belum terlihat di dalam form Call Report sehingga membingungkan user.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (9.27 MB) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 2.83s`).
+- Berikutnya: -
+
 ## P-322 | 2026-12-14 | Perbesar Tinggi Kolom Deskripsi Call Report di Desktop (+50%)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)

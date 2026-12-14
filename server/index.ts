@@ -3444,10 +3444,12 @@ const server = http.createServer(async (req, res) => {
         updatedAt: new Date().toISOString(),
       };
       const jsonText = JSON.stringify(payload);
+      const nextDomicile = String(callReport.domicile || '').trim();
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
         SET call_report = (${jsonText}::text)::jsonb,
+            domicile = COALESCE(NULLIF(${nextDomicile}, ''), domicile),
             updated_at = NOW()
         WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
         RETURNING *
@@ -3622,10 +3624,12 @@ const server = http.createServer(async (req, res) => {
         updatedAt: new Date().toISOString(),
       };
       const jsonText = JSON.stringify(payload);
+      const nextDomicile = String(callReport.domicile || '').trim();
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
         SET call_report = (${jsonText}::text)::jsonb,
+            domicile = COALESCE(NULLIF(${nextDomicile}, ''), domicile),
             updated_at = NOW()
         WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
         RETURNING *
@@ -3787,10 +3791,12 @@ const server = http.createServer(async (req, res) => {
         updatedAt: new Date().toISOString(),
       };
       const jsonText = JSON.stringify(payload);
+      const nextDomicile = String(callReport.domicile || '').trim();
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
         SET call_report = (${jsonText}::text)::jsonb,
+            domicile = COALESCE(NULLIF(${nextDomicile}, ''), domicile),
             updated_at = NOW()
         WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
         RETURNING *
