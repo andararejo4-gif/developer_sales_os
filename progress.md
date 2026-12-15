@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-341 | 2026-12-15 | Hilangkan Mode Sederhana & Tautan Proyek "The Park" pada Superadmin / Superadmin IT
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/ux/nav-config.ts` (hapus `'SUPERADMIN'` & `'SUPERADMIN_IT'` dari `SIMPLE_LAYOUT_ROLES` agar selalu memakai Mode Lanjutan tanpa tombol `Kembali ke Tampilan Sederhana`), `src/App.tsx` (kirim `projectName="Platform Developer Sales OS"` ke `R2OperationsWorkbench` milik `SUPERADMIN_IT` agar tidak tertaut ke `The Park Townhouse Sukoharjo`)
+- Alasan/keputusan: `SUPERADMIN_IT` & `SUPERADMIN` mengelola platform Developer Sales OS lintas developer, berbeda dengan IT per developer
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.10s`)
+- Berikutnya: -
+
 ## P-340 | 2026-12-15 | Kecualikan Akun AI Team Leader (Autonomous) dari Daftar Absen Tim Hari Ini
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

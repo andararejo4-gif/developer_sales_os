@@ -5753,7 +5753,7 @@ export default function App() {
               activeSection !== 'it-knowledge' &&
               activeSection !== 'knowledge-ai' &&
               activeSection !== 'it-hierarchy' && (
-                <R2OperationsWorkbench role={role} projectId={activeProjectId} projectName={activeProject.nama} />
+                <R2OperationsWorkbench role={role} projectId={activeProjectId} projectName="Platform Developer Sales OS" />
               )}
             </div>
           )}
