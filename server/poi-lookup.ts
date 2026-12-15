@@ -1,3 +1,5 @@
+import { sql } from './db';
+
 export interface RealPoiItem {
   name: string;
   category: 'Kesehatan' | 'Pendidikan' | 'Perbelanjaan' | 'Transportasi' | 'Ibadah' | 'Ruang Terbuka';
@@ -7,6 +9,151 @@ export interface RealPoiItem {
 
 const poiCache = new Map<string, { ts: number; items: RealPoiItem[] }>();
 const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+const DB_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+let poiCacheTableReady = false;
+
+async function ensurePoiCacheTable(): Promise<void> {
+  if (poiCacheTableReady) return;
+  try {
+    await sql`
+      CREATE TABLE IF NOT EXISTS sales_os.poi_cache (
+        cache_key TEXT PRIMARY KEY,
+        items_json JSONB NOT NULL,
+        provider TEXT NOT NULL DEFAULT 'photon',
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+      )
+    `;
+    poiCacheTableReady = true;
+  } catch {
+    // Abaikan bila DB sementara tidak siap
+  }
+}
+
+async function readDbPoiCache(cacheKey: string): Promise<RealPoiItem[] | null> {
+  try {
+    await ensurePoiCacheTable();
+    const rows = await sql`
+      SELECT items_json, updated_at
+      FROM sales_os.poi_cache
+      WHERE cache_key = ${cacheKey}
+      LIMIT 1
+    `;
+    const row = rows[0];
+    if (!row) return null;
+    const ageMs = Date.now() - new Date(row.updated_at).getTime();
+    if (ageMs > DB_CACHE_TTL_MS) return null;
+    const items = Array.isArray(row.items_json) ? (row.items_json as RealPoiItem[]) : [];
+    return items.length > 0 ? items : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeDbPoiCache(cacheKey: string, items: RealPoiItem[], provider: string): Promise<void> {
+  if (items.length === 0) return;
+  try {
+    await ensurePoiCacheTable();
+    await sql`
+      INSERT INTO sales_os.poi_cache (cache_key, items_json, provider, updated_at)
+      VALUES (${cacheKey}, ${JSON.stringify(items)}::jsonb, ${provider}, NOW())
+      ON CONFLICT (cache_key) DO UPDATE SET
+        items_json = EXCLUDED.items_json,
+        provider = EXCLUDED.provider,
+        updated_at = NOW()
+    `;
+  } catch {
+    // Non-blocking cache write
+  }
+}
+
+function classifyGoogleTypes(types: string[]): RealPoiItem['category'] | null {
+  const s = new Set(types);
+  if (s.has('hospital') || s.has('doctor') || s.has('medical_clinic') || s.has('pharmacy')) return 'Kesehatan';
+  if (s.has('school') || s.has('university') || s.has('primary_school') || s.has('secondary_school')) {
+    return 'Pendidikan';
+  }
+  if (s.has('shopping_mall') || s.has('supermarket') || s.has('market') || s.has('department_store')) {
+    return 'Perbelanjaan';
+  }
+  if (s.has('train_station') || s.has('bus_station') || s.has('transit_station') || s.has('airport')) {
+    return 'Transportasi';
+  }
+  if (s.has('mosque') || s.has('church') || s.has('hindu_temple') || s.has('place_of_worship')) return 'Ibadah';
+  if (s.has('park') || s.has('tourist_attraction')) return 'Ruang Terbuka';
+  return null;
+}
+
+async function fetchNearbyPoisFromGoogle(
+  lat: number,
+  lng: number,
+  radiusMeters: number,
+  apiKey: string
+): Promise<RealPoiItem[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Goog-Api-Key': apiKey,
+        // FieldMask strictly tier Pro agar masuk kuota gratis 5.000 req/bulan
+        'X-Goog-FieldMask': 'places.displayName,places.types,places.location',
+      },
+      body: JSON.stringify({
+        includedTypes: [
+          'hospital',
+          'school',
+          'university',
+          'shopping_mall',
+          'supermarket',
+          'market',
+          'train_station',
+          'bus_station',
+          'mosque',
+          'park',
+        ],
+        maxResultCount: 20,
+        languageCode: 'id',
+        locationRestriction: {
+          circle: {
+            center: { latitude: lat, longitude: lng },
+            radius: Math.min(Math.max(radiusMeters, 500), 10000),
+          },
+        },
+      }),
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const data = (await res.json().catch(() => null)) as { places?: any[] } | null;
+    const seen = new Set<string>();
+    const items: RealPoiItem[] = [];
+    for (const p of data?.places || []) {
+      const name = String(p?.displayName?.text || '').trim();
+      const pLat = Number(p?.location?.latitude);
+      const pLng = Number(p?.location?.longitude);
+      if (!name || !Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
+      const category = classifyGoogleTypes(Array.isArray(p?.types) ? p.types : []);
+      if (!category) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const distanceKm = haversineDistanceKm(lat, lng, pLat, pLng);
+      items.push({
+        name,
+        category,
+        distanceKm,
+        driveMinutes: estimateDriveMinutes(distanceKm),
+      });
+    }
+    items.sort((a, b) => a.distanceKm - b.distanceKm);
+    return items.slice(0, 20);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 export function haversineDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -48,6 +195,21 @@ export async function fetchNearbyPoisFromOsm(
   if (cached && Date.now() - cached.ts < CACHE_TTL_MS) {
     return cached.items;
   }
+  const dbCached = await readDbPoiCache(cacheKey);
+  if (dbCached) {
+    poiCache.set(cacheKey, { ts: Date.now(), items: dbCached });
+    return dbCached;
+  }
+
+  const googleKey = String(process.env.GOOGLE_MAPS_API_KEY || '').trim();
+  if (googleKey) {
+    const googleItems = await fetchNearbyPoisFromGoogle(lat, lng, radiusMeters, googleKey);
+    if (googleItems.length >= 3) {
+      poiCache.set(cacheKey, { ts: Date.now(), items: googleItems });
+      await writeDbPoiCache(cacheKey, googleItems, 'google_places');
+      return googleItems;
+    }
+  }
 
   const query = `[out:json][timeout:12];
 (
@@ -74,7 +236,6 @@ out center 40;`;
     { q: 'terminal', cat: 'Transportasi' },
     { q: 'masjid', cat: 'Ibadah' },
     { q: 'alun alun', cat: 'Ruang Terbuka' },
-    { q: 'bank', cat: 'Keuangan' },
   ];
   const photonSeen = new Set<string>();
   const photonItems: RealPoiItem[] = [];
@@ -121,6 +282,7 @@ out center 40;`;
   const topPhoton = photonItems.slice(0, 20);
   if (topPhoton.length >= 6) {
     poiCache.set(cacheKey, { ts: Date.now(), items: topPhoton });
+    await writeDbPoiCache(cacheKey, topPhoton, 'photon');
     return topPhoton;
   }
 
@@ -159,6 +321,7 @@ out center 40;`;
   if (elements.length === 0) {
     if (topPhoton.length > 0) {
       poiCache.set(cacheKey, { ts: Date.now(), items: topPhoton });
+      await writeDbPoiCache(cacheKey, topPhoton, 'photon');
     }
     return topPhoton;
   }
@@ -204,6 +367,7 @@ out center 40;`;
 
     if (balanced.length > 0) {
       poiCache.set(cacheKey, { ts: Date.now(), items: balanced });
+      await writeDbPoiCache(cacheKey, balanced, 'overpass');
     }
     return balanced;
   } catch {

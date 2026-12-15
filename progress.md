@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-330 | 2026-12-15 | Tambah Adapter Google Places API (New) + Cache DB PostgreSQL di Lookup POI
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/poi-lookup.ts` (tambah `sales_os.poi_cache` persisten TTL 30 hari, adapter `fetchNearbyPoisFromGoogle` via `places.googleapis.com/v1/places:searchNearby` dengan `FieldMask` Pro agar hemat di kuota gratis 5.000/bln, fallback ke Photon & Overpass jika key kosong/error)
+- Alasan/keputusan: data POI fasilitas sekitar proyek lebih akurat untuk Indonesia tanpa terblokir Overpass dan hanya hit API 1x per koordinat proyek
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts` (9.28 MB)
+- Berikutnya: pastikan `Places API (New)` & billing Google Cloud sudah aktif karena tes langsung ke API key saat ini mengembalikan `403 PERMISSION_DENIED`
+
 ## P-329 | 2026-12-15 | Fix Error Postgres "could not determine data type of parameter (2)" saat Simpan Dokumen Vault
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
