@@ -235,13 +235,16 @@ export default function App() {
   // Sinkronkan role & profil sesi terbaru dari PostgreSQL (/api/auth/me) agar perubahan role di DB langsung berlaku tanpa harus logout manual
   useEffect(() => {
     if (!authSession?.token) return;
+    if (authSession.role === 'SUPERADMIN_IT' || authSession.role === 'SUPERADMIN') {
+      if (loadImpersonatorBackup()) clearImpersonatorBackup();
+    }
     let cancelled = false;
     const syncMe = () => {
-      const impBackup = loadImpersonatorBackup();
+      const activeImp = isImpersonating();
       const headers: HeadersInit = {
         Authorization: `Bearer ${authSession.token}`,
-        ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
-        ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+        ...(activeImp && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+        ...(activeImp && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
       };
       void fetch('/api/auth/me', { credentials: 'include', headers })
         .then((r) => (r.ok ? r.json() : null))

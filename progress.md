@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-338 | 2026-12-15 | Fix Bug Role SUPERADMIN_IT Nyangkut/Berubah ke DIREKSI akibat Sisa Impersonator Backup
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (bersihkan `devos_impersonator_backup` jika sesi aktif adalah `SUPERADMIN_IT`/`SUPERADMIN` dan hanya kirim header `X-Impersonate-*` di `syncMe` bila `isImpersonating()` bernilai true), `server/auth.ts` (abaikan header `X-Impersonate-*` bila `impEmail === row.email` agar tidak jatuh ke fallback role `DIREKSI`)
+- Alasan/keputusan: sisa `devos_impersonator_backup` di `localStorage` membuat `syncMe` mengirim `X-Impersonate-Email` milik `SUPERADMIN_IT` sendiri sehingga server fallback mengembalikan `role: 'DIREKSI'`
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.89s`), `bun build server/index.ts` (9.28 MB)
+- Berikutnya: -
+
 ## P-337 | 2026-12-15 | Bedakan Halaman Laporan (/kinerja-se?tab=laporan) dengan Laporan Kinerja Tim & SM
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

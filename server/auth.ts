@@ -585,7 +585,8 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
   if (baseRole === 'SUPERADMIN' || baseRole === 'SUPERADMIN_IT') {
     const impTenant = String(req.headers['x-impersonate-tenant'] || '').trim();
     const impEmail = String(req.headers['x-impersonate-email'] || '').trim().toLowerCase();
-    if (impTenant || impEmail) {
+    const isSelfEmail = impEmail && impEmail === String(row.email || '').trim().toLowerCase();
+    if ((impTenant || impEmail) && !isSelfEmail) {
       const targetRows = impEmail
         ? await sql`
             SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
