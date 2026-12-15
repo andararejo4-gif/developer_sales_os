@@ -307,10 +307,10 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
             <span>Panel Operasional Terpadu ({role}) · {projectName}</span>
           </h3>
           <p className="text-[11px] text-warmmuted">
-            {isIt && 'Dummy Payment Gateway Top-up AIC (INT-I12 / F67)'}
-            {isAdmin && 'Dummy Payment Gateway Booking Fee (F65/F77) & Inbox Konflik Harga/Dokumen (F05/F06)'}
-            {isSm && 'Deduplikasi Lead Ganda (F44), Claim Ledger (F14), & Paket Perbandingan (F18)'}
-            {isSe && 'Data POI, Akses & Risiko Kawasan (F11) untuk Presentasi Pembeli'}
+            {isIt && 'Dummy Payment Gateway Top-up AIC'}
+            {isAdmin && 'Dummy Payment Gateway Booking Fee & Inbox Konflik Harga/Dokumen'}
+            {isSm && 'Deduplikasi Lead Ganda, Claim Ledger, & Paket Perbandingan'}
+            {isSe && 'Data POI, Akses & Risiko Kawasan untuk Presentasi Pembeli'}
           </p>
         </div>
         <button
@@ -344,16 +344,19 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
           </div>
 
           {isIt ? (
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <input
-                type="number"
-                min={100}
-                step={100}
-                value={topupAic}
-                onChange={(e) => setTopupAic(Number(e.target.value) || 500)}
-                className="h-9 w-36 px-3 rounded-lg border border-warmborder bg-white font-mono"
-              />
-              <span className="text-warmmuted">AIC (Rp {(topupAic * 250).toLocaleString('id-ID')})</span>
+            <div className="flex flex-wrap items-end gap-2 text-xs">
+              <label className="space-y-1">
+                <span className="block text-[11px] font-semibold text-warmmuted">Jumlah Top-up (AIC)</span>
+                <input
+                  type="number"
+                  min={100}
+                  step={100}
+                  value={topupAic}
+                  onChange={(e) => setTopupAic(Number(e.target.value) || 500)}
+                  className="h-9 w-36 px-3 rounded-lg border border-warmborder bg-white font-mono"
+                />
+              </label>
+              <span className="text-warmmuted pb-2">AIC (Rp {(topupAic * 250).toLocaleString('id-ID')})</span>
               <button
                 type="button"
                 onClick={() => handleCreateDummyInvoice('AIC_TOPUP')}

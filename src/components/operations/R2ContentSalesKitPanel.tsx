@@ -114,12 +114,12 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-warmborder text-[11px]">
         <span className="font-semibold text-espresso flex items-center gap-1.5">
           <Sparkles className="size-3.5 text-terracotta" />
-          {selectedModule === 'F16_OBJECTION_KIT' && 'F16 Pitch & Objection Kit · 120 AIC · Diskon/legalitas & klaim tanpa bukti eskalasi ke manusia'}
-          {selectedModule === 'F17_UNIT_MATCH' && 'F17 Persona-to-Unit Match · 40 AIC · Read-only maks 2 unit aktif tanpa PII pembeli'}
-          {selectedModule === 'F22_CONTENT_APPROVAL' && 'F22 Approval & Publish Queue · 30 AIC · Anti double-post & fallback export berlabel'}
-          {selectedModule === 'F23_CONTENT_ATTRIBUTION' && 'F23 Content Attribution · 120 AIC · Korelasi bukan klaim kausal closing'}
-          {selectedModule === 'F24_ASSET_RIGHTS' && 'F24 Asset Rights & Retirement · 80 AIC · Blokir aset tanpa lisensi/izin/label'}
-          {selectedModule === 'F26_VIDEO_TEMPLATE' && 'F26 Video Template & Subtitle · 150 AIC · <= 30 detik, footage berizin, anti tur palsu'}
+          {selectedModule === 'F16_OBJECTION_KIT' && 'Pitch & Objection Kit · 120 AIC · Diskon/legalitas & klaim tanpa bukti eskalasi ke manusia'}
+          {selectedModule === 'F17_UNIT_MATCH' && 'Persona-to-Unit Match · 40 AIC · Read-only maks 2 unit aktif tanpa PII pembeli'}
+          {selectedModule === 'F22_CONTENT_APPROVAL' && 'Approval & Publish Queue · 30 AIC · Anti double-post & fallback export berlabel'}
+          {selectedModule === 'F23_CONTENT_ATTRIBUTION' && 'Content Attribution · 120 AIC · Korelasi bukan klaim kausal closing'}
+          {selectedModule === 'F24_ASSET_RIGHTS' && 'Asset Rights & Retirement · 80 AIC · Blokir aset tanpa lisensi/izin/label'}
+          {selectedModule === 'F26_VIDEO_TEMPLATE' && 'Video Template & Subtitle · 150 AIC · <= 30 detik, footage berizin, anti tur palsu'}
         </span>
       </div>
 
@@ -144,21 +144,39 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
                 pitch180s: `${f16Pitch30} Cocok untuk keluarga muda maupun pekerja profesional di Solo Raya.`,
                 objections: [{ question: f16Question, answer: f16Answer, sourceRef: f16Source, topic: f16Topic }],
               },
-              'F16 Pitch & Objection Kit tersimpan'
+              'Pitch & Objection Kit tersimpan'
             );
           }}
-          className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder"
+          className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder"
         >
-          <input value={f16Title} onChange={(e) => setF16Title(e.target.value)} placeholder="Judul Kit" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <select value={f16Topic} onChange={(e) => setF16Topic(e.target.value as any)} className="h-8 px-2.5 rounded-lg border border-warmborder bg-white">
-            <option value="GENERAL">Topik Umum (Berbasis Bukti)</option>
-            <option value="DISKON_KHUSUS">Diskon Khusus (Wajib Eskalasi SM)</option>
-            <option value="LEGALITAS">Legalitas (Wajib Eskalasi Legal)</option>
-          </select>
-          <input value={f16Pitch30} onChange={(e) => setF16Pitch30(e.target.value)} placeholder="Pitch 30 detik" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
-          <input value={f16Question} onChange={(e) => setF16Question(e.target.value)} placeholder="Keberatan pembeli" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={f16Source} onChange={(e) => setF16Source(e.target.value)} placeholder="Sumber bukti (kosong = eskalasi manusia)" className="h-8 px-2.5 rounded-lg border border-warmborder" />
-          <input value={f16Answer} onChange={(e) => setF16Answer(e.target.value)} placeholder="Jawaban terverifikasi" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Judul Kit</span>
+            <input value={f16Title} onChange={(e) => setF16Title(e.target.value)} placeholder="Judul Kit" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Topik Keberatan</span>
+            <select value={f16Topic} onChange={(e) => setF16Topic(e.target.value as any)} className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white">
+              <option value="GENERAL">Topik Umum (Berbasis Bukti)</option>
+              <option value="DISKON_KHUSUS">Diskon Khusus (Wajib Eskalasi SM)</option>
+              <option value="LEGALITAS">Legalitas (Wajib Eskalasi Legal)</option>
+            </select>
+          </label>
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Pitch 30 Detik</span>
+            <input value={f16Pitch30} onChange={(e) => setF16Pitch30(e.target.value)} placeholder="Pitch 30 detik" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Keberatan Pembeli</span>
+            <input value={f16Question} onChange={(e) => setF16Question(e.target.value)} placeholder="Keberatan pembeli" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Sumber Bukti (kosong = eskalasi manusia)</span>
+            <input value={f16Source} onChange={(e) => setF16Source(e.target.value)} placeholder="Sumber bukti (kosong = eskalasi manusia)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Jawaban Terverifikasi</span>
+            <input value={f16Answer} onChange={(e) => setF16Answer(e.target.value)} placeholder="Jawaban terverifikasi" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer md:col-span-2">
             <Plus className="size-3.5" /> Simpan Kit (120 AIC)
           </button>
@@ -172,14 +190,23 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
             postAndReload(
               '/api/r2/f17/unit-match',
               { projectId, statedNeed: f17Need, budgetMaxIdr: Number(f17Budget) || 1200000000, minBedrooms: Number(f17Beds) || 2 },
-              'F17 Pencocokan Unit selesai'
+              'Pencocokan Unit selesai'
             );
           }}
-          className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder"
+          className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end"
         >
-          <input value={f17Need} onChange={(e) => setF17Need(e.target.value)} placeholder="Kebutuhan dinyatakan" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
-          <input type="number" value={f17Budget} onChange={(e) => setF17Budget(e.target.value)} placeholder="Budget maks (IDR)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={f17Beds} onChange={(e) => setF17Beds(e.target.value)} placeholder="Min. kamar" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Kebutuhan Dinyatakan Pembeli</span>
+            <input value={f17Need} onChange={(e) => setF17Need(e.target.value)} placeholder="Kebutuhan dinyatakan" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Budget Maksimal (IDR)</span>
+            <input type="number" value={f17Budget} onChange={(e) => setF17Budget(e.target.value)} placeholder="Budget maks (IDR)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Minimal Kamar Tidur</span>
+            <input type="number" value={f17Beds} onChange={(e) => setF17Beds(e.target.value)} placeholder="Min. kamar" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer md:col-span-4">
             <CheckCircle2 className="size-3.5" /> Cocokkan Maks 2 Unit Aktif (40 AIC)
           </button>
@@ -193,14 +220,20 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
             postAndReload(
               '/api/r2/f22/publish-queue',
               { projectId, title: f22Title, channel: f22Channel, approvedByHuman: f22Approved, apiAvailable: f22ApiAvail },
-              'F22 Publish Queue diproses'
+              'Publish Queue diproses'
             );
           }}
-          className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder"
+          className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end"
         >
-          <input value={f22Title} onChange={(e) => setF22Title(e.target.value)} placeholder="Judul konten" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
-          <input value={f22Channel} onChange={(e) => setF22Channel(e.target.value)} placeholder="Kanal resmi" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <div className="flex items-center gap-3 px-2">
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Judul Konten</span>
+            <input value={f22Title} onChange={(e) => setF22Title(e.target.value)} placeholder="Judul konten" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Kanal Resmi</span>
+            <input value={f22Channel} onChange={(e) => setF22Channel(e.target.value)} placeholder="Kanal resmi" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <div className="flex items-center gap-3 px-2 h-8">
             <label className="flex items-center gap-1 cursor-pointer">
               <input type="checkbox" checked={f22Approved} onChange={(e) => setF22Approved(e.target.checked)} /> Approved
             </label>
@@ -228,13 +261,19 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
                   { codeOrUtm: f23Utm, leadId: 'L-102', hasOpportunity: false },
                 ],
               },
-              'F23 Laporan Atribusi dibuat'
+              'Laporan Atribusi dibuat'
             );
           }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder"
+          className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end"
         >
-          <input value={f23Utm} onChange={(e) => setF23Utm(e.target.value)} placeholder="Kode / UTM / QR" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={f23Period} onChange={(e) => setF23Period(e.target.value)} placeholder="Periode (hari)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Kode / UTM / QR</span>
+            <input value={f23Utm} onChange={(e) => setF23Utm(e.target.value)} placeholder="Kode / UTM / QR" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Periode (Hari)</span>
+            <input type="number" value={f23Period} onChange={(e) => setF23Period(e.target.value)} placeholder="Periode (hari)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer">
             <Plus className="size-3.5" /> Hitung Atribusi (120 AIC)
           </button>
@@ -248,13 +287,16 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
             postAndReload(
               '/api/r2/f24/asset-rights',
               { projectId, assetName: f24Asset, hasLicense: f24License, hasModelConsent: f24Consent, hasBrandLabel: f24Label, revoked: f24Revoked },
-              'F24 Pemeriksaan Hak Aset selesai'
+              'Pemeriksaan Hak Aset selesai'
             );
           }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder"
+          className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end"
         >
-          <input value={f24Asset} onChange={(e) => setF24Asset(e.target.value)} placeholder="Nama aset visual/video" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <div className="flex flex-wrap items-center gap-3 px-2 md:col-span-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Nama Aset Visual / Video</span>
+            <input value={f24Asset} onChange={(e) => setF24Asset(e.target.value)} placeholder="Nama aset visual/video" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <div className="flex flex-wrap items-center gap-3 px-2 md:col-span-2 h-8">
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={f24License} onChange={(e) => setF24License(e.target.checked)} /> Lisensi</label>
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={f24Consent} onChange={(e) => setF24Consent(e.target.checked)} /> Izin Model</label>
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={f24Label} onChange={(e) => setF24Label(e.target.checked)} /> Label Brand</label>
@@ -281,15 +323,24 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
                 isFakeRealTour: false,
                 subtitlePriceLabel: f26PriceLbl,
               },
-              'F26 Video Template tersimpan'
+              'Video Template tersimpan'
             );
           }}
-          className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder"
+          className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end"
         >
-          <input value={f26Title} onChange={(e) => setF26Title(e.target.value)} placeholder="Judul video template" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={f26Dur} onChange={(e) => setF26Dur(e.target.value)} placeholder="Durasi (<=30 dtk)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={f26PriceLbl} onChange={(e) => setF26PriceLbl(e.target.value)} placeholder="Label harga subtitle" className="h-8 px-2.5 rounded-lg border border-warmborder" />
-          <div className="flex items-center gap-3 px-2 md:col-span-2">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Judul Video Template</span>
+            <input value={f26Title} onChange={(e) => setF26Title(e.target.value)} placeholder="Judul video template" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Durasi (&le; 30 Detik)</span>
+            <input type="number" value={f26Dur} onChange={(e) => setF26Dur(e.target.value)} placeholder="Durasi (<=30 dtk)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Label Harga Subtitle</span>
+            <input value={f26PriceLbl} onChange={(e) => setF26PriceLbl(e.target.value)} placeholder="Label harga subtitle" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
+          <div className="flex items-center gap-3 px-2 md:col-span-2 h-8">
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={f26Licensed} onChange={(e) => setF26Licensed(e.target.checked)} /> Footage Berizin</label>
             <label className="flex items-center gap-1 cursor-pointer"><input type="checkbox" checked={f26Subs} onChange={(e) => setF26Subs(e.target.checked)} /> Subtitle & Angka Terverifikasi</label>
           </div>
@@ -302,7 +353,7 @@ export const R2ContentSalesKitPanel: React.FC<R2ContentSalesKitPanelProps> = ({
       {/* Daftar Item */}
       <div className="space-y-1.5 max-h-60 overflow-y-auto">
         {items.length === 0 ? (
-          <p className="text-xs text-warmmuted italic py-2">Belum ada data {selectedModule}.</p>
+          <p className="text-xs text-warmmuted italic py-2">Belum ada data untuk modul ini.</p>
         ) : (
           items.map((it) => (
             <div key={it.id} className="bg-white border border-warmborder rounded-lg p-2.5 text-xs flex items-center justify-between gap-2">

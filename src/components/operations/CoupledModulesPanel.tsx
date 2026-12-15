@@ -27,68 +27,68 @@ function getAuthHeaders(): HeadersInit {
 
 const MODULE_OPTIONS: Record<TabKey, Array<{ key: string; label: string }>> = {
   RISET_MATERI: [
-    { key: 'F10_COMPETITOR_WATCH', label: 'F10 Kompetitor Watch' },
-    { key: 'F08_STP_POSITIONING', label: 'F08 STP & Positioning' },
-    { key: 'F09_SWOT_ACTION', label: 'F09 SWOT & Action Plan' },
-    { key: 'F16_OBJECTION_KIT', label: 'F16 Objection Kit' },
-    { key: 'F17_UNIT_MATCH', label: 'F17 Unit Match' },
-    { key: 'F22_CONTENT_APPROVAL', label: 'F22 Approval Konten' },
-    { key: 'F23_CONTENT_ATTRIBUTION', label: 'F23 Atribusi Konten' },
-    { key: 'F24_ASSET_RIGHTS', label: 'F24 Masa Berlaku Aset' },
-    { key: 'F26_VIDEO_TEMPLATE', label: 'F26 Video Template' },
-    { key: 'F28_VOICEOVER', label: 'F28 Voiceover' },
-    { key: 'F29_BRAND_QA', label: 'F29 Brand QA' },
-    { key: 'F34_LOCAL_SEO', label: 'F34 Local SEO' },
-    { key: 'F35_CRO_EXPERIMENT', label: 'F35 CRO Experiment' },
+    { key: 'F10_COMPETITOR_WATCH', label: 'Kompetitor Watch' },
+    { key: 'F08_STP_POSITIONING', label: 'STP & Positioning' },
+    { key: 'F09_SWOT_ACTION', label: 'SWOT & Action Plan' },
+    { key: 'F16_OBJECTION_KIT', label: 'Objection Kit' },
+    { key: 'F17_UNIT_MATCH', label: 'Unit Match' },
+    { key: 'F22_CONTENT_APPROVAL', label: 'Approval Konten' },
+    { key: 'F23_CONTENT_ATTRIBUTION', label: 'Atribusi Konten' },
+    { key: 'F24_ASSET_RIGHTS', label: 'Masa Berlaku Aset' },
+    { key: 'F26_VIDEO_TEMPLATE', label: 'Video Template' },
+    { key: 'F28_VOICEOVER', label: 'Voiceover' },
+    { key: 'F29_BRAND_QA', label: 'Brand QA' },
+    { key: 'F34_LOCAL_SEO', label: 'Local SEO' },
+    { key: 'F35_CRO_EXPERIMENT', label: 'CRO Experiment' },
   ],
   QUOTE_DISKON: [
-    { key: 'F37_ACQUISITION_PLAN', label: 'F37 Akuisisi & Budget' },
-    { key: 'F44_DEDUP_MERGE', label: 'F44 Dedup & Merge' },
-    { key: 'F45_BANT_QUALIFICATION', label: 'F45 BANT Lead' },
-    { key: 'F46_ROUND_ROBIN_RULE', label: 'F46 Aturan Round-Robin' },
-    { key: 'F70_DISCOUNT_APPROVAL', label: 'F70 Diskon & Margin' },
+    { key: 'F37_ACQUISITION_PLAN', label: 'Akuisisi & Budget' },
+    { key: 'F44_DEDUP_MERGE', label: 'Dedup & Merge' },
+    { key: 'F45_BANT_QUALIFICATION', label: 'BANT Lead' },
+    { key: 'F46_ROUND_ROBIN_RULE', label: 'Aturan Round-Robin' },
+    { key: 'F70_DISCOUNT_APPROVAL', label: 'Diskon & Margin' },
   ],
   IKLAN_QA: [
-    { key: 'F38_AD_LAUNCHER', label: 'F38 Ad Launcher' },
-    { key: 'F39_BID_OPTIMIZER', label: 'F39 Bid & Pacing' },
-    { key: 'F40_SEARCH_DEMAND', label: 'F40 Search Demand' },
-    { key: 'F41_RETARGETING_SUPPRESSION', label: 'F41 Retargeting' },
-    { key: 'F53_QA_COACHING', label: 'F53 QA Coaching' },
+    { key: 'F38_AD_LAUNCHER', label: 'Ad Launcher' },
+    { key: 'F39_BID_OPTIMIZER', label: 'Bid & Pacing' },
+    { key: 'F40_SEARCH_DEMAND', label: 'Search Demand' },
+    { key: 'F41_RETARGETING_SUPPRESSION', label: 'Retargeting' },
+    { key: 'F53_QA_COACHING', label: 'QA Coaching' },
   ],
   R4_OTOMASI: [
-    { key: 'F30_BULK_CREATIVE', label: 'F30 Bulk Creative' },
-    { key: 'F36_MULTI_WEB', label: 'F36 Multi-Web' },
-    { key: 'F42_PORTFOLIO_BUDGET', label: 'F42 Portofolio Budget' },
-    { key: 'F54_VOICE_QUALIFIER', label: 'F54 Voice Qualifier' },
-    { key: 'F60_LIFECYCLE_REACTIVATION', label: 'F60 Reaktivasi' },
+    { key: 'F30_BULK_CREATIVE', label: 'Bulk Creative' },
+    { key: 'F36_MULTI_WEB', label: 'Multi-Web' },
+    { key: 'F42_PORTFOLIO_BUDGET', label: 'Portofolio Budget' },
+    { key: 'F54_VOICE_QUALIFIER', label: 'Voice Qualifier' },
+    { key: 'F60_LIFECYCLE_REACTIVATION', label: 'Reaktivasi' },
   ],
   FINANCE_ENTERPRISE: [
-    { key: 'F72_PORTFOLIO_INVENTORY', label: 'F72 Inventory' },
-    { key: 'F77_PAYMENT_RECON', label: 'F77 Payment Recon' },
-    { key: 'F78_CLOSING_RESCUE', label: 'F78 Closing Rescue' },
-    { key: 'F84_PARTNER_PERF', label: 'F84 Partner Perf' },
-    { key: 'F87_INCREMENTALITY', label: 'F87 Incrementality' },
-    { key: 'F88_REVENUE_FORECAST', label: 'F88 Forecast' },
-    { key: 'F89_BAST_DLP_REFERRAL', label: 'F89 BAST/DLP' },
-    { key: 'F94_ERP_CONNECTORS', label: 'F94 ERP Sync' },
-    { key: 'F95_AGENT_EVAL', label: 'F95 Agent Eval' },
-    { key: 'F96_ENTERPRISE_SSO', label: 'F96 SSO/BYOK' },
+    { key: 'F72_PORTFOLIO_INVENTORY', label: 'Inventory' },
+    { key: 'F77_PAYMENT_RECON', label: 'Payment Recon' },
+    { key: 'F78_CLOSING_RESCUE', label: 'Closing Rescue' },
+    { key: 'F84_PARTNER_PERF', label: 'Partner Perf' },
+    { key: 'F87_INCREMENTALITY', label: 'Incrementality' },
+    { key: 'F88_REVENUE_FORECAST', label: 'Forecast' },
+    { key: 'F89_BAST_DLP_REFERRAL', label: 'BAST/DLP' },
+    { key: 'F94_ERP_CONNECTORS', label: 'ERP Sync' },
+    { key: 'F95_AGENT_EVAL', label: 'Agent Eval' },
+    { key: 'F96_ENTERPRISE_SSO', label: 'SSO/BYOK' },
   ],
   HOLD_LEGAL: [
-    { key: 'F71_BOOKING_HOLD', label: 'F71 Booking Hold Unit' },
-    { key: 'F73_KPR_CHECKLIST', label: 'F73 Checklist KPR' },
-    { key: 'F76_LEGAL_MILESTONE', label: 'F76 Legal PPJB/AJB/SHM' },
+    { key: 'F71_BOOKING_HOLD', label: 'Booking Hold Unit' },
+    { key: 'F73_KPR_CHECKLIST', label: 'Checklist KPR' },
+    { key: 'F76_LEGAL_MILESTONE', label: 'Legal PPJB/AJB/SHM' },
   ],
-  COBROKE_DISPUTE: [{ key: 'F81_COMMISSION_DISPUTE', label: 'F81 Sengketa Komisi' }],
+  COBROKE_DISPUTE: [{ key: 'F81_COMMISSION_DISPUTE', label: 'Sengketa Komisi' }],
   EVENT_B2B: [
-    { key: 'F58_REMINDER_RESCHEDULE', label: 'F58 Reminder & No-Show' },
-    { key: 'F59_VIRTUAL_TOUR', label: 'F59 Virtual Tour' },
-    { key: 'F82_B2B_INSTITUTION', label: 'F82 Target Instansi B2B' },
-    { key: 'F83_OPEN_HOUSE_EVENT', label: 'F83 Acara Open House' },
+    { key: 'F58_REMINDER_RESCHEDULE', label: 'Reminder & No-Show' },
+    { key: 'F59_VIRTUAL_TOUR', label: 'Virtual Tour' },
+    { key: 'F82_B2B_INSTITUTION', label: 'Target Instansi B2B' },
+    { key: 'F83_OPEN_HOUSE_EVENT', label: 'Acara Open House' },
   ],
   SERTIFIKASI_AUDIT: [
-    { key: 'F63_FIELD_EVIDENCE', label: 'F63 Check-in Lapangan' },
-    { key: 'F65_SE_CERTIFICATION', label: 'F65 Sertifikasi Produk SE' },
+    { key: 'F63_FIELD_EVIDENCE', label: 'Check-in Lapangan' },
+    { key: 'F65_SE_CERTIFICATION', label: 'Sertifikasi Produk SE' },
   ],
 };
 
@@ -390,35 +390,50 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
           />
         ) : (
         <>
-        <form onSubmit={handleCreateItem} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-          <input
-            type="text"
-            value={titleInput}
-            onChange={(e) => setTitleInput(e.target.value)}
-            placeholder="Judul / Nama item..."
-            className="h-8 px-2.5 rounded-lg border border-warmborder bg-white"
-            required
-          />
-          <input
-            type="text"
-            value={refInput}
-            onChange={(e) => setRefInput(e.target.value)}
-            placeholder={
-              selectedModule === 'F65_SE_CERTIFICATION'
-                ? 'Email SE (misal raka@...)'
+        <form onSubmit={handleCreateItem} className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs items-end">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Judul / Nama Item</span>
+            <input
+              type="text"
+              value={titleInput}
+              onChange={(e) => setTitleInput(e.target.value)}
+              placeholder="Judul / Nama item..."
+              className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white"
+              required
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">
+              {selectedModule === 'F65_SE_CERTIFICATION'
+                ? 'Email SE'
                 : selectedModule === 'F81_COMMISSION_DISPUTE'
-                ? 'Kode Kreator (misal AC-RN27)'
-                : 'Kode Unit / Ref (opsional)'
-            }
-            className="h-8 px-2.5 rounded-lg border border-warmborder bg-white"
-          />
-          <input
-            type="text"
-            value={noteInput}
-            onChange={(e) => setNoteInput(e.target.value)}
-            placeholder="Catatan / detail..."
-            className="h-8 px-2.5 rounded-lg border border-warmborder bg-white"
-          />
+                ? 'Kode Kreator'
+                : 'Kode Unit / Referensi'}
+            </span>
+            <input
+              type="text"
+              value={refInput}
+              onChange={(e) => setRefInput(e.target.value)}
+              placeholder={
+                selectedModule === 'F65_SE_CERTIFICATION'
+                  ? 'Email SE (misal raka@...)'
+                  : selectedModule === 'F81_COMMISSION_DISPUTE'
+                  ? 'Kode Kreator (misal AC-RN27)'
+                  : 'Kode Unit / Ref (opsional)'
+              }
+              className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white"
+            />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Catatan / Detail</span>
+            <input
+              type="text"
+              value={noteInput}
+              onChange={(e) => setNoteInput(e.target.value)}
+              placeholder="Catatan / detail..."
+              className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white"
+            />
+          </label>
           <button
             type="submit"
             className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"
@@ -478,34 +493,43 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
         )}
       </div>
 
-      {/* Sub-panel khusus Rantai 4 (Co-Broke F80) */}
+      {/* Sub-panel khusus Co-Broke */}
       {activeTab === 'COBROKE_DISPUTE' && (
         <div className="border border-warmborder rounded-xl p-3.5 space-y-2 text-xs">
           <div className="font-bold text-espresso flex items-center gap-1.5">
-            <Briefcase className="size-3.5 text-olive" /> Workspace Broker &amp; Co-Broke (F80 · {deals.length} deal)
+            <Briefcase className="size-3.5 text-olive" /> Workspace Broker &amp; Co-Broke ({deals.length} deal)
           </div>
-          <form onSubmit={handleCreateCobroke} className="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <input
-              type="text"
-              value={brokerName}
-              onChange={(e) => setBrokerName(e.target.value)}
-              placeholder="Nama Broker / Kantor Agen"
-              className="h-8 px-2.5 rounded-lg border border-warmborder"
-              required
-            />
-            <input
-              type="text"
-              value={brokerUnit}
-              onChange={(e) => setBrokerUnit(e.target.value)}
-              placeholder="Kode Unit"
-              className="h-8 px-2.5 rounded-lg border border-warmborder"
-            />
-            <input
-              type="number"
-              value={dealValue}
-              onChange={(e) => setDealValue(Number(e.target.value) || 650000000)}
-              className="h-8 px-2.5 rounded-lg border border-warmborder font-mono"
-            />
+          <form onSubmit={handleCreateCobroke} className="grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">Nama Broker / Kantor Agen</span>
+              <input
+                type="text"
+                value={brokerName}
+                onChange={(e) => setBrokerName(e.target.value)}
+                placeholder="Nama Broker / Kantor Agen"
+                className="w-full h-8 px-2.5 rounded-lg border border-warmborder"
+                required
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">Kode Unit</span>
+              <input
+                type="text"
+                value={brokerUnit}
+                onChange={(e) => setBrokerUnit(e.target.value)}
+                placeholder="Kode Unit"
+                className="w-full h-8 px-2.5 rounded-lg border border-warmborder"
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">Nilai Deal (IDR)</span>
+              <input
+                type="number"
+                value={dealValue}
+                onChange={(e) => setDealValue(Number(e.target.value) || 650000000)}
+                className="w-full h-8 px-2.5 rounded-lg border border-warmborder font-mono"
+              />
+            </label>
             <button type="submit" className="h-8 px-3 rounded-lg bg-olive text-white font-semibold cursor-pointer">
               + Catat Deal Co-Broke
             </button>
@@ -513,29 +537,35 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
         </div>
       )}
 
-      {/* Sub-panel khusus Rantai 5 (RSVP Event -> Pipeline Round-Robin) */}
+      {/* Sub-panel khusus RSVP Event -> Pipeline Round-Robin */}
       {activeTab === 'EVENT_B2B' && (
         <form onSubmit={handleQuickEventRsvp} className="border border-warmborder rounded-xl p-3.5 space-y-2 text-xs">
           <div className="font-bold text-espresso flex items-center gap-1.5">
             <Calendar className="size-3.5 text-terracotta" /> Check-In / RSVP Open House → Masuk Pipeline &amp; Round-Robin
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <input
-              type="text"
-              value={rsvpName}
-              onChange={(e) => setRsvpName(e.target.value)}
-              placeholder="Nama Tamu / Peserta"
-              className="h-8 px-2.5 rounded-lg border border-warmborder"
-              required
-            />
-            <input
-              type="text"
-              value={rsvpPhone}
-              onChange={(e) => setRsvpPhone(e.target.value)}
-              placeholder="No. WhatsApp (0812...)"
-              className="h-8 px-2.5 rounded-lg border border-warmborder"
-              required
-            />
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">Nama Tamu / Peserta</span>
+              <input
+                type="text"
+                value={rsvpName}
+                onChange={(e) => setRsvpName(e.target.value)}
+                placeholder="Nama Tamu / Peserta"
+                className="w-full h-8 px-2.5 rounded-lg border border-warmborder"
+                required
+              />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">No. WhatsApp</span>
+              <input
+                type="text"
+                value={rsvpPhone}
+                onChange={(e) => setRsvpPhone(e.target.value)}
+                placeholder="No. WhatsApp (0812...)"
+                className="w-full h-8 px-2.5 rounded-lg border border-warmborder"
+                required
+              />
+            </label>
             <button type="submit" className="h-8 px-3 rounded-lg bg-terracotta text-white font-semibold cursor-pointer">
               Check-In ke Pipeline SE
             </button>

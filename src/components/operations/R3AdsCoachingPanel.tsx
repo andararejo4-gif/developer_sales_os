@@ -83,11 +83,11 @@ export const R3AdsCoachingPanel: React.FC<R3AdsCoachingPanelProps> = ({
     <div className="space-y-3">
       <div className="px-3 py-2 rounded-lg bg-white border border-warmborder text-[11px] font-semibold text-espresso flex items-center gap-1.5">
         <Sparkles className="size-3.5 text-terracotta" />
-        {selectedModule === 'F38_AD_LAUNCHER' && 'F38 Official Ad Campaign Launcher · 200 AIC · Akun resmi, budget approved & cap server-side'}
-        {selectedModule === 'F39_BID_OPTIMIZER' && 'F39 Bid & Pacing Optimizer · 30 AIC · Berbasis CPQL/visit/kapasitas & hold di luar koridor'}
-        {selectedModule === 'F40_SEARCH_DEMAND' && 'F40 Search Demand & Intent · 150 AIC · Keyword, negative keyword, LP, pixel & housing policy'}
-        {selectedModule === 'F41_RETARGETING_SUPPRESSION' && 'F41 Retargeting & Suppression · 80 AIC · Opt-out & closing dikeluarkan sebelum refresh'}
-        {selectedModule === 'F53_QA_COACHING' && 'F53 Quality Scoring & Coaching · 100 AIC · Transkrip termasking + adjudikasi manusia'}
+        {selectedModule === 'F38_AD_LAUNCHER' && 'Official Ad Campaign Launcher · 200 AIC · Akun resmi, budget approved & cap server-side'}
+        {selectedModule === 'F39_BID_OPTIMIZER' && 'Bid & Pacing Optimizer · 30 AIC · Berbasis CPQL/visit/kapasitas & hold di luar koridor'}
+        {selectedModule === 'F40_SEARCH_DEMAND' && 'Search Demand & Intent · 150 AIC · Keyword, negative keyword, LP, pixel & housing policy'}
+        {selectedModule === 'F41_RETARGETING_SUPPRESSION' && 'Retargeting & Suppression · 80 AIC · Opt-out & closing dikeluarkan sebelum refresh'}
+        {selectedModule === 'F53_QA_COACHING' && 'Quality Scoring & Coaching · 100 AIC · Transkrip termasking + adjudikasi manusia'}
       </div>
 
       {errorMsg && (
@@ -98,46 +98,70 @@ export const R3AdsCoachingPanel: React.FC<R3AdsCoachingPanelProps> = ({
       )}
 
       {selectedModule === 'F38_AD_LAUNCHER' && (
-        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f38/ad-launch', { projectId, campaignName: f38Name, officialAccountVerified: true, budgetApproved: true, dailySpendIdr: Number(f38Spend), serverCapDailyIdr: 500000, tokenActive: true, adSetsCount: 3 }, 'F38 Kampanye diluncurkan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={f38Name} onChange={(e) => setF38Name(e.target.value)} placeholder="Nama kampanye resmi" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={f38Spend} onChange={(e) => setF38Spend(e.target.value)} placeholder="Spend harian (IDR)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f38/ad-launch', { projectId, campaignName: f38Name, officialAccountVerified: true, budgetApproved: true, dailySpendIdr: Number(f38Spend), serverCapDailyIdr: 500000, tokenActive: true, adSetsCount: 3 }, 'Kampanye diluncurkan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Nama Kampanye Resmi</span>
+            <input value={f38Name} onChange={(e) => setF38Name(e.target.value)} placeholder="Nama kampanye resmi" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Spend Harian (IDR)</span>
+            <input type="number" value={f38Spend} onChange={(e) => setF38Spend(e.target.value)} placeholder="Spend harian (IDR)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"><Plus className="size-3.5" /> Luncurkan Resmi (200 AIC)</button>
         </form>
       )}
 
       {selectedModule === 'F39_BID_OPTIMIZER' && (
-        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f39/bid-optimizer', { projectId, accountId: 'META-OFFICIAL-01', cpqlIdr: 125000, siteVisitCount: 12, seCapacityRemaining: 6, proposedDeltaPct: Number(f39Delta) }, 'F39 Evaluasi Pacing selesai'); }} className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input type="number" value={f39Delta} onChange={(e) => setF39Delta(e.target.value)} placeholder="Perubahan bid/budget (%)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f39/bid-optimizer', { projectId, accountId: 'META-OFFICIAL-01', cpqlIdr: 125000, siteVisitCount: 12, seCapacityRemaining: 6, proposedDeltaPct: Number(f39Delta) }, 'Evaluasi Pacing selesai'); }} className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Perubahan Bid / Budget (%)</span>
+            <input type="number" value={f39Delta} onChange={(e) => setF39Delta(e.target.value)} placeholder="Perubahan bid/budget (%)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"><CheckCircle2 className="size-3.5" /> Evaluasi Pacing (30 AIC)</button>
         </form>
       )}
 
       {selectedModule === 'F40_SEARCH_DEMAND' && (
-        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f40/search-demand', { projectId, clusterName: f40Cluster, keywords: ['rumah solo baru', 'townhouse the park'], negativeKeywords: ['kost', 'kontrakan'], landingPageUrl: f40Url, trackingPixelId: 'GTM-ANDARA01', housingPolicyCompliant: true }, 'F40 Search Cluster tersimpan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={f40Cluster} onChange={(e) => setF40Cluster(e.target.value)} placeholder="Nama cluster keyword" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={f40Url} onChange={(e) => setF40Url(e.target.value)} placeholder="URL Landing Page" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f40/search-demand', { projectId, clusterName: f40Cluster, keywords: ['rumah solo baru', 'townhouse the park'], negativeKeywords: ['kost', 'kontrakan'], landingPageUrl: f40Url, trackingPixelId: 'GTM-ANDARA01', housingPolicyCompliant: true }, 'Search Cluster tersimpan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Nama Cluster Keyword</span>
+            <input value={f40Cluster} onChange={(e) => setF40Cluster(e.target.value)} placeholder="Nama cluster keyword" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">URL Landing Page</span>
+            <input value={f40Url} onChange={(e) => setF40Url(e.target.value)} placeholder="URL Landing Page" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"><Plus className="size-3.5" /> Sinkronkan Search (150 AIC)</button>
         </form>
       )}
 
       {selectedModule === 'F41_RETARGETING_SUPPRESSION' && (
-        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f41/retargeting-suppression', { projectId, audienceName: f41Audience, authorizedAudienceOnly: true, leads: [{ leadId: 'L1', optedOut: false, isClosedWon: false, hasMarketingConsent: true }, { leadId: 'L2', optedOut: true, isClosedWon: false, hasMarketingConsent: true }] }, 'F41 Suppression & Refresh selesai'); }} className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={f41Audience} onChange={(e) => setF41Audience(e.target.value)} placeholder="Nama Audience" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f41/retargeting-suppression', { projectId, audienceName: f41Audience, authorizedAudienceOnly: true, leads: [{ leadId: 'L1', optedOut: false, isClosedWon: false, hasMarketingConsent: true }, { leadId: 'L2', optedOut: true, isClosedWon: false, hasMarketingConsent: true }] }, 'Suppression & Refresh selesai'); }} className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Nama Audience</span>
+            <input value={f41Audience} onChange={(e) => setF41Audience(e.target.value)} placeholder="Nama Audience" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"><CheckCircle2 className="size-3.5" /> Refresh + Suppression (80 AIC)</button>
         </form>
       )}
 
       {selectedModule === 'F53_QA_COACHING' && (
-        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f53/qa-coaching', { projectId, seEmail: f53Se, sampleTranscripts: ['Customer 081234567890 menanyakan jadwal survey'], aiScore: Number(f53Score), coachingNotes: 'Follow-up cepat & sopan.' }, 'F53 Audit QA Coaching tersimpan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={f53Se} onChange={(e) => setF53Se(e.target.value)} placeholder="Email SE" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={f53Score} onChange={(e) => setF53Score(e.target.value)} placeholder="Skor QA (0-100)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f53/qa-coaching', { projectId, seEmail: f53Se, sampleTranscripts: ['Customer 081234567890 menanyakan jadwal survey'], aiScore: Number(f53Score), coachingNotes: 'Follow-up cepat & sopan.' }, 'Audit QA Coaching tersimpan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Email SE</span>
+            <input value={f53Se} onChange={(e) => setF53Se(e.target.value)} placeholder="Email SE" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Skor QA (0-100)</span>
+            <input type="number" value={f53Score} onChange={(e) => setF53Score(e.target.value)} placeholder="Skor QA (0-100)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer"><CheckCircle2 className="size-3.5" /> Simpan Audit QA (100 AIC)</button>
         </form>
       )}
 
       <div className="space-y-1.5 max-h-60 overflow-y-auto">
         {items.length === 0 ? (
-          <p className="text-xs text-warmmuted italic py-2">Belum ada data {selectedModule}.</p>
+          <p className="text-xs text-warmmuted italic py-2">Belum ada data untuk modul ini.</p>
         ) : (
           items.map((it) => (
             <div key={it.id} className="bg-white border border-warmborder rounded-lg p-2.5 text-xs flex items-center justify-between gap-2">

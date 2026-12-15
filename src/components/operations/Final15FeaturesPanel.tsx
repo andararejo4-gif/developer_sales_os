@@ -48,6 +48,7 @@ export const Final15FeaturesPanel: React.FC<Final15FeaturesPanelProps> = ({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [noteVal, setNoteVal] = useState('');
   const meta = FINAL_15_META[featureId];
+  const displayLabel = meta.label.replace(/^F\d+\s+/i, '');
 
   const handleRun = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -65,10 +66,10 @@ export const Final15FeaturesPanel: React.FC<Final15FeaturesPanelProps> = ({
         }),
       });
       const json = await res.json();
-      if (!res.ok) setErrorMsg(json.error || `Gagal menjalankan ${featureId}.`);
+      if (!res.ok) setErrorMsg(json.error || `Gagal menjalankan ${displayLabel}.`);
       else {
         setNoteVal('');
-        onToast(`${meta.label} tersimpan (${json.aicCharged ?? meta.aic} AIC)`);
+        onToast(`${displayLabel} tersimpan (${json.aicCharged ?? meta.aic} AIC)`);
         await onReload();
       }
     } catch {
@@ -94,7 +95,7 @@ export const Final15FeaturesPanel: React.FC<Final15FeaturesPanelProps> = ({
     <div className="space-y-3">
       <div className="px-3 py-2 rounded-lg bg-white border border-warmborder text-[11px] font-semibold text-espresso flex items-center gap-1.5">
         <Sparkles className="size-3.5 text-terracotta" />
-        <span>{meta.label} · Tarif {meta.aic} AIC · Guardrail kontrak & audit aktif</span>
+        <span>{displayLabel} · Tarif {meta.aic} AIC · Guardrail kontrak & audit aktif</span>
       </div>
 
       {errorMsg && (
@@ -104,16 +105,19 @@ export const Final15FeaturesPanel: React.FC<Final15FeaturesPanelProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleRun} className="grid grid-cols-1 md:grid-cols-3 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-        <input value={noteVal} onChange={(e) => setNoteVal(e.target.value)} placeholder={`Catatan / parameter ${featureId} (opsional)`} className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" />
+      <form onSubmit={handleRun} className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+        <label className="space-y-1 md:col-span-2">
+          <span className="block text-[11px] font-semibold text-warmmuted">Catatan / Parameter (Opsional)</span>
+          <input value={noteVal} onChange={(e) => setNoteVal(e.target.value)} placeholder="Catatan / parameter (opsional)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+        </label>
         <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer">
-          <CheckCircle2 className="size-3.5" /> Jalankan {featureId} ({meta.aic} AIC)
+          <CheckCircle2 className="size-3.5" /> Jalankan ({meta.aic} AIC)
         </button>
       </form>
 
       <div className="space-y-1.5 max-h-60 overflow-y-auto">
         {items.length === 0 ? (
-          <p className="text-xs text-warmmuted italic py-2">Belum ada data {meta.moduleKey}.</p>
+          <p className="text-xs text-warmmuted italic py-2">Belum ada data untuk modul ini.</p>
         ) : (
           items.map((it) => (
             <div key={it.id} className="bg-white border border-warmborder rounded-lg p-2.5 text-xs flex items-center justify-between gap-2">

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-346 | 2026-12-15 | Beri Label Kolom & Hilangkan Kode Fxx di Panel Operasional Terpadu
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/operations/R2OperationsWorkbench.tsx`, `src/components/operations/CoupledModulesPanel.tsx`, `src/components/operations/M02StrategyPanel.tsx`, `src/components/operations/R2ContentSalesKitPanel.tsx`, `src/components/operations/R2CrmFieldPanel.tsx`, `src/components/operations/R3AdsCoachingPanel.tsx`, `src/components/operations/R3CreativeOpsPanel.tsx`, `src/components/operations/R4AutomationPanel.tsx`, `src/components/operations/Final15FeaturesPanel.tsx`
+- Alasan/keputusan: Tambahkan label nama di setiap kolom input/select serta hilangkan awalan kode `F08`–`F96` dan `INT-I12` dari tampilan UI tanpa mengubah key API internal.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-345 | 2026-12-15 | Hapus R2OperationsWorkbench dari Dashboard SUPERADMIN_IT
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

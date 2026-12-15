@@ -84,14 +84,14 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error || 'Gagal menyimpan STP (F08).');
+        setErrorMsg(json.error || 'Gagal menyimpan STP.');
       } else {
         setStpTitle('');
-        onToast(`F08 STP tersimpan (${json.aicCharged ?? 120} AIC) · status DRAFT menunggu review manusia`);
+        onToast(`STP tersimpan (${json.aicCharged ?? 120} AIC) · status DRAFT menunggu review manusia`);
         await onReload();
       }
     } catch {
-      setErrorMsg('Koneksi gagal saat menyimpan STP (F08).');
+      setErrorMsg('Koneksi gagal saat menyimpan STP.');
     } finally {
       setSubmitting(false);
     }
@@ -163,14 +163,14 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error || 'Gagal menyimpan strategi 7P/SWOT (F09).');
+        setErrorMsg(json.error || 'Gagal menyimpan strategi 7P/SWOT.');
       } else {
         setSwotTitle('');
-        onToast(`F09 7P/SWOT/Action Plan tersimpan (${json.aicCharged ?? 150} AIC)`);
+        onToast(`7P/SWOT/Action Plan tersimpan (${json.aicCharged ?? 150} AIC)`);
         await onReload();
       }
     } catch {
-      setErrorMsg('Koneksi gagal saat menyimpan F09.');
+      setErrorMsg('Koneksi gagal saat menyimpan strategi 7P/SWOT.');
     } finally {
       setSubmitting(false);
     }
@@ -205,14 +205,14 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       });
       const json = await res.json();
       if (!res.ok) {
-        setErrorMsg(json.error || 'Gagal menjalankan Competitor Watch (F10).');
+        setErrorMsg(json.error || 'Gagal menjalankan Competitor Watch.');
       } else {
         const qCount = json.watchResult?.quarantinedListings?.length ?? 0;
-        onToast(`F10 tersimpan (${json.aicCharged ?? 150} AIC) · Karantina: ${qCount}`);
+        onToast(`Competitor Watch tersimpan (${json.aicCharged ?? 150} AIC) · Karantina: ${qCount}`);
         await onReload();
       }
     } catch {
-      setErrorMsg('Koneksi gagal saat menyimpan F10.');
+      setErrorMsg('Koneksi gagal saat menyimpan Competitor Watch.');
     } finally {
       setSubmitting(false);
     }
@@ -235,9 +235,9 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-white border border-warmborder text-[11px]">
         <span className="font-semibold text-espresso flex items-center gap-1.5">
           <Sparkles className="size-3.5 text-terracotta" />
-          {selectedModule === 'F08_STP_POSITIONING' && 'F08 STP & Positioning · Spesialis A14/A15 · 120 AIC / analisis (rekomendasi, bukan keputusan otomatis)'}
-          {selectedModule === 'F09_SWOT_ACTION' && 'F09 7P, SWOT & Action Plan · Spesialis A12/A15 · 150 AIC / strategi (fakta, asumsi & PIC terpisah)'}
-          {selectedModule === 'F10_COMPETITOR_WATCH' && 'F10 Competitor & Listing Watch · Spesialis A11/A13 · 150 AIC / 10 listing (harga minta ≠ transaksi)'}
+          {selectedModule === 'F08_STP_POSITIONING' && 'STP & Positioning · Spesialis A14/A15 · 120 AIC / analisis (rekomendasi, bukan keputusan otomatis)'}
+          {selectedModule === 'F09_SWOT_ACTION' && '7P, SWOT & Action Plan · Spesialis A12/A15 · 150 AIC / strategi (fakta, asumsi & PIC terpisah)'}
+          {selectedModule === 'F10_COMPETITOR_WATCH' && 'Competitor & Listing Watch · Spesialis A11/A13 · 150 AIC / 10 listing (harga minta ≠ transaksi)'}
         </span>
         <span className="text-warmmuted">Project: {projectId}</span>
       </div>
@@ -250,14 +250,35 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       )}
 
       {selectedModule === 'F08_STP_POSITIONING' && (
-        <form onSubmit={handleSubmitF08} className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={stpTitle} onChange={(e) => setStpTitle(e.target.value)} placeholder="Judul analisis STP (opsional)" className="h-8 px-2.5 rounded-lg border border-warmborder" />
-          <input value={stpSegmentName} onChange={(e) => setStpSegmentName(e.target.value)} placeholder="Nama segmen" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={stpNeed} onChange={(e) => setStpNeed(e.target.value)} placeholder="Profil kebutuhan segmen" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={stpGeo} onChange={(e) => setStpGeo(e.target.value)} placeholder="Geografi target" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={stpTargets} onChange={(e) => setStpTargets(e.target.value)} placeholder="Target prioritas (pisahkan ;)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={stpExclusion} onChange={(e) => setStpExclusion(e.target.value)} placeholder="Exclusion rationale (pisahkan ;)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={stpPositioning} onChange={(e) => setStpPositioning(e.target.value)} placeholder="Positioning statement" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
+        <form onSubmit={handleSubmitF08} className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder">
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Judul Analisis STP (Opsional)</span>
+            <input value={stpTitle} onChange={(e) => setStpTitle(e.target.value)} placeholder="Judul analisis STP (opsional)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Nama Segmen</span>
+            <input value={stpSegmentName} onChange={(e) => setStpSegmentName(e.target.value)} placeholder="Nama segmen" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Profil Kebutuhan Segmen</span>
+            <input value={stpNeed} onChange={(e) => setStpNeed(e.target.value)} placeholder="Profil kebutuhan segmen" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Geografi Target</span>
+            <input value={stpGeo} onChange={(e) => setStpGeo(e.target.value)} placeholder="Geografi target" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Target Prioritas (pisahkan ;)</span>
+            <input value={stpTargets} onChange={(e) => setStpTargets(e.target.value)} placeholder="Target prioritas (pisahkan ;)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Alasan Pengecualian Segmen</span>
+            <input value={stpExclusion} onChange={(e) => setStpExclusion(e.target.value)} placeholder="Exclusion rationale (pisahkan ;)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Positioning Statement</span>
+            <input value={stpPositioning} onChange={(e) => setStpPositioning(e.target.value)} placeholder="Positioning statement" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer md:col-span-2 disabled:opacity-60">
             <Plus className="size-3.5" /> {submitting ? 'Menyimpan...' : 'Simpan Analisis STP (120 AIC)'}
           </button>
@@ -265,18 +286,48 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       )}
 
       {selectedModule === 'F09_SWOT_ACTION' && (
-        <form onSubmit={handleSubmitF09} className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={swotTitle} onChange={(e) => setSwotTitle(e.target.value)} placeholder="Judul strategi 7P/SWOT" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" />
-          <input value={sevenPProduct} onChange={(e) => setSevenPProduct(e.target.value)} placeholder="7P - Product" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={sevenPPrice} onChange={(e) => setSevenPPrice(e.target.value)} placeholder="7P - Price" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={sevenPPlace} onChange={(e) => setSevenPPlace(e.target.value)} placeholder="7P - Place" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={sevenPPromo} onChange={(e) => setSevenPPromo(e.target.value)} placeholder="7P - Promotion" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={factsText} onChange={(e) => setFactsText(e.target.value)} placeholder="Fakta terverifikasi (pisahkan ;)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={assumptionsText} onChange={(e) => setAssumptionsText(e.target.value)} placeholder="Asumsi / interpretasi (pisahkan ;)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input value={actionText} onChange={(e) => setActionText(e.target.value)} placeholder="Aksi eksperimen 30 hari" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+        <form onSubmit={handleSubmitF09} className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder">
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Judul Strategi 7P &amp; SWOT</span>
+            <input value={swotTitle} onChange={(e) => setSwotTitle(e.target.value)} placeholder="Judul strategi 7P/SWOT" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">7P - Produk (Product)</span>
+            <input value={sevenPProduct} onChange={(e) => setSevenPProduct(e.target.value)} placeholder="7P - Product" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">7P - Harga (Price)</span>
+            <input value={sevenPPrice} onChange={(e) => setSevenPPrice(e.target.value)} placeholder="7P - Price" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">7P - Lokasi (Place)</span>
+            <input value={sevenPPlace} onChange={(e) => setSevenPPlace(e.target.value)} placeholder="7P - Place" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">7P - Promosi (Promotion)</span>
+            <input value={sevenPPromo} onChange={(e) => setSevenPPromo(e.target.value)} placeholder="7P - Promotion" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Fakta Terverifikasi (pisahkan ;)</span>
+            <input value={factsText} onChange={(e) => setFactsText(e.target.value)} placeholder="Fakta terverifikasi (pisahkan ;)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Asumsi / Interpretasi (pisahkan ;)</span>
+            <input value={assumptionsText} onChange={(e) => setAssumptionsText(e.target.value)} placeholder="Asumsi / interpretasi (pisahkan ;)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Aksi Eksperimen 30 Hari</span>
+            <input value={actionText} onChange={(e) => setActionText(e.target.value)} placeholder="Aksi eksperimen 30 hari" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
           <div className="grid grid-cols-2 gap-2">
-            <input value={actionPic} onChange={(e) => setActionPic(e.target.value)} placeholder="PIC" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-            <input value={actionMetric} onChange={(e) => setActionMetric(e.target.value)} placeholder="Ukuran / KPI" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">Penanggung Jawab (PIC)</span>
+              <input value={actionPic} onChange={(e) => setActionPic(e.target.value)} placeholder="PIC" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+            </label>
+            <label className="space-y-1">
+              <span className="block text-[11px] font-semibold text-warmmuted">Ukuran / KPI</span>
+              <input value={actionMetric} onChange={(e) => setActionMetric(e.target.value)} placeholder="Ukuran / KPI" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+            </label>
           </div>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer md:col-span-2 disabled:opacity-60">
             <Plus className="size-3.5" /> {submitting ? 'Menyimpan...' : 'Simpan 7P, SWOT & Action Plan (150 AIC)'}
@@ -285,19 +336,46 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       )}
 
       {selectedModule === 'F10_COMPETITOR_WATCH' && (
-        <form onSubmit={handleSubmitF10} className="grid grid-cols-1 md:grid-cols-4 gap-2 text-xs bg-white p-3 rounded-xl border border-warmborder">
-          <input value={compTitle} onChange={(e) => setCompTitle(e.target.value)} placeholder="Nama listing kompetitor" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
-          <input value={compUrl} onChange={(e) => setCompUrl(e.target.value)} placeholder="URL sumber (https://...)" className="h-8 px-2.5 rounded-lg border border-warmborder md:col-span-2" required />
-          <input type="number" value={compLt} onChange={(e) => setCompLt(e.target.value)} placeholder="LT (m2)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={compLb} onChange={(e) => setCompLb(e.target.value)} placeholder="LB (m2)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <input type="number" value={compPrice} onChange={(e) => setCompPrice(e.target.value)} placeholder="Harga (IDR)" className="h-8 px-2.5 rounded-lg border border-warmborder" required />
-          <select value={compPriceType} onChange={(e) => setCompPriceType(e.target.value as 'ASKING' | 'TRANSACTION')} className="h-8 px-2.5 rounded-lg border border-warmborder bg-white">
-            <option value="ASKING">Harga Minta (ASKING)</option>
-            <option value="TRANSACTION">Harga Transaksi</option>
-          </select>
-          <input value={compStage} onChange={(e) => setCompStage(e.target.value)} placeholder="Tahap bangun" className="h-8 px-2.5 rounded-lg border border-warmborder" />
-          <input type="date" value={compDate} onChange={(e) => setCompDate(e.target.value)} className="h-8 px-2.5 rounded-lg border border-warmborder" />
-          <input type="number" value={compHttpStatus} onChange={(e) => setCompHttpStatus(e.target.value)} placeholder="HTTP status (200/404)" className="h-8 px-2.5 rounded-lg border border-warmborder" />
+        <form onSubmit={handleSubmitF10} className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">Nama Listing Kompetitor</span>
+            <input value={compTitle} onChange={(e) => setCompTitle(e.target.value)} placeholder="Nama listing kompetitor" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1 md:col-span-2">
+            <span className="block text-[11px] font-semibold text-warmmuted">URL Sumber Listing</span>
+            <input value={compUrl} onChange={(e) => setCompUrl(e.target.value)} placeholder="URL sumber (https://...)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Luas Tanah (m²)</span>
+            <input type="number" value={compLt} onChange={(e) => setCompLt(e.target.value)} placeholder="LT (m2)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Luas Bangunan (m²)</span>
+            <input type="number" value={compLb} onChange={(e) => setCompLb(e.target.value)} placeholder="LB (m2)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Harga (IDR)</span>
+            <input type="number" value={compPrice} onChange={(e) => setCompPrice(e.target.value)} placeholder="Harga (IDR)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Jenis Harga</span>
+            <select value={compPriceType} onChange={(e) => setCompPriceType(e.target.value as 'ASKING' | 'TRANSACTION')} className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white">
+              <option value="ASKING">Harga Minta (ASKING)</option>
+              <option value="TRANSACTION">Harga Transaksi</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Tahap Pembangunan</span>
+            <input value={compStage} onChange={(e) => setCompStage(e.target.value)} placeholder="Tahap bangun" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Tanggal Listing</span>
+            <input type="date" value={compDate} onChange={(e) => setCompDate(e.target.value)} className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Status HTTP</span>
+            <input type="number" value={compHttpStatus} onChange={(e) => setCompHttpStatus(e.target.value)} placeholder="HTTP status (200/404)" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" />
+          </label>
           <button disabled={submitting} type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white font-semibold flex items-center justify-center gap-1 cursor-pointer disabled:opacity-60">
             <Plus className="size-3.5" /> {submitting ? 'Memeriksa...' : 'Simpan & Cek Karantina'}
           </button>
@@ -307,7 +385,7 @@ export const M02StrategyPanel: React.FC<M02StrategyPanelProps> = ({
       {/* Daftar Item Terstruktur */}
       <div className="space-y-2 max-h-72 overflow-y-auto">
         {items.length === 0 ? (
-          <p className="text-xs text-warmmuted italic py-2">Belum ada data {selectedModule} untuk proyek ini.</p>
+          <p className="text-xs text-warmmuted italic py-2">Belum ada data untuk proyek ini.</p>
         ) : (
           items.map((it) => {
             const p = it.payload || {};
