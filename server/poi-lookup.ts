@@ -155,6 +155,78 @@ async function fetchNearbyPoisFromGoogle(
   }
 }
 
+function classifyGeoapifyCategories(categories: string[]): RealPoiItem['category'] | null {
+  const joined = categories.join(',');
+  if (joined.includes('healthcare')) return 'Kesehatan';
+  if (joined.includes('education')) return 'Pendidikan';
+  if (joined.includes('commercial')) return 'Perbelanjaan';
+  if (joined.includes('public_transport') || joined.includes('airport')) return 'Transportasi';
+  if (joined.includes('religion')) return 'Ibadah';
+  if (joined.includes('leisure.park')) return 'Ruang Terbuka';
+  return null;
+}
+
+async function fetchNearbyPoisFromGeoapify(
+  lat: number,
+  lng: number,
+  radiusMeters: number,
+  apiKey: string
+): Promise<RealPoiItem[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const cats = [
+      'healthcare.hospital',
+      'healthcare.clinic_or_praxis',
+      'education.school',
+      'education.university',
+      'commercial.supermarket',
+      'commercial.shopping_mall',
+      'commercial.marketplace',
+      'public_transport.train',
+      'public_transport.bus',
+      'religion.place_of_worship',
+      'leisure.park',
+    ].join(',');
+    const r = Math.min(Math.max(radiusMeters, 500), 10000);
+    const url = `https://api.geoapify.com/v2/places?categories=${encodeURIComponent(cats)}&filter=circle:${lng},${lat},${r}&bias=proximity:${lng},${lat}&limit=20&apiKey=${encodeURIComponent(apiKey)}`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'DeveloperSalesOS/1.0' },
+      signal: controller.signal,
+    });
+    if (!res.ok) return [];
+    const data = (await res.json().catch(() => null)) as { features?: any[] } | null;
+    const seen = new Set<string>();
+    const items: RealPoiItem[] = [];
+    for (const f of data?.features || []) {
+      const props = f?.properties || {};
+      const name = String(props.name || '').trim();
+      const coords = f?.geometry?.coordinates;
+      const pLng = Number(props.lon ?? coords?.[0]);
+      const pLat = Number(props.lat ?? coords?.[1]);
+      if (!name || !Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
+      const category = classifyGeoapifyCategories(Array.isArray(props.categories) ? props.categories : []);
+      if (!category) continue;
+      const key = name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const distanceKm = haversineDistanceKm(lat, lng, pLat, pLng);
+      items.push({
+        name,
+        category,
+        distanceKm,
+        driveMinutes: estimateDriveMinutes(distanceKm),
+      });
+    }
+    items.sort((a, b) => a.distanceKm - b.distanceKm);
+    return items.slice(0, 20);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function haversineDistanceKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const toRad = (deg: number) => (deg * Math.PI) / 180;
   const R = 6371;
@@ -208,6 +280,16 @@ export async function fetchNearbyPoisFromOsm(
       poiCache.set(cacheKey, { ts: Date.now(), items: googleItems });
       await writeDbPoiCache(cacheKey, googleItems, 'google_places');
       return googleItems;
+    }
+  }
+
+  const geoapifyKey = String(process.env.GEOAPIFY_API_KEY || '').trim();
+  if (geoapifyKey) {
+    const geoItems = await fetchNearbyPoisFromGeoapify(lat, lng, radiusMeters, geoapifyKey);
+    if (geoItems.length >= 3) {
+      poiCache.set(cacheKey, { ts: Date.now(), items: geoItems });
+      await writeDbPoiCache(cacheKey, geoItems, 'geoapify');
+      return geoItems;
     }
   }
 

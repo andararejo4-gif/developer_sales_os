@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-331 | 2026-12-15 | Tambah Adapter Geoapify Places v2 di Lookup POI
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/poi-lookup.ts` (tambah `fetchNearbyPoisFromGeoapify` via `api.geoapify.com/v2/places` dengan `GEOAPIFY_API_KEY` + simpan ke `sales_os.poi_cache`, fallback otomatis ke Photon & Overpass)
+- Alasan/keputusan: pakai Geoapify Free tier (3.000 credit/hari tanpa kartu kredit) karena Google Cloud Billing menolak kartu debit (`OR_BACR2_59`)
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts` (9.28 MB)
+- Berikutnya: isi `GEOAPIFY_API_KEY` di `.env` VPS setelah user membuat API key di `myprojects.geoapify.com`
+
 ## P-330 | 2026-12-15 | Tambah Adapter Google Places API (New) + Cache DB PostgreSQL di Lookup POI
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
