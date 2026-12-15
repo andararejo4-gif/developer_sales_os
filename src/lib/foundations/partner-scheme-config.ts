@@ -49,14 +49,14 @@ export const DEFAULT_PARTNER_CONFIG: PartnerSchemeCustomConfig = {
   updatedAt: new Date().toISOString(),
   referralPartner: {
     feeType: 'PERCENTAGE',
-    defaultAmount: 0.5,
+    defaultAmount: 1,
     minFee: 0.25,
     maxFee: 2,
-    description: 'Ringan, hanya share link/QR/form consent, komisi persentase 0,5% saat akad.',
+    description: 'Ringan, hanya share link/QR/form consent, komisi persentase 1% saat akad.',
     autoApprovePayoutThreshold: 5000000,
   },
   salesPartner: {
-    commissionPercent: 1.75,
+    commissionPercent: 1.5,
     inhouseOverridePercent: 0.5,
     slaFirstResponseMinutes: 15,
     claimWindowDays: 30,

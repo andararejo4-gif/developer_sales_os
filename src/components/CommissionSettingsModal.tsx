@@ -119,7 +119,7 @@ export function CommissionSettingsModal({
   const [toast, setToast] = useState<string | null>(null);
   // Komisi mitra eksternal (sumber: partner_scheme_configs via /api/partner-config)
   const [partnerRates, setPartnerRates] = useState<{ referral: number; salesPartner: number }>({
-    referral: 0.5,
+    referral: 1,
     salesPartner: 1.5,
   });
   const [partnerBaseConfig, setPartnerBaseConfig] = useState<Record<string, any> | null>(null);
@@ -184,11 +184,11 @@ export function CommissionSettingsModal({
         if (!isPlainCfg) return;
         setPartnerBaseConfig(cfg);
         setPartnerRates({
-          referral: Number(cfg?.referralPartner?.defaultAmount ?? 0.5),
+          referral: Number(cfg?.referralPartner?.defaultAmount ?? 1),
           salesPartner: Number(cfg?.salesPartner?.commissionPercent ?? 1.5),
         });
       } catch {
-        // Fallback ke default 0,5% & 1,5%
+        // Fallback ke default 1% & 1,5%
       }
     })();
     return () => {
@@ -432,7 +432,7 @@ export function CommissionSettingsModal({
             <div>
               <h4 className="font-extrabold text-espresso text-xs">Komisi Mitra Eksternal (%) — Di Luar Pagu 3,5%</h4>
               <p className="text-[11px] text-warmmuted">
-                Dipisahkan dari pagu internal. Jika Mitra/SP membawa &amp; menemani lead sampai closing mendapat tarif Sales Partner (1,5%) dan sisanya dari porsi SE dialokasikan ke SE di atasnya; Referral mendapat 0,5%.
+                Dipisahkan dari pagu internal. Jika Mitra/SP membawa &amp; menemani lead sampai closing mendapat tarif Sales Partner (1,5%) dan sisanya dari porsi SE dialokasikan ke SE di atasnya; Referral mendapat 1%.
               </p>
             </div>
             <div className="grid grid-cols-2 gap-3">

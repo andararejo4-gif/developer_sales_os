@@ -37,7 +37,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
   });
   const [partnerRates, setPartnerRates] = useState<{ salesPartner: number; referral: number }>({
     salesPartner: 1.5,
-    referral: 0.5,
+    referral: 1,
   });
   const [partnerBaseConfig, setPartnerBaseConfig] = useState<Record<string, unknown> | null>(null);
   const [rows, setRows] = useState<PaymentCommissionRow[]>([]);
@@ -89,7 +89,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
           setPartnerBaseConfig(cfg as Record<string, unknown>);
           setPartnerRates({
             salesPartner: Number((cfg as Record<string, any>)?.salesPartner?.commissionPercent ?? 1.5),
-            referral: Number((cfg as Record<string, any>)?.referralPartner?.defaultAmount ?? 0.5),
+            referral: Number((cfg as Record<string, any>)?.referralPartner?.defaultAmount ?? 1),
           });
         }
       }
@@ -348,7 +348,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
             Komisi Mitra (Sales Partner) &amp; Referral (%)
           </h2>
           <p className="text-xs text-warmmuted mt-1">
-            Dipisahkan dari pagu 3,5% agar tidak bentrok dengan skema internal. Jika Mitra/SP membawa &amp; menemani lead sampai closing, Mitra mendapat tarif Mitra dan sisanya dari porsi SE dialokasikan untuk SE di atasnya.
+            Dipisahkan dari pagu 3,5% agar tidak bentrok dengan skema internal. Jika Mitra/SP membawa &amp; menemani lead sampai closing, Mitra mendapat tarif Mitra dan sisanya dari porsi SE dialokasikan untuk SE di atasnya; jika hanya kirim lead (Referral), mendapat tarif Referral (1%).
           </p>
         </div>
 
