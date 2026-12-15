@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-345 | 2026-12-15 | Hapus R2OperationsWorkbench dari Dashboard SUPERADMIN_IT
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (hapus render `<R2OperationsWorkbench />` dari blok `role === 'SUPERADMIN_IT'`; tetap dipertahankan untuk role `IT` developer, `ADMIN`, `SM`, `SE`)
+- Alasan/keputusan: Top-up AIC & 6 Rantai Modul Terhubung bersifat operasional per proyek/tenant, tidak relevan di `SUPERADMIN_IT` internal platform.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-344 | 2026-12-15 | Hapus Kolom Tabel di Audit Log 100% IT Developer
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

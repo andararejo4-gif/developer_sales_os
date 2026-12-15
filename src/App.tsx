@@ -5735,12 +5735,6 @@ export default function App() {
                 setToast(`Mode Bantuan Aktif: Masuk sebagai ${u.name} (${u.roleLabel})`);
               }}
             />
-            {activeSection !== 'it-permissions' &&
-              activeSection !== 'it-knowledge' &&
-              activeSection !== 'knowledge-ai' &&
-              activeSection !== 'it-hierarchy' && (
-                <R2OperationsWorkbench role={role} projectId={activeProjectId} projectName="Platform Developer Sales OS" />
-              )}
             </div>
           )}
         </div>
