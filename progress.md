@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-336 | 2026-12-15 | Tambah Rekam Suara & Salin Laporan WA (Call Report) di Pipeline Mode Sederhana
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/simple/SimplePipelinePage.tsx` (tambah `Rekam Suara ke Catatan` via `SpeechRecognition` `id-ID` pada modal Edit Lead, perbesar textarea `Catatan Sales` ke `rows={4}` `min-h-[112px]`, dan tambah tombol `Salin Laporan WA` di modal Detail & modal Edit Lead)
+- Alasan/keputusan: samakan fitur rekam suara & salin laporan call report di halaman Pipeline Tim Mode Sederhana dengan Mode Lanjutan
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.99s`)
+- Berikutnya: -
+
 ## P-335 | 2026-12-15 | Tambah Tab "Absen & GPS Saya" di Halaman "Absen & Tim" (/kinerja-se) untuk SM/Admin
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

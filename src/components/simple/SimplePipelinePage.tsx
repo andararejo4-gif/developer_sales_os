@@ -1,10 +1,14 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
   CalendarCheck2,
+  Check,
   CheckCircle2,
+  Copy,
   Eye,
   MessageCircle,
+  Mic,
+  MicOff,
   Pencil,
   Phone,
   Plus,
@@ -150,6 +154,119 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   });
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<SimpleLeadItem | null>(null);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+  const [isRecordingNotes, setIsRecordingNotes] = useState(false);
+  const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
+  const [waReportCopied, setWaReportCopied] = useState(false);
+  const notesRecognitionRef = useRef<any>(null);
+
+  const stopVoiceRecording = useCallback(() => {
+    try {
+      notesRecognitionRef.current?.stop?.();
+    } catch {
+      /* abaikan */
+    }
+    notesRecognitionRef.current = null;
+    setIsRecordingNotes(false);
+  }, []);
+
+  useEffect(() => () => stopVoiceRecording(), [stopVoiceRecording]);
+
+  const toggleNotesVoiceRecording = () => {
+    if (isRecordingNotes) {
+      stopVoiceRecording();
+      return;
+    }
+    setVoiceNoteError(null);
+    const w = window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any };
+    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
+    if (!SpeechRec) {
+      setVoiceNoteError('Browser tidak mendukung rekam suara otomatis. Gunakan Chrome/Edge atau ketik langsung.');
+      return;
+    }
+    try {
+      const rec = new SpeechRec();
+      rec.lang = 'id-ID';
+      rec.continuous = true;
+      rec.interimResults = false;
+      rec.onresult = (ev: any) => {
+        const parts: string[] = [];
+        for (let i = ev.resultIndex ?? 0; i < (ev.results?.length || 0); i++) {
+          const t = String(ev.results[i]?.[0]?.transcript || '').trim();
+          if (t) parts.push(t);
+        }
+        const chunk = parts.join(' ').trim();
+        if (chunk) {
+          setEditDraft((prev) => ({
+            ...prev,
+            salesNotes: prev.salesNotes.trim() ? `${prev.salesNotes.trim()}\n${chunk}` : chunk,
+          }));
+        }
+      };
+      rec.onerror = (ev: any) => {
+        setVoiceNoteError(
+          ev?.error === 'not-allowed'
+            ? 'Izin mikrofon ditolak. Aktifkan izin mikrofon di browser.'
+            : 'Rekam suara terhenti. Silakan coba lagi.'
+        );
+        setIsRecordingNotes(false);
+      };
+      rec.onend = () => setIsRecordingNotes(false);
+      notesRecognitionRef.current = rec;
+      rec.start();
+      setIsRecordingNotes(true);
+    } catch {
+      setVoiceNoteError('Gagal memulai mikrofon.');
+      setIsRecordingNotes(false);
+    }
+  };
+
+  const copyLeadWaReport = async (payload: {
+    fullName: string;
+    phoneWa: string;
+    domicile: string;
+    source: string;
+    unitInterest: string;
+    paymentScheme: string;
+    nextActionDate?: string;
+    salesNotes: string;
+    grade?: string;
+    bantTotal?: number;
+  }) => {
+    const todayLabel = new Date().toLocaleDateString('id-ID', {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      timeZone: 'Asia/Jakarta',
+    });
+    const text = [
+      `*CALL REPORT LEAD — ${projectName.toUpperCase()}*`,
+      `Hari/Tgl: ${todayLabel}`,
+      `Nama Lead: ${payload.fullName || '-'}`,
+      `No. WA: ${payload.phoneWa || '-'}`,
+      `Domisili: ${payload.domicile || '-'}`,
+      `Asal / Sumber: ${payload.source || '-'}`,
+      `Unit Minat: ${payload.unitInterest || '-'}`,
+      `Skema Bayar: ${payload.paymentScheme || '-'}`,
+      payload.bantTotal !== undefined ? `Skor BANT: ${payload.bantTotal}/12${payload.grade ? ` (Grade ${payload.grade})` : ''}` : null,
+      payload.nextActionDate ? `Rencana Tindak Lanjut: ${payload.nextActionDate}` : null,
+      `Catatan / Hasil Kontak:\n${payload.salesNotes.trim() || '-'}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    setWaReportCopied(true);
+    window.setTimeout(() => setWaReportCopied(false), 2500);
+  };
 
   const normalizedRole = String(role || '').toUpperCase();
   const isSeOnly = normalizedRole === 'SE';
@@ -782,6 +899,27 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               </button>
               <button
                 type="button"
+                onClick={() =>
+                  void copyLeadWaReport({
+                    fullName: detailLead.full_name,
+                    phoneWa: detailLead.phone_wa,
+                    domicile: detailLead.domicile || '-',
+                    source: detailLead.source || '-',
+                    unitInterest: detailLead.unit_interest || detailLead.cluster_interest || '-',
+                    paymentScheme: detailLead.payment_scheme || '-',
+                    nextActionDate: detailLead.next_action_date ? String(detailLead.next_action_date).slice(0, 10) : '',
+                    salesNotes: detailLead.sales_notes || '',
+                    grade: detailLead.grade,
+                    bantTotal: detailLead.bant_total,
+                  })
+                }
+                className="col-span-2 min-h-[46px] px-4 rounded-xl border-2 border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                {waReportCopied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4 text-terracotta" />}
+                <span>{waReportCopied ? 'Laporan WA Tersalin!' : 'Salin Laporan WA (Call Report)'}</span>
+              </button>
+              <button
+                type="button"
                 onClick={() => setConfirmDeleteLead(detailLead)}
                 className="col-span-2 min-h-[48px] px-4 rounded-xl border-2 border-rose-300 bg-rose-50 text-rose-800 text-base font-extrabold inline-flex items-center justify-center gap-2 hover:bg-rose-100"
               >
@@ -941,31 +1079,66 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                 </div>
               )}
               <div>
-                <label htmlFor="edit-lead-notes" className="block text-sm font-bold text-espresso mb-1">
-                  Catatan Sales
-                </label>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <label htmlFor="edit-lead-notes" className="block text-sm font-bold text-espresso">
+                    Catatan Sales (Hasil Kontak / Kunjungan)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={toggleNotesVoiceRecording}
+                    className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
+                      isRecordingNotes
+                        ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
+                        : 'bg-sandstone hover:bg-warmborder text-espresso border-warmborder'
+                    }`}
+                  >
+                    {isRecordingNotes ? <MicOff className="size-3.5" /> : <Mic className="size-3.5 text-terracotta" />}
+                    <span>{isRecordingNotes ? 'Berhenti Rekam' : 'Rekam Suara ke Catatan'}</span>
+                  </button>
+                </div>
+                {voiceNoteError && (
+                  <p className="text-xs font-semibold text-rose-700 mb-1.5">{voiceNoteError}</p>
+                )}
                 <textarea
                   id="edit-lead-notes"
-                  rows={3}
+                  rows={4}
                   value={editDraft.salesNotes}
                   onChange={(e) => setEditDraft((p) => ({ ...p, salesNotes: e.target.value }))}
-                  className="w-full p-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
+                  placeholder="Ceritakan hasil telepon, survei, kebutuhan, budget, atau tekan Rekam Suara..."
+                  className="w-full min-h-[112px] resize-y p-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
                 />
               </div>
             </div>
 
-            <div className="flex gap-3 pt-2">
+            <div className="flex flex-wrap gap-2.5 pt-2">
               <button
                 type="button"
-                onClick={() => setEditingLead(null)}
-                className="min-h-[52px] px-5 rounded-2xl border-2 border-warmborder bg-white text-espresso text-base font-bold"
+                onClick={() => {
+                  stopVoiceRecording();
+                  setEditingLead(null);
+                }}
+                className="min-h-[52px] px-5 rounded-2xl border-2 border-warmborder bg-white text-espresso text-base font-bold cursor-pointer"
               >
                 Batal
               </button>
               <button
+                type="button"
+                onClick={() =>
+                  void copyLeadWaReport({
+                    ...editDraft,
+                    grade: editingLead.grade,
+                    bantTotal: editingLead.bant_total,
+                  })
+                }
+                className="min-h-[52px] px-4 rounded-2xl border-2 border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                {waReportCopied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4 text-terracotta" />}
+                <span>{waReportCopied ? 'Tersalin!' : 'Salin Laporan WA'}</span>
+              </button>
+              <button
                 type="submit"
                 disabled={updatingId === editingLead.id}
-                className="flex-1 min-h-[52px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50"
+                className="flex-1 min-h-[52px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 {updatingId === editingLead.id ? 'Menyimpan...' : 'Simpan Perubahan'}
               </button>
