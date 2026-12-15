@@ -1855,7 +1855,7 @@ export default function App() {
               }`}
             >
               <HeartHandshake className="size-4 shrink-0" />
-              <span>99 Keunggulan Unit</span>
+              <span>Keunggulan Unit</span>
             </button>
           </div>
         )}
@@ -2322,7 +2322,7 @@ export default function App() {
                 }`}
               >
                 <HeartHandshake className="size-4 shrink-0" />
-                <span>Surat Cinta 99 Keunggulan</span>
+                <span>Surat Cinta Keunggulan</span>
               </button>
             )}
             {canReadFeature('vault') && (
@@ -2525,7 +2525,7 @@ export default function App() {
               }`}
             >
               <HeartHandshake className="size-4 shrink-0" />
-              <span>Surat Cinta 99 Keunggulan</span>
+              <span>Surat Cinta Keunggulan</span>
             </button>
             {role !== 'SM' && role !== 'ADMIN' && (
               <button
@@ -3127,7 +3127,7 @@ export default function App() {
               </button>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
                 {[
-                  { id: 'surat_cinta' as const, label: 'Surat Cinta 99' },
+                  { id: 'surat_cinta' as const, label: 'Surat Cinta' },
                   { id: 'riset' as const, label: 'Riset Pasar' },
                   { id: 'target' as const, label: 'Target Penjualan' },
                   { id: 'kalender' as const, label: 'Kalender Konten' },
@@ -6345,7 +6345,7 @@ export default function App() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-espresso">
                   <div className="flex items-center gap-2 p-2 bg-white rounded-xl border border-warmborder/80">
                     <CheckCircle2 className="size-4 text-olive shrink-0" />
-                    <span><strong>Surat Cinta 99 Keunggulan</strong> (narasi kurasi)</span>
+                    <span><strong>Surat Cinta Keunggulan</strong> (narasi kurasi)</span>
                   </div>
                   <div className="flex items-center gap-2 p-2 bg-white rounded-xl border border-warmborder/80">
                     <CheckCircle2 className="size-4 text-olive shrink-0" />

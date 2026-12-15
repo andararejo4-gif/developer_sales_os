@@ -163,12 +163,12 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     SALES_PARTNER: [
       { label: 'Pricelist Proyek', onClick: actions.onOpenPricelist, href: '#pricelist', icon: ReceiptText },
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
-      { label: '99 Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
+      { label: 'Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
       { label: 'Pipeline Lead', onClick: actions.onOpenCrm, href: '#pipeline', icon: Users },
     ],
     CLIPPER: [
       { label: 'Brosur & Materi Promo', onClick: actions.onOpenKb, href: '#kb', icon: Database },
-      { label: '99 Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
+      { label: 'Keunggulan Unit', onClick: actions.onOpenLoveLetter, href: '#surat-cinta', icon: HeartHandshake },
     ],
     LANDOWNER: [],
   };
@@ -179,7 +179,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Rute Harian Canvassing', subtitle: 'Titik kunjungan & input rute mandiri', icon: MapPin, onClick: actions.onOpenDailyRoute, tone: 'terracotta' },
     { label: 'Absen, GPS, Call', subtitle: 'Presensi GPS, bukti foto & log panggilan', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
     { label: 'Materi, Brosur & Simulasi', subtitle: 'Spesifikasi, siteplan, harga & simulasi KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
-    { label: 'Surat Cinta 99 Keunggulan', subtitle: 'Materi storytelling & 99 nilai jual proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
+    { label: 'Surat Cinta Keunggulan', subtitle: 'Materi storytelling & 99 nilai jual proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
     { label: 'Dokumen Vault Pembeli', subtitle: 'Semua berkas konsumen tersimpan terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
@@ -198,7 +198,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'CRM & Pipeline (7 Stage)', subtitle: 'Prospek aktif & jadwal follow-up', icon: Users, onClick: actions.onOpenCrm, tone: 'terracotta' },
     { label: 'Aturan Komisi Penjualan', subtitle: 'Skema pembagian komisi 100%', icon: Percent, onClick: actions.onOpenCommission, tone: 'olive' },
     { label: 'Materi, Brosur & Simulasi', subtitle: 'Fakta terverifikasi & kuis produk', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
-    { label: 'Surat Cinta 99 Keunggulan', subtitle: 'Dokumen keunggulan proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
+    { label: 'Surat Cinta Keunggulan', subtitle: 'Dokumen keunggulan proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
     { label: 'Dokumen Vault Pembeli', subtitle: 'Semua berkas konsumen tersimpan terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },

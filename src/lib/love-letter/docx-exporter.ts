@@ -19,7 +19,7 @@ export async function generateLoveLetterDocx(
       spacing: { before: 200, after: 100 },
       children: [
         new TextRun({
-          text: "SURAT CINTA 99 KEUNGGULAN",
+          text: "SURAT CINTA KEUNGGULAN",
           bold: true,
           size: 36, // 18pt
           color: "B45309", // terracotta
@@ -73,7 +73,7 @@ export async function generateLoveLetterDocx(
       spacing: { after: 400 },
       children: [
         new TextRun({
-          text: `Setiap hunian yang kami bangun bukan sekadar kompilasi dinding, atap, dan tanah kavling. Ini adalah kanvas tempat memori keluarga Anda dirajut. Di balik setiap sudut ${projectName}, terdapat dedikasi rancang bangun, presisi material, dan kenyamanan lingkungan yang kami kurasi secara menyeluruh. Dokumen ini merangkum 99 keunggulan nyata—faktual, terukur, dan bebas dari janji berlebihan—sebagai panduan bagi Anda dalam memilih ruang hidup terbaik untuk masa depan keluarga tercinta.`,
+          text: `Setiap hunian yang kami bangun bukan sekadar kompilasi dinding, atap, dan tanah kavling. Ini adalah kanvas tempat memori keluarga Anda dirajut. Di balik setiap sudut ${projectName}, terdapat dedikasi rancang bangun, presisi material, dan kenyamanan lingkungan yang kami kurasi secara menyeluruh. Dokumen ini merangkum ${points.length} keunggulan nyata—faktual, terukur, dan bebas dari janji berlebihan—sebagai panduan bagi Anda dalam memilih ruang hidup terbaik untuk masa depan keluarga tercinta.`,
           size: 22,
           color: "1C1917",
           font: "Plus Jakarta Sans"

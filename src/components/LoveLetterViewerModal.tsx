@@ -303,7 +303,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
       const a = document.createElement('a');
       a.href = url;
       const safeProjectName = projectName.replace(/[^a-zA-Z0-9]/g, '_');
-      a.download = `Surat_Cinta_99_Keunggulan_${safeProjectName}.docx`;
+      a.download = `Surat_Cinta_Keunggulan_${safeProjectName}.docx`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -348,10 +348,10 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="size-6 rounded-md bg-terracotta text-white font-extrabold text-xs grid place-items-center shrink-0">
-                  99
+                  <Sparkles className="size-3.5" />
                 </span>
                 <h2 className="text-base sm:text-lg font-extrabold text-espresso leading-snug">
-                  Surat Cinta 99 Keunggulan
+                  Surat Cinta Keunggulan
                 </h2>
               </div>
               <p className="text-xs text-warmmuted mt-0.5 leading-relaxed">
@@ -414,9 +414,9 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
               <BookOpen className="size-8 text-warmmuted" />
             </div>
             <div>
-              <h3 className="text-base font-extrabold text-espresso">Belum ada surat cinta 99 keunggulan</h3>
+              <h3 className="text-base font-extrabold text-espresso">Belum ada surat cinta keunggulan</h3>
               <p className="text-xs text-warmmuted mt-1 max-w-md mx-auto leading-relaxed">
-                Surat cinta 99 keunggulan kurasi nilai kehidupan belum digenerate untuk <strong>{projectName}</strong>. Masukkan titik koordinat GPS, e-katalog, dan pricelist proyek untuk memicu narasi faktual.
+                Surat cinta keunggulan kurasi nilai kehidupan belum digenerate untuk <strong>{projectName}</strong>. Masukkan titik koordinat GPS, e-katalog, dan pricelist proyek untuk memicu narasi faktual.
               </p>
             </div>
             {regenError && (
@@ -431,7 +431,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
               className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 disabled:opacity-60 cursor-pointer shadow-xs inline-flex items-center gap-2"
             >
               <Sparkles className="size-4" />
-              <span>{isRegenerating ? 'Sedang Menyusun 99 Keunggulan...' : 'Generate 99 Keunggulan Proyek Ini'}</span>
+              <span>{isRegenerating ? 'Sedang Menyusun Keunggulan...' : 'Generate Keunggulan Proyek Ini'}</span>
             </button>
           </div>
         ) : (
@@ -452,7 +452,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
                   }`}
                 >
                   <FileText className="size-3.5" />
-                  <span>Narasi Surat Cinta (99 Poin)</span>
+                  <span>Narasi Surat Cinta ({points.length} Poin)</span>
                 </button>
                 {canVerifyLegal && (
                   <button
@@ -642,7 +642,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
         <div className="p-4 border-t border-warmborder bg-sandstone/50 flex items-center justify-between text-xs text-warmmuted shrink-0">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="size-4 text-olive" />
-            <span>Menampilkan {filteredPoints.length} dari 99 Poin Editorial</span>
+            <span>Menampilkan {filteredPoints.length} dari {points?.length || 0} Poin Editorial</span>
           </div>
           <div className="flex items-center gap-2 sm:hidden">
             <button

@@ -70,7 +70,7 @@ const ITEM: Record<string, UxNavItem> = {
   portalLahan: { id: 'portal-lahan', label: 'Portal Pemilik Lahan', view: 'dashboard', icon: 'home' },
   campaign: { id: 'campaign', label: 'Kampanye Iklan', view: 'dashboard', icon: 'chart' },
   brosur: { id: 'brosur', label: 'Brosur & Promo', view: 'kb', icon: 'database' },
-  keunggulan: { id: 'keunggulan', label: '99 Keunggulan', view: 'surat_cinta', icon: 'book' },
+  keunggulan: { id: 'keunggulan', label: 'Surat Cinta', view: 'surat_cinta', icon: 'book' },
   tenant: { id: 'tenant', label: 'Proyek & Tenant', view: 'control_tower', icon: 'layers' },
 };
 

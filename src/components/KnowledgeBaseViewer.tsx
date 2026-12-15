@@ -92,7 +92,7 @@ export const KnowledgeBaseViewer: React.FC<{
           category: cat,
           key: title,
           value: desc || title,
-          source_citation: `Surat Cinta 99 — ${projectName}`,
+          source_citation: `Surat Cinta — ${projectName}`,
           status: 'terverifikasi',
           confidence: 0.95,
           boleh_publik: true,

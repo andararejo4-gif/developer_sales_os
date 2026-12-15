@@ -34,7 +34,7 @@ export const DireksiMultiProjectView: React.FC<DireksiMultiProjectViewProps> = (
       total_units: 30,
       city: 'Sukoharjo / Solo Baru',
       documents: [
-        { type: 'surat_cinta_99', title: 'Surat Cinta 99 Keunggulan', version: 1, publishedDate: '19 Nov 2026', status: 'READY', isFree: true },
+        { type: 'surat_cinta_99', title: 'Surat Cinta Keunggulan', version: 1, publishedDate: '19 Nov 2026', status: 'READY', isFree: true },
         { type: 'kartu_produk', title: 'Kartu Produk 1 Halaman', version: 1, publishedDate: '19 Nov 2026', status: 'READY', isFree: false },
         { type: 'riset_pasar', title: 'Riset Pasar (Radius 25km)', version: 1, publishedDate: '19 Nov 2026', status: 'READY', isFree: false },
         { type: 'target_penjualan', title: 'Target Penjualan 100% Sold Out', version: 1, publishedDate: '19 Nov 2026', status: 'READY', isFree: false },
@@ -50,7 +50,7 @@ export const DireksiMultiProjectView: React.FC<DireksiMultiProjectViewProps> = (
       total_units: 24,
       city: 'Solo Baru Utara',
       documents: [
-        { type: 'surat_cinta_99', title: 'Surat Cinta 99 Keunggulan', version: 1, publishedDate: '18 Nov 2026', status: 'READY', isFree: true },
+        { type: 'surat_cinta_99', title: 'Surat Cinta Keunggulan', version: 1, publishedDate: '18 Nov 2026', status: 'READY', isFree: true },
         { type: 'kartu_produk', title: 'Kartu Produk 1 Halaman', version: 1, publishedDate: '18 Nov 2026', status: 'READY', isFree: false },
         { type: 'riset_pasar', title: 'Riset Pasar (Radius 25km)', version: 0, publishedDate: '-', status: 'NOT_CREATED', isFree: false },
         { type: 'target_penjualan', title: 'Target Penjualan 100% Sold Out', version: 0, publishedDate: '-', status: 'NOT_CREATED', isFree: false },

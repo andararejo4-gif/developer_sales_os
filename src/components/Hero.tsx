@@ -31,7 +31,7 @@ export const Hero: React.FC<HeroProps> = ({ onOpenWizard, onScrollToCaseStudy })
             </h1>
 
             <p className="mt-4 sm:mt-5 text-base sm:text-lg text-warmmuted leading-relaxed max-w-2xl">
-              Cukup masukkan brosur, pricelist, dan titik koordinat. Sistem menghasilkan draf Surat Cinta hingga 99 Keunggulan, riset pasar radius 25 km, kalender konten, hingga rute lapangan tim sales yang siap diverifikasi.
+              Cukup masukkan brosur, pricelist, dan titik koordinat. Sistem menghasilkan draf Surat Cinta Keunggulan, riset pasar radius 25 km, kalender konten, hingga rute lapangan tim sales yang siap diverifikasi.
             </p>
 
             <div className="mt-3 p-3 rounded-md bg-sandstone/80 border border-warmborder text-xs text-warmmuted leading-relaxed max-w-2xl">

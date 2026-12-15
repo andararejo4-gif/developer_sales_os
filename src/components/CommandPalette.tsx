@@ -69,8 +69,8 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
     {
       id: 'love-letter',
       category: 'Fitur',
-      title: 'Surat Cinta 99 Keunggulan',
-      subtitle: 'Dokumen narasi editorial 99 poin faktual',
+      title: 'Surat Cinta Keunggulan',
+      subtitle: 'Dokumen narasi editorial keunggulan faktual',
       icon: HeartHandshake,
       action: () => { onClose(); onOpenLoveLetter(); }
     },

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-334 | 2026-12-15 | Ganti Label "Surat Cinta 99 Keunggulan" Menjadi "Surat Cinta Keunggulan" & Hitungan Poin Dinamis
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/LoveLetterViewerModal.tsx`, `src/components/JalurProyek.tsx`, `src/App.tsx`, `src/lib/ux/nav-config.ts`, `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/CommandPalette.tsx`, `src/components/DireksiMultiProjectView.tsx`, `src/components/Hero.tsx`, `src/components/KnowledgeBaseViewer.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/lib/love-letter/docx-exporter.ts`, `src/lib/love-letter/html-exporter.ts`, `src/lib/love-letter/validator.ts`
+- Alasan/keputusan: hapus janji angka 99 di UI, export Word/HTML, dan validator; tampilkan jumlah poin aktual (`points.length`) seadanya tanpa memaksakan 99 jika fakta proyek lebih sedikit
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 4.16s`)
+- Berikutnya: -
+
 ## P-333 | 2026-12-15 | Fix Crash "Cannot read properties of undefined (reading 'map')" di PlaybookViewer
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

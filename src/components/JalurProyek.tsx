@@ -91,9 +91,9 @@ export const PIPELINE_STAGES: ProjectStageItem[] = [
   {
     key: "surat_cinta_99",
     order: 2,
-    title: "Surat Cinta 99 Keunggulan",
+    title: "Surat Cinta Keunggulan",
     description:
-      "Narasi editorial emosional & 99 poin faktual terkurasi (Gratis selamanya).",
+      "Narasi editorial emosional & poin keunggulan faktual terkurasi sesuai data proyek (Gratis selamanya).",
     isFree: true,
     phase: "Fase 1",
     status: "READY",
@@ -854,7 +854,7 @@ export function JalurProyek({
           <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
             {[
               { key: "input", label: "Input Dokumen" },
-              { key: "surat_cinta_99", label: "Surat Cinta 99" },
+              { key: "surat_cinta_99", label: "Surat Cinta" },
               { key: "riset_pasar", label: "Riset Pasar" },
               { key: "target_penjualan", label: "Target Penjualan" },
               { key: "kalender_konten", label: "Kalender Konten" },

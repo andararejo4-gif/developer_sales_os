@@ -58,21 +58,8 @@ export function validateLoveLetter(points: LoveLetterPoint[]): ValidationResult 
     });
   }
 
-  // Hitung Gap jika fakta kurang dari 99 (Blueprint v1.2: "sampai 99; fakta kurang = gap, bukan diisi fiktif")
-  const gapCount = Math.max(0, 99 - points.length);
-  if (gapCount > 0) {
-    warnings.push({
-      type: 'warning',
-      rule: 'Kesenjangan Fakta (Data Gap)',
-      message: `Dokumen memiliki ${points.length} poin bersumber. Terdapat gap ${gapCount} keunggulan yang membutuhkan konfirmasi data faktual tambahan.`
-    });
-
-    gaps.push({
-      category: 'Fasilitas & Spesifikasi Tambahan',
-      missingCount: gapCount,
-      neededDataPrompt: `Butuh data tambahan: ${gapCount} poin spesifikasi/fasilitas/legalitas dari developer untuk melengkapi hingga 99 keunggulan.`
-    });
-  }
+  // Acuan maksimal 99 poin; bila fakta tersedia lebih sedikit, tulis seadanya tanpa memaksakan 99.
+  const gapCount = 0;
 
   // Periksa per poin
   let passedCount = 0;
@@ -145,9 +132,7 @@ export function validateLoveLetter(points: LoveLetterPoint[]): ValidationResult 
 
   const isValid = errors.length === 0 && points.length > 0;
   const summary = isValid 
-    ? (gapCount === 0 
-        ? `Lolos Guardrail Sempurna: Tepat 99 poin tervalidasi bebas dari kata terlarang.`
-        : `Lolos Guardrail Bersumber: ${points.length} poin tervalidasi. Teridentifikasi gap ${gapCount} data yang dilaporkan secara transparan.`)
+    ? `Lolos Guardrail Bersumber: ${points.length} poin faktual tervalidasi bebas dari kata terlarang.`
     : `Gagal Validasi: Ditemukan ${errors.length} pelanggaran guardrail.`;
 
   return {

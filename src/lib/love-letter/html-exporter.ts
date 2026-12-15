@@ -46,7 +46,7 @@ export function generateLoveLetterHtml(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Surat Cinta 99 Keunggulan — ${projectName}</title>
+  <title>Surat Cinta Keunggulan — ${projectName}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
@@ -84,13 +84,13 @@ export function generateLoveLetterHtml(
         Dokumen Kurasi Resmi Proyek
       </span>
       <h1 class="text-3xl md:text-5xl font-extrabold text-[#1C1917] tracking-tight mb-2">
-        SURAT CINTA 99 KEUNGGULAN
+        SURAT CINTA KEUNGGULAN
       </h1>
       <p class="text-xl md:text-2xl font-bold text-[#B45309] mb-4">
         ${projectName}
       </p>
       <p class="text-xs md:text-sm text-[#78716C] max-w-xl mx-auto">
-        Koleksi 99 Keunggulan Nyata &amp; Faktual Berkelanjutan · Dikurasi oleh Tim Rancang Bangun ${developerName} · ${city}
+        Koleksi ${points.length} Keunggulan Nyata &amp; Faktual Berkelanjutan · Dikurasi oleh Tim Rancang Bangun ${developerName} · ${city}
       </p>
     </header>
 
@@ -100,7 +100,7 @@ export function generateLoveLetterHtml(
         Pengantar dari Pengembang
       </h2>
       <p class="text-sm md:text-base text-stone-200 leading-relaxed">
-        Setiap hunian yang kami bangun bukan sekadar kompilasi dinding, atap, dan tanah kavling. Ini adalah kanvas tempat memori keluarga Anda dirajut. Di balik setiap sudut <strong>${projectName}</strong>, terdapat dedikasi rancang bangun, presisi material, dan kenyamanan lingkungan yang kami kurasi secara menyeluruh. Dokumen ini merangkum 99 keunggulan nyata—faktual, terukur, dan bebas dari janji berlebihan—sebagai panduan bagi Anda dalam memilih ruang hidup terbaik untuk masa depan keluarga tercinta.
+        Setiap hunian yang kami bangun bukan sekadar kompilasi dinding, atap, dan tanah kavling. Ini adalah kanvas tempat memori keluarga Anda dirajut. Di balik setiap sudut <strong>${projectName}</strong>, terdapat dedikasi rancang bangun, presisi material, dan kenyamanan lingkungan yang kami kurasi secara menyeluruh. Dokumen ini merangkum ${points.length} keunggulan nyata—faktual, terukur, dan bebas dari janji berlebihan—sebagai panduan bagi Anda dalam memilih ruang hidup terbaik untuk masa depan keluarga tercinta.
       </p>
     </div>
 

@@ -117,7 +117,7 @@ const SALES_PARTNER_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'kb', label: 'Brosur', icon: Database },
-  { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+  { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
   { id: 'pipeline', label: 'Pipeline', icon: Users },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
@@ -130,7 +130,7 @@ const PARTNER_NAV_ITEMS: {
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'kb', label: 'Brosur', icon: Database },
   { id: 'pricelist', label: 'Pricelist', icon: ReceiptText },
-  { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+  { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -149,19 +149,19 @@ const SIMPLE_NAV_BY_ROLE: Record<string, { id: MobileNavTab; label: string; icon
   REFERRAL_PARTNER: [
     { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
     { id: 'kb', label: 'Brosur', icon: Database },
-    { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+    { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
     { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
   ],
   CLIPPER: [
     { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
     { id: 'kb', label: 'Brosur', icon: Database },
-    { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+    { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
     { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
   ],
   LANDOWNER: [
     { id: 'today', label: 'Hari Ini', icon: LayoutDashboard },
     { id: 'kb', label: 'Brosur', icon: Database },
-    { id: 'surat_cinta', label: '99 Poin', icon: HeartHandshake },
+    { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
     { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
   ],
   ADMIN: [
