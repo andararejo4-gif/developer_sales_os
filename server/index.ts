@@ -10138,10 +10138,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/partner-config' && req.method === 'PUT') {
-      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT', 'SM', 'SALES_MANAGER'].includes(user.role)) {
         sendJson(res, 403, {
           ok: false,
-          error: 'Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah skema komisi mitra.',
+          error: 'Hanya Sales Manager, Superadmin Platform, atau Superadmin IT yang dapat mengubah skema komisi mitra.',
         });
         return;
       }
@@ -10164,7 +10164,7 @@ const server = http.createServer(async (req, res) => {
         action: 'UPDATE',
         targetEntity: 'SYSTEM',
         targetId: projectId,
-        summary: 'Skema komisi mitra diperbarui oleh Superadmin',
+        summary: `Skema komisi mitra diperbarui oleh ${user.role}`,
         details: { config: configPayload as Record<string, unknown> },
       }).catch(() => {});
       sendJson(res, 200, { ok: true });

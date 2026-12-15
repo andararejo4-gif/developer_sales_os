@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-327 | 2026-12-15 | Izinkan Role SM / SALES_MANAGER Mengubah Aturan Komisi & Mitra Eksternal
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (izinkan `SM` & `SALES_MANAGER` pada `PUT /api/partner-config`), `src/components/CommissionSettingsModal.tsx` & `src/components/simple/SimpleCommissionCrudPage.tsx` (buka akses edit & simpan aturan komisi/mitra untuk `SM` / `SALES_MANAGER`)
+- Alasan/keputusan: SM juga dapat mengubah aturan komisi cara pembayaran maupun tarif Mitra/Referral tanpa terkunci "Khusus Superadmin Platform / IT"
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.75s`)
+- Berikutnya: -
+
 ## P-326 | 2026-12-15 | Pisahkan Card Khusus Mitra (1,5%) & Referral (1%) dari Pagu Internal 3,5% di Pengaturan Komisi
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

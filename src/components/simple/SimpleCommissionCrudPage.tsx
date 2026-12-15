@@ -42,9 +42,6 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
   const [partnerBaseConfig, setPartnerBaseConfig] = useState<Record<string, unknown> | null>(null);
   const [rows, setRows] = useState<PaymentCommissionRow[]>([]);
 
-  const isSuperAdmin = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(
-    String(role || '').toUpperCase()
-  );
   const canManage = ['SM', 'SALES_MANAGER', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(
     String(role || '').toUpperCase()
   );
@@ -170,7 +167,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.ok) throw new Error(json?.error || 'Gagal menyimpan komisi.');
-      if (isSuperAdmin) {
+      if (canManage) {
         const baseCfg = (partnerBaseConfig || {}) as Record<string, any>;
         const partnerPayload = {
           ...baseCfg,
@@ -363,7 +360,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
               step="0.1"
               min="0"
               max="100"
-              disabled={!isSuperAdmin}
+              disabled={!canManage}
               value={partnerRates.salesPartner}
               onChange={(e) => {
                 const parsed = Number(e.target.value.replace(',', '.'));
@@ -385,7 +382,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
               step="0.1"
               min="0"
               max="100"
-              disabled={!isSuperAdmin}
+              disabled={!canManage}
               value={partnerRates.referral}
               onChange={(e) => {
                 const parsed = Number(e.target.value.replace(',', '.'));
@@ -399,9 +396,9 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
           </div>
         </div>
 
-        {!isSuperAdmin && (
+        {!canManage && (
           <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
-            Perubahan tarif Mitra &amp; Referral dikelola oleh Superadmin Platform / IT. Anda tetap dapat mengubah komisi SE, TL, dan SM per skema di atas.
+            Mode lihat saja. Perubahan aturan komisi dikelola oleh Sales Manager (SM) atau Superadmin Platform / IT.
           </p>
         )}
       </section>
