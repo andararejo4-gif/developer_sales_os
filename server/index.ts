@@ -8243,8 +8243,24 @@ const server = http.createServer(async (req, res) => {
         });
       }
       const myAttendance = latestAttendanceByEmail.get(emailLower) || null;
+      const isAiBotAccount = (u: any) => {
+        const em = String(u?.email || '').toLowerCase();
+        const nm = String(u?.name || '').toLowerCase();
+        return (
+          em.startsWith('ai-') ||
+          em.startsWith('ai.') ||
+          em.includes('autonomous') ||
+          nm.includes('ai team leader') ||
+          nm.includes('(autonomous)')
+        );
+      };
       const teamMembersForSummary = (userRows as any[])
-        .filter((u: any) => u.is_active && ['SE', 'TL'].includes(String(u.role || '').toUpperCase()))
+        .filter(
+          (u: any) =>
+            u.is_active &&
+            ['SE', 'TL'].includes(String(u.role || '').toUpperCase()) &&
+            !isAiBotAccount(u)
+        )
         .filter((u: any) => {
           if (user.role === 'TL') {
             return (

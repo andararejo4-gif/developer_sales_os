@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-340 | 2026-12-15 | Kecualikan Akun AI Team Leader (Autonomous) dari Daftar Absen Tim Hari Ini
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`/api/today-tasks`: tambah filter `isAiBotAccount` pada `teamMembersForSummary` agar akun AI Team Leader / Autonomous tidak masuk `teamAttendanceList`)
+- Alasan/keputusan: akun AI bukan personel lapangan sehingga tidak perlu dihitung dalam daftar & rasio absensi tim
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts` (9.28 MB)
+- Berikutnya: -
+
 ## P-339 | 2026-12-15 | Pisahkan Halaman Laporan Mandiri & Urutkan Tab Absen & Tim (Absen Dulu, lalu Tim & Kinerja)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
