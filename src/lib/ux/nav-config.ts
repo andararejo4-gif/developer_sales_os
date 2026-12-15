@@ -40,7 +40,7 @@ const ITEM: Record<string, UxNavItem> = {
   files: { id: 'files', label: 'Berkas & Pembayaran', view: 'files', icon: 'folder' },
   approvals: { id: 'approvals', label: 'Persetujuan', view: 'approvals', icon: 'check' },
   team: { id: 'team', label: 'Tim Saya', view: 'kinerja_se', tab: 'tim', icon: 'users' },
-  teamSm: { id: 'team-sm', label: 'Absen & Tim', view: 'kinerja_se', tab: 'tim', icon: 'users' },
+  teamSm: { id: 'team-sm', label: 'Absen & Tim', view: 'kinerja_se', tab: 'absen', icon: 'users' },
   guide: { id: 'guide', label: 'Panduan', view: 'guide', icon: 'book' },
   settings: { id: 'settings', label: 'Pengaturan', view: 'settings', icon: 'settings' },
   users: { id: 'users', label: 'Pengguna', view: 'org_users', icon: 'users' },

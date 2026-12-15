@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-339 | 2026-12-15 | Pisahkan Halaman Laporan Mandiri & Urutkan Tab Absen & Tim (Absen Dulu, lalu Tim & Kinerja)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (render `?tab=laporan` sebagai halaman mandiri tanpa tab switcher Absen/Tim di atasnya; pada halaman Absen & Tim tampilkan hanya 2 tab dengan urutan `Absen & GPS Saya` lebih dulu lalu `Tim & Kinerja SE`), `src/lib/ux/nav-config.ts` (`teamSm` default ke `tab: 'absen'`)
+- Alasan/keputusan: pisahkan halaman Laporan agar tidak tergabung dengan tab Absen & Tim, dan dahulukan tab Absen sebelum Tim & Kinerja SE
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.25s`)
+- Berikutnya: -
+
 ## P-338 | 2026-12-15 | Fix Bug Role SUPERADMIN_IT Nyangkut/Berubah ke DIREKSI akibat Sisa Impersonator Backup
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

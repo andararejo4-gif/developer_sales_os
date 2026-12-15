@@ -4548,66 +4548,7 @@ export default function App() {
           )}
           {activeView === 'kinerja_se' && !(simpleLayoutActive && role === 'SE') && (
             <div className="space-y-6">
-              {/* Tab Switcher: Supervisi Tim vs Absen Pribadi vs Laporan Kinerja Tim & SM */}
-              <div className="bg-white border border-warmborder rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-2xs">
-                <button
-                  type="button"
-                  onClick={() => openView('kinerja_se', 'tim')}
-                  className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                    activeTab !== 'absen' && activeTab !== 'laporan'
-                      ? 'bg-espresso text-white shadow-xs'
-                      : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
-                  }`}
-                >
-                  <Users className="size-4" />
-                  <span>Tim &amp; Kinerja SE</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openView('kinerja_se', 'absen')}
-                  className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                    activeTab === 'absen'
-                      ? 'bg-terracotta text-white shadow-xs'
-                      : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
-                  }`}
-                >
-                  <MapPin className="size-4" />
-                  <span>Absen &amp; GPS Saya</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openView('kinerja_se', 'laporan')}
-                  className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                    activeTab === 'laporan'
-                      ? 'bg-olive text-white shadow-xs'
-                      : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
-                  }`}
-                >
-                  <FileText className="size-4" />
-                  <span>Laporan Kinerja Tim &amp; SM</span>
-                </button>
-              </div>
-
-              {activeTab === 'absen' ? (
-                <FieldOpsModal
-                  variant="page"
-                  initialTab="absen"
-                  projectId={activeProject.id}
-                  project={activeProject}
-                  projectName={activeProject.nama}
-                  currentSeName={user.name}
-                  userEmail={user.email}
-                  userRole={role}
-                  userProfile={user}
-                  hideAiGuide
-                  planCode={effectivePlanCode}
-                  onDataChanged={fetchSeRealDashboard}
-                  onUpgradeRequest={() => {
-                    openView('transaksi');
-                    setToast('Buka Transaksi & Invoice untuk melihat atau upgrade paket langganan');
-                  }}
-                />
-              ) : activeTab === 'laporan' ? (
+              {activeTab === 'laporan' ? (
                 <div className="space-y-5">
                   <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
@@ -4672,6 +4613,55 @@ export default function App() {
                 </div>
               ) : (
                 <>
+                  {/* Tab Switcher Halaman Absen & Tim: Absen dulu, lalu Tim & Kinerja SE */}
+                  <div className="bg-white border border-warmborder rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-2xs">
+                    <button
+                      type="button"
+                      onClick={() => openView('kinerja_se', 'absen')}
+                      className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                        activeTab === 'absen'
+                          ? 'bg-terracotta text-white shadow-xs'
+                          : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
+                      }`}
+                    >
+                      <MapPin className="size-4" />
+                      <span>Absen &amp; GPS Saya</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openView('kinerja_se', 'tim')}
+                      className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                        activeTab !== 'absen'
+                          ? 'bg-espresso text-white shadow-xs'
+                          : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
+                      }`}
+                    >
+                      <Users className="size-4" />
+                      <span>Tim &amp; Kinerja SE</span>
+                    </button>
+                  </div>
+
+                  {activeTab === 'absen' ? (
+                    <FieldOpsModal
+                      variant="page"
+                      initialTab="absen"
+                      projectId={activeProject.id}
+                      project={activeProject}
+                      projectName={activeProject.nama}
+                      currentSeName={user.name}
+                      userEmail={user.email}
+                      userRole={role}
+                      userProfile={user}
+                      hideAiGuide
+                      planCode={effectivePlanCode}
+                      onDataChanged={fetchSeRealDashboard}
+                      onUpgradeRequest={() => {
+                        openView('transaksi');
+                        setToast('Buka Transaksi & Invoice untuk melihat atau upgrade paket langganan');
+                      }}
+                    />
+                  ) : (
+                    <>
               {/* Header Halaman */}
               <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
                 <div>
@@ -4815,6 +4805,8 @@ export default function App() {
                   </table>
                 </div>
               </section>
+                    </>
+                  )}
                 </>
               )}
             </div>
