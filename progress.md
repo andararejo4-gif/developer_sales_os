@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-326 | 2026-12-15 | Pisahkan Card Khusus Mitra (1,5%) & Referral (0,5%) dari Pagu Internal 3,5% di Pengaturan Komisi
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/simple/SimpleCommissionCrudPage.tsx` (skema pembayaran internal cukup SE/TL/SM dalam pagu 3,5% + info sisa porsi SE saat Mitra closing; tambah card khusus `Komisi Mitra (Sales Partner) & Referral (%)` terhubung `/api/partner-config`), `src/components/CommissionSettingsModal.tsx` (default `salesPartner` 1,5% + keterangan pembagian Mitra 1,5% / sisa ke SE / Referral 0,5%)
+- Alasan/keputusan: cegah tabrakan angka Mitra 1,5% dengan pagu internal 3,5% (4% / 3,5%) saat disimpan di Mode Sederhana
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 8.98s`)
+- Berikutnya: -
+
 ## P-325 | 2026-12-14 | Render Form Edit & Isi Manual Inline di Dalam Kartu Lead
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

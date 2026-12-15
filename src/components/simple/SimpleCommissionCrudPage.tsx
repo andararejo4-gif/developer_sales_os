@@ -35,8 +35,16 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
     seSharePercent: 15,
     affiliatorSharePercent: 5,
   });
+  const [partnerRates, setPartnerRates] = useState<{ salesPartner: number; referral: number }>({
+    salesPartner: 1.5,
+    referral: 0.5,
+  });
+  const [partnerBaseConfig, setPartnerBaseConfig] = useState<Record<string, unknown> | null>(null);
   const [rows, setRows] = useState<PaymentCommissionRow[]>([]);
 
+  const isSuperAdmin = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(
+    String(role || '').toUpperCase()
+  );
   const canManage = ['SM', 'SALES_MANAGER', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(
     String(role || '').toUpperCase()
   );
@@ -69,6 +77,21 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
                 { id: 'kpr', label: 'KPR', sePercent: 2, tlPercent: 0.5, smPercent: 0.5, affiliatorPercent: 0 },
               ]
         );
+      }
+      const partnerRes = await fetch(`/api/partner-config?projectId=${encodeURIComponent(projectId)}`, {
+        credentials: 'include',
+        headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+      }).catch(() => null);
+      if (partnerRes?.ok) {
+        const partnerJson = await partnerRes.json().catch(() => null);
+        const cfg = partnerJson?.config;
+        if (cfg && typeof cfg === 'object' && !Array.isArray(cfg)) {
+          setPartnerBaseConfig(cfg as Record<string, unknown>);
+          setPartnerRates({
+            salesPartner: Number((cfg as Record<string, any>)?.salesPartner?.commissionPercent ?? 1.5),
+            referral: Number((cfg as Record<string, any>)?.referralPartner?.defaultAmount ?? 0.5),
+          });
+        }
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menghubungi server.');
@@ -117,11 +140,13 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
   const handleSave = async () => {
     setError(null);
     setNotice(null);
-    for (const r of rows) {
-      const sum = Math.round((r.sePercent + r.tlPercent + r.smPercent + r.affiliatorPercent) * 100) / 100;
+    // Komisi Mitra & Referral dikelola di card terpisah (/api/partner-config) agar tidak menabrak pagu internal 3,5%.
+    const sanitizedRows = rows.map((r) => ({ ...r, affiliatorPercent: 0 }));
+    for (const r of sanitizedRows) {
+      const sum = Math.round((r.sePercent + r.tlPercent + r.smPercent) * 100) / 100;
       if (sum > capPercent + 0.001) {
         setError(
-          `Total komisi pada "${r.label}" (${sum}%) melebihi pagu komisi perusahaan ${capPercent}%. Kurangi terlebih dahulu.`
+          `Total komisi internal pada "${r.label}" (${sum}%) melebihi pagu komisi perusahaan ${capPercent}%. Kurangi terlebih dahulu.`
         );
         return;
       }
@@ -140,11 +165,42 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
           projectId,
           ...shares,
           companyCommissionCapPercent: capPercent,
-          paymentRules: rows,
+          paymentRules: sanitizedRows,
         }),
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json?.ok) throw new Error(json?.error || 'Gagal menyimpan komisi.');
+      if (isSuperAdmin) {
+        const baseCfg = (partnerBaseConfig || {}) as Record<string, any>;
+        const partnerPayload = {
+          ...baseCfg,
+          projectId,
+          projectName,
+          updatedAt: new Date().toISOString(),
+          referralPartner: {
+            ...(baseCfg.referralPartner || {}),
+            feeType: baseCfg.referralPartner?.feeType || 'PERCENTAGE',
+            defaultAmount: partnerRates.referral,
+          },
+          salesPartner: {
+            ...(baseCfg.salesPartner || {}),
+            commissionPercent: partnerRates.salesPartner,
+          },
+        };
+        const pRes = await fetch('/api/partner-config', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+          },
+          body: JSON.stringify({ projectId, config: partnerPayload }),
+        });
+        const pJson = await pRes.json().catch(() => ({}));
+        if (!pRes.ok || !pJson?.ok) {
+          throw new Error(pJson?.error || 'Skema internal tersimpan, tetapi komisi mitra gagal disimpan.');
+        }
+      }
       setNotice('Aturan komisi berhasil disimpan.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan komisi.');
@@ -197,8 +253,12 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
       ) : (
         <div className="space-y-4">
           {rows.map((r) => {
-            const totalRow = Math.round((r.sePercent + r.tlPercent + r.smPercent + r.affiliatorPercent) * 100) / 100;
+            const totalRow = Math.round((r.sePercent + r.tlPercent + r.smPercent) * 100) / 100;
             const overCap = totalRow > capPercent + 0.001;
+            const seRemainForLeadPartner = Math.max(
+              0,
+              Math.round((r.sePercent - partnerRates.salesPartner) * 100) / 100
+            );
             return (
               <section key={r.id} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
                 <div className="flex items-center justify-between gap-3">
@@ -227,12 +287,11 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
                   )}
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   {[
                     { key: 'sePercent' as const, title: 'SE (%)' },
                     { key: 'tlPercent' as const, title: 'TL (%)' },
                     { key: 'smPercent' as const, title: 'SM (%)' },
-                    { key: 'affiliatorPercent' as const, title: 'Mitra (%)' },
                   ].map((f) => (
                     <div key={f.key}>
                       <label htmlFor={`comm-${r.id}-${f.key}`} className="block text-sm font-bold text-espresso mb-1">
@@ -260,17 +319,92 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
                 >
                   <span className="inline-flex items-center gap-1.5">
                     <Percent className="size-4" aria-hidden="true" />
-                    Total Komisi Skema Ini
+                    Total Komisi Internal Skema Ini
                   </span>
                   <span className="tabular-nums">
                     {String(totalRow).replace('.', ',')}% / {String(capPercent).replace('.', ',')}%
                   </span>
                 </div>
+                <p className="text-xs text-warmmuted">
+                  Jika closing dibawa &amp; ditemani Mitra/SP: Mitra{' '}
+                  <strong className="text-espresso">{String(partnerRates.salesPartner).replace('.', ',')}%</strong>
+                  {' · '}Sisa untuk SE di atasnya{' '}
+                  <strong className="text-espresso">{String(seRemainForLeadPartner).replace('.', ',')}%</strong>
+                  {' '}(dari porsi SE {String(r.sePercent).replace('.', ',')}%).
+                </p>
               </section>
             );
           })}
         </div>
       )}
+
+      {/* Card Khusus: Komisi Mitra / Sales Partner & Referral (Di Luar Pagu 3,5%) */}
+      <section className="bg-white border-2 border-terracotta/40 rounded-2xl p-5 space-y-4">
+        <div>
+          <p className="text-xs font-extrabold uppercase tracking-wider text-terracotta">
+            Card Khusus · Di Luar Pagu Internal {String(capPercent).replace('.', ',')}%
+          </p>
+          <h2 className="text-lg font-extrabold text-espresso mt-0.5">
+            Komisi Mitra (Sales Partner) &amp; Referral (%)
+          </h2>
+          <p className="text-xs text-warmmuted mt-1">
+            Dipisahkan dari pagu 3,5% agar tidak bentrok dengan skema internal. Jika Mitra/SP membawa &amp; menemani lead sampai closing, Mitra mendapat tarif Mitra dan sisanya dari porsi SE dialokasikan untuk SE di atasnya.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label htmlFor="partner-sp-rate" className="block text-sm font-bold text-espresso mb-1">
+              Mitra / SP (Menemani s.d. Closing) (%)
+            </label>
+            <input
+              id="partner-sp-rate"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              disabled={!isSuperAdmin}
+              value={partnerRates.salesPartner}
+              onChange={(e) => {
+                const parsed = Number(e.target.value.replace(',', '.'));
+                setPartnerRates((prev) => ({
+                  ...prev,
+                  salesPartner: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                }));
+              }}
+              className="w-full min-h-[48px] px-3 rounded-xl border-2 border-warmborder bg-white text-base font-bold text-espresso tabular-nums disabled:opacity-75"
+            />
+          </div>
+          <div>
+            <label htmlFor="partner-ref-rate" className="block text-sm font-bold text-espresso mb-1">
+              Referral (Kirim Lead Saja) (%)
+            </label>
+            <input
+              id="partner-ref-rate"
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              disabled={!isSuperAdmin}
+              value={partnerRates.referral}
+              onChange={(e) => {
+                const parsed = Number(e.target.value.replace(',', '.'));
+                setPartnerRates((prev) => ({
+                  ...prev,
+                  referral: Number.isFinite(parsed) && parsed >= 0 ? parsed : 0,
+                }));
+              }}
+              className="w-full min-h-[48px] px-3 rounded-xl border-2 border-warmborder bg-white text-base font-bold text-espresso tabular-nums disabled:opacity-75"
+            />
+          </div>
+        </div>
+
+        {!isSuperAdmin && (
+          <p className="text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2">
+            Perubahan tarif Mitra &amp; Referral dikelola oleh Superadmin Platform / IT. Anda tetap dapat mengubah komisi SE, TL, dan SM per skema di atas.
+          </p>
+        )}
+      </section>
 
       {canManage && rows.length > 0 && (
         <button
