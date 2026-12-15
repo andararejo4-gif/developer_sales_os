@@ -32,8 +32,23 @@ export const PLAIN_ROLE_LABELS: Record<string, string> = {
   CLIPPER: 'Afiliator',
   LANDOWNER: 'Pemilik Lahan',
   SUPERADMIN: 'Superadmin Platform',
-  SUPERADMIN_IT: 'Superadmin IT',
+  SUPERADMIN_IT: 'Superadmin TI',
 };
+
+const ROLE_DISPLAY_MAP: Record<string, string> = {
+  SUPERADMIN_IT: 'Superadmin TI',
+  SUPERADMIN: 'Superadmin',
+  DIGITAL_MARKETING: 'Digital Marketing',
+  SALES_PARTNER: 'Sales Partner',
+  REFERRAL_PARTNER: 'Referral Partner',
+};
+
+export function formatRoleDisplay(role?: string | null): string {
+  const raw = String(role || '').trim();
+  if (!raw) return '';
+  const upper = raw.toUpperCase();
+  return ROLE_DISPLAY_MAP[upper] ?? raw.replace(/_/g, ' ');
+}
 
 export function plainLabel(term: string, fallback?: string): string {
   return PLAIN_LABELS[term] ?? fallback ?? term;

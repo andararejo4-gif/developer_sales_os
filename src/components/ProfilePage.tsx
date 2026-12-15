@@ -14,6 +14,7 @@ import {
   User,
 } from 'lucide-react';
 import { loadAuthSession, saveAuthSession } from '../lib/auth/dummy-accounts';
+import { formatRoleDisplay } from '../lib/ux/labels';
 
 interface ProfileData {
   id: string;
@@ -337,7 +338,7 @@ export function ProfilePage({
                 <input
                   type="text"
                   disabled
-                  value={profile?.role || ''}
+                  value={formatRoleDisplay(profile?.role || '')}
                   className="mt-1 w-full rounded-xl border border-warmborder bg-sandstone/40 px-3 py-2 font-semibold text-espresso"
                 />
               </div>

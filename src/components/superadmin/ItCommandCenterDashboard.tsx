@@ -36,6 +36,7 @@ import {
   type AuthSession,
 } from '../../lib/auth/dummy-accounts';
 import { saveSelectedProjectId } from '../../lib/projects/projects-data';
+import { formatRoleDisplay } from '../../lib/ux/labels';
 
 const COMPANY_LEVEL_ROLES = new Set(['DIREKSI', 'ADMIN', 'IT', 'DIGITAL_MARKETING']);
 
@@ -913,7 +914,7 @@ export function ItCommandCenterDashboard({
                                 : 'bg-sandstone text-espresso'
                             }`}
                           >
-                            {u.role}
+                            {formatRoleDisplay(u.role)}
                           </span>
                           <div>
                             <strong className="text-espresso font-bold block">{u.name}</strong>

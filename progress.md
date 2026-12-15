@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-347 | 2026-12-15 | Ganti Tampilan SUPERADMIN_IT menjadi Superadmin TI & Hilangkan Underscore pada Semua Nama Role
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/ux/labels.ts`, `src/App.tsx`, `src/components/ProfilePage.tsx`, `src/components/operations/R2OperationsWorkbench.tsx`, `src/components/OrgUserManagementPage.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`
+- Alasan/keputusan: Tambah helper `formatRoleDisplay` agar `SUPERADMIN_IT` tampil sebagai `Superadmin TI` dan seluruh kode role bergaris bawah (`DIGITAL_MARKETING`, `SALES_PARTNER`, `REFERRAL_PARTNER`, dll.) tampil tanpa `_` di sidebar, header, profil, filter user, dan hierarki.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-346 | 2026-12-15 | Beri Label Kolom & Hilangkan Kode Fxx di Panel Operasional Terpadu
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

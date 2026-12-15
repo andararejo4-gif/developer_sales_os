@@ -15,6 +15,7 @@ import {
   Archive,
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { formatRoleDisplay } from '../lib/ux/labels';
 import { loadAllProjects } from '../lib/projects/projects-data';
 
 interface OrgUserRow {
@@ -653,7 +654,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                 filterRole === r ? 'bg-espresso text-white' : 'text-warmmuted hover:text-espresso'
               }`}
             >
-              {r === 'DIREKSI' ? 'OWNER' : r} ({users.filter((u) => u.role.toUpperCase() === r).length})
+              {r === 'DIREKSI' ? 'OWNER' : formatRoleDisplay(r)} ({users.filter((u) => u.role.toUpperCase() === r).length})
             </button>
           ))}
         </div>

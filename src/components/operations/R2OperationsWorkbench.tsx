@@ -11,6 +11,7 @@ import {
   Plus,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { formatRoleDisplay } from '../../lib/ux/labels';
 import { CoupledModulesPanel } from './CoupledModulesPanel';
 
 interface R2OperationsWorkbenchProps {
@@ -304,7 +305,7 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
         <div>
           <h3 className="text-sm font-bold text-espresso flex items-center gap-2">
             <ShieldCheck className="size-4 text-olive" />
-            <span>Panel Operasional Terpadu ({role}) · {projectName}</span>
+            <span>Panel Operasional Terpadu ({formatRoleDisplay(role)}) · {projectName}</span>
           </h3>
           <p className="text-[11px] text-warmmuted">
             {isIt && 'Dummy Payment Gateway Top-up AIC'}

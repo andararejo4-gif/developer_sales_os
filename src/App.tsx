@@ -78,7 +78,7 @@ import {
   savePersistedState,
 } from './lib/navigation/router';
 import { SIMPLE_LAYOUT_ROLES } from './lib/ux/nav-config';
-import { plainRole } from './lib/ux/labels';
+import { formatRoleDisplay, plainRole } from './lib/ux/labels';
 import {
   SETUP_STEPS,
   countDoneSteps,
@@ -1813,7 +1813,7 @@ export default function App() {
               ? 'Dashboard Sales Mitra'
               : role === 'CLIPPER'
               ? 'Portal Clipper'
-              : `Dashboard ${role}`}
+              : `Dashboard ${formatRoleDisplay(role)}`}
           </span>
         </button>
 
@@ -2870,7 +2870,7 @@ export default function App() {
               </div>
             </button>
             <div className="mt-2 pt-2 border-t border-warmborder flex items-center justify-between text-[10px] text-warmmuted">
-              <span className="font-semibold text-terracotta">{user.role}</span>
+              <span className="font-semibold text-terracotta">{formatRoleDisplay(user.role)}</span>
               <span className="truncate max-w-[120px] font-semibold text-espresso">
                 {isPlatformSuperadmin ? 'Developer Sales OS' : activeProject.nama}
               </span>
@@ -2940,7 +2940,7 @@ export default function App() {
                   ? 'Portal Afiliator Clipper'
                   : simpleLayoutActive
                   ? plainRole(role)
-                  : `Dashboard ${role}`} · {simpleLayoutActive ? activeProject.nama : user.roleLabel}
+                  : `Dashboard ${formatRoleDisplay(role)}`} · {simpleLayoutActive ? activeProject.nama : user.roleLabel}
               </span>
             </div>
             <p className="text-xs text-warmmuted mt-0.5 truncate">
@@ -6052,7 +6052,7 @@ export default function App() {
                 return (
                   <>
                     <p className="text-xs sm:text-sm font-medium text-slate-600 leading-relaxed">
-                      Halo, saya <strong className="text-slate-900">Developer Assistant</strong> Anda ({role}). {roleSummary.subtitle}
+                      Halo, saya <strong className="text-slate-900">Developer Assistant</strong> Anda ({formatRoleDisplay(role)}). {roleSummary.subtitle}
                     </p>
                     <div className="grid grid-cols-3 gap-2">
                       {roleSummary.metrics.map((m) => (
