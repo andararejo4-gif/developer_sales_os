@@ -161,7 +161,10 @@ export function ProductSettingsPage({
                   <th className="text-left font-semibold px-4 py-2.5">Unit</th>
                   <th className="text-left font-semibold px-4 py-2.5">Cluster</th>
                   <th className="text-left font-semibold px-4 py-2.5">LT / LB</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Harga tunai</th>
+                  <th className="text-right font-semibold px-4 py-2.5">Cash Keras</th>
+                  <th className="text-right font-semibold px-4 py-2.5">Cash 6 Bln</th>
+                  <th className="text-right font-semibold px-4 py-2.5">Cash 12 Bln</th>
+                  <th className="text-right font-semibold px-4 py-2.5">Cash 24 Bln</th>
                   <th className="text-left font-semibold px-4 py-2.5">Status</th>
                 </tr>
               </thead>
@@ -171,7 +174,10 @@ export function ProductSettingsPage({
                     <td className="px-4 py-2.5 font-bold text-espresso">{unit.namaUnit}</td>
                     <td className="px-4 py-2.5 text-warmmuted">{unit.cluster}</td>
                     <td className="px-4 py-2.5 text-warmmuted">{unit.luasTanah} / {unit.luasBangunan}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-espresso">{rupiah(unit.hargaCashKeras)}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-espresso tabular-nums">{rupiah(unit.hargaCashKeras)}</td>
+                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums">{rupiah(unit.hargaCash6)}</td>
+                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums">{rupiah(unit.hargaCash12)}</td>
+                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums">{rupiah(unit.hargaCash24)}</td>
                     <td className="px-4 py-2.5">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${STATUS_STYLES[unit.status] || 'bg-sandstone text-espresso border-warmborder'}`}>
                         {unit.status}
@@ -181,7 +187,7 @@ export function ProductSettingsPage({
                 ))}
                 {filteredUnits.length === 0 && (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center text-warmmuted">
+                    <td colSpan={8} className="px-4 py-8 text-center text-warmmuted">
                       Belum ada unit yang cocok. {canManage ? 'Tambahkan unit baru untuk memulai.' : ''}
                     </td>
                   </tr>

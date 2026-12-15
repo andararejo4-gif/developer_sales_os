@@ -3,6 +3,22 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-349 | 2026-12-15 | Tampilkan Semua Skema Harga di Produk & Harga + Perbaiki Reset Proyek ke The Park
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/settings/ProductSettingsPage.tsx`, `src/lib/db/remote-state.ts`, `src/lib/projects/projects-data.ts`
+- Alasan/keputusan: Tampilkan `Cash Keras`, `Cash 6 Bln`, `Cash 12 Bln`, `Cash 24 Bln` di tabel `Produk & Harga`; kecualikan `devos_active_project_id_v1` dari `hydrateAllRemoteState` agar `JSON.stringify` / nilai global DB tidak menimpa proyek terpilih menjadi `the-park-sukoharjo`, serta bersihkan kutip ganda di `loadSavedProjectId`.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
+## P-348 | 2026-12-15 | Tambah Akun SUPERADMIN_IT Baru di Database Produksi
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: Database `sales_os` (`sales_os.app_users` di `contabo-vps`)
+- Alasan/keputusan: Buat akun `SUPERADMIN_IT` (`rentaroukazuki@gmail.com`) dengan hash `scrypt` sesuai `server/auth.ts` (`is_active = TRUE`).
+- Verifikasi: `INSERT 0 1` & `SELECT` di PostgreSQL `sales_os` mengembalikan 1 baris aktif (`SUPERADMIN_IT`)
+- Berikutnya: -
+
 ## P-347 | 2026-12-15 | Ganti Tampilan SUPERADMIN_IT menjadi Superadmin TI & Hilangkan Underscore pada Semua Nama Role
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

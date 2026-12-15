@@ -460,8 +460,12 @@ let inMemoryProjectId = DEFAULT_PROJECT_ID;
 export function loadSavedProjectId(): string {
   try {
     if (typeof localStorage === "undefined") return inMemoryProjectId;
-    const saved = (localStorage.getItem(PROJECT_STORAGE_KEY) || "").trim();
+    const raw = (localStorage.getItem(PROJECT_STORAGE_KEY) || "").trim();
+    const saved = raw.replace(/^"+|"+$/g, "").trim();
     if (saved) {
+      if (saved !== raw) {
+        localStorage.setItem(PROJECT_STORAGE_KEY, saved);
+      }
       return saved;
     }
     return inMemoryProjectId;
@@ -479,7 +483,6 @@ export function saveSelectedProjectId(projectId: string): void {
   } catch {
     /* ignore */
   }
-  void saveRemoteState(PROJECT_STORAGE_KEY, projectId);
 }
 
 // Master Unit Generator per Proyek
