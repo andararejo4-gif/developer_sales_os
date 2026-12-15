@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-332 | 2026-12-15 | Fix Tombol Simpan Dokumen Stuck "Mengunggah..." di Jalur Proyek
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/JalurProyek.tsx` (`handleSaveProjectDocs`: hapus `setIsSavingDocs(true)` yang memblokir tombol dengan `await generateProjectIntelligenceStages(projectId)`; langsung tutup modal setelah upload dokumen selesai dan jalankan `generateProjectIntelligenceStages` di background)
+- Alasan/keputusan: setelah file terunggah, UI sebelumnya menahan `isSavingDocs=true` ("Mengunggah...") selama AI generate 5 tahap di server
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.32s`)
+- Berikutnya: -
+
 ## P-331 | 2026-12-15 | Tambah Adapter Geoapify Places v2 di Lookup POI
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

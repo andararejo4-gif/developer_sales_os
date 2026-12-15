@@ -561,53 +561,61 @@ export function JalurProyek({
       payload: { katalogFile: nextKatalog, pricelistFile: nextPricelist },
     });
 
-    setIsSavingDocs(true);
-    let genError = "";
-    const gen = await generateProjectIntelligenceStages(projectId).catch((err: unknown) => {
-      genError = err instanceof Error ? err.message : "Generate AI berjalan di background server";
-      return { ok: false as const };
-    });
-    setIsSavingDocs(false);
-
     setStages((prev) => {
       const base =
         prev.length > 0
           ? prev
           : buildInitialStages(nextKatalog, nextPricelist);
-      const next = base.map((s) => {
-        if (s.key === "input") {
-          return {
-            ...s,
-            status: hasBothDocs ? ("COMPLETED" as const) : ("READY" as const),
-          };
-        }
-        if (gen.ok && s.key === "surat_cinta_99" && gen.suratCinta) {
-          return { ...s, status: "COMPLETED" as const, version: gen.suratCinta.version };
-        }
-        if (gen.ok && s.key === "riset_pasar" && gen.risetPasar) {
-          return { ...s, status: "COMPLETED" as const, version: gen.risetPasar.version };
-        }
-        if (gen.ok && s.key === "kalender_konten" && gen.kalenderKonten) {
-          return { ...s, status: "COMPLETED" as const, version: gen.kalenderKonten.version };
-        }
-        if (gen.ok && s.key === "playbook" && gen.playbook) {
-          return { ...s, status: "COMPLETED" as const, version: gen.playbook.version };
-        }
-        if (gen.ok && s.key === "rute_harian" && gen.ruteHarian) {
-          return { ...s, status: "COMPLETED" as const, version: gen.ruteHarian.version };
-        }
-        return s;
-      });
-      return next;
+      return base.map((s) =>
+        s.key === "input"
+          ? {
+              ...s,
+              status: hasBothDocs ? ("COMPLETED" as const) : ("READY" as const),
+            }
+          : s,
+      );
     });
     setShowDocumentModal(false);
     setToastMessage(
-      gen.ok
-        ? `Dokumen & GPS tersimpan! Surat Cinta, Riset Pasar, Kalender, Playbook, & Rute Harian dibuat AI (${gen.poisCount || 0} fasilitas sekitar).`
-        : hasBothDocs
-          ? `Dokumen brosur & pricelist tersimpan. Proses AI sedang berjalan di server (${genError || "muat ulang dalam 15-30 detik"}).`
-          : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar seluruh 5 tahap otomatis dibuat AI.",
+      hasBothDocs
+        ? "Dokumen & GPS tersimpan! Penyusunan Surat Cinta, Riset Pasar, Kalender, Playbook & Rute Harian berjalan di latar belakang."
+        : "Dokumen tersimpan. Lengkapi Brosur & Pricelist agar seluruh 5 tahap otomatis dibuat AI.",
     );
+
+    if (hasBothDocs) {
+      void generateProjectIntelligenceStages(projectId)
+        .then((gen) => {
+          if (!gen.ok) return;
+          setStages((prev) => {
+            const base =
+              prev.length > 0
+                ? prev
+                : buildInitialStages(nextKatalog, nextPricelist);
+            return base.map((s) => {
+              if (s.key === "surat_cinta_99" && gen.suratCinta) {
+                return { ...s, status: "COMPLETED" as const, version: gen.suratCinta.version };
+              }
+              if (s.key === "riset_pasar" && gen.risetPasar) {
+                return { ...s, status: "COMPLETED" as const, version: gen.risetPasar.version };
+              }
+              if (s.key === "kalender_konten" && gen.kalenderKonten) {
+                return { ...s, status: "COMPLETED" as const, version: gen.kalenderKonten.version };
+              }
+              if (s.key === "playbook" && gen.playbook) {
+                return { ...s, status: "COMPLETED" as const, version: gen.playbook.version };
+              }
+              if (s.key === "rute_harian" && gen.ruteHarian) {
+                return { ...s, status: "COMPLETED" as const, version: gen.ruteHarian.version };
+              }
+              return s;
+            });
+          });
+          setToastMessage(
+            `Dokumen & 5 tahap AI selesai disusun (${gen.poisCount || 0} fasilitas sekitar).`,
+          );
+        })
+        .catch(() => {});
+    }
   };
 
   const handleRegenerateStage = (stageKey: string, e: React.MouseEvent) => {
