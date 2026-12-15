@@ -2605,19 +2605,6 @@ export default function App() {
                 </span>
                 <button
                   type="button"
-                  onClick={() => handleItemClick(() => openDashboardSection('it-knowledge'))}
-                  className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                    activeView === 'dashboard' &&
-                    (activeSection === 'it-knowledge' || activeSection === 'knowledge-ai')
-                      ? 'bg-amber-50 text-terracotta font-bold'
-                      : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-                  }`}
-                >
-                  <Sparkles className="size-4 shrink-0" />
-                  <span>Knowledge AI Terpusat</span>
-                </button>
-                <button
-                  type="button"
                   onClick={() => handleItemClick(() => openDashboardSection('it-hierarchy'))}
                   className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
                     activeView === 'dashboard' && activeSection === 'it-hierarchy'

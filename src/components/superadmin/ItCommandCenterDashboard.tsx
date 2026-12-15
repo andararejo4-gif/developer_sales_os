@@ -36,7 +36,6 @@ import {
   type AuthSession,
 } from '../../lib/auth/dummy-accounts';
 import { saveSelectedProjectId } from '../../lib/projects/projects-data';
-import { ItKnowledgeAiPanel } from '../it/ItKnowledgeAiPanel';
 
 const COMPANY_LEVEL_ROLES = new Set(['DIREKSI', 'ADMIN', 'IT', 'DIGITAL_MARKETING']);
 
@@ -722,24 +721,7 @@ export function ItCommandCenterDashboard({
           </div>
 
           {/* Quick Module Navigation Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <button
-              type="button"
-              onClick={() => onChangeSection?.('knowledge')}
-              className="text-left p-5 rounded-2xl bg-white border border-warmborder hover:border-terracotta/50 hover:shadow-md transition-all cursor-pointer group space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <div className="size-10 rounded-xl bg-amber-50 text-amber-700 grid place-items-center">
-                  <Layers className="size-5" />
-                </div>
-                <ChevronRight className="size-4 text-warmmuted group-hover:text-terracotta transition-colors" />
-              </div>
-              <h3 className="text-sm font-extrabold text-espresso">Knowledge AI Terpusat</h3>
-              <p className="text-xs text-warmmuted leading-relaxed">
-                Unggah brosur PDF/gambar OCR lokal dan kelola 1 sumber kebenaran materi training AI.
-              </p>
-            </button>
-
+          <div className="grid grid-cols-1 gap-4">
             <button
               type="button"
               onClick={() => onChangeSection?.('hierarchy')}
@@ -758,14 +740,6 @@ export function ItCommandCenterDashboard({
             </button>
           </div>
         </>
-      )}
-
-      {/* HALAMAN KHUSUS: KNOWLEDGE AI TERPUSAT */}
-      {activeSection === 'knowledge' && (
-        <ItKnowledgeAiPanel
-          projectId="the-park-sukoharjo"
-          projectName="The Park Townhouse Sukoharjo"
-        />
       )}
 
       {/* HALAMAN KHUSUS: HIERARKI TENANT & SUPPORT */}

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-343 | 2026-12-15 | Hapus Knowledge AI Terpusat dari Superadmin IT & Pisahkan Daftar User Per Tenant
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `src/components/OrgUserManagementPage.tsx` (hapus `ItKnowledgeAiPanel` & menu Knowledge AI Terpusat dari `SUPERADMIN_IT`; ubah subtitle & kelompokkan daftar user per tenant pada `OrgUserManagementPage` untuk platform superadmin)
+- Alasan/keputusan: Superadmin IT mengelola level platform lintas tenant, bukan materi brosur proyek tertentu, dan daftar user lintas tenant perlu dipisahkan per developer/tenant.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 3.90s`), deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-342 | 2026-12-15 | Pisahkan Personel Perusahaan di Luar Proyek, Pilih Tenant di Buat Akun, & Pindah Permission Fitur ke IT Developer
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

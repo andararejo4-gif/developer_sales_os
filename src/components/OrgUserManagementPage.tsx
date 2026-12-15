@@ -403,7 +403,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                 </span>
               </div>
               <p className="text-xs text-warmmuted mt-1">
-                {projectName} · Kelola akun internal, <strong>Sales Partner</strong>, dan <strong>Referral Partner</strong>, ubah role, reset kata sandi, dan status akses.
+                {isPlatformSuperadmin ? 'Lintas Semua Developer / Tenant' : projectName} · Kelola akun internal, <strong>Sales Partner</strong>, dan <strong>Referral Partner</strong>, ubah role, reset kata sandi, dan status akses.
               </p>
             </div>
           </div>
@@ -686,34 +686,10 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
         </div>
       </div>
 
-      {/* Daftar User */}
-      <div className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="bg-sandstone/70 border-b border-warmborder text-[11px] font-black uppercase tracking-wider text-warmmuted">
-              <tr>
-                <th className="py-3 px-4">Nama &amp; Email</th>
-                <th className="py-3 px-4">Role &amp; Proyek</th>
-                <th className="py-3 px-4">WhatsApp &amp; 2FA</th>
-                <th className="py-3 px-4">Status</th>
-                <th className="py-3 px-4 text-right">Aksi CRUD</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-warmborder">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-warmmuted">
-                    Memuat daftar user dari database...
-                  </td>
-                </tr>
-              ) : filteredUsers.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="py-8 text-center text-warmmuted">
-                    Tidak ada user yang cocok dengan filter.
-                  </td>
-                </tr>
-              ) : (
-                filteredUsers.map((u) => {
+      {/* Daftar User (Dipisah Per Tenant saat SUPERADMIN / SUPERADMIN_IT) */}
+      {(() => {
+        const renderUserRows = (rows: OrgUserRow[]) =>
+          rows.map((u) => {
                   const isSuper = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(u.role);
                   const isEditing = editingId === u.id;
                   return (
@@ -912,12 +888,76 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                       )}
                     </React.Fragment>
                   );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
-      </div>
+                });
+
+        const renderTableCard = (rows: OrgUserRow[], headerTitle?: string) => (
+          <div className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-xs">
+            {headerTitle && (
+              <div className="px-4 py-3 bg-sandstone/40 border-b border-warmborder flex items-center justify-between gap-2">
+                <span className="text-sm font-extrabold text-espresso">{headerTitle}</span>
+                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-espresso text-white">
+                  {rows.length} Akun
+                </span>
+              </div>
+            )}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-sandstone/70 border-b border-warmborder text-[11px] font-black uppercase tracking-wider text-warmmuted">
+                  <tr>
+                    <th className="py-3 px-4">Nama &amp; Email</th>
+                    <th className="py-3 px-4">Role &amp; Proyek</th>
+                    <th className="py-3 px-4">WhatsApp &amp; 2FA</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">Aksi CRUD</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-warmborder">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-warmmuted">
+                        Memuat daftar user dari database...
+                      </td>
+                    </tr>
+                  ) : rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-warmmuted">
+                        Tidak ada user yang cocok dengan filter.
+                      </td>
+                    </tr>
+                  ) : (
+                    renderUserRows(rows)
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+
+        if (isPlatformSuperadmin && filterTenantId === 'ALL' && !loading && filteredUsers.length > 0) {
+          const grouped = new Map<string, OrgUserRow[]>();
+          for (const u of filteredUsers) {
+            const tid = u.tenantId || 'andara_rejo_makmur';
+            if (!grouped.has(tid)) grouped.set(tid, []);
+            grouped.get(tid)!.push(u);
+          }
+          return (
+            <div className="space-y-4">
+              {Array.from(grouped.entries()).map(([tid, rows]) => (
+                <React.Fragment key={tid}>
+                  {renderTableCard(rows, `${tenantNameMap[tid] || tid} (${tid})`)}
+                </React.Fragment>
+              ))}
+            </div>
+          );
+        }
+
+        return renderTableCard(
+          filteredUsers,
+          isPlatformSuperadmin && filterTenantId !== 'ALL'
+            ? `${tenantNameMap[filterTenantId] || filterTenantId} (${filterTenantId})`
+            : undefined
+        );
+      })()}
 
       {archivedUsers.length > 0 && (
         <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 shadow-xs space-y-2.5">
