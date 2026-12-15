@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-337 | 2026-12-15 | Bedakan Halaman Laporan (/kinerja-se?tab=laporan) dengan Laporan Kinerja Tim & SM
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (tambah tab & tampilan khusus `activeTab === 'laporan'` di `activeView === 'kinerja_se'` berisi ringkasan KPI Tim & SM + `<SmDailyReportPanel />`, terpisah dari `Tim & Kinerja SE` dan `Absen & GPS Saya`)
+- Alasan/keputusan: menu `Laporan` (`/kinerja-se?tab=laporan`) sebelumnya menampilkan halaman yang sama persis dengan `Absen & Tim`
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 4.05s`)
+- Berikutnya: -
+
 ## P-336 | 2026-12-15 | Tambah Rekam Suara & Salin Laporan WA (Call Report) di Pipeline Mode Sederhana
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

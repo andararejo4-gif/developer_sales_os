@@ -4545,13 +4545,13 @@ export default function App() {
           )}
           {activeView === 'kinerja_se' && !(simpleLayoutActive && role === 'SE') && (
             <div className="space-y-6">
-              {/* Tab Switcher: Absen Pribadi vs Supervisi Tim SE */}
+              {/* Tab Switcher: Supervisi Tim vs Absen Pribadi vs Laporan Kinerja Tim & SM */}
               <div className="bg-white border border-warmborder rounded-2xl p-2 flex flex-wrap items-center gap-2 shadow-2xs">
                 <button
                   type="button"
                   onClick={() => openView('kinerja_se', 'tim')}
                   className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
-                    activeTab !== 'absen'
+                    activeTab !== 'absen' && activeTab !== 'laporan'
                       ? 'bg-espresso text-white shadow-xs'
                       : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
                   }`}
@@ -4570,6 +4570,18 @@ export default function App() {
                 >
                   <MapPin className="size-4" />
                   <span>Absen &amp; GPS Saya</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openView('kinerja_se', 'laporan')}
+                  className={`min-h-[42px] px-4 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors ${
+                    activeTab === 'laporan'
+                      ? 'bg-olive text-white shadow-xs'
+                      : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
+                  }`}
+                >
+                  <FileText className="size-4" />
+                  <span>Laporan Kinerja Tim &amp; SM</span>
                 </button>
               </div>
 
@@ -4592,6 +4604,69 @@ export default function App() {
                     setToast('Buka Transaksi & Invoice untuk melihat atau upgrade paket langganan');
                   }}
                 />
+              ) : activeTab === 'laporan' ? (
+                <div className="space-y-5">
+                  <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div>
+                      <span className="text-xs font-bold px-2.5 py-0.5 rounded bg-olive text-white">
+                        Laporan Terpadu SM &amp; Tim
+                      </span>
+                      <h2 className="text-lg font-extrabold text-espresso mt-1.5">
+                        Laporan Kinerja Tim SE &amp; Sales Manager — {activeProject.nama}
+                      </h2>
+                      <p className="text-xs text-warmmuted mt-1">
+                        Rekap harian &amp; rentang tanggal performa seluruh SE binaan, aktivitas SM, kunjungan lapangan, dan capaian booking/closing.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openView('pipeline')}
+                      className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-semibold inline-flex items-center gap-2 hover:bg-espresso/90 cursor-pointer shrink-0 shadow-sm"
+                    >
+                      <Users className="size-4 text-amber-400" /> Buka Pipeline Tim
+                    </button>
+                  </div>
+
+                  {(() => {
+                    const list = Array.isArray(realSummary?.seTeamPerformance)
+                      ? realSummary.seTeamPerformance
+                      : seTeamState;
+                    const totalLead = list.reduce((a: number, s: any) => a + Number(s.leadMasuk || 0), 0);
+                    const totalKunjungan = list.reduce((a: number, s: any) => a + Number(s.kunjunganLokasi || 0), 0);
+                    const totalBooking = list.reduce((a: number, s: any) => a + Number(s.booking || 0), 0);
+                    const avgScore =
+                      list.length > 0
+                        ? Math.round(
+                            list.reduce((a: number, s: any) => a + Number(s.scorecardPoin || 0), 0) /
+                              list.length,
+                          )
+                        : 0;
+                    return (
+                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                        <div className="bg-white border border-warmborder rounded-2xl p-4">
+                          <p className="text-[11px] font-bold text-warmmuted uppercase">SE Aktif Binaan</p>
+                          <p className="text-2xl font-extrabold text-espresso mt-1 tabular-nums">{list.length} Orang</p>
+                        </div>
+                        <div className="bg-white border border-warmborder rounded-2xl p-4">
+                          <p className="text-[11px] font-bold text-warmmuted uppercase">Total Lead Tim</p>
+                          <p className="text-2xl font-extrabold text-terracotta mt-1 tabular-nums">{totalLead}</p>
+                        </div>
+                        <div className="bg-white border border-warmborder rounded-2xl p-4">
+                          <p className="text-[11px] font-bold text-warmmuted uppercase">Kunjungan &amp; Booking</p>
+                          <p className="text-2xl font-extrabold text-olive mt-1 tabular-nums">
+                            {totalKunjungan} / {totalBooking}
+                          </p>
+                        </div>
+                        <div className="bg-white border border-warmborder rounded-2xl p-4">
+                          <p className="text-[11px] font-bold text-warmmuted uppercase">Rata-rata Scorecard</p>
+                          <p className="text-2xl font-extrabold text-espresso mt-1 tabular-nums">{avgScore} Poin</p>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <SmDailyReportPanel projectName={activeProject.nama} />
+                </div>
               ) : (
                 <>
               {/* Header Halaman */}
