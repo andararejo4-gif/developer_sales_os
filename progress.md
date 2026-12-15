@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-333 | 2026-12-15 | Fix Crash "Cannot read properties of undefined (reading 'map')" di PlaybookViewer
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PlaybookViewer.tsx` (tambah guard `Array.isArray(...)` pada `dailySop`, `bantCriteria`, `qualificationQuestions`, `kpiMetrics` serta optional chaining `reverseFunnelTargets`)
+- Alasan/keputusan: cegah white-screen / error boundary saat membuka `/playbook?tab=sop` bila payload playbook hasil DB/AI memiliki properti array yang belum terisi
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.87s`)
+- Berikutnya: -
+
 ## P-332 | 2026-12-15 | Fix Tombol Simpan Dokumen Stuck "Mengunggah..." di Jalur Proyek
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

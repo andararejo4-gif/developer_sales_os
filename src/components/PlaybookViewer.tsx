@@ -486,7 +486,7 @@ export function PlaybookViewer({
                   </div>
 
                   <div className="space-y-3">
-                    {playbook.dailySop.map((sop, idx) => (
+                    {(Array.isArray(playbook.dailySop) ? playbook.dailySop : []).map((sop, idx) => (
                       <div
                         key={idx}
                         className="p-4 sm:p-5 rounded-2xl bg-white border border-warmborder shadow-xs hover:border-warmborder/80 transition-all space-y-3"
@@ -569,7 +569,7 @@ export function PlaybookViewer({
                   </p>
 
                   <div className="space-y-3">
-                    {playbook.bantCriteria.map((b) => (
+                    {(Array.isArray(playbook.bantCriteria) ? playbook.bantCriteria : []).map((b) => (
                       <div key={b.dimension} className="space-y-1">
                         <div className="flex justify-between text-xs font-bold text-espresso">
                           <span>{b.dimension} (Bobot {b.weightPercent}%)</span>
@@ -608,7 +608,7 @@ export function PlaybookViewer({
                   <h4 className="text-xs font-extrabold uppercase tracking-wider text-warmmuted">
                     Standar Pertanyaan &amp; Indikator Kelulusan
                   </h4>
-                  {playbook.bantCriteria.map((b) => (
+                  {(Array.isArray(playbook.bantCriteria) ? playbook.bantCriteria : []).map((b) => (
                     <div key={b.dimension} className="p-4 rounded-2xl bg-white border border-warmborder shadow-sm space-y-2">
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-extrabold text-terracotta uppercase">
@@ -620,7 +620,7 @@ export function PlaybookViewer({
                       <div className="pt-2 border-t border-warmborder/60 text-xs">
                         <span className="font-bold text-warmmuted block text-[11px] mb-1">Pertanyaan Skrining SE:</span>
                         <ul className="list-disc list-inside space-y-0.5 text-warmmuted">
-                          {b.qualificationQuestions.map((q, i) => (
+                          {(Array.isArray(b.qualificationQuestions) ? b.qualificationQuestions : []).map((q, i) => (
                             <li key={i}>{q}</li>
                           ))}
                         </ul>
@@ -651,7 +651,7 @@ export function PlaybookViewer({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-warmborder">
-                    {playbook.kpiMetrics.map((kpi, idx) => (
+                    {(Array.isArray(playbook.kpiMetrics) ? playbook.kpiMetrics : []).map((kpi, idx) => (
                       <tr key={idx} className="hover:bg-sandstone/30">
                         <td className="py-3.5 px-4 font-bold text-espresso">{kpi.metric}</td>
                         <td className="py-3.5 px-3 font-semibold text-warmmuted">{kpi.targetPeriod}</td>
@@ -683,32 +683,32 @@ export function PlaybookViewer({
               <div className="grid grid-cols-2 md:grid-cols-6 gap-3 text-center">
                 <div className="p-4 rounded-2xl bg-sandstone/50 border border-warmborder">
                   <span className="text-[10px] font-bold text-warmmuted uppercase">1. Leads Baru</span>
-                  <p className="text-2xl font-black text-espresso mt-1">{playbook.reverseFunnelTargets.leads}</p>
+                  <p className="text-2xl font-black text-espresso mt-1">{playbook.reverseFunnelTargets?.leads ?? 0}</p>
                   <span className="text-[10px] text-warmmuted">Kontak/bln</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-sandstone/50 border border-warmborder">
                   <span className="text-[10px] font-bold text-warmmuted uppercase">2. Prospek</span>
-                  <p className="text-2xl font-black text-espresso mt-1">{playbook.reverseFunnelTargets.prospek}</p>
+                  <p className="text-2xl font-black text-espresso mt-1">{playbook.reverseFunnelTargets?.prospek ?? 0}</p>
                   <span className="text-[10px] text-warmmuted">BANT terisi</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-sandstone/50 border border-warmborder">
                   <span className="text-[10px] font-bold text-warmmuted uppercase">3. Hot Prospek</span>
-                  <p className="text-2xl font-black text-terracotta mt-1">{playbook.reverseFunnelTargets.hot_prospek}</p>
+                  <p className="text-2xl font-black text-terracotta mt-1">{playbook.reverseFunnelTargets?.hot_prospek ?? 0}</p>
                   <span className="text-[10px] text-warmmuted">BANT &ge; 7</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-sandstone/50 border border-warmborder">
                   <span className="text-[10px] font-bold text-warmmuted uppercase">4. Survei Lokasi</span>
-                  <p className="text-2xl font-black text-espresso mt-1">{playbook.reverseFunnelTargets.survei}</p>
+                  <p className="text-2xl font-black text-espresso mt-1">{playbook.reverseFunnelTargets?.survei ?? 0}</p>
                   <span className="text-[10px] text-warmmuted">Kunjungan fisik</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200">
                   <span className="text-[10px] font-bold text-terracotta uppercase">5. Booking SPK</span>
-                  <p className="text-2xl font-black text-terracotta mt-1">{playbook.reverseFunnelTargets.booking}</p>
+                  <p className="text-2xl font-black text-terracotta mt-1">{playbook.reverseFunnelTargets?.booking ?? 0}</p>
                   <span className="text-[10px] text-espresso font-semibold">Tanda jadi</span>
                 </div>
                 <div className="p-4 rounded-2xl bg-lime-100 border border-lime-300">
                   <span className="text-[10px] font-bold text-olive uppercase">6. Akad / Lunas</span>
-                  <p className="text-2xl font-black text-olive mt-1">{playbook.reverseFunnelTargets.closing}</p>
+                  <p className="text-2xl font-black text-olive mt-1">{playbook.reverseFunnelTargets?.closing ?? 0}</p>
                   <span className="text-[10px] text-olive font-extrabold">Unit Sold</span>
                 </div>
               </div>
