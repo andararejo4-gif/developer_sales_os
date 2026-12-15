@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-350 | 2026-12-15 | Server-First Project & Unit State dengan Offline Cache Per Tenant + Auto-Sync
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/projects/projects-data.ts`, `src/App.tsx`
+- Alasan/keputusan: Jangan ambil `projects`/`units`/`activeProjectId` dari `localStorage` global saat startup ketika sudah login; simpan cache offline terisolasi per `tenantId` (`devos_offline_*_v1_<tenantId>`) yang hanya dipakai saat fetch DB gagal/offline, dan sinkronkan otomatis ke `/api/units/sync` saat koneksi kembali.
+- Verifikasi: `rtk bun test tests/projects-data.test.ts`, `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-349 | 2026-12-15 | Tampilkan Semua Skema Harga di Produk & Harga + Perbaiki Reset Proyek ke The Park
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

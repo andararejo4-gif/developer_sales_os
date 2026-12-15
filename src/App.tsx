@@ -100,6 +100,14 @@ import {
   saveNewProject,
   deleteProjectById,
   updateProjectStatus,
+  loadTenantActiveProjectId,
+  saveTenantActiveProjectId,
+  loadTenantOfflineProjects,
+  saveTenantOfflineProjects,
+  loadTenantOfflineUnits,
+  saveTenantOfflineUnits,
+  hasPendingUnitsSync,
+  setPendingUnitsSync,
   type CompanyProject,
 } from './lib/projects/projects-data';
 import {
@@ -355,12 +363,18 @@ export default function App() {
     : user.avatarText;
 
   // Multi-Project State (Universal untuk seluruh role: SE, TL, SM, DM, ADMIN, DIREKSI, IT)
+  const activeTenantId = authSession?.tenantId || '';
   const isDefaultAndaraTenant =
     !authSession?.tenantId || authSession.tenantId === 'andara_rejo_makmur';
   const [projects, setProjects] = useState<CompanyProject[]>(() =>
-    isDefaultAndaraTenant ? loadAllProjects() : []
+    !authSession?.token && isDefaultAndaraTenant ? loadAllProjects() : []
   );
-  const [activeProjectId, setActiveProjectId] = useState<string>(() => loadSavedProjectId());
+  const [activeProjectId, setActiveProjectId] = useState<string>(
+    () =>
+      (activeTenantId ? loadTenantActiveProjectId(activeTenantId) : '') ||
+      authSession?.projectId ||
+      (!authSession?.token && isDefaultAndaraTenant ? loadSavedProjectId() : '')
+  );
   const [showNewProjectModal, setShowNewProjectModal] = useState<boolean>(false);
   const activeProject: CompanyProject =
     projects.find((p) => p.id === activeProjectId) ||
@@ -569,16 +583,19 @@ export default function App() {
               },
             };
           };
+          const effectiveTenantId = String(json.tenantId || activeTenantId || 'default');
           if (isDefaultAndara) {
             const mergedProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
             setProjects(mergedProjects);
-            const savedId = loadSavedProjectId();
+            saveTenantOfflineProjects(effectiveTenantId, mergedProjects);
+            const savedId = loadTenantActiveProjectId(effectiveTenantId) || loadSavedProjectId();
             const sessionProjId = authSession?.projectId;
             const nextProjectId =
               (savedId && mergedProjects.some((p) => p.id === savedId) ? savedId : null) ||
               (sessionProjId && mergedProjects.some((p) => p.id === sessionProjId) ? sessionProjId : null) ||
               mergedProjects[0].id;
             setActiveProjectId(nextProjectId);
+            saveTenantActiveProjectId(effectiveTenantId, nextProjectId);
             saveSelectedProjectId(nextProjectId);
             setActiveScenario(
               loadPersistedState<ScenarioType>(`devos_target_scenario_${nextProjectId}`, 'realistis')
@@ -587,25 +604,50 @@ export default function App() {
               void hydrateAllRemoteState().then(() => {
                 if (cancelled) return;
                 const refreshedById = new Map(loadAllProjects().map((lp) => [lp.id, lp]));
-                setProjects(json.projects.map((p: any) => mapDbProject(p, refreshedById)));
+                const refreshed = json.projects.map((p: any) => mapDbProject(p, refreshedById));
+                setProjects(refreshed);
+                saveTenantOfflineProjects(effectiveTenantId, refreshed);
               });
             }
             return;
           }
           const tenantProjects: CompanyProject[] = json.projects.map((p: any) => mapDbProject(p, localById));
           setProjects(tenantProjects);
+          saveTenantOfflineProjects(effectiveTenantId, tenantProjects);
           setUnits([]);
+          const savedTenantProjId = loadTenantActiveProjectId(effectiveTenantId);
           const preferredId =
+            (savedTenantProjId && tenantProjects.some((p) => p.id === savedTenantProjId)
+              ? savedTenantProjId
+              : null) ||
             (authSession?.projectId && tenantProjects.some((p) => p.id === authSession.projectId)
               ? authSession.projectId
               : null) ||
-            (tenantProjects.some((p) => p.id === loadSavedProjectId()) ? loadSavedProjectId() : null) ||
             tenantProjects[0].id;
           setActiveProjectId(preferredId);
-          saveSelectedProjectId(preferredId);
+          saveTenantActiveProjectId(effectiveTenantId, preferredId);
+        } else {
+          const offlineProjects = activeTenantId ? loadTenantOfflineProjects(activeTenantId) : [];
+          if (offlineProjects.length > 0) {
+            setProjects(offlineProjects);
+            const fallbackId = loadTenantActiveProjectId(activeTenantId) || offlineProjects[0].id;
+            setActiveProjectId(fallbackId);
+            setToast('Mode offline: menampilkan data proyek tersimpan di perangkat.');
+          }
         }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (cancelled) return;
+        const offlineProjects = activeTenantId ? loadTenantOfflineProjects(activeTenantId) : [];
+        if (offlineProjects.length > 0) {
+          setProjects(offlineProjects);
+          const fallbackId = loadTenantActiveProjectId(activeTenantId) || offlineProjects[0].id;
+          setActiveProjectId(fallbackId);
+          setToast('Mode offline: menampilkan data proyek tersimpan di perangkat.');
+        } else if (isDefaultAndaraTenant) {
+          setProjects(loadAllProjects());
+        }
+      });
 
     return () => {
       cancelled = true;
@@ -668,8 +710,17 @@ export default function App() {
       .then((r) => (r.ok ? r.json() : null))
       .then((json) => {
         if (cancelled) return;
-        const dbRows = json?.ok && Array.isArray(json.data) ? json.data : [];
-        if (dbRows.length > 0) {
+        const tenantKey = authSession?.tenantId || 'default';
+        if (json?.ok && Array.isArray(json.data)) {
+          if (hasPendingUnitsSync(tenantKey, activeProjectId)) {
+            const pendingLocal = loadTenantOfflineUnits(tenantKey, activeProjectId);
+            if (pendingLocal.length > 0) {
+              setUnits(pendingLocal);
+              void syncUnitsListToServer(activeProjectId, pendingLocal, tenantKey);
+              return;
+            }
+          }
+          const dbRows = json.data;
           const mapped: UnitProperty[] = dbRows.map((u: any) => {
             const rawStatus = String(u.status || 'tersedia').toLowerCase();
             const status: UnitProperty['status'] =
@@ -697,28 +748,53 @@ export default function App() {
               status,
             };
           });
-          setUnits(mapped);
+          if (mapped.length > 0) {
+            saveTenantOfflineUnits(tenantKey, activeProjectId, mapped);
+            setUnits(mapped);
+          } else {
+            const isSeededDemo = ['the-park-sukoharjo', 'proj-the-park-01', 'andara-village', 'griya-andara-asri'].includes(activeProjectId);
+            setUnits(isDefaultAndaraTenant && isSeededDemo ? loadUnitsForProject(activeProjectId) : []);
+          }
           return;
         }
-        const isSeededDemo = ['the-park-sukoharjo', 'proj-the-park-01', 'andara-village', 'griya-andara-asri'].includes(activeProjectId);
-        setUnits(isDefaultAndaraTenant && isSeededDemo ? loadUnitsForProject(activeProjectId) : []);
+        const offlineUnits = loadTenantOfflineUnits(tenantKey, activeProjectId);
+        if (offlineUnits.length > 0) {
+          setUnits(offlineUnits);
+        } else {
+          const isSeededDemo = ['the-park-sukoharjo', 'proj-the-park-01', 'andara-village', 'griya-andara-asri'].includes(activeProjectId);
+          setUnits(isDefaultAndaraTenant && isSeededDemo ? loadUnitsForProject(activeProjectId) : []);
+        }
       })
-      .catch(() => {});
+      .catch(() => {
+        if (cancelled) return;
+        const tenantKey = authSession?.tenantId || 'default';
+        const offlineUnits = loadTenantOfflineUnits(tenantKey, activeProjectId);
+        if (offlineUnits.length > 0) {
+          setUnits(offlineUnits);
+        } else {
+          const isSeededDemo = ['the-park-sukoharjo', 'proj-the-park-01', 'andara-village', 'griya-andara-asri'].includes(activeProjectId);
+          setUnits(isDefaultAndaraTenant && isSeededDemo ? loadUnitsForProject(activeProjectId) : []);
+        }
+      });
     return () => {
       cancelled = true;
     };
   }, [activeProjectId, authSession?.token, authSession?.tenantId, isDefaultAndaraTenant]);
 
   const handleSelectProject = (projectId: string) => {
+    const tenantKey = authSession?.tenantId || 'default';
     setActiveProjectId(projectId);
-    saveSelectedProjectId(projectId);
+    saveTenantActiveProjectId(tenantKey, projectId);
+    if (isDefaultAndaraTenant) {
+      saveSelectedProjectId(projectId);
+    }
     if (authSession) {
       const nextSession = { ...authSession, projectId };
       saveAuthSession(nextSession);
       setAuthSession(nextSession);
     }
     const newProject = projects.find((p) => p.id === projectId) || getProjectById(projectId);
-    setUnits(loadUnitsForProject(projectId));
+    setUnits([]);
     setClusterFilter('all');
     setStatusFilter('all');
     setToast(`Proyek aktif: ${newProject.nama}`);
@@ -895,9 +971,7 @@ export default function App() {
   });
 
   // SM States (CRUD Units & SE monitoring)
-  const [units, setUnits] = useState<UnitProperty[]>(() =>
-    isDefaultAndaraTenant ? loadUnitsForProject(loadSavedProjectId()) : []
-  );
+  const [units, setUnits] = useState<UnitProperty[]>([]);
   const projectClusters = useMemo(() => Array.from(new Set(units.map((u) => u.cluster))), [units]);
   const [clusterFilter, setClusterFilter] = useState<string>('all');
   const [statusFilter, setStatusFilter] = useState<string>('all');
@@ -1466,6 +1540,63 @@ export default function App() {
   };
 
   // Unit CRUD Handlers for SM
+  const syncUnitsListToServer = async (
+    targetProjectId: string,
+    targetUnits: UnitProperty[],
+    tenantKey: string
+  ): Promise<boolean> => {
+    if (!authSession?.token || !targetProjectId || targetUnits.length === 0) return false;
+    try {
+      const impBackup = loadImpersonatorBackup();
+      const res = await fetch('/api/units/sync', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authSession.token}`,
+          ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+          ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+        },
+        body: JSON.stringify({
+          projectId: targetProjectId,
+          units: targetUnits.map((u) => ({
+            unitCode: u.namaUnit,
+            cluster: u.cluster,
+            unitType: u.tipeUnit,
+            ltSqm: u.luasTanah,
+            lbSqm: u.luasBangunan,
+            priceCash: u.hargaCashKeras,
+            priceKpr: u.hargaCash24 || u.hargaCashKeras,
+            status: u.status,
+          })),
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) return false;
+      setPendingUnitsSync(tenantKey, targetProjectId, false);
+      saveTenantOfflineUnits(tenantKey, targetProjectId, targetUnits);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  useEffect(() => {
+    const onOnline = () => {
+      const tenantKey = authSession?.tenantId || 'default';
+      if (activeProjectId && hasPendingUnitsSync(tenantKey, activeProjectId)) {
+        const offlineUnits = loadTenantOfflineUnits(tenantKey, activeProjectId);
+        if (offlineUnits.length > 0) {
+          void syncUnitsListToServer(activeProjectId, offlineUnits, tenantKey).then((ok) => {
+            if (ok) setToast('Koneksi kembali: data unit offline berhasil diunggah ke server.');
+          });
+        }
+      }
+    };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [activeProjectId, authSession?.token, authSession?.tenantId]);
+
   const handleSaveUnit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -1484,15 +1615,31 @@ export default function App() {
       status: fd.get('status') as 'tersedia' | 'hold' | 'booking' | 'terjual',
     };
 
-    if (editingUnit) {
-      setUnits((prev) => prev.map((u) => (u.id === editingUnit.id ? updated : u)));
-      setToast(`Unit ${updated.namaUnit} berhasil diperbarui`);
-    } else {
-      setUnits((prev) => [updated, ...prev]);
-      setToast(`Unit ${updated.namaUnit} berhasil ditambahkan`);
+    const nextUnits = editingUnit
+      ? units.map((u) => (u.id === editingUnit.id ? updated : u))
+      : [updated, ...units];
+    setUnits(nextUnits);
+
+    const tenantKey = authSession?.tenantId || 'default';
+    if (activeProjectId) {
+      saveTenantOfflineUnits(tenantKey, activeProjectId, nextUnits);
+      setPendingUnitsSync(tenantKey, activeProjectId, true);
     }
+
     setShowUnitModal(false);
     setEditingUnit(null);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine && activeProjectId) {
+      void syncUnitsListToServer(activeProjectId, nextUnits, tenantKey).then((ok) => {
+        if (ok) {
+          setToast(`Unit ${updated.namaUnit} tersimpan & disinkronkan ke server`);
+        } else {
+          setToast(`Unit ${updated.namaUnit} tersimpan di perangkat (siap diunggah saat koneksi stabil)`);
+        }
+      });
+    } else {
+      setToast(`Unit ${updated.namaUnit} tersimpan di perangkat (offline; akan diunggah saat online)`);
+    }
   };
 
   const handleSyncUnitsToServer = async () => {
@@ -1501,39 +1648,14 @@ export default function App() {
       setToast('Belum ada unit untuk disinkronkan');
       return;
     }
-    try {
-      const impBackup = loadImpersonatorBackup();
-      const res = await fetch('/api/units/sync', {
-        method: 'POST',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authSession.token}`,
-          ...(impBackup && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
-          ...(impBackup && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
-        },
-        body: JSON.stringify({
-          projectId: activeProjectId,
-          units: units.map((u) => ({
-            unitCode: u.namaUnit,
-            cluster: u.cluster,
-            unitType: u.tipeUnit,
-            ltSqm: u.luasTanah,
-            lbSqm: u.luasBangunan,
-            priceCash: u.hargaCashKeras,
-            priceKpr: u.hargaCash24 || u.hargaCashKeras,
-            status: u.status,
-          })),
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json.ok) {
-        setToast(json.error || 'Gagal sinkronisasi unit ke server');
-        return;
-      }
-      setToast(`${json.synced || 0} unit aktif disinkronkan ke feed publik`);
-    } catch {
-      setToast('Gagal sinkronisasi unit ke server');
+    const tenantKey = authSession?.tenantId || 'default';
+    const ok = await syncUnitsListToServer(activeProjectId, units, tenantKey);
+    if (ok) {
+      setToast(`${units.length} unit aktif disinkronkan ke server`);
+    } else {
+      saveTenantOfflineUnits(tenantKey, activeProjectId, units);
+      setPendingUnitsSync(tenantKey, activeProjectId, true);
+      setToast('Gagal unggah ke server — data tersimpan lokal & siap disinkronkan saat koneksi kembali');
     }
   };
 

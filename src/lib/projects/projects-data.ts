@@ -646,3 +646,92 @@ export function saveUnitsForProject(
   }
   void saveRemoteState(storageKey, units);
 }
+
+// Per-tenant offline cache helpers (used only when server/DB is unreachable)
+export function loadTenantActiveProjectId(tenantId: string): string {
+  if (!tenantId || typeof localStorage === "undefined") return "";
+  try {
+    const raw = (localStorage.getItem(`devos_offline_active_project_v1_${tenantId}`) || "").trim();
+    return raw.replace(/^"+|"+$/g, "").trim();
+  } catch {
+    return "";
+  }
+}
+
+export function saveTenantActiveProjectId(tenantId: string, projectId: string): void {
+  if (!tenantId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(`devos_offline_active_project_v1_${tenantId}`, projectId);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadTenantOfflineProjects(tenantId: string): CompanyProject[] {
+  if (!tenantId || typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(`devos_offline_projects_v1_${tenantId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTenantOfflineProjects(tenantId: string, projects: CompanyProject[]): void {
+  if (!tenantId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(`devos_offline_projects_v1_${tenantId}`, JSON.stringify(projects));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function loadTenantOfflineUnits(tenantId: string, projectId: string): UnitProperty[] {
+  if (!tenantId || !projectId || typeof localStorage === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(`devos_offline_units_v1_${tenantId}_${projectId}`);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveTenantOfflineUnits(
+  tenantId: string,
+  projectId: string,
+  units: UnitProperty[],
+): void {
+  if (!tenantId || !projectId || typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(`devos_offline_units_v1_${tenantId}_${projectId}`, JSON.stringify(units));
+  } catch {
+    /* ignore */
+  }
+}
+
+export function hasPendingUnitsSync(tenantId: string, projectId: string): boolean {
+  if (!tenantId || !projectId || typeof localStorage === "undefined") return false;
+  try {
+    return localStorage.getItem(`devos_pending_units_sync_v1_${tenantId}_${projectId}`) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function setPendingUnitsSync(tenantId: string, projectId: string, pending: boolean): void {
+  if (!tenantId || !projectId || typeof localStorage === "undefined") return;
+  try {
+    const key = `devos_pending_units_sync_v1_${tenantId}_${projectId}`;
+    if (pending) {
+      localStorage.setItem(key, "1");
+    } else {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    /* ignore */
+  }
+}
