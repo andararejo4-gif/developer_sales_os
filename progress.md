@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-328 | 2026-12-15 | Prioritaskan Photon API (Bebas Blokir Overpass VPS) & Hilangkan Hardcode Peta GPS Sukoharjo
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/poi-lookup.ts` (prioritaskan `photon.komoot.io` 0.15s sebelum fallback `OVERPASS_MIRRORS` timeout singkat 4s karena `maps.mail.ru`/`overpass-api.de` timeout & `kumi` HTTP 500 dari VPS), `src/components/field/GpsLiveRadarMap.tsx` & `src/components/FieldOpsModal.tsx` (kirim & sinkronkan `projectCenter` proyek aktif, hapus label pin hardcode `"The Park (Proyek)"`, filter `osm_poi.json` <= 25 km dari pusat proyek aktif)
+- Alasan/keputusan: atasi lookup POI lambat/terblokir Overpass di VPS dan peta radar GPS yang selalu mengarah ke Sukoharjo untuk semua proyek
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 4.26s`), `bun build server/index.ts` (9.27 MB)
+- Berikutnya: -
+
 ## P-327 | 2026-12-15 | Izinkan Role SM / SALES_MANAGER Mengubah Aturan Komisi & Mitra Eksternal
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

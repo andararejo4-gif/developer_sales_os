@@ -1636,6 +1636,11 @@ export function FieldOpsModal({
 
               {/* Live Radar Multi-Marker Tim SE untuk SM / Admin + Strava Trail Overlay */}
               <GpsLiveRadarMap
+                projectCenter={{
+                  lat: effectiveCoords.lat,
+                  lng: effectiveCoords.lng,
+                  label: effectiveProjectName,
+                }}
                 routeWaypoints={todayWaypoints}
                 isTracking={isRadarTracking}
                 onToggleTracking={(val) => setIsRadarTracking(val)}
@@ -1738,6 +1743,11 @@ export function FieldOpsModal({
             <div className="space-y-5">
               {/* Live Radar GPS ala ShopeeFood + Nama Jalan & Landmark Terdekat */}
               <GpsLiveRadarMap
+                projectCenter={{
+                  lat: effectiveCoords.lat,
+                  lng: effectiveCoords.lng,
+                  label: effectiveProjectName,
+                }}
                 routeWaypoints={todayWaypoints}
                 isTracking={isRadarTracking}
                 onToggleTracking={(val) => setIsRadarTracking(val)}

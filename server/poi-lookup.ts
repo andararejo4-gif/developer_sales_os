@@ -60,9 +60,74 @@ export async function fetchNearbyPoisFromOsm(
 );
 out center 40;`;
 
+  // Prioritaskan Komoot Photon API (cepat & tidak terkena blokir/timeout IP Overpass di VPS)
+  const photonQueries: Array<{ q: string; cat: RealPoiItem['category'] }> = [
+    { q: 'rumah sakit', cat: 'Kesehatan' },
+    { q: 'klinik', cat: 'Kesehatan' },
+    { q: 'puskesmas', cat: 'Kesehatan' },
+    { q: 'sekolah', cat: 'Pendidikan' },
+    { q: 'universitas', cat: 'Pendidikan' },
+    { q: 'pasar', cat: 'Perbelanjaan' },
+    { q: 'mall', cat: 'Perbelanjaan' },
+    { q: 'supermarket', cat: 'Perbelanjaan' },
+    { q: 'stasiun', cat: 'Transportasi' },
+    { q: 'terminal', cat: 'Transportasi' },
+    { q: 'masjid', cat: 'Ibadah' },
+    { q: 'alun alun', cat: 'Ruang Terbuka' },
+    { q: 'bank', cat: 'Keuangan' },
+  ];
+  const photonSeen = new Set<string>();
+  const photonItems: RealPoiItem[] = [];
+  const maxKm = Math.max(radiusMeters / 1000, 6);
+  await Promise.all(
+    photonQueries.map(async ({ q, cat }) => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 5000);
+      try {
+        const url = `https://photon.komoot.io/api?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lng}&limit=6`;
+        const res = await fetch(url, {
+          headers: { 'User-Agent': 'DeveloperSalesOS/1.0' },
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = (await res.json().catch(() => null)) as { features?: any[] } | null;
+        for (const f of data?.features || []) {
+          const name = String(f?.properties?.name || '').trim();
+          const coords = f?.geometry?.coordinates;
+          if (!name || !Array.isArray(coords) || coords.length < 2) continue;
+          const pLng = Number(coords[0]);
+          const pLat = Number(coords[1]);
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
+          const distKm = haversineDistanceKm(lat, lng, pLat, pLng);
+          if (distKm > maxKm) continue;
+          const key = name.toLowerCase();
+          if (photonSeen.has(key)) continue;
+          photonSeen.add(key);
+          photonItems.push({
+            name,
+            category: cat,
+            distanceKm: distKm,
+            driveMinutes: estimateDriveMinutes(distKm),
+          });
+        }
+      } catch {
+        // ignore
+      } finally {
+        clearTimeout(timer);
+      }
+    })
+  );
+  photonItems.sort((a, b) => a.distanceKm - b.distanceKm);
+  const topPhoton = photonItems.slice(0, 20);
+  if (topPhoton.length >= 6) {
+    poiCache.set(cacheKey, { ts: Date.now(), items: topPhoton });
+    return topPhoton;
+  }
+
+  // Fallback ke Overpass hanya jika hasil Photon kurang dari 6 POI (timeout singkat 4s per mirror)
   const OVERPASS_MIRRORS: Array<{ url: string; timeoutMs: number }> = [
-    { url: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', timeoutMs: 15000 },
-    { url: 'https://overpass.kumi.systems/api/interpreter', timeoutMs: 6000 },
+    { url: 'https://maps.mail.ru/osm/tools/overpass/api/interpreter', timeoutMs: 4000 },
+    { url: 'https://overpass.kumi.systems/api/interpreter', timeoutMs: 4000 },
   ];
 
   let elements: any[] = [];
@@ -92,59 +157,6 @@ out center 40;`;
   }
 
   if (elements.length === 0) {
-    // Fallback OSM resmi via Komoot Photon API (stabil & bebas blokir IP Overpass)
-    const photonQueries: Array<{ q: string; cat: RealPoiItem['category'] }> = [
-      { q: 'rumah sakit', cat: 'Kesehatan' },
-      { q: 'klinik', cat: 'Kesehatan' },
-      { q: 'sekolah', cat: 'Pendidikan' },
-      { q: 'pasar', cat: 'Perbelanjaan' },
-      { q: 'stasiun', cat: 'Transportasi' },
-      { q: 'masjid', cat: 'Ibadah' },
-      { q: 'alun alun', cat: 'Ruang Terbuka' },
-    ];
-    const seen = new Set<string>();
-    const photonItems: RealPoiItem[] = [];
-    const maxKm = Math.max(radiusMeters / 1000, 6);
-    await Promise.all(
-      photonQueries.map(async ({ q, cat }) => {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 7000);
-        try {
-          const url = `https://photon.komoot.io/api?q=${encodeURIComponent(q)}&lat=${lat}&lon=${lng}&limit=6`;
-          const res = await fetch(url, {
-            headers: { 'User-Agent': 'DeveloperSalesOS/1.0' },
-            signal: controller.signal,
-          });
-          if (!res.ok) return;
-          const data = (await res.json().catch(() => null)) as { features?: any[] } | null;
-          for (const f of data?.features || []) {
-            const name = String(f?.properties?.name || '').trim();
-            const coords = f?.geometry?.coordinates;
-            if (!name || !Array.isArray(coords) || coords.length < 2) continue;
-            const pLng = Number(coords[0]);
-            const pLat = Number(coords[1]);
-            if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
-            const distKm = haversineDistanceKm(lat, lng, pLat, pLng);
-            if (distKm > maxKm) continue;
-            const key = name.toLowerCase();
-            if (seen.has(key)) continue;
-            seen.add(key);
-            photonItems.push({
-              name,
-              category: cat,
-              distanceKm: distKm,
-              driveMinutes: estimateDriveMinutes(distKm),
-            });
-          }
-        } catch {
-          // ignore
-        } finally {
-          clearTimeout(timer);
-        }
-      })
-    );
-    photonItems.sort((a, b) => a.distanceKm - b.distanceKm);
-    const topPhoton = photonItems.slice(0, 18);
     if (topPhoton.length > 0) {
       poiCache.set(cacheKey, { ts: Date.now(), items: topPhoton });
     }

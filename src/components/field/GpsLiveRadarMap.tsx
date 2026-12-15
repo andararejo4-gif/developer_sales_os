@@ -112,6 +112,7 @@ interface GpsLiveRadarMapProps {
   teamLiveMarkers?: TeamMemberLiveMarker[];
   stravaTrail?: StravaTrailData | null;
   focusedCoordinates?: { lat: number; lng: number } | null;
+  projectCenter?: { lat: number; lng: number; label: string };
   currentUserRole?: string;
   currentUserName?: string;
 }
@@ -131,9 +132,19 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   teamLiveMarkers = [],
   stravaTrail = null,
   focusedCoordinates,
+  projectCenter,
   currentUserRole = 'SE',
   currentUserName,
 }) => {
+  const effectiveProjectCenter = useMemo(
+    () => ({
+      lat: Number.isFinite(projectCenter?.lat) ? Number(projectCenter!.lat) : PROJECT_BASE_COORDS.lat,
+      lng: Number.isFinite(projectCenter?.lng) ? Number(projectCenter!.lng) : PROJECT_BASE_COORDS.lng,
+      label: projectCenter?.label || PROJECT_BASE_COORDS.label,
+    }),
+    [projectCenter?.lat, projectCenter?.lng, projectCenter?.label]
+  );
+  const projectMarkerRef = useRef<L.Marker | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const seMarkerRef = useRef<L.Marker | null>(null);
@@ -152,12 +163,22 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   const [liveGps, setLiveGps] = useState<LiveGpsState | null>(liveGpsState || null);
   const [followMe, setFollowMe] = useState(true);
 
-  const pois = useMemo(() => (osmPoisData as OsmPoiItem[]).filter((p) => p.lat && p.lng && p.name), []);
+  const pois = useMemo(
+    () =>
+      (osmPoisData as OsmPoiItem[]).filter(
+        (p) =>
+          p.lat &&
+          p.lng &&
+          p.name &&
+          calculateDistanceKm(effectiveProjectCenter.lat, effectiveProjectCenter.lng, p.lat, p.lng) <= 25
+      ),
+    [effectiveProjectCenter.lat, effectiveProjectCenter.lng]
+  );
 
   // Hitung 3 POI terdekat & titik rute terdekat dari koordinat saat ini
   const nearbyContext = useMemo(() => {
-    const refLat = liveGps?.lat ?? PROJECT_BASE_COORDS.lat;
-    const refLng = liveGps?.lng ?? PROJECT_BASE_COORDS.lng;
+    const refLat = liveGps?.lat ?? effectiveProjectCenter.lat;
+    const refLng = liveGps?.lng ?? effectiveProjectCenter.lng;
 
     const nearestPois = pois
       .map((p) => ({
@@ -177,8 +198,8 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     const distToProjectKm = calculateDistanceKm(
       refLat,
       refLng,
-      PROJECT_BASE_COORDS.lat,
-      PROJECT_BASE_COORDS.lng
+      effectiveProjectCenter.lat,
+      effectiveProjectCenter.lng
     );
 
     return {
@@ -188,14 +209,14 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
         nearestWaypoints[0] && nearestWaypoints[0].distKm <= 0.25 ? nearestWaypoints[0].wp : undefined,
       distToProjectKm,
     };
-  }, [liveGps?.lat, liveGps?.lng, pois, routeWaypoints]);
+  }, [liveGps?.lat, liveGps?.lng, pois, routeWaypoints, effectiveProjectCenter.lat, effectiveProjectCenter.lng]);
 
   // Inisialisasi Peta Leaflet
   useEffect(() => {
     if (!mapContainerRef.current || mapRef.current) return;
 
     const map = L.map(mapContainerRef.current, {
-      center: [PROJECT_BASE_COORDS.lat, PROJECT_BASE_COORDS.lng],
+      center: [effectiveProjectCenter.lat, effectiveProjectCenter.lng],
       zoom: 14,
       zoomControl: true,
     });
@@ -206,15 +227,16 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     }).addTo(map);
 
     // Pin Proyek Utama
+    const safeLabel = effectiveProjectCenter.label.replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const projectIcon = L.divIcon({
       className: 'custom-project-pin',
-      html: `<div style="background:#0B3D2E;color:#C6F432;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);">The Park (Proyek)</div>`,
-      iconSize: [120, 26],
-      iconAnchor: [60, 13],
+      html: `<div style="background:#0B3D2E;color:#C6F432;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);">${safeLabel}</div>`,
+      iconSize: [140, 26],
+      iconAnchor: [70, 13],
     });
-    L.marker([PROJECT_BASE_COORDS.lat, PROJECT_BASE_COORDS.lng], { icon: projectIcon })
+    projectMarkerRef.current = L.marker([effectiveProjectCenter.lat, effectiveProjectCenter.lng], { icon: projectIcon })
       .addTo(map)
-      .bindPopup(`<b>${PROJECT_BASE_COORDS.label}</b><br/>Titik Pusat Proyek`);
+      .bindPopup(`<b>${safeLabel}</b><br/>Titik Pusat Proyek`);
 
     routeLayerRef.current = L.layerGroup().addTo(map);
     stravaLayerRef.current = L.layerGroup().addTo(map);
@@ -228,6 +250,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       teamMarkerObjectsRef.current.clear();
       map.remove();
       mapRef.current = null;
+      projectMarkerRef.current = null;
       seMarkerRef.current = null;
       accuracyCircleRef.current = null;
       routeLayerRef.current = null;
@@ -235,6 +258,28 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       teamLayerRef.current = null;
     };
   }, []);
+
+  // Sinkronkan pusat peta & pin proyek saat proyek aktif berganti
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+    const safeLabel = effectiveProjectCenter.label.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const icon = L.divIcon({
+      className: 'custom-project-pin',
+      html: `<div style="background:#0B3D2E;color:#C6F432;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);">${safeLabel}</div>`,
+      iconSize: [140, 26],
+      iconAnchor: [70, 13],
+    });
+    if (projectMarkerRef.current) {
+      projectMarkerRef.current
+        .setLatLng([effectiveProjectCenter.lat, effectiveProjectCenter.lng])
+        .setIcon(icon)
+        .setPopupContent(`<b>${safeLabel}</b><br/>Titik Pusat Proyek`);
+    }
+    if (!liveGps && !focusedCoordinates) {
+      map.setView([effectiveProjectCenter.lat, effectiveProjectCenter.lng], 14);
+    }
+  }, [effectiveProjectCenter.lat, effectiveProjectCenter.lng, effectiveProjectCenter.label]);
 
   // Update live marker ketika liveGpsState dari parent berubah
   useEffect(() => {
@@ -571,8 +616,8 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     const distToProjectKm = calculateDistanceKm(
       lat,
       lng,
-      PROJECT_BASE_COORDS.lat,
-      PROJECT_BASE_COORDS.lng
+      effectiveProjectCenter.lat,
+      effectiveProjectCenter.lng
     );
     const nearestPoi = pois
       .map((p) => ({ p, dist: calculateDistanceKm(lat, lng, p.lat, p.lng) }))
