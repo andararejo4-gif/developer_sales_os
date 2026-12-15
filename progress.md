@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-335 | 2026-12-15 | Tambah Tab "Absen & GPS Saya" di Halaman "Absen & Tim" (/kinerja-se) untuk SM/Admin
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (tambah tab switcher `Tim & Kinerja SE` | `Absen & GPS Saya` + tombol `Absen Sekarang` pada `activeView === 'kinerja_se'`, merender `<FieldOpsModal variant="page" initialTab="absen" />` saat tab `absen` aktif)
+- Alasan/keputusan: menu `Absen & Tim` milik SM sebelumnya hanya menampilkan pantauan tim SE tanpa fitur absen pribadi SM
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 2.84s`)
+- Berikutnya: -
+
 ## P-334 | 2026-12-15 | Ganti Label "Surat Cinta 99 Keunggulan" Menjadi "Surat Cinta Keunggulan" & Hitungan Poin Dinamis
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
