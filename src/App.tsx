@@ -5334,7 +5334,6 @@ export default function App() {
                     <thead>
                       <tr className="bg-sandstone/70 border-b border-warmborder text-[11px] font-bold uppercase tracking-wider text-warmmuted">
                         <th className="py-3 px-4">ID</th>
-                        <th className="py-3 px-3">Tabel</th>
                         <th className="py-3 px-3">Aksi</th>
                         <th className="py-3 px-4">Rincian Perubahan Data</th>
                         <th className="py-3 px-4">Diubah Oleh</th>
@@ -5344,7 +5343,6 @@ export default function App() {
                     <tbody className="divide-y divide-warmborder text-xs">
                       {(realSummary?.auditLogs?.length ? realSummary.auditLogs.map((a: any) => ({
                         id: String(a.id).slice(0, 6).toUpperCase(),
-                        tabel: 'sales_os',
                         aksi: String(a.action_type || 'UPDATE').slice(0, 10),
                         dataPerubahan: String(a.summary || ''),
                         oleh: `${a.actor_name || 'System'} (${a.actor_role || ''})`,
@@ -5352,7 +5350,6 @@ export default function App() {
                       })) : []).map((a: any) => (
                         <tr key={a.id} className="hover:bg-sandstone/40">
                           <td className="py-3 px-4 font-mono font-bold text-warmmuted">{a.id}</td>
-                          <td className="py-3 px-3 font-bold text-espresso font-mono">{a.tabel}</td>
                           <td className="py-3 px-3">
                             <span
                               className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${

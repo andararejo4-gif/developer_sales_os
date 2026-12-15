@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-344 | 2026-12-15 | Hapus Kolom Tabel di Audit Log 100% IT Developer
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx` (hapus kolom `Tabel` beserta mapping `tabel: 'sales_os'` pada tabel `Audit Log 100%` di dashboard `IT`)
+- Alasan/keputusan: Permintaan user menghilangkan kolom `TABEL` yang hanya menampilkan nilai statis `sales_os`; isolasi tenant sudah terkunci di backend (`WHERE tenant_id = ${user.tenantId}` pada `/api/dashboard/summary` & `/api/company/audit-logs`).
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`
+- Berikutnya: -
+
 ## P-343 | 2026-12-15 | Hapus Knowledge AI Terpusat dari Superadmin IT & Pisahkan Daftar User Per Tenant
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
