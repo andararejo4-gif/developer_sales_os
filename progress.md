@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-329 | 2026-12-15 | Fix Error Postgres "could not determine data type of parameter (2)" saat Simpan Dokumen Vault
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`PATCH /api/vault/documents`: ganti `CASE WHEN ${nextStatus} IS NOT NULL THEN ${user.name} ELSE reviewed_by END` menjadi `COALESCE(${nextStatus ? user.name : null}::text, reviewed_by)`)
+- Alasan/keputusan: parameter `$2` (`${nextStatus}`) pada ekspresi `IS NOT NULL` tanpa cast membuat PostgreSQL gagal menentukan tipe data parameter saat update dokumen vault
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts` (9.27 MB)
+- Berikutnya: -
+
 ## P-328 | 2026-12-15 | Prioritaskan Photon API (Bebas Blokir Overpass VPS) & Hilangkan Hardcode Peta GPS Sukoharjo
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

@@ -7636,7 +7636,7 @@ const server = http.createServer(async (req, res) => {
             UPDATE sales_os.vault_documents
             SET
               status = COALESCE(${nextStatus}, status),
-              reviewed_by = CASE WHEN ${nextStatus} IS NOT NULL THEN ${user.name} ELSE reviewed_by END,
+              reviewed_by = COALESCE(${nextStatus ? user.name : null}::text, reviewed_by),
               review_notes = COALESCE(${reviewNotes}, review_notes),
               access_granted_banks = COALESCE(${banks ? JSON.stringify(banks) : null}::jsonb, access_granted_banks),
               payment_method = COALESCE(${paymentMethod}, payment_method),
