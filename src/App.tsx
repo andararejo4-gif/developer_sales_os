@@ -56,6 +56,7 @@ import {
 } from './lib/exporters/daily-report-exporter';
 const SmDailyReportPanel = lazy(() => import('./components/SmDailyReportPanel').then((m) => ({ default: m.SmDailyReportPanel })));
 const SeDailyReportDetailPanel = lazy(() => import('./components/SeDailyReportDetailPanel').then((m) => ({ default: m.SeDailyReportDetailPanel })));
+const PermissionMatrixPanel = lazy(() => import('./components/superadmin/PermissionMatrixPanel').then((m) => ({ default: m.PermissionMatrixPanel })));
 import { PlaybookDailyChecklist } from './components/PlaybookDailyChecklist';
 import { OrgTeamCodeCard } from './components/OrgTeamCodeCard';
 import {
@@ -2147,6 +2148,14 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => handleItemClick(() => openDashboardSection('it-permissions'))}
+              className="w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-medium text-warmmuted hover:bg-sandstone hover:text-espresso text-left cursor-pointer"
+            >
+              <ShieldCheck className="size-4 shrink-0 text-terracotta" />
+              <span>Permission Fitur Pengguna</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleItemClick(() => openDashboardSection('db-schema'))}
               className="w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-medium text-warmmuted hover:bg-sandstone hover:text-espresso text-left cursor-pointer"
             >
@@ -2594,18 +2603,6 @@ export default function App() {
                 <span className="block px-3.5 py-1 text-[10px] font-black uppercase tracking-wider text-warmmuted">
                   Modul Admin Panel IT
                 </span>
-                <button
-                  type="button"
-                  onClick={() => handleItemClick(() => openDashboardSection('it-permissions'))}
-                  className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                    activeView === 'dashboard' && activeSection === 'it-permissions'
-                      ? 'bg-amber-50 text-terracotta font-bold'
-                      : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-                  }`}
-                >
-                  <ShieldCheck className="size-4 shrink-0" />
-                  <span>Permission Fitur</span>
-                </button>
                 <button
                   type="button"
                   onClick={() => handleItemClick(() => openDashboardSection('it-knowledge'))}
@@ -5290,6 +5287,11 @@ export default function App() {
                   projectId={activeProjectId}
                   projectName={activeProject?.nama || currentDevCompany}
                 />
+              </section>
+
+              {/* IT DEVELOPER: PERMISSION FITUR PENGGUNA */}
+              <section id="it-permissions">
+                <PermissionMatrixPanel />
               </section>
 
               {/* Migration Status Cards */}

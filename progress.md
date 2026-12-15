@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-342 | 2026-12-15 | Pisahkan Personel Perusahaan di Luar Proyek, Pilih Tenant di Buat Akun, & Pindah Permission Fitur ke IT Developer
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (pisahkan `DIREKSI`/`ADMIN`/`IT`/`DIGITAL_MARKETING` ke section `Manajemen & Tim Inti Perusahaan` langsung di bawah Developer, di luar list proyek; hapus `Permission Fitur` dari Superadmin IT), `src/App.tsx` (pindah `PermissionMatrixPanel` + menu `Permission Fitur Pengguna` ke `role === 'IT'` per developer, hapus menu `Permission Fitur` dari `SUPERADMIN_IT`), `src/components/OrgUserManagementPage.tsx` (tambah dropdown `Developer / Tenant Tujuan` semua tenant, filter proyek per tenant terpilih, filter & badge tenant di tabel user)
+- Alasan/keputusan: pisahkan wewenang Superadmin IT platform vs IT per developer, tampilkan manajemen perusahaan di level developer, dan dukung pembuatan akun lintas semua tenant
+- Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun run build` (`✓ built in 5.23s`)
+- Berikutnya: -
+
 ## P-341 | 2026-12-15 | Hilangkan Mode Sederhana & Tautan Proyek "The Park" pada Superadmin / Superadmin IT
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

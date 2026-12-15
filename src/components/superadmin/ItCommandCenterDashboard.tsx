@@ -36,8 +36,9 @@ import {
   type AuthSession,
 } from '../../lib/auth/dummy-accounts';
 import { saveSelectedProjectId } from '../../lib/projects/projects-data';
-import { PermissionMatrixPanel } from './PermissionMatrixPanel';
 import { ItKnowledgeAiPanel } from '../it/ItKnowledgeAiPanel';
+
+const COMPANY_LEVEL_ROLES = new Set(['DIREKSI', 'ADMIN', 'IT', 'DIGITAL_MARKETING']);
 
 interface UserAccountItem {
   id: string;
@@ -721,24 +722,7 @@ export function ItCommandCenterDashboard({
           </div>
 
           {/* Quick Module Navigation Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <button
-              type="button"
-              onClick={() => onChangeSection?.('permissions')}
-              className="text-left p-5 rounded-2xl bg-white border border-warmborder hover:border-terracotta/50 hover:shadow-md transition-all cursor-pointer group space-y-2"
-            >
-              <div className="flex items-center justify-between">
-                <div className="size-10 rounded-xl bg-terracotta/10 text-terracotta grid place-items-center">
-                  <KeyRound className="size-5" />
-                </div>
-                <ChevronRight className="size-4 text-warmmuted group-hover:text-terracotta transition-colors" />
-              </div>
-              <h3 className="text-sm font-extrabold text-espresso">Permission Fitur</h3>
-              <p className="text-xs text-warmmuted leading-relaxed">
-                Filter 6 role utama, pilih pengguna dari tabel, dan atur hak akses CRUD per fitur secara granular.
-              </p>
-            </button>
-
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <button
               type="button"
               onClick={() => onChangeSection?.('knowledge')}
@@ -775,9 +759,6 @@ export function ItCommandCenterDashboard({
           </div>
         </>
       )}
-
-      {/* HALAMAN KHUSUS: PERMISSION FITUR */}
-      {activeSection === 'permissions' && <PermissionMatrixPanel />}
 
       {/* HALAMAN KHUSUS: KNOWLEDGE AI TERPUSAT */}
       {activeSection === 'knowledge' && (
@@ -929,11 +910,139 @@ export function ItCommandCenterDashboard({
                   </div>
                 </div>
 
-                {/* Projects under this Developer */}
-                {isDevExpanded && (
+                {/* Projects & Company-level Staff under this Developer */}
+                {isDevExpanded && (() => {
+                  const companyUsersMap = new Map<string, { user: UserAccountItem; sourceProjectId: string }>();
+                  for (const p of dev.projects) {
+                    for (const u of p.users) {
+                      if (COMPANY_LEVEL_ROLES.has(u.role)) {
+                        const key = (u.email || u.id).toLowerCase();
+                        if (!companyUsersMap.has(key)) {
+                          companyUsersMap.set(key, { user: u, sourceProjectId: p.id });
+                        }
+                      }
+                    }
+                  }
+                  const companyUsers = Array.from(companyUsersMap.values());
+                  const renderUserRow = (u: UserAccountItem, targetProjId: string) => (
+                    <tr key={`${targetProjId}-${u.id}`} className="hover:bg-sandstone/30 transition-colors">
+                      <td className="py-2.5 px-4">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                              u.role === 'DIREKSI'
+                                ? 'bg-purple-100 text-purple-900'
+                                : u.role === 'SM'
+                                ? 'bg-blue-100 text-blue-900'
+                                : u.role === 'SE'
+                                ? 'bg-emerald-100 text-emerald-900'
+                                : 'bg-sandstone text-espresso'
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                          <div>
+                            <strong className="text-espresso font-bold block">{u.name}</strong>
+                            <span className="text-[10px] text-warmmuted">{u.roleLabel}</span>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-espresso">{u.email}</td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-emerald-700">
+                        <a href={`https://wa.me/${u.phone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="hover:underline">
+                          {u.phone}
+                        </a>
+                      </td>
+                      <td className="py-2.5 px-3 text-center">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                          {u.lastActive}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => handleImpersonate(u, targetProjId, dev.id)}
+                            className="px-2.5 py-1 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-colors"
+                            title="Login sebagai akun ini untuk troubleshoot langsung"
+                          >
+                            <UserCheck className="size-3 text-amber-400" />
+                            <span>Bantu Akun</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResetPassword(u)}
+                            className="p-1 rounded-lg hover:bg-sandstone text-warmmuted hover:text-espresso border border-warmborder cursor-pointer transition-colors"
+                            title="Reset Kata Sandi"
+                          >
+                            <KeyRound className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditUserModal(u, dev.id, targetProjId)}
+                            className="p-1 rounded-lg hover:bg-sandstone text-warmmuted hover:text-espresso border border-warmborder cursor-pointer transition-colors"
+                            title="Edit Data User"
+                          >
+                            <Edit className="size-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(u.id, dev.id, targetProjId)}
+                            className="p-1 rounded-lg hover:bg-rose-50 text-warmmuted hover:text-rose-700 border border-warmborder cursor-pointer transition-colors"
+                            title="Hapus User"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+
+                  return (
                   <div className="p-4 space-y-4">
+                    {/* Manajemen & Tim Inti Perusahaan (Di Luar Proyek) */}
+                    <div className="rounded-xl border border-amber-300/60 bg-white overflow-hidden shadow-xs">
+                      <div className="p-3 bg-amber-50/70 border-b border-warmborder flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <UserCheck className="size-4 text-terracotta shrink-0" />
+                          <div>
+                            <span className="font-extrabold text-xs text-espresso">
+                              Manajemen &amp; Tim Inti Perusahaan (Lintas Proyek)
+                            </span>
+                            <span className="text-[11px] text-warmmuted ml-2">
+                              Direksi, Admin, IT Developer, &amp; Digital Marketing
+                            </span>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-mono text-warmmuted font-semibold">
+                          {companyUsers.length} Personel Perusahaan
+                        </span>
+                      </div>
+                      {companyUsers.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-left text-xs">
+                            <thead>
+                              <tr className="bg-sandstone/30 border-b border-warmborder text-[10px] font-black uppercase tracking-wider text-warmmuted">
+                                <th className="py-2.5 px-4">Nama Personel &amp; Role</th>
+                                <th className="py-2.5 px-3">Email Akun</th>
+                                <th className="py-2.5 px-3">No. WhatsApp</th>
+                                <th className="py-2.5 px-3 text-center">Status Sesi</th>
+                                <th className="py-2.5 px-4 text-right">Aksi IT Support</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-warmborder">
+                              {companyUsers.map(({ user: cu, sourceProjectId }) => renderUserRow(cu, sourceProjectId))}
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="p-3 text-xs text-warmmuted">Belum ada personel manajemen/IT/Admin terdaftar.</p>
+                      )}
+                    </div>
+
                     {dev.projects.map((proj) => {
                       const isProjExpanded = expandedProjId === proj.id;
+                      const projUsers = proj.users.filter((u) => !COMPANY_LEVEL_ROLES.has(u.role));
 
                       return (
                         <div
@@ -961,7 +1070,7 @@ export function ItCommandCenterDashboard({
 
                             <div className="flex items-center gap-2">
                               <span className="text-[11px] font-mono text-warmmuted font-semibold">
-                                {proj.users.length} Personel Terdaftar
+                                {projUsers.length} Personel Proyek
                               </span>
                               <button
                                 type="button"
@@ -988,88 +1097,7 @@ export function ItCommandCenterDashboard({
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-warmborder">
-                                  {proj.users.map((u) => (
-                                    <tr key={u.id} className="hover:bg-sandstone/30 transition-colors">
-                                      <td className="py-2.5 px-4">
-                                        <div className="flex items-center gap-2">
-                                          <span
-                                            className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
-                                              u.role === 'DIREKSI'
-                                                ? 'bg-purple-100 text-purple-900'
-                                                : u.role === 'SM'
-                                                ? 'bg-blue-100 text-blue-900'
-                                                : u.role === 'SE'
-                                                ? 'bg-emerald-100 text-emerald-900'
-                                                : 'bg-sandstone text-espresso'
-                                            }`}
-                                          >
-                                            {u.role}
-                                          </span>
-                                          <div>
-                                            <strong className="text-espresso font-bold block">{u.name}</strong>
-                                            <span className="text-[10px] text-warmmuted">{u.roleLabel}</span>
-                                          </div>
-                                        </div>
-                                      </td>
-                                      <td className="py-2.5 px-3 font-mono text-[11px] text-espresso">
-                                        {u.email}
-                                      </td>
-                                      <td className="py-2.5 px-3 font-mono text-[11px] text-emerald-700">
-                                        <a href={`https://wa.me/${u.phone.replace(/[^0-9]/g, '')}`} target="_blank" rel="noreferrer" className="hover:underline">
-                                          {u.phone}
-                                        </a>
-                                      </td>
-                                      <td className="py-2.5 px-3 text-center">
-                                        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
-                                          {u.lastActive}
-                                        </span>
-                                      </td>
-                                      <td className="py-2.5 px-4 text-right">
-                                        <div className="flex items-center justify-end gap-1.5">
-                                          {/* Impersonate button */}
-                                          <button
-                                            type="button"
-                                            onClick={() => handleImpersonate(u, proj.id, dev.id)}
-                                            className="px-2.5 py-1 rounded-lg bg-espresso hover:bg-espresso/90 text-white font-bold text-[10px] flex items-center gap-1 cursor-pointer transition-colors"
-                                            title="Login sebagai akun ini untuk troubleshoot langsung"
-                                          >
-                                            <UserCheck className="size-3 text-amber-400" />
-                                            <span>Bantu Akun</span>
-                                          </button>
-
-                                          {/* Reset password button */}
-                                          <button
-                                            type="button"
-                                            onClick={() => handleResetPassword(u)}
-                                            className="p-1 rounded-lg hover:bg-sandstone text-warmmuted hover:text-espresso border border-warmborder cursor-pointer transition-colors"
-                                            title="Reset Kata Sandi"
-                                          >
-                                            <KeyRound className="size-3.5" />
-                                          </button>
-
-                                          {/* Edit user button */}
-                                          <button
-                                            type="button"
-                                            onClick={() => openEditUserModal(u, dev.id, proj.id)}
-                                            className="p-1 rounded-lg hover:bg-sandstone text-warmmuted hover:text-espresso border border-warmborder cursor-pointer transition-colors"
-                                            title="Edit Data User"
-                                          >
-                                            <Edit className="size-3.5" />
-                                          </button>
-
-                                          {/* Delete user button */}
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteUser(u.id, dev.id, proj.id)}
-                                            className="p-1 rounded-lg hover:bg-rose-50 text-warmmuted hover:text-rose-700 border border-warmborder cursor-pointer transition-colors"
-                                            title="Hapus User"
-                                          >
-                                            <Trash2 className="size-3.5" />
-                                          </button>
-                                        </div>
-                                      </td>
-                                    </tr>
-                                  ))}
+                                  {projUsers.map((u) => renderUserRow(u, proj.id))}
                                 </tbody>
                               </table>
                             </div>
@@ -1078,7 +1106,8 @@ export function ItCommandCenterDashboard({
                       );
                     })}
                   </div>
-                )}
+                  );
+                })()}
               </div>
             );
           })}

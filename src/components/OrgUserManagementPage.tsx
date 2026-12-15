@@ -106,7 +106,31 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   const [archivedUsers, setArchivedUsers] = useState<
     Array<{ id: string; email: string; name: string; role: string; projectId: string; deletedAt: string; deletedBy: string }>
   >([]);
-  const projectOptions = useMemo(() => loadAllProjects(), []);
+  const isPlatformSuperadmin = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(
+    String(loadAuthSession()?.role || '').toUpperCase()
+  );
+  const [tenantsList, setTenantsList] = useState<
+    Array<{ id: string; companyName: string; projects: Array<{ id: string; name: string }> }>
+  >([]);
+  const [formTenantId, setFormTenantId] = useState<string>('andara_rejo_makmur');
+  const [filterTenantId, setFilterTenantId] = useState<string>('ALL');
+
+  const localProjectOptions = useMemo(() => loadAllProjects(), []);
+  const projectOptions = useMemo(() => {
+    if (isPlatformSuperadmin && tenantsList.length > 0) {
+      const t = tenantsList.find((item) => item.id === formTenantId);
+      if (t) {
+        return t.projects.map((p) => ({ id: p.id, nama: p.name }));
+      }
+    }
+    return localProjectOptions.map((p) => ({ id: p.id, nama: p.nama }));
+  }, [isPlatformSuperadmin, tenantsList, formTenantId, localProjectOptions]);
+
+  const tenantNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const t of tenantsList) map[t.id] = t.companyName;
+    return map;
+  }, [tenantsList]);
 
   const loadUsers = useCallback(async () => {
     setLoading(true);
@@ -154,6 +178,35 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
     loadUsers();
   }, [loadUsers]);
 
+  useEffect(() => {
+    if (!isPlatformSuperadmin) return;
+    let cancelled = false;
+    fetch('/api/superadmin/overview', {
+      credentials: 'include',
+      headers: getAuthHeaders(),
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ok || !Array.isArray(json.tenants)) return;
+        const mapped = json.tenants.map((t: any) => ({
+          id: String(t.id),
+          companyName: String(t.companyName || t.id),
+          projects: Array.isArray(t.projects)
+            ? t.projects.map((p: any) => ({ id: String(p.id), name: String(p.name || p.id) }))
+            : [],
+        }));
+        setTenantsList(mapped);
+        if (mapped.length > 0 && !mapped.some((t: any) => t.id === formTenantId)) {
+          setFormTenantId(mapped[0].id);
+          if (mapped[0].projects[0]?.id) setUserProjectId(mapped[0].projects[0].id);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isPlatformSuperadmin]);
+
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -171,6 +224,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
           role,
           password,
           projectId: userProjectId.trim() || projectId,
+          ...(isPlatformSuperadmin && formTenantId ? { tenantId: formTenantId } : {}),
         }),
       });
       const json = await res.json();
@@ -308,6 +362,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
 
   const filteredUsers = useMemo(() => {
     return users.filter((u) => {
+      const matchTenant = !isPlatformSuperadmin || filterTenantId === 'ALL' || u.tenantId === filterTenantId;
       const matchRole = filterRole === 'ALL' || u.role.toUpperCase() === filterRole;
       const q = searchTerm.toLowerCase().trim();
       const matchSearch =
@@ -315,9 +370,9 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
         u.name.toLowerCase().includes(q) ||
         u.email.toLowerCase().includes(q) ||
         (u.phone || '').toLowerCase().includes(q);
-      return matchRole && matchSearch;
+      return matchTenant && matchRole && matchSearch;
     });
-  }, [users, filterRole, searchTerm]);
+  }, [users, filterRole, searchTerm, isPlatformSuperadmin, filterTenantId]);
 
   const activeCount = users.filter((u) => u.isActive).length;
   const inactiveCount = users.length - activeCount;
@@ -496,6 +551,27 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                 className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso"
               />
             </div>
+            {isPlatformSuperadmin && tenantsList.length > 0 && (
+              <div>
+                <label className="font-bold text-espresso block mb-1">Developer / Tenant Tujuan *</label>
+                <select
+                  value={formTenantId}
+                  onChange={(e) => {
+                    const nextTid = e.target.value;
+                    setFormTenantId(nextTid);
+                    const nextTenant = tenantsList.find((t) => t.id === nextTid);
+                    setUserProjectId(nextTenant?.projects[0]?.id || '');
+                  }}
+                  className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-bold"
+                >
+                  {tenantsList.map((t) => (
+                    <option key={t.id} value={t.id}>
+                      {t.companyName} ({t.id})
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div>
               <label className="font-bold text-espresso block mb-1">Proyek Default</label>
               <select
@@ -582,15 +658,31 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
           ))}
         </div>
 
-        <div className="relative w-full lg:w-72">
-          <Search className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2" />
-          <input
-            type="text"
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            placeholder="Cari nama, email, atau WA..."
-            className="w-full h-10 pl-10 pr-4 rounded-xl border border-warmborder bg-sandstone text-xs font-medium text-espresso"
-          />
+        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
+          {isPlatformSuperadmin && tenantsList.length > 0 && (
+            <select
+              value={filterTenantId}
+              onChange={(e) => setFilterTenantId(e.target.value)}
+              className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso"
+            >
+              <option value="ALL">Semua Developer ({tenantsList.length})</option>
+              {tenantsList.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.companyName}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="relative flex-1 lg:w-72">
+            <Search className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Cari nama, email, atau WA..."
+              className="w-full h-10 pl-10 pr-4 rounded-xl border border-warmborder bg-sandstone text-xs font-medium text-espresso"
+            />
+          </div>
         </div>
       </div>
 
@@ -635,7 +727,12 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                           <span className="px-2 py-0.5 rounded bg-espresso text-white text-[10px] font-bold">
                             {BASIC_ROLE_LABELS[u.role] || u.role}
                           </span>
-                          <div className="text-[11px] text-warmmuted mt-1">{u.projectId}</div>
+                          <div className="text-[11px] text-warmmuted mt-1">
+                            {isPlatformSuperadmin && u.tenantId
+                              ? `${tenantNameMap[u.tenantId] || u.tenantId} · `
+                              : ''}
+                            {u.projectId}
+                          </div>
                         </td>
                         <td className="py-3.5 px-4">
                           <div className="text-espresso font-medium">{u.phone || '-'}</div>
