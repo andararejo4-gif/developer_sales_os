@@ -2044,7 +2044,7 @@ const server = http.createServer(async (req, res) => {
       const handled = await handleContentBankRoute({
         req,
         res,
-        url,
+        url: parsedUrl,
         pathname,
         user,
         sql,
