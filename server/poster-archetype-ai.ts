@@ -173,13 +173,16 @@ function pickArchetypeLogo(params: {
   seed: string;
   usedCombos: Set<string>;
   prevPos?: LogoPosition;
+  isDarkTheme?: boolean;
 }): { logoPosition: LogoPosition; logoStyle: LogoStyle; allowSkyStretch: boolean } {
-  const { layout, slideIndex, seed, usedCombos, prevPos } = params;
+  const { layout, slideIndex, seed, usedCombos, prevPos, isDarkTheme } = params;
+  const directStyle: LogoStyle = isDarkTheme ? 'cardless_white' : 'cardless_emerald';
+  const altDirectStyle: LogoStyle = isDarkTheme ? 'cardless_emerald' : 'cardless_white';
 
   if (layout === 'closing_cta' || layout === 'bofu_hero') {
     const candidates: Array<{ logoPosition: LogoPosition; logoStyle: LogoStyle }> = [
-      { logoPosition: 'top-center', logoStyle: 'plaque' },
       { logoPosition: 'top-center', logoStyle: 'cardless_emerald' },
+      { logoPosition: 'top-center', logoStyle: 'plaque' },
     ];
     const pick =
       candidates.find((c) => !usedCombos.has(`${c.logoPosition}:${c.logoStyle}`)) ||
@@ -189,37 +192,33 @@ function pickArchetypeLogo(params: {
   }
 
   if (layout === 'split_compare') {
-    const pick = { logoPosition: 'top-center' as LogoPosition, logoStyle: 'floating_emerald' as LogoStyle };
-    usedCombos.add(`${pick.logoPosition}:${pick.logoStyle}`);
-    return { ...pick, allowSkyStretch: false };
-  }
-
-  if (layout === 'holiday_greeting') {
     const pick = { logoPosition: 'top-center' as LogoPosition, logoStyle: 'cardless_emerald' as LogoStyle };
     usedCombos.add(`${pick.logoPosition}:${pick.logoStyle}`);
     return { ...pick, allowSkyStretch: false };
   }
 
-  if (layout === 'cover_human') {
-    const candidates: Array<{ logoPosition: LogoPosition; logoStyle: LogoStyle }> = [
-      { logoPosition: 'top-right', logoStyle: 'floating_ivory' },
-      { logoPosition: 'top-right', logoStyle: 'floating_emerald' },
-    ];
-    const pick = candidates[stableHash(seed) % candidates.length];
+  if (layout === 'holiday_greeting') {
+    const pick = { logoPosition: 'top-center' as LogoPosition, logoStyle: directStyle };
     usedCombos.add(`${pick.logoPosition}:${pick.logoStyle}`);
     return { ...pick, allowSkyStretch: false };
   }
 
-  // content_edu: alternate top-left / top-right & avoid repeating combo
+  if (layout === 'cover_human') {
+    // Tanpa card belakang (cardless langsung, besar & tajam di pojok kanan atas)
+    const pick = { logoPosition: 'top-right' as LogoPosition, logoStyle: directStyle };
+    usedCombos.add(`${pick.logoPosition}:${pick.logoStyle}`);
+    return { ...pick, allowSkyStretch: false };
+  }
+
+  // content_edu: alternate top-left / top-right dengan gaya cardless bersih (tanpa kotak belakang)
   const preferredPos: LogoPosition =
     prevPos === 'top-left' ? 'top-right' : prevPos === 'top-right' ? 'top-left' : slideIndex % 2 === 1 ? 'top-left' : 'top-right';
   const altPos: LogoPosition = preferredPos === 'top-left' ? 'top-right' : 'top-left';
   const candidates: Array<{ logoPosition: LogoPosition; logoStyle: LogoStyle }> = [
-    { logoPosition: preferredPos, logoStyle: 'floating_ivory' },
-    { logoPosition: preferredPos, logoStyle: 'cardless_emerald' },
-    { logoPosition: preferredPos, logoStyle: 'floating_emerald' },
-    { logoPosition: altPos, logoStyle: 'floating_ivory' },
-    { logoPosition: altPos, logoStyle: 'floating_emerald' },
+    { logoPosition: preferredPos, logoStyle: directStyle },
+    { logoPosition: preferredPos, logoStyle: altDirectStyle },
+    { logoPosition: altPos, logoStyle: directStyle },
+    { logoPosition: altPos, logoStyle: altDirectStyle },
   ];
   const pick =
     candidates.find((c) => !usedCombos.has(`${c.logoPosition}:${c.logoStyle}`)) ||
@@ -981,12 +980,14 @@ export function buildArchetypeNanoBananaPrompts(params: {
     // Cover Hook (Human-Led like reference woman poster) OR Content Education Slide (with 4-variant anti-identical rhythm!)
     const isCover = idx === 0;
     const layoutKind = isCover ? 'cover_human' : 'content_edu';
+    const isDarkCarouselTheme = chosenThemeId === 'DEEP_EMERALD_GOLD' || chosenThemeId === 'MIDNIGHT_SLATE_IVORY';
     const logo = pickArchetypeLogo({
       layout: layoutKind,
       slideIndex: idx,
       seed: `${slot.slotId}:s${idx}:logo`,
       usedCombos: usedLogoCombos,
       prevPos: prevLogoPos,
+      isDarkTheme: isDarkCarouselTheme,
     });
     prevLogoPos = logo.logoPosition;
 
