@@ -8,6 +8,7 @@ import path from 'node:path';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { sql } from './db';
+import { uploadGeneratedContentToBank } from './gdrive-client';
 import { USERS_BY_ROLE } from '../src/data';
 
 const execFileAsync = promisify(execFile);
@@ -91,6 +92,23 @@ const HERMES_API_KEY = process.env.FLOW_API_KEY || 'kzjsGMv5mYYaku8Teb5ATc9ZxyJA
 const HERMES_MEDIA_PAUSED = ['1', 'true', 'yes'].includes(
   String(process.env.HERMES_MEDIA_PAUSED || '').trim().toLowerCase()
 );
+/** Pengecualian whitelist SE saat HERMES_MEDIA_PAUSED=true (mis. "raka@andararejomakmur.co.id"). */
+const HERMES_ALLOWED_SE_EMAILS: string[] = String(process.env.HERMES_ALLOWED_SE_EMAILS || '')
+  .split(',')
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
+
+function isMediaAllowedForEmail(email: string): boolean {
+  if (!HERMES_MEDIA_PAUSED) return true;
+  if (HERMES_ALLOWED_SE_EMAILS.length === 0) return false;
+  return HERMES_ALLOWED_SE_EMAILS.includes(String(email || '').trim().toLowerCase());
+}
+
+function getActiveScheduledSeEmails(): string[] {
+  if (!HERMES_MEDIA_PAUSED) return SE_EMAILS;
+  if (HERMES_ALLOWED_SE_EMAILS.length === 0) return [];
+  return SE_EMAILS.filter((e) => HERMES_ALLOWED_SE_EMAILS.includes(e.toLowerCase()));
+}
 const OPENROUTER_FREE_IMAGE_KEY = (process.env.OPENROUTER_FREE_IMAGE_KEY || '').trim();
 const OPENROUTER_FREE_IMAGE_MODEL = (
   process.env.OPENROUTER_FREE_IMAGE_MODEL || 'recraft/recraft-v4.1-flash-v2:free'
@@ -1140,12 +1158,12 @@ export async function enqueueSlotMediaViaHermes(params: {
   jobs: HermesJobEntry[];
   error?: string;
 }> {
-  if (HERMES_MEDIA_PAUSED) {
+  if (!isMediaAllowedForEmail(params.seEmail)) {
     return {
       ok: false,
       targetCount: 0,
       jobs: [],
-      error: 'Generate media Hermes sedang dijeda sementara untuk penghematan kredit.',
+      error: 'Generate media Hermes sedang dijeda sementara (kecuali akun yang diberi pengecualian).',
     };
   }
   if (!SE_EMAILS.includes(params.seEmail.toLowerCase())) {
@@ -1716,6 +1734,64 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
         updated_at = NOW()
     WHERE se_email = ${seEmail} AND slot_id = ${slotId}
   `;
+
+  // WAJIB: Saat slot READY, otomatis simpan semua hasil generate ke Bank Konten (Google Drive + content_bank_items)
+  if (nextStatus === 'READY' && readyUrls.length > 0) {
+    try {
+      const slotInfoRows = await sql`
+        SELECT funnel_stage, title, caption
+        FROM sales_os.se_content_slots
+        WHERE se_email = ${seEmail} AND slot_id = ${slotId}
+        LIMIT 1
+      `;
+      const slotInfo = slotInfoRows[0] || {};
+      const funnelStage = String(slotInfo.funnel_stage || '');
+      const captionNotes = [String(slotInfo.title || ''), String(slotInfo.caption || '')].filter(Boolean).join('\n\n');
+      const sePrefix = seEmail.split('@')[0].toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      for (let i = 0; i < readyUrls.length; i += 1) {
+        const u = readyUrls[i];
+        if (!u.startsWith('/api/se/media/')) continue;
+        const fileName = path.basename(u);
+        const calendarSlotId = `${sePrefix}_${slotId}_s${i + 1}`;
+
+        const existingBank = await sql`
+          SELECT id FROM sales_os.content_bank_items
+          WHERE calendar_slot_id = ${calendarSlotId} AND name = ${fileName}
+          LIMIT 1
+        `;
+        if (existingBank.length > 0) continue;
+
+        const filePath = path.join(MEDIA_OUTPUT_DIR, fileName);
+        const buffer = await fs.readFile(filePath).catch(() => null);
+        if (!buffer || buffer.length === 0) continue;
+
+        const ext = path.extname(fileName).toLowerCase();
+        const mimeType = ext === '.mp4' ? 'video/mp4' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+
+        const up = await uploadGeneratedContentToBank(sql, {
+          tenantId: process.env.DEFAULT_TENANT_ID || 'andara_rejo_makmur',
+          projectId: process.env.DEFAULT_PROJECT_ID || 'the-park-sukoharjo',
+          projectName: process.env.DEFAULT_PROJECT_NAME || 'The Park Townhouse',
+          calendarSlotId,
+          fileName,
+          mimeType,
+          buffer,
+          funnelStage,
+          captionNotes,
+          tags: ['kalender-konten', 'auto-generated', sePrefix, funnelStage.toLowerCase()].filter(Boolean),
+          uploadedByEmail: seEmail,
+        });
+        if (up.uploaded) {
+          console.log(`[content-bank] Auto-saved ${fileName} (${seEmail}) -> drive=${up.driveFileId}`);
+        } else {
+          console.warn(`[content-bank] Skip/fail ${fileName}: ${up.reason}`);
+        }
+      }
+    } catch (err) {
+      console.warn('[content-bank] Auto-save gagal:', err instanceof Error ? err.message : String(err));
+    }
+  }
 }
 
 const ROW_EDGE_POVS = new Set(['FRONTAL_3UNIT_BRIGHT', 'FRONTAL_2UNIT_HERO', 'TELE_RHYTHM_ROW']);
@@ -1772,7 +1848,8 @@ async function retryOrFail(item: Record<string, any>, reason: string): Promise<v
  * Ensures only 1 job is ever active in Hermes VNC across all SEs & slots.
  */
 export async function pollActiveHermesJobs(): Promise<void> {
-  if (HERMES_MEDIA_PAUSED) return;
+  const activeSeEmails = getActiveScheduledSeEmails();
+  if (HERMES_MEDIA_PAUSED && activeSeEmails.length === 0) return;
   if (isQueueTickBusy) return;
   isQueueTickBusy = true;
   try {
@@ -1932,13 +2009,22 @@ export async function pollActiveHermesJobs(): Promise<void> {
     if (Date.now() < nextDispatchAllowedAtMs) return;
 
     // Satu slot tuntas dulu (tidak disela), lalu prioritas terjadwal, lalu urutan masuk.
-    const nextRows = await sql`
-      SELECT * FROM sales_os.media_render_queue
-      WHERE status = 'PENDING'
-      ORDER BY (se_email = ${lastDispatchedSlot.seEmail} AND slot_id = ${lastDispatchedSlot.slotId}) DESC,
-               priority ASC, created_at ASC, id ASC
-      LIMIT 1
-    `;
+    // Saat HERMES_MEDIA_PAUSED=true dengan whitelist, hanya proses antrean milik akun whitelist!
+    const nextRows = HERMES_MEDIA_PAUSED
+      ? await sql`
+          SELECT * FROM sales_os.media_render_queue
+          WHERE status = 'PENDING' AND LOWER(se_email) IN ${sql(activeSeEmails)}
+          ORDER BY (se_email = ${lastDispatchedSlot.seEmail} AND slot_id = ${lastDispatchedSlot.slotId}) DESC,
+                   priority ASC, created_at ASC, id ASC
+          LIMIT 1
+        `
+      : await sql`
+          SELECT * FROM sales_os.media_render_queue
+          WHERE status = 'PENDING'
+          ORDER BY (se_email = ${lastDispatchedSlot.seEmail} AND slot_id = ${lastDispatchedSlot.slotId}) DESC,
+                   priority ASC, created_at ASC, id ASC
+          LIMIT 1
+        `;
     if (nextRows.length === 0) return;
 
     const nextItem = nextRows[0];
@@ -1966,8 +2052,8 @@ export async function pollActiveHermesJobs(): Promise<void> {
           duration: '8',
           resolution: '720p',
           lane: Number(nextItem.priority) === SCHEDULED_PRIORITY ? 'scheduled' : 'manual',
-          ...(nextMeta ? { model: nextMeta.model, reference: nextMeta.reference } : {}),
-          ...(nextItem.media_type === 'video' && nextItem.render_meta?.reference ? { reference: String(nextItem.render_meta.reference) } : {}),
+          ...(nextMeta ? { model: nextMeta.model, reference: nextMeta.reference, ...(nextMeta.reference ? { account: 'acc1' } : {}) } : {}),
+          ...(nextItem.media_type === 'video' && nextItem.render_meta?.reference ? { reference: String(nextItem.render_meta.reference), account: 'acc1' } : {}),
           ...(nextItem.media_type === 'video' && nextItem.render_meta?.model ? { model: String(nextItem.render_meta.model) } : {}),
         }),
         signal: AbortSignal.timeout(15000),
@@ -2033,9 +2119,13 @@ let schedulerStarted = false;
  * 2) Every 60s: enqueues today's scheduled slots when their WIB hour arrives
  */
 export function startContentMediaScheduler(): void {
-  if (HERMES_MEDIA_PAUSED) {
+  const activeSeEmails = getActiveScheduledSeEmails();
+  if (HERMES_MEDIA_PAUSED && activeSeEmails.length === 0) {
     console.log('[content-scheduler] Dijeda sementara (HERMES_MEDIA_PAUSED=true).');
     return;
+  }
+  if (HERMES_MEDIA_PAUSED) {
+    console.log(`[content-scheduler] Mode pengecualian aktif KHUSUS: ${activeSeEmails.join(', ')} (akun lain tetap dijeda).`);
   }
   if (schedulerStarted) return;
   schedulerStarted = true;
@@ -2051,7 +2141,7 @@ export function startContentMediaScheduler(): void {
     try {
       const { dateStr, minutesOfDay, dayOfMonth, daysInMonth } = getWibClock();
 
-      const seEmails = SE_EMAILS;
+      const seEmails = getActiveScheduledSeEmails();
 
       const daysToEnsure = Array.from(
         new Set([dayOfMonth, Math.min(daysInMonth, dayOfMonth + 1)])
@@ -2102,7 +2192,7 @@ export function startContentMediaScheduler(): void {
         FROM sales_os.se_content_slots
         WHERE day_number = ${dayOfMonth}
           AND media_status = 'SCHEDULED'
-          AND LOWER(se_email) IN ${sql(SE_EMAILS)}
+          AND LOWER(se_email) IN ${sql(seEmails)}
         ORDER BY slot_order ASC, se_email ASC
       `;
       const rotated = dueRows.map((row, i) => ({ row, k: (i + dayOfMonth) % Math.max(1, dueRows.length) })).sort((a, b) => a.k - b.k).map((x) => x.row);

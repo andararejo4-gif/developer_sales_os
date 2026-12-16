@@ -450,10 +450,16 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
         expect(im.meta.specialStyle).toBe(style);
         expect(im.meta.reference).toMatch(/^rv2-[A-Z0-9]+\.jpg$/);
         expect(im.prompt).toContain('3:4');
-        expect(im.prompt).toContain('STRICT REFERENCE-FIRST ARCHITECTURE LOCK');
-        expect(im.prompt).toContain('LOGO SAFE ZONE');
+        expect(im.prompt).toContain('REFERENCE-FIRST ARCHITECTURE');
+        expect(im.prompt).toContain('official logo');
+        expect(im.prompt).toContain('ONLY the quoted strings');
+        expect(im.prompt).toContain('NO dark emerald');
+        expect(im.prompt.length).toBeLessThan(7800);
         expect(im.prompt.toLowerCase()).not.toContain('0 dp');
         expect(im.prompt.toLowerCase()).not.toContain('1 jutaan');
+        for (const banned of ['Indriati', 'Row 7', 'ROW 7', 'Japandi 2 Lantai', 'mini-golf', 'Clubhouse', 'Pakuwon']) {
+          expect(im.prompt).not.toContain(banned);
+        }
         expect(im.meta.logoPosition).toBeTruthy();
         expect(im.meta.logoStyle).toMatch(/^cardless_(emerald|white)$/);
         if (style !== 'CAMPAIGN_LUXURY_SPEC_PHONE') {

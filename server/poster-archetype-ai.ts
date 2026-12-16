@@ -43,6 +43,15 @@ import {
 import type { CalendarSlotV2, ContentArchetypeV2, EmotionToneV2 } from './content-calendar-v2';
 
 const execFileAsync = promisify(execFile);
+
+/** Persingkat di batas kata (tidak pernah memotong di tengah kata). */
+function shortenAtWord(text: string, max: number): string {
+  const t = String(text || '').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max + 1);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 0 ? cut.slice(0, lastSpace) : t.slice(0, max)).trim();
+}
 const DEFAULT_CLOSEUP_HERO_REF = 'rv2-N06.jpg';
 const CLOSING_POV_POOL: PovId[] = [
   'FRONTAL_2UNIT_HERO',
@@ -1110,15 +1119,15 @@ export function buildArchetypeNanoBananaPrompts(params: {
       const cardPoints = (slot.sourceLoveLetterPoints.slice(0, 4).length > 0
         ? slot.sourceLoveLetterPoints.slice(0, 4)
         : [
-            { id: 1, category: 'Legalitas', title: 'SHM & PBG', copy: 'Legalitas Jelas' },
-            { id: 2, category: 'Keamanan', title: 'One-Gate 24 Jam', copy: 'Cluster & CCTV' },
-            { id: 3, category: 'Desain', title: 'Japandi 2 Lantai', copy: 'Carport & Taman' },
-            { id: 4, category: 'Lokasi', title: 'Dekat Solo Baru', copy: '5 Mnt RS Indriati' },
+            { id: 1, category: 'Legalitas', title: 'SHM Pecah per Unit', copy: 'Legalitas Jelas' },
+            { id: 2, category: 'Keamanan', title: 'One Gate System', copy: 'Security 24 Jam' },
+            { id: 3, category: 'Hunian', title: 'Dua Lantai', copy: 'Carport Lebar' },
+            { id: 4, category: 'Akses', title: '12 Mnt Lifestyle Hub', copy: 'Solo Baru' },
           ]
       ).map((p, i) => ({
         icon: ['shield', 'home', 'map-pin', 'key'][i % 4],
-        title: p.title.split(/[:–—]/)[0].trim().slice(0, 22),
-        sub: p.category.slice(0, 22),
+        title: shortenAtWord(p.title.split(/[:–—]/)[0].trim(), 22),
+        sub: shortenAtWord(p.category, 22),
       }));
 
       // Pilih selang-seling ketat 50% Cardless Editorial Megah vs 50% Card Super Megah (anti-repeat & anti-beruntun!)
