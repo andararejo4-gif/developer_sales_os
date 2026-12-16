@@ -149,7 +149,7 @@ def _pick_auto_position(base):
     return scored[0][1]
 
 
-def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
+def place_logo(base, logo_path, logo_position="auto", logo_style="auto", allow_sky_stretch=True):
     """Adaptive logo: posisi (top-left/top-center/top-right) dan gaya (cardless_emerald/cardless_white/floating_emerald/floating_ivory/plaque)."""
     if not os.path.exists(logo_path):
         raise FileNotFoundError(f"Logo wajib tidak ditemukan: {logo_path}")
@@ -176,7 +176,7 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
         x0, bx0, bx1 = (W - pw) // 2, 0.20, 0.80
 
     room = headroom(base, bx0, bx1) - margin_top
-    if room < ph:
+    if allow_sky_stretch and room < ph:
         need = int((ph - room) * 1.08) + 4
         max_add = H * (0.075 if is_corner else 0.085)
         if need <= max_add and headroom(base, bx0, bx1) >= H * 0.012:
@@ -371,6 +371,7 @@ def compose(cfg):
         cfg["logo_path"],
         logo_position=cfg.get("logo_position", "auto"),
         logo_style=cfg.get("logo_style", "auto"),
+        allow_sky_stretch=bool(cfg.get("allow_sky_stretch", True)),
     )
     base.convert("RGB").save(cfg["image_path"], format="PNG", optimize=True)
 

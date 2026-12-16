@@ -75,6 +75,13 @@ export const CARD_STYLES: Record<string, CardStyleDef> = {
     requiresCleanBg: false,
     roles: ['content'],
   },
+  ROYAL_EMERALD_MARBLE_ARCH: {
+    id: 'ROYAL_EMERALD_MARBLE_ARCH',
+    label: 'Kartu super megah deep-emerald & bingkai emas ganda ber-bevel (hotel bintang 5)',
+    mode: 'card',
+    requiresCleanBg: false,
+    roles: ['banner', 'content'],
+  },
   BOTTOM_EMERALD_CARD: {
     id: 'BOTTOM_EMERALD_CARD',
     label: 'Panel emerald-emas elegan di bawah (aksen kontras)',
@@ -328,6 +335,30 @@ export function buildCardPromptBlock(input: CardPromptInput): string[] {
     }
     if (footerText) {
       lines.push(`- FOOTER (93-97%): crisp subtle gold text "${footerText}".`);
+    }
+    return lines;
+  }
+
+  if (cardId === 'ROYAL_EMERALD_MARBLE_ARCH') {
+    const lines = [
+      `COMPOSITION (GRAND ULTRA-LUXURY EMERALD & CHAMPAGNE-GOLD SHOWCASE CARD — FIVE-STAR REAL ESTATE FLAGSHIP): 0-14% completely clean luminous sky for official logo; 16-33% majestic centred serif headline directly on open sky; 33-72% the crisp sunlit townhouses unobstructed and grand; 72-97% ONE sculptural floating royal deep-emerald card (inset 5% left/right, subtle curved architectural top crest line, brushed champagne-gold double-bevelled metallic frame with delicate corner diamond accents, deep soft ambient float shadow).`,
+      `- HEADLINE centred in open sky, grand high-contrast Playfair Display bold serif: line 1 "${headline1}", line 2 slightly larger "${headline2}"; ${inkRule}. Subtle brushed-gold hairline ornament directly underneath.`,
+    ];
+    if (subline) {
+      lines.push(`- FLOATING CREST RIBBON under headline: slim luminous ivory-and-gold capsule with deep-emerald italic serif "${subline}".`);
+    }
+    if (points.length > 0) {
+      lines.push(
+        `- INSIDE GRAND ROYAL EMERALD CARD: ${points.length} balanced columns separated by delicate vertical gold gradient hairlines, each topped with an embossed circular brushed-gold coin medallion icon, crisp ivory bold title, and champagne-gold sub-line: ${featStr}.`
+      );
+    }
+    if (goldBar) {
+      lines.push(
+        `- LUMINOUS GOLD CTA BAR inside lower card: wide sculpted brushed champagne-gold metallic pill with subtle specular sheen and bold deep-emerald text "${goldBar.small} ${goldBar.big}".`
+      );
+    }
+    if (footerText) {
+      lines.push(`- FOOTER at bottom of royal card: refined wide-spaced champagne-gold capitals "${footerText}" flanked by hairline gold rules.`);
     }
     return lines;
   }

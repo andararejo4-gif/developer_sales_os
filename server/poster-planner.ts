@@ -79,6 +79,7 @@ export interface RenderMeta {
   sceneKind?: PosterSceneKind;
   logoPosition?: LogoPosition;
   logoStyle?: LogoStyle;
+  allowSkyStretch?: boolean;
   layout: 'banner' | 'cover' | 'content' | 'denah';
   unitType?: UnitType;
   pov?: PovId;

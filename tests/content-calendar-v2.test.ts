@@ -5,6 +5,8 @@ import {
   buildArchetypeNanoBananaPrompts,
   generateArchetypeScriptWithAi,
 } from '../server/poster-archetype-ai';
+import { auditHookHumanity, sanitizeHookText } from '../server/hook-humanizer';
+import { EXAMPLE_HEADS, MOFU_COVERS, POSTER_HOOKS, TOFU_STORIES } from '../server/poster-copy';
 
 const SAMPLE_THE_PARK_POINTS: LoveLetterPointRef[] = [
   { id: 1, category: 'Legalitas', title: 'SHM Pecah & PBG Lengkap', copy: 'Sertifikat sudah pecah per kavling dan PBG resmi terbit sebelum akad.' },
@@ -116,6 +118,154 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       expect(last.meta.reference).toBe('rv2-N06.jpg');
       expect(last.prompt).toContain('STRICT ARCHITECTURAL PRESERVATION');
       expect((last.ctaText || '').length).toBeGreaterThan(5);
+    } finally {
+      if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
+    }
+  });
+
+  test('WAJIB LOGO & ANTI-IDENTIK: setiap slide carousel punya logoPosition, logoStyle, LOGO SAFE ZONE, larangan AI-logo, dan layout bervariasi', async () => {
+    const prevKey = process.env.AI_ROUTER_API_KEY;
+    process.env.AI_ROUTER_API_KEY = '';
+    try {
+      const humanSlot = slots.find((s) => s.archetype === 'HUMAN_EMOTION_HOOK');
+      const archSlot = slots.find((s) => s.archetype === 'ARCHITECTURAL_LIFESTYLE');
+      const splitSlot = slots.find((s) => s.archetype === 'SPLIT_THIS_OR_THAT');
+      const holidaySlot = slots.find((s) => s.archetype === 'HOLIDAY_GREETING');
+      expect(humanSlot && archSlot && splitSlot && holidaySlot).toBeTruthy();
+      if (!humanSlot || !archSlot || !splitSlot || !holidaySlot) return;
+
+      // 1) Human 5-slide carousel: logo on every slide, no consecutive duplicate layoutVariant or logo combo, safe sky stretch
+      const hScript = await generateArchetypeScriptWithAi({ slot: humanSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
+      const hImages = buildArchetypeNanoBananaPrompts({ slot: humanSlot, script: hScript, projectName: 'The Park Townhouse' });
+      expect(hImages.length).toBe(5);
+      for (let i = 0; i < hImages.length; i += 1) {
+        const img = hImages[i];
+        expect(['top-left', 'top-center', 'top-right']).toContain(img.meta.logoPosition);
+        expect(img.meta.logoStyle).toBeTruthy();
+        expect(img.prompt).toContain('LOGO SAFE ZONE (MANDATORY)');
+        expect(img.prompt).toContain('STRICTLY NO AI-drawn brand logo');
+        if (i < hImages.length - 1) {
+          expect(img.meta.allowSkyStretch).toBe(false);
+        } else {
+          expect(img.meta.allowSkyStretch).toBe(true);
+          expect(img.meta.logoPosition).toBe('top-center');
+          expect(img.meta.pov).toBeTruthy();
+          expect(img.meta.reference).toBeTruthy();
+        }
+        if (i > 0) {
+          const prev = hImages[i - 1];
+          expect(`${img.meta.logoPosition}:${img.meta.logoStyle}`).not.toBe(`${prev.meta.logoPosition}:${prev.meta.logoStyle}`);
+          if (img.meta.layoutVariant && prev.meta.layoutVariant) {
+            expect(img.meta.layoutVariant).not.toBe(prev.meta.layoutVariant);
+          }
+        }
+      }
+      // Cover human harus top-right agar tidak menabrak headline top-left
+      expect(hImages[0].meta.logoPosition).toBe('top-right');
+
+      // 2) Architectural Lifestyle carousel: memakai rotasi POV asli dari pov-library (tidak identik antar slide)
+      const aScript = await generateArchetypeScriptWithAi({ slot: archSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
+      const aImages = buildArchetypeNanoBananaPrompts({ slot: archSlot, script: aScript, projectName: 'The Park Townhouse' });
+      const uniquePovs = new Set(aImages.map((img) => img.meta.pov).filter(Boolean));
+      expect(uniquePovs.size).toBeGreaterThanOrEqual(4);
+
+      // 3) Split This-or-That: logo di top-center & allowSkyStretch false
+      const sScript = await generateArchetypeScriptWithAi({ slot: splitSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
+      const sImages = buildArchetypeNanoBananaPrompts({ slot: splitSlot, script: sScript, projectName: 'The Park Townhouse' });
+      expect(sImages[0].meta.logoPosition).toBe('top-center');
+      expect(sImages[0].meta.allowSkyStretch).toBe(false);
+      expect(sImages[0].prompt).toContain('LOGO SAFE ZONE (MANDATORY)');
+
+      // 4) Holiday Greeting: logo sopan di top-center & allowSkyStretch false
+      const holScript = await generateArchetypeScriptWithAi({ slot: holidaySlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
+      const holImages = buildArchetypeNanoBananaPrompts({ slot: holidaySlot, script: holScript, projectName: 'The Park Townhouse' });
+      expect(holImages[0].meta.logoPosition).toBe('top-center');
+      expect(holImages[0].meta.allowSkyStretch).toBe(false);
+      expect(holImages[0].prompt).toContain('LOGO SAFE ZONE (MANDATORY)');
+    } finally {
+      if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
+    }
+  });
+
+  test('HOOK HUMANIZER: seluruh bank hook poster-copy.ts bebas AI-slop & sanitizer membersihkan frasa AI', () => {
+    const allHooks = [
+      ...Object.values(TOFU_STORIES).flatMap((s) => s.covers),
+      ...EXAMPLE_HEADS,
+      ...MOFU_COVERS,
+      ...POSTER_HOOKS,
+    ];
+    for (const [l1, l2] of allHooks) {
+      const full = `${l1} ${l2}`;
+      const res = auditHookHumanity(full);
+      expect(res.ok).toBe(true);
+    }
+
+    // Pastikan detector menangkap pola AI klasik
+    expect(auditHookHumanity('Lokasi Bukan Sekadar Peta').ok).toBe(false);
+    expect(auditHookHumanity('Hunian Impian untuk Masa Depan Cerah').ok).toBe(false);
+    expect(sanitizeHookText('Bukan sekadar rumah — solusi tepat untuk keluarga!')).toBe('rumah, keluarga!');
+  });
+
+  test('TEMA, CARDLESS/MEGAH, LAYOUT UNIK, & KARAKTER NATURAL NON-HIJAB: terjamin di seluruh hasil generate', async () => {
+    const prevKey = process.env.AI_ROUTER_API_KEY;
+    process.env.AI_ROUTER_API_KEY = '';
+    try {
+      // 1) Seluruh karakter manusia bebas hijab
+      for (const s of slots) {
+        if (s.characterPersona) {
+          expect(s.characterPersona.toLowerCase()).not.toContain('wearing a neat soft-beige hijab');
+          expect(s.characterPersona).toContain('(NO hijab)');
+        }
+      }
+
+      // 2) Uji 6 slot carousel berbeda: tema berganti-ganti, layout Slide 2..4 100% unik dalam 1 carousel,
+      //    dan Slide 5 Closing bergantian antara cardless megah & card super megah (tetap wajib ada logo!)
+      const multiSlots = slots.filter((s) => s.totalSlides >= 5).slice(0, 6);
+      expect(multiSlots.length).toBeGreaterThanOrEqual(4);
+
+      const usedThemes: any[] = [];
+      const usedCards: any[] = [];
+      let sawCardless = false;
+      let sawLuxuryCard = false;
+
+      for (const s of multiSlots) {
+        const script = await generateArchetypeScriptWithAi({ slot: s, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
+        const imgs = buildArchetypeNanoBananaPrompts({
+          slot: s,
+          script,
+          projectName: 'The Park Townhouse',
+          usedThemeIds: usedThemes,
+          usedCardStyles: usedCards,
+        });
+
+        // 1 carousel = 1 tema kohesif
+        const slideThemes = new Set(imgs.map((i) => i.meta.themeId));
+        expect(slideThemes.size).toBe(1);
+        usedThemes.push(imgs[0].meta.themeId);
+
+        // Semua slide isi (Slide 2..N-1) punya layoutVariant yang 100% berbeda satu sama lain
+        const eduVariants = imgs.filter((i) => i.meta.layout === 'content_edu').map((i) => i.meta.layoutVariant);
+        expect(new Set(eduVariants).size).toBe(eduVariants.length);
+
+        // Cover manusia memakai ekspresi natural (tanpa kartun pressing forehead)
+        if (imgs[0].meta.layout === 'cover_human' && !imgs[0].meta.pov) {
+          expect(imgs[0].prompt).toContain('NATURAL CANDID EXPRESSION');
+          expect(imgs[0].prompt).not.toContain('pressing forehead');
+        }
+
+        // Closing slide punya cardStyle, logo wajib, dan bergantian cardless vs card megah
+        const closing = imgs[imgs.length - 1];
+        expect(closing.meta.cardStyle).toBeTruthy();
+        expect(closing.meta.logoPosition).toBe('top-center');
+        expect(closing.prompt).toContain('LOGO SAFE ZONE (MANDATORY)');
+        usedCards.push(closing.meta.cardStyle);
+        if (closing.meta.isCardless) sawCardless = true;
+        else sawLuxuryCard = true;
+      }
+
+      expect(new Set(usedThemes).size).toBeGreaterThanOrEqual(4);
+      expect(sawCardless).toBe(true);
+      expect(sawLuxuryCard).toBe(true);
     } finally {
       if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
     }

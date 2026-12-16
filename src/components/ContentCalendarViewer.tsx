@@ -268,9 +268,11 @@ export function ContentCalendarViewer({
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [publishingSlotId, setPublishingSlotId] = useState<string | null>(null);
 
-  const loadSocialAccounts = async () => {
+  const loadSocialAccounts = async (overrideTrack?: ContentTrack) => {
+    const activeTrack = userRole === 'SE' ? 'SALES_IN_HOUSE' : (overrideTrack || track);
     try {
-      const res = await fetch('/api/se/social/accounts', {
+      const qs = new URLSearchParams({ track: activeTrack, projectId });
+      const res = await fetch(`/api/se/social/accounts?${qs.toString()}`, {
         headers: {
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
@@ -298,7 +300,7 @@ export function ContentCalendarViewer({
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
-  }, [userEmail, userRole]);
+  }, [userEmail, userRole, track, projectId]);
   const [selectedWeek, setSelectedWeek] = useState<number>(() =>
     loadPersistedState<number>(`devos_cal_week_${userScope}`, Math.ceil(wibCal.todayDate / 7))
   );
@@ -793,7 +795,12 @@ export function ContentCalendarViewer({
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
         },
-        body: JSON.stringify({ slotId: slot.id, platform: slot.platform }),
+        body: JSON.stringify({
+          slotId: slot.id,
+          platform: slot.platform,
+          track: userRole === 'SE' ? 'SALES_IN_HOUSE' : track,
+          projectId,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -859,6 +866,9 @@ export function ContentCalendarViewer({
             maxAccounts={maxSocialAccounts}
             userEmail={userEmail}
             userRole={userRole}
+            track={userRole === 'SE' ? 'SALES_IN_HOUSE' : track}
+            projectId={projectId}
+            projectName={projectName}
             onAccountsChanged={loadSocialAccounts}
           />
         </div>
@@ -1744,6 +1754,9 @@ export function ContentCalendarViewer({
           maxAccounts={maxSocialAccounts}
           userEmail={userEmail}
           userRole={userRole}
+          track={userRole === 'SE' ? 'SALES_IN_HOUSE' : track}
+          projectId={projectId}
+          projectName={projectName}
           onAccountsChanged={loadSocialAccounts}
         />
 

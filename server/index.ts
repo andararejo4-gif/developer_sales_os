@@ -5874,18 +5874,41 @@ const server = http.createServer(async (req, res) => {
     }
 
     // =========================================================================
-    // ZERNIO SOCIAL MEDIA INTEGRATION (4 Akun / SE via 2 API Key Pool)
+    // ZERNIO SOCIAL MEDIA INTEGRATION (Independen: Official per Proyek vs Pribadi SM/SE)
     // =========================================================================
+    const resolveSocialOwner = (trackRaw?: unknown, projectIdRaw?: unknown) => {
+      const cleanTrack = String(trackRaw || '').trim().toUpperCase();
+      const cleanProjectId = String(projectIdRaw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
+      const isSeOnly = String(user?.role || '').toUpperCase() === 'SE';
+      if (!isSeOnly && cleanTrack === 'OFFICIAL' && cleanProjectId) {
+        return {
+          ownerKey: `official:${cleanProjectId}`,
+          scope: 'OFFICIAL' as const,
+          profileName: `Official ${cleanProjectId}`,
+        };
+      }
+      return {
+        ownerKey: String(user?.email || '').trim().toLowerCase(),
+        scope: 'PERSONAL' as const,
+        profileName: String(user?.name || user?.email || 'SE'),
+      };
+    };
+
     if (pathname === '/api/se/social/accounts' && req.method === 'GET') {
       const keys = getZernioKeys();
+      const owner = resolveSocialOwner(
+        parsedUrl.searchParams.get('track'),
+        parsedUrl.searchParams.get('projectId')
+      );
       const rows = await sql`
         SELECT platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username, status, connected_at
         FROM sales_os.se_social_accounts
-        WHERE se_email = ${user.email} AND status = 'CONNECTED'
+        WHERE se_email = ${owner.ownerKey} AND status = 'CONNECTED'
         ORDER BY connected_at ASC
       `;
       sendJson(res, 200, {
         ok: true,
+        scope: owner.scope,
         accounts: rows,
         maxAccounts: keys.length * ACCOUNTS_PER_KEY_LIMIT,
         configuredKeysCount: keys.length,
@@ -5910,10 +5933,14 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
+      const owner = resolveSocialOwner(
+        parsedUrl.searchParams.get('track'),
+        parsedUrl.searchParams.get('projectId')
+      );
       const existingRows = await sql`
         SELECT platform, zernio_key_index, zernio_profile_id
         FROM sales_os.se_social_accounts
-        WHERE se_email = ${user.email} AND status = 'CONNECTED'
+        WHERE se_email = ${owner.ownerKey} AND status = 'CONNECTED'
       `;
       const allConnectedRows = await sql`
         SELECT zernio_key_index
@@ -5958,10 +5985,10 @@ const server = http.createServer(async (req, res) => {
           const profileId =
             (existingSamePlatform && Number(existingSamePlatform.zernio_key_index) === candidateIdx
               ? existingSamePlatform.zernio_profile_id
-              : null) || (await getOrCreateZernioProfile(candidateIdx, user.email, user.name));
+              : null) || (await getOrCreateZernioProfile(candidateIdx, owner.ownerKey, owner.profileName));
 
           const callbackUrl = new URL(`${originBase}/api/se/social/callback`);
-          callbackUrl.searchParams.set('seEmail', user.email);
+          callbackUrl.searchParams.set('seEmail', owner.ownerKey);
           callbackUrl.searchParams.set('platform', platformParam);
           callbackUrl.searchParams.set('keyIndex', String(candidateIdx));
           callbackUrl.searchParams.set('profileId', profileId);
@@ -6073,11 +6100,15 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'Parameter platform wajib diisi.' });
         return;
       }
+      const owner = resolveSocialOwner(
+        parsedUrl.searchParams.get('track'),
+        parsedUrl.searchParams.get('projectId')
+      );
       await sql`
         DELETE FROM sales_os.se_social_accounts
-        WHERE se_email = ${user.email} AND platform = ${platformParam}
+        WHERE se_email = ${owner.ownerKey} AND platform = ${platformParam}
       `;
-      sendJson(res, 200, { ok: true, platform: platformParam });
+      sendJson(res, 200, { ok: true, platform: platformParam, scope: owner.scope });
       return;
     }
 
@@ -6107,9 +6138,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       const targetPlatform = mapCalendarPlatformToZernio(String(body.platform || row.platform || 'Instagram'));
+      const owner = resolveSocialOwner(body.track, body.projectId);
       const accRows = await sql`
         SELECT * FROM sales_os.se_social_accounts
-        WHERE se_email = ${user.email} AND platform = ${targetPlatform} AND status = 'CONNECTED'
+        WHERE se_email = ${owner.ownerKey} AND platform = ${targetPlatform} AND status = 'CONNECTED'
         LIMIT 1
       `;
       const acc = accRows[0];
@@ -6118,7 +6150,8 @@ const server = http.createServer(async (req, res) => {
           ok: false,
           code: 'SOCIAL_NOT_CONNECTED',
           platform: targetPlatform,
-          error: `Akun ${targetPlatform.toUpperCase()} belum terhubung. Hubungkan akun Anda di menu "Akun Sosmed Terhubung".`,
+          scope: owner.scope,
+          error: `Akun ${targetPlatform.toUpperCase()} (${owner.scope === 'OFFICIAL' ? 'Official Proyek' : 'Pribadi'}) belum terhubung. Hubungkan akun Anda di menu "Akun Sosmed Terhubung".`,
         });
         return;
       }

@@ -1106,6 +1106,7 @@ async function finishPoster(imagePath: string, meta: RenderMeta): Promise<string
     logo_path: BRAND_LOGO_PARK_PATH,
     logo_position: meta.logoPosition || 'auto',
     logo_style: meta.logoStyle || 'auto',
+    allow_sky_stretch: meta.allowSkyStretch ?? true,
     layout: meta.layout,
     denah_lt1: denah?.lt1,
     denah_lt2: denah?.lt2,
