@@ -236,7 +236,7 @@ export function buildContentCalendarV2(params: {
   totalDays?: number;
   loveLetterPoints: LoveLetterPointRef[];
 }): CalendarSlotV2[] {
-  const totalDays = Math.max(1, Math.min(90, Number(params.totalDays || 28)));
+  const totalDays = Math.max(1, Math.min(90, Number(params.totalDays || 30)));
   const start = new Date(`${params.startDateIso.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(start.getTime())) {
     throw new Error(`Tanggal startDateIso tidak valid: ${params.startDateIso}`);

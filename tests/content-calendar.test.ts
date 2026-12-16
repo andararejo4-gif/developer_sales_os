@@ -135,4 +135,45 @@ describe('Fase 3: Content Calendar Engine (30 Days x 3 Slots/Day)', () => {
       expect(rawExportText.toLowerCase().includes(term)).toBe(false);
     });
   });
+
+  test('Sampai hari ke-30 & ke-31 (Official & Sales In-House): maks 2 carousel/hari, slide acak 3-5, tema & logo resmi konsisten, bebas AI-slop', () => {
+    for (const [track, days] of [['OFFICIAL', 30], ['SALES_IN_HOUSE', 30], ['OFFICIAL', 31]] as const) {
+      const slots = generateContentCalendarSlots(track, track === 'SALES_IN_HOUSE' ? 'se@test.id' : undefined, days);
+      expect(slots.length).toBe(days * 3);
+
+      const seenSlides = new Set<number>();
+      for (let day = 1; day <= days; day++) {
+        const daySlots = slots.filter((s) => s.dayNumber === day);
+        const carousels = daySlots.filter((s) => s.format === 'Carousel Edukasi');
+        expect(carousels.length).toBeLessThanOrEqual(2);
+
+        for (const s of daySlots) {
+          expect(s.brief).toContain('Logo Resmi Proyek');
+          expect(s.caption.toLowerCase()).not.toContain('bukan sekadar');
+          if (s.format === 'Carousel Edukasi') {
+            const m = s.brief.match(/Carousel (\d) slide/);
+            expect(m).not.toBeNull();
+            const n = Number(m?.[1] || 0);
+            expect(n).toBeGreaterThanOrEqual(3);
+            expect(n).toBeLessThanOrEqual(5);
+            seenSlides.add(n);
+            expect(s.brief).toContain('Tema:');
+            expect(s.brief).toContain('tidak ada slide kembar');
+          }
+        }
+      }
+
+      // Pastikan variasi 3, 4, 5 slide muncul semua dalam 1 bulan
+      expect(seenSlides.has(3)).toBe(true);
+      expect(seenSlides.has(4)).toBe(true);
+      expect(seenSlides.has(5)).toBe(true);
+
+      // Video maksimal 1x per 7 hari
+      for (let wk = 0; wk < Math.ceil(days / 7); wk++) {
+        const wkSlots = slots.filter((s) => s.dayNumber > wk * 7 && s.dayNumber <= (wk + 1) * 7);
+        const videos = wkSlots.filter((s) => s.format === 'Reels / Video Pendek' || s.format === 'Video Walkthrough / Room Tour');
+        expect(videos.length).toBeLessThanOrEqual(1);
+      }
+    }
+  });
 });

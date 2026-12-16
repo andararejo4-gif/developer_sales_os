@@ -70,9 +70,9 @@ const TOFU_BLUEPRINTS: SlotBlueprint[] = [
     cta: 'Bagikan pendapat Anda: apakah Anda lebih memilih dinding bata merah atau hebel ringan?',
   },
   {
-    title: 'Kelebihan Row Jalan Komplek 7 Meter untuk Lingkungan Anak Ramah Bermain',
-    brief: 'Foto estetik jalan lingkungan komplek paving blok rapi dengan tanaman hijau di kanan kiri.',
-    caption: 'Bukan sekadar tempat lewat kendaraan, jalan komplek selebar 7 meter memberikan rasa aman ketika anak-anak bersepeda sore hari di depan rumah. Dilengkapi saluran drainase tertutup, komplek tetap bersih dan bebas bau selokan.',
+    title: 'Jalan Cluster 7 Meter: Anak Main Sore Nggak Was-Was',
+    brief: 'Foto jalan lingkungan komplek paving blok rapi selebar 7 meter dengan tanaman hijau di kanan kiri.',
+    caption: 'Jalan komplek selebar 7 meter bikin anak-anak aman bersepeda sore hari di depan rumah tanpa takut papasan mobil. Dilengkapi drainase tertutup, lingkungan tetap bersih dan bebas bau selokan.',
     format: 'Single Image + Visual Quote',
     platform: 'Facebook',
     sourceFactId: 'FACT_FAC_ROAD',
@@ -107,9 +107,9 @@ const MOFU_BLUEPRINTS: SlotBlueprint[] = [
     cta: 'Hubungi tim legal developer kami untuk konsultasi simulasi KPR bank syariah/konvensional.',
   },
   {
-    title: 'Keamanan Berlapis: One Gate System & CCTV Online Terpadu',
-    brief: 'Video pendek menunjukkan pos gerbang sekuriti 24 jam dengan palang otomatis dan kamera pengawas terintegrasi.',
-    caption: 'Ketenangan hati adalah kemewahan tertinggi. Dengan akses gerbang satu pintu (One Gate System) dan pos satpam 24 jam, hanya penghuni dan tamu terverifikasi yang dapat memasuki kawasan hunian. Anak-anak dapat bermain leluasa di lingkungan tertutup.',
+    title: 'Pulang Malam Nggak Was-Was: One Gate System & CCTV 24 Jam',
+    brief: 'Suasana pos gerbang sekuriti 24 jam dengan palang otomatis dan kamera pengawas terintegrasi.',
+    caption: 'Pulang kerja larut malam tetap tenang karena akses cluster satu pintu (One Gate System) dijaga satpam 24 jam dan CCTV aktif. Hanya penghuni dan tamu terverifikasi yang bisa masuk, jadi anak-anak aman main di luar.',
     format: 'Reels / Video Pendek',
     platform: 'YouTube Shorts',
     sourceFactId: 'FACT_FAC_ONEGATE',
@@ -247,10 +247,38 @@ export function getWibCalendarInfo(nowMs = Date.now()): {
   };
 }
 
+const CALENDAR_VISUAL_THEMES = [
+  'Warm Sunlit Ivory & Champagne Gold',
+  'Deep Emerald & Burnished Gold Editorial',
+  'Terracotta & Warm Sandstone Modern',
+  'Crisp Nordic Sage & Charcoal',
+  'Golden Hour Architectural Warmth',
+  'Midnight Slate & Ivory Luxury',
+] as const;
+
+const CLOSING_POSTER_STYLES = [
+  'Cardless Editorial Megah (EDITORIAL_OPEN)',
+  'Card Super Megah (ROYAL_EMERALD_MARBLE_ARCH)',
+  'Cardless Hero Magazine (HERO_METRIC_OPEN)',
+  'Card Marmer Pojok (CORNER_BESPOKE_GRID)',
+  'Cardless Top Plaques (TOP_METRIC_PLAQUES)',
+  'Card Ivory Melayang (SLIM_IVORY_FLOATING_BAR)',
+] as const;
+
+const EDU_SLIDE_LAYOUT_SETS = [
+  'Editorial Split Top-Bottom -> Numbered Spotlight -> Pull-Quote Strip',
+  'Soft-Focus Bokeh Card -> Asymmetric Side-Framed -> Checklist Visual Grid',
+  'Numbered Spotlight -> Editorial Split Top-Bottom -> Soft-Focus Bokeh Card',
+  'Pull-Quote Strip -> Checklist Visual Grid -> Asymmetric Side-Framed',
+] as const;
+
 /**
- * Generates slots for totalDays (default 30 for backward-compatible tests, or daysInMonth = 28..31)
- * Optional seedKey (e.g., userEmail) rotates blueprints deterministically per SE account
- * so each Sales Executive receives a unique content schedule.
+ * Generates slots for totalDays (default 30 for full month, or daysInMonth = 28..31).
+ * Menerapkan standar Kalender Konten v2 sampai hari ke-30 / hari terakhir:
+ * - Tepat 1 slot VIDEO per minggu (20 foto + 1 video per 7 hari)
+ * - Maksimal 2 sesi Carousel (> 1 foto) per hari, minimal 1 Single Poster / Video
+ * - Random 3-5 slide per Carousel, tema visual & layout berganti tiap slot/slide
+ * - Wajib Logo Resmi Proyek di semua slide, karakter natural non-hijab, & Cardless vs Card Megah
  */
 export function generateContentCalendarSlots(
   track: ContentTrack = 'OFFICIAL',
@@ -260,91 +288,145 @@ export function generateContentCalendarSlots(
   const slots: ContentSlot[] = [];
   const seed = seedKey ? hashSeed(seedKey.toLowerCase().trim()) : 0;
   const isCustomSe = Boolean(seedKey && track === 'SALES_IN_HOUSE');
+  let globalSlotSeq = 0;
+
+  const buildStandardSlot = (params: {
+    day: number;
+    slotOrder: 1 | 2 | 3;
+    funnelStage: 'TOFU' | 'MOFU' | 'BOFU';
+    bp: SlotBlueprint;
+    isVideoSlot: boolean;
+    isCarouselSlot: boolean;
+    titlePrefix: string;
+    captionWrap: (c: string) => string;
+    scheduledTime: string;
+    isDone: boolean;
+    doneUrl: string;
+  }): ContentSlot => {
+    const { day, slotOrder, funnelStage, bp, isVideoSlot, isCarouselSlot, titlePrefix, captionWrap, scheduledTime, isDone, doneUrl } = params;
+    const slotSeed = hashSeed(`${track}:${seed}:d${day}:s${slotOrder}`);
+    const theme = CALENDAR_VISUAL_THEMES[(globalSlotSeq + (seed % CALENDAR_VISUAL_THEMES.length)) % CALENDAR_VISUAL_THEMES.length];
+    const closingStyle = CLOSING_POSTER_STYLES[(globalSlotSeq + day) % CLOSING_POSTER_STYLES.length];
+    const layoutFlow = EDU_SLIDE_LAYOUT_SETS[(day + slotOrder + seed) % EDU_SLIDE_LAYOUT_SETS.length];
+    globalSlotSeq += 1;
+
+    let format: ContentFormat;
+    let brief: string;
+    if (isVideoSlot) {
+      format = funnelStage === 'MOFU' ? 'Video Walkthrough / Room Tour' : 'Reels / Video Pendek';
+      brief = `[Video Mingguan 1x/minggu · 15-25 dtk · Tema ${theme}] ${bp.brief} Outro resmi + Logo Resmi Proyek.`;
+    } else if (isCarouselSlot) {
+      const slideCount = 3 + (slotSeed % 3); // Random deterministik 3, 4, atau 5 slide
+      format = 'Carousel Edukasi';
+      const charNote = funnelStage === 'TOFU'
+        ? 'Cover karakter wanita modern Indonesia photogenic (non-hijab) ekspresi natural + hook lugas anti-AI.'
+        : 'Visual POV arsitektur asli proyek berganti-ganti sudut pandang.';
+      brief = `[Carousel ${slideCount} slide · Tema: ${theme}] ${bp.brief} ${charNote} Variasi layout slide isi: ${layoutFlow} (tidak ada slide kembar). Slide ${slideCount} WAJIB CTA Closing arsitektur asli gaya ${closingStyle}. Logo Resmi Proyek wajib di setiap slide.`;
+    } else {
+      format = bp.format === 'Thread / Teks Analisis' ? 'Thread / Teks Analisis' : 'Single Image + Visual Quote';
+      brief = `[Single Poster 1 foto · Tema: ${theme} · Gaya: ${closingStyle}] ${bp.brief} Hook lugas bebas AI-slop + Logo Resmi Proyek di zona aman.`;
+    }
+
+    return {
+      id: `slot-d${day}-s${slotOrder}-${track.toLowerCase()}`,
+      dayNumber: day,
+      slotOrder,
+      scheduledTime,
+      funnelStage,
+      track,
+      platform: bp.platform,
+      format,
+      title: titlePrefix ? `${titlePrefix} ${bp.title}` : bp.title,
+      brief: track === 'SALES_IN_HOUSE' ? `POV Personal Sales: ${brief}` : brief,
+      caption: captionWrap(bp.caption),
+      hashtags: bp.hashtags,
+      cta: bp.cta,
+      sourceFactId: bp.sourceFactId,
+      sourceLoveLetterPoint: bp.sourceLoveLetterPoint,
+      status: isDone ? 'SUDAH_POSTING' : 'SIAP',
+      postedUrl: isDone ? doneUrl : undefined,
+      postedAt: isDone ? new Date(Date.now() - Math.max(1, 4 - day) * 86400000).toISOString() : undefined,
+    };
+  };
 
   for (let day = 1; day <= totalDays; day++) {
+    const weekIdx = Math.floor((day - 1) / 7);
+    const dayInWeek = (day - 1) % 7;
+    // Tepat 1 hari video per 7 hari (hari & sesi deterministik per minggu)
+    const videoDayInWeek = hashSeed(`${track}:${seed}:wk${weekIdx}:vday`) % 7;
+    const videoSlotOrder = ((hashSeed(`${track}:${seed}:wk${weekIdx}:vslot`) % 2) + 1) as 1 | 2; // Sesi 1 atau 2
+    const isVideoDay = dayInWeek === videoDayInWeek;
+
+    // Pilih maksimal 2 sesi Carousel (> 1 foto) per hari:
+    // - Pada hari video: 1 Video + 1 Carousel + 1 Single Poster
+    // - Pada hari biasa: 2 Carousel + 1 Single Poster (posisi Single Poster bervariasi antar Sesi 2 / Sesi 3)
+    const singleOnSlot2 = !isVideoDay && (hashSeed(`${track}:${seed}:d${day}:single`) % 3 === 0);
+
     // Slot 1: TOFU (Pagi - 09:00 WIB)
     const tofuOffset = isCustomSe ? seed % TOFU_BLUEPRINTS.length : 0;
     const tofuIndex = (((day - 1 + tofuOffset) % TOFU_BLUEPRINTS.length) + TOFU_BLUEPRINTS.length) % TOFU_BLUEPRINTS.length;
     const tofu = TOFU_BLUEPRINTS[tofuIndex];
-    const s1Done = !isCustomSe && day <= 3;
-    slots.push({
-      id: `slot-d${day}-s1-${track.toLowerCase()}`,
-      dayNumber: day,
-      slotOrder: 1,
-      scheduledTime: isCustomSe && seed % 2 === 1 ? '08:30 WIB' : '09:00 WIB',
-      funnelStage: 'TOFU',
-      track,
-      platform: tofu.platform,
-      format: tofu.format,
-      title: track === 'SALES_IN_HOUSE' ? `[POV Sales] ${tofu.title}` : tofu.title,
-      brief: track === 'SALES_IN_HOUSE' ? `Sales agent selfie/POV video: ${tofu.brief}` : tofu.brief,
-      caption: track === 'SALES_IN_HOUSE'
-        ? `Hai teman-teman, banyak yang tanya ke saya: ${tofu.caption} Kalau mau tanya detail, DM saya ya!`
-        : tofu.caption,
-      hashtags: tofu.hashtags,
-      cta: tofu.cta,
-      sourceFactId: tofu.sourceFactId,
-      sourceLoveLetterPoint: tofu.sourceLoveLetterPoint,
-      status: s1Done ? 'SUDAH_POSTING' : 'SIAP',
-      postedUrl: s1Done ? `https://instagram.com/p/thepark_d${day}_s1` : undefined,
-      postedAt: s1Done ? new Date(Date.now() - (4 - day) * 86400000).toISOString() : undefined,
-    });
+    const s1Video = isVideoDay && videoSlotOrder === 1;
+    const s1Carousel = !s1Video;
+    slots.push(
+      buildStandardSlot({
+        day,
+        slotOrder: 1,
+        funnelStage: 'TOFU',
+        bp: tofu,
+        isVideoSlot: s1Video,
+        isCarouselSlot: s1Carousel,
+        titlePrefix: track === 'SALES_IN_HOUSE' ? '[POV Sales]' : '',
+        captionWrap: (c) => (track === 'SALES_IN_HOUSE' ? `Hai teman-teman, banyak yang tanya ke saya: ${c} Kalau mau tanya detail, DM saya ya!` : c),
+        scheduledTime: isCustomSe && seed % 2 === 1 ? '08:30 WIB' : '09:00 WIB',
+        isDone: !isCustomSe && day <= 3,
+        doneUrl: `https://instagram.com/p/thepark_d${day}_s1`,
+      })
+    );
 
     // Slot 2: MOFU (Siang/Sore - 14:00 WIB)
     const mofuOffset = isCustomSe ? (seed >>> 2) % MOFU_BLUEPRINTS.length : 0;
     const mofuIndex = (((day - 1 + mofuOffset) % MOFU_BLUEPRINTS.length) + MOFU_BLUEPRINTS.length) % MOFU_BLUEPRINTS.length;
     const mofu = MOFU_BLUEPRINTS[mofuIndex];
-    const s2Done = !isCustomSe && day <= 2;
-    slots.push({
-      id: `slot-d${day}-s2-${track.toLowerCase()}`,
-      dayNumber: day,
-      slotOrder: 2,
-      scheduledTime: isCustomSe && seed % 2 === 1 ? '13:30 WIB' : '14:00 WIB',
-      funnelStage: 'MOFU',
-      track,
-      platform: mofu.platform,
-      format: mofu.format,
-      title: track === 'SALES_IN_HOUSE' ? `[Tur Lapangan] ${mofu.title}` : mofu.title,
-      brief: track === 'SALES_IN_HOUSE' ? `Sales agent live room tour di kavling: ${mofu.brief}` : mofu.brief,
-      caption: track === 'SALES_IN_HOUSE'
-        ? `Siang ini saya lagi di show unit The Park. ${mofu.caption} Yuk mampir, kopi saya traktir!`
-        : mofu.caption,
-      hashtags: mofu.hashtags,
-      cta: mofu.cta,
-      sourceFactId: mofu.sourceFactId,
-      sourceLoveLetterPoint: mofu.sourceLoveLetterPoint,
-      status: s2Done ? 'SUDAH_POSTING' : 'SIAP',
-      postedUrl: s2Done ? `https://tiktok.com/@theparksukoharjo/video/d${day}_s2` : undefined,
-      postedAt: s2Done ? new Date(Date.now() - (4 - day) * 86400000).toISOString() : undefined,
-    });
+    const s2Video = isVideoDay && videoSlotOrder === 2;
+    const s2Carousel = !s2Video && !singleOnSlot2;
+    slots.push(
+      buildStandardSlot({
+        day,
+        slotOrder: 2,
+        funnelStage: 'MOFU',
+        bp: mofu,
+        isVideoSlot: s2Video,
+        isCarouselSlot: s2Carousel,
+        titlePrefix: track === 'SALES_IN_HOUSE' ? '[Tur Lapangan]' : '',
+        captionWrap: (c) => (track === 'SALES_IN_HOUSE' ? `Siang ini saya lagi di show unit The Park. ${c} Yuk mampir, kopi saya traktir!` : c),
+        scheduledTime: isCustomSe && seed % 2 === 1 ? '13:30 WIB' : '14:00 WIB',
+        isDone: !isCustomSe && day <= 2,
+        doneUrl: `https://tiktok.com/@theparksukoharjo/video/d${day}_s2`,
+      })
+    );
 
-    // Slot 3: BOFU (Malam - 19:30 WIB)
+    // Slot 3: BOFU (Malam - 19:30 WIB) — selalu Single Poster kecuali saat Sesi 2 jadi Single Poster (tetap <= 2 carousel/hari)
     const bofuOffset = isCustomSe ? (seed >>> 4) % BOFU_BLUEPRINTS.length : 0;
     const bofuIndex = (((day - 1 + bofuOffset) % BOFU_BLUEPRINTS.length) + BOFU_BLUEPRINTS.length) % BOFU_BLUEPRINTS.length;
     const bofu = BOFU_BLUEPRINTS[bofuIndex];
-    const s3Done = !isCustomSe && day === 1;
-    slots.push({
-      id: `slot-d${day}-s3-${track.toLowerCase()}`,
-      dayNumber: day,
-      slotOrder: 3,
-      scheduledTime: isCustomSe && seed % 2 === 1 ? '19:00 WIB' : '19:30 WIB',
-      funnelStage: 'BOFU',
-      track,
-      platform: bofu.platform,
-      format: bofu.format,
-      title: track === 'SALES_IN_HOUSE' ? `[Pesan Khusus] ${bofu.title}` : bofu.title,
-      brief: track === 'SALES_IN_HOUSE' ? `Panggilan langsung dari sales agent untuk amankan kavling: ${bofu.brief}` : bofu.brief,
-      caption: track === 'SALES_IN_HOUSE'
-        ? `Malam bapak/ibu, kuota promo unit pilihan tinggal sedikit nih. ${bofu.caption} Langsung WA saya ya.`
-        : bofu.caption,
-      hashtags: bofu.hashtags,
-      cta: bofu.cta,
-      sourceFactId: bofu.sourceFactId,
-      sourceLoveLetterPoint: bofu.sourceLoveLetterPoint,
-      status: s3Done ? 'SUDAH_POSTING' : 'SIAP',
-      postedUrl: s3Done ? `https://instagram.com/p/thepark_d1_s3` : undefined,
-      postedAt: s3Done ? new Date(Date.now() - 3 * 86400000).toISOString() : undefined,
-    });
+    const carouselsSoFar = (s1Carousel ? 1 : 0) + (s2Carousel ? 1 : 0);
+    const s3Carousel = singleOnSlot2 && carouselsSoFar < 2;
+    slots.push(
+      buildStandardSlot({
+        day,
+        slotOrder: 3,
+        funnelStage: 'BOFU',
+        bp: bofu,
+        isVideoSlot: false,
+        isCarouselSlot: s3Carousel,
+        titlePrefix: track === 'SALES_IN_HOUSE' ? '[Pesan Khusus]' : '',
+        captionWrap: (c) => (track === 'SALES_IN_HOUSE' ? `Malam bapak/ibu, kuota promo unit pilihan tinggal sedikit nih. ${c} Langsung WA saya ya.` : c),
+        scheduledTime: isCustomSe && seed % 2 === 1 ? '19:00 WIB' : '19:30 WIB',
+        isDone: !isCustomSe && day === 1,
+        doneUrl: `https://instagram.com/p/thepark_d1_s3`,
+      })
+    );
   }
 
   return slots;
