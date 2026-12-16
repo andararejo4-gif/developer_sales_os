@@ -697,10 +697,38 @@ function buildGroundedFallbackScript(slot: CalendarSlotV2, projectName: string):
  * Stage 1: LLM AI Copywriter (via 9router) — mengarang hook emosional, isi carousel simpel
  * (<20 kata/slide), dan Slide Terakhir CTA Closing Arsitektur berdasarkan 99 Surat Cinta.
  */
+/**
+ * Programmatic Anti-Hallucination Guard (Zero Blunder Klaim Finansial/Promo):
+ * Memastikan AI TIDAK PERNAH mengarang klaim angka/promo berbahaya ("0 DP", "DP 0%", "Tanpa DP",
+ * "Bunga X%", "Diskon X%", "Cashback", "Cicilan X jt") yang TIDAK ADA di 99 Surat Cinta / Knowledge Base proyek!
+ */
+export function enforceVerifiedClaimsOnly(text: string, allowedCorpus: string): string {
+  const clean = sanitizeHookText(text);
+  if (!clean) return '';
+  const corpusLower = String(allowedCorpus || '').toLowerCase();
+
+  const guardedPatterns: Array<{ regex: RegExp; checkTerm: RegExp; replacement: string }> = [
+    { regex: /\b(?:skema\s+)?(?:0\s*dp|dp\s*0%?|tanpa\s+dp|nol\s+dp)\b/gi, checkTerm: /\b(?:0\s*dp|dp\s*0|tanpa\s+dp)\b/, replacement: 'Skema Bayar Fleksibel' },
+    { regex: /\b(?:diskon|potongan|cashback)\s+\d+(?:[.,]\d+)?\s*(?:%|jt|juta|rb|ribu)?\b/gi, checkTerm: /\b(?:diskon|potongan|cashback)\b/, replacement: 'Penawaran Resmi' },
+    { regex: /\bbunga\s+\d+(?:[.,]\d+)?\s*%/gi, checkTerm: /\bbunga\s+\d/, replacement: 'Skema KPR Transparan' },
+    { regex: /\bcicilan\s+(?:mulai\s+)?(?:rp\.?\s*)?\d+(?:[.,]\d+)?\s*(?:jt|juta|rb|ribu)\b/gi, checkTerm: /\bcicilan\s+(?:mulai\s+)?(?:rp\.?\s*)?\d/, replacement: 'Simulasi KPR Transparan' },
+    { regex: /\bgratis\s+(?:biaya|bphtb|ajb|notaris|pajak|kanopi|furniture)\b/gi, checkTerm: /\bgratis\s+(?:biaya|bphtb|ajb|notaris|pajak|kanopi|furniture)\b/, replacement: 'Transparan di Awal' },
+  ];
+
+  let out = clean;
+  for (const rule of guardedPatterns) {
+    if (rule.regex.test(out) && !rule.checkTerm.test(corpusLower)) {
+      out = out.replace(rule.regex, rule.replacement);
+    }
+  }
+  return out.replace(/\s{2,}/g, ' ').replace(/\s*•\s*•\s*/g, ' • ').trim();
+}
+
 export async function generateArchetypeScriptWithAi(params: {
   slot: CalendarSlotV2;
   projectName: string;
   city: string;
+  knowledgeFacts?: string[];
   timeoutMs?: number;
 }): Promise<AiCarouselScript> {
   const { slot, projectName, city } = params;
@@ -718,6 +746,10 @@ export async function generateArchetypeScriptWithAi(params: {
   const factsText = slot.sourceLoveLetterPoints
     .map((p, i) => `${i + 1}. [${p.category}] ${p.title}: ${p.copy}`)
     .join('\n');
+  const kbText = (params.knowledgeFacts || []).length > 0
+    ? `\nDATA KNOWLEDGE BASE RESMI PROYEK:\n${(params.knowledgeFacts || []).map((f, i) => `- [KB${i + 1}] ${f}`).join('\n')}`
+    : '';
+  const allowedFactCorpus = `${factsText}\n${kbText}`;
 
   const holidayBlock = slot.holiday
     ? `HARI BESAR HARI INI: ${slot.holiday.name} (${slot.holiday.dateIso}), sensitivitas=${slot.holiday.sensitivity}, allowHardSellOnSesi1=${slot.holiday.allowHardSellOnSesi1}. Mood: ${slot.holiday.visualMood}.`
@@ -777,8 +809,12 @@ KARAKTER MANUSIA TERKUNCI (JAGA KONSISTENSI DI SEMUA SLIDE): ${slot.characterPer
 ARAHAN SUDUT PANDANG: ${slot.angleDirection}
 ${holidayBlock}
 
+ATURAN ZERO-HALUSINASI FAKTA (PELANGGARAN BERAT JIKA DILANGGAR):
+- DILARANG KERAS mengarang angka, harga, "0 DP", "Tanpa DP", "DP 0%", "bunga X%", "diskon X%", "gratis BPHTB/notaris", atau jarak tempuh yang TIDAK ADA di daftar FAKTA 99 SURAT CINTA & KNOWLEDGE BASE di bawah!
+- Semua klaim produk/skema bayar/lokasi WAJIB 100% bersumber dari data resmi yang diberikan. Jika tidak tertulis angka DP/harga, tulis ajakan cek skema/simulasi resmi tanpa mengarang angka!
+
 FAKTA RESMI 99 SURAT CINTA (sebagai landasan topik & jembatan Slide Terakhir — JANGAN dijadikan brosur mentah di slide edukasi!):
-${factsText || '- Hunian modern nyaman & legalitas jelas.'}
+${factsText || '- Hunian modern nyaman & legalitas jelas.'}${kbText}
 
 Rancang tepat ${slot.totalSlides} slide dengan kualitas agensi kreatif terbaik dalam JSON valid.`;
 
@@ -834,8 +870,9 @@ Rancang tepat ${slot.totalSlides} slide dengan kualitas agensi kreatif terbaik d
 Audit & PERBAIKI JSON draf carousel berikut secara tegas:
 1. HOOK & TEKS: Jika ada kalimat datar, klise AI ("bukan sekadar", "hunian impian", "solusi tepat"), atau bahasa brosur kaku -> TULIS ULANG jadi bahasa ngobrol Indonesia yang tajam, konkret, bikin berhenti scroll!
 2. KEMURNIAN EDUKASI (${isEduArchetype ? 'AKTIF' : 'NON-AKTIF'}): ${isEduArchetype ? `Pastikan Slide 1..${slot.totalSlides - 1} 100% tips edukasi pembeli rumah (ZERO hard-sell atau menyebut "${projectName}"); hanya Slide ${slot.totalSlides} yang menawarkan "${projectName}".` : 'Pastikan alur storytelling mengalir natural.'}
-3. CONTINUITY & POV: Pastikan tiap slide punya "sceneAction" yang benar-benar nyambung dengan teksnya dan "cameraPov" yang berbeda antar slide.
-4. ARSITEKTUR GATE: Pastikan "showsArchitecture" bernilai true HANYA jika slide menampilkan eksterior rumah/cluster (dan selalu true pada slide terakhir).
+3. ZERO-HALUSINASI KLAIM (KRITIS): Periksa semua teks — HAPUS/GANTI segera jika ada klaim yang TIDAK ADA di data resmi (mis. "0 DP", "Tanpa DP", "diskon X%", "bunga X%", "gratis biaya", atau harga/jarak karangan sendiri).
+4. CONTINUITY & POV: Pastikan tiap slide punya "sceneAction" yang benar-benar nyambung dengan teksnya dan "cameraPov" yang berbeda antar slide.
+5. ARSITEKTUR GATE: Pastikan "showsArchitecture" bernilai true HANYA jika slide menampilkan eksterior rumah/cluster (dan selalu true pada slide terakhir).
 
 Kembalikan HANYA JSON final yang sudah disempurnakan dengan skema persis sama.`;
 
@@ -862,10 +899,10 @@ Kembalikan HANYA JSON final yang sudah disempurnakan dengan skema persis sama.`;
         return {
           slideNumber: idx + 1,
           role: (String(s.role || fb.role || 'EDUCATION_POINT') as AiCarouselSlideScript['role']),
-          hookTop: sanitizeHookText(String(s.hookTop || '').trim()) || fb.hookTop,
-          hookHighlight: s.hookHighlight ? sanitizeHookText(String(s.hookHighlight).trim()) : undefined,
-          bodyCopy: sanitizeHookText(String(s.bodyCopy || '').trim()) || fb.bodyCopy,
-          ctaBadge: s.ctaBadge ? sanitizeHookText(String(s.ctaBadge).trim()) : undefined,
+          hookTop: enforceVerifiedClaimsOnly(String(s.hookTop || '').trim(), allowedFactCorpus) || fb.hookTop,
+          hookHighlight: s.hookHighlight ? enforceVerifiedClaimsOnly(String(s.hookHighlight).trim(), allowedFactCorpus) : undefined,
+          bodyCopy: enforceVerifiedClaimsOnly(String(s.bodyCopy || '').trim(), allowedFactCorpus) || fb.bodyCopy,
+          ctaBadge: s.ctaBadge ? enforceVerifiedClaimsOnly(String(s.ctaBadge).trim(), allowedFactCorpus) : undefined,
           visualDirection: String(s.visualDirection || sceneAction).trim(),
           sceneAction,
           cameraPov: String(s.cameraPov || fb.cameraPov || 'Natural 35mm candid editorial framing').trim(),
@@ -888,7 +925,7 @@ Kembalikan HANYA JSON final yang sudah disempurnakan dengan skema persis sama.`;
     return {
       archetype: slot.archetype,
       aiGenerated: true,
-      caption: sanitizeHookText(String(finalParsed.caption || fallback.caption).trim()),
+      caption: enforceVerifiedClaimsOnly(String(finalParsed.caption || fallback.caption).trim(), allowedFactCorpus),
       hashtags: Array.isArray(finalParsed.hashtags)
         ? finalParsed.hashtags.map(String).filter(Boolean).slice(0, 8)
         : fallback.hashtags,

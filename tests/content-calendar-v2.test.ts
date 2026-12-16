@@ -3,6 +3,7 @@ import { detectHolidayForDate, listUpcomingHolidays } from '../server/indonesia-
 import { buildContentCalendarV2, type LoveLetterPointRef } from '../server/content-calendar-v2';
 import {
   buildArchetypeNanoBananaPrompts,
+  enforceVerifiedClaimsOnly,
   generateArchetypeScriptWithAi,
 } from '../server/poster-archetype-ai';
 import { auditHookHumanity, sanitizeHookText } from '../server/hook-humanizer';
@@ -344,5 +345,21 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
     } finally {
       if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
     }
+  });
+
+  test('ZERO-HALUSINASI FAKTA: klaim 0 DP / diskon / bunga / gratis biaya yang tidak ada di Surat Cinta & KB otomatis diblokir', () => {
+    const corpus = 'SHM Pecah & PBG Lengkap. Skema Cash Keras, Tempo 24 Bln, & KPR. 5 Menit ke RS Indriati.';
+    const cleaned1 = enforceVerifiedClaimsOnly('SURVEI WEEKEND • 0 DP • DM MAU', corpus);
+    expect(cleaned1.toLowerCase()).not.toContain('0 dp');
+    expect(cleaned1).toContain('Skema Bayar Fleksibel');
+
+    const cleaned2 = enforceVerifiedClaimsOnly('Diskon 50% + Bunga 2% + Gratis BPHTB!', corpus);
+    expect(cleaned2.toLowerCase()).not.toContain('diskon 50%');
+    expect(cleaned2.toLowerCase()).not.toContain('bunga 2%');
+    expect(cleaned2.toLowerCase()).not.toContain('gratis bphtb');
+
+    // Klaim yang MEMANG ADA di corpus tidak diubah
+    const validCorpus = `${corpus} Promo resmi DP 0% khusus bulan ini.`;
+    expect(enforceVerifiedClaimsOnly('Promo DP 0% resmi', validCorpus)).toContain('DP 0%');
   });
 });
