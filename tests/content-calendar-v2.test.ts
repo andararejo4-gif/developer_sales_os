@@ -299,4 +299,50 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
     expect(seenEduSlides.has(6)).toBe(true);
     expect(seenOtherSlides.size).toBeGreaterThanOrEqual(2);
   });
+
+  test('5 PILAR EDUKASI FULL-BLEED: 100% full-bleed, selective focus max 10% blur, continuity karakter, murni edukasi di Slide 2..N-1, & gate rv2 saat showsArchitecture=true', async () => {
+    const prevKey = process.env.AI_ROUTER_API_KEY;
+    process.env.AI_ROUTER_API_KEY = '';
+    try {
+      const humanSlot = slots.find((s) => s.archetype === 'HUMAN_EMOTION_HOOK');
+      expect(humanSlot).toBeDefined();
+      if (!humanSlot) return;
+
+      const script = await generateArchetypeScriptWithAi({
+        slot: humanSlot,
+        projectName: 'The Park Townhouse',
+        city: 'Solo Baru, Sukoharjo',
+      });
+      const imgs = buildArchetypeNanoBananaPrompts({
+        slot: humanSlot,
+        script,
+        projectName: 'The Park Townhouse',
+      });
+
+      expect(imgs.length).toBeGreaterThanOrEqual(5);
+      // Slide 1..N-1 wajib full-bleed + selective focus max 10% blur + tidak hard-sell nama proyek
+      for (let i = 0; i < imgs.length - 1; i += 1) {
+        const im = imgs[i];
+        expect(im.prompt).toContain('FULL-BLEED 3:4');
+        expect(im.prompt).toContain('MAX 10% BLUR');
+        expect(im.headline.toLowerCase()).not.toContain('the park');
+        if (i > 0) {
+          expect(im.prompt).toContain('CHARACTER CONTINUITY (SAME PERSON AS SLIDE 1)');
+          const scSlide = script.slides[i];
+          if (scSlide.showsArchitecture) {
+            expect(im.meta.reference).toBeTruthy();
+            expect(im.prompt).toContain('STRICT ARCHITECTURAL PRESERVATION');
+          } else {
+            expect(im.meta.reference).toBeUndefined();
+          }
+        }
+      }
+      // Slide terakhir wajib Closing CTA arsitektur asli
+      const last = imgs[imgs.length - 1];
+      expect(last.meta.isMandatoryClosingCta).toBe(true);
+      expect(last.meta.reference).toBeTruthy();
+    } finally {
+      if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
+    }
+  });
 });

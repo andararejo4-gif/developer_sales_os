@@ -227,6 +227,9 @@ function pickArchetypeLogo(params: {
   return { ...pick, allowSkyStretch: false };
 }
 
+const SELECTIVE_FOCUS_HUMAN_CLAUSE =
+  'SELECTIVE FOCUS & DEPTH OF FIELD (MAX 10% BLUR): keep the human subject tack-sharp in crisp photographic focus as the clear hero; apply ONLY subtle natural lens bokeh (maximum ~10% gentle blur, f/2.8-f/4 realism — NEVER heavy artificial blur or muddy background) on the left/right edges and far background so the typography sits cleanly with effortless legibility while the real setting stays recognizable.';
+
 function buildEduVariantDirective(params: {
   variant: EduLayoutVariant;
   theme: CarouselVisualTheme;
@@ -234,74 +237,106 @@ function buildEduVariantDirective(params: {
   totalSlides: number;
   hookTop: string;
   bodyCopy: string;
-  visualDirection: string;
+  characterPersona?: string;
+  sceneAction: string;
+  cameraPov?: string;
   logoPosition: LogoPosition;
+  hasHuman: boolean;
 }): string[] {
-  const { variant, theme, slideNumber, totalSlides, hookTop, bodyCopy, visualDirection, logoPosition } = params;
+  const {
+    variant,
+    theme,
+    slideNumber,
+    totalSlides,
+    hookTop,
+    bodyCopy,
+    characterPersona,
+    sceneAction,
+    cameraPov,
+    logoPosition,
+    hasHuman,
+  } = params;
   const pointNum = String(Math.max(1, slideNumber - 1)).padStart(2, '0');
-  const themeNote = `COHESIVE CAROUSEL VISUAL THEME ("${theme.label}"): ${theme.paletteDirective}.`;
+  const subjectLine = hasHuman && characterPersona
+    ? `CHARACTER CONTINUITY (SAME PERSON AS SLIDE 1): ${characterPersona}. ACTION IN THIS SLIDE: ${sceneAction}.`
+    : `SCENE & ACTION: ${sceneAction}.`;
+  const povLine = cameraPov ? `CAMERA POV: ${cameraPov}.` : 'CAMERA POV: natural candid 35mm editorial lifestyle framing.';
+  const focusLine = hasHuman ? SELECTIVE_FOCUS_HUMAN_CLAUSE : 'Crisp full-bleed architectural/editorial daylight focus across the frame.';
+  const fullBleedBase = `FULL-BLEED 3:4 CINEMATIC EDITORIAL PHOTOGRAPHY (slide ${slideNumber} of ${totalSlides} — ZERO opaque PowerPoint boxes, ZERO 50:50 split cardboard panels; the real photograph fills 100% of the canvas edge-to-edge). COHESIVE COLOR GRADING ("${theme.label}"): ${theme.paletteDirective}.`;
 
+  // Always keep typography away from the reserved logo corner and never covering the subject's face
   switch (variant) {
     case 'EDITORIAL_TOP_PHOTO':
       return [
-        `Clean Indonesian real estate educational carousel slide ${slideNumber} of ${totalSlides}, vertical 3:4, editorial split top-bottom composition.`,
-        themeNote,
-        `Top 50% of canvas: bright natural sunlit photography (${visualDirection}), crisp framing with clean upper headroom.`,
-        `Bottom 50% of canvas: ${theme.surface} separated by a fine champagne-gold hairline divider.`,
-        `Inside the lower panel (left-aligned): ${theme.headlineInk} headline reading "${hookTop}".`,
-        bodyCopy ? `Directly below headline, ${theme.bodyInk} body text reading "${bodyCopy}".` : '',
-        `Subtle small bottom-right corner indicator reading "Geser →".`,
+        fullBleedBase,
+        subjectLine,
+        povLine,
+        focusLine,
+        'COMPOSITION: subject framed cleanly in the upper-middle 65% of the full-bleed photo with natural breathing room at the lower third; soft natural cinematic shadow falloff along the bottom 30% for crisp cardless text.',
+        `LOWER-LEFT EDITORIAL TYPOGRAPHY (directly over the photo, no heavy box): bold crisp white/ivory headline "${hookTop}" with a subtle ${theme.accentBox} number tag "${pointNum}".`,
+        bodyCopy ? `Directly below headline, clean legible light copy reading "${bodyCopy}".` : '',
+        'Subtle small bottom-right corner indicator reading "Geser →".',
       ];
     case 'SOFT_FOCUS_CARD':
       return [
-        `Clean Indonesian real estate educational carousel slide ${slideNumber} of ${totalSlides}, vertical 3:4, atmospheric sunlit bokeh + floating editorial glass card.`,
-        themeNote,
-        `Full-bleed soft-focus warm sunlit background (${visualDirection}) harmonized with the theme palette.`,
-        `Centered-lower sleek frosted floating rounded panel (${theme.surface}) with subtle thin gold border, leaving the top 18% clean for the logo.`,
-        `Inside the panel (center-aligned): ${theme.headlineInk} headline reading "${hookTop}".`,
-        bodyCopy ? `Below headline, concise legible ${theme.bodyInk} copy reading "${bodyCopy}".` : '',
-        `Subtle small bottom-right corner indicator reading "Geser →".`,
+        fullBleedBase,
+        subjectLine,
+        povLine,
+        focusLine,
+        logoPosition === 'top-left'
+          ? 'COMPOSITION: position the subject cleanly on the right 52% of the full-bleed frame; keep the left 48% softly out-of-focus (~10% subtle bokeh) as natural negative space below the top 18% logo zone.'
+          : 'COMPOSITION: position the subject cleanly on the left 52% of the full-bleed frame; keep the right 48% softly out-of-focus (~10% subtle bokeh) as natural negative space below the top 18% logo zone.',
+        `TYPOGRAPHY IN OPEN SIDE SPACE (floating cleanly over the subtle bokeh without covering the subject): compact ${theme.accentBox} tag "${pointNum}" above bold crisp white headline "${hookTop}".`,
+        bodyCopy ? `Directly beneath headline, short punchy white body text with soft readability shadow reading "${bodyCopy}".` : '',
+        'Subtle small bottom corner indicator reading "Geser →".',
       ];
     case 'NUMBERED_SPOTLIGHT':
       return [
-        `Clean Indonesian real estate educational carousel slide ${slideNumber} of ${totalSlides}, vertical 3:4, minimalist numbered spotlight magazine layout.`,
-        themeNote,
-        `${theme.surface} subtly incorporating an inset sunlit home photo (${visualDirection}) in the lower-right corner.`,
-        `Prominent ${theme.accentBox} displaying "${pointNum}" positioned cleanly below the top 18% safe zone.`,
-        `Large ${theme.headlineInk} headline reading "${hookTop}".`,
-        bodyCopy ? `Clean short ${theme.bodyInk} takeaway paragraph below reading "${bodyCopy}".` : '',
-        `Subtle small bottom-right corner indicator reading "Geser →".`,
+        fullBleedBase,
+        subjectLine,
+        povLine,
+        focusLine,
+        'COMPOSITION: environmental wide-medium full-bleed portrait with the subject positioned naturally in the lower-right 55%, leaving clean airy architectural/window space on the upper-left (cleanly below top 18% safe zone).',
+        `UPPER-LEFT MAGAZINE CALLOUT (cardless): oversized refined gold numeral "${pointNum}" beside bold crisp editorial headline "${hookTop}".`,
+        bodyCopy ? `Short 1-line readable takeaway directly underneath: "${bodyCopy}".` : '',
+        'Subtle small bottom-right corner indicator reading "Geser →".',
       ];
     case 'SIDE_FRAMED_LIFESTYLE': {
       const textOnLeft = logoPosition === 'top-right';
       return [
-        `Clean Indonesian real estate educational carousel slide ${slideNumber} of ${totalSlides}, vertical 3:4, asymmetric side-framed editorial layout.`,
-        themeNote,
+        fullBleedBase,
+        subjectLine,
+        povLine,
+        focusLine,
         textOnLeft
-          ? `Right 45% of canvas: crisp sunlit Indonesian home/lifestyle detail (${visualDirection}). Left 55%: uncluttered ${theme.surface} for typography.`
-          : `Left 45% of canvas: crisp sunlit Indonesian home/lifestyle detail (${visualDirection}). Right 55%: uncluttered ${theme.surface} for typography.`,
-        `In the clean text column (starting cleanly below top 18%): ${theme.headlineInk} stacked headline reading "${hookTop}".`,
-        bodyCopy ? `Below headline with a thin gold accent rule: short readable ${theme.bodyInk} copy reading "${bodyCopy}".` : '',
-        `Subtle small bottom corner indicator reading "Geser →".`,
+          ? 'COMPOSITION: subject framed candidly on the right half of the full-bleed frame (head below top 16%); left half holds calm natural room/daylight background with gentle ~10% edge bokeh for crisp typography.'
+          : 'COMPOSITION: subject framed candidly on the left half of the full-bleed frame (head below top 16%); right half holds calm natural room/daylight background with gentle ~10% edge bokeh for crisp typography.',
+        `STACKED EDITORIAL TYPOGRAPHY (no heavy panel): bold high-contrast headline "${hookTop}" with a thin brushed-gold accent line underneath.`,
+        bodyCopy ? `Concise crisp subtitle directly below: "${bodyCopy}".` : '',
+        'Subtle small bottom corner indicator reading "Geser →".',
       ];
     }
     case 'PULL_QUOTE_STRIP':
       return [
-        `Clean Indonesian real estate educational carousel slide ${slideNumber} of ${totalSlides}, vertical 3:4, bold typographic pull-quote magazine spread (cardless editorial feel).`,
-        themeNote,
-        `Bright architectural lifestyle photograph (${visualDirection}) softly faded into ${theme.surface} across the middle-upper canvas.`,
-        `Thick vertical gold-accent bar on the left side of a generous editorial pull-quote (starting below top 20%): ${theme.headlineInk} headline reading "${hookTop}".`,
-        bodyCopy ? `Underneath in a clean ${theme.accentBox}: short punchy takeaway "${bodyCopy}".` : '',
-        `Subtle small bottom-right corner indicator reading "Geser →".`,
+        fullBleedBase,
+        subjectLine,
+        povLine,
+        focusLine,
+        'COMPOSITION: cinematic candid full-bleed frame with subject centered-upper (cleanly below top 16%) and clean open lower-center foreground.',
+        `LOWER-CENTER PULL-QUOTE TYPOGRAPHY (cardless with thin vertical champagne-gold accent bar on left): bold crisp headline "${hookTop}".`,
+        bodyCopy ? `Directly below inside a sleek slim ${theme.accentBox}: "${bodyCopy}".` : '',
+        'Subtle small bottom-right corner indicator reading "Geser →".',
       ];
     case 'CHECKLIST_VISUAL_GRID':
       return [
-        `Clean Indonesian real estate educational carousel slide ${slideNumber} of ${totalSlides}, vertical 3:4, structured modern visual-note layout.`,
-        themeNote,
-        `${theme.surface} with a crisp rounded horizontal lifestyle photo banner (${visualDirection}) placed in the lower third (62-88% height).`,
-        `Upper-middle clean typography zone (20-58% height): compact ${theme.accentBox} tag "POIN ${pointNum}" above ${theme.headlineInk} headline "${hookTop}".`,
-        bodyCopy ? `Crisp ${theme.bodyInk} explanation line directly below: "${bodyCopy}".` : '',
-        `Subtle small bottom-right corner indicator reading "Geser →".`,
+        fullBleedBase,
+        subjectLine,
+        povLine,
+        focusLine,
+        'COMPOSITION: dynamic three-quarter candid full-bleed shot with subject in sharp focus on one side and clean natural ambient space along the lower-opposite edge.',
+        `CLEAN EDITORIAL CHECKLIST CALLOUT (floating lightly over the full-bleed photo, zero big opaque box): sleek ${theme.accentBox} pill "CEK ${pointNum}" above bold legible headline "${hookTop}".`,
+        bodyCopy ? `Crisp short body line directly below: "${bodyCopy}".` : '',
+        'Subtle small bottom-right corner indicator reading "Geser →".',
       ];
   }
 }
@@ -325,6 +360,12 @@ export interface AiCarouselSlideScript {
   bodyCopy: string;
   ctaBadge?: string;
   visualDirection: string;
+  /** Aksi spesifik karakter manusia yang selaras dengan poin slide ini (continuity dengan Slide 1) */
+  sceneAction?: string;
+  /** Sudut kamera / POV sinematik unik untuk slide ini */
+  cameraPov?: string;
+  /** WAJIB true jika slide menampilkan eksterior/fasad/cluster rumah -> otomatis mengunci referensi rv2 asli The Park! */
+  showsArchitecture?: boolean;
   /** Khusus SPLIT_THIS_OR_THAT */
   leftLabel?: string;
   rightLabel?: string;
@@ -396,15 +437,53 @@ function parseRouterContent(rawText: string): string {
   }
 }
 
+function repairJsonString(raw: string): string {
+  let out = '';
+  let inStr = false;
+  let escaped = false;
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (inStr) {
+      if (escaped) {
+        out += ch;
+        escaped = false;
+      } else if (ch === '\\') {
+        out += ch;
+        escaped = true;
+      } else if (ch === '"') {
+        out += ch;
+        inStr = false;
+      } else if (ch === '\n') {
+        out += '\\n';
+      } else if (ch === '\r') {
+        out += '\\r';
+      } else if (ch === '\t') {
+        out += '\\t';
+      } else {
+        out += ch;
+      }
+    } else {
+      if (ch === '"') inStr = true;
+      out += ch;
+    }
+  }
+  return out.replace(/,\s*([}\]])/g, '$1');
+}
+
 function extractJsonObject(text: string): Record<string, unknown> | null {
   const clean = text.replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
   const first = clean.indexOf('{');
   const last = clean.lastIndexOf('}');
   if (first === -1 || last <= first) return null;
+  const slice = clean.slice(first, last + 1);
   try {
-    return JSON.parse(clean.slice(first, last + 1)) as Record<string, unknown>;
+    return JSON.parse(slice) as Record<string, unknown>;
   } catch {
-    return null;
+    try {
+      return JSON.parse(repairJsonString(slice)) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
   }
 }
 
@@ -523,16 +602,75 @@ function buildGroundedFallbackScript(slot: CalendarSlotV2, projectName: string):
     },
   ];
 
+  const isEduArchetype =
+    slot.archetype === 'HUMAN_EMOTION_HOOK' ||
+    slot.archetype === 'MYTH_VS_FACT' ||
+    slot.archetype === 'CHECKLIST_SAVEABLE';
+
+  const EDU_FALLBACK_TIPS: Array<{
+    hookTop: string;
+    bodyCopy: string;
+    sceneAction: string;
+    cameraPov: string;
+    showsArchitecture: boolean;
+  }> = [
+    {
+      hookTop: 'Cek Jarak ke Fasum di Jam Sibuk',
+      bodyCopy: 'Jangan cuma percaya brosur. Tes rute ke RS, sekolah, dan kantor pagi & sore hari.',
+      sceneAction: 'checking a navigation map on her smartphone inside a sunlit car parked near a leafy main road, thoughtful focused expression',
+      cameraPov: 'Candid over-the-shoulder three-quarter 35mm portrait inside bright car interior',
+      showsArchitecture: false,
+    },
+    {
+      hookTop: 'Pastikan SHM Pecah, Bukan Induk',
+      bodyCopy: 'Sertifikat induk bikin AJB & KPR tertahan lama. Minta bukti SHM pecah + PBG sebelum booking.',
+      sceneAction: 'reviewing neatly arranged property certificate folders and PBG documents on a bright oak table with a pen in hand, calm attentive expression',
+      cameraPov: 'Medium close-up editorial 50mm side-angle across sunlit wooden table',
+      showsArchitecture: false,
+    },
+    {
+      hookTop: 'Hitung Biaya di Luar DP & Cicilan',
+      bodyCopy: 'Siapkan pos BPHTB, AJB, balik nama, dan biaya provisi bank agar kas keluarga tetap aman.',
+      sceneAction: 'jotting down budget notes in a sleek notebook beside a tablet and warm coffee cup in a bright modern living room, calm analytical gaze',
+      cameraPov: 'Warm environmental medium shot 35mm angled slightly from the left near sunlit window',
+      showsArchitecture: false,
+    },
+    {
+      hookTop: 'Cek Lingkungan & Fasad Cluster Asli',
+      bodyCopy: 'Lihat langsung lebar jalan, drainase, dan kualitas bangunan di lokasi sebelum tanda tangan.',
+      sceneAction: 'standing calmly along the sunlit paved cluster lane admiring the 2-storey Japandi townhouses, relaxed confident natural expression',
+      cameraPov: 'Wide environmental editorial 35mm lifestyle shot along the paved townhouse row',
+      showsArchitecture: true,
+    },
+  ];
+
   const midPoints = [p1, p2, p3, ...(slot.sourceLoveLetterPoints.slice(3))];
   for (let i = 2; i < total; i += 1) {
-    const pt = midPoints[(i - 2) % midPoints.length];
-    slides.push({
-      slideNumber: i,
-      role: 'EDUCATION_POINT',
-      hookTop: `0${i - 1}. ${clipWords(pt.title, 30)}`,
-      bodyCopy: clipWords(pt.copy, 88),
-      visualDirection: 'Clean bright Indonesian home editorial lifestyle scene with soft natural daylight and ample negative space for text',
-    });
+    if (isEduArchetype) {
+      const tip = EDU_FALLBACK_TIPS[(i - 2) % EDU_FALLBACK_TIPS.length];
+      slides.push({
+        slideNumber: i,
+        role: 'EDUCATION_POINT',
+        hookTop: tip.hookTop,
+        bodyCopy: tip.bodyCopy,
+        visualDirection: tip.sceneAction,
+        sceneAction: tip.sceneAction,
+        cameraPov: tip.cameraPov,
+        showsArchitecture: tip.showsArchitecture,
+      });
+    } else {
+      const pt = midPoints[(i - 2) % midPoints.length];
+      slides.push({
+        slideNumber: i,
+        role: 'EDUCATION_POINT',
+        hookTop: `0${i - 1}. ${clipWords(pt.title, 30)}`,
+        bodyCopy: clipWords(pt.copy, 88),
+        visualDirection: 'Clean bright Indonesian home editorial lifestyle scene with soft natural daylight',
+        sceneAction: 'enjoying a calm everyday moment inside a bright airy modern Indonesian home',
+        cameraPov: 'Natural 35mm candid lifestyle framing',
+        showsArchitecture: slot.archetype === 'ARCHITECTURAL_LIFESTYLE',
+      });
+    }
   }
 
   // MANDATORY FINAL SLIDE: Architectural CTA Closing
@@ -569,7 +707,11 @@ export async function generateArchetypeScriptWithAi(params: {
   const fallback = buildGroundedFallbackScript(slot, projectName);
 
   const apiKey = String(process.env.AI_ROUTER_API_KEY || '').trim();
-  const baseUrl = String(process.env.AI_ROUTER_BASE_URL || 'http://127.0.0.1:20128/v1').replace(/\/+$/, '');
+  const baseUrl = String(
+    process.env.AI_ROUTER_URL || process.env.AI_ROUTER_BASE_URL || 'https://9router.giivepro.com/v1'
+  )
+    .replace(/\/chat\/completions\/?$/i, '')
+    .replace(/\/+$/, '');
   const model = String(process.env.AI_ROUTER_MODEL || 'andararejomakmurjosjis').trim();
   if (!apiKey) return fallback;
 
@@ -581,32 +723,49 @@ export async function generateArchetypeScriptWithAi(params: {
     ? `HARI BESAR HARI INI: ${slot.holiday.name} (${slot.holiday.dateIso}), sensitivitas=${slot.holiday.sensitivity}, allowHardSellOnSesi1=${slot.holiday.allowHardSellOnSesi1}. Mood: ${slot.holiday.visualMood}.`
     : 'Bukan hari besar khusus.';
 
-  const systemPrompt = `Kamu adalah Senior Social Media Copywriter & Creative Director properti Indonesia terbaik.
-Tugasmu menulis naskah poster/carousel Instagram & TikTok yang RINGKAS, EMOSIONAL, MUDAH DIBACA, dan 100% berakar pada fakta proyek (JANGAN mengarang harga/spek di luar fakta).
+  const isEduArchetype =
+    slot.archetype === 'HUMAN_EMOTION_HOOK' ||
+    slot.archetype === 'MYTH_VS_FACT' ||
+    slot.archetype === 'CHECKLIST_SAVEABLE';
+
+  const eduIsolationRule = isEduArchetype
+    ? `ATURAN MUTLAK TEMA EDUKASI (WAJIB PATUH 100%):
+- Slide 1..${Math.max(1, slot.totalSlides - 1)} WAJIB 100% EDUKASI OBJEKTIF & BERGUNA bagi calon pembeli rumah (tips cek legalitas, cek biaya tersembunyi, cek rute jam sibuk, cek sirkulasi/bangunan, mitos vs fakta KPR).
+- DILARANG KERAS menyebut nama proyek "${projectName}" atau menyalin fakta jarak/brosur lokasi proyek di Slide 1..${Math.max(1, slot.totalSlides - 1)}!
+- BARU di Slide TERAKHIR (Slide ${slot.totalSlides}) hubungkan edukasi tersebut secara elegan ke solusi nyata "${projectName}" + CTA survei lokasi.`
+    : `Hubungkan fakta resmi "${projectName}" secara natural & storytelling, tutup dengan CTA kuat di Slide ${slot.totalSlides}.`;
+
+  const systemPrompt = `Kamu adalah Executive Creative Director & Senior Social Media Copywriter properti Indonesia kelas agensi top.
+Tugasmu merancang naskah + arahan fotografi FULL-BLEED SINEMATIK untuk carousel/poster Instagram & TikTok yang TAJAM, CERDAS, RELATABLE, dan BIKIN ORANG BERHENTI SCROLL.
 
 ${HUMANIZER_COPYWRITER_RULES_ID}
 
-ATURAN FORMAT KETAT:
-1. Bahasa Indonesia ngobrol natural, lugas, tajam — ZERO klise AI atau bahasa brosur kaku.
-2. Untuk COVER_HOOK (Slide 1): hookTop MAKSIMAL 3 kata, hookHighlight MAKSIMAL 3 kata (punchline tajam/relatable), bodyCopy MAKSIMAL 12 kata.
-3. Untuk EDUCATION_POINT (Slide 2..N-1): 1 slide = 1 ide saja, total teks MAKSIMAL 18 kata agar sangat mudah dibaca dan dirender AI tanpa typo.
-4. ATURAN WAJIB CAROUSEL (> 1 slide): Slide TERAKHIR (slideNumber = ${slot.totalSlides}) WAJIB role="ARCHITECTURAL_CTA_CLOSING" yang menampilkan solusi nyata ${projectName} + ctaBadge yang sangat meyakinkan untuk survei lokasi/hubungi tim.
-5. KHUSUS SPLIT_THIS_OR_THAT: WAJIB memilih perbandingan VISUAL ARSITEKTUR/RUANG yang nyata (DILARANG konsep abstrak seperti "KPR Ringan" atau "Aman 24 Jam"). leftLabel WAJIB gaya asli ${projectName} (misal "Japandi The Park" atau "2 Lantai Minimalis"), rightLabel gaya pembanding visual (misal "Modern Classic" atau "Tropis Klasik").
-6. Kembalikan HANYA JSON valid sesuai skema berikut tanpa markdown tambahan:
+${eduIsolationRule}
+
+ATURAN CREATIVE DIRECTION & CONTINUITY (WAJIB):
+1. CHARACTER CONTINUITY: Jika carousel memakai karakter manusia, Slide 2..${Math.max(1, slot.totalSlides - 1)} WAJIB menampilkan ORANG YANG SAMA dari Slide 1, tetapi sedang melakukan AKSI NYATA YANG BERBEDA & 100% NYAMBUNG dengan teks slide tersebut! Contoh: jika teks bicara soal "jarak ke fasilitas umum", tampilkan wanita itu sedang cek peta rute di mobil/HP; jika soal "SHM pecah", tampilkan dia sedang memeriksa map sertifikat di meja terang.
+2. VARIASI POV KAMERA: Setiap slide WAJIB punya "cameraPov" yang berbeda (contoh: medium close-up, over-the-shoulder, three-quarter candid, wide environmental portrait, eye-level architectural).
+3. ATURAN ARSITEKTUR ("showsArchitecture"): Set "showsArchitecture": true HANYA jika slide tersebut menampilkan eksterior rumah / fasad / jalan cluster townhouse (agar sistem mengunci foto referensi asli The Park). Jika murni scene manusia di dalam mobil/meja/interior umum tanpa fasad rumah, set "showsArchitecture": false.
+4. TEKS SINGKAT & TAJAM:
+   - Slide 1 (COVER_HOOK): hookTop MAKS 3-4 kata, hookHighlight MAKS 3 kata (punchline tajam), bodyCopy MAKS 12 kata.
+   - Slide 2..N-1 (EDUCATION_POINT): 1 slide = 1 ide tajam, hookTop MAKS 5-6 kata, bodyCopy MAKS 14 kata.
+   - Slide Terakhir (ARCHITECTURAL_CTA_CLOSING): role="ARCHITECTURAL_CTA_CLOSING", showsArchitecture=true, ctaBadge kuat & meyakinkan.
+5. KHUSUS SPLIT_THIS_OR_THAT: perbandingan VISUAL ARSITEKTUR nyata (leftLabel gaya asli ${projectName}, rightLabel gaya pembanding).
+6. Kembalikan HANYA JSON RINGKAS & VALID (tanpa newline mentah di dalam string, tanpa markdown):
 {
-  "caption": "caption IG/TikTok lengkap dengan ajakan interaksi/CTA",
+  "caption": "caption IG/TikTok 2-3 kalimat natural bahasa ngobrol + CTA",
   "hashtags": ["#tag1", "#tag2", "#tag3"],
   "slides": [
     {
       "slideNumber": 1,
       "role": "COVER_HOOK|EDUCATION_POINT|COMPARISON|HOLIDAY_GREETING|ARCHITECTURAL_CTA_CLOSING",
-      "hookTop": "maks 3-5 kata",
-      "hookHighlight": "opsional 2-3 kata",
-      "bodyCopy": "maks 12-16 kata",
-      "ctaBadge": "wajib ada di slide terakhir carousel",
-      "visualDirection": "arahan foto editorial natural (bahasa Inggris singkat untuk Nano Banana 3)",
-      "leftLabel": "hanya jika SPLIT_THIS_OR_THAT",
-      "rightLabel": "hanya jika SPLIT_THIS_OR_THAT"
+      "hookTop": "2-5 kata tajam & lugas",
+      "hookHighlight": "opsional 2-3 kata punchline",
+      "bodyCopy": "1 kalimat konkret maks 14 kata",
+      "ctaBadge": "wajib di slide terakhir",
+      "sceneAction": "English concise vivid action (max 18 words) of the woman/scene matching this slide text",
+      "cameraPov": "English camera lens & angle (max 10 words), distinct per slide",
+      "showsArchitecture": false
     }
   ]
 }`;
@@ -614,59 +773,113 @@ ATURAN FORMAT KETAT:
   const userPrompt = `PROYEK: ${projectName} (${city})
 ARCHETYPE: ${slot.archetype}
 FORMAT: ${slot.mediaFormat}, TOTAL SLIDES: ${slot.totalSlides}, FUNNEL: ${slot.funnel}
-KARAKTER MANUSIA (jika relevan): ${slot.characterPersona || 'Sesuaikan natural orang Indonesia'}
+KARAKTER MANUSIA TERKUNCI (JAGA KONSISTENSI DI SEMUA SLIDE): ${slot.characterPersona || 'Attractive young Indonesian woman (27yo), sleek shoulder-length dark hair, cream linen blazer (NO hijab)'}
 ARAHAN SUDUT PANDANG: ${slot.angleDirection}
 ${holidayBlock}
 
-FAKTA RESMI DARI 99 SURAT CINTA PROYEK (GUNAKAN SEBAGAI DASAR):
+FAKTA RESMI 99 SURAT CINTA (sebagai landasan topik & jembatan Slide Terakhir — JANGAN dijadikan brosur mentah di slide edukasi!):
 ${factsText || '- Hunian modern nyaman & legalitas jelas.'}
 
-Tulis tepat ${slot.totalSlides} slide dalam JSON valid.`;
+Rancang tepat ${slot.totalSlides} slide dengan kualitas agensi kreatif terbaik dalam JSON valid.`;
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), params.timeoutMs || 22_000);
+  const callRouter = async (messages: Array<{ role: string; content: string }>, temperature: number, timeoutMs: number) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          stream: false,
+          temperature,
+          max_tokens: 5000,
+          response_format: { type: 'json_object' },
+          messages,
+        }),
+        signal: controller.signal,
+      });
+      const raw = await resp.text();
+      if (!resp.ok) {
+        console.warn(`[poster-archetype-ai] router HTTP ${resp.status}: ${raw.slice(0, 220)}`);
+        return null;
+      }
+      const content = parseRouterContent(raw);
+      const parsed = extractJsonObject(content);
+      if (!parsed) {
+        console.warn(`[poster-archetype-ai] JSON parse failed (len=${content.length}): ${content.slice(0, 240)}`);
+      }
+      return parsed;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
   try {
-    const resp = await fetch(`${baseUrl}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model,
-        stream: false,
-        temperature: 0.75,
-        messages: [
-          { role: 'system', content: systemPrompt },
-          { role: 'user', content: userPrompt },
-        ],
-      }),
-      signal: controller.signal,
-    });
-    if (!resp.ok) return fallback;
-    const raw = await resp.text();
-    const content = parseRouterContent(raw);
-    const parsed = extractJsonObject(content);
-    if (!parsed || !Array.isArray(parsed.slides) || parsed.slides.length === 0) return fallback;
+    // PASS 1: Creative Director & Copywriter (model thinking butuh 20-55 dtk untuk JSON 6 slide penuh)
+    const pass1 = await callRouter(
+      [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+      ],
+      0.8,
+      params.timeoutMs || 90_000
+    );
+    if (!pass1 || !Array.isArray(pass1.slides) || pass1.slides.length === 0) return fallback;
 
-    const slides: AiCarouselSlideScript[] = parsed.slides
+    // PASS 2: Strict Editorial Critic & Humanizer (mengkritisi & mempertajam draf Pass 1!)
+    let finalParsed = pass1;
+    try {
+      const criticPrompt = `Kamu adalah Chief Editor & Humanizer (standar blader/humanizer + Creative Director properti Indonesia).
+Audit & PERBAIKI JSON draf carousel berikut secara tegas:
+1. HOOK & TEKS: Jika ada kalimat datar, klise AI ("bukan sekadar", "hunian impian", "solusi tepat"), atau bahasa brosur kaku -> TULIS ULANG jadi bahasa ngobrol Indonesia yang tajam, konkret, bikin berhenti scroll!
+2. KEMURNIAN EDUKASI (${isEduArchetype ? 'AKTIF' : 'NON-AKTIF'}): ${isEduArchetype ? `Pastikan Slide 1..${slot.totalSlides - 1} 100% tips edukasi pembeli rumah (ZERO hard-sell atau menyebut "${projectName}"); hanya Slide ${slot.totalSlides} yang menawarkan "${projectName}".` : 'Pastikan alur storytelling mengalir natural.'}
+3. CONTINUITY & POV: Pastikan tiap slide punya "sceneAction" yang benar-benar nyambung dengan teksnya dan "cameraPov" yang berbeda antar slide.
+4. ARSITEKTUR GATE: Pastikan "showsArchitecture" bernilai true HANYA jika slide menampilkan eksterior rumah/cluster (dan selalu true pada slide terakhir).
+
+Kembalikan HANYA JSON final yang sudah disempurnakan dengan skema persis sama.`;
+
+      const pass2 = await callRouter(
+        [
+          { role: 'system', content: criticPrompt },
+          { role: 'user', content: JSON.stringify(pass1) },
+        ],
+        0.55,
+        45_000
+      );
+      if (pass2 && Array.isArray(pass2.slides) && pass2.slides.length >= Math.min(pass1.slides.length, slot.totalSlides)) {
+        finalParsed = pass2;
+      }
+    } catch {
+      // Jika Pass 2 timeout, tetap gunakan hasil Pass 1 yang sudah valid
+    }
+
+    const slides: AiCarouselSlideScript[] = (finalParsed.slides as Array<Record<string, unknown>>)
       .slice(0, slot.totalSlides)
-      .map((s: Record<string, unknown>, idx: number) => ({
-        slideNumber: idx + 1,
-        role: (String(s.role || 'EDUCATION_POINT') as AiCarouselSlideScript['role']),
-        hookTop: sanitizeHookText(String(s.hookTop || '').trim()) || fallback.slides[Math.min(idx, fallback.slides.length - 1)].hookTop,
-        hookHighlight: s.hookHighlight ? sanitizeHookText(String(s.hookHighlight).trim()) : undefined,
-        bodyCopy: sanitizeHookText(String(s.bodyCopy || '').trim()),
-        ctaBadge: s.ctaBadge ? sanitizeHookText(String(s.ctaBadge).trim()) : undefined,
-        visualDirection: String(s.visualDirection || '').trim() || 'Clean warm sunlit Indonesian editorial photography',
-        leftLabel: s.leftLabel ? String(s.leftLabel).trim() : undefined,
-        rightLabel: s.rightLabel ? String(s.rightLabel).trim() : undefined,
-      }));
+      .map((s: Record<string, unknown>, idx: number) => {
+        const fb = fallback.slides[Math.min(idx, fallback.slides.length - 1)];
+        const sceneAction = String(s.sceneAction || s.visualDirection || fb.sceneAction || fb.visualDirection).trim();
+        return {
+          slideNumber: idx + 1,
+          role: (String(s.role || fb.role || 'EDUCATION_POINT') as AiCarouselSlideScript['role']),
+          hookTop: sanitizeHookText(String(s.hookTop || '').trim()) || fb.hookTop,
+          hookHighlight: s.hookHighlight ? sanitizeHookText(String(s.hookHighlight).trim()) : undefined,
+          bodyCopy: sanitizeHookText(String(s.bodyCopy || '').trim()) || fb.bodyCopy,
+          ctaBadge: s.ctaBadge ? sanitizeHookText(String(s.ctaBadge).trim()) : undefined,
+          visualDirection: String(s.visualDirection || sceneAction).trim(),
+          sceneAction,
+          cameraPov: String(s.cameraPov || fb.cameraPov || 'Natural 35mm candid editorial framing').trim(),
+          showsArchitecture: typeof s.showsArchitecture === 'boolean' ? s.showsArchitecture : Boolean(fb.showsArchitecture),
+          leftLabel: s.leftLabel ? String(s.leftLabel).trim() : undefined,
+          rightLabel: s.rightLabel ? String(s.rightLabel).trim() : undefined,
+        };
+      });
 
     // Enforce Mandatory Architectural CTA Closing Slide on EVERY multi-slide carousel
     if (slot.totalSlides > 1 && slides.length > 1) {
       const last = slides[slides.length - 1];
       last.role = 'ARCHITECTURAL_CTA_CLOSING';
+      last.showsArchitecture = true;
       if (!last.ctaBadge) {
         last.ctaBadge = `Jadwalkan Survei ${projectName} Sekarang →`;
       }
@@ -675,16 +888,14 @@ Tulis tepat ${slot.totalSlides} slide dalam JSON valid.`;
     return {
       archetype: slot.archetype,
       aiGenerated: true,
-      caption: String(parsed.caption || fallback.caption).trim(),
-      hashtags: Array.isArray(parsed.hashtags)
-        ? parsed.hashtags.map(String).filter(Boolean).slice(0, 8)
+      caption: sanitizeHookText(String(finalParsed.caption || fallback.caption).trim()),
+      hashtags: Array.isArray(finalParsed.hashtags)
+        ? finalParsed.hashtags.map(String).filter(Boolean).slice(0, 8)
         : fallback.hashtags,
       slides,
     };
   } catch {
     return fallback;
-  } finally {
-    clearTimeout(timer);
   }
 }
 
@@ -995,8 +1206,13 @@ export function buildArchetypeNanoBananaPrompts(params: {
     const emotionDirective =
       EMOTION_POSE_DIRECTIVES[slot.emotionTone || (slot.archetype === 'HUMAN_EMOTION_HOOK' ? 'PAIN_STRESS' : 'CONFUSED_THINKING')];
 
-    // Untuk ARCHITECTURAL_LIFESTYLE slide 1..N-1: pakai POV & referensi arsitektur asli The Park yang bervariasi
-    const archSlidePovId = archCarouselPovs[idx];
+    // GATE ARSITEKTUR WAJIB:
+    // Jika slide ARCHITECTURAL_LIFESTYLE ATAU AI Creative Director menandai slide.showsArchitecture === true,
+    // WAJIB lampirkan foto referensi rv2 asli The Park + ARCHITECTURE_LOCK agar tidak muncul rumah ngawur!
+    const needsArchRef = Boolean(archCarouselPovs[idx]) || (!isCover && Boolean(slide.showsArchitecture));
+    const archSlidePovId: PovId | undefined = needsArchRef
+      ? archCarouselPovs[idx] || CLOSING_POV_POOL[stableHash(`${slot.slotId}:edu-arch:${idx}`) % CLOSING_POV_POOL.length]
+      : undefined;
     const archSlidePov = archSlidePovId ? POVS[archSlidePovId] : undefined;
     const archSlideRv2 = archSlidePovId
       ? pickRv2ReferenceForPov({
@@ -1014,20 +1230,26 @@ export function buildArchetypeNanoBananaPrompts(params: {
       usedEduVariants.add(eduVariant);
     }
 
+    const defaultWoman =
+      'Attractive young Indonesian woman (27yo) with sleek shoulder-length dark brown hair, radiant natural complexion, wearing a tailored cream linen blazer over an ivory top (NO hijab)';
+    const activeCharacter = slot.characterPersona || defaultWoman;
+    const hasHumanInSlide = slot.archetype !== 'ARCHITECTURAL_LIFESTYLE';
+
     const prompt = isCover
       ? [
           archSlidePov
-            ? `Editorial Indonesian architectural lifestyle carousel cover for ${projectName}, vertical 3:4. ${ARCHITECTURE_LOCK} ${archSlidePov.camera}`
-            : 'Editorial Indonesian luxury lifestyle social media carousel cover, vertical 3:4, natural sunlit indoor magazine photography.',
+            ? `FULL-BLEED 3:4 editorial Indonesian architectural lifestyle carousel cover for ${projectName}. ${ARCHITECTURE_LOCK} ${archSlidePov.camera}`
+            : 'FULL-BLEED 3:4 editorial Indonesian luxury lifestyle social media carousel cover, natural sunlit indoor magazine photography (ZERO boxed panels).',
           `COHESIVE CAROUSEL VISUAL THEME ("${carouselTheme.label}"): ${carouselTheme.paletteDirective}.`,
           archSlidePov
             ? ''
-            : `Subject: ${slot.characterPersona || slide.visualDirection || 'Attractive young Indonesian woman (27yo) with sleek shoulder-length dark brown hair, radiant natural complexion, wearing a tailored cream linen blazer over an ivory top, seated at a sunlit oak desk by a bright window (NO hijab)'}.`,
+            : `Subject: ${activeCharacter}. ${slide.sceneAction ? `ACTION: ${slide.sceneAction}.` : ''}`,
           archSlidePov ? '' : emotionDirective,
+          archSlidePov ? '' : SELECTIVE_FOCUS_HUMAN_CLAUSE,
           archetypeLogoSafeZone(logo.logoPosition),
           archSlidePov
             ? 'Composition: bright open architectural framing with generous clean upper-left typography area cleanly below top 16% safe zone.'
-            : 'Composition: position the person cleanly on the right 48% of the frame (head cleanly below top 16% logo safe zone), leaving bright soft-focus uncluttered negative space on the left 52% specifically for bold typography. NEVER cover the face with text.',
+            : 'Composition: position the woman cleanly on the right 48% of the full-bleed frame (head cleanly below top 16% logo safe zone), leaving calm softly defocused (~10% gentle bokeh) negative space on the left 52% specifically for bold typography. NEVER cover the face with text.',
           `Upper-left bold chunky white sans-serif stacked headline (starting below top 16%) reading "${slide.hookTop}".`,
           slide.hookHighlight
             ? `Directly below headline, a slightly tilted ${carouselTheme.accentBox} reading "${slide.hookHighlight}" with subtle refined editorial accent strokes.`
@@ -1048,13 +1270,18 @@ export function buildArchetypeNanoBananaPrompts(params: {
             totalSlides,
             hookTop: slide.hookTop,
             bodyCopy: slide.bodyCopy,
-            visualDirection: archSlidePov ? `${archSlidePov.label} of ${projectName}` : slide.visualDirection,
+            characterPersona: hasHumanInSlide ? activeCharacter : undefined,
+            sceneAction: slide.sceneAction || slide.visualDirection || `${archSlidePov?.label || 'modern sunlit home setting'}`,
+            cameraPov: slide.cameraPov,
             logoPosition: logo.logoPosition,
+            hasHuman: hasHumanInSlide,
           }),
-          archSlidePov ? `${ARCHITECTURE_LOCK} ${archSlidePov.camera}` : '',
+          archSlidePov
+            ? `STRICT ARCHITECTURAL PRESERVATION (MANDATORY — NEVER INVENT GENERIC HOUSES): ${ARCHITECTURE_LOCK} ${archSlidePov.camera}`
+            : '',
           archetypeLogoSafeZone(logo.logoPosition),
           NO_AI_LOGO_CLAUSE,
-          'Minimalist layout, maximum readability, zero text clutter, exact Indonesian spelling, no typos.',
+          'Cinematic magazine-grade full-bleed photography, maximum text legibility, zero text clutter, exact Indonesian spelling, zero typos.',
         ]
           .filter(Boolean)
           .join(' ');
@@ -1076,7 +1303,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
         ...(archSlideRv2?.key ? { refKey: archSlideRv2.key } : {}),
         logoPosition: logo.logoPosition,
         logoStyle: logo.logoStyle,
-        allowSkyStretch: Boolean(archSlidePov) ? true : logo.allowSkyStretch,
+        allowSkyStretch: Boolean(archSlidePov) && !hasHumanInSlide ? true : logo.allowSkyStretch,
         isMandatoryClosingCta: false,
         expectedText: expected,
       },
