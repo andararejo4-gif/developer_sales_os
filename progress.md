@@ -3,6 +3,18 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-351 | 2026-12-16 | Fitur Bank Konten Google Drive BYOS (Multi-Proyek Fleksibel, SE Upload, Hook Kalender Konten, & Privacy Policy Publik)
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades` `https://developerproperti.giivepro.com`; migrasi `0061` terpasang)
+- Ubah:
+  - `db/migrations/0061_content_bank_gdrive.sql`: tabel `sales_os.drive_connections`, `sales_os.drive_connection_projects`, & `sales_os.content_bank_items`.
+  - `server/gdrive-client.ts`: OAuth 2.0 `drive.file`, enkripsi token AES-256-GCM, auto-refresh + mutex lock, keep-alive scheduler 7 harian, resumable upload, folder khusus `Hasil Kalender Konten`, & helper siap pakai `uploadGeneratedContentToBank()`.
+  - `server/content-bank-routes.ts`, `server/index.ts`: endpoint `/api/content-bank/*` (OAuth, cakupan `ALL_PROJECTS`/`SELECTED_PROJECTS`, upload-session untuk semua role termasuk SE, CRUD, trash aman, sync, thumbnail/download proxy).
+  - `src/components/ContentBankPage.tsx`, `src/components/legal/PrivacyPolicyPage.tsx`, `src/lib/navigation/router.ts`, `src/lib/ux/nav-config.ts`, `src/App.tsx`: halaman `/bank-konten`, pengaturan Google Drive multi-proyek, serta halaman publik `/privacy-policy` & `/terms` (`Developer Sales OS`).
+- Alasan/keputusan: penyimpanan media proyek menumpang Google Drive tenant (hemat disk/bandwidth VPS) dengan token anti-kadaluwarsa, SE bisa upload, folder khusus `Hasil Kalender Konten` siap disambungkan saat kalender aktif, dan Privacy Policy sesuai Google API Limited Use Policy untuk verifikasi OAuth.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (`9.33 MB`) + `node --check` (exit 0), `rtk bun run build` (`✓ built in 15.32s`); deploy `hades`: migrasi `0061` (`drive_connections`, `drive_connection_projects`, `content_bank_items` OK), `pm2` `developer-sales-os-api` online (`/api/health` `dbConnected: true`), `https://developerproperti.giivepro.com/privacy-policy` `HTTP/2 200`.
+- Berikutnya: isi env `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, & `DRIVE_TOKEN_ENCRYPTION_KEY` di `hades:/home/Hades01/developer-sales-os-api/.env` setelah selesai setup OAuth Google Cloud Console, lalu restart `pm2 developer-sales-os-api --update-env`.
+
 ## P-350 | 2026-12-15 | Server-First Project & Unit State dengan Offline Cache Per Tenant + Auto-Sync
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

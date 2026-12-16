@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { hydrateAllRemoteState } from './lib/db/remote-state';
 import { loadSeTeamList } from './lib/auth/se-management';
 import type { ItAdminSection } from './components/superadmin/ItCommandCenterDashboard';
@@ -116,6 +116,7 @@ import {
   BookOpen,
   Building2,
   Calendar,
+  HardDrive,
   CheckCircle2,
   ChevronDown,
   Clock,
@@ -184,6 +185,8 @@ const SimpleSeKpiAndReportPage = lazy(() => import('./components/simple/SimpleSe
 const SimpleCommissionCrudPage = lazy(() => import('./components/simple/SimpleCommissionCrudPage').then((m) => ({ default: m.SimpleCommissionCrudPage })));
 const SimpleDmSocialAnalyticsPage = lazy(() => import('./components/simple/SimpleDmPages').then((m) => ({ default: m.SimpleDmSocialAnalyticsPage })));
 const SimpleDmContentBankPage = lazy(() => import('./components/simple/SimpleDmPages').then((m) => ({ default: m.SimpleDmContentBankPage })));
+const ContentBankPage = lazy(() => import('./components/ContentBankPage').then((m) => ({ default: m.ContentBankPage })));
+const PrivacyPolicyPage = lazy(() => import('./components/legal/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 import {
   DEFAULT_ITEMS,
   PERIODS,
@@ -1876,6 +1879,20 @@ export default function App() {
     else if (tab === 'surat_cinta') openView('surat_cinta');
   };
 
+  if (
+    typeof window !== 'undefined' &&
+    (window.location.pathname === '/privacy-policy' ||
+      window.location.pathname === '/kebijakan-privasi' ||
+      window.location.pathname === '/terms')
+  ) {
+    const mode = window.location.pathname === '/terms' ? 'terms' : 'privacy';
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#0B1120]" />}>
+        <PrivacyPolicyPage mode={mode} />
+      </Suspense>
+    );
+  }
+
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/daftar')) {
     const planSeg = decodeURIComponent(window.location.pathname.replace(/^\/daftar\/?/, '').split('/')[0] || '').toLowerCase();
     const validPlan = planSeg === 'gold' || planSeg === 'platinum' || planSeg === 'diamond' ? planSeg : undefined;
@@ -2375,6 +2392,18 @@ export default function App() {
             <p className="px-3 text-[10px] font-extrabold uppercase tracking-wider text-warmmuted mb-1.5">
               Alat Kerja Sales
             </p>
+              <button
+                type="button"
+                onClick={() => handleItemClick(() => openView('bank_konten'))}
+                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                  activeView === 'bank_konten'
+                    ? 'bg-amber-50 text-terracotta font-bold'
+                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                }`}
+              >
+                <HardDrive className="size-4 shrink-0" />
+                <span>Bank Konten (Drive)</span>
+              </button>
             {canReadFeature('content_calendar') && (
               <button
                 type="button"
@@ -3433,6 +3462,16 @@ export default function App() {
                 setActiveScenario(newScenario);
                 setToast(`Skenario target proyek diperbarui ke "${newScenario.toUpperCase()}". Ritme kerja SE telah disesuaikan.`);
               }}
+            />
+          )}
+
+          {activeView === 'bank_konten' && (
+            <ContentBankPage
+              projectId={activeProject.id}
+              projectName={activeProject.nama}
+              projects={projects}
+              userRole={role}
+              userEmail={user.email}
             />
           )}
 

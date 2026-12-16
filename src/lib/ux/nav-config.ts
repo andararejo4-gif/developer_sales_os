@@ -54,7 +54,7 @@ const ITEM: Record<string, UxNavItem> = {
   attendance: { id: 'attendance', label: 'Absen', view: 'lapangan', tab: 'absen', icon: 'map' },
   kb: { id: 'kb', label: 'Panduan Produk (KB)', view: 'kb', icon: 'database' },
   calendar: { id: 'calendar', label: 'Kalender Konten', view: 'kalender', icon: 'calendar' },
-  contentBank: { id: 'content-bank', label: 'Bank Konten', view: 'kalender', tab: 'bank', icon: 'folder' },
+  contentBank: { id: 'content-bank', label: 'Bank Konten', view: 'bank_konten', icon: 'folder' },
   socialAnalytics: { id: 'social-analytics', label: 'Analitik Sosmed', view: 'dashboard', tab: 'analitik', icon: 'chart' },
   playbook: { id: 'playbook', label: 'Playbook', view: 'playbook', icon: 'book' },
   kso: { id: 'kso', label: 'KSO Pemilik Lahan', view: 'kso', icon: 'handshake', advanced: true },
@@ -80,29 +80,29 @@ export function getUxNavForRole(role: string): UxRoleNav {
     case 'SE':
       return {
         main: [ITEM.today, ITEM.attendance, ITEM.leads, ITEM.reports],
-        more: [ITEM.product, ITEM.referral, ITEM.guide, ITEM.settings],
+        more: [ITEM.contentBank, ITEM.product, ITEM.referral, ITEM.guide, ITEM.settings],
       };
     case 'TL':
       return {
         main: [ITEM.today, ITEM.attendance, ITEM.team, ITEM.leadsTeam],
-        more: [ITEM.reports, ITEM.approvals, ITEM.product, ITEM.settings],
+        more: [ITEM.contentBank, ITEM.reports, ITEM.approvals, ITEM.product, ITEM.settings],
       };
     case 'SM':
     case 'SALES_MANAGER':
       return {
         main: [ITEM.dasborSm, ITEM.teamSm, ITEM.komisi, ITEM.reportsSm],
-        more: [ITEM.leadsTeam, ITEM.approvals, ITEM.product, ITEM.files, ITEM.kso, ITEM.settings],
+        more: [ITEM.contentBank, ITEM.leadsTeam, ITEM.approvals, ITEM.product, ITEM.files, ITEM.kso, ITEM.settings],
       };
     case 'ADMIN':
     case 'IT':
       return {
         main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users],
-        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.settings],
+        more: [ITEM.contentBank, ITEM.approvals, ITEM.kso, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.settings],
       };
     case 'DIREKSI':
       return {
         main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users],
-        more: [ITEM.approvals, ITEM.kso, ITEM.product, ITEM.controlTower, ITEM.partner, ITEM.vault, ITEM.settings],
+        more: [ITEM.contentBank, ITEM.approvals, ITEM.kso, ITEM.product, ITEM.controlTower, ITEM.partner, ITEM.vault, ITEM.settings],
       };
     case 'DIGITAL_MARKETING':
       return {
