@@ -10,6 +10,15 @@ import { promisify } from 'node:util';
 import { sql } from './db';
 import { uploadGeneratedContentToBank } from './gdrive-client';
 import { USERS_BY_ROLE } from '../src/data';
+import { THE_PARK_99_POINTS } from '../src/lib/love-letter/points-data';
+import { buildContentCalendarV2, type LoveLetterPointRef } from './content-calendar-v2';
+import {
+  applyOfficialLogoToArchetypeImage,
+  buildArchetypeNanoBananaPrompts,
+  generateArchetypeScriptWithAi,
+  type ArchetypePlannedImage,
+} from './poster-archetype-ai';
+import { CAMPAIGN_FACT_BANK } from './verified-campaign-facts';
 
 const execFileAsync = promisify(execFile);
 const BRAND_LOGO_PARK_PATH = path.resolve(process.cwd(), 'public', 'brand', 'logo-the-park.png');
@@ -1174,9 +1183,9 @@ export async function enqueueSlotMediaViaHermes(params: {
   const isSinglePoster =
     !isVideo && (fmtLower.includes('single') || fmtLower.includes('poster') || fmtLower.includes('quote'));
 
-  // Video = video jualan v4 (4 klip presenter/POV, 20-30 dtk); Single Poster = 1 poster; Carousel = flat 5 lembar.
+  // Video = video jualan v4 (4 klip presenter/POV, 20-30 dtk);
+  // Non-video = Kalender Konten v2 AI Engine (Edukasi 5-6 slide full-bleed, Marketing Multi-POV 3-5 slide, & Single Poster + 4 variasi Special Campaign 3:4).
   const storyboard = isVideo ? await planVideoForSlot(params) : null;
-  const targetCount = storyboard ? storyboard.clips.length : isSinglePoster ? 1 : CAROUSEL_SLIDES;
 
   // Batalkan antrean lama yang masih PENDING untuk slot ini agar tidak dobel
   await sql`
@@ -1190,27 +1199,94 @@ export async function enqueueSlotMediaViaHermes(params: {
   const stageNorm = (['TOFU', 'MOFU', 'BOFU'].includes((params.funnelStage || '').toUpperCase())
     ? (params.funnelStage || '').toUpperCase()
     : 'TOFU') as FunnelStage;
-  const planned: PlannedImage[] = isVideo
-    ? []
-    : await planSlotImages({ ...params, stage: stageNorm, single: isSinglePoster, scheduled: priority === SCHEDULED_PRIORITY });
-  if (planned.length > 0) {
-    const newDeck = planned.map((img, i) => ({
+
+  let v2Planned: ArchetypePlannedImage[] = [];
+  let v2Caption = '';
+  let v2Hashtags: string[] = [];
+
+  if (!isVideo) {
+    const dayMatch = params.slotId.match(/d(\d+)-s(\d+)/i);
+    const dayNum = dayMatch ? Number(dayMatch[1]) : getWibClock().dayOfMonth;
+    const sessNum = (dayMatch ? Math.min(3, Math.max(1, Number(dayMatch[2]))) : stageNorm === 'TOFU' ? 1 : stageNorm === 'MOFU' ? 2 : 3) as 1 | 2 | 3;
+    const dateIso = formatWibDateForDay(dayNum);
+    const allPoints: LoveLetterPointRef[] = THE_PARK_99_POINTS.map((p) => ({
+      id: p.id,
+      category: p.category,
+      title: p.title,
+      copy: p.narrative,
+    }));
+    const calPlan = buildContentCalendarV2({
+      projectId: `the-park-sukoharjo:${params.seEmail.toLowerCase()}`,
+      startDateIso: dateIso,
+      days: 1,
+      loveLetterPoints: allPoints,
+    });
+    const baseSlot = calPlan.find((s) => s.sessionIndex === sessNum) || calPlan[0];
+    const effectiveSlot = {
+      ...baseSlot,
+      slotId: `${params.seEmail.split('@')[0]}-${params.slotId}`,
+      dateIso,
+      funnel: stageNorm,
+      ...(isSinglePoster
+        ? {
+            mediaFormat: 'SINGLE_POSTER' as const,
+            totalSlides: 1,
+            archetype: 'BOFU_OFFER_CLOSING' as const,
+            requiresArchitecturalClosingCta: true,
+          }
+        : baseSlot.mediaFormat === 'VIDEO'
+          ? {
+              mediaFormat: 'CAROUSEL' as const,
+              totalSlides: stageNorm === 'TOFU' ? 5 : 4,
+              archetype: stageNorm === 'TOFU' ? ('HUMAN_EMOTION_HOOK' as const) : ('ARCHITECTURAL_LIFESTYLE' as const),
+              requiresArchitecturalClosingCta: true,
+            }
+          : {}),
+    };
+    const kbFacts = CAMPAIGN_FACT_BANK.map(
+      (f) => `${f.label}: ${f.value}${f.heroCaption ? ` (${f.heroCaption})` : ''}`
+    );
+    const script = await generateArchetypeScriptWithAi({
+      slot: effectiveSlot,
+      projectName: 'The Park Townhouse',
+      city: 'Solo Baru, Sukoharjo',
+      knowledgeFacts: kbFacts,
+      timeoutMs: 90_000,
+    });
+    v2Caption = script.caption;
+    v2Hashtags = script.hashtags;
+    v2Planned = buildArchetypeNanoBananaPrompts({
+      slot: effectiveSlot,
+      script,
+      projectName: 'The Park Townhouse',
+      city: 'Solo Baru, Sukoharjo',
+    });
+  }
+
+  const targetCount = storyboard ? storyboard.clips.length : v2Planned.length;
+  if (v2Planned.length > 0) {
+    const newDeck = v2Planned.map((img, i) => ({
       slideNumber: i + 1,
-      kicker: img.kicker,
+      kicker: img.meta.engine || img.meta.archetype,
       headline: img.headline,
       subheadline: img.subheadline,
       visualPrompt: '',
-      isClosingPoster: img.meta.layout === 'banner',
+      isClosingPoster: img.meta.isMandatoryClosingCta || img.meta.layout === 'bofu_hero',
     }));
     await sql`
-      UPDATE sales_os.se_content_slots SET slide_deck = ${sql.json(newDeck)}
+      UPDATE sales_os.se_content_slots
+      SET slide_deck = ${sql.json(newDeck)},
+          caption = ${v2Caption || params.brief},
+          hashtags = ${sql.json(v2Hashtags.length > 0 ? v2Hashtags : ['#TheParkTownhouse', '#PropertiSolo'])},
+          updated_at = NOW()
       WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId}
     `.catch(() => {});
   }
 
   for (let i = 0; i < targetCount; i++) {
     const clip = storyboard?.clips[i];
-    const slidePrompt = clip ? clip.prompt : planned[i].prompt;
+    const v2Img = v2Planned[i];
+    const slidePrompt = clip ? clip.prompt : v2Img.prompt;
     // Meta video: narasi, teks fakta, model & render arsitek (+ presenter) untuk perakitan dan rotasi.
     const videoMeta = clip && storyboard
       ? {
@@ -1228,6 +1304,13 @@ export async function enqueueSlotMediaViaHermes(params: {
           attempt: 0,
         }
       : null;
+    const v2Meta = v2Img
+      ? {
+          v2Engine: true,
+          ...v2Img.meta,
+          attempt: 0,
+        }
+      : null;
     await sql`
       INSERT INTO sales_os.media_render_queue (
         se_email, slot_id, slide_index, media_type, aspect_ratio, prompt, priority, status, render_meta
@@ -1240,7 +1323,7 @@ export async function enqueueSlotMediaViaHermes(params: {
         ${slidePrompt},
         ${priority},
         'PENDING',
-        ${videoMeta ? sql.json(videoMeta as any) : sql.json(planned[i].meta as any)}
+        ${videoMeta ? sql.json(videoMeta as any) : sql.json(v2Meta as any)}
       )
     `;
 
@@ -1920,9 +2003,11 @@ export async function pollActiveHermesJobs(): Promise<void> {
           const safeSlot = slotId.replace(/[^a-zA-Z0-9_-]/g, '_');
           const remoteFile = path.basename(job.files[0]);
           const mediaSourceUrl =
-            job.media_urls?.[0] || `${HERMES_API_URL}/v1/media/${encodeURIComponent(remoteFile)}`;
-          const meta = isVideo ? null : ((item.render_meta || null) as RenderMeta | null);
-          const ext = meta ? '.png' : path.extname(remoteFile) || (isVideo ? '.mp4' : '.jpg');
+            `${HERMES_API_URL}/v1/media/${encodeURIComponent(remoteFile)}`;
+          const rawMeta = isVideo ? null : ((item.render_meta || null) as Record<string, any> | null);
+          const isV2Meta = Boolean(rawMeta?.v2Engine);
+          const meta = isVideo || isV2Meta ? null : (rawMeta as RenderMeta | null);
+          const ext = rawMeta ? '.png' : path.extname(remoteFile) || (isVideo ? '.mp4' : '.jpg');
           const localFileName = `${seScope}_${safeSlot}_slide_${item.slide_index}${ext}`;
           const localFilePath = path.join(MEDIA_OUTPUT_DIR, localFileName);
 
@@ -1935,7 +2020,20 @@ export async function pollActiveHermesJobs(): Promise<void> {
           if (dlRes.ok) {
             const buf = Buffer.from(await dlRes.arrayBuffer());
             await fs.writeFile(localFilePath, buf);
-            if (meta) {
+            if (isV2Meta && rawMeta) {
+              const logoRes = await applyOfficialLogoToArchetypeImage({
+                imagePath: localFilePath,
+                meta: {
+                  layout: rawMeta.layout || 'cover_human',
+                  logoPosition: rawMeta.logoPosition || 'top-right',
+                  logoStyle: rawMeta.logoStyle || 'cardless_emerald',
+                  allowSkyStretch: Boolean(rawMeta.allowSkyStretch),
+                },
+              });
+              if (!logoRes.ok) {
+                console.warn(`[poster-render-v2] ${slotId} slide #${item.slide_index}: ${logoRes.error}`);
+              }
+            } else if (meta) {
               let refBuffer: Buffer | undefined;
               if (meta.reference && meta.reference.startsWith('rv2-')) {
                 const refPath = path.resolve(process.cwd(), 'public', 'brand', 'ref-pack-v2', 'rv2', path.basename(meta.reference));
@@ -1953,7 +2051,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
               }
             }
             localUrl = `/api/se/media/${localFileName}`;
-          } else if (meta) {
+          } else if (rawMeta) {
             await retryOrFail(item, `Unduhan gagal (${dlRes.status})`);
             return;
           }
