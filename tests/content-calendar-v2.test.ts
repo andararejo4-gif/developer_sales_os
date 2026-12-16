@@ -410,4 +410,58 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
     }
   });
+
+  test('SPECIAL SINGLE-POSTER CAMPAIGN ENGINE (4 Gaya 3:4): wajib rv2 ref + ARCHITECTURE_LOCK, logo resmi, non-hijab, bebas klaim fiktif', async () => {
+    const prevKey = process.env.AI_ROUTER_API_KEY;
+    process.env.AI_ROUTER_API_KEY = '';
+    try {
+      const baseSlot = slots[0];
+      const styles = [
+        'CAMPAIGN_3D_METRIC_COUPLE',
+        'CAMPAIGN_NEWSPAPER_EDITORIAL',
+        'CAMPAIGN_DYNAMIC_INVITE_FLOAT',
+        'CAMPAIGN_LUXURY_SPEC_PHONE',
+      ] as const;
+
+      for (const style of styles) {
+        const bofuSlot = {
+          ...baseSlot,
+          slotId: `test-special-${style}`,
+          archetype: 'BOFU_OFFER_CLOSING' as const,
+          mediaFormat: 'SINGLE_POSTER' as const,
+          totalSlides: 1,
+          requiresArchitecturalClosingCta: true,
+        };
+        const script = await generateArchetypeScriptWithAi({
+          slot: bofuSlot,
+          projectName: 'The Park Townhouse',
+          city: 'Solo Baru, Sukoharjo',
+        });
+        const imgs = buildArchetypeNanoBananaPrompts({
+          slot: bofuSlot,
+          script,
+          projectName: 'The Park Townhouse',
+          city: 'Solo Baru, Sukoharjo',
+          forceSpecialStyle: style,
+        });
+
+        expect(imgs.length).toBe(1);
+        const im = imgs[0];
+        expect(im.meta.specialStyle).toBe(style);
+        expect(im.meta.reference).toMatch(/^rv2-[A-Z0-9]+\.jpg$/);
+        expect(im.prompt).toContain('3:4');
+        expect(im.prompt).toContain('STRICT REFERENCE-FIRST ARCHITECTURE LOCK');
+        expect(im.prompt).toContain('LOGO SAFE ZONE');
+        expect(im.prompt.toLowerCase()).not.toContain('0 dp');
+        expect(im.prompt.toLowerCase()).not.toContain('1 jutaan');
+        expect(im.meta.logoPosition).toBeTruthy();
+        expect(im.meta.logoStyle).toMatch(/^cardless_(emerald|white)$/);
+        if (style !== 'CAMPAIGN_LUXURY_SPEC_PHONE') {
+          expect(im.prompt).toContain('NO hijab');
+        }
+      }
+    } finally {
+      if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
+    }
+  });
 });

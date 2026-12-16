@@ -35,6 +35,11 @@ import { SKY_SUFFIX, THEMES, TYPO_RULE } from './poster-engine';
 import { MASTER_HEAD, MASTER_TAIL } from './visual-bible';
 import { uploadGeneratedContentToBank } from './gdrive-client';
 import { HUMANIZER_COPYWRITER_RULES_ID, sanitizeHookText } from './hook-humanizer';
+import {
+  buildSpecialCampaignPosterPrompt,
+  pickSpecialCampaignStyle,
+  type SpecialCampaignStyleId,
+} from './special-poster-engine';
 import type { CalendarSlotV2, ContentArchetypeV2, EmotionToneV2 } from './content-calendar-v2';
 
 const execFileAsync = promisify(execFile);
@@ -399,6 +404,7 @@ export interface ArchetypePlannedImage {
     themeId: CarouselThemeId;
     lightingMood?: CarouselLightingMoodId;
     storyRhythm?: CarouselStoryRhythmId;
+    specialStyle?: SpecialCampaignStyleId;
     cardStyle?: CardStyleId;
     isCardless?: boolean;
     pov?: PovId;
@@ -962,10 +968,13 @@ export function buildArchetypeNanoBananaPrompts(params: {
   slot: CalendarSlotV2;
   script: AiCarouselScript;
   projectName: string;
+  city?: string;
   architectureRef?: string;
   usedRefKeys?: string[];
   usedThemeIds?: CarouselThemeId[];
   usedCardStyles?: CardStyleId[];
+  usedSpecialStyles?: SpecialCampaignStyleId[];
+  forceSpecialStyle?: SpecialCampaignStyleId;
 }): ArchetypePlannedImage[] {
   const { slot, script, projectName } = params;
   const totalSlides = script.slides.length;
@@ -1031,6 +1040,55 @@ export function buildArchetypeNanoBananaPrompts(params: {
       });
       if (rv2?.key) usedRefKeys.add(rv2.key);
       const archRef = params.architectureRef || rv2?.file || pov.reference || DEFAULT_CLOSEUP_HERO_REF;
+
+      // VARIASI KHUSUS SINGLE POSTER MARKETING / BOFU (~50% bergantian dengan Gaya Utama Cardless/Card Megah)
+      // 4 gaya: 3D Hero Metric Couple, Editorial Newspaper, Dynamic Hand-Out Float, Luxury Spec + Phone (100% Reference-First rv2!)
+      const useSpecialCampaign =
+        isBofuSingle &&
+        (Boolean(params.forceSpecialStyle) || stableHash(`${slot.slotId}:use-special`) % 2 === 1);
+      if (useSpecialCampaign) {
+        const chosenSpecial =
+          params.forceSpecialStyle ||
+          pickSpecialCampaignStyle(`${slot.slotId}:special`, params.usedSpecialStyles);
+        const corpus = slot.sourceLoveLetterPoints.map((p) => `${p.title} ${p.copy}`).join(' ');
+        const sp = buildSpecialCampaignPosterPrompt({
+          slot,
+          styleId: chosenSpecial,
+          projectName,
+          city: params.city || 'Solo Baru, Sukoharjo',
+          headline: slide.hookTop,
+          subheadline: slide.hookHighlight || slide.bodyCopy,
+          ctaText: cta,
+          pov,
+          archRef,
+          sanitizer: (t) => enforceVerifiedClaimsOnly(t, corpus),
+        });
+
+        return {
+          slideNumber: slide.slideNumber,
+          totalSlides,
+          prompt: sp.prompt,
+          headline: slide.hookTop,
+          subheadline: slide.hookHighlight || slide.bodyCopy,
+          ctaText: cta,
+          meta: {
+            model: POSTER_MODEL,
+            engine: 'SINGLE_POSTER',
+            archetype: slot.archetype,
+            layout: 'bofu_hero',
+            themeId: chosenThemeId,
+            specialStyle: sp.styleId,
+            pov: closingPovId,
+            reference: archRef,
+            refKey: rv2?.key,
+            logoPosition: sp.logoPosition,
+            logoStyle: sp.logoStyle,
+            allowSkyStretch: sp.allowSkyStretch,
+            isMandatoryClosingCta: false,
+            expectedText: sp.expectedText,
+          },
+        };
+      }
 
       const layoutKind = isFinalCarouselSlide ? 'closing_cta' : 'bofu_hero';
       const logo = pickArchetypeLogo({
@@ -1449,7 +1507,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
         reference: archSlideRv2?.file || archSlidePov?.reference || undefined,
         ...(archSlideRv2?.key ? { refKey: archSlideRv2.key } : {}),
         logoPosition: logo.logoPosition,
-        logoStyle: logo.logoStyle,
+        // Logo Contrast Guard: slide arsitektur/langit terang wajib pakai emerald agar tajam (tidak tipis di langit cerah)
+        logoStyle: Boolean(archSlidePov) && !isDarkCarouselTheme ? 'cardless_emerald' : logo.logoStyle,
         allowSkyStretch: Boolean(archSlidePov) && !hasHumanInSlide ? true : logo.allowSkyStretch,
         isMandatoryClosingCta: false,
         expectedText: expected,
