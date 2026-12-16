@@ -362,4 +362,52 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
     const validCorpus = `${corpus} Promo resmi DP 0% khusus bulan ini.`;
     expect(enforceVerifiedClaimsOnly('Promo DP 0% resmi', validCorpus)).toContain('DP 0%');
   });
+
+  test('ENGINE TERPISAH: Marketing Carousel (>1 slide: BOFU & ARCHITECTURAL_LIFESTYLE) wajib pakai Reference-First Multi-POV Engine, Edukasi tetap sendiri', async () => {
+    const prevKey = process.env.AI_ROUTER_API_KEY;
+    process.env.AI_ROUTER_API_KEY = '';
+    try {
+      const baseSlot = slots[0];
+      for (const archetype of ['BOFU_OFFER_CLOSING', 'ARCHITECTURAL_LIFESTYLE'] as const) {
+        const mktSlot = {
+          ...baseSlot,
+          slotId: `test-mkt-multi-${archetype}`,
+          archetype,
+          mediaFormat: 'CAROUSEL' as const,
+          totalSlides: 5,
+          requiresArchitecturalClosingCta: true,
+        };
+        const script = await generateArchetypeScriptWithAi({
+          slot: mktSlot,
+          projectName: 'The Park Townhouse',
+          city: 'Solo Baru, Sukoharjo',
+        });
+        const imgs = buildArchetypeNanoBananaPrompts({
+          slot: mktSlot,
+          script,
+          projectName: 'The Park Townhouse',
+        });
+
+        expect(imgs.length).toBe(5);
+        const povSet = new Set<string>();
+        const refSet = new Set<string>();
+        for (const im of imgs) {
+          expect(im.meta.engine).toBe('MARKETING_MULTI_POV');
+          expect(im.meta.lightingMood).toBeTruthy();
+          expect(im.meta.storyRhythm).toBeTruthy();
+          expect(im.meta.pov).toBeTruthy();
+          expect(im.meta.reference).toMatch(/^rv2-[A-Z0-9]+\.jpg$/);
+          expect(im.meta.logoPosition).toBeTruthy();
+          povSet.add(im.meta.pov!);
+          refSet.add(im.meta.reference!);
+        }
+        // Semua 5 slide wajib beda POV & beda foto rv2 asli!
+        expect(povSet.size).toBe(5);
+        expect(refSet.size).toBe(5);
+        expect(imgs[4].meta.isMandatoryClosingCta).toBe(true);
+      }
+    } finally {
+      if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
+    }
+  });
 });

@@ -23,8 +23,12 @@ import {
   ARCHITECTURE_LOCK,
   NO_PEOPLE_CLAUSE,
   POVS,
+  pickCarouselLightingMood,
   pickCarouselPovs,
+  pickCarouselStoryRhythm,
   pickRv2ReferenceForPov,
+  type CarouselLightingMoodId,
+  type CarouselStoryRhythmId,
   type PovId,
 } from './pov-library';
 import { SKY_SUFFIX, THEMES, TYPO_RULE } from './poster-engine';
@@ -388,10 +392,13 @@ export interface ArchetypePlannedImage {
   ctaText?: string;
   meta: {
     model: string;
+    engine?: 'MARKETING_MULTI_POV' | 'EDUKASI_EDITORIAL' | 'SINGLE_POSTER' | 'HOLIDAY';
     archetype: ContentArchetypeV2;
-    layout: 'cover_human' | 'content_edu' | 'split_compare' | 'holiday_greeting' | 'closing_cta' | 'bofu_hero';
+    layout: 'cover_human' | 'content_edu' | 'marketing_pov' | 'split_compare' | 'holiday_greeting' | 'closing_cta' | 'bofu_hero';
     layoutVariant?: EduLayoutVariant;
     themeId: CarouselThemeId;
+    lightingMood?: CarouselLightingMoodId;
+    storyRhythm?: CarouselStoryRhythmId;
     cardStyle?: CardStyleId;
     isCardless?: boolean;
     pov?: PovId;
@@ -759,13 +766,21 @@ export async function generateArchetypeScriptWithAi(params: {
     slot.archetype === 'HUMAN_EMOTION_HOOK' ||
     slot.archetype === 'MYTH_VS_FACT' ||
     slot.archetype === 'CHECKLIST_SAVEABLE';
+  const isMarketingCarousel =
+    (slot.archetype === 'BOFU_OFFER_CLOSING' || slot.archetype === 'ARCHITECTURAL_LIFESTYLE') &&
+    slot.totalSlides > 1;
 
   const eduIsolationRule = isEduArchetype
     ? `ATURAN MUTLAK TEMA EDUKASI (WAJIB PATUH 100%):
 - Slide 1..${Math.max(1, slot.totalSlides - 1)} WAJIB 100% EDUKASI OBJEKTIF & BERGUNA bagi calon pembeli rumah (tips cek legalitas, cek biaya tersembunyi, cek rute jam sibuk, cek sirkulasi/bangunan, mitos vs fakta KPR).
 - DILARANG KERAS menyebut nama proyek "${projectName}" atau menyalin fakta jarak/brosur lokasi proyek di Slide 1..${Math.max(1, slot.totalSlides - 1)}!
 - BARU di Slide TERAKHIR (Slide ${slot.totalSlides}) hubungkan edukasi tersebut secara elegan ke solusi nyata "${projectName}" + CTA survei lokasi.`
-    : `Hubungkan fakta resmi "${projectName}" secara natural & storytelling, tutup dengan CTA kuat di Slide ${slot.totalSlides}.`;
+    : isMarketingCarousel
+      ? `ATURAN MUTLAK CAROUSEL TEMA MARKETING (MULTI-POV ARSITEKTUR — ENGINE KHUSUS MARKETING):
+- Setiap slide (Slide 1..${slot.totalSlides}) adalah tur visual nyata "${projectName}" dari SUDUT POV BERBEDA-BEDA (Gerbang/Boulevard, Jalan Cluster, Interior Ruang Keluarga/Dapur/Courtyard, Clubhouse, hingga Fasad Hero Closing).
+- SET "showsArchitecture": true di SEMUA slide (Slide 1..${slot.totalSlides}) — JANGAN gunakan format tips edukasi umum atau karakter wanita sedang duduk di meja.
+- Setiap slide WAJIB menonjolkan 1 keunggulan nyata berbeda dari 99 Surat Cinta / Knowledge Base "${projectName}", ditutup CTA survei lokasi yang tajam di Slide ${slot.totalSlides}.`
+      : `Hubungkan fakta resmi "${projectName}" secara natural & storytelling, tutup dengan CTA kuat di Slide ${slot.totalSlides}.`;
 
   const systemPrompt = `Kamu adalah Executive Creative Director & Senior Social Media Copywriter properti Indonesia kelas agensi top.
 Tugasmu merancang naskah + arahan fotografi FULL-BLEED SINEMATIK untuk carousel/poster Instagram & TikTok yang TAJAM, CERDAS, RELATABLE, dan BIKIN ORANG BERHENTI SCROLL.
@@ -973,16 +988,27 @@ export function buildArchetypeNanoBananaPrompts(params: {
     (a, b) => stableHash(`${slot.slotId}:edu:${a}`) - stableHash(`${slot.slotId}:edu:${b}`)
   );
 
-  // Untuk ARCHITECTURAL_LIFESTYLE multi-slide, pakai rotasi POV asli dari pov-library.ts (anti-identik!)
-  const archCarouselPovs: PovId[] =
-    slot.archetype === 'ARCHITECTURAL_LIFESTYLE' && totalSlides > 1
-      ? pickCarouselPovs({
-          count: totalSlides,
-          cluster: 'THE_PARK',
-          recentCoverPovs: [],
-          seed: `${slot.slotId}:arch-povs`,
-        })
-      : [];
+  // Engine terpisah: SEMUA carousel Tema Marketing (BOFU_OFFER_CLOSING & ARCHITECTURAL_LIFESTYLE > 1 slide)
+  // WAJIB memakai Reference-First Multi-POV Engine (pov-library.ts: 19 POV nyata + 4 Lighting Mood + 4 Story Rhythm).
+  // Edukasi (HUMAN_EMOTION_HOOK / MYTH_VS_FACT / CHECKLIST_SAVEABLE) tetap 100% di engine edukasi sendiri.
+  const isMarketingCarousel =
+    (slot.archetype === 'ARCHITECTURAL_LIFESTYLE' || slot.archetype === 'BOFU_OFFER_CLOSING') &&
+    totalSlides > 1;
+  const storyRhythm: CarouselStoryRhythmId | undefined = isMarketingCarousel
+    ? pickCarouselStoryRhythm(`${slot.slotId}:rhythm`)
+    : undefined;
+  const lightingMood = isMarketingCarousel
+    ? pickCarouselLightingMood(`${slot.slotId}:light`)
+    : undefined;
+  const archCarouselPovs: PovId[] = isMarketingCarousel
+    ? pickCarouselPovs({
+        count: totalSlides,
+        recentCoverPovs: [],
+        seed: `${slot.slotId}:arch-povs`,
+        rhythm: storyRhythm,
+        includeInterior: true,
+      })
+    : [];
 
   return script.slides.map((slide, idx) => {
     const isFinalCarouselSlide = totalSlides > 1 && idx === totalSlides - 1;
@@ -990,7 +1016,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
     const isSplit = slot.archetype === 'SPLIT_THIS_OR_THAT' && idx === 0;
     const isHolidayGreeting = slot.archetype === 'HOLIDAY_GREETING' && idx === 0;
 
-    // WAJIB: Final slide of any multi-slide carousel & BOFU closing ALWAYS use bright luxury SLIM_IVORY_FLOATING_BAR + rotational close-up hero architecture!
+    // WAJIB: Final slide of any multi-slide carousel & BOFU closing ALWAYS use bright luxury Cardless/Card Megah + rotational hero architecture!
     if (isFinalCarouselSlide || isBofuSingle) {
       const cta = slide.ctaBadge || `Jadwalkan Survei ${projectName}`;
       const closingPovId: PovId =
@@ -999,8 +1025,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
       const pov = POVS[closingPovId] || POVS.FRONTAL_2UNIT_HERO;
       const rv2 = pickRv2ReferenceForPov({
         povId: closingPovId,
-        cluster: 'THE_PARK',
-        usedKeys: usedRefKeys,
+        cluster: 'ALL',
+        usedRefKeys,
         seed: `${slot.slotId}:closing-ref`,
       });
       if (rv2?.key) usedRefKeys.add(rv2.key);
@@ -1081,12 +1107,14 @@ export function buildArchetypeNanoBananaPrompts(params: {
         chosenCard.cardless
           ? 'Format: grand cardless luxury Indonesian real estate editorial poster (NO heavy card box, pure architectural magazine prestige), vertical 3:4.'
           : 'Format: ultra-luxury Indonesian real estate showcase poster with grand bespoke card, vertical 3:4.',
-        `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached close-up architect render of ${projectName}. Preserve exact 2-story Japandi townhouse geometry, angled roofline, tall windows, wooden cladding, warm glowing interior lights, and crisp realistic morning sunlight shadows. Frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas — NEVER tiny distant row, keep paving foreground compact).`,
+        `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached close-up architect render of ${projectName}. Preserve exact 2-story Japandi townhouse geometry, angled roofline, tall windows, wooden cladding, warm glowing interior lights, and realistic architectural shadows. Frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas — NEVER tiny distant row, keep paving foreground compact).`,
         ARCHITECTURE_LOCK,
         pov.camera,
         NO_PEOPLE_CLAUSE,
-        theme.scene + SKY_SUFFIX,
-        'BRIGHT, AIRY, LUMINOUS LUXURY MOOD: crystal-clear bright warm morning sky (NO dark brown scrim, NO muddy shadows). Realistic architectural sun-cast shadows on facade and paving.',
+        lightingMood ? lightingMood.directive : theme.scene + SKY_SUFFIX,
+        lightingMood
+          ? ''
+          : 'BRIGHT, AIRY, LUMINOUS LUXURY MOOD: crystal-clear bright warm morning sky (NO dark brown scrim, NO muddy shadows). Realistic architectural sun-cast shadows on facade and paving.',
         archetypeLogoSafeZone(logo.logoPosition),
         NO_AI_LOGO_CLAUSE,
         MASTER_TAIL,
@@ -1106,9 +1134,12 @@ export function buildArchetypeNanoBananaPrompts(params: {
         ctaText: cta,
         meta: {
           model: POSTER_MODEL,
+          engine: isMarketingCarousel ? 'MARKETING_MULTI_POV' : isBofuSingle ? 'SINGLE_POSTER' : 'EDUKASI_EDITORIAL',
           archetype: slot.archetype,
           layout: layoutKind,
           themeId: chosenThemeId,
+          ...(lightingMood ? { lightingMood: lightingMood.id } : {}),
+          ...(storyRhythm ? { storyRhythm } : {}),
           cardStyle: chosenCard.id,
           isCardless: chosenCard.cardless,
           pov: closingPovId,
@@ -1123,12 +1154,90 @@ export function buildArchetypeNanoBananaPrompts(params: {
       };
     }
 
+    // =========================================================================
+    // ENGINE KHUSUS CAROUSEL MARKETING MULTI-POV (Slide 1..N-1)
+    // 100% Reference-First dari 66 render rv2 asli + 19 POV + 4 Lighting Mood + 4 Story Rhythm
+    // Terpisah total dari engine Edukasi (zero human classroom / zero edu template)!
+    // =========================================================================
+    if (isMarketingCarousel && archCarouselPovs[idx]) {
+      const mktPovId = archCarouselPovs[idx];
+      const mktPov = POVS[mktPovId] || POVS.DIAGONAL_STREET;
+      const mktRv2 = pickRv2ReferenceForPov({
+        povId: mktPovId,
+        cluster: 'ALL',
+        usedRefKeys,
+        seed: `${slot.slotId}:mkt-s${idx}`,
+      });
+      if (mktRv2?.key) usedRefKeys.add(mktRv2.key);
+      const mktRef = params.architectureRef || mktRv2?.file || mktPov.reference || DEFAULT_CLOSEUP_HERO_REF;
+
+      const isTwilight = lightingMood?.id === 'TWILIGHT_BLUE_HOUR' || mktPovId === 'TWILIGHT_FACADE_GLOW' || mktPovId === 'GATE_NIGHT_ILLUMINATED';
+      const logo = pickArchetypeLogo({
+        layout: 'closing_cta',
+        slideIndex: idx,
+        seed: `${slot.slotId}:mkt-s${idx}:logo`,
+        usedCombos: usedLogoCombos,
+        prevPos: prevLogoPos,
+        isDarkTheme: isTwilight,
+      });
+      prevLogoPos = logo.logoPosition;
+
+      const useCardless = idx % 2 === 0;
+      const expected = [slide.hookTop, slide.hookHighlight || '', slide.bodyCopy].filter(Boolean);
+      const isInteriorOrSpecial = mktPov.sceneKind === 'INTERIOR' || mktPov.sceneKind === 'CLUBHOUSE' || mktPov.sceneKind === 'GATE';
+      const prompt = [
+        MASTER_HEAD,
+        `FULL-BLEED 3:4 luxury Indonesian real estate marketing carousel slide (${slide.slideNumber}/${totalSlides}) for ${projectName} — Reference-First Multi-POV Architectural Showcase (${storyRhythm}, POV: ${mktPov.label}).`,
+        `STRICT ARCHITECTURAL FIDELITY (REFERENCE-FIRST): elevate directly from the attached architect render (${mktRef}) WITHOUT altering building geometry, roof slope, window shapes, or layout. ${isInteriorOrSpecial ? mktPov.rowRule : `${ARCHITECTURE_LOCK} ${mktPov.rowRule}`}`,
+        mktPov.camera,
+        lightingMood ? lightingMood.directive : '',
+        NO_PEOPLE_CLAUSE,
+        `COHESIVE VISUAL THEME ("${carouselTheme.label}"): ${carouselTheme.paletteDirective}.`,
+        archetypeLogoSafeZone(logo.logoPosition),
+        useCardless
+          ? `CARDLESS EDITORIAL TYPOGRAPHY (placed cleanly in open ${mktPov.skyZone} negative space below top 16% safe zone, NEVER blocking focal architecture): bold luxury headline "${slide.hookTop}"${slide.hookHighlight ? ` paired with sleek ${carouselTheme.accentBox} reading "${slide.hookHighlight}"` : ''}, and crisp concise subtitle "${slide.bodyCopy}".`
+          : `BESPOKE FLOATING LUXURY ACCENT BAR (compact frosted ivory/champagne card placed cleanly in ${mktPov.skyZone} or lower safe margin, preserving 75%+ unobstructed architectural view): headline "${slide.hookTop}"${slide.hookHighlight ? ` • "${slide.hookHighlight}"` : ''}, concise subtitle "${slide.bodyCopy}".`,
+        'Subtle small bottom-right corner indicator reading "Geser →".',
+        NO_AI_LOGO_CLAUSE,
+        MASTER_TAIL,
+        TYPO_RULE,
+      ]
+        .filter(Boolean)
+        .join(' ');
+
+      return {
+        slideNumber: slide.slideNumber,
+        totalSlides,
+        prompt,
+        headline: slide.hookTop,
+        subheadline: slide.bodyCopy,
+        meta: {
+          model: POSTER_MODEL,
+          engine: 'MARKETING_MULTI_POV',
+          archetype: slot.archetype,
+          layout: 'marketing_pov',
+          themeId: chosenThemeId,
+          ...(lightingMood ? { lightingMood: lightingMood.id } : {}),
+          ...(storyRhythm ? { storyRhythm } : {}),
+          isCardless: useCardless,
+          pov: mktPovId,
+          reference: mktRef,
+          refKey: mktRv2?.key,
+          logoPosition: logo.logoPosition,
+          logoStyle: logo.logoStyle,
+          allowSkyStretch: !mktPov.interiorFocus,
+          isMandatoryClosingCta: false,
+          expectedText: expected,
+        },
+      };
+    }
+
     if (isSplit) {
       const splitPovId: PovId = 'FRONTAL_2UNIT_HERO';
       const rv2 = pickRv2ReferenceForPov({
         povId: splitPovId,
-        cluster: 'THE_PARK',
-        usedKeys: usedRefKeys,
+        cluster: 'ALL',
+        usedRefKeys,
         seed: `${slot.slotId}:split-ref`,
       });
       if (rv2?.key) usedRefKeys.add(rv2.key);
@@ -1254,8 +1363,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
     const archSlideRv2 = archSlidePovId
       ? pickRv2ReferenceForPov({
           povId: archSlidePovId,
-          cluster: 'THE_PARK',
-          usedKeys: usedRefKeys,
+          cluster: 'ALL',
+          usedRefKeys,
           seed: `${slot.slotId}:arch-s${idx}`,
         })
       : undefined;
@@ -1331,6 +1440,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
       subheadline: slide.bodyCopy,
       meta: {
         model: POSTER_MODEL,
+        engine: 'EDUKASI_EDITORIAL',
         archetype: slot.archetype,
         layout: layoutKind,
         themeId: chosenThemeId,
