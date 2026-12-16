@@ -754,11 +754,24 @@ export function buildArchetypeNanoBananaPrompts(params: {
         sub: p.category.slice(0, 22),
       }));
 
-      // Pilih bergantian 50% Cardless Editorial Megah vs 50% Card Super Megah (anti-repeat antar poster!)
+      // Pilih selang-seling ketat 50% Cardless Editorial Megah vs 50% Card Super Megah (anti-repeat & anti-beruntun!)
+      const lastUsedCardId = params.usedCardStyles && params.usedCardStyles.length > 0
+        ? params.usedCardStyles[params.usedCardStyles.length - 1]
+        : undefined;
+      const lastWasCardless = lastUsedCardId
+        ? POSTER_CLOSING_CARD_POOL.find((c) => c.id === lastUsedCardId)?.cardless
+        : undefined;
       const cardCandidates = [...POSTER_CLOSING_CARD_POOL].sort(
         (a, b) => stableHash(`${slot.slotId}:card:${a.id}`) - stableHash(`${slot.slotId}:card:${b.id}`)
       );
-      const chosenCard = cardCandidates.find((c) => !usedCards.has(c.id)) || cardCandidates[0];
+      const alternatingPool = lastWasCardless !== undefined
+        ? cardCandidates.filter((c) => c.cardless !== lastWasCardless)
+        : cardCandidates;
+      const chosenCard =
+        alternatingPool.find((c) => !usedCards.has(c.id)) ||
+        alternatingPool[0] ||
+        cardCandidates.find((c) => !usedCards.has(c.id)) ||
+        cardCandidates[0];
 
       const cardLines = buildCardPromptBlock({
         cardId: chosenCard.id,

@@ -310,6 +310,12 @@ export function generateContentCalendarSlots(
     const layoutFlow = EDU_SLIDE_LAYOUT_SETS[(day + slotOrder + seed) % EDU_SLIDE_LAYOUT_SETS.length];
     globalSlotSeq += 1;
 
+    const cleanPhotoBrief = (raw: string) =>
+      raw
+        .replace(/^Video\s+(?:pendek|walkthrough\s+sinematik|POV)\s+/i, 'Visual editorial ')
+        .replace(/^Reels\s+dinamis\s+/i, 'Visual editorial ')
+        .replace(/^Carousel\s+\d+\s+slide\s+infografis\s+/i, 'Edukasi visual ');
+
     let format: ContentFormat;
     let brief: string;
     if (isVideoSlot) {
@@ -321,10 +327,10 @@ export function generateContentCalendarSlots(
       const charNote = funnelStage === 'TOFU'
         ? 'Cover karakter wanita modern Indonesia photogenic (non-hijab) ekspresi natural + hook lugas anti-AI.'
         : 'Visual POV arsitektur asli proyek berganti-ganti sudut pandang.';
-      brief = `[Carousel ${slideCount} slide · Tema: ${theme}] ${bp.brief} ${charNote} Variasi layout slide isi: ${layoutFlow} (tidak ada slide kembar). Slide ${slideCount} WAJIB CTA Closing arsitektur asli gaya ${closingStyle}. Logo Resmi Proyek wajib di setiap slide.`;
+      brief = `[Carousel ${slideCount} slide · Tema: ${theme}] ${cleanPhotoBrief(bp.brief)} ${charNote} Variasi layout slide isi: ${layoutFlow} (tidak ada slide kembar). Slide ${slideCount} WAJIB CTA Closing arsitektur asli gaya ${closingStyle}. Logo Resmi Proyek wajib di setiap slide.`;
     } else {
       format = bp.format === 'Thread / Teks Analisis' ? 'Thread / Teks Analisis' : 'Single Image + Visual Quote';
-      brief = `[Single Poster 1 foto · Tema: ${theme} · Gaya: ${closingStyle}] ${bp.brief} Hook lugas bebas AI-slop + Logo Resmi Proyek di zona aman.`;
+      brief = `[Single Poster 1 foto · Tema: ${theme} · Gaya: ${closingStyle}] ${cleanPhotoBrief(bp.brief)} Hook lugas bebas AI-slop + Logo Resmi Proyek di zona aman.`;
     }
 
     return {
