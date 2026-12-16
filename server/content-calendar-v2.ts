@@ -158,32 +158,34 @@ function pickPointsForArchetype(
   return picked;
 }
 
-function defaultFormatAndSlides(archetype: ContentArchetypeV2): {
+function defaultFormatAndSlides(archetype: ContentArchetypeV2, slideSeed: string): {
   mediaFormat: SlotMediaFormatV2;
   totalSlides: number;
   funnel: SlotFunnelV2;
   needsHumanCharacter: boolean;
   emotionTone?: EmotionToneV2;
 } {
+  // Aturan wajib: setiap Carousel (> 1 foto) memakai jumlah slide acak deterministik 3..5 slide
+  const randomCarouselSlides = 3 + (fnv1aHash(`${slideSeed}:slides`) % 3); // 3, 4, atau 5
   switch (archetype) {
     case 'HUMAN_EMOTION_HOOK':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
     case 'SPLIT_THIS_OR_THAT':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'MYTH_VS_FACT':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
     case 'CHECKLIST_SAVEABLE':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
     case 'POV_RELATABLE_STORY':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'ARCHITECTURAL_LIFESTYLE':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
     case 'BOFU_OFFER_CLOSING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'BOFU', needsHumanCharacter: false };
     case 'HOLIDAY_GREETING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'HOLIDAY_CAROUSEL':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'WEEKLY_VIDEO':
       return { mediaFormat: 'VIDEO', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
   }
@@ -255,8 +257,9 @@ export function buildContentCalendarV2(params: {
     const weeklyVideo = pickWeeklyVideoSlot(params.projectId, weekIndex, params.startDateIso);
     const isVideoDay = weeklyVideo.dayOffsetInWeek === dayOffsetInWeek;
 
-    // Pick 3 distinct archetypes for the 3 sessions of this day
+    // Pick 3 distinct archetypes for the 3 sessions of this day (maksimal 2 sesi CAROUSEL > 1 foto per hari)
     const dayArchetypes: ContentArchetypeV2[] = [];
+    let dayCarouselCount = 0;
 
     for (const sessionIndex of [1, 2, 3] as const) {
       let archetype: ContentArchetypeV2;
@@ -282,10 +285,20 @@ export function buildContentCalendarV2(params: {
         archetype = finalPool[seed % finalPool.length] || pool[0];
       }
 
+      // Enforce maksimal 2 sesi CAROUSEL (> 1 foto) per hari: jika sesi ke-3 ikut CAROUSEL, ubah ke SINGLE_POSTER
+      const tentativeSpec = defaultFormatAndSlides(archetype, `${params.projectId}:${dateIso}:s${sessionIndex}`);
+      if (tentativeSpec.mediaFormat === 'CAROUSEL' && dayCarouselCount >= 2) {
+        const singleFallback: ContentArchetypeV2 = !dayArchetypes.includes('BOFU_OFFER_CLOSING')
+          ? 'BOFU_OFFER_CLOSING'
+          : 'SPLIT_THIS_OR_THAT';
+        archetype = singleFallback;
+      }
+
       if (sessionIndex === 1) prevSesi1Archetype = archetype;
       dayArchetypes.push(archetype);
 
-      const spec = defaultFormatAndSlides(archetype);
+      const spec = defaultFormatAndSlides(archetype, `${params.projectId}:${dateIso}:s${sessionIndex}`);
+      if (spec.mediaFormat === 'CAROUSEL') dayCarouselCount += 1;
       const pointsNeeded = spec.totalSlides > 1 ? 3 : 2;
       const sourceLoveLetterPoints = pickPointsForArchetype(
         params.loveLetterPoints,

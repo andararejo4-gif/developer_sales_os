@@ -134,10 +134,11 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       expect(humanSlot && archSlot && splitSlot && holidaySlot).toBeTruthy();
       if (!humanSlot || !archSlot || !splitSlot || !holidaySlot) return;
 
-      // 1) Human 5-slide carousel: logo on every slide, no consecutive duplicate layoutVariant or logo combo, safe sky stretch
+      // 1) Human carousel (3..5 slide acak): logo on every slide, no consecutive duplicate layoutVariant or logo combo, safe sky stretch
       const hScript = await generateArchetypeScriptWithAi({ slot: humanSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
       const hImages = buildArchetypeNanoBananaPrompts({ slot: humanSlot, script: hScript, projectName: 'The Park Townhouse' });
-      expect(hImages.length).toBe(5);
+      expect(hImages.length).toBeGreaterThanOrEqual(3);
+      expect(hImages.length).toBeLessThanOrEqual(5);
       for (let i = 0; i < hImages.length; i += 1) {
         const img = hImages[i];
         expect(['top-left', 'top-center', 'top-right']).toContain(img.meta.logoPosition);
@@ -167,7 +168,7 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       const aScript = await generateArchetypeScriptWithAi({ slot: archSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
       const aImages = buildArchetypeNanoBananaPrompts({ slot: archSlot, script: aScript, projectName: 'The Park Townhouse' });
       const uniquePovs = new Set(aImages.map((img) => img.meta.pov).filter(Boolean));
-      expect(uniquePovs.size).toBeGreaterThanOrEqual(4);
+      expect(uniquePovs.size).toBeGreaterThanOrEqual(Math.min(3, aImages.length));
 
       // 3) Split This-or-That: logo di top-center & allowSkyStretch false
       const sScript = await generateArchetypeScriptWithAi({ slot: splitSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
@@ -218,9 +219,9 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
         }
       }
 
-      // 2) Uji 6 slot carousel berbeda: tema berganti-ganti, layout Slide 2..4 100% unik dalam 1 carousel,
-      //    dan Slide 5 Closing bergantian antara cardless megah & card super megah (tetap wajib ada logo!)
-      const multiSlots = slots.filter((s) => s.totalSlides >= 5).slice(0, 6);
+      // 2) Uji 6 slot carousel berbeda: tema berganti-ganti, layout Slide 2..N-1 100% unik dalam 1 carousel,
+      //    dan Slide Terakhir Closing bergantian antara cardless megah & card super megah (tetap wajib ada logo!)
+      const multiSlots = slots.filter((s) => s.totalSlides >= 3).slice(0, 6);
       expect(multiSlots.length).toBeGreaterThanOrEqual(4);
 
       const usedThemes: any[] = [];
@@ -269,5 +270,26 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
     } finally {
       if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
     }
+  });
+
+  test('ATURAN CAROUSEL HARIAN: maksimal 2 sesi carousel (>1 foto) per hari & jumlah slide acak 3-5 per carousel', () => {
+    const allDates = Array.from(new Set(slots.map((s) => s.dateIso)));
+    const seenSlideCounts = new Set<number>();
+
+    for (const dateIso of allDates) {
+      const daySlots = slots.filter((s) => s.dateIso === dateIso);
+      const carousels = daySlots.filter((s) => s.mediaFormat === 'CAROUSEL' || s.totalSlides > 1);
+      expect(carousels.length).toBeLessThanOrEqual(2);
+      for (const c of carousels) {
+        expect(c.totalSlides).toBeGreaterThanOrEqual(3);
+        expect(c.totalSlides).toBeLessThanOrEqual(5);
+        seenSlideCounts.add(c.totalSlides);
+      }
+    }
+
+    // Pastikan rentang 3, 4, dan 5 slide benar-benar terdistribusi (bukan statis 1 angka)
+    expect(seenSlideCounts.has(3)).toBe(true);
+    expect(seenSlideCounts.has(4)).toBe(true);
+    expect(seenSlideCounts.has(5)).toBe(true);
   });
 });
