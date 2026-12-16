@@ -46,6 +46,8 @@ import {
   type ProjectClusterInput,
   type ProjectUnitRow,
 } from './project-intelligence';
+import { startDriveTokenKeepAliveScheduler } from './gdrive-client';
+import { handleContentBankRoute } from './content-bank-routes';
 
 const CORE_PROJECT_AI_STAGES = [
   'surat_cinta_99',
@@ -1998,6 +2000,7 @@ const server = http.createServer(async (req, res) => {
       pathname.startsWith('/c/') ||
       pathname.startsWith('/api/se/media/') ||
       pathname === '/api/se/social/callback' ||
+      pathname === '/api/content-bank/oauth/callback' ||
       pathname.startsWith('/api/payments/checkout/') ||
       (pathname === '/api/payments/midtrans/webhook' && req.method === 'POST') ||
       pathname === '/api/creators/f104/metrics-webhook';
@@ -2034,6 +2037,21 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Akun Pemilik Lahan KSO bersifat Read-Only (hanya baca).' });
         return;
       }
+    }
+
+    // 1c. BANK KONTEN (GOOGLE DRIVE BYOS)
+    if (pathname.startsWith('/api/content-bank/')) {
+      const handled = await handleContentBankRoute({
+        req,
+        res,
+        url: parsedUrl,
+        pathname,
+        user,
+        sql,
+        sendJson,
+        readJsonBody,
+      });
+      if (handled) return;
     }
 
     // 2. DASHBOARD SE REAL DATA
@@ -15911,6 +15929,7 @@ server.listen(PORT, '127.0.0.1', () => {
     .then(() => {
       startContentMediaScheduler();
       startNurtureScheduler();
+      startDriveTokenKeepAliveScheduler(sql);
     })
     .catch((err) => {
       console.error('[DB] Gagal memastikan tabel SE Ops:', err);
