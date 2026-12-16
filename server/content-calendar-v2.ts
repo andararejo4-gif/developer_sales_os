@@ -165,27 +165,30 @@ function defaultFormatAndSlides(archetype: ContentArchetypeV2, slideSeed: string
   needsHumanCharacter: boolean;
   emotionTone?: EmotionToneV2;
 } {
-  // Aturan wajib: setiap Carousel (> 1 foto) memakai jumlah slide acak deterministik 3..5 slide
-  const randomCarouselSlides = 3 + (fnv1aHash(`${slideSeed}:slides`) % 3); // 3, 4, atau 5
+  // Aturan wajib:
+  // - Carousel Tema Edukasi (HUMAN_EMOTION_HOOK, MYTH_VS_FACT, CHECKLIST_SAVEABLE): random 5..6 foto (include CTA closing di akhir)
+  // - Carousel Non-Edukasi (POV_RELATABLE_STORY, ARCHITECTURAL_LIFESTYLE, HOLIDAY_CAROUSEL): random 3..5 foto (include CTA closing)
+  const eduCarouselSlides = 5 + (fnv1aHash(`${slideSeed}:edu-slides`) % 2); // 5 atau 6
+  const generalCarouselSlides = 3 + (fnv1aHash(`${slideSeed}:slides`) % 3); // 3, 4, atau 5
   switch (archetype) {
     case 'HUMAN_EMOTION_HOOK':
-      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
     case 'SPLIT_THIS_OR_THAT':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'MYTH_VS_FACT':
-      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
     case 'CHECKLIST_SAVEABLE':
-      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
     case 'POV_RELATABLE_STORY':
-      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: generalCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'ARCHITECTURAL_LIFESTYLE':
-      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: generalCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
     case 'BOFU_OFFER_CLOSING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'BOFU', needsHumanCharacter: false };
     case 'HOLIDAY_GREETING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'HOLIDAY_CAROUSEL':
-      return { mediaFormat: 'CAROUSEL', totalSlides: randomCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: generalCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'WEEKLY_VIDEO':
       return { mediaFormat: 'VIDEO', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
   }

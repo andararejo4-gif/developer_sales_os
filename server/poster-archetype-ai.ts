@@ -473,29 +473,65 @@ function buildGroundedFallbackScript(slot: CalendarSlotV2, projectName: string):
     };
   }
 
+  const clipWords = (text: string, maxChars: number) => {
+    const clean = sanitizeHookText(text);
+    if (clean.length <= maxChars) return clean;
+    const cut = clean.slice(0, maxChars);
+    const lastSpace = cut.lastIndexOf(' ');
+    return (lastSpace > 10 ? cut.slice(0, lastSpace) : cut).trim();
+  };
+
   // Multi-slide Carousel (WAJIB akhiri dengan Slide CTA Closing Arsitektur!)
   const total = Math.max(2, slot.totalSlides);
+  const coverByArchetype: Record<string, { top: string; hi: string; body: string }> = {
+    HUMAN_EMOTION_HOOK: {
+      top: 'Takut Beli Rumah',
+      hi: 'Malah Boncos?',
+      body: 'Salah pilih lokasi, biaya tersembunyi, atau SHM belum pecah bikin pusing.',
+    },
+    MYTH_VS_FACT: {
+      top: 'Jangan KPR Dulu',
+      hi: 'Sebelum Cek Ini',
+      body: 'Banyak pembeli pemula kejebak mitos DP murah tanpa cek legalitas.',
+    },
+    CHECKLIST_SAVEABLE: {
+      top: 'Wajib Cek Ini',
+      hi: 'Sebelum Booking',
+      body: 'Simpan checklist singkat ini biar nggak salah pilih rumah keluarga.',
+    },
+    POV_RELATABLE_STORY: {
+      top: 'Pulang Kerja',
+      hi: 'Langsung Adem',
+      body: 'Beda rasanya tinggal di cluster tenang yang dekat semua fasilitas.',
+    },
+    ARCHITECTURAL_LIFESTYLE: {
+      top: 'Bedah Detail',
+      hi: '2 Lantai Japandi',
+      body: 'Dari sirkulasi udara silang, garasi dalam, sampai akses satu pintu.',
+    },
+  };
+  const cov = coverByArchetype[slot.archetype] || coverByArchetype.HUMAN_EMOTION_HOOK;
   const slides: AiCarouselSlideScript[] = [
     {
       slideNumber: 1,
       role: 'COVER_HOOK',
-      hookTop: slot.holiday ? slot.holiday.greetingHeadline.slice(0, 26) : 'Takut Beli Rumah...',
-      hookHighlight: slot.holiday ? 'Momen Hangat Keluarga' : 'Malah Bikin Pusing?',
-      bodyCopy: 'Salah pilih lokasi, biaya tak terduga, atau legalitas belum jelas.',
+      hookTop: slot.holiday ? clipWords(slot.holiday.greetingHeadline, 26) : cov.top,
+      hookHighlight: slot.holiday ? 'Momen Hangat Keluarga' : cov.hi,
+      bodyCopy: cov.body,
       visualDirection:
         slot.characterPersona ||
-        'Wanita Indonesia usia 28 tahun berkemeja linen krem duduk di meja kayu terang dekat jendela, ekspresi berpikir relatable',
+        'Attractive young Indonesian woman (27yo) with sleek shoulder-length dark brown hair in a cream linen blazer at a sunlit oak desk (NO hijab)',
     },
   ];
 
-  const midPoints = [p1, p2, p3];
+  const midPoints = [p1, p2, p3, ...(slot.sourceLoveLetterPoints.slice(3))];
   for (let i = 2; i < total; i += 1) {
     const pt = midPoints[(i - 2) % midPoints.length];
     slides.push({
       slideNumber: i,
       role: 'EDUCATION_POINT',
-      hookTop: `0${i - 1}. ${pt.title.slice(0, 32)}`,
-      bodyCopy: pt.copy.slice(0, 90),
+      hookTop: `0${i - 1}. ${clipWords(pt.title, 30)}`,
+      bodyCopy: clipWords(pt.copy, 88),
       visualDirection: 'Clean bright Indonesian home editorial lifestyle scene with soft natural daylight and ample negative space for text',
     });
   }

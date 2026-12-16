@@ -322,7 +322,8 @@ export function generateContentCalendarSlots(
       format = funnelStage === 'MOFU' ? 'Video Walkthrough / Room Tour' : 'Reels / Video Pendek';
       brief = `[Video Mingguan 1x/minggu · 15-25 dtk · Tema ${theme}] ${bp.brief} Outro resmi + Logo Resmi Proyek.`;
     } else if (isCarouselSlot) {
-      const slideCount = 3 + (slotSeed % 3); // Random deterministik 3, 4, atau 5 slide
+      // Tema Edukasi (TOFU): random 5-6 foto (include CTA di akhir); Non-Edukasi (MOFU/BOFU): random 3-5 foto
+      const slideCount = funnelStage === 'TOFU' ? 5 + (slotSeed % 2) : 3 + (slotSeed % 3);
       format = 'Carousel Edukasi';
       const charNote = funnelStage === 'TOFU'
         ? 'Cover karakter wanita modern Indonesia photogenic (non-hijab) ekspresi natural + hook lugas anti-AI.'

@@ -134,11 +134,11 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       expect(humanSlot && archSlot && splitSlot && holidaySlot).toBeTruthy();
       if (!humanSlot || !archSlot || !splitSlot || !holidaySlot) return;
 
-      // 1) Human carousel (3..5 slide acak): logo on every slide, no consecutive duplicate layoutVariant or logo combo, safe sky stretch
+      // 1) Human carousel (Tema Edukasi -> 5..6 slide acak include CTA): logo on every slide, no consecutive duplicate layoutVariant or logo combo, safe sky stretch
       const hScript = await generateArchetypeScriptWithAi({ slot: humanSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
       const hImages = buildArchetypeNanoBananaPrompts({ slot: humanSlot, script: hScript, projectName: 'The Park Townhouse' });
-      expect(hImages.length).toBeGreaterThanOrEqual(3);
-      expect(hImages.length).toBeLessThanOrEqual(5);
+      expect(hImages.length).toBeGreaterThanOrEqual(5);
+      expect(hImages.length).toBeLessThanOrEqual(6);
       for (let i = 0; i < hImages.length; i += 1) {
         const img = hImages[i];
         expect(['top-left', 'top-center', 'top-right']).toContain(img.meta.logoPosition);
@@ -272,24 +272,31 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
     }
   });
 
-  test('ATURAN CAROUSEL HARIAN: maksimal 2 sesi carousel (>1 foto) per hari & jumlah slide acak 3-5 per carousel', () => {
+  test('ATURAN CAROUSEL HARIAN: maksimal 2 sesi carousel (>1 foto) per hari, Tema Edukasi 5-6 slide & non-edukasi 3-5 slide', () => {
     const allDates = Array.from(new Set(slots.map((s) => s.dateIso)));
-    const seenSlideCounts = new Set<number>();
+    const eduArchetypes = new Set(['HUMAN_EMOTION_HOOK', 'MYTH_VS_FACT', 'CHECKLIST_SAVEABLE']);
+    const seenEduSlides = new Set<number>();
+    const seenOtherSlides = new Set<number>();
 
     for (const dateIso of allDates) {
       const daySlots = slots.filter((s) => s.dateIso === dateIso);
       const carousels = daySlots.filter((s) => s.mediaFormat === 'CAROUSEL' || s.totalSlides > 1);
       expect(carousels.length).toBeLessThanOrEqual(2);
       for (const c of carousels) {
-        expect(c.totalSlides).toBeGreaterThanOrEqual(3);
-        expect(c.totalSlides).toBeLessThanOrEqual(5);
-        seenSlideCounts.add(c.totalSlides);
+        if (eduArchetypes.has(c.archetype)) {
+          expect(c.totalSlides).toBeGreaterThanOrEqual(5);
+          expect(c.totalSlides).toBeLessThanOrEqual(6);
+          seenEduSlides.add(c.totalSlides);
+        } else {
+          expect(c.totalSlides).toBeGreaterThanOrEqual(3);
+          expect(c.totalSlides).toBeLessThanOrEqual(5);
+          seenOtherSlides.add(c.totalSlides);
+        }
       }
     }
 
-    // Pastikan rentang 3, 4, dan 5 slide benar-benar terdistribusi (bukan statis 1 angka)
-    expect(seenSlideCounts.has(3)).toBe(true);
-    expect(seenSlideCounts.has(4)).toBe(true);
-    expect(seenSlideCounts.has(5)).toBe(true);
+    expect(seenEduSlides.has(5)).toBe(true);
+    expect(seenEduSlides.has(6)).toBe(true);
+    expect(seenOtherSlides.size).toBeGreaterThanOrEqual(2);
   });
 });

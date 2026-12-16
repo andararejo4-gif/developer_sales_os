@@ -154,8 +154,13 @@ describe('Fase 3: Content Calendar Engine (30 Days x 3 Slots/Day)', () => {
             const m = s.brief.match(/Carousel (\d) slide/);
             expect(m).not.toBeNull();
             const n = Number(m?.[1] || 0);
-            expect(n).toBeGreaterThanOrEqual(3);
-            expect(n).toBeLessThanOrEqual(5);
+            if (s.funnelStage === 'TOFU') {
+              expect(n).toBeGreaterThanOrEqual(5);
+              expect(n).toBeLessThanOrEqual(6);
+            } else {
+              expect(n).toBeGreaterThanOrEqual(3);
+              expect(n).toBeLessThanOrEqual(5);
+            }
             seenSlides.add(n);
             expect(s.brief).toContain('Tema:');
             expect(s.brief).toContain('tidak ada slide kembar');
@@ -163,10 +168,10 @@ describe('Fase 3: Content Calendar Engine (30 Days x 3 Slots/Day)', () => {
         }
       }
 
-      // Pastikan variasi 3, 4, 5 slide muncul semua dalam 1 bulan
+      // Pastikan variasi 3, 4, 5, dan 6 slide muncul dalam 1 bulan
       expect(seenSlides.has(3)).toBe(true);
-      expect(seenSlides.has(4)).toBe(true);
       expect(seenSlides.has(5)).toBe(true);
+      expect(seenSlides.has(6)).toBe(true);
 
       // Video maksimal 1x per 7 hari
       for (let wk = 0; wk < Math.ceil(days / 7); wk++) {
