@@ -1883,12 +1883,19 @@ export default function App() {
     typeof window !== 'undefined' &&
     (window.location.pathname === '/privacy-policy' ||
       window.location.pathname === '/kebijakan-privasi' ||
-      window.location.pathname === '/terms')
+      window.location.pathname === '/terms' ||
+      window.location.pathname === '/terms-of-service' ||
+      window.location.pathname === '/terms-and-conditions' ||
+      window.location.pathname === '/syarat-ketentuan')
   ) {
-    const mode = window.location.pathname === '/terms' ? 'terms' : 'privacy';
+    const isTermsRoute =
+      window.location.pathname === '/terms' ||
+      window.location.pathname === '/terms-of-service' ||
+      window.location.pathname === '/terms-and-conditions' ||
+      window.location.pathname === '/syarat-ketentuan';
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#0B1120]" />}>
-        <PrivacyPolicyPage mode={mode} />
+        <PrivacyPolicyPage mode={isTermsRoute ? 'terms' : 'privacy'} />
       </Suspense>
     );
   }

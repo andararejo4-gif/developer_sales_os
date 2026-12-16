@@ -59,37 +59,119 @@ export const PrivacyPolicyPage: React.FC<PrivacyPolicyPageProps> = ({ mode = 'pr
             <section className="space-y-3 text-sm leading-relaxed text-slate-300">
               <h2 className="text-lg font-semibold text-white">1. Ruang Lingkup Layanan</h2>
               <p>
-                Developer Sales OS adalah platform perangkat lunak berbasis cloud (SaaS) untuk operasional
-                penjualan, manajemen prospek (CRM), katalog unit, laporan tim, dan Bank Konten media bagi
-                perusahaan pengembang properti (tenant).
+                <strong>Developer Sales OS</strong> adalah platform perangkat lunak berbasis cloud (SaaS) yang
+                dirancang khusus untuk operasional penjualan, manajemen prospek (CRM), pengelolaan unit, laporan
+                kinerja tim, dan <strong>Bank Konten</strong> media bagi perusahaan pengembang properti (tenant).
+                Dengan mengakses atau menggunakan layanan di <span className="text-amber-400">{appDomain}</span>,
+                Anda menyetujui untuk terikat oleh Syarat &amp; Ketentuan ini.
               </p>
             </section>
 
             <section className="space-y-3 text-sm leading-relaxed text-slate-300">
-              <h2 className="text-lg font-semibold text-white">2. Kepemilikan Data &amp; Penyimpanan Media (Google Drive)</h2>
-              <p>
-                Seluruh berkas media (foto, video, brosur PDF, dan dokumen pemasaran) yang diunggah melalui
-                fitur Bank Konten tetap menjadi milik penuh perusahaan pengembang (tenant) dan disimpan langsung
-                di akun Google Drive yang dihubungkan secara sukarela oleh administrator tenant.
-              </p>
-            </section>
-
-            <section className="space-y-3 text-sm leading-relaxed text-slate-300">
-              <h2 className="text-lg font-semibold text-white">3. Tanggung Jawab Pengguna</h2>
+              <h2 className="text-lg font-semibold text-white">2. Akun, Tenant, &amp; Hak Akses Berbasis Peran (RBAC)</h2>
               <ul className="list-disc space-y-1.5 pl-5">
-                <li>Menjaga kerahasiaan akun login, peran akses (RBAC), dan perangkat tim.</li>
-                <li>Memastikan konten yang diunggah tidak melanggar hak cipta atau hukum yang berlaku.</li>
-                <li>Mengelola kuota penyimpanan dan izin akses akun Google Drive yang dihubungkan.</li>
+                <li>
+                  Setiap perusahaan pengembang beroperasi dalam lingkungan data yang terisolasi per{' '}
+                  <code>tenant_id</code>.
+                </li>
+                <li>
+                  Administrator tenant (Direksi, Admin, IT, Digital Marketing) bertanggung jawab mengelola akun
+                  pengguna tim (SM, TL, SE, dan mitra) serta menjaga kerahasiaan kredensial login.
+                </li>
+                <li>
+                  Pengguna wajib memberikan informasi akun yang akurat dan segera melaporkan jika terjadi akses
+                  tidak sah pada akun mereka.
+                </li>
               </ul>
             </section>
 
             <section className="space-y-3 text-sm leading-relaxed text-slate-300">
-              <h2 className="text-lg font-semibold text-white">4. Pemutusan Integrasi &amp; Pembatalan</h2>
+              <h2 className="text-lg font-semibold text-white">3. Kepemilikan Data &amp; Integrasi Google Drive (BYOS)</h2>
+              <ul className="list-disc space-y-1.5 pl-5">
+                <li>
+                  Seluruh berkas media (foto, video, brosur PDF, dan dokumen pemasaran) yang diunggah melalui
+                  fitur <strong>Bank Konten</strong> tetap menjadi milik penuh perusahaan pengembang (tenant) dan
+                  disimpan langsung di akun Google Drive yang dihubungkan secara sukarela oleh administrator
+                  tenant.
+                </li>
+                <li>
+                  Developer Sales OS hanya menggunakan izin terbatas Google Drive API (
+                  <code className="rounded bg-slate-800 px-1.5 py-0.5 text-xs text-amber-300">drive.file</code>)
+                  untuk mengelola folder dan berkas yang dibuat oleh aplikasi ini atau dipilih langsung oleh
+                  pengguna.
+                </li>
+                <li>
+                  Kuota penyimpanan, pengaturan berbagi eksternal di luar aplikasi, serta kepatuhan terhadap{' '}
+                  <em>Google Terms of Service</em> sepenuhnya berada di bawah kendali pemilik akun Google Drive
+                  yang dihubungkan.
+                </li>
+              </ul>
+            </section>
+
+            <section className="space-y-3 text-sm leading-relaxed text-slate-300">
+              <h2 className="text-lg font-semibold text-white">4. Penggunaan yang Diperbolehkan &amp; Larangan</h2>
+              <p>Pengguna dilarang menggunakan Developer Sales OS untuk:</p>
+              <ul className="list-disc space-y-1.5 pl-5">
+                <li>Mengunggah konten yang melanggar hukum, hak cipta, merek dagang, atau privasi pihak ketiga.</li>
+                <li>Menyebarkan malware, skrip berbahaya, atau mencoba menembus isolasi data antar-tenant.</li>
+                <li>Menyalahgunakan integrasi API pihak ketiga di luar tujuan operasional penjualan properti.</li>
+              </ul>
+            </section>
+
+            <section className="space-y-3 text-sm leading-relaxed text-slate-300">
+              <h2 className="text-lg font-semibold text-white">5. Ketersediaan Layanan &amp; Batasan Tanggung Jawab</h2>
+              <p>
+                Kami berupaya menjaga ketersediaan layanan secara optimal, namun tidak bertanggung jawab atas
+                gangguan yang disebabkan oleh layanan pihak ketiga (termasuk pemadaman Google Drive API,
+                pencabutan akses token oleh pemilik akun Google, atau gangguan jaringan internet pengguna).
+                Penghapusan berkas melalui Bank Konten memindahkan file ke folder <em>Sampah (Trash)</em> Google
+                Drive guna meminimalkan risiko kehilangan data permanen.
+              </p>
+            </section>
+
+            <section className="space-y-3 text-sm leading-relaxed text-slate-300">
+              <h2 className="text-lg font-semibold text-white">6. Pemutusan Integrasi &amp; Pengakhiran Layanan</h2>
               <p>
                 Administrator tenant dapat memutus integrasi Google Drive kapan saja melalui menu{' '}
-                <strong>Bank Konten &rarr; Pengaturan Google Drive</strong> atau langsung melalui halaman izin
-                akun Google. Pemutusan integrasi tidak menghapus file yang sudah tersimpan di Google Drive Anda.
+                <strong>Bank Konten &rarr; Pengaturan Google Drive</strong> atau langsung melalui{' '}
+                <a
+                  href="https://myaccount.google.com/permissions"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-amber-400 underline hover:text-amber-300"
+                >
+                  myaccount.google.com/permissions
+                </a>
+                . Pemutusan integrasi akan mencabut token akses tersimpan dan <strong>tidak</strong> menghapus
+                berkas media yang sudah tersimpan di Google Drive Anda.
               </p>
+            </section>
+
+            <section className="space-y-3 text-sm leading-relaxed text-slate-300">
+              <h2 className="text-lg font-semibold text-white">7. Perubahan Ketentuan</h2>
+              <p>
+                Developer Sales OS dapat memperbarui Syarat &amp; Ketentuan ini sewaktu-waktu untuk menyesuaikan
+                dengan pengembangan fitur atau regulasi yang berlaku. Tanggal pembaruan terbaru selalu ditampilkan
+                di bagian atas halaman ini.
+              </p>
+            </section>
+
+            <section className="space-y-3 border-t border-slate-800 pt-6 text-sm leading-relaxed text-slate-300">
+              <h2 className="flex items-center gap-2 text-lg font-semibold text-white">
+                <Mail className="h-5 w-5 text-amber-400" />
+                8. Kontak Resmi
+              </h2>
+              <div className="rounded-lg border border-slate-800 bg-slate-900/60 p-4 text-xs text-slate-300">
+                <div>
+                  <strong>Platform:</strong> Developer Sales OS
+                </div>
+                <div className="mt-1">
+                  <strong>Website:</strong> {appDomain}
+                </div>
+                <div className="mt-1">
+                  <strong>Email Dukungan:</strong> support@giivepro.com
+                </div>
+              </div>
             </section>
           </article>
         ) : (

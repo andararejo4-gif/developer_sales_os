@@ -1232,14 +1232,25 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                 </div>
               )}
               <div className="flex items-center justify-between pt-1">
-                <a
-                  href="/privacy-policy"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-[11px] text-amber-600 underline dark:text-amber-400"
-                >
-                  Lihat Kebijakan Privasi Google Drive
-                </a>
+                <div className="flex items-center gap-3 text-[11px]">
+                  <a
+                    href="/privacy-policy"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-amber-600 underline dark:text-amber-400"
+                  >
+                    Kebijakan Privasi
+                  </a>
+                  <span className="text-slate-400">&middot;</span>
+                  <a
+                    href="/terms-of-service"
+                    target="_blank"
+                    rel="noreferrer"
+                    className="text-amber-600 underline dark:text-amber-400"
+                  >
+                    Syarat &amp; Ketentuan
+                  </a>
+                </div>
                 <button
                   type="button"
                   disabled={busyConnAction || !config.configured}
