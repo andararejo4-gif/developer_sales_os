@@ -3,6 +3,16 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-352 | 2026-12-16 | Fix Loader `.env` OAuth Google Drive di PM2 & Redesign UI Bank Konten (Light/Dark Semantic + Mobile-First Antislop)
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades` `https://developerproperti.giivepro.com/bank-konten`)
+- Ubah:
+  - `server/gdrive-client.ts`: tambah `ensureDriveEnvLoaded()` membaca langsung `GOOGLE_DRIVE_*` & `DRIVE_TOKEN_*` dari `.env` agar `configured: true` selalu terdeteksi meski `pm2` hanya menyimpan `DATABASE_URL`.
+  - `src/components/ContentBankPage.tsx`: ganti seluruh kelas `dark:slate-*` (yang bentrok dengan OS dark mode) ke token semantik `src/index.css` (`bg-white`, `bg-sandstone`, `text-espresso`, `text-warmmuted`, `border-warmborder`, `bg-terracotta`), inisialisasi `canManageDrive` langsung dari `userRole` (`IT`, `ADMIN`, `DM`, `DIREKSI`, `SUPERADMIN_IT`), rapikan empty state, tap target `>= 44px` mobile, kategori scrollable horizontal, & modal `92dvh` bottom-sheet di mobile.
+- Alasan/keputusan: sebelumnya `server/db.ts` melewati `process.loadEnvFile()` karena `DATABASE_URL` sudah ada di `pm2`, membuat kredensial OAuth tidak terdeteksi untuk akun IT; selain itu kelas `dark:` bawaan Tailwind terpicu Windows Dark Mode saat tema app sedang Light Mode.
+- Verifikasi: `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (`9.34 MB`) + `node --check`, `rtk bun run build` (`✓ built in 6.06s`), deploy `hades` & `/api/health` OK.
+- Berikutnya: uji login akun `it@andararejomakmur.co.id` di `/bank-konten` -> klik `Pengaturan Google Drive` -> hubungkan Drive -> uji upload & preview di desktop + mobile (mode siang & malam).
+
 ## P-351 | 2026-12-16 | Fitur Bank Konten Google Drive BYOS (Multi-Proyek Fleksibel, SE Upload, Hook Kalender Konten, & Privacy Policy Publik)
 - Oleh: Hades (Main)
 - Status: selesai (live di `hades` `https://developerproperti.giivepro.com`; migrasi `0061` terpasang)

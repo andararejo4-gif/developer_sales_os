@@ -1,5 +1,36 @@
 import crypto from 'node:crypto';
+import fsSync from 'node:fs';
+import path from 'node:path';
 import type postgres from 'postgres';
+
+let driveEnvLoaded = false;
+function ensureDriveEnvLoaded(): void {
+  if (driveEnvLoaded && process.env.GOOGLE_DRIVE_CLIENT_ID && process.env.GOOGLE_DRIVE_CLIENT_SECRET) {
+    return;
+  }
+  driveEnvLoaded = true;
+  try {
+    const envPath = path.resolve(process.cwd(), '.env');
+    if (!fsSync.existsSync(envPath)) return;
+    const raw = fsSync.readFileSync(envPath, 'utf8');
+    for (const line of raw.split(/\r?\n/)) {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith('#')) continue;
+      const eqIdx = trimmed.indexOf('=');
+      if (eqIdx <= 0) continue;
+      const key = trimmed.slice(0, eqIdx).trim();
+      if (!/^(GOOGLE_DRIVE_|DRIVE_TOKEN_)/.test(key)) continue;
+      if (process.env[key]) continue;
+      let val = trimmed.slice(eqIdx + 1).trim();
+      if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+        val = val.slice(1, -1);
+      }
+      process.env[key] = val;
+    }
+  } catch {
+    // ignore
+  }
+}
 
 const GOOGLE_OAUTH_AUTH_URL = 'https://accounts.google.com/o/oauth2/v2/auth';
 const GOOGLE_OAUTH_TOKEN_URL = 'https://oauth2.googleapis.com/token';
@@ -50,6 +81,7 @@ export interface DriveConfigStatus {
 }
 
 export function getGoogleDriveConfig(): DriveConfigStatus {
+  ensureDriveEnvLoaded();
   const clientId = String(process.env.GOOGLE_DRIVE_CLIENT_ID || '').trim();
   const clientSecret = String(process.env.GOOGLE_DRIVE_CLIENT_SECRET || '').trim();
   const redirectUri = String(
@@ -67,6 +99,7 @@ export function getGoogleDriveConfig(): DriveConfigStatus {
 }
 
 function getEncryptionKey(): Buffer {
+  ensureDriveEnvLoaded();
   const raw =
     String(process.env.DRIVE_TOKEN_ENCRYPTION_KEY || '').trim() ||
     String(process.env.JWT_SECRET || '').trim() ||

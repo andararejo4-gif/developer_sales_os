@@ -19,7 +19,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   X,
-  Sparkles,
+  Calendar,
   ExternalLink,
   Plus,
   Link2,
@@ -38,6 +38,26 @@ const CONTENT_CATEGORIES = [
 ] as const;
 
 const FUNNEL_STAGES = ['TOFU', 'MOFU', 'BOFU'] as const;
+
+const MANAGE_DRIVE_ROLES = new Set([
+  'SUPERADMIN_IT',
+  'SUPERADMIN',
+  'DIREKSI',
+  'ADMIN',
+  'IT',
+  'DIGITAL_MARKETING',
+]);
+
+const DELETE_ANY_ROLES = new Set([
+  'SUPERADMIN_IT',
+  'SUPERADMIN',
+  'DIREKSI',
+  'ADMIN',
+  'IT',
+  'DIGITAL_MARKETING',
+  'SM',
+  'SALES_MANAGER',
+]);
 
 interface DriveConnectionSummary {
   id: string;
@@ -125,17 +145,17 @@ const AuthenticatedThumb: React.FC<{ item: ContentBankItem }> = ({ item }) => {
   }
 
   return (
-    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-slate-900/40 text-slate-400">
+    <div className="flex h-full w-full flex-col items-center justify-center gap-1.5 bg-sandstone text-warmmuted">
       {item.mediaType === 'VIDEO' ? (
-        <Film className="h-8 w-8 text-amber-400" />
+        <Film className="h-8 w-8 text-terracotta" />
       ) : item.mediaType === 'PDF' ? (
-        <FileText className="h-8 w-8 text-rose-400" />
+        <FileText className="h-8 w-8 text-rose-600" />
       ) : item.mediaType === 'IMAGE' ? (
-        <ImageIcon className="h-8 w-8 text-sky-400" />
+        <ImageIcon className="h-8 w-8 text-sky-600" />
       ) : (
-        <FileIcon className="h-8 w-8 text-slate-400" />
+        <FileIcon className="h-8 w-8 text-warmmuted" />
       )}
-      <span className="text-[10px] font-semibold uppercase tracking-wider">{item.mediaType}</span>
+      <span className="text-[10px] font-bold uppercase tracking-wider">{item.mediaType}</span>
     </div>
   );
 };
@@ -144,21 +164,23 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
   projectId,
   projectName,
   projects,
+  userRole,
   userEmail,
 }) => {
+  const normalizedRole = String(userRole || '').toUpperCase();
   const [config, setConfig] = useState<{
     configured: boolean;
     redirectUri: string;
     canManageDrive: boolean;
     canUpload: boolean;
     canDeleteAny: boolean;
-  }>({
+  }>(() => ({
     configured: false,
     redirectUri: 'https://developerproperti.giivepro.com/api/content-bank/oauth/callback',
-    canManageDrive: false,
+    canManageDrive: MANAGE_DRIVE_ROLES.has(normalizedRole),
     canUpload: true,
-    canDeleteAny: false,
-  });
+    canDeleteAny: DELETE_ANY_ROLES.has(normalizedRole),
+  }));
 
   const [activeConnection, setActiveConnection] = useState<{
     id: string;
@@ -229,9 +251,9 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
         setConfig({
           configured: Boolean(cfg.configured),
           redirectUri: String(cfg.redirectUri || ''),
-          canManageDrive: Boolean(cfg.capabilities?.canManageDrive),
+          canManageDrive: Boolean(cfg.capabilities?.canManageDrive) || MANAGE_DRIVE_ROLES.has(normalizedRole),
           canUpload: Boolean(cfg.capabilities?.canUpload),
-          canDeleteAny: Boolean(cfg.capabilities?.canDeleteAny),
+          canDeleteAny: Boolean(cfg.capabilities?.canDeleteAny) || DELETE_ANY_ROLES.has(normalizedRole),
         });
       }
       if (itemsRes.ok) {
@@ -248,13 +270,12 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [projectId]);
+  }, [projectId, normalizedRole]);
 
   useEffect(() => {
     void loadAll();
   }, [loadAll]);
 
-  // Handle OAuth callback query params
   useEffect(() => {
     if (typeof window === 'undefined') return;
     const params = new URLSearchParams(window.location.search);
@@ -415,7 +436,6 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
         const file = uploadFiles[i];
         setUploadProgress({ current: i + 1, total: uploadFiles.length, fileName: file.name });
 
-        // 1. Minta resumable upload URL dari backend
         const sessResp = await fetch('/api/content-bank/upload-session', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -431,7 +451,6 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
           throw new Error(sessData.error || `Gagal memulai upload untuk ${file.name}`);
         }
 
-        // 2. Upload langsung dari browser ke Google Drive (zero beban VPS)
         const putResp = await fetch(sessData.uploadUrl, {
           method: 'PUT',
           headers: { 'Content-Type': file.type || 'application/octet-stream' },
@@ -442,7 +461,6 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
           throw new Error(`Upload ke Google Drive gagal untuk ${file.name} (HTTP ${putResp.status})`);
         }
 
-        // 3. Konfirmasi & catat metadata ke PostgreSQL
         const confirmResp = await fetch('/api/content-bank/items/confirm', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -550,385 +568,445 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
     list.includes(pid) ? list.filter((x) => x !== pid) : [...list, pid];
 
   return (
-    <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-stone-200/80 bg-sandstone p-5 dark:border-slate-800 dark:bg-slate-900/70 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            <FolderOpen className="h-5 w-5 text-amber-500" />
-            <h1 className="text-xl font-bold text-slate-900 dark:text-white">Bank Konten</h1>
-            <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
-              {projectName}
-            </span>
+    <div className="mx-auto w-full max-w-6xl space-y-5 pb-20 sm:pb-8">
+      {/* Header Bar — Semantic light/dark surface */}
+      <header className="rounded-2xl border border-warmborder bg-white p-4 sm:p-6">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-terracotta">
+                <FolderOpen className="h-5 w-5" />
+              </div>
+              <h1 className="text-lg font-extrabold tracking-tight text-espresso sm:text-xl">
+                Bank Konten
+              </h1>
+              <span className="inline-flex items-center rounded-lg border border-warmborder bg-sandstone px-2.5 py-0.5 text-xs font-semibold text-espresso">
+                {projectName}
+              </span>
+            </div>
+            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-warmmuted sm:text-sm">
+              Penyimpanan media proyek terpusat di Google Drive perusahaan. Seluruh tim termasuk SE dapat mengunggah, melihat, dan mengunduh materi siap pakai.
+            </p>
           </div>
-          <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
-            Penyimpanan media terpusat proyek berbasis Google Drive perusahaan — semua tim (termasuk SE) dapat mengunggah, melihat, dan mengunduh materi siap pakai.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {activeConnection?.status === 'ACTIVE' && (
-            <>
-              <button
-                type="button"
-                onClick={handleSyncDrive}
-                disabled={syncing}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
-                Sync Drive
-              </button>
-              {config.canUpload && (
+
+          <div className="flex flex-wrap items-center gap-2">
+            {activeConnection?.status === 'ACTIVE' && (
+              <>
                 <button
                   type="button"
-                  onClick={() => setShowUploadModal(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-500 px-3.5 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
+                  onClick={handleSyncDrive}
+                  disabled={syncing}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-warmborder bg-white px-3.5 text-xs font-semibold text-espresso transition hover:bg-sandstone disabled:opacity-50 sm:min-h-[38px] sm:flex-none"
                 >
-                  <Upload className="h-3.5 w-3.5" />
-                  Upload Media
+                  <RefreshCw className={`h-4 w-4 ${syncing ? 'animate-spin' : ''}`} />
+                  <span>Sync Drive</span>
                 </button>
-              )}
-            </>
-          )}
-          {config.canManageDrive && (
-            <button
-              type="button"
-              onClick={() => setShowDriveModal(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              Pengaturan Google Drive
-            </button>
-          )}
+                {config.canUpload && (
+                  <button
+                    type="button"
+                    onClick={() => setShowUploadModal(true)}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl bg-terracotta px-4 text-xs font-bold text-white transition hover:opacity-95 sm:min-h-[38px] sm:flex-none"
+                  >
+                    <Upload className="h-4 w-4" />
+                    <span>Upload Media</span>
+                  </button>
+                )}
+              </>
+            )}
+            {config.canManageDrive && (
+              <button
+                type="button"
+                onClick={() => setShowDriveModal(true)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-terracotta/40 bg-amber-50 px-3.5 text-xs font-bold text-terracotta transition hover:opacity-90 sm:min-h-[38px] sm:w-auto"
+              >
+                <Settings className="h-4 w-4" />
+                <span>Pengaturan Google Drive</span>
+              </button>
+            )}
+          </div>
         </div>
-      </div>
+
+        {/* Inline Drive Connection Summary when connected */}
+        {activeConnection && (
+          <div className="mt-4 flex flex-col gap-2 border-t border-warmborder/70 pt-3.5 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-wrap items-center gap-2">
+              <HardDrive className="h-4 w-4 shrink-0 text-emerald-600" />
+              <span className="font-bold text-espresso">{activeConnection.label}</span>
+              <span className="truncate text-warmmuted">({activeConnection.googleEmail})</span>
+              <span className="rounded-md bg-sandstone px-2 py-0.5 text-[11px] font-semibold text-espresso">
+                {activeConnection.scopeMode === 'ALL_PROJECTS' ? 'Semua Proyek' : 'Proyek Terpilih'}
+              </span>
+              {activeConnection.status === 'RECONNECT_REQUIRED' ? (
+                <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2 py-0.5 text-[11px] font-bold text-rose-700">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Perlu Hubungkan Ulang
+                </span>
+              ) : (
+                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Token Aktif
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-warmmuted">
+              <Calendar className="h-3.5 w-3.5 shrink-0 text-terracotta" />
+              <span>
+                Folder <strong className="text-espresso">Hasil Kalender Konten</strong> siap ({calendarItemsCount} file)
+              </span>
+            </div>
+          </div>
+        )}
+      </header>
 
       {/* Feedback Banner */}
       {banner && (
         <div
-          className={`flex items-center justify-between rounded-xl border px-4 py-3 text-xs font-medium ${
+          role="status"
+          className={`flex items-start justify-between gap-3 rounded-xl border px-4 py-3 text-xs font-medium ${
             banner.type === 'success'
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
-              : 'border-rose-500/30 bg-rose-500/10 text-rose-800 dark:text-rose-200'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-800'
+              : 'border-rose-300 bg-rose-50 text-rose-800'
           }`}
         >
-          <div className="flex items-center gap-2">
-            {banner.type === 'success' ? <CheckCircle2 className="h-4 w-4" /> : <AlertTriangle className="h-4 w-4" />}
+          <div className="flex items-start gap-2">
+            {banner.type === 'success' ? (
+              <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            ) : (
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            )}
             <span>{banner.text}</span>
           </div>
-          <button type="button" onClick={() => setBanner(null)} className="opacity-70 hover:opacity-100">
+          <button
+            type="button"
+            onClick={() => setBanner(null)}
+            aria-label="Tutup notifikasi"
+            className="rounded-lg p-1 opacity-70 hover:opacity-100"
+          >
             <X className="h-4 w-4" />
           </button>
         </div>
       )}
 
-      {/* Connection Status Bar */}
-      {activeConnection ? (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs dark:border-slate-800 dark:bg-slate-900/50">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <HardDrive className="h-4 w-4 text-emerald-500" />
-            <span className="font-semibold text-slate-800 dark:text-slate-100">{activeConnection.label}</span>
-            <span className="text-slate-500 dark:text-slate-400">({activeConnection.googleEmail})</span>
-            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700 dark:bg-slate-800 dark:text-slate-300">
-              {activeConnection.scopeMode === 'ALL_PROJECTS' ? 'Semua Proyek' : 'Proyek Terpilih'}
-            </span>
-            {activeConnection.status === 'RECONNECT_REQUIRED' ? (
-              <span className="inline-flex items-center gap-1 rounded-md bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-600 dark:text-rose-300">
-                <AlertTriangle className="h-3 w-3" />
-                Perlu Hubungkan Ulang
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                <ShieldCheck className="h-3 w-3" />
-                Token Aktif &amp; Terenkripsi
-              </span>
-            )}
+      {/* Unconnected State — Single clean focused card, no redundant empty toolbar below */}
+      {!loading && !activeConnection ? (
+        <section className="rounded-2xl border border-warmborder bg-white p-6 text-center sm:p-10">
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-50 text-terracotta">
+            <HardDrive className="h-7 w-7" />
           </div>
-          <div className="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
-            <span>
-              Folder khusus <strong>Hasil Kalender Konten</strong> siap ({calendarItemsCount} file)
-            </span>
-          </div>
-        </div>
-      ) : (
-        <div className="rounded-2xl border border-dashed border-amber-500/50 bg-amber-500/5 p-6 text-center">
-          <HardDrive className="mx-auto h-9 w-9 text-amber-500" />
-          <h2 className="mt-2 text-base font-bold text-slate-900 dark:text-white">
+          <h2 className="mt-4 text-base font-extrabold text-espresso sm:text-lg">
             Google Drive Belum Terhubung untuk {projectName}
           </h2>
-          <p className="mx-auto mt-1 max-w-xl text-xs text-slate-600 dark:text-slate-400">
-            Hubungkan akun Google Drive perusahaan sekali saja — Anda dapat memilih apakah penyimpanan ini berlaku untuk{' '}
-            <strong>Semua Proyek</strong> atau hanya <strong>Proyek Tertentu</strong>. Setelah terhubung, seluruh tim termasuk SE dapat langsung mengunggah dan memakai media.
+          <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-warmmuted sm:text-sm">
+            Hubungkan akun Google Drive perusahaan sekali saja dan pilih apakah berlaku untuk{' '}
+            <strong className="text-espresso">Semua Proyek</strong> atau{' '}
+            <strong className="text-espresso">Proyek Tertentu</strong>. Setelah tersambung, seluruh tim termasuk SE dapat langsung mengunggah dan mengakses materi.
           </p>
           {config.canManageDrive ? (
-            <button
-              type="button"
-              onClick={() => setShowDriveModal(true)}
-              className="mt-4 inline-flex items-center gap-2 rounded-xl bg-amber-500 px-4 py-2 text-xs font-semibold text-slate-950 transition hover:bg-amber-400"
-            >
-              <Link2 className="h-4 w-4" />
-              Hubungkan Google Drive Sekarang
-            </button>
-          ) : (
-            <p className="mt-3 text-xs font-medium text-amber-700 dark:text-amber-300">
-              Hubungi Admin / Digital Marketing / IT perusahaan Anda untuk menghubungkan Google Drive proyek ini.
-            </p>
-          )}
-        </div>
-      )}
-
-      {/* Filter Bar */}
-      <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3.5 dark:border-slate-800 dark:bg-slate-900/50">
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative flex-1 min-w-[200px]">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama file, caption, tag, atau pengunggah..."
-              className="w-full rounded-lg border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-xs text-slate-900 outline-none focus:border-amber-500 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-            />
-          </div>
-          <select
-            value={mediaFilter}
-            onChange={(e) => setMediaFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="ALL">Semua Tipe</option>
-            <option value="IMAGE">Foto / Poster</option>
-            <option value="VIDEO">Video / Reels</option>
-            <option value="PDF">Brosur PDF</option>
-            <option value="DOCUMENT">Dokumen</option>
-          </select>
-          <select
-            value={funnelFilter}
-            onChange={(e) => setFunnelFilter(e.target.value)}
-            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
-          >
-            <option value="ALL">Semua Funnel</option>
-            {FUNNEL_STAGES.map((f) => (
-              <option key={f} value={f}>
-                {f}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="flex flex-wrap gap-1.5">
-          <button
-            type="button"
-            onClick={() => setCategoryFilter('ALL')}
-            className={`rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-              categoryFilter === 'ALL'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
-            }`}
-          >
-            Semua ({items.length})
-          </button>
-          {CONTENT_CATEGORIES.map((cat) => {
-            const count = items.filter((i) => i.category === cat).length;
-            const isCal = cat === 'Hasil Kalender Konten';
-            return (
+            <div className="mt-5 flex flex-col items-center justify-center gap-2 sm:flex-row">
               <button
-                key={cat}
                 type="button"
-                onClick={() => setCategoryFilter(cat)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-medium transition ${
-                  categoryFilter === cat
-                    ? 'bg-amber-500 text-slate-950'
-                    : isCal
-                      ? 'border border-amber-500/30 bg-amber-500/10 text-amber-800 hover:bg-amber-500/20 dark:text-amber-300'
-                      : 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300'
+                onClick={() => setShowDriveModal(true)}
+                className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-5 text-xs font-bold text-white transition hover:opacity-95 sm:w-auto"
+              >
+                <Link2 className="h-4 w-4" />
+                <span>Hubungkan Google Drive Sekarang</span>
+              </button>
+            </div>
+          ) : (
+            <div className="mx-auto mt-4 inline-flex items-center gap-2 rounded-xl border border-warmborder bg-sandstone px-4 py-2.5 text-xs font-semibold text-espresso">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-terracotta" />
+              <span>Hubungi Admin, IT, atau Digital Marketing perusahaan untuk menghubungkan Google Drive proyek ini.</span>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          {/* Search & Filter Toolbar */}
+          <section className="space-y-3 rounded-2xl border border-warmborder bg-white p-3.5 sm:p-4">
+            <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12">
+              <div className="relative md:col-span-6">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-warmmuted" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Cari nama file, caption, tag, atau pengunggah..."
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone py-2 pl-9 pr-3 text-xs text-espresso placeholder:text-warmmuted focus:border-terracotta focus:outline-none sm:min-h-[40px]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5 md:col-span-6">
+                <select
+                  aria-label="Filter tipe media"
+                  value={mediaFilter}
+                  onChange={(e) => setMediaFilter(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-xs font-medium text-espresso focus:border-terracotta focus:outline-none sm:min-h-[40px]"
+                >
+                  <option value="ALL">Semua Tipe</option>
+                  <option value="IMAGE">Foto / Poster</option>
+                  <option value="VIDEO">Video / Reels</option>
+                  <option value="PDF">Brosur PDF</option>
+                  <option value="DOCUMENT">Dokumen</option>
+                </select>
+                <select
+                  aria-label="Filter tahap funnel"
+                  value={funnelFilter}
+                  onChange={(e) => setFunnelFilter(e.target.value)}
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-xs font-medium text-espresso focus:border-terracotta focus:outline-none sm:min-h-[40px]"
+                >
+                  <option value="ALL">Semua Funnel</option>
+                  {FUNNEL_STAGES.map((f) => (
+                    <option key={f} value={f}>
+                      {f}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* Category Pills — Horizontal scroll on mobile so it never eats vertical space */}
+            <div className="-mx-1 flex items-center gap-2 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible sm:pb-0">
+              <button
+                type="button"
+                onClick={() => setCategoryFilter('ALL')}
+                className={`min-h-[38px] shrink-0 rounded-xl px-3 text-xs font-semibold transition sm:min-h-[32px] ${
+                  categoryFilter === 'ALL'
+                    ? 'bg-terracotta text-white'
+                    : 'border border-warmborder bg-sandstone text-espresso hover:opacity-85'
                 }`}
               >
-                {isCal && <Sparkles className="h-3 w-3" />}
-                {cat} ({count})
+                Semua ({items.length})
               </button>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Media Grid */}
-      {loading ? (
-        <div className="py-12 text-center text-xs text-slate-500">Memuat Bank Konten...</div>
-      ) : filteredItems.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center dark:border-slate-800 dark:bg-slate-900/40">
-          <FolderOpen className="mx-auto h-8 w-8 text-slate-400" />
-          <p className="mt-2 text-sm font-semibold text-slate-700 dark:text-slate-200">
-            Belum ada media di kategori ini
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            {categoryFilter === 'Hasil Kalender Konten'
-              ? 'Folder khusus ini sudah siap — hasil generate Kalender Konten akan otomatis masuk ke sini saat modul Kalender Konten diaktifkan.'
-              : 'Klik "Upload Media" untuk mengunggah foto, video, atau brosur langsung ke Google Drive proyek.'}
-          </p>
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {filteredItems.map((item) => {
-            const canModify =
-              config.canDeleteAny || item.uploadedByEmail.toLowerCase() === userEmail.toLowerCase();
-            return (
-              <div
-                key={item.id}
-                className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition hover:border-amber-500/50 dark:border-slate-800 dark:bg-slate-900/70"
-              >
-                <div
-                  className="relative aspect-[4/3] cursor-pointer overflow-hidden bg-slate-100 dark:bg-slate-950"
-                  onClick={() => setPreviewItem(item)}
-                >
-                  <AuthenticatedThumb item={item} />
-                  <div className="absolute left-2 top-2 flex flex-wrap gap-1">
-                    <span className="rounded-md bg-slate-950/75 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur">
-                      {item.category}
+              {CONTENT_CATEGORIES.map((cat) => {
+                const count = items.filter((i) => i.category === cat).length;
+                const isCal = cat === 'Hasil Kalender Konten';
+                const active = categoryFilter === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setCategoryFilter(cat)}
+                    className={`inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition sm:min-h-[32px] ${
+                      active
+                        ? 'bg-terracotta text-white'
+                        : isCal
+                          ? 'border border-terracotta/40 bg-amber-50 text-terracotta hover:opacity-90'
+                          : 'border border-warmborder bg-sandstone text-espresso hover:opacity-85'
+                    }`}
+                  >
+                    {isCal && <Calendar className="h-3.5 w-3.5" />}
+                    <span>
+                      {cat} ({count})
                     </span>
-                    {item.funnelStage && (
-                      <span className="rounded-md bg-amber-500/90 px-1.5 py-0.5 text-[10px] font-bold text-slate-950">
-                        {item.funnelStage}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
 
-                <div className="flex flex-1 flex-col justify-between p-3">
-                  <div>
-                    <div className="truncate text-xs font-semibold text-slate-900 dark:text-white" title={item.name}>
-                      {item.name}
-                    </div>
-                    <div className="mt-1 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-                      <span>{formatBytes(item.fileSizeBytes)}</span>
-                      <span className="truncate max-w-[140px]" title={item.uploadedByEmail}>
-                        {item.uploadedByName || item.uploadedByEmail}
-                      </span>
-                    </div>
-                    {item.captionNotes && (
-                      <p className="mt-1.5 line-clamp-2 text-[11px] text-slate-600 dark:text-slate-300">
-                        {item.captionNotes}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5 dark:border-slate-800">
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => setPreviewItem(item)}
-                        title="Pratinjau"
-                        className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDownload(item)}
-                        title="Unduh"
-                        className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        <Download className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleCopyCaption(item)}
-                        title="Salin Caption WA"
-                        className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                      >
-                        {copiedId === item.id ? (
-                          <Check className="h-3.5 w-3.5 text-emerald-500" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
+          {/* Media Grid — 3-state responsive reflow (1 -> 2 -> 3 -> 4 cols) */}
+          {loading ? (
+            <div className="rounded-2xl border border-warmborder bg-white py-14 text-center text-xs font-medium text-warmmuted">
+              Memuat Bank Konten...
+            </div>
+          ) : filteredItems.length === 0 ? (
+            <div className="rounded-2xl border border-warmborder bg-white p-8 text-center sm:p-12">
+              <FolderOpen className="mx-auto h-9 w-9 text-warmmuted" />
+              <p className="mt-3 text-sm font-bold text-espresso">
+                Belum ada media di kategori ini
+              </p>
+              <p className="mx-auto mt-1 max-w-md text-xs text-warmmuted">
+                {categoryFilter === 'Hasil Kalender Konten'
+                  ? 'Folder khusus ini sudah siap — hasil generate Kalender Konten akan otomatis masuk ke sini saat modul Kalender Konten diaktifkan.'
+                  : 'Klik "Upload Media" untuk mengunggah foto, video, atau brosur langsung ke Google Drive proyek.'}
+              </p>
+              {config.canUpload && activeConnection?.status === 'ACTIVE' && (
+                <button
+                  type="button"
+                  onClick={() => setShowUploadModal(true)}
+                  className="mt-4 inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-terracotta px-4 text-xs font-bold text-white transition hover:opacity-95"
+                >
+                  <Upload className="h-4 w-4" />
+                  <span>Upload Media Pertama</span>
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+              {filteredItems.map((item) => {
+                const canModify =
+                  config.canDeleteAny || item.uploadedByEmail.toLowerCase() === userEmail.toLowerCase();
+                return (
+                  <article
+                    key={item.id}
+                    className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-warmborder bg-white transition hover:border-terracotta/60"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => setPreviewItem(item)}
+                      className="relative aspect-[4/3] w-full overflow-hidden bg-sandstone text-left"
+                    >
+                      <AuthenticatedThumb item={item} />
+                      <div className="absolute left-2.5 top-2.5 flex flex-wrap gap-1.5">
+                        <span className="rounded-md bg-espresso/85 px-2 py-0.5 text-[10px] font-bold text-white">
+                          {item.category}
+                        </span>
+                        {item.funnelStage && (
+                          <span className="rounded-md bg-terracotta px-1.5 py-0.5 text-[10px] font-bold text-white">
+                            {item.funnelStage}
+                          </span>
                         )}
-                      </button>
-                    </div>
-                    {canModify && (
-                      <div className="flex items-center gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditItem(item);
-                            setEditItemName(item.name);
-                            setEditItemCategory(item.category);
-                            setEditItemFunnel(item.funnelStage);
-                            setEditItemTags(item.tags.join(', '));
-                            setEditItemCaption(item.captionNotes);
-                          }}
-                          title="Edit Metadata / Rename"
-                          className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
-                        >
-                          <Edit3 className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteItem(item)}
-                          title="Pindahkan ke Sampah Google Drive"
-                          className="rounded-lg p-1.5 text-rose-500 hover:bg-rose-500/10"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
                       </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+                    </button>
+
+                    <div className="flex flex-1 flex-col justify-between p-3.5">
+                      <div className="min-w-0">
+                        <h3 className="truncate text-xs font-bold text-espresso" title={item.name}>
+                          {item.name}
+                        </h3>
+                        <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-warmmuted">
+                          <span className="shrink-0">{formatBytes(item.fileSizeBytes)}</span>
+                          <span className="truncate" title={item.uploadedByEmail}>
+                            {item.uploadedByName || item.uploadedByEmail}
+                          </span>
+                        </div>
+                        {item.captionNotes && (
+                          <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-warmmuted">
+                            {item.captionNotes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="mt-3 flex items-center justify-between gap-1 border-t border-warmborder/70 pt-2.5">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => setPreviewItem(item)}
+                            title="Pratinjau"
+                            aria-label="Pratinjau"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-espresso hover:bg-sandstone"
+                          >
+                            <Eye className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownload(item)}
+                            title="Unduh"
+                            aria-label="Unduh"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-espresso hover:bg-sandstone"
+                          >
+                            <Download className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyCaption(item)}
+                            title="Salin Caption WA"
+                            aria-label="Salin Caption WA"
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-espresso hover:bg-sandstone"
+                          >
+                            {copiedId === item.id ? (
+                              <Check className="h-4 w-4 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-4 w-4" />
+                            )}
+                          </button>
+                        </div>
+                        {canModify && (
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditItem(item);
+                                setEditItemName(item.name);
+                                setEditItemCategory(item.category);
+                                setEditItemFunnel(item.funnelStage);
+                                setEditItemTags(item.tags.join(', '));
+                                setEditItemCaption(item.captionNotes);
+                              }}
+                              title="Edit Metadata / Rename"
+                              aria-label="Edit"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-espresso hover:bg-sandstone"
+                            >
+                              <Edit3 className="h-4 w-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteItem(item)}
+                              title="Pindahkan ke Sampah Google Drive"
+                              aria-label="Hapus"
+                              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-rose-600 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>
       )}
 
       {/* UPLOAD MODAL */}
       {showUploadModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4">
+          <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-warmborder bg-white p-5 sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-warmborder pb-3">
+              <h3 className="text-sm font-extrabold text-espresso">
                 Upload Media ke Google Drive ({projectName})
               </h3>
-              <button type="button" onClick={() => !uploading && setShowUploadModal(false)}>
-                <X className="h-4 w-4 text-slate-400" />
+              <button
+                type="button"
+                onClick={() => !uploading && setShowUploadModal(false)}
+                aria-label="Tutup modal upload"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warmmuted hover:bg-sandstone"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 space-y-3 text-xs">
-              <div
+            <div className="mt-4 space-y-3.5 text-xs">
+              <button
+                type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="cursor-pointer rounded-xl border-2 border-dashed border-slate-300 p-6 text-center transition hover:border-amber-500 dark:border-slate-700"
+                className="flex w-full flex-col items-center justify-center rounded-xl border-2 border-dashed border-warmborder bg-sandstone p-6 text-center transition hover:border-terracotta"
               >
-                <Upload className="mx-auto h-7 w-7 text-amber-500" />
-                <p className="mt-2 font-semibold text-slate-700 dark:text-slate-200">
+                <Upload className="h-7 w-7 text-terracotta" />
+                <span className="mt-2 font-bold text-espresso">
                   Pilih foto, video, atau brosur PDF (bisa lebih dari 1 file)
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-500">
+                </span>
+                <span className="mt-1 text-[11px] text-warmmuted">
                   Diunggah langsung ke Google Drive proyek via Resumable Upload.
-                </p>
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  multiple
-                  className="hidden"
-                  onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
-                />
-              </div>
+                </span>
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                className="hidden"
+                onChange={(e) => setUploadFiles(Array.from(e.target.files || []))}
+              />
 
               {uploadFiles.length > 0 && (
-                <div className="max-h-28 overflow-y-auto rounded-lg bg-slate-50 p-2 dark:bg-slate-800/60">
+                <div className="max-h-28 overflow-y-auto rounded-xl border border-warmborder bg-sandstone p-2.5">
                   {uploadFiles.map((f, idx) => (
-                    <div key={idx} className="flex items-center justify-between py-1 text-[11px]">
-                      <span className="truncate">{f.name}</span>
-                      <span className="text-slate-500">{formatBytes(f.size)}</span>
+                    <div key={idx} className="flex items-center justify-between gap-2 py-1 text-[11px] text-espresso">
+                      <span className="truncate font-medium">{f.name}</span>
+                      <span className="shrink-0 text-warmmuted">{formatBytes(f.size)}</span>
                     </div>
                   ))}
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Kategori</label>
+                  <label className="mb-1 block font-semibold text-espresso">Kategori</label>
                   <select
                     value={uploadCategory}
                     onChange={(e) => setUploadCategory(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
                   >
                     {CONTENT_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -938,11 +1016,11 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Funnel (Opsional)</label>
+                  <label className="mb-1 block font-semibold text-espresso">Funnel (Opsional)</label>
                   <select
                     value={uploadFunnel}
                     onChange={(e) => setUploadFunnel(e.target.value)}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
                   >
                     <option value="">Tidak Ditentukan</option>
                     {FUNNEL_STAGES.map((f) => (
@@ -955,39 +1033,39 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
               </div>
 
               <div>
-                <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Tag (pisahkan koma)</label>
+                <label className="mb-1 block font-semibold text-espresso">Tag (pisahkan koma)</label>
                 <input
                   type="text"
                   value={uploadTags}
                   onChange={(e) => setUploadTags(e.target.value)}
                   placeholder="misal: tipe-60, promo-desember, fasad"
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso placeholder:text-warmmuted sm:min-h-[40px]"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block font-medium text-slate-700 dark:text-slate-300">Caption / Catatan WA</label>
+                <label className="mb-1 block font-semibold text-espresso">Caption / Catatan WA</label>
                 <textarea
                   rows={3}
                   value={uploadCaption}
                   onChange={(e) => setUploadCaption(e.target.value)}
                   placeholder="Tulis caption atau konteks konten agar mudah disalin SE..."
-                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  className="w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso placeholder:text-warmmuted"
                 />
               </div>
 
               {uploading && (
-                <div className="rounded-lg bg-amber-500/10 p-2.5 text-amber-800 dark:text-amber-200">
+                <div className="rounded-xl border border-terracotta/30 bg-amber-50 p-3 text-terracotta">
                   Mengunggah {uploadProgress.current}/{uploadProgress.total}: <strong>{uploadProgress.fileName}</strong>...
                 </div>
               )}
 
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   disabled={uploading}
                   onClick={() => setShowUploadModal(false)}
-                  className="rounded-lg border border-slate-300 px-3.5 py-2 font-medium dark:border-slate-700"
+                  className="min-h-[44px] rounded-xl border border-warmborder bg-white px-4 font-semibold text-espresso sm:min-h-[38px]"
                 >
                   Batal
                 </button>
@@ -995,7 +1073,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                   type="button"
                   disabled={uploading || uploadFiles.length === 0}
                   onClick={handleUploadSubmit}
-                  className="rounded-lg bg-amber-500 px-4 py-2 font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                  className="min-h-[44px] rounded-xl bg-terracotta px-5 font-bold text-white hover:opacity-95 disabled:opacity-50 sm:min-h-[38px]"
                 >
                   {uploading ? 'Mengunggah...' : `Upload ${uploadFiles.length || ''} File`}
                 </button>
@@ -1005,43 +1083,46 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
         </div>
       )}
 
-      {/* DRIVE CONNECTION SETTINGS MODAL (MULTI-PROJECT FLEXIBLE SCOPE) */}
+      {/* DRIVE CONNECTION SETTINGS MODAL */}
       {showDriveModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-xl dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4">
+          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-warmborder bg-white p-5 sm:rounded-2xl">
+            <div className="flex items-start justify-between gap-3 border-b border-warmborder pb-3">
               <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
+                <h3 className="text-base font-extrabold text-espresso">
                   Pengaturan Google Drive Bank Konten
                 </h3>
-                <p className="text-[11px] text-slate-500">
-                  Atur koneksi Google Drive perusahaan: bisa berlaku untuk Semua Proyek atau Proyek Tertentu (misal Project A saja atau Project A + B).
+                <p className="mt-0.5 text-xs text-warmmuted">
+                  Atur akun Google Drive perusahaan: berlaku untuk Semua Proyek atau Proyek Tertentu (misal Project A saja atau Project A + B).
                 </p>
               </div>
-              <button type="button" onClick={() => setShowDriveModal(false)}>
-                <X className="h-4 w-4 text-slate-400" />
+              <button
+                type="button"
+                onClick={() => setShowDriveModal(false)}
+                aria-label="Tutup pengaturan"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-warmmuted hover:bg-sandstone"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
 
             {!config.configured && (
-              <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 text-xs text-amber-900 dark:text-amber-200">
-                <div className="font-bold">Kredensial OAuth Google Drive belum dipasang di server</div>
-                <p className="mt-1">
-                  Tambahkan <code className="font-mono">GOOGLE_DRIVE_CLIENT_ID</code>,{' '}
-                  <code className="font-mono">GOOGLE_DRIVE_CLIENT_SECRET</code>, dan{' '}
-                  <code className="font-mono">DRIVE_TOKEN_ENCRYPTION_KEY</code> di <code className="font-mono">.env</code> server, dengan Redirect URI:{' '}
-                  <code className="font-mono">{config.redirectUri}</code>.
+              <div className="mt-4 rounded-xl border border-terracotta/40 bg-amber-50 p-3.5 text-xs text-terracotta">
+                <div className="font-bold">Kredensial OAuth Google Drive belum terdeteksi di server</div>
+                <p className="mt-1 leading-relaxed">
+                  Pastikan <code>GOOGLE_DRIVE_CLIENT_ID</code>, <code>GOOGLE_DRIVE_CLIENT_SECRET</code>, dan{' '}
+                  <code>DRIVE_TOKEN_ENCRYPTION_KEY</code> sudah terpasang di <code>.env</code> server lalu restart API.
                 </p>
               </div>
             )}
 
             {/* Existing Connections */}
             <div className="mt-4 space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-warmmuted">
                 Koneksi Terdaftar ({connections.length})
               </div>
               {connections.length === 0 ? (
-                <div className="rounded-xl border border-slate-200 p-4 text-center text-xs text-slate-500 dark:border-slate-800">
+                <div className="rounded-xl border border-warmborder bg-sandstone p-4 text-center text-xs text-warmmuted">
                   Belum ada akun Google Drive yang dihubungkan.
                 </div>
               ) : (
@@ -1050,38 +1131,39 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                   return (
                     <div
                       key={conn.id}
-                      className="rounded-xl border border-slate-200 p-3.5 text-xs dark:border-slate-800 dark:bg-slate-800/40"
+                      className="rounded-xl border border-warmborder bg-sandstone p-3.5 text-xs"
                     >
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-slate-900 dark:text-white">{conn.label}</span>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-bold text-espresso">{conn.label}</span>
                             <span
-                              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold ${
+                              className={`rounded-md px-2 py-0.5 text-[10px] font-bold ${
                                 conn.status === 'ACTIVE'
-                                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                  : 'bg-rose-500/15 text-rose-600 dark:text-rose-300'
+                                  ? 'bg-emerald-50 text-emerald-700'
+                                  : 'bg-rose-50 text-rose-700'
                               }`}
                             >
                               {conn.status === 'ACTIVE' ? 'Aktif' : 'Perlu Hubungkan Ulang'}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[11px] text-slate-500">
+                          <div className="mt-1 truncate text-[11px] text-warmmuted">
                             {conn.googleEmail} &middot;{' '}
                             {conn.scopeMode === 'ALL_PROJECTS'
                               ? 'Berlaku untuk Semua Proyek'
                               : `Proyek Terpilih (${conn.projectIds.length})`}
                           </div>
                           {conn.lastError && (
-                            <div className="mt-1 text-[11px] text-rose-500">{conn.lastError}</div>
+                            <div className="mt-1 text-[11px] font-medium text-rose-600">{conn.lastError}</div>
                           )}
                         </div>
+
                         <div className="flex flex-wrap gap-1.5">
                           <button
                             type="button"
                             disabled={busyConnAction}
                             onClick={() => handleCheckHealth(conn.id)}
-                            className="rounded-lg border border-slate-300 px-2.5 py-1 text-[11px] font-medium hover:bg-slate-100 dark:border-slate-600 dark:hover:bg-slate-700"
+                            className="min-h-[36px] rounded-lg border border-warmborder bg-white px-2.5 text-[11px] font-semibold text-espresso hover:bg-sandstone"
                           >
                             Cek Token
                           </button>
@@ -1090,7 +1172,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                               type="button"
                               disabled={busyConnAction}
                               onClick={() => handleStartOAuth(conn.id)}
-                              className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-semibold text-slate-950"
+                              className="min-h-[36px] rounded-lg bg-terracotta px-2.5 text-[11px] font-bold text-white"
                             >
                               Hubungkan Ulang
                             </button>
@@ -1107,7 +1189,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                                 setEditConnProjectIds(conn.projectIds);
                               }
                             }}
-                            className="rounded-lg border border-amber-500/40 px-2.5 py-1 text-[11px] font-medium text-amber-700 dark:text-amber-300"
+                            className="min-h-[36px] rounded-lg border border-terracotta/40 bg-amber-50 px-2.5 text-[11px] font-bold text-terracotta"
                           >
                             {isEditing ? 'Tutup' : 'Atur Proyek'}
                           </button>
@@ -1115,7 +1197,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                             type="button"
                             disabled={busyConnAction}
                             onClick={() => handleDisconnect(conn.id)}
-                            className="rounded-lg border border-rose-500/40 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-500/10"
+                            className="min-h-[36px] rounded-lg border border-rose-300 bg-rose-50 px-2.5 text-[11px] font-bold text-rose-700"
                           >
                             Putus
                           </button>
@@ -1123,38 +1205,38 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                       </div>
 
                       {isEditing && (
-                        <div className="mt-3 space-y-2.5 border-t border-slate-200 pt-3 dark:border-slate-700">
+                        <div className="mt-3 space-y-3 border-t border-warmborder pt-3">
                           <div>
-                            <label className="mb-1 block font-medium">Nama Label Koneksi</label>
+                            <label className="mb-1 block font-semibold text-espresso">Nama Label Koneksi</label>
                             <input
                               type="text"
                               value={editConnLabel}
                               onChange={(e) => setEditConnLabel(e.target.value)}
-                              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 dark:border-slate-600 dark:bg-slate-900"
+                              className="min-h-[40px] w-full rounded-xl border border-warmborder bg-white px-3 py-1.5 text-espresso"
                             />
                           </div>
-                          <div className="flex gap-4">
-                            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                          <div className="flex flex-wrap gap-4 text-espresso">
+                            <label className="inline-flex cursor-pointer items-center gap-2">
                               <input
                                 type="radio"
                                 checked={editConnScope === 'ALL_PROJECTS'}
                                 onChange={() => setEditConnScope('ALL_PROJECTS')}
                               />
-                              <span>Semua Proyek</span>
+                              <span className="font-medium">Semua Proyek</span>
                             </label>
-                            <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                            <label className="inline-flex cursor-pointer items-center gap-2">
                               <input
                                 type="radio"
                                 checked={editConnScope === 'SELECTED_PROJECTS'}
                                 onChange={() => setEditConnScope('SELECTED_PROJECTS')}
                               />
-                              <span>Proyek Tertentu</span>
+                              <span className="font-medium">Proyek Tertentu</span>
                             </label>
                           </div>
                           {editConnScope === 'SELECTED_PROJECTS' && (
-                            <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-slate-200 p-2.5 sm:grid-cols-2 dark:border-slate-700">
+                            <div className="grid grid-cols-1 gap-2 rounded-xl border border-warmborder bg-white p-3 sm:grid-cols-2">
                               {projects.map((p) => (
-                                <label key={p.id} className="inline-flex items-center gap-2 cursor-pointer">
+                                <label key={p.id} className="inline-flex cursor-pointer items-center gap-2 text-espresso">
                                   <input
                                     type="checkbox"
                                     checked={editConnProjectIds.includes(p.id)}
@@ -1170,7 +1252,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                               type="button"
                               disabled={busyConnAction}
                               onClick={() => handleSaveConnectionScope(conn.id)}
-                              className="rounded-lg bg-amber-500 px-3 py-1.5 font-semibold text-slate-950"
+                              className="min-h-[40px] rounded-xl bg-terracotta px-4 font-bold text-white"
                             >
                               Simpan Cakupan
                             </button>
@@ -1184,43 +1266,43 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
             </div>
 
             {/* Connect New Google Drive */}
-            <div className="mt-5 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-4 text-xs dark:border-slate-800 dark:bg-slate-800/50">
-              <div className="flex items-center gap-1.5 font-bold text-slate-900 dark:text-white">
-                <Plus className="h-4 w-4 text-amber-500" />
-                Hubungkan Akun Google Drive Baru
+            <div className="mt-5 space-y-3 rounded-xl border border-warmborder bg-sandstone p-4 text-xs">
+              <div className="flex items-center gap-1.5 font-extrabold text-espresso">
+                <Plus className="h-4 w-4 text-terracotta" />
+                <span>Hubungkan Akun Google Drive Baru</span>
               </div>
               <div>
-                <label className="mb-1 block font-medium">Label Penyimpanan</label>
+                <label className="mb-1 block font-semibold text-espresso">Label Penyimpanan</label>
                 <input
                   type="text"
                   value={newConnLabel}
                   onChange={(e) => setNewConnLabel(e.target.value)}
                   placeholder="Misal: GDrive Marketing Utama"
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-white px-3 py-2 text-espresso sm:min-h-[40px]"
                 />
               </div>
-              <div className="flex flex-wrap gap-4">
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+              <div className="flex flex-wrap gap-4 text-espresso">
+                <label className="inline-flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
                     checked={newConnScope === 'ALL_PROJECTS'}
                     onChange={() => setNewConnScope('ALL_PROJECTS')}
                   />
-                  <span>Berlaku untuk Semua Proyek</span>
+                  <span className="font-medium">Berlaku untuk Semua Proyek</span>
                 </label>
-                <label className="inline-flex items-center gap-1.5 cursor-pointer">
+                <label className="inline-flex cursor-pointer items-center gap-2">
                   <input
                     type="radio"
                     checked={newConnScope === 'SELECTED_PROJECTS'}
                     onChange={() => setNewConnScope('SELECTED_PROJECTS')}
                   />
-                  <span>Pilih Proyek Tertentu</span>
+                  <span className="font-medium">Pilih Proyek Tertentu</span>
                 </label>
               </div>
               {newConnScope === 'SELECTED_PROJECTS' && (
-                <div className="grid grid-cols-1 gap-1.5 rounded-lg border border-slate-200 bg-white p-2.5 sm:grid-cols-2 dark:border-slate-700 dark:bg-slate-900">
+                <div className="grid grid-cols-1 gap-2 rounded-xl border border-warmborder bg-white p-3 sm:grid-cols-2">
                   {projects.map((p) => (
-                    <label key={p.id} className="inline-flex items-center gap-2 cursor-pointer">
+                    <label key={p.id} className="inline-flex cursor-pointer items-center gap-2 text-espresso">
                       <input
                         type="checkbox"
                         checked={newConnProjectIds.includes(p.id)}
@@ -1231,22 +1313,22 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                   ))}
                 </div>
               )}
-              <div className="flex items-center justify-between pt-1">
-                <div className="flex items-center gap-3 text-[11px]">
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-center gap-2.5 text-[11px]">
                   <a
                     href="/privacy-policy"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-amber-600 underline dark:text-amber-400"
+                    className="font-semibold text-terracotta underline"
                   >
                     Kebijakan Privasi
                   </a>
-                  <span className="text-slate-400">&middot;</span>
+                  <span className="text-warmmuted">&middot;</span>
                   <a
                     href="/terms-of-service"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-amber-600 underline dark:text-amber-400"
+                    className="font-semibold text-terracotta underline"
                   >
                     Syarat &amp; Ketentuan
                   </a>
@@ -1255,10 +1337,10 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                   type="button"
                   disabled={busyConnAction || !config.configured}
                   onClick={() => handleStartOAuth()}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 font-semibold text-slate-950 hover:bg-amber-400 disabled:opacity-50"
+                  className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-terracotta px-4 font-bold text-white transition hover:opacity-95 disabled:opacity-50 sm:min-h-[40px] sm:w-auto"
                 >
-                  <Link2 className="h-3.5 w-3.5" />
-                  Login &amp; Hubungkan Google Drive
+                  <Link2 className="h-4 w-4" />
+                  <span>Login &amp; Hubungkan Google Drive</span>
                 </button>
               </div>
             </div>
@@ -1268,53 +1350,58 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
 
       {/* PREVIEW MODAL */}
       {previewItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm">
-          <div className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-700 bg-slate-950 text-white">
-            <div className="flex items-center justify-between border-b border-slate-800 px-4 py-3">
-              <div className="truncate pr-4 text-sm font-semibold">{previewItem.name}</div>
-              <div className="flex items-center gap-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-2 sm:p-4">
+          <div className="flex max-h-[92dvh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-warmborder bg-white">
+            <div className="flex items-center justify-between gap-2 border-b border-warmborder px-4 py-3">
+              <div className="truncate text-sm font-bold text-espresso">{previewItem.name}</div>
+              <div className="flex shrink-0 items-center gap-1.5">
                 {previewItem.driveWebViewLink && (
                   <a
                     href={previewItem.driveWebViewLink}
                     target="_blank"
                     rel="noreferrer"
-                    className="inline-flex items-center gap-1 rounded-lg border border-slate-700 px-2.5 py-1 text-xs text-slate-200 hover:bg-slate-800"
+                    className="inline-flex min-h-[36px] items-center gap-1 rounded-lg border border-warmborder bg-sandstone px-2.5 text-xs font-semibold text-espresso"
                   >
                     <ExternalLink className="h-3.5 w-3.5" />
-                    Buka di Drive
+                    <span className="hidden sm:inline">Buka di Drive</span>
                   </a>
                 )}
                 <button
                   type="button"
                   onClick={() => handleDownload(previewItem)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-500 px-2.5 py-1 text-xs font-semibold text-slate-950"
+                  className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-terracotta px-3 text-xs font-bold text-white"
                 >
                   <Download className="h-3.5 w-3.5" />
-                  Unduh
+                  <span>Unduh</span>
                 </button>
-                <button type="button" onClick={() => setPreviewItem(null)} className="p-1 text-slate-400 hover:text-white">
+                <button
+                  type="button"
+                  onClick={() => setPreviewItem(null)}
+                  aria-label="Tutup pratinjau"
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warmmuted hover:bg-sandstone"
+                >
                   <X className="h-4 w-4" />
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto bg-black p-3">
+            <div className="flex-1 overflow-auto bg-black p-2 sm:p-3">
               {previewItem.mediaType === 'VIDEO' || previewItem.mediaType === 'PDF' ? (
                 <iframe
                   src={`https://drive.google.com/file/d/${encodeURIComponent(previewItem.driveFileId)}/preview`}
                   title={previewItem.name}
-                  className="h-[65vh] w-full rounded-lg border-0"
+                  className="h-[65dvh] w-full rounded-lg border-0"
                   allow="autoplay"
                 />
               ) : (
-                <div className="flex max-h-[65vh] items-center justify-center">
+                <div className="flex max-h-[65dvh] items-center justify-center">
                   <AuthenticatedThumb item={previewItem} />
                 </div>
               )}
             </div>
             {previewItem.captionNotes && (
-              <div className="border-t border-slate-800 bg-slate-900 px-4 py-3 text-xs text-slate-300">
-                <div className="mb-1 font-semibold text-amber-400">Caption / Catatan:</div>
-                <p className="whitespace-pre-wrap">{previewItem.captionNotes}</p>
+              <div className="border-t border-warmborder bg-sandstone px-4 py-3 text-xs text-espresso">
+                <div className="mb-1 font-bold text-terracotta">Caption / Catatan:</div>
+                <p className="whitespace-pre-wrap leading-relaxed">{previewItem.captionNotes}</p>
               </div>
             )}
           </div>
@@ -1323,31 +1410,36 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
 
       {/* EDIT ITEM MODAL */}
       {editItem && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 text-xs shadow-xl dark:border-slate-700 dark:bg-slate-900">
-            <div className="flex items-center justify-between border-b border-slate-200 pb-3 dark:border-slate-800">
-              <h3 className="text-sm font-bold text-slate-900 dark:text-white">Edit Konten</h3>
-              <button type="button" onClick={() => setEditItem(null)}>
-                <X className="h-4 w-4 text-slate-400" />
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4">
+          <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-warmborder bg-white p-5 text-xs sm:rounded-2xl">
+            <div className="flex items-center justify-between border-b border-warmborder pb-3">
+              <h3 className="text-sm font-extrabold text-espresso">Edit Konten</h3>
+              <button
+                type="button"
+                onClick={() => setEditItem(null)}
+                aria-label="Tutup modal edit"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-warmmuted hover:bg-sandstone"
+              >
+                <X className="h-4 w-4" />
               </button>
             </div>
             <div className="mt-4 space-y-3">
               <div>
-                <label className="mb-1 block font-medium">Nama File (sinkron ke Google Drive)</label>
+                <label className="mb-1 block font-semibold text-espresso">Nama File (sinkron ke Google Drive)</label>
                 <input
                   type="text"
                   value={editItemName}
                   onChange={(e) => setEditItemName(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
-                  <label className="mb-1 block font-medium">Kategori</label>
+                  <label className="mb-1 block font-semibold text-espresso">Kategori</label>
                   <select
                     value={editItemCategory}
                     onChange={(e) => setEditItemCategory(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
                   >
                     {CONTENT_CATEGORIES.map((c) => (
                       <option key={c} value={c}>
@@ -1357,11 +1449,11 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                   </select>
                 </div>
                 <div>
-                  <label className="mb-1 block font-medium">Funnel</label>
+                  <label className="mb-1 block font-semibold text-espresso">Funnel</label>
                   <select
                     value={editItemFunnel}
                     onChange={(e) => setEditItemFunnel(e.target.value)}
-                    className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 dark:border-slate-700 dark:bg-slate-800"
+                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
                   >
                     <option value="">Tidak Ditentukan</option>
                     {FUNNEL_STAGES.map((f) => (
@@ -1373,35 +1465,35 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                 </div>
               </div>
               <div>
-                <label className="mb-1 block font-medium">Tag (pisahkan koma)</label>
+                <label className="mb-1 block font-semibold text-espresso">Tag (pisahkan koma)</label>
                 <input
                   type="text"
                   value={editItemTags}
                   onChange={(e) => setEditItemTags(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
                 />
               </div>
               <div>
-                <label className="mb-1 block font-medium">Caption / Catatan WA</label>
+                <label className="mb-1 block font-semibold text-espresso">Caption / Catatan WA</label>
                 <textarea
                   rows={3}
                   value={editItemCaption}
                   onChange={(e) => setEditItemCaption(e.target.value)}
-                  className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 dark:border-slate-700 dark:bg-slate-800"
+                  className="w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso"
                 />
               </div>
-              <div className="flex justify-end gap-2 pt-2">
+              <div className="flex flex-col-reverse gap-2 pt-2 sm:flex-row sm:justify-end">
                 <button
                   type="button"
                   onClick={() => setEditItem(null)}
-                  className="rounded-lg border border-slate-300 px-3 py-1.5 dark:border-slate-700"
+                  className="min-h-[44px] rounded-xl border border-warmborder bg-white px-4 font-semibold text-espresso sm:min-h-[38px]"
                 >
                   Batal
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveEditItem}
-                  className="rounded-lg bg-amber-500 px-4 py-1.5 font-semibold text-slate-950"
+                  className="min-h-[44px] rounded-xl bg-terracotta px-4 font-bold text-white sm:min-h-[38px]"
                 >
                   Simpan Perubahan
                 </button>
