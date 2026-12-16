@@ -30,6 +30,10 @@ export type MobileNavTab =
   | 'surat_cinta'
   | 'pricelist'
   | 'unit_park'
+  | 'it_hierarchy'
+  | 'org_users'
+  | 'superadmin_panel'
+  | 'control_tower'
   | 'lainnya';
 
 interface MobileBottomNavProps {
@@ -134,6 +138,29 @@ const PARTNER_NAV_ITEMS: {
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
+const SUPERADMIN_IT_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'it_hierarchy', label: 'Hierarki', icon: Layers },
+  { id: 'org_users', label: 'Buat Akun', icon: Users },
+  { id: 'superadmin_panel', label: 'Multi-Tenant', icon: FolderOpen },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
+const SUPERADMIN_NAV_ITEMS: {
+  id: MobileNavTab;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'control_tower', label: 'Proyek', icon: TrendingUp },
+  { id: 'superadmin_panel', label: 'Multi-Tenant', icon: FolderOpen },
+  { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+];
+
 const SIMPLE_NAV_BY_ROLE: Record<string, { id: MobileNavTab; label: string; icon: React.ComponentType<{ className?: string }> }[]> = {
   SE: SE_SIMPLE_NAV_ITEMS,
   TL: TL_SIMPLE_NAV_ITEMS,
@@ -186,6 +213,10 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
 }) => {
   const navItems = simpleMode
     ? SIMPLE_NAV_BY_ROLE[role || ''] || SE_SIMPLE_NAV_ITEMS
+    : role === 'SUPERADMIN_IT'
+    ? SUPERADMIN_IT_NAV_ITEMS
+    : role === 'SUPERADMIN'
+    ? SUPERADMIN_NAV_ITEMS
     : role === 'SE'
     ? SE_NAV_ITEMS
     : role === 'SALES_PARTNER'

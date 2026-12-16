@@ -161,23 +161,23 @@ export function ProductSettingsPage({
                   <th className="text-left font-semibold px-4 py-2.5">Unit</th>
                   <th className="text-left font-semibold px-4 py-2.5">Cluster</th>
                   <th className="text-left font-semibold px-4 py-2.5">LT / LB</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Cash Keras</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Cash 6 Bln</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Cash 12 Bln</th>
-                  <th className="text-right font-semibold px-4 py-2.5">Cash 24 Bln</th>
+                  <th className="text-right font-semibold px-4 py-2.5 whitespace-nowrap">Cash Keras</th>
+                  <th className="text-right font-semibold px-4 py-2.5 whitespace-nowrap">Cash 6 Bln</th>
+                  <th className="text-right font-semibold px-4 py-2.5 whitespace-nowrap">Cash 12 Bln</th>
+                  <th className="text-right font-semibold px-4 py-2.5 whitespace-nowrap">Cash 24 Bln</th>
                   <th className="text-left font-semibold px-4 py-2.5">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-warmborder">
                 {filteredUnits.slice(0, 25).map((unit) => (
                   <tr key={unit.id} className="hover:bg-sandstone/40">
-                    <td className="px-4 py-2.5 font-bold text-espresso">{unit.namaUnit}</td>
-                    <td className="px-4 py-2.5 text-warmmuted">{unit.cluster}</td>
-                    <td className="px-4 py-2.5 text-warmmuted">{unit.luasTanah} / {unit.luasBangunan}</td>
-                    <td className="px-4 py-2.5 text-right font-semibold text-espresso tabular-nums">{rupiah(unit.hargaCashKeras)}</td>
-                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums">{rupiah(unit.hargaCash6)}</td>
-                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums">{rupiah(unit.hargaCash12)}</td>
-                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums">{rupiah(unit.hargaCash24)}</td>
+                    <td className="px-4 py-2.5 font-bold text-espresso whitespace-nowrap">{unit.namaUnit}</td>
+                    <td className="px-4 py-2.5 text-warmmuted whitespace-nowrap">{unit.cluster}</td>
+                    <td className="px-4 py-2.5 text-warmmuted whitespace-nowrap">{unit.luasTanah} / {unit.luasBangunan}</td>
+                    <td className="px-4 py-2.5 text-right font-semibold text-espresso tabular-nums whitespace-nowrap">{rupiah(unit.hargaCashKeras)}</td>
+                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums whitespace-nowrap">{rupiah(unit.hargaCash6)}</td>
+                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums whitespace-nowrap">{rupiah(unit.hargaCash12)}</td>
+                    <td className="px-4 py-2.5 text-right text-warmmuted tabular-nums whitespace-nowrap">{rupiah(unit.hargaCash24)}</td>
                     <td className="px-4 py-2.5">
                       <span className={`text-[10px] font-bold px-2 py-0.5 rounded border ${STATUS_STYLES[unit.status] || 'bg-sandstone text-espresso border-warmborder'}`}>
                         {unit.status}

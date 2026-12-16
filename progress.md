@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-351 | 2026-12-16 | Sinkronkan Perubahan Desktop ke Tampilan Mobile & Android App
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/settings/ProductSettingsPage.tsx`, `src/App.tsx`
+- Alasan/keputusan: Terapkan revisi desktop ke mobile & Capacitor Android (`server.url`): format `Superadmin TI` & role tanpa `_` di header/sheet mobile, ganti bottom nav `SUPERADMIN_IT` & `SUPERADMIN` dari menu proyek ke menu platform (`Hierarki`, `Buat Akun`, `Multi-Tenant`), perbarui item `MobileMoreSheet` (hapus `30 Unit The Park` & `99 nilai jual`, pindah `Permission Fitur` & `Knowledge AI` ke `IT`, tambah `Laporan Kinerja` untuk `SM`), tampilkan kartu `Audit Log 100%` yang benar di mobile, dan rapikan kolom harga `ProductSettingsPage` di mobile.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-350 | 2026-12-15 | Server-First Project & Unit State dengan Offline Cache Per Tenant + Auto-Sync
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

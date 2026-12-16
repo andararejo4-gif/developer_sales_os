@@ -1874,6 +1874,10 @@ export default function App() {
     else if (tab === 'kb') openView('kb');
     else if (tab === 'pricelist') openView('pricelist');
     else if (tab === 'surat_cinta') openView('surat_cinta');
+    else if (tab === 'it_hierarchy') openDashboardSection('it-hierarchy');
+    else if (tab === 'org_users') openView('org_users');
+    else if (tab === 'superadmin_panel') setShowSuperadminModal(true);
+    else if (tab === 'control_tower') openView('control_tower');
   };
 
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/daftar')) {
@@ -3177,7 +3181,7 @@ export default function App() {
                 {isPlatformSuperadmin ? 'Developer Sales OS Platform' : activeProject.nama}
               </p>
               <h1 className="text-sm font-extrabold text-espresso leading-tight truncate">
-                Dashboard {String(role || 'SE').replace(/_/g, ' ')}
+                Dashboard {formatRoleDisplay(role || 'SE')}
               </h1>
             </div>
           </div>
@@ -5448,7 +5452,40 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
+                <div className="md:hidden divide-y divide-warmborder">
+                  {(realSummary?.auditLogs?.length ? realSummary.auditLogs.map((a: any) => ({
+                    id: String(a.id).slice(0, 6).toUpperCase(),
+                    aksi: String(a.action_type || 'UPDATE').slice(0, 10),
+                    dataPerubahan: String(a.summary || ''),
+                    oleh: `${a.actor_name || 'System'} (${formatRoleDisplay(a.actor_role || '')})`,
+                    waktu: a.created_at ? new Date(a.created_at).toLocaleTimeString('id-ID') : '-',
+                  })) : []).map((a: any) => (
+                    <div key={a.id} className="p-4 space-y-1.5 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono font-bold text-warmmuted">{a.id}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-bold text-[10px] ${
+                              a.aksi === 'INSERT'
+                                ? 'bg-lime-100 text-olive'
+                                : a.aksi === 'UPDATE'
+                                ? 'bg-amber-100 text-terracotta'
+                                : 'bg-rose-100 text-rose-700'
+                            }`}
+                          >
+                            {a.aksi}
+                          </span>
+                        </div>
+                        <span className="text-warmmuted tabular-nums">{a.waktu}</span>
+                      </div>
+                      <p className="font-mono text-[11px] text-espresso">{a.dataPerubahan}</p>
+                      <p className="text-[11px] text-warmmuted">{a.oleh}</p>
+                    </div>
+                  ))}
+                  {!realSummary?.auditLogs?.length && (
+                    <p className="p-4 text-xs text-warmmuted text-center">Belum ada catatan audit log.</p>
+                  )}
+                </div>
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -6258,6 +6295,20 @@ export default function App() {
               : activeView === 'today' || activeView === 'pipeline' || activeView === 'kb' || activeView === 'pricelist' || activeView === 'surat_cinta'
               ? activeView
               : 'lainnya'
+            : role === 'SUPERADMIN_IT'
+            ? activeView === 'org_users'
+              ? 'org_users'
+              : activeView === 'dashboard' && activeSection === 'it-hierarchy'
+              ? 'it_hierarchy'
+              : activeView === 'dashboard'
+              ? 'dashboard'
+              : 'lainnya'
+            : role === 'SUPERADMIN'
+            ? activeView === 'control_tower'
+              ? 'control_tower'
+              : activeView === 'dashboard'
+              ? 'dashboard'
+              : 'lainnya'
             : role === 'SE'
             ? activeView === 'dashboard' ||
               activeView === 'pipeline' ||
@@ -6296,6 +6347,10 @@ export default function App() {
               : role === 'SM'
               ? !['today', 'kinerja_se', 'komisi', 'pipeline'].includes(activeView)
               : !['today', 'pipeline', 'kb', 'pricelist', 'surat_cinta'].includes(activeView)
+            : role === 'SUPERADMIN_IT'
+            ? activeView !== 'dashboard' && activeView !== 'org_users'
+            : role === 'SUPERADMIN'
+            ? activeView !== 'dashboard' && activeView !== 'control_tower'
             : role === 'SE'
             ? activeView !== 'dashboard' &&
               activeView !== 'pipeline' &&
@@ -6347,6 +6402,8 @@ export default function App() {
           onOpenControlTower: () => openView('control_tower'),
           onOpenUnitPark: () => openView('unit_park'),
           onOpenKinerjaSe: () => openView('kinerja_se'),
+          onOpenLaporan: () => openView('kinerja_se', 'laporan'),
+          onOpenOrgUsers: () => openView('org_users'),
           onOpenSuperadmin: () => setShowSuperadminModal(true),
           onGoHomepage: () => setViewMode('homepage'),
           onLogout: handleLogout,

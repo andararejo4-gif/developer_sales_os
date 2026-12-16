@@ -22,7 +22,6 @@ import {
   MessageSquare,
   Sparkles,
   Cpu,
-  Star,
   TrendingUp,
   LogOut,
   ArrowLeft,
@@ -38,6 +37,7 @@ import {
 } from 'lucide-react';
 import type { RoleKey, UserProfile } from '../../data';
 import type { CompanyProject } from '../../lib/projects/projects-data';
+import { formatRoleDisplay } from '../../lib/ux/labels';
 
 export interface MobileMoreActions {
   onOpenTarget: () => void;
@@ -60,6 +60,8 @@ export interface MobileMoreActions {
   onOpenSuperadmin: () => void;
   onOpenUnitPark?: () => void;
   onOpenKinerjaSe?: () => void;
+  onOpenLaporan?: () => void;
+  onOpenOrgUsers?: () => void;
   onGoHomepage: () => void;
   onLogout: () => void;
   onNavigateDashboardSection?: (sectionId: string) => void;
@@ -127,8 +129,9 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Aturan Pool 72 Jam', href: '#aturan-72jam', icon: RefreshCw },
     ],
     SM: [
-      { label: '30 Unit The Park', onClick: actions.onOpenUnitPark, href: '#master-unit', icon: Home },
-      { label: 'Pantau Kinerja 3 SE', onClick: actions.onOpenKinerjaSe, href: '#tim-se', icon: Users },
+      { label: 'Kelola Unit Proyek', onClick: actions.onOpenUnitPark, href: '#master-unit', icon: Home },
+      { label: 'Absen & Tim', onClick: actions.onOpenKinerjaSe, href: '#tim-se', icon: Users },
+      { label: 'Laporan Kinerja Tim & SM', onClick: actions.onOpenLaporan, href: '#laporan', icon: TrendingUp },
     ],
     DIREKSI: [
       { label: 'Portofolio Proyek', href: '#portofolio-proyek', icon: Building2 },
@@ -139,6 +142,9 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Checklist KPR & Multi-Bank', href: '#dokumen-kpr', icon: FileText },
     ],
     IT: [
+      { label: 'Permission Fitur Pengguna', href: '#it-permissions', icon: ShieldCheck },
+      { label: 'Knowledge AI Terpusat', href: '#it-knowledge', icon: Database },
+      { label: 'Buat Akun & Daftar Mitra', onClick: actions.onOpenOrgUsers, href: '#org-users', icon: Users },
       { label: 'Migrasi Schema devos', href: '#db-schema', icon: Database },
       { label: 'Audit Trail Log 100%', href: '#audit-log', icon: ShieldCheck },
     ],
@@ -152,8 +158,9 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Audit Konsumsi AI Platform', onClick: actions.onOpenSuperadmin, href: '#ai-audit', icon: Cpu },
     ],
     SUPERADMIN_IT: [
-      { label: 'Pre-Seed Prospek VIP', onClick: actions.onOpenSuperadmin, href: '#preseed', icon: Sparkles },
-      { label: 'Kurasi Fasilitas Regional (POI)', onClick: actions.onOpenSuperadmin, href: '#poi-curation', icon: Star },
+      { label: 'Hierarki Tenant & Support', subtitle: 'Inspeksi developer, proyek & bantuan akun', href: '#it-hierarchy', icon: Building2 },
+      { label: 'Buat Akun & Daftar Mitra', subtitle: 'Kelola akun lintas developer / tenant', onClick: actions.onOpenOrgUsers, href: '#org-users', icon: Users },
+      { label: 'Panel Superadmin Multi-Tenant', subtitle: 'Manajemen tenant & paket platform', onClick: actions.onOpenSuperadmin, href: '#superadmin', icon: ShieldCheck },
     ],
     REFERRAL_PARTNER: [
       { label: 'Pricelist Proyek', onClick: actions.onOpenPricelist, href: '#pricelist', icon: ReceiptText },
@@ -179,7 +186,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
     { label: 'Rute Harian Canvassing', subtitle: 'Titik kunjungan & input rute mandiri', icon: MapPin, onClick: actions.onOpenDailyRoute, tone: 'terracotta' },
     { label: 'Absen, GPS, Call', subtitle: 'Presensi GPS, bukti foto & log panggilan', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
     { label: 'Materi, Brosur & Simulasi', subtitle: 'Spesifikasi, siteplan, harga & simulasi KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
-    { label: 'Surat Cinta Keunggulan', subtitle: 'Materi storytelling & 99 nilai jual proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
+    { label: 'Surat Cinta Keunggulan', subtitle: 'Materi storytelling & nilai jual proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
     { label: 'Dokumen Vault Pembeli', subtitle: 'Semua berkas konsumen tersimpan terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
@@ -225,7 +232,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       tone: 'amber',
     });
   }
-  if (actions.onOpenKso && (role === 'DIREKSI' || isPlatformInternal)) {
+  if (actions.onOpenKso && role === 'DIREKSI') {
     projectMenuItems.push({
       label: 'KSO Pemilik Lahan',
       subtitle: 'Akun pemilik lahan, skema bagi hasil & progres unit',
@@ -330,7 +337,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
           {role !== 'SE' && roleSectionItems[role].length > 0 && (
             <section>
               <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2">
-                Bagian Dashboard {role}
+                Bagian Dashboard {formatRoleDisplay(role)}
               </p>
               <div className="space-y-2">
                 {roleSectionItems[role].map((item) => {
@@ -341,9 +348,13 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
                       key={item.label}
                       type="button"
                       onClick={() => {
-                        onClose();
-                        if (actions.onNavigateDashboardSection && sectionId) {
-                          actions.onNavigateDashboardSection(sectionId);
+                        if (item.onClick) {
+                          runAction(item.onClick);
+                        } else {
+                          onClose();
+                          if (actions.onNavigateDashboardSection && sectionId) {
+                            actions.onNavigateDashboardSection(sectionId);
+                          }
                         }
                       }}
                       className="w-full flex items-center gap-3 min-h-[52px] px-3.5 py-2.5 rounded-2xl bg-sandstone/60 border border-warmborder active:bg-sandstone text-left transition-colors cursor-pointer"
