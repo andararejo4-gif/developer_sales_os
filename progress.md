@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-354 | 2026-12-16 | Auto-Switch Tab Mitra/Referral Saat Input & Muat Proyek di ReferralProgramPage
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/ReferralProgramPage.tsx`
+- Alasan/keputusan: Lead `SALES_PARTNER` pada proyek non-The Park (Tegalyoso, Jomboran, Green Gumulan) sebenarnya tersimpan di `sales_os.referral_leads`, namun tidak tampil karena `activePartnerTab` default ke `'REFERRAL_PARTNER'`. Kini tab otomatis beralih ke `effectivePartnerRole` setelah simpan dan ke tab yang berisi data saat memuat proyek.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
+- Berikutnya: -
+
 ## P-353 | 2026-12-16 | Sinkronkan Perubahan Desktop ke Tampilan Mobile & Android App
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

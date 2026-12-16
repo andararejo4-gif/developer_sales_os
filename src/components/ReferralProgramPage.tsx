@@ -202,8 +202,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       if (refRes.ok) {
         const rJson = await refRes.json();
         const rows = Array.isArray(rJson.referrals) ? rJson.referrals : [];
-        setReferrals(
-          rows.map((r: any) => ({
+        const mappedRows = rows.map((r: any) => ({
             id: String(r.id),
             advocateName: String(r.advocate_name),
             advocatePhone: String(r.advocate_phone || ''),
@@ -227,8 +226,17 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             bantTotal: r.bant_total !== null && r.bant_total !== undefined ? Number(r.bant_total) : undefined,
             grade: r.grade ? String(r.grade) : undefined,
             fromPipeline: Boolean(r.from_pipeline),
-          }))
-        );
+          }));
+        setReferrals(mappedRows);
+        if (!isExternalPartner) {
+          const hasRef = mappedRows.some((r: any) => r.partnerRole !== 'SALES_PARTNER');
+          const hasSp = mappedRows.some((r: any) => r.partnerRole === 'SALES_PARTNER');
+          setActivePartnerTab((prev) => {
+            if (prev === 'REFERRAL_PARTNER' && !hasRef && hasSp) return 'SALES_PARTNER';
+            if (prev === 'SALES_PARTNER' && !hasSp && hasRef) return 'REFERRAL_PARTNER';
+            return prev;
+          });
+        }
       }
       if (cfgRes.ok) {
         const cJson = await cfgRes.json();
@@ -531,6 +539,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
       if (res.ok && json.ok) {
         await loadReferralData();
         if (!isExternalPartner) {
+          setActivePartnerTab(effectivePartnerRole);
           setAdvocateName('');
           setAdvocatePhone('');
         }
