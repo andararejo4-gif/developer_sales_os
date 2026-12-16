@@ -462,6 +462,7 @@ import {
   createTenantUser,
   deleteTenantUser,
   disableUserTotp,
+  distributePoolHMinusOneLeads,
   enableUserTotp,
   ensureAuthTablesAndSeeds,
   getOrCreateTeamCode,
@@ -3842,6 +3843,10 @@ const server = http.createServer(async (req, res) => {
       const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT'].includes(user.role);
       const isSuperadminAll = user.role === 'SUPERADMIN_IT' && !req.headers['x-tenant-id'];
       const mineOnly = parsedUrl.searchParams.get('mineOnly') === '1';
+      if (!isSuperadminAll && user.tenantId) {
+        await distributePoolHMinusOneLeads(user.tenantId).catch(() => 0);
+      }
+
       const leads = isSuperadminAll
         ? await sql`
             SELECT l.*,
@@ -7285,6 +7290,8 @@ const server = http.createServer(async (req, res) => {
           projectId: result.user.projectId,
           isActive: result.user.isActive,
           passwordChanged: Boolean(body.password),
+          releasedToPoolCount: result.releasedToPoolCount || 0,
+          distributedRoundRobinCount: result.distributedRoundRobinCount || 0,
         },
       });
       sendJson(res, 200, result);
@@ -7311,7 +7318,13 @@ const server = http.createServer(async (req, res) => {
         action: 'DELETE',
         targetEntity: 'ORG_USER',
         targetId: result.deletedEmail || targetUserId,
-        afterData: { archived: true, deletedName: result.deletedName, deletedRole: result.deletedRole },
+        afterData: {
+          archived: true,
+          deletedName: result.deletedName,
+          deletedRole: result.deletedRole,
+          releasedToPoolCount: result.releasedToPoolCount || 0,
+          distributedRoundRobinCount: result.distributedRoundRobinCount || 0,
+        },
       });
       sendJson(res, 200, result);
       return;

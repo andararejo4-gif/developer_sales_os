@@ -1225,6 +1225,122 @@ export async function createTenantUser(
   };
 }
 
+const hMinusOneSweepCache = new Map<string, number>();
+
+/**
+ * Distribusikan lead di Lead Pool yang sudah memasuki H-1 dari janji follow-up (next_action_date <= besok)
+ * secara round-robin ke SE aktif pada tenant/proyek terkait.
+ */
+export async function distributePoolHMinusOneLeads(
+  tenantId: string,
+  options?: { force?: boolean },
+): Promise<number> {
+  if (!tenantId) return 0;
+  const now = Date.now();
+  if (!options?.force) {
+    const last = hMinusOneSweepCache.get(tenantId) || 0;
+    if (now - last < 60_000) return 0;
+  }
+  hMinusOneSweepCache.set(tenantId, now);
+
+  const duePoolLeads = await sql`
+    SELECT id, project_id
+    FROM sales_os.pipeline_leads
+    WHERE tenant_id = ${tenantId}
+      AND is_in_pool = TRUE
+      AND COALESCE(stage, 'NEW') NOT IN ('PPJB_AKAD', 'CLOSED_LOST')
+      AND next_action_date IS NOT NULL
+      AND NULLIF(BTRIM(next_action_date::text), '') IS NOT NULL
+      AND LEFT(next_action_date::text, 10)::date <= (CURRENT_DATE + INTERVAL '1 day')::date
+    ORDER BY LEFT(next_action_date::text, 10)::date ASC, created_at ASC
+  `.catch(() => [] as any[]);
+
+  if (duePoolLeads.length === 0) return 0;
+
+  const activeSes = await sql`
+    SELECT email, name, project_id
+    FROM sales_os.app_users
+    WHERE tenant_id = ${tenantId}
+      AND role = 'SE'
+      AND is_active = TRUE
+      AND deleted_at IS NULL
+    ORDER BY created_at ASC
+  `;
+  if (activeSes.length === 0) return 0;
+
+  const loadRows = await sql`
+    SELECT LOWER(owner_se_email) AS se_email, COUNT(*)::int AS cnt
+    FROM sales_os.pipeline_leads
+    WHERE tenant_id = ${tenantId}
+      AND is_in_pool = FALSE
+      AND COALESCE(stage, 'NEW') NOT IN ('PPJB_AKAD', 'CLOSED_LOST')
+    GROUP BY LOWER(owner_se_email)
+  `;
+  const loadMap = new Map<string, number>(
+    loadRows.map((r: any) => [String(r.se_email || ''), Number(r.cnt || 0)])
+  );
+
+  let distributedCount = 0;
+  for (const lead of duePoolLeads) {
+    const leadProj = String(lead.project_id || '');
+    const projectSes = activeSes.filter((s: any) => String(s.project_id || '') === leadProj);
+    const poolCandidates = projectSes.length > 0 ? projectSes : activeSes;
+
+    // Pilih SE aktif dengan beban lead aktif paling sedikit (round-robin merata)
+    let chosen = poolCandidates[0];
+    let minLoad = loadMap.get(String(chosen.email).toLowerCase()) ?? 0;
+    for (const cand of poolCandidates.slice(1)) {
+      const cLoad = loadMap.get(String(cand.email).toLowerCase()) ?? 0;
+      if (cLoad < minLoad) {
+        chosen = cand;
+        minLoad = cLoad;
+      }
+    }
+
+    const chosenEmail = String(chosen.email);
+    const chosenName = String(chosen.name || chosenEmail);
+    await sql`
+      UPDATE sales_os.pipeline_leads
+      SET owner_se_email = ${chosenEmail},
+          owner_se_name = ${chosenName},
+          is_in_pool = FALSE,
+          pool_reason = NULL,
+          updated_at = NOW()
+      WHERE id = ${lead.id}
+        AND tenant_id = ${tenantId}
+    `;
+    loadMap.set(chosenEmail.toLowerCase(), minLoad + 1);
+    distributedCount += 1;
+  }
+
+  return distributedCount;
+}
+
+async function handleDeactivatedSeLeads(
+  tenantId: string,
+  seUserId: string,
+  seEmail: string,
+  seName: string,
+): Promise<{ releasedToPoolCount: number; distributedRoundRobinCount: number }> {
+  await sql`DELETE FROM sales_os.user_sessions WHERE user_id = ${seUserId}::uuid`.catch(() => {});
+
+  const releasedRows = await sql`
+    UPDATE sales_os.pipeline_leads
+    SET is_in_pool = TRUE,
+        pool_reason = ${`SE resign / akun dinonaktifkan (${seName})`},
+        updated_at = NOW()
+    WHERE tenant_id = ${tenantId}
+      AND LOWER(owner_se_email) = LOWER(${seEmail})
+      AND COALESCE(stage, 'NEW') NOT IN ('PPJB_AKAD', 'CLOSED_LOST')
+      AND is_in_pool = FALSE
+    RETURNING id
+  `;
+
+  const distributedRoundRobinCount = await distributePoolHMinusOneLeads(tenantId, { force: true });
+  const releasedToPoolCount = Math.max(0, releasedRows.length - distributedRoundRobinCount);
+  return { releasedToPoolCount, distributedRoundRobinCount };
+}
+
 export async function updateTenantUserStatus(
   actor: AuthenticatedUser,
   targetUserId: string,
@@ -1260,7 +1376,7 @@ export async function updateTenantUser(
       : actor.tenantId;
 
   const existingRows = await sql`
-    SELECT id, email, role
+    SELECT id, email, role, is_active
     FROM sales_os.app_users
     WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId}
     LIMIT 1
@@ -1333,10 +1449,30 @@ export async function updateTenantUser(
     return { ok: false as const, error: 'User tidak ditemukan pada organisasi Anda.' };
   }
   const row = updated[0];
+
+  const wasActive = Boolean(existingRows[0].is_active);
+  const nowActive = Boolean(row.is_active);
+  let releasedToPoolCount = 0;
+  let distributedRoundRobinCount = 0;
+  if (wasActive && !nowActive && String(row.role || '').toUpperCase() === 'SE') {
+    const resLeads = await handleDeactivatedSeLeads(
+      String(row.tenant_id),
+      String(row.id),
+      String(row.email),
+      String(row.name || row.email),
+    );
+    releasedToPoolCount = resLeads.releasedToPoolCount;
+    distributedRoundRobinCount = resLeads.distributedRoundRobinCount;
+  } else if (!nowActive) {
+    await sql`DELETE FROM sales_os.user_sessions WHERE user_id = ${String(row.id)}::uuid`.catch(() => {});
+  }
+
   return {
     ok: true as const,
     id: String(row.id),
-    isActive: Boolean(row.is_active),
+    isActive: nowActive,
+    releasedToPoolCount,
+    distributedRoundRobinCount,
     user: {
       id: String(row.id),
       email: String(row.email),
@@ -1386,12 +1522,28 @@ export async function deleteTenantUser(
         updated_at = NOW()
     WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId}
   `;
+
+  let releasedToPoolCount = 0;
+  let distributedRoundRobinCount = 0;
+  const deletedRole = String(existingRows[0].role || '');
+  const deletedEmail = String(existingRows[0].email || '');
+  const deletedName = String(existingRows[0].name || '');
+  if (deletedRole.toUpperCase() === 'SE') {
+    const resLeads = await handleDeactivatedSeLeads(targetTenantId, targetUserId, deletedEmail, deletedName || deletedEmail);
+    releasedToPoolCount = resLeads.releasedToPoolCount;
+    distributedRoundRobinCount = resLeads.distributedRoundRobinCount;
+  } else {
+    await sql`DELETE FROM sales_os.user_sessions WHERE user_id = ${targetUserId}::uuid`.catch(() => {});
+  }
+
   return {
     ok: true as const,
     id: targetUserId,
-    deletedEmail: String(existingRows[0].email || ''),
-    deletedName: String(existingRows[0].name || ''),
-    deletedRole: String(existingRows[0].role || ''),
+    deletedEmail,
+    deletedName,
+    deletedRole,
+    releasedToPoolCount,
+    distributedRoundRobinCount,
   };
 }
 

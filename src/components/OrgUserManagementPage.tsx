@@ -316,6 +316,15 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   };
 
   const handleToggleStatus = async (u: OrgUserRow) => {
+    if (
+      u.role.toUpperCase() === 'SE' &&
+      u.isActive &&
+      !window.confirm(
+        `Nonaktifkan akun SE "${u.name}"?\n\nLead aktif milik SE ini akan otomatis dipindahkan ke Lead Pool, dan lead dengan janji follow-up H-1 akan langsung dibagi rata (round-robin) ke SE aktif.`
+      )
+    ) {
+      return;
+    }
     setError(null);
     setSuccessMsg(null);
     try {
@@ -333,7 +342,13 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
       setUsers((prev) =>
         prev.map((item) => (item.id === u.id ? { ...item, isActive: Boolean(json.isActive) } : item))
       );
-      setSuccessMsg(`Status akun ${u.name} diubah menjadi ${json.isActive ? 'Aktif' : 'Nonaktif'}.`);
+      const poolCount = Number(json.releasedToPoolCount || 0);
+      const rrCount = Number(json.distributedRoundRobinCount || 0);
+      const leadInfo =
+        poolCount > 0 || rrCount > 0
+          ? ` (${poolCount} lead masuk Lead Pool, ${rrCount} lead H-1 dibagi rata ke SE aktif)`
+          : '';
+      setSuccessMsg(`Status akun ${u.name} diubah menjadi ${json.isActive ? 'Aktif' : 'Nonaktif'}.${leadInfo}`);
     } catch {
       setError('Gagal menghubungi server.');
     }
@@ -355,7 +370,13 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
         return;
       }
       setUsers((prev) => prev.filter((item) => item.id !== u.id));
-      setSuccessMsg(`Akun ${u.name} telah dihapus.`);
+      const poolCount = Number(json.releasedToPoolCount || 0);
+      const rrCount = Number(json.distributedRoundRobinCount || 0);
+      const leadInfo =
+        poolCount > 0 || rrCount > 0
+          ? ` (${poolCount} lead masuk Lead Pool, ${rrCount} lead H-1 dibagi rata ke SE aktif)`
+          : '';
+      setSuccessMsg(`Akun ${u.name} telah dihapus.${leadInfo}`);
     } catch {
       setError('Gagal menghubungi server.');
     }

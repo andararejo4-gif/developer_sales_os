@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-357 | 2026-12-16 | Auto-Release Lead ke Lead Pool & Distribusi Round-Robin H-1 Saat SE Dinonaktifkan/Resign
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/auth.ts`, `server/index.ts`, `src/components/OrgUserManagementPage.tsx`
+- Alasan/keputusan: Saat akun `SE` dinonaktifkan (`is_active = false`) atau dihapus, sesi login dicabut dan seluruh lead aktifnya (`stage NOT IN ('PPJB_AKAD', 'CLOSED_LOST')`) otomatis masuk ke **Lead Pool** (`is_in_pool = TRUE`), sedangkan lead yang sudah memasuki **H-1 janji follow-up** (`next_action_date <= CURRENT_DATE + 1 hari`) langsung didistribusikan merata (**round-robin**) ke `SE` aktif pada tenant/proyek tersebut; sweep H-1 juga berjalan berkala saat `GET /api/pipeline/leads`.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: deploy `dist/` & `dist-server.mjs` (server API) bila siap rilis produksi, lalu lanjutkan script migrasi penuh DB `andara` -> `sales_os` bila diminta.
+
 ## P-356 | 2026-12-16 | Auto-Switch Tab Mitra/Referral Saat Input & Muat Proyek di ReferralProgramPage
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
