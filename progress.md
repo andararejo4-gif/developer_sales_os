@@ -3,13 +3,37 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-354 | 2026-12-16 | Auto-Switch Tab Mitra/Referral Saat Input & Muat Proyek di ReferralProgramPage
+## P-356 | 2026-12-16 | Auto-Switch Tab Mitra/Referral Saat Input & Muat Proyek di ReferralProgramPage
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx`
 - Alasan/keputusan: Lead `SALES_PARTNER` pada proyek non-The Park (Tegalyoso, Jomboran, Green Gumulan) sebenarnya tersimpan di `sales_os.referral_leads`, namun tidak tampil karena `activePartnerTab` default ke `'REFERRAL_PARTNER'`. Kini tab otomatis beralih ke `effectivePartnerRole` setelah simpan dan ke tab yang berisi data saat memuat proyek.
 - Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, deploy `dist/` ke `contabo-vps`
 - Berikutnya: -
+
+## P-355 | 2026-12-16 | Engine Kalender Konten v2 (20 Foto + 1 Video Acak/Minggu, 7 Archetype Full-AI, Mandatory Closing CTA Arsitektur, & Detektor Hari Besar Indonesia)
+- Oleh: Hades (Main)
+- Status: selesai (terverifikasi lokal 15/15 test pass; backup rollback di branch `backup/pre-kalender-v2-20261216`; `HERMES_MEDIA_PAUSED=true` tetap aman)
+- Ubah:
+  - `server/indonesia-holidays.ts`: detektor Hari Besar Nasional, Keagamaan (2026–2028), & Momen Tematik (`detectHolidayForDate`, `listUpcomingHolidays`, aturan sensitivitas `SACRED` tanpa hard-sell di Sesi 1).
+  - `server/content-calendar-v2.ts`: planner 3 sesi/hari (20 foto + tepat 1 video acak/minggu), 7 *Visual Archetype* anti-monoton, rotasi karakter Indonesia natural, pengolah 99 Surat Cinta + Memory Guard 30 hari, & override otomatis Hari Besar.
+  - `server/poster-archetype-ai.ts`, `server/poster-planner.ts`: pipeline Full-AI (LLM Copywriter via `9router` → prompt native typography `Nano Banana 3` tanpa ref fasad di cover manusia + **WAJIB Slide Terakhir CTA Closing dengan foto arsitektur asli proyek** untuk setiap carousel `> 1` slide) + hook auto-simpan `saveCalendarAssetToBank()` ke folder `Hasil Kalender Konten`.
+  - `tests/content-calendar-v2.test.ts`: 8 unit test aturan video 1x/minggu, hari besar, anti-monoton, & mandatory closing CTA arsitektur.
+- Alasan/keputusan: mengakhiri konten monoton berbasis bangunan saja dengan kombinasi emosi/edukasi/interaktif/hari besar yang 100% ditulis & dirender AI dari 99 Surat Cinta proyek (fokus awal The Park Townhouse).
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/poster-variety.test.ts` (15/15 pass, 1113 expect), `rtk bun run typecheck` (exit 0), `bun build server/index.ts --target=node` (`9.34 MB`) + `node --check` (exit 0).
+- Berikutnya: uji pilot generate 1 set sampel The Park Townhouse (1 carousel `HUMAN_EMOTION_HOOK` + 1 `SPLIT_THIS_OR_THAT` + 1 poster Natal 25 Des) bila siap diuji live.
+
+## P-354 | 2026-12-16 | Fix `parsedUrl` Bank Konten, Verifikasi Google OAuth Branding + Static Legal HTML, PM2 `.env`, & Sinkron `IT-kantor` (`2f3e51f`)
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades` `https://developerproperti.giivepro.com`, push `origin/main` `2f3e51f`)
+- Ubah:
+  - `server/index.ts`: fix `url` -> `url: parsedUrl` pada pemanggilan `handleContentBankRoute` (atasi 500 `ReferenceError` pada `/api/content-bank/*`).
+  - `index.html`, `public/privacy-policy/index.html`, `public/terms-of-service/index.html`, `public/terms/index.html`: tambah `<meta name="google-site-verification" ...>` + halaman Privacy Policy & Terms of Service HTML statis murni agar terbaca bot Google tanpa JS.
+  - `hades:/home/Hades01/developer-sales-os-api/.env` (`chmod 600`) & `pm2 save`: pasang `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, `GOOGLE_DRIVE_REDIRECT_URI`, & `DRIVE_TOKEN_ENCRYPTION_KEY` (256-bit) ke memori proses PM2 live (`pid 22792`).
+  - Sinkronisasi `origin/IT-kantor` (`2f3e51f`, `P-353`, 0 konflik) ke `main` & `origin/main`.
+- Alasan/keputusan: melengkapi kesiapan produksi Google Drive BYOS Bank Konten (Branding status Google Auth Platform `Verified`, Data Access non-sensitive `drive.file` tanpa audit CASA) sambil menjaga sinkronisasi penuh dengan branch `IT-kantor`.
+- Verifikasi: Google Auth Platform Branding `Verified`, `privacy-policy` & `terms-of-service` HTTP 200 HTML statis, `/api/health` OK (`dbConnected: true`), `rtk bun run typecheck` (exit 0), `git merge --ff-only origin/IT-kantor` (0 konflik).
+- Berikutnya: brainstorming & perencanaan arsitektur baru Kalender Konten (mix emosional/edukasi/interaktif/marketing + 1 video/minggu, bersumber dari 99 Surat Cinta The Park Townhouse).
 
 ## P-353 | 2026-12-16 | Sinkronkan Perubahan Desktop ke Tampilan Mobile & Android App
 - Oleh: Saya (cerberus/IT-kantor)

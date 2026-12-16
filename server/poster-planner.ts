@@ -774,3 +774,24 @@ export async function writeCaption(concept: PosterConcept, images: PlannedImage[
     clearTimeout(timer);
   }
 }
+
+// Re-export Kalender Konten v2 Full-AI Archetype & Holiday Planner
+export {
+  buildContentCalendarV2,
+  pickWeeklyVideoSlot,
+  type CalendarSlotV2,
+  type ContentArchetypeV2,
+  type LoveLetterPointRef,
+} from './content-calendar-v2';
+export {
+  detectHolidayForDate,
+  listUpcomingHolidays,
+  type HolidayMatch,
+} from './indonesia-holidays';
+export {
+  generateArchetypeScriptWithAi,
+  buildArchetypeNanoBananaPrompts,
+  saveCalendarAssetToBank,
+  type AiCarouselScript,
+  type ArchetypePlannedImage,
+} from './poster-archetype-ai';
