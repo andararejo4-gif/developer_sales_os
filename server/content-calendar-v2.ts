@@ -23,6 +23,7 @@ export type ContentArchetypeV2 =
 
 export type SlotMediaFormatV2 = 'CAROUSEL' | 'SINGLE_POSTER' | 'VIDEO';
 export type SlotFunnelV2 = 'TOFU' | 'MOFU' | 'BOFU';
+export type EmotionToneV2 = 'PAIN_STRESS' | 'CONFUSED_THINKING' | 'RELIEF_CONFIDENT' | 'ASPIRATIONAL_WARM';
 
 export interface LoveLetterPointRef {
   id: number;
@@ -44,8 +45,10 @@ export interface CalendarSlotV2 {
   requiresArchitecturalClosingCta: boolean;
   archetype: ContentArchetypeV2;
   funnel: SlotFunnelV2;
-  /** Karakter Indonesia natural berganti-ganti untuk archetype berbasis manusia */
+  /** Karakter Indonesia natural berganti-ganti (identitas + busana + setting, bebas kata ekspresi) */
   characterPersona?: string;
+  /** Kunci emosi/pose karakter agar 100% selaras dengan urgensi hook (bukan tersenyum saat hook pusing!) */
+  emotionTone?: EmotionToneV2;
   /** Poin-poin dari 99 Surat Cinta yang menjadi dasar fakta slot ini */
   sourceLoveLetterPoints: LoveLetterPointRef[];
   holiday: HolidayMatch | null;
@@ -53,12 +56,12 @@ export interface CalendarSlotV2 {
 }
 
 const INDONESIAN_CHARACTER_POOL = [
-  'Wanita karier Indonesia usia 27 tahun, rambut sebahu natural, kemeja linen krem, duduk di meja kerja terang dekat jendela dengan ekspresi berpikir ringan memegang dagu',
-  'Pasangan muda Indonesia usia 30 tahun (suami-istri), pakaian kasual rapi warna earth-tone, berdiskusi santai di meja ruang makan terang sambil melihat catatan',
-  'Ibu muda Indonesia usia 31 tahun, busana kasual sopan warna sage/krem, tersenyum hangat di ruang keluarga terang dengan pencahayaan alami',
-  'Pria profesional Indonesia usia 33 tahun, kemeja katun kasual lengan digulung, duduk di kafe/ruang kerja terang sambil mengecek kalkulasi di laptop',
-  'Wanita Indonesia usia 29 tahun berhijab pastel rapi, ekspresi lega dan antusias di ruang tamu modern terang sambil memegang cangkir kopi',
-  'Ayah muda Indonesia usia 34 tahun bersama anak kecil, bermain santai di teras rumah terang dengan pencahayaan pagi alami',
+  'Young Indonesian career woman (28yo), shoulder-length natural hair, neat cream linen shirt, sitting at a bright wooden desk by a sunlit window with floor plan papers on the table',
+  'Young Indonesian married couple (30yo) in casual earth-tone cotton shirts, sitting together at a bright dining table reviewing home budget notes and calculator',
+  'Young Indonesian woman (29yo) wearing a neat soft-beige hijab and sage linen blouse, seated on a bright modern living room sofa with notebook in hand',
+  'Indonesian male professional (33yo) in a neat rolled-sleeve off-white shirt, sitting at a sunlit study desk with laptop and house brochures',
+  'Indonesian young father (34yo) in casual olive polo shirt sitting in a bright modern living room with blueprints on the coffee table',
+  'Indonesian woman (31yo) in a soft taupe blouse sitting in a bright airy home office near indoor plants and daylight window',
 ] as const;
 
 const SESSION_LABELS: Record<1 | 2 | 3, 'Pagi' | 'Siang' | 'Sore'> = {
@@ -160,18 +163,19 @@ function defaultFormatAndSlides(archetype: ContentArchetypeV2): {
   totalSlides: number;
   funnel: SlotFunnelV2;
   needsHumanCharacter: boolean;
+  emotionTone?: EmotionToneV2;
 } {
   switch (archetype) {
     case 'HUMAN_EMOTION_HOOK':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'TOFU', needsHumanCharacter: true };
+      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
     case 'SPLIT_THIS_OR_THAT':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'MYTH_VS_FACT':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'TOFU', needsHumanCharacter: true };
+      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
     case 'CHECKLIST_SAVEABLE':
       return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: false };
     case 'POV_RELATABLE_STORY':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: true };
+      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'ARCHITECTURAL_LIFESTYLE':
       return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: false };
     case 'BOFU_OFFER_CLOSING':
@@ -179,9 +183,9 @@ function defaultFormatAndSlides(archetype: ContentArchetypeV2): {
     case 'HOLIDAY_GREETING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'HOLIDAY_CAROUSEL':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'MOFU', needsHumanCharacter: true };
+      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'WEEKLY_VIDEO':
-      return { mediaFormat: 'VIDEO', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: true };
+      return { mediaFormat: 'VIDEO', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
   }
 }
 
@@ -310,6 +314,7 @@ export function buildContentCalendarV2(params: {
         archetype,
         funnel: spec.funnel,
         characterPersona,
+        emotionTone: spec.emotionTone,
         sourceLoveLetterPoints,
         holiday,
         angleDirection: angleDirectionFor(archetype, params.projectName, holiday),

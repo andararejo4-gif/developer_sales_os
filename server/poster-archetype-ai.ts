@@ -8,9 +8,26 @@
 // ============================================================================
 
 import type postgres from 'postgres';
-import { POSTER_MODEL, POSTER_REFERENCE } from './poster-planner';
+import { POSTER_MODEL } from './poster-planner';
+import { buildCardPromptBlock } from './card-library';
+import { ARCHITECTURE_LOCK, NO_PEOPLE_CLAUSE, POVS } from './pov-library';
+import { SKY_SUFFIX, THEMES, TYPO_RULE } from './poster-engine';
+import { MASTER_HEAD, MASTER_TAIL } from './visual-bible';
 import { uploadGeneratedContentToBank } from './gdrive-client';
-import type { CalendarSlotV2, ContentArchetypeV2 } from './content-calendar-v2';
+import type { CalendarSlotV2, ContentArchetypeV2, EmotionToneV2 } from './content-calendar-v2';
+
+const DEFAULT_CLOSEUP_HERO_REF = 'rv2-N06.jpg';
+
+const EMOTION_POSE_DIRECTIVES: Record<EmotionToneV2, string> = {
+  PAIN_STRESS:
+    'EXPRESSION & GESTURE LOCK (CRITICAL): visibly stressed, worried, and overwhelmed — deeply furrowed/knitted eyebrows, tense lips, one hand rubbing her/his temple or pressing forehead in headache/frustration while looking slightly troubled. STRICTLY NO SMILING, NO GRINNING, NO HAPPY FACE.',
+  CONFUSED_THINKING:
+    'EXPRESSION & GESTURE LOCK (CRITICAL): puzzled and skeptical thinking expression — slightly knitted eyebrows, chin resting on hand, eyes glancing thoughtfully toward the left text. STRICTLY NO BROAD SMILE.',
+  RELIEF_CONFIDENT:
+    'EXPRESSION & GESTURE LOCK: genuine calm relieved expression, relaxed shoulders, warm confident half-smile.',
+  ASPIRATIONAL_WARM:
+    'EXPRESSION & GESTURE LOCK: warm natural welcoming smile, relaxed authentic everyday posture.',
+};
 
 export interface AiCarouselSlideScript {
   slideNumber: number;
@@ -238,7 +255,8 @@ ATURAN KETAT:
 2. Untuk COVER_HOOK (Slide 1): hookTop MAKSIMAL 3 kata, hookHighlight MAKSIMAL 3 kata (punchline emosional), bodyCopy MAKSIMAL 12 kata.
 3. Untuk EDUCATION_POINT (Slide 2..N-1): 1 slide = 1 ide saja, total teks MAKSIMAL 18 kata agar sangat mudah dibaca dan dirender AI tanpa typo.
 4. ATURAN WAJIB CAROUSEL (> 1 slide): Slide TERAKHIR (slideNumber = ${slot.totalSlides}) WAJIB role="ARCHITECTURAL_CTA_CLOSING" yang menampilkan solusi nyata ${projectName} + ctaBadge yang sangat meyakinkan untuk survei lokasi/hubungi tim.
-5. Kembalikan HANYA JSON valid sesuai skema berikut tanpa markdown tambahan:
+5. KHUSUS SPLIT_THIS_OR_THAT: WAJIB memilih perbandingan VISUAL ARSITEKTUR/RUANG yang nyata (DILARANG konsep abstrak seperti "KPR Ringan" atau "Aman 24 Jam"). leftLabel WAJIB gaya asli ${projectName} (misal "Japandi The Park" atau "2 Lantai Minimalis"), rightLabel gaya pembanding visual (misal "Modern Classic" atau "Tropis Klasik").
+6. Kembalikan HANYA JSON valid sesuai skema berikut tanpa markdown tambahan:
 {
   "caption": "caption IG/TikTok lengkap dengan ajakan interaksi/CTA",
   "hashtags": ["#tag1", "#tag2", "#tag3"],
@@ -348,7 +366,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
   architectureRef?: string;
 }): ArchetypePlannedImage[] {
   const { slot, script, projectName } = params;
-  const archRef = params.architectureRef || POSTER_REFERENCE;
+  const archRef = params.architectureRef || DEFAULT_CLOSEUP_HERO_REF;
   const totalSlides = script.slides.length;
 
   return script.slides.map((slide, idx) => {
@@ -357,32 +375,70 @@ export function buildArchetypeNanoBananaPrompts(params: {
     const isSplit = slot.archetype === 'SPLIT_THIS_OR_THAT' && idx === 0;
     const isHolidayGreeting = slot.archetype === 'HOLIDAY_GREETING' && idx === 0;
 
-    // WAJIB: Final slide of any multi-slide carousel ALWAYS uses real architecture reference + CTA!
+    // WAJIB: Final slide of any multi-slide carousel & BOFU closing ALWAYS use bright luxury SLIM_IVORY_FLOATING_BAR + close-up hero architecture!
     if (isFinalCarouselSlide || isBofuSingle) {
-      const cta = slide.ctaBadge || `Jadwalkan Survei ${projectName} Sekarang`;
-      const expected = [slide.hookTop, slide.hookHighlight || '', cta].filter(Boolean);
+      const cta = slide.ctaBadge || `Jadwalkan Survei ${projectName}`;
+      const pov = POVS.FRONTAL_2UNIT_HERO;
+      const theme = THEMES.GOLDEN_MORNING_LUXURY;
+      const words = slide.hookTop.trim().split(/\s+/);
+      const splitAt = Math.max(1, Math.ceil(words.length / 2));
+      const headline1 = words.slice(0, splitAt).join(' ');
+      const headline2 = words.slice(splitAt).join(' ') || projectName;
+      const subline = slide.hookHighlight || slide.bodyCopy.slice(0, 44) || `Hunian Nyaman di ${projectName}`;
+
+      const cardPoints = (slot.sourceLoveLetterPoints.slice(0, 4).length > 0
+        ? slot.sourceLoveLetterPoints.slice(0, 4)
+        : [
+            { id: 1, category: 'Legalitas', title: 'SHM & PBG', copy: 'Legalitas Jelas' },
+            { id: 2, category: 'Keamanan', title: 'One-Gate 24 Jam', copy: 'Cluster & CCTV' },
+            { id: 3, category: 'Desain', title: 'Japandi 2 Lantai', copy: 'Carport & Taman' },
+            { id: 4, category: 'Lokasi', title: 'Dekat Solo Baru', copy: '5 Mnt RS Indriati' },
+          ]
+      ).map((p, i) => ({
+        icon: ['shield', 'home', 'map-pin', 'key'][i % 4],
+        title: p.title.split(/[:–—]/)[0].trim().slice(0, 22),
+        sub: p.category.slice(0, 22),
+      }));
+
+      const cardLines = buildCardPromptBlock({
+        cardId: 'SLIM_IVORY_FLOATING_BAR',
+        pov,
+        headline1,
+        headline2,
+        subline,
+        inkRule: theme.ink,
+        materialDesc: 'warm luminous ivory marble with subtle fine champagne-gold veining',
+        panelShapeDesc: 'sleek slim floating horizontal luxury bar with double-bevel brushed gold hairline border',
+        iconStyleDesc: 'minimalist circular brushed-gold ring medallion icons',
+        ornamentDesc: 'subtle refined champagne-gold hairline accents',
+        points: cardPoints,
+        goldBar: { small: '', big: cta },
+        footerText: `KENALI ${projectName.toUpperCase()} LEBIH DEKAT`,
+      });
+
       const prompt = [
-        'Ultra-clean commercial Indonesian real estate closing poster, vertical 3:4, editorial magazine quality.',
-        `STRICT ARCHITECTURAL PRESERVATION: preserve exact house facade geometry, rooflines, openings, and warm materials from the attached reference photo of ${projectName}.`,
-        'Warm golden-hour natural daylight, crisp sky, clean landscaped foreground.',
-        'Leave clean subtle dark-scrim gradient at bottom 32% and soft sky space at top for ultra-legible native typography.',
-        `Top headline in bold crisp white sans-serif: "${slide.hookTop}".`,
-        slide.hookHighlight
-          ? `Below headline, warm amber-gold rounded pill badge with dark bold text: "${slide.hookHighlight}".`
-          : '',
-        slide.bodyCopy ? `Short clean sub-copy: "${slide.bodyCopy}".` : '',
-        `Prominent bottom CTA button pill in rich terracotta-gold with crisp bold white text: "${cta}".`,
-        'Zero typos, zero gibberish text, zero watermarks, sharp readable Indonesian spelling.',
+        MASTER_HEAD,
+        'Format: bright luxury Indonesian real estate closing poster, vertical 3:4.',
+        `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached close-up architect render of ${projectName}. Preserve exact 2-story Japandi townhouse geometry, angled roofline, tall windows, wooden cladding, warm glowing interior lights, and crisp realistic morning sunlight shadows. Frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas — NEVER tiny distant row, keep paving foreground compact).`,
+        ARCHITECTURE_LOCK,
+        pov.camera,
+        NO_PEOPLE_CLAUSE,
+        theme.scene + SKY_SUFFIX,
+        'BRIGHT, AIRY, LUMINOUS LUXURY MOOD: crystal-clear bright warm morning sky (NO dark brown scrim, NO muddy shadows). Realistic architectural sun-cast shadows on facade and paving.',
+        MASTER_TAIL,
+        TYPO_RULE,
+        ...cardLines,
       ]
         .filter(Boolean)
         .join(' ');
 
+      const expected = [headline1, headline2, subline, cta].filter(Boolean);
       return {
         slideNumber: slide.slideNumber,
         totalSlides,
         prompt,
         headline: slide.hookTop,
-        subheadline: slide.bodyCopy,
+        subheadline: subline,
         ctaText: cta,
         meta: {
           model: POSTER_MODEL,
@@ -396,15 +452,16 @@ export function buildArchetypeNanoBananaPrompts(params: {
     }
 
     if (isSplit) {
-      const left = slide.leftLabel || 'Japandi';
-      const right = slide.rightLabel || 'Modern Classic';
+      const left = slide.leftLabel && !/kpr|aman|cicil/i.test(slide.leftLabel) ? slide.leftLabel : 'Japandi The Park';
+      const right = slide.rightLabel && !/kpr|aman|cicil/i.test(slide.rightLabel) ? slide.rightLabel : 'Modern Classic';
       const prompt = [
-        'Interactive Instagram "This OR That" vertical 3:4 split comparison poster, crisp sunlit real estate editorial photography.',
-        `Exact 50:50 vertical split down the center separated by a clean thin white vertical line. Left half shows ${left} residential facade, right half shows ${right} residential facade, warm inviting lighting and subtle framing foliage.`,
+        'Interactive Instagram "This OR That" vertical 3:4 split architectural comparison poster, bright crisp sunlit real estate editorial photography.',
+        `STRICT ARCHITECTURAL PRESERVATION ON LEFT HALF: exact 50:50 vertical split down the center separated by a clean thin white vertical line. The LEFT half MUST faithfully preserve the exact 2-story Japandi townhouse facade from the attached reference photo of ${projectName} (exact angled roof pitch, tall vertical window, warm wood accents, clean white walls, and realistic sunlit shadows).`,
+        `The RIGHT half shows a contrasting "${right}" luxury Indonesian 2-story house facade matched in exact camera distance, horizon height, scale, and bright morning daylight so both halves align seamlessly across the center divider.`,
         'Top-left bold white outlined tilted title reading "This". Bottom-right bold white outlined tilted title reading "That".',
         'Center of the vertical divider: warm dark-brown rounded square badge with bold white text reading "OR".',
-        `Bottom-left clean rounded pill badge reading "${left}". Bottom-right clean rounded pill badge reading "${right}".`,
-        'Zero typos, zero extra random text, clean high-contrast social media aesthetic.',
+        `Bottom-left clean warm dark-brown pill badge with crisp white text reading "${left}". Bottom-right clean warm dark-brown pill badge with crisp white text reading "${right}".`,
+        'Zero typos, zero extra random text, clean bright high-contrast social media aesthetic.',
       ].join(' ');
 
       return {
@@ -417,7 +474,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
           model: POSTER_MODEL,
           archetype: slot.archetype,
           layout: 'split_compare',
-          reference: undefined,
+          reference: archRef, // WAJIB pakai referensi asli The Park agar arsitektur sisi kiri 100% akurat!
           isMandatoryClosingCta: false,
           expectedText: ['This', 'OR', 'That', left, right],
         },
@@ -457,10 +514,13 @@ export function buildArchetypeNanoBananaPrompts(params: {
     // Cover Hook (Human-Led like reference woman poster) OR Content Education Slide
     const isCover = idx === 0;
     const expected = [slide.hookTop, slide.hookHighlight || '', slide.bodyCopy].filter(Boolean);
+    const emotionDirective =
+      EMOTION_POSE_DIRECTIVES[slot.emotionTone || (slot.archetype === 'HUMAN_EMOTION_HOOK' ? 'PAIN_STRESS' : 'CONFUSED_THINKING')];
     const prompt = isCover
       ? [
           'Editorial Indonesian social media carousel cover, vertical 3:4, natural sunlit indoor photography.',
-          `Subject: ${slide.visualDirection || slot.characterPersona || 'Natural young Indonesian woman in cream linen shirt sitting by a bright window with thoughtful relatable expression'}.`,
+          `Subject: ${slot.characterPersona || slide.visualDirection || 'Young Indonesian woman (28yo) in cream linen shirt sitting at a bright wooden desk by a sunlit window'}.`,
+          emotionDirective,
           'Composition: position the person cleanly on the right 48% of the frame, leaving bright soft-focus uncluttered negative space on the left 52% specifically for bold typography. NEVER cover the face with text.',
           `Top-left bold chunky white sans-serif stacked headline reading "${slide.hookTop}".`,
           slide.hookHighlight
