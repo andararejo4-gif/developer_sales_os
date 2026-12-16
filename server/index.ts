@@ -7175,7 +7175,10 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Hanya Admin, Sales Manager, Direksi, dan IT yang dapat melihat daftar user tim.' });
         return;
       }
-      const users = await listTenantUsers(user.tenantId, user);
+      const reqTenantId = String(parsedUrl.searchParams.get('tenantId') || '').trim();
+      const targetTenant =
+        ['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) ? reqTenantId || 'ALL' : user.tenantId;
+      const users = await listTenantUsers(targetTenant, user);
       sendJson(res, 200, { ok: true, users, allowedRoles: BASIC_ORG_ROLES });
       return;
     }
@@ -7191,12 +7194,16 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/org/users' && req.method === 'POST') {
-      const userQuota = await checkTenantUserQuota(user.tenantId);
+      const body = await readJsonBody(req);
+      const targetTenantId =
+        ['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) && body.tenantId
+          ? String(body.tenantId).trim()
+          : user.tenantId;
+      const userQuota = await checkTenantUserQuota(targetTenantId);
       if (!userQuota.allowed) {
         sendJson(res, 403, { ok: false, error: userQuota.error, quotaExceeded: true });
         return;
       }
-      const body = await readJsonBody(req);
       const result = await createTenantUser(user, {
         name: String(body.name || ''),
         email: String(body.email || ''),
@@ -7204,6 +7211,7 @@ const server = http.createServer(async (req, res) => {
         role: String(body.role || ''),
         password: String(body.password || ''),
         projectId: body.projectId ? String(body.projectId) : undefined,
+        tenantId: targetTenantId,
         supervisorEmail: body.supervisorEmail ? String(body.supervisorEmail) : undefined,
       });
       if (!result.ok) {
