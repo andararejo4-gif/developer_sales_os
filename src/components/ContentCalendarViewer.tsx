@@ -191,20 +191,23 @@ export function ContentCalendarViewer({
     let cancelled = false;
     fetchProjectStageStates(projectId).then(async (states) => {
       if (cancelled) return;
+      // Untuk The Park, selalu pakai generator Calendar v2 (20 foto + 1 video/minggu) agar tidak tertimpa cache lama project-intelligence.
+      if (isTheParkProject(projectId)) return;
       const state = states?.find((s) => s.stageKey === 'kalender_konten');
       const stored = (state?.payload as { calendar?: ContentCalendarPlan } | undefined)?.calendar;
-      if (stored && !isStaleCalendarForProject(stored, projectId)) {
+      const storedVideoCount = (stored?.slots || []).filter(
+        (s) => s.format === 'Reels / Video Pendek' || s.format === 'Video Walkthrough / Room Tour'
+      ).length;
+      if (stored && !isStaleCalendarForProject(stored, projectId) && storedVideoCount <= 5) {
         setCalendar(stored);
         savePersistedState(`devos_cal_plan_${projectId}`, stored);
         return;
       }
-      if (!isTheParkProject(projectId)) {
-        const gen = await generateProjectIntelligenceStages(projectId, ['kalender_konten']);
-        if (cancelled || !gen.ok || !gen.kalenderKonten?.calendar) return;
-        const nextCal = gen.kalenderKonten.calendar as ContentCalendarPlan;
-        setCalendar(nextCal);
-        savePersistedState(`devos_cal_plan_${projectId}`, nextCal);
-      }
+      const gen = await generateProjectIntelligenceStages(projectId, ['kalender_konten']);
+      if (cancelled || !gen.ok || !gen.kalenderKonten?.calendar) return;
+      const nextCal = gen.kalenderKonten.calendar as ContentCalendarPlan;
+      setCalendar(nextCal);
+      savePersistedState(`devos_cal_plan_${projectId}`, nextCal);
     });
     return () => {
       cancelled = true;
