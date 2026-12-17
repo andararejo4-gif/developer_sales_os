@@ -325,7 +325,7 @@ function scheduleAutoGenerateProjectStages(
   })();
   return true;
 }
-import { haversineDistanceKm } from './poi-lookup';
+import { fetchNearbyPoisFromOsm, haversineDistanceKm } from './poi-lookup';
 import {
   checkCreatorOriginality,
   generateLiveCopilotCue,
@@ -9611,6 +9611,53 @@ const server = http.createServer(async (req, res) => {
         monthlyAicQuota: Number(body.monthlyAicQuota || 0),
       });
       sendJson(res, 200, { ok: true, ...result });
+      return;
+    }
+
+    if (pathname === '/api/poi/nearby' && req.method === 'GET') {
+      const lat = Number(parsedUrl.searchParams.get('lat'));
+      const lng = Number(parsedUrl.searchParams.get('lng'));
+      const radiusMeters = Math.min(8000, Math.max(500, Number(parsedUrl.searchParams.get('radius') || 3000)));
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        sendJson(res, 400, { ok: false, error: 'Koordinat lat & lng wajib valid.' });
+        return;
+      }
+      const pois = await fetchNearbyPoisFromOsm(lat, lng, radiusMeters);
+      let areaLabel = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      const geoKey = String(process.env.GEOAPIFY_API_KEY || '').trim();
+      if (geoKey) {
+        try {
+          const revRes = await fetch(
+            `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lng}&lang=id&apiKey=${encodeURIComponent(geoKey)}`,
+            { signal: AbortSignal.timeout(4500) }
+          );
+          if (revRes.ok) {
+            const revJson = (await revRes.json()) as {
+              features?: Array<{
+                properties?: {
+                  suburb?: string;
+                  district?: string;
+                  city?: string;
+                  street?: string;
+                  formatted?: string;
+                };
+              }>;
+            };
+            const p = revJson.features?.[0]?.properties;
+            if (p) {
+              const parts = [p.street, p.suburb || p.district, p.city].filter(Boolean);
+              if (parts.length > 0) areaLabel = parts.join(', ');
+              else if (p.formatted) areaLabel = p.formatted;
+            }
+          }
+        } catch {
+          // fallback ke koordinat atau nama POI terdekat
+        }
+      }
+      if (areaLabel === `${lat.toFixed(4)}, ${lng.toFixed(4)}` && pois.length > 0) {
+        areaLabel = `Sekitar ${pois[0].name}`;
+      }
+      sendJson(res, 200, { ok: true, areaLabel, pois });
       return;
     }
 

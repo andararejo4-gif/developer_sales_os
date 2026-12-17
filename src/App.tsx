@@ -3407,15 +3407,22 @@ export default function App() {
               />
             ))}
 
-          {activeView === 'playbook' && (
-            <PlaybookViewer
-              variant="page"
-              projectId={activeProject.id}
-              projectName={activeProject.nama}
-              userRole={role}
-              userEmail={user.email}
-            />
-          )}
+          {activeView === 'playbook' && (() => {
+            const [latPart, lngPart] = String(activeProject.koordinatGps || '')
+              .split(',')
+              .map((part) => Number(part.trim()));
+            return (
+              <PlaybookViewer
+                variant="page"
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                projectLat={Number.isFinite(latPart) ? latPart : undefined}
+                projectLng={Number.isFinite(lngPart) ? lngPart : undefined}
+                userRole={role}
+                userEmail={user.email}
+              />
+            );
+          })()}
 
           {activeView === 'rute' && (
             <DailyRouteViewer

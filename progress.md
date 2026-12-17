@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-365 | 2026-12-17 | Pilih Penempatan SE Lewat Peta Interaktif + Deteksi Lokasi Sekitar Otomatis (`/api/poi/nearby`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/poi/nearby`), `src/components/PlaybookViewer.tsx`, `src/App.tsx`
+- Alasan/keputusan: Mengganti input manual area/tujuan penempatan SE di Playbook dengan peta Leaflet interaktif untuk SM: klik titik di peta (atau tombol `Pusatkan ke Proyek` / `Pindai Sekitar Titik`) otomatis memanggil `/api/poi/nearby` (Geoapify + cache DB), mengisi nama area, dan memilihkan daftar lokasi sekitar sebagai chip toggle untuk SOP Harian SE.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: -
+
 ## P-364 | 2026-12-17 | Perjelas SOP Harian (Tujuan Lapangan) & Pengaturan Penempatan Lokasi SE oleh SM
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

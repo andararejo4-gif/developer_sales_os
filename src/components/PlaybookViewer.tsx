@@ -3,7 +3,9 @@
 // Reverse-Funnel Math, BANT >= 7 Scoring, SOP, & Dual/Triple Role Hierarchy
 // ============================================================================
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   BookOpen,
   Download,
@@ -19,6 +21,8 @@ import {
   MapPin,
   Save,
   Users,
+  Crosshair,
+  Loader2,
 } from 'lucide-react';
 import {
   exportProjectPlaybooks,
@@ -47,12 +51,24 @@ const VALID_PLAYBOOK_TABS: PlaybookTab[] = ['sop', 'scripts', 'bant', 'kpi', 'fu
 interface SePlacementEntry {
   area: string;
   destinations: string[];
+  lat?: number;
+  lng?: number;
 }
 
 interface SePlacementConfig {
   defaultArea: string;
   destinations: string[];
+  lat?: number;
+  lng?: number;
   bySeEmail: Record<string, SePlacementEntry>;
+}
+
+interface NearbyPoiOption {
+  name: string;
+  category: string;
+  distanceKm: number;
+  lat: number;
+  lng: number;
 }
 
 interface OrgSeOption {
@@ -64,6 +80,8 @@ interface OrgSeOption {
 interface PlaybookViewerProps {
   projectId?: string;
   projectName?: string;
+  projectLat?: number;
+  projectLng?: number;
   initialRole?: PlaybookRole;
   userRole?: string;
   userEmail?: string;
@@ -261,6 +279,8 @@ function buildEnrichedSopSteps(
 export function PlaybookViewer({
   projectId = 'proj-the-park-01',
   projectName = 'The Park Townhouse Sukoharjo',
+  projectLat = -7.655,
+  projectLng = 110.818,
   initialRole = 'SE',
   userRole,
   userEmail,
@@ -301,8 +321,15 @@ export function PlaybookViewer({
   const [seUsers, setSeUsers] = useState<OrgSeOption[]>([]);
   const [selectedPlacementTarget, setSelectedPlacementTarget] = useState<string>('__DEFAULT__');
   const [draftArea, setDraftArea] = useState<string>('');
-  const [draftDestinationsText, setDraftDestinationsText] = useState<string>('');
+  const [draftDestinations, setDraftDestinations] = useState<string[]>([]);
+  const [pinLat, setPinLat] = useState<number>(projectLat);
+  const [pinLng, setPinLng] = useState<number>(projectLng);
+  const [nearbyPois, setNearbyPois] = useState<NearbyPoiOption[]>([]);
+  const [loadingNearby, setLoadingNearby] = useState<boolean>(false);
   const [savingPlacement, setSavingPlacement] = useState<boolean>(false);
+  const placementMapRef = useRef<HTMLDivElement | null>(null);
+  const placementLeafletRef = useRef<L.Map | null>(null);
+  const placementLayerRef = useRef<L.LayerGroup | null>(null);
 
   useEffect(() => {
     if (isSeOnly && role !== 'SE') setRole('SE');
@@ -403,17 +430,135 @@ export function PlaybookViewer({
     };
   }, [canManageStage]);
 
+  const fetchNearbyForPin = async (lat: number, lng: number, autoSelect: boolean) => {
+    setLoadingNearby(true);
+    try {
+      const res = await fetch(`/api/poi/nearby?lat=${lat}&lng=${lng}&radius=3000`);
+      const json = await res.json();
+      if (res.ok && json?.ok) {
+        const pois: NearbyPoiOption[] = Array.isArray(json.pois) ? json.pois : [];
+        setNearbyPois(pois);
+        if (autoSelect) {
+          if (json.areaLabel) setDraftArea(String(json.areaLabel));
+          const topLabels = pois.slice(0, 6).map((p) => `${p.name} (${p.category}, ${p.distanceKm.toFixed(1)} km)`);
+          setDraftDestinations(topLabels);
+        }
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setLoadingNearby(false);
+    }
+  };
+
   useEffect(() => {
     if (selectedPlacementTarget === '__DEFAULT__') {
       setDraftArea(sePlacement.defaultArea);
-      setDraftDestinationsText(sePlacement.destinations.join('\n'));
+      setDraftDestinations(sePlacement.destinations);
+      setPinLat(sePlacement.lat ?? projectLat);
+      setPinLng(sePlacement.lng ?? projectLng);
       return;
     }
     const perSe = sePlacement.bySeEmail[selectedPlacementTarget];
     setDraftArea(perSe?.area || sePlacement.defaultArea || '');
     const dests = perSe?.destinations?.length ? perSe.destinations : sePlacement.destinations;
-    setDraftDestinationsText(dests.join('\n'));
-  }, [selectedPlacementTarget, sePlacement]);
+    setDraftDestinations(dests);
+    setPinLat(perSe?.lat ?? sePlacement.lat ?? projectLat);
+    setPinLng(perSe?.lng ?? sePlacement.lng ?? projectLng);
+  }, [selectedPlacementTarget, sePlacement, projectLat, projectLng]);
+
+  const [activeTab, setActiveTab] = useState<PlaybookTab>(() => {
+    const urlTab = variant === 'page' ? getQueryParam('tab') : null;
+    if (urlTab && VALID_PLAYBOOK_TABS.includes(urlTab as PlaybookTab)) {
+      return urlTab as PlaybookTab;
+    }
+    return loadPersistedState<PlaybookTab>(`devos_playbook_tab_${projectId}`, 'sop');
+  });
+
+  useEffect(() => {
+    if (!canManageStage || activeTab !== 'sop' || !placementMapRef.current) {
+      if (placementLeafletRef.current) {
+        placementLeafletRef.current.remove();
+        placementLeafletRef.current = null;
+        placementLayerRef.current = null;
+      }
+      return;
+    }
+    if (!placementLeafletRef.current) {
+      const map = L.map(placementMapRef.current, {
+        center: [pinLat, pinLng],
+        zoom: 14,
+        zoomControl: true,
+      });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(map);
+      const group = L.layerGroup().addTo(map);
+      map.on('click', (ev: L.LeafletMouseEvent) => {
+        const nextLat = Number(ev.latlng.lat.toFixed(6));
+        const nextLng = Number(ev.latlng.lng.toFixed(6));
+        setPinLat(nextLat);
+        setPinLng(nextLng);
+        void fetchNearbyForPin(nextLat, nextLng, true);
+      });
+      placementLeafletRef.current = map;
+      placementLayerRef.current = group;
+      setTimeout(() => map.invalidateSize(), 150);
+    }
+    return () => {
+      if (placementLeafletRef.current) {
+        placementLeafletRef.current.remove();
+        placementLeafletRef.current = null;
+        placementLayerRef.current = null;
+      }
+    };
+  }, [canManageStage, activeTab, effectiveRole]);
+
+  useEffect(() => {
+    const map = placementLeafletRef.current;
+    const group = placementLayerRef.current;
+    if (!map || !group) return;
+    group.clearLayers();
+    map.setView([pinLat, pinLng], map.getZoom(), { animate: true });
+
+    L.circle([pinLat, pinLng], {
+      radius: 2500,
+      color: '#B86B43',
+      fillColor: '#B86B43',
+      fillOpacity: 0.1,
+      weight: 1.5,
+    }).addTo(group);
+
+    L.circleMarker([pinLat, pinLng], {
+      radius: 8,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: '#B86B43',
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>Titik Penempatan SE</b><br/>${draftArea || `${pinLat.toFixed(4)}, ${pinLng.toFixed(4)}`}`)
+      .addTo(group);
+
+    nearbyPois.slice(0, 16).forEach((poi) => {
+      const label = `${poi.name} (${poi.category}, ${poi.distanceKm.toFixed(1)} km)`;
+      const isSelected = draftDestinations.includes(label);
+      const marker = L.circleMarker([poi.lat, poi.lng], {
+        radius: isSelected ? 6 : 5,
+        color: '#ffffff',
+        weight: 1.5,
+        fillColor: isSelected ? '#4E6B50' : '#64748b',
+        fillOpacity: 0.95,
+      });
+      marker.bindTooltip(`${poi.name} (${poi.category} · ${poi.distanceKm.toFixed(1)} km)`);
+      marker.on('click', () => {
+        setDraftDestinations((prev) =>
+          prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
+        );
+      });
+      marker.addTo(group);
+    });
+  }, [pinLat, pinLng, nearbyPois, draftDestinations, draftArea]);
 
   const activePlacement: SePlacementEntry = (() => {
     const targetEmail =
@@ -427,22 +572,23 @@ export function PlaybookViewer({
       return {
         area: specific.area || sePlacement.defaultArea,
         destinations: specific.destinations?.length ? specific.destinations : sePlacement.destinations,
+        lat: specific.lat ?? sePlacement.lat,
+        lng: specific.lng ?? sePlacement.lng,
       };
     }
     return {
       area: sePlacement.defaultArea,
       destinations: sePlacement.destinations,
+      lat: sePlacement.lat,
+      lng: sePlacement.lng,
     };
   })();
 
   const handleSaveSePlacement = async () => {
     if (!canManageStage) return;
     setSavingPlacement(true);
-    const cleanedArea = draftArea.trim();
-    const cleanedDests = draftDestinationsText
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean);
+    const cleanedArea = draftArea.trim() || `${pinLat.toFixed(4)}, ${pinLng.toFixed(4)}`;
+    const cleanedDests = draftDestinations.map((line) => line.trim()).filter(Boolean);
 
     const nextPlacement: SePlacementConfig =
       selectedPlacementTarget === '__DEFAULT__'
@@ -450,6 +596,8 @@ export function PlaybookViewer({
             ...sePlacement,
             defaultArea: cleanedArea,
             destinations: cleanedDests,
+            lat: pinLat,
+            lng: pinLng,
           }
         : {
             ...sePlacement,
@@ -458,6 +606,8 @@ export function PlaybookViewer({
               [selectedPlacementTarget]: {
                 area: cleanedArea,
                 destinations: cleanedDests,
+                lat: pinLat,
+                lng: pinLng,
               },
             },
           };
@@ -488,13 +638,6 @@ export function PlaybookViewer({
     }
   };
 
-  const [activeTab, setActiveTab] = useState<PlaybookTab>(() => {
-    const urlTab = variant === 'page' ? getQueryParam('tab') : null;
-    if (urlTab && VALID_PLAYBOOK_TABS.includes(urlTab as PlaybookTab)) {
-      return urlTab as PlaybookTab;
-    }
-    return loadPersistedState<PlaybookTab>(`devos_playbook_tab_${projectId}`, 'sop');
-  });
   const [isExporting, setIsExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -896,40 +1039,112 @@ export function PlaybookViewer({
                             </div>
                             <div>
                               <label className="text-[11px] font-bold text-espresso block mb-1">
-                                Area / Pos Penempatan SE
+                                Area / Pos Penempatan (Otomatis dari Peta)
                               </label>
-                              <input
-                                type="text"
-                                value={draftArea}
-                                onChange={(e) => setDraftArea(e.target.value)}
-                                placeholder={`Contoh: Marketing Gallery ${projectName} & Solo Baru`}
-                                className="w-full h-9 px-3 rounded-xl border border-warmborder bg-white text-xs text-espresso"
-                              />
+                              <div className="h-9 px-3 rounded-xl border border-warmborder bg-white text-xs text-espresso flex items-center justify-between gap-2">
+                                <span className="truncate font-semibold">
+                                  {draftArea || `Klik peta untuk memilih titik (${pinLat.toFixed(4)}, ${pinLng.toFixed(4)})`}
+                                </span>
+                                {loadingNearby && <Loader2 className="size-3.5 animate-spin text-terracotta shrink-0" />}
+                              </div>
                             </div>
                           </div>
 
-                          <div>
-                            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
-                              <label className="text-[11px] font-bold text-espresso">
-                                Daftar Tujuan Kunjungan (1 baris = 1 lokasi wajib)
-                              </label>
-                              {routeSuggestions.length > 0 && (
+                          {/* Peta Interaktif Pilih Titik Penempatan */}
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-warmmuted">
+                                Klik langsung pada peta untuk menentukan titik penempatan &amp; memindai lokasi sekitar otomatis (radius 2.5–3 km).
+                              </span>
+                              <div className="flex items-center gap-2">
                                 <button
                                   type="button"
-                                  onClick={() => setDraftDestinationsText(routeSuggestions.join('\n'))}
+                                  onClick={() => {
+                                    setPinLat(projectLat);
+                                    setPinLng(projectLng);
+                                    void fetchNearbyForPin(projectLat, projectLng, true);
+                                  }}
+                                  className="h-7 px-2.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Crosshair className="size-3 text-terracotta" />
+                                  <span>Pusatkan ke Proyek</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={loadingNearby}
+                                  onClick={() => void fetchNearbyForPin(pinLat, pinLng, true)}
+                                  className="h-7 px-2.5 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                                >
+                                  <span>{loadingNearby ? 'Memindai...' : 'Pindai Sekitar Titik'}</span>
+                                </button>
+                              </div>
+                            </div>
+                            <div
+                              ref={placementMapRef}
+                              className="w-full h-64 sm:h-72 rounded-2xl border border-warmborder overflow-hidden z-0"
+                            />
+                          </div>
+
+                          {/* Daftar Titik Sekitar (Otomatis Terpilih, Klik Chip untuk Toggle) */}
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="text-[11px] font-bold text-espresso">
+                                Lokasi Sekitar Terdeteksi ({draftDestinations.length} dipilih untuk SOP SE)
+                              </label>
+                              {routeSuggestions.length > 0 && nearbyPois.length === 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDraftDestinations(routeSuggestions)}
                                   className="text-[11px] font-bold text-terracotta hover:underline cursor-pointer"
                                 >
-                                  + Isi dari Rute Harian ({routeSuggestions.length} titik)
+                                  + Gunakan Titik Rute Harian ({routeSuggestions.length})
                                 </button>
                               )}
                             </div>
-                            <textarea
-                              rows={3}
-                              value={draftDestinationsText}
-                              onChange={(e) => setDraftDestinationsText(e.target.value)}
-                              placeholder={`Contoh:\nMarketing Gallery / Pos Jaga ${projectName}\nRS Indriati & Kawasan Solo Baru\nKomplek Pemda & Alun-alun Sukoharjo\nPasar & Pusat Pertokoan Sekitar`}
-                              className="w-full p-3 rounded-xl border border-warmborder bg-white text-xs text-espresso leading-relaxed"
-                            />
+                            {nearbyPois.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {nearbyPois.slice(0, 14).map((poi, i) => {
+                                  const label = `${poi.name} (${poi.category}, ${poi.distanceKm.toFixed(1)} km)`;
+                                  const active = draftDestinations.includes(label);
+                                  return (
+                                    <button
+                                      key={`${poi.name}-${i}`}
+                                      type="button"
+                                      onClick={() =>
+                                        setDraftDestinations((prev) =>
+                                          prev.includes(label)
+                                            ? prev.filter((item) => item !== label)
+                                            : [...prev, label]
+                                        )
+                                      }
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                        active
+                                          ? 'bg-olive text-white border-olive'
+                                          : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
+                                      }`}
+                                    >
+                                      {active ? '✓ ' : '+ '}
+                                      {poi.name} · {poi.distanceKm.toFixed(1)} km
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : draftDestinations.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {draftDestinations.map((dest, i) => (
+                                  <span
+                                    key={i}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-olive/15 text-espresso border border-olive/30"
+                                  >
+                                    ✓ {dest}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-warmmuted">
+                                Klik titik pada peta atau tekan &quot;Pindai Sekitar Titik&quot; untuk memilih tempat tujuan secara otomatis.
+                              </p>
+                            )}
                           </div>
 
                           <div className="flex justify-end">
