@@ -322,8 +322,12 @@ export function PlaybookViewer({
   const [selectedPlacementTarget, setSelectedPlacementTarget] = useState<string>('__DEFAULT__');
   const [draftArea, setDraftArea] = useState<string>('');
   const [draftDestinations, setDraftDestinations] = useState<string[]>([]);
-  const [pinLat, setPinLat] = useState<number>(projectLat);
-  const [pinLng, setPinLng] = useState<number>(projectLng);
+  const safeProjectLat = Number.isFinite(projectLat) && Math.abs(projectLat) > 0.01 ? projectLat : -7.655;
+  const safeProjectLng = Number.isFinite(projectLng) && Math.abs(projectLng) > 0.01 ? projectLng : 110.818;
+  const [pinLat, setPinLat] = useState<number>(safeProjectLat);
+  const [pinLng, setPinLng] = useState<number>(safeProjectLng);
+  const safePinLat = Number.isFinite(pinLat) && Math.abs(pinLat) > 0.01 ? pinLat : safeProjectLat;
+  const safePinLng = Number.isFinite(pinLng) && Math.abs(pinLng) > 0.01 ? pinLng : safeProjectLng;
   const [nearbyPois, setNearbyPois] = useState<NearbyPoiOption[]>([]);
   const [loadingNearby, setLoadingNearby] = useState<boolean>(false);
   const [savingPlacement, setSavingPlacement] = useState<boolean>(false);
@@ -455,17 +459,29 @@ export function PlaybookViewer({
     if (selectedPlacementTarget === '__DEFAULT__') {
       setDraftArea(sePlacement.defaultArea);
       setDraftDestinations(sePlacement.destinations);
-      setPinLat(sePlacement.lat ?? projectLat);
-      setPinLng(sePlacement.lng ?? projectLng);
+      setPinLat(Number.isFinite(sePlacement.lat) ? Number(sePlacement.lat) : safeProjectLat);
+      setPinLng(Number.isFinite(sePlacement.lng) ? Number(sePlacement.lng) : safeProjectLng);
       return;
     }
     const perSe = sePlacement.bySeEmail[selectedPlacementTarget];
     setDraftArea(perSe?.area || sePlacement.defaultArea || '');
     const dests = perSe?.destinations?.length ? perSe.destinations : sePlacement.destinations;
     setDraftDestinations(dests);
-    setPinLat(perSe?.lat ?? sePlacement.lat ?? projectLat);
-    setPinLng(perSe?.lng ?? sePlacement.lng ?? projectLng);
-  }, [selectedPlacementTarget, sePlacement, projectLat, projectLng]);
+    setPinLat(
+      Number.isFinite(perSe?.lat)
+        ? Number(perSe?.lat)
+        : Number.isFinite(sePlacement.lat)
+        ? Number(sePlacement.lat)
+        : safeProjectLat
+    );
+    setPinLng(
+      Number.isFinite(perSe?.lng)
+        ? Number(perSe?.lng)
+        : Number.isFinite(sePlacement.lng)
+        ? Number(sePlacement.lng)
+        : safeProjectLng
+    );
+  }, [selectedPlacementTarget, sePlacement, safeProjectLat, safeProjectLng]);
 
   const [activeTab, setActiveTab] = useState<PlaybookTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
@@ -486,7 +502,7 @@ export function PlaybookViewer({
     }
     if (!placementLeafletRef.current) {
       const map = L.map(placementMapRef.current, {
-        center: [pinLat, pinLng],
+        center: [safePinLat, safePinLng],
         zoom: 14,
         zoomControl: true,
       });
@@ -520,9 +536,9 @@ export function PlaybookViewer({
     const group = placementLayerRef.current;
     if (!map || !group) return;
     group.clearLayers();
-    map.setView([pinLat, pinLng], map.getZoom(), { animate: true });
+    map.setView([safePinLat, safePinLng], map.getZoom() || 14, { animate: true });
 
-    L.circle([pinLat, pinLng], {
+    L.circle([safePinLat, safePinLng], {
       radius: 2500,
       color: '#B86B43',
       fillColor: '#B86B43',
@@ -530,17 +546,18 @@ export function PlaybookViewer({
       weight: 1.5,
     }).addTo(group);
 
-    L.circleMarker([pinLat, pinLng], {
+    L.circleMarker([safePinLat, safePinLng], {
       radius: 8,
       color: '#ffffff',
       weight: 2.5,
       fillColor: '#B86B43',
       fillOpacity: 1,
     })
-      .bindPopup(`<b>Titik Penempatan SE</b><br/>${draftArea || `${pinLat.toFixed(4)}, ${pinLng.toFixed(4)}`}`)
+      .bindPopup(`<b>Titik Penempatan SE</b><br/>${draftArea || `${safePinLat.toFixed(4)}, ${safePinLng.toFixed(4)}`}`)
       .addTo(group);
 
     nearbyPois.slice(0, 16).forEach((poi) => {
+      if (!Number.isFinite(poi?.lat) || !Number.isFinite(poi?.lng)) return;
       const label = `${poi.name} (${poi.category}, ${poi.distanceKm.toFixed(1)} km)`;
       const isSelected = draftDestinations.includes(label);
       const marker = L.circleMarker([poi.lat, poi.lng], {
@@ -558,7 +575,7 @@ export function PlaybookViewer({
       });
       marker.addTo(group);
     });
-  }, [pinLat, pinLng, nearbyPois, draftDestinations, draftArea]);
+  }, [safePinLat, safePinLng, nearbyPois, draftDestinations, draftArea]);
 
   const activePlacement: SePlacementEntry = (() => {
     const targetEmail =
@@ -1060,9 +1077,9 @@ export function PlaybookViewer({
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    setPinLat(projectLat);
-                                    setPinLng(projectLng);
-                                    void fetchNearbyForPin(projectLat, projectLng, true);
+                                    setPinLat(safeProjectLat);
+                                    setPinLng(safeProjectLng);
+                                    void fetchNearbyForPin(safeProjectLat, safeProjectLng, true);
                                   }}
                                   className="h-7 px-2.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                                 >

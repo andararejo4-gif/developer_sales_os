@@ -3416,8 +3416,8 @@ export default function App() {
                 variant="page"
                 projectId={activeProject.id}
                 projectName={activeProject.nama}
-                projectLat={Number.isFinite(latPart) ? latPart : undefined}
-                projectLng={Number.isFinite(lngPart) ? lngPart : undefined}
+                projectLat={Number.isFinite(latPart) && Math.abs(latPart) > 0.01 ? latPart : undefined}
+                projectLng={Number.isFinite(lngPart) && Math.abs(lngPart) > 0.01 ? lngPart : undefined}
                 userRole={role}
                 userEmail={user.email}
               />
