@@ -7752,7 +7752,11 @@ const server = http.createServer(async (req, res) => {
             SELECT l.id, l.project_id, l.owner_se_email, l.full_name, l.phone_wa, l.unit_interest, l.cluster_interest, l.unit_price_idr
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
-              AND (UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%' OR l.stage = 'DP_KPR_PROCESS')
+              ${projectIdParam ? sql`AND l.project_id = ${projectIdParam}` : sql``}
+              AND (
+                l.stage = 'DP_KPR_PROCESS'
+                OR (l.stage = 'BOOKING' AND UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%')
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM sales_os.bank_applications b
                 WHERE b.lead_id = l.id AND b.tenant_id = l.tenant_id
@@ -7762,8 +7766,12 @@ const server = http.createServer(async (req, res) => {
             SELECT l.id, l.project_id, l.owner_se_email, l.full_name, l.phone_wa, l.unit_interest, l.cluster_interest, l.unit_price_idr
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
+              ${projectIdParam ? sql`AND l.project_id = ${projectIdParam}` : sql``}
               AND l.owner_se_email = ${user.email}
-              AND (UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%' OR l.stage = 'DP_KPR_PROCESS')
+              AND (
+                l.stage = 'DP_KPR_PROCESS'
+                OR (l.stage = 'BOOKING' AND UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%')
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM sales_os.bank_applications b
                 WHERE b.lead_id = l.id AND b.tenant_id = l.tenant_id
@@ -7778,7 +7786,7 @@ const server = http.createServer(async (req, res) => {
             unit_code, cluster, target_bank, plafond_amount, status, status_notes, source_mode
           ) VALUES (
             ${user.tenantId},
-            ${projectIdParam || String(lead.project_id || user.projectId || 'the-park-sukoharjo')},
+            ${String(lead.project_id || projectIdParam || user.projectId || 'the-park-sukoharjo')},
             ${lead.id}::uuid,
             ${String(lead.owner_se_email)},
             ${String(lead.full_name)},

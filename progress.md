@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-358 | 2026-12-17 | Batasi Auto Lead KPR Hanya untuk Tahap BOOKING / DP_KPR_PROCESS & Sesuai Project ID Asli
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/kpr/applications`)
+- Alasan/keputusan: Sebelumnya semua lead baru (`NEW`) yang `payment_scheme` default-nya `KPR` otomatis masuk ke `bank_applications` sebagai `Auto Lead KPR` (`Analis: Belum ditentukan`) dan menempel ke `projectIdParam` yang sedang dibuka. Kini `LEAD_AUTO` hanya menarik lead pada tahap `DP_KPR_PROCESS` atau `BOOKING` + `KPR`, difilter per `project_id`, dan disimpan memakai `lead.project_id` aslinya.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, deploy via `cerberus` (`/usr/local/bin/dsos-api-deploy`) & `/api/health` OK
+- Berikutnya: -
+
 ## P-357 | 2026-12-16 | Auto-Release Lead ke Lead Pool & Distribusi Round-Robin H-1 Saat SE Dinonaktifkan/Resign
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
