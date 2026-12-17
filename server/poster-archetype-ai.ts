@@ -1052,9 +1052,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
 
       // VARIASI KHUSUS SINGLE POSTER MARKETING / BOFU (~50% bergantian dengan Gaya Utama Cardless/Card Megah)
       // 4 gaya: 3D Hero Metric Couple, Editorial Newspaper, Dynamic Hand-Out Float, Luxury Spec + Phone (100% Reference-First rv2!)
-      const useSpecialCampaign =
-        isBofuSingle &&
-        (Boolean(params.forceSpecialStyle) || stableHash(`${slot.slotId}:use-special`) % 2 === 1);
+      // Semua Single Poster BOFU memakai Special Campaign Poster Engine v6 (Multi-POV + Grand Luxury Footer WA Resmi)
+      const useSpecialCampaign = isBofuSingle || Boolean(params.forceSpecialStyle);
       if (useSpecialCampaign) {
         const chosenSpecial =
           params.forceSpecialStyle ||
@@ -1077,9 +1076,9 @@ export function buildArchetypeNanoBananaPrompts(params: {
           slideNumber: slide.slideNumber,
           totalSlides,
           prompt: sp.prompt,
-          headline: slide.hookTop,
-          subheadline: slide.hookHighlight || slide.bodyCopy,
-          ctaText: cta,
+          headline: sp.bundle.headline,
+          subheadline: sp.bundle.subheadline,
+          ctaText: sp.bundle.cta,
           meta: {
             model: POSTER_MODEL,
             engine: 'SINGLE_POSTER',
@@ -1087,9 +1086,9 @@ export function buildArchetypeNanoBananaPrompts(params: {
             layout: 'bofu_hero',
             themeId: chosenThemeId,
             specialStyle: sp.styleId,
-            pov: closingPovId,
-            reference: archRef,
-            refKey: rv2?.key,
+            pov: sp.sceneZone,
+            reference: sp.archRef,
+            refKey: sp.archRef.replace(/^rv2-|\.jpg$/gi, ''),
             logoPosition: sp.logoPosition,
             logoStyle: sp.logoStyle,
             allowSkyStretch: sp.allowSkyStretch,
@@ -1154,7 +1153,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
         pov,
         headline1,
         headline2,
-        subline,
+        subline: '',
         inkRule: theme.ink,
         materialDesc: chosenCard.id === 'ROYAL_EMERALD_MARBLE_ARCH'
           ? 'deep royal emerald lacquer with subtle fine satin sheen and brushed champagne-gold bevel frame'
@@ -1166,14 +1165,14 @@ export function buildArchetypeNanoBananaPrompts(params: {
         ornamentDesc: 'subtle refined champagne-gold hairline accents',
         points: cardPoints,
         goldBar: { small: '', big: cta },
-        footerText: `KENALI ${projectName.toUpperCase()} LEBIH DEKAT`,
+        footerText: `Hubungi Kami: 0882-0073-92379 (Mr. Andara • @theparktownhouse) | ${projectName.toUpperCase()} — Exclusive Residential & Townhouse`,
       });
 
       const prompt = [
         MASTER_HEAD,
         chosenCard.cardless
-          ? 'Format: grand cardless luxury Indonesian real estate editorial poster (NO heavy card box, pure architectural magazine prestige), vertical 3:4.'
-          : 'Format: ultra-luxury Indonesian real estate showcase poster with grand bespoke card, vertical 3:4.',
+          ? 'Format: grand cardless luxury Indonesian real estate closing poster (NO heavy card box, pure architectural magazine prestige, bold punchy headline with NO tiny filler subheadline), vertical 3:4.'
+          : 'Format: ultra-luxury Indonesian real estate closing poster with grand emerald-gold bespoke card (bold punchy headline with NO tiny filler subheadline), vertical 3:4.',
         `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached close-up architect render of ${projectName}. Preserve exact 2-story Japandi townhouse geometry, angled roofline, tall windows, wooden cladding, warm glowing interior lights, and realistic architectural shadows. Frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas — NEVER tiny distant row, keep paving foreground compact).`,
         ARCHITECTURE_LOCK,
         pov.camera,
@@ -1181,7 +1180,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
         lightingMood ? lightingMood.directive : theme.scene + SKY_SUFFIX,
         lightingMood
           ? ''
-          : 'BRIGHT, AIRY, LUMINOUS LUXURY MOOD: crystal-clear bright warm morning sky (NO dark brown scrim, NO muddy shadows). Realistic architectural sun-cast shadows on facade and paving.',
+          : 'RICH EMERALD-GOLD LUXURY MOOD: deep-emerald atmospheric top contrast melting smoothly into bright sunlit architecture with warm sun-cast shadows.',
+        `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design): LEFT HALF smooth curved warm-ivory panel with gold upper border & emerald WhatsApp icon reading "Hubungi Kami:", bold "0882-0073-92379", and "Mr. Andara • @theparktownhouse"; RIGHT HALF deep-emerald (#0A3D2C) bar with gold hairline reading "${projectName.toUpperCase()}" and "Exclusive Residential & Townhouse".`,
         archetypeLogoSafeZone(logo.logoPosition),
         NO_AI_LOGO_CLAUSE,
         MASTER_TAIL,
@@ -1372,7 +1372,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
         archetypeLogoSafeZone(logo.logoPosition),
         `Center-aligned elegant bold typography (starting cleanly below top 20%) reading "${slide.hookTop}".`,
         `Clean warm subtitle reading "${slide.bodyCopy}".`,
-        `Small tasteful footer brand signature reading "${projectName}".`,
+        `Grand split curved luxury bottom footer bar (ivory left wing with gold border & WhatsApp icon reading "Hubungi Kami: 0882-0073-92379" / "Mr. Andara • @theparktownhouse", deep-emerald right wing with gold hairline reading "${projectName.toUpperCase()}").`,
         slot.holiday.allowHardSellOnSesi1
           ? 'Warm inviting tone.'
           : 'STRICT RULE: NO prices, NO discount tags, NO hard-selling CTA — pure dignified holiday greeting.',

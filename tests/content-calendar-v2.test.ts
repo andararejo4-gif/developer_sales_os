@@ -411,7 +411,7 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
     }
   });
 
-  test('SPECIAL SINGLE-POSTER CAMPAIGN ENGINE (4 Gaya 3:4): wajib rv2 ref + ARCHITECTURE_LOCK, logo resmi, non-hijab, bebas klaim fiktif', async () => {
+  test('SPECIAL SINGLE-POSTER CAMPAIGN ENGINE v3 (4 Gaya 3:4): Reference-Guided, Emerald-Gold, Coherent Bundle, logo resmi, non-hijab, bebas klaim fiktif', async () => {
     const prevKey = process.env.AI_ROUTER_API_KEY;
     process.env.AI_ROUTER_API_KEY = '';
     try {
@@ -450,22 +450,90 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
         expect(im.meta.specialStyle).toBe(style);
         expect(im.meta.reference).toMatch(/^rv2-[A-Z0-9]+\.jpg$/);
         expect(im.prompt).toContain('3:4');
-        expect(im.prompt).toContain('REFERENCE-FIRST ARCHITECTURE');
+        expect(im.prompt).toContain('REFERENCE-GUIDED ARCHITECTURE');
         expect(im.prompt).toContain('official logo');
-        expect(im.prompt).toContain('ONLY the quoted strings');
-        expect(im.prompt).toContain('NO dark emerald');
-        expect(im.prompt.length).toBeLessThan(7800);
+        expect(im.prompt).toContain('0882-0073-92379');
+        expect(im.prompt).toContain('TEXT STRINGS:');
+        expect(im.prompt.toLowerCase()).toContain('emerald');
+        expect(im.prompt).not.toContain('NO dark emerald');
+        // Prompt ringkas ala Art Director + Grand Luxury Footer (tidak membengkak 5.600+ char)
+        expect(im.prompt.length).toBeLessThan(3600);
         expect(im.prompt.toLowerCase()).not.toContain('0 dp');
+        expect(im.prompt.toLowerCase()).not.toContain('dp 0%');
+        expect(im.prompt.toLowerCase()).not.toContain('cicilan 4 jt');
         expect(im.prompt.toLowerCase()).not.toContain('1 jutaan');
         for (const banned of ['Indriati', 'Row 7', 'ROW 7', 'Japandi 2 Lantai', 'mini-golf', 'Clubhouse', 'Pakuwon']) {
           expect(im.prompt).not.toContain(banned);
         }
         expect(im.meta.logoPosition).toBeTruthy();
         expect(im.meta.logoStyle).toMatch(/^cardless_(emerald|white)$/);
+        if (style === 'CAMPAIGN_3D_METRIC_COUPLE' || style === 'CAMPAIGN_DYNAMIC_INVITE_FLOAT') {
+          expect(im.meta.logoStyle).toBe('cardless_white');
+        }
         if (style !== 'CAMPAIGN_LUXURY_SPEC_PHONE') {
           expect(im.prompt).toContain('NO hijab');
         }
       }
+
+      // Multi-POV check: pastikan Exterior, Interior (rv2-I*), Pool (rv2-NC01/N39/N35/N26), & Gate (rv2-N37/OT*) tersedia & prompt adaptif bebas bentrok
+      const { buildSpecialCampaignPosterPrompt } = await import('../server/special-poster-engine');
+      const { POVS } = await import('../server/pov-library');
+      const livingSp = buildSpecialCampaignPosterPrompt({
+        slot: { ...baseSlot, slotId: 'test-pov-living', archetype: 'BOFU_OFFER_CLOSING', mediaFormat: 'SINGLE_POSTER', totalSlides: 1, requiresArchitecturalClosingCta: true },
+        styleId: 'CAMPAIGN_3D_METRIC_COUPLE',
+        projectName: 'The Park Townhouse',
+        city: 'Solo Baru, Sukoharjo',
+        headline: 'Hidup Tenang Bersama Keluarga',
+        subheadline: '',
+        ctaText: '',
+        pov: POVS.FRONTAL_2UNIT_HERO,
+        archRef: 'rv2-N10.jpg',
+        forceSceneZone: 'INTERIOR_LIVING',
+        sanitizer: (t) => t,
+      });
+      expect(livingSp.sceneZone).toBe('INTERIOR_LIVING');
+      expect(livingSp.archRef).toMatch(/^rv2-I(09|03)\.jpg$/);
+      expect(livingSp.prompt).toContain('double-height living room');
+      expect(livingSp.prompt).not.toContain('single-slope roof');
+      expect(livingSp.prompt).not.toContain('tabebuia');
+      expect(livingSp.prompt).toContain('0882-0073-92379');
+
+      const poolSp = buildSpecialCampaignPosterPrompt({
+        slot: { ...baseSlot, slotId: 'test-pov-pool', archetype: 'BOFU_OFFER_CLOSING', mediaFormat: 'SINGLE_POSTER', totalSlides: 1, requiresArchitecturalClosingCta: true },
+        styleId: 'CAMPAIGN_DYNAMIC_INVITE_FLOAT',
+        projectName: 'The Park Townhouse',
+        city: 'Solo Baru, Sukoharjo',
+        headline: 'Hunian Mewah Harga Mulai Rp 698 Jt',
+        subheadline: '',
+        ctaText: '',
+        pov: POVS.FRONTAL_2UNIT_HERO,
+        archRef: 'rv2-N10.jpg',
+        forceSceneZone: 'POOL_RESORT',
+        sanitizer: (t) => t,
+      });
+      expect(poolSp.sceneZone).toBe('POOL_RESORT');
+      expect(poolSp.archRef).toMatch(/^rv2-(NC01|N39|N35|N26)\.jpg$/);
+      expect(poolSp.prompt).toContain('swimming pool');
+      expect(poolSp.prompt).not.toContain('Clubhouse');
+      expect(poolSp.prompt).toContain('0882-0073-92379');
+
+      const gateSp = buildSpecialCampaignPosterPrompt({
+        slot: { ...baseSlot, slotId: 'test-pov-gate', archetype: 'BOFU_OFFER_CLOSING', mediaFormat: 'SINGLE_POSTER', totalSlides: 1, requiresArchitecturalClosingCta: true },
+        styleId: 'CAMPAIGN_LUXURY_SPEC_PHONE',
+        projectName: 'The Park Townhouse',
+        city: 'Solo Baru, Sukoharjo',
+        headline: 'Legalitas Jelas, Hati Keluarga Tenang',
+        subheadline: '',
+        ctaText: '',
+        pov: POVS.FRONTAL_2UNIT_HERO,
+        archRef: 'rv2-N10.jpg',
+        forceSceneZone: 'ONE_GATE_BOULEVARD',
+        sanitizer: (t) => t,
+      });
+      expect(gateSp.sceneZone).toBe('ONE_GATE_BOULEVARD');
+      expect(gateSp.archRef).toMatch(/^rv2-(N37|OT34|OT31|OT37)\.jpg$/);
+      expect(gateSp.prompt).toContain('One-Gate');
+      expect(gateSp.prompt).toContain('0882-0073-92379');
     } finally {
       if (prevKey !== undefined) process.env.AI_ROUTER_API_KEY = prevKey;
     }

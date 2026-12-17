@@ -3,8 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-362 | 2026-12-17 | Special Poster Engine v6 — Multi-POV Arsitektur Asli (8 Zona: Fasad, Jalan, Interior, Courtyard, Kolam Renang, & One-Gate)
+- Oleh: Alexander (Hades/Main)
+- Status: selesai lokal (fokus konsep & kode lokal, belum uji render / deploy sesuai arahan)
+- Ubah:
+  - `server/special-poster-engine.ts`: tambah `SCENE_ZONE_CATALOG` (8 zona POV terpetakan ke 65 render `rv2-*.jpg` asli: `EXTERIOR_FACADE`, `EXTERIOR_STREET`, `INTERIOR_LIVING`, `INTERIOR_KITCHEN`, `INTERIOR_BEDROOM`, `INNER_COURTYARD`, `POOL_RESORT`, `ONE_GATE_BOULEVARD`), `pickSpecialSceneZoneAndRef()` dengan afinitas tema (40% Eksterior · 35% Interior/Courtyard · 25% Kolam & One-Gate), serta prompt fidelity adaptif per zona agar interior/kolam/gerbang tidak pernah bentrok dengan deskripsi atap luar.
+  - `server/poster-archetype-ai.ts`: sambungkan `meta.reference` & `meta.pov` langsung ke `sp.archRef` & `sp.sceneZone` hasil Multi-POV selector.
+  - `tests/content-calendar-v2.test.ts`: tambah unit test Multi-POV (`INTERIOR_LIVING` `rv2-I*`, `POOL_RESORT` `rv2-NC01/N*`, `ONE_GATE_BOULEVARD` `rv2-N37/OT*`, bebas klaim fiktif, & wajib WA resmi `0882-0073-92379`).
+- Alasan/keputusan: agar poster tidak monoton di fasad depan saja, melainkan menampilkan kekayaan ruang tamu double-height, dapur/kamar tidur jati, taman courtyard, kolam renang resort, & gerbang One-Gate dengan 100% fidelitas render asli The Park.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/content-calendar.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`.
+- Berikutnya: uji pilot sampel POV Interior/Kolam Renang/Gerbang atau commit & deploy ke `hades` saat diminta.
+
+## P-361 | 2026-12-17 | Special Poster Engine v5 (Bold Hook Tanpa Subheadline, Grand Split Curved Luxury Footer WA Resmi, & 4 Sumbu Anti-Generik)
+- Oleh: Alexander (Hades/Main)
+- Status: selesai lokal & terverifikasi pilot live (`special_1_grand_footer_v5.png`, belum deploy ke `hades`)
+- Ubah:
+  - `server/verified-campaign-facts.ts`: tambah `OFFICIAL_CONTACT` (`WA 0882-0073-92379 (Mr. Andara) • @theparktownhouse`, `Jl. Veteran, Jetis, Sukoharjo — Simpang 4 Carikan`), fakta resmi Playbook v1.2 (`PRICE_START: Rp 698 Jt`, `BOOKING_FEE: Rp 5 Jt`), & 6 `COHERENT_CAMPAIGN_BUNDLES`.
+  - `server/special-poster-engine.ts`: jalur Single-Ref smooth (`rv2-*.jpg`, 100% arsitektur khas The Park), hapus subheadline kecil di bawah judul utama agar hook jauh lebih kuat, tambah **Grand Split Curved Luxury Footer** (sayap kiri ivory lengkung + WA `0882-0073-92379`, sayap kanan deep emerald `THE PARK TOWNHOUSE`), & 4 sumbu rotasi anti-generik (5 persona × 3 sub-mood cahaya × 6 bundle fakta × rotasi `rv2`).
+  - `server/poster-archetype-ai.ts`, `tests/content-calendar-v2.test.ts`: pasang Grand Luxury Footer WA resmi pada `closing_cta` & semua 4 Special Poster, plus unit test verifikasi nomor resmi & zero hallucination.
+- Alasan/keputusan: hasil pilot #1 (Single-Ref `rv2` + Art-Director Emerald-Gold) jauh lebih smooth dari Dual-Reference BRI; menghapus subheadline kecil & memakai Grand Split Curved Luxury Footer menghasilkan standar agensi dengan 0 typo & 100% data asli.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts` (16/16 pass, 623 expect), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, pilot visual `special_1_grand_footer_v5.png` OK.
+- Berikutnya: uji 3 gaya lainnya (`NEWSPAPER_EDITORIAL`, `DYNAMIC_INVITE_FLOAT`, `LUXURY_SPEC_PHONE`) atau commit/push ke `main` & deploy ke `hades` saat siap.
+
 ## P-360 | 2026-12-17 | Sinkronkan Aturan 1 Video/Minggu (20 Foto + 1 Video) ke Scheduler DB, Project Intelligence, & UI Kalender Konten
-- Oleh: Hades (Main)
+- Oleh: Alexander (Hades/Main)
 - Status: selesai (terverifikasi 24/24 unit test pass & deploy `dist/` + `dist-server.mjs` ke `hades`)
 - Ubah:
   - `server/content-media-worker.ts`: ganti hardcode `dayNumber % 2` di `generateUniqueDaySlotsWithAi()` agar mengikuti `buildContentCalendarV2()` (tepat 1 video acak per 7 hari, 20 slot lain foto).
@@ -15,7 +37,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: pantau penyelesaian Slide 5 (`slot-d17-s1`) & Slot 2 (14:00 WIB) Raka di `acc2`.
 
 ## P-359 | 2026-12-17 | Lepas Hardcode `acc1` di Worker & Auto-Failover Akun Hermes Flow (Rate Limit / Exhausted / Login / Timeout)
-- Oleh: Hades (Main)
+- Oleh: Alexander (Hades/Main)
 - Status: selesai (live di `hades`: `developer-sales-os-api` + `flow-api.service`, aktif di `acc2`)
 - Ubah:
   - `server/content-media-worker.ts`: lepas hardcode `account: 'acc1'` pada dispatch job ber-referensi (gambar & video) agar mengikuti akun aktif/failover di Hermes.
@@ -25,7 +47,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: reset/retry Slot 1 Raka (`slot-d17-s1-sales_in_house`) bila ingin langsung diuji di `acc2`.
 
 ## P-358 | 2026-12-17 | Engine Calendar v2 Lengkap (Edukasi 5-Pilar, Marketing Multi-POV, 4 Special Posters, Zero-Hallucination Guard, & Live Scheduler)
-- Oleh: Hades (Main)
+- Oleh: Alexander (Hades/Main)
 - Status: selesai (`ba36afe`–`f195f64` di `main`)
 - Ubah: `server/content-media-worker.ts`, `server/poster-archetype-ai.ts`, `server/special-poster-engine.ts`, `server/verified-campaign-facts.ts`, `server/pov-library.ts`, `server/hook-humanizer.ts`, `server/content-calendar-v2.ts`, `server/poster-composer.py`, `server/card-library.ts`, `server/index.ts`, `src/lib/content-calendar/calendar-generator.ts`, `src/components/ContentCalendarViewer.tsx`, `src/components/LoveLetterViewerModal.tsx`, `src/components/content/SocialConnectModal.tsx`, `tests/content-calendar-v2.test.ts`, `tests/content-calendar.test.ts`
 - Alasan/keputusan: Menyambungkan live scheduler ke Calendar v2 AI — Edukasi 5-pilar full-bleed (5–6 slide, Creative Director 2-pass `9router`, blur maks 10%, Knowledge Base grounding + Zero-Hallucination guard), Marketing Reference-First multi-POV, 4 Special Campaign Poster 3:4 + logo contrast guard, whitelist SE Raka, auto-save Bank Konten, bank fakta terverifikasi, overlay logo resmi/cardless +30%, rotasi cardless/luxury, isolasi akun sosial Official/Personal, & filter Bab dinamis Love Letter.

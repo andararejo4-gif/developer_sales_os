@@ -1,29 +1,28 @@
 // ============================================================================
-// SPECIAL SINGLE-POSTER CAMPAIGN ENGINE (3:4) — 100% DIGAMBAR AI
-// Tidak ada tipografi buatan sistem. Modul ini hanya menyusun "Design Brief"
-// terukur (zona %, palet hex, resep gradasi, arahan huruf) untuk model gambar.
-// Yang ditempel sistem setelahnya hanya logo resmi PNG (poster-composer.py).
+// SPECIAL SINGLE-POSTER CAMPAIGN ENGINE v6 (MULTI-POV AUTHENTIC ARCHITECTURE)
+// 100% pure digambar oleh Nano Banana 3 (TANPA teks buatan sistem).
+// Sistem hanya menempel PNG logo resmi di zona aman (poster-composer.py).
 //
-// 4 Blueprint (masing-masing SATU fokus):
-//   CAMPAIGN_3D_METRIC_COUPLE      — angka fakta raksasa emas (dasar: iklan KPR BRI)
-//   CAMPAIGN_NEWSPAPER_EDITORIAL   — headline berita di koran yang dipegang (dasar: Green Park)
-//   CAMPAIGN_DYNAMIC_INVITE_FLOAT  — wajah + tangan terulur ke kamera (dasar: Kaba)
-//   CAMPAIGN_LUXURY_SPEC_PHONE     — papan spek kaca + HP lokasi (dasar: Hegar Sari)
-//
-// ATURAN MUTLAK:
-// - Reference-First: tiap blueprint WAJIB membawa rv2-*.jpg + ARCHITECTURE_LOCK.
-// - Fakta HANYA dari bank terverifikasi (verified-campaign-facts.ts, tiap entri
-//   menunjuk baris points-data.ts). Teks yang kepanjangan DIGANTI cadangan, tidak dipotong.
-// - Palet cerah: ivory + champagne gold dominan, hijau segar hanya aksen garis/ikon kecil.
+// Prinsip Utama v6:
+// - Multi-POV 100% Arsitektur Asli The Park (65 render rv2-*.jpg):
+//     40% Eksterior (Fasad & Jalan Cluster)
+//     35% Interior & Taman Dalam (Ruang Tamu Double-Height, Dapur/Makan, Kamar Tidur, Courtyard)
+//     25% Fasilitas Resort & Keamanan (Kolam Renang & Gerbang One-Gate)
+// - Adaptive Fidelity Prompt per Zona: setiap zona mengunci geometri render rv2
+//   yang dilampirkan (interior tidak pernah bentrok dengan deskripsi atap luar).
+// - Bold Hook tanpa subheadline kecil + Grand Split Curved Luxury Footer dengan
+//   WA resmi 0882-0073-92379 (Mr. Andara • @theparktownhouse).
+// - 4 Sumbu Rotasi Anti-Generik: 8 Zona POV × 5 Persona × 3 Sub-Mood Cahaya × 6 Bundle Fakta.
 // ============================================================================
 
 import type { LogoPosition, LogoStyle } from './card-library';
 import type { CalendarSlotV2 } from './content-calendar-v2';
-import { ARCHITECTURE_LOCK, type PovDef } from './pov-library';
+import type { PovDef } from './pov-library';
 import {
-  FACT_LIMITS,
-  selectCampaignFacts,
+  OFFICIAL_CONTACT,
+  selectCoherentCampaignBundle,
   type CampaignFact,
+  type CoherentCampaignBundle,
 } from './verified-campaign-facts';
 
 export type SpecialCampaignStyleId =
@@ -39,58 +38,181 @@ export const ALL_SPECIAL_CAMPAIGN_STYLES: SpecialCampaignStyleId[] = [
   'CAMPAIGN_LUXURY_SPEC_PHONE',
 ];
 
-export type SpecialPaletteId = 'IVORY_GOLD_MORNING' | 'CHAMPAGNE_SUNRISE' | 'PEARL_SKY_GOLD';
+export type SpecialSceneZone =
+  | 'EXTERIOR_FACADE'
+  | 'EXTERIOR_STREET'
+  | 'INTERIOR_LIVING'
+  | 'INTERIOR_KITCHEN'
+  | 'INTERIOR_BEDROOM'
+  | 'INNER_COURTYARD'
+  | 'POOL_RESORT'
+  | 'ONE_GATE_BOULEVARD';
+
+export const ALL_SPECIAL_SCENE_ZONES: SpecialSceneZone[] = [
+  'EXTERIOR_FACADE',
+  'EXTERIOR_STREET',
+  'INTERIOR_LIVING',
+  'INTERIOR_KITCHEN',
+  'INTERIOR_BEDROOM',
+  'INNER_COURTYARD',
+  'POOL_RESORT',
+  'ONE_GATE_BOULEVARD',
+];
+
+interface SceneZoneSpec {
+  zone: SpecialSceneZone;
+  label: string;
+  /** File rv2-*.jpg asli terverifikasi di hades (prioritas portrait untuk 3:4). */
+  refs: string[];
+  fidelity: (projectName: string, archRef: string) => string;
+  composition: string;
+  subjectPlacement: string;
+  newspaperPhotoContext: string;
+}
+
+export const SCENE_ZONE_CATALOG: Record<SpecialSceneZone, SceneZoneSpec> = {
+  EXTERIOR_FACADE: {
+    zone: 'EXTERIOR_FACADE',
+    label: 'Fasad Hero & Garasi Dalam',
+    refs: ['rv2-N10.jpg', 'rv2-N09.jpg', 'rv2-N11.jpg', 'rv2-N12.jpg', 'rv2-N05.jpg', 'rv2-N22.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} exterior from the attached photo (2-story modern tropical townhouse, crisp white upper walls, dark charcoal ground level, asymmetric single-slope roof with warm teak soffit, trapezoid & tall vertical windows, pink tabebuia trees), blended smoothly with natural lighting.`,
+    composition:
+      'Smooth diagonal architectural showcase of the real townhouse on the right-background with lush tropical greenery and warm light, seamlessly blended into a deep-emerald atmospheric wash on the upper third and left side (zero harsh edges, zero stray pedestrians).',
+    subjectPlacement: 'positioned naturally in the right foreground with warm golden rim light and realistic courtyard paving depth',
+    newspaperPhotoContext: 'in front of the real townhouse facades under bright morning sky',
+  },
+  EXTERIOR_STREET: {
+    zone: 'EXTERIOR_STREET',
+    label: 'Jalan Cluster & Deretan Townhouse',
+    refs: ['rv2-N01.jpg', 'rv2-N03.jpg', 'rv2-N08.jpg', 'rv2-OT05.jpg', 'rv2-OT06.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact ${projectName} continuous townhouse row and paving-block cluster lane with blooming pink tabebuia trees from the attached photo (zero bare empty fields), blended smoothly with natural depth.`,
+    composition:
+      'Inviting eye-level cluster street perspective of the real townhouse row receding gracefully on the right-background, smoothly transitioning into a rich deep-emerald atmospheric wash across the upper third and left side for crisp typography.',
+    subjectPlacement: 'strolling warmly in the right foreground along the neat paving-block cluster lane with golden rim light',
+    newspaperPhotoContext: 'along the lush paving-block cluster lane lined with real townhouses',
+  },
+  INTERIOR_LIVING: {
+    zone: 'INTERIOR_LIVING',
+    label: 'Interior Ruang Tamu Double-Height',
+    refs: ['rv2-I09.jpg', 'rv2-I03.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} double-height living room interior from the attached photo (tall slanted high ceiling, black pendant lamps, warm teak staircase, beige linen sofas, round teak coffee tables, sunlit interior windows) with Architectural Digest realism.`,
+    composition:
+      'Warm Architectural Digest interior showcase of the real double-height living room filling the right-and-lower background, smoothly shaded with a translucent deep-emerald luxury wash on the upper-left for effortless white and 3D gold legibility.',
+    subjectPlacement: 'relaxed and smiling warmly in the right foreground inside the sunlit double-height living room with soft natural daylight',
+    newspaperPhotoContext: 'relaxing joyfully inside the bright double-height living room with teak staircase',
+  },
+  INTERIOR_KITCHEN: {
+    zone: 'INTERIOR_KITCHEN',
+    label: 'Interior Dapur Jati & Ruang Makan',
+    refs: ['rv2-I06.jpg', 'rv2-I16.jpg', 'rv2-I12.jpg', 'rv2-I07.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} teak kitchen and dining interior from the attached photo (warm teak cabinetry, open shelves, crisp white counters, high teak ceiling, bright natural daylight) with editorial interior realism.`,
+    composition:
+      'Sunlit luxury interior view of the real teak kitchen and dining corner on the right-background, seamlessly balanced with a soft deep-emerald atmospheric wash across the upper-left zone so headline and 3D gold numbers pop cleanly.',
+    subjectPlacement: 'smiling warmly together in the right foreground beside the sunlit teak dining and kitchen space',
+    newspaperPhotoContext: 'enjoying quality time in the bright modern teak kitchen and dining room',
+  },
+  INTERIOR_BEDROOM: {
+    zone: 'INTERIOR_BEDROOM',
+    label: 'Interior Kamar Tidur Utama',
+    refs: ['rv2-I08.jpg', 'rv2-I04.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} master bedroom interior from the attached photo (warm teak wardrobe, vanity desk, serene neutral bedding, soft morning sunlight) with boutique hotel realism.`,
+    composition:
+      'Serene sunlit master bedroom showcase from the attached interior render on the right-background, paired with a smooth deep-emerald gradient wash along the upper-left side for prestigious high-contrast typography.',
+    subjectPlacement: 'smiling peacefully in the right foreground inside the warm sunlit master bedroom suite',
+    newspaperPhotoContext: 'enjoying the calm sunlit master bedroom with warm teak wardrobe',
+  },
+  INNER_COURTYARD: {
+    zone: 'INNER_COURTYARD',
+    label: 'Taman Dalam Courtyard & Water Wall',
+    refs: ['rv2-I15.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} inner garden courtyard from the attached photo (textured water wall, small reflecting pool, lush green lawn, bright natural skylight above) with tranquil tropical realism.`,
+    composition:
+      'Tranquil tropical inner courtyard showcase featuring the real water wall, greenery, and skylight glow on the right-background, melting smoothly into a deep-emerald atmospheric wash on the upper-left for sharp luxury typography.',
+    subjectPlacement: 'standing happily in the right foreground beside the tranquil inner courtyard garden and water wall',
+    newspaperPhotoContext: 'enjoying the serene inner courtyard garden with water wall and skylight',
+  },
+  POOL_RESORT: {
+    zone: 'POOL_RESORT',
+    label: 'Kolam Renang & Teras Resort',
+    refs: ['rv2-NC01.jpg', 'rv2-N39.jpg', 'rv2-N35.jpg', 'rv2-N26.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} resort swimming pool and terrace pavilion from the attached photo (sparkling turquoise pool water, warm timber deck, sun loungers, lush tropical greenery, modern pavilion architecture) with five-star resort realism.`,
+    composition:
+      'Five-star tropical resort poolside showcase from the attached render filling the lower-right background with sparkling water reflections, seamlessly blended into a deep-emerald atmospheric gradient across the upper-left for commanding gold and white typography.',
+    subjectPlacement: 'enjoying the resort atmosphere in smart-casual linen on the timber deck in the right foreground beside the pool',
+    newspaperPhotoContext: 'relaxing on the sunlit timber deck beside the sparkling resort swimming pool',
+  },
+  ONE_GATE_BOULEVARD: {
+    zone: 'ONE_GATE_BOULEVARD',
+    label: 'Gerbang One-Gate & Boulevard Eksklusif',
+    refs: ['rv2-N37.jpg', 'rv2-OT34.jpg', 'rv2-OT31.jpg', 'rv2-OT37.jpg'],
+    fidelity: (projectName, archRef) =>
+      `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${projectName} exclusive One-Gate entrance canopy, patterned paving boulevard, security barrier, and tropical landscaping from the attached photo with prestigious architectural realism.`,
+    composition:
+      'Prestigious architectural entrance view of the real One-Gate canopy and patterned boulevard on the right-background, smoothly transitioning into a deep-emerald atmospheric wash across the upper third and left for sharp typography.',
+    subjectPlacement: 'welcomingly positioned in the right foreground near the exclusive patterned-paving entrance boulevard',
+    newspaperPhotoContext: 'standing proudly near the prestigious One-Gate entrance canopy',
+  },
+};
+
+/** Pemetaan zona POV yang paling selaras dengan masing-masing bundle fakta (40% Eksterior · 35% Interior/Courtyard · 25% Pool/Gate). */
+const BUNDLE_ZONE_AFFINITY: Record<string, SpecialSceneZone[]> = {
+  HARGA_MASUK_AKAL: ['EXTERIOR_FACADE', 'INTERIOR_LIVING', 'POOL_RESORT', 'EXTERIOR_FACADE', 'INTERIOR_KITCHEN'],
+  BOOKING_RESMI: ['EXTERIOR_FACADE', 'ONE_GATE_BOULEVARD', 'INTERIOR_LIVING', 'EXTERIOR_STREET', 'POOL_RESORT'],
+  CASH_TEMPO_24: ['INTERIOR_LIVING', 'EXTERIOR_FACADE', 'INTERIOR_KITCHEN', 'POOL_RESORT', 'EXTERIOR_FACADE'],
+  LEGALITAS_CLEAR: ['EXTERIOR_FACADE', 'ONE_GATE_BOULEVARD', 'INTERIOR_LIVING', 'EXTERIOR_STREET', 'INTERIOR_BEDROOM'],
+  AKSES_SOLO_BARU: ['EXTERIOR_STREET', 'ONE_GATE_BOULEVARD', 'EXTERIOR_FACADE', 'POOL_RESORT', 'EXTERIOR_STREET'],
+  KEAMANAN_RUANG: ['ONE_GATE_BOULEVARD', 'INTERIOR_LIVING', 'INNER_COURTYARD', 'POOL_RESORT', 'INTERIOR_BEDROOM'],
+};
+
+/** Style SPEC_PHONE lebih cocok dengan shot arsitektur/fasilitas luas di bagian bawah; 3 style lain cocok dengan semua 8 zona. */
+const SPEC_PHONE_ALLOWED_ZONES: SpecialSceneZone[] = [
+  'EXTERIOR_FACADE',
+  'EXTERIOR_STREET',
+  'ONE_GATE_BOULEVARD',
+  'POOL_RESORT',
+];
+
+export type SpecialPaletteId = 'EMERALD_GOLD_SIGNATURE' | 'BRIGHT_EDITORIAL_EMERALD';
 
 interface SpecialPalette {
   id: SpecialPaletteId;
   label: string;
-  /** Warna wash atas (hex) + deskripsi suasana langit */
-  wash: string;
-  sky: string;
+  mood: string;
 }
 
 export const SPECIAL_PALETTES: Record<SpecialPaletteId, SpecialPalette> = {
-  IVORY_GOLD_MORNING: {
-    id: 'IVORY_GOLD_MORNING',
-    label: 'Ivory & Gold Morning',
-    wash: '#FFF4D6',
-    sky: 'clear bright morning sky',
+  EMERALD_GOLD_SIGNATURE: {
+    id: 'EMERALD_GOLD_SIGNATURE',
+    label: 'Deep Emerald & 3D Metallic Gold',
+    mood: 'rich deep emerald #0A3D2C atmospheric gradient melting smoothly into the authentic scene, paired with luminous 3D metallic gold #F2D28B typography and bold crisp white headlines',
   },
-  CHAMPAGNE_SUNRISE: {
-    id: 'CHAMPAGNE_SUNRISE',
-    label: 'Champagne Sunrise',
-    wash: '#FFE8C2',
-    sky: 'soft warm champagne-peach sunrise sky',
-  },
-  PEARL_SKY_GOLD: {
-    id: 'PEARL_SKY_GOLD',
-    label: 'Pearl Sky & Gold',
-    wash: '#EAF6FB',
-    sky: 'luminous pearl-blue daylight sky with soft white clouds',
+  BRIGHT_EDITORIAL_EMERALD: {
+    id: 'BRIGHT_EDITORIAL_EMERALD',
+    label: 'Bright Daylight & Deep Emerald Accents',
+    mood: 'luminous warm-ivory daylight photography with crisp deep emerald #0B4634 brand accents and champagne-gold #D4AF5F highlights',
   },
 };
 
-const PALETTE_IDS = Object.keys(SPECIAL_PALETTES) as SpecialPaletteId[];
+const EMERALD_LIGHTING_MOODS = [
+  'deep emerald twilight-to-golden-hour atmospheric wash (#083627) with warm architectural glow',
+  'fresh tropical morning emerald gradient (#0B4A35) with crisp sunlit daylight and soft depth',
+  'warm champagne-emerald late-afternoon wash (#0A3D2C) with soft golden sunbeams and refined shadow depth',
+];
 
-const PALETTE_TOKENS =
-  'COLOR SYSTEM (bright, warm, luxurious — NOT dark): 60% dominant = ivory #FFF9EC / warm white #FFFDF6 / pearl-sky #EAF6FB; ' +
-  '30% supporting = champagne gold #D4AF5F (highlight #F3DC9B, deep #B8893A); ' +
-  '10% accent = fresh green #3FA66B used ONLY for hairlines, tiny icons and small dots (NEVER large green blocks, NO dark emerald, NO navy, NO black panels). ' +
-  'Text color on light areas = warm charcoal #2E261B.';
-
-const GRADIENT_RECIPE = (wash: string) =>
-  `GRADIENT & COLOR CONTINUATION (seamless, no hard edges): a top-down ${wash} ivory-champagne wash — 92% opacity at 0-30% of height, 70% at 40%, fading smoothly to 0% by 62% — so the real photo emerges naturally below it. ` +
-  'Add a soft radial warm-gold glow #FFE9A8 (55% at center fading to 0% at 55% radius) behind the main subject. ' +
-  'Add a very light warm vignette #2E261B at 25% opacity only in the bottom 12% for footer legibility. ' +
-  'Depth: one or two softly out-of-focus foreground leaf/plant edges at the corners; do NOT blur the whole background.';
-
-const TEXT_RULES =
-  'TEXT RULES (critical): render ONLY the quoted strings listed under TEXT STRINGS, each exactly once, spelled exactly as given, in Indonesian. ' +
-  'NO other words, NO lorem ipsum, NO phone numbers, NO URLs, NO prices, NO invented logos, NO watermarks, NO extra badges. ' +
-  'Keep generous margins (72px at 1080 width). Maximum 3 text size levels. Perfect crisp legible typography.';
-
-const NO_AI_LOGO_CLAUSE =
-  'STRICTLY NO brand logo or emblem drawn anywhere — the official logo is composited later into the empty bright header zone (top-left or top-center, kept clean).';
+const COUPLE_OR_PERSONA_SCENES = [
+  'a radiant young Indonesian married couple (late 20s, NO hijab, crisp white linen shirt & cream dress) holding hands and smiling warmly at each other',
+  'a happy young Indonesian family (husband, wife NO hijab in warm beige-ivory smart casual, and their cheerful 4yo child) smiling joyfully together',
+  'a confident young Indonesian professional couple (early 30s, NO hijab, tailored cream blazer & neat white shirt) smiling warmly while holding a sleek brass house key',
+  'an established Indonesian couple (mid 30s, NO hijab, refined earth-tone linen smart-casual) admiring the space with relaxed, proud smiles',
+  'a charismatic modern Indonesian woman (late 20s, NO hijab, sleek dark hair, warm ivory-cream linen outfit) smiling warmly toward the camera with natural poised elegance',
+];
 
 function stableHash(str: string): number {
   let h = 2166136261;
@@ -117,22 +239,57 @@ export function pickSpecialCampaignStyle(
   return ordered.find((s) => !excluded.has(s)) || ordered[0];
 }
 
+export function pickSpecialSceneZoneAndRef(params: {
+  bundleId: string;
+  styleId: SpecialCampaignStyleId;
+  seed: string;
+  forceSceneZone?: SpecialSceneZone;
+  excludeZones?: SpecialSceneZone[];
+}): { sceneZone: SpecialSceneZone; archRef: string; spec: SceneZoneSpec } {
+  const { bundleId, styleId, seed, forceSceneZone, excludeZones } = params;
+  const excluded = new Set(excludeZones || []);
+
+  let zone: SpecialSceneZone;
+  if (forceSceneZone && SCENE_ZONE_CATALOG[forceSceneZone]) {
+    zone = forceSceneZone;
+  } else {
+    const rawPool = BUNDLE_ZONE_AFFINITY[bundleId] || ALL_SPECIAL_SCENE_ZONES;
+    const styleFiltered =
+      styleId === 'CAMPAIGN_LUXURY_SPEC_PHONE'
+        ? rawPool.filter((z) => SPEC_PHONE_ALLOWED_ZONES.includes(z))
+        : rawPool;
+    const basePool = styleFiltered.length > 0 ? styleFiltered : SPEC_PHONE_ALLOWED_ZONES;
+    const nonExcluded = basePool.filter((z) => !excluded.has(z));
+    const finalPool = nonExcluded.length > 0 ? nonExcluded : basePool;
+    zone = finalPool[stableHash(`${seed}:zone:${styleId}`) % finalPool.length];
+  }
+
+  const spec = SCENE_ZONE_CATALOG[zone];
+  const archRef = spec.refs[stableHash(`${seed}:ref:${zone}`) % spec.refs.length];
+  return { sceneZone: zone, archRef, spec };
+}
+
 export interface SpecialPosterBuildResult {
   styleId: SpecialCampaignStyleId;
   paletteId: SpecialPaletteId;
+  sceneZone: SpecialSceneZone;
+  archRef: string;
   prompt: string;
   logoPosition: LogoPosition;
   logoStyle: LogoStyle;
   allowSkyStretch: boolean;
   expectedText: string[];
+  bundle: CoherentCampaignBundle;
   facts: { hero: CampaignFact; pills: CampaignFact[]; icons: CampaignFact[] };
 }
 
-const HEADLINE_FALLBACKS = [
-  'Legalitas Jelas, Hati Tenang',
-  'Waktunya Punya Rumah Sendiri',
-  'Rumah Impian, Langkah Pasti',
-];
+const GRAND_LUXURY_FOOTER = (projectName: string) =>
+  `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design — never plain or thin): ` +
+  `LEFT HALF is a smooth sweeping curved warm-ivory panel edged with a gleaming champagne-gold upper border, featuring a clean emerald WhatsApp/headset icon beside "Hubungi Kami:", large bold dark-emerald "${OFFICIAL_CONTACT.whatsappNumber}", and neat "${OFFICIAL_CONTACT.whatsappName} • ${OFFICIAL_CONTACT.instagram}"; ` +
+  `RIGHT HALF is a rich deep-emerald (#0A3D2C) luxury bar with a crisp metallic gold top hairline featuring bold champagne-gold "${projectName.toUpperCase()}" and refined ivory "Exclusive Residential & Townhouse".`;
+
+const STRICT_TEXT_RULE =
+  `TEXT INTEGRITY: render ONLY the exact Indonesian strings in TEXT STRINGS with crisp magazine typography and zero typos. NO tiny filler subtitle beneath the main headline. ONLY use the official WhatsApp number ${OFFICIAL_CONTACT.whatsappNumber} from TEXT STRINGS (never invent other numbers or URLs). Keep the reserved top logo zone completely clean (no AI-drawn logo — official logo is composited later).`;
 
 export function buildSpecialCampaignPosterPrompt(params: {
   slot: CalendarSlotV2;
@@ -144,128 +301,162 @@ export function buildSpecialCampaignPosterPrompt(params: {
   ctaText: string;
   pov: PovDef;
   archRef: string;
+  forceSceneZone?: SpecialSceneZone;
+  excludeZones?: SpecialSceneZone[];
   sanitizer: (text: string) => string;
 }): SpecialPosterBuildResult {
-  const { slot, styleId, projectName, city, pov, archRef, sanitizer } = params;
+  const { slot, styleId, projectName, city, sanitizer } = params;
   const seed = slot.slotId;
-  const paletteId = PALETTE_IDS[stableHash(`${seed}:pal:${styleId}`) % PALETTE_IDS.length];
-  const palette = SPECIAL_PALETTES[paletteId];
 
-  const fbHeadline = HEADLINE_FALLBACKS[stableHash(`${seed}:hl`) % HEADLINE_FALLBACKS.length];
-  const headline = fitText(sanitizer(params.headline), FACT_LIMITS.headline, fbHeadline);
-  const facts = selectCampaignFacts(slot.sourceLoveLetterPoints, seed, headline);
-  const subline = fitText(sanitizer(params.subheadline), FACT_LIMITS.subhead, facts.hero.heroCaption || 'Legalitas Jelas');
-  const cta = fitText(sanitizer(params.ctaText), FACT_LIMITS.cta, 'Jadwalkan Survei Sekarang');
-  const heroBig = facts.hero.heroBig || facts.hero.value;
-  const heroCaption = facts.hero.heroCaption || facts.hero.value;
-  const pillStr = (f: CampaignFact) => `${f.label} | ${f.value}`;
-  const projectUpper = projectName.toUpperCase();
-  const footerLine = `${projectUpper} • ${city.toUpperCase()}`;
+  const bundle = selectCoherentCampaignBundle(slot.sourceLoveLetterPoints, seed, sanitizer(params.headline));
+  const { sceneZone, archRef, spec } = pickSpecialSceneZoneAndRef({
+    bundleId: bundle.id,
+    styleId,
+    seed,
+    forceSceneZone: params.forceSceneZone,
+    excludeZones: params.excludeZones,
+  });
 
-  const archBlock =
-    `REFERENCE-FIRST ARCHITECTURE (mandatory): rebuild the real ${projectName} townhouse exactly from the attached architect render (${archRef}). ` +
-    `${ARCHITECTURE_LOCK} ${pov.camera}`;
+  const personaScene = COUPLE_OR_PERSONA_SCENES[stableHash(`${seed}:persona`) % COUPLE_OR_PERSONA_SCENES.length];
+  const lightingMood = EMERALD_LIGHTING_MOODS[stableHash(`${seed}:light`) % EMERALD_LIGHTING_MOODS.length];
 
-  const base = [
-    'Bright luxury Indonesian real-estate campaign poster, vertical 3:4 (1080x1440), magazine-ad quality, airy and warm, high-converting.',
-    PALETTE_TOKENS,
-    GRADIENT_RECIPE(palette.wash),
-    `Sky mood: ${palette.sky}.`,
-    TEXT_RULES,
-    NO_AI_LOGO_CLAUSE,
+  const headline = bundle.headline;
+  const cta = bundle.cta;
+  const heroBig = bundle.hero.heroBig || bundle.hero.value;
+  const heroCaption = bundle.hero.heroCaption || bundle.hero.value;
+  const pill1 = `${bundle.pills[0].label}: ${bundle.pills[0].value}`;
+  const pill2 = `${bundle.pills[1].label}: ${bundle.pills[1].value}`;
+  const footerContactTexts = [
+    'Hubungi Kami:',
+    OFFICIAL_CONTACT.whatsappNumber,
+    `${OFFICIAL_CONTACT.whatsappName} • ${OFFICIAL_CONTACT.instagram}`,
+    projectName.toUpperCase(),
+    'Exclusive Residential & Townhouse',
   ];
+  const sceneFidelity = spec.fidelity(projectName, archRef);
+  const footerSpec = GRAND_LUXURY_FOOTER(projectName);
+  const facts = { hero: bundle.hero, pills: bundle.pills, icons: bundle.icons };
 
   if (styleId === 'CAMPAIGN_3D_METRIC_COUPLE') {
-    const texts = [headline, heroCaption, heroBig, pillStr(facts.pills[0]), pillStr(facts.pills[1]), cta, footerLine];
+    const paletteId: SpecialPaletteId = 'EMERALD_GOLD_SIGNATURE';
+    const texts = [headline, heroCaption, heroBig, pill1, pill2, cta, ...footerContactTexts];
     const prompt = [
-      ...base,
-      'BLUEPRINT = HERO NUMBER. Single focus: one giant fact number that the eye reads in half a second.',
-      archBlock,
-      'LAYOUT (percent of canvas height; text stack on the LEFT 54% width, subject on the RIGHT 46%):',
-      '0-13%: clean bright empty header zone (top-left) reserved for the official logo.',
-      `15-27%: headline "${headline}" — heavy geometric sans-serif (Poppins ExtraBold style), warm charcoal, 2 lines max, left-aligned.`,
-      `29-33%: small caption "${heroCaption}" in medium-weight sans, charcoal.`,
-      `33-50%: GIANT HERO "${heroBig}" — ultra-bold geometric sans, about 3x the headline size, filled with a champagne-gold metallic gradient (#F7E3A1 top to #C99A3E bottom), subtle 3D bevel and soft warm drop shadow.`,
-      `52-62%: two stacked rounded pills (frosted ivory fill, 1px champagne-gold border, tiny fresh-green dot icon): "${pillStr(facts.pills[0])}" and "${pillStr(facts.pills[1])}".`,
-      `64-72%: ONE solid champagne-gold rounded CTA button with warm-charcoal bold text "${cta}" (the only solid gold block).`,
-      'SUBJECT (right 46%): a radiant young Indonesian married couple, 28-30yo, NO hijab, modern neat hair, ivory and soft-cream smart-casual linen, standing close and happy. They must be LARGE and dominant: occupy at least 58% of the canvas height (head tops at about 34% from top, feet near 96%), clearly bigger than the house door, natural scale, same warm daylight direction as the facade, soft contact shadow, gentle warm rim light. Both bodies fully visible, never tiny, never floating.',
-      `BACKGROUND PHOTO: the real ${projectName} facade fills the lower 62% edge-to-edge in bright warm daylight, sharp and clean.`,
-      `93-100%: bright ivory footer bar, thin champagne-gold top border and a hairline fresh-green accent, charcoal letters "${footerLine}".`,
+      `Smooth, ultra-clean vertical 3:4 luxury Indonesian real-estate advertising poster for ${projectName} (POV: ${spec.label}).`,
+      `VISUAL MOOD: ${lightingMood}, paired with luminous 3D metallic champagne-gold typography and commanding crisp white headlines.`,
+      sceneFidelity,
+      `COMPOSITION: ${spec.composition}`,
+      `BOLD HEADLINE & 3D HERO (left-to-center): Clean empty deep-emerald top-center zone reserved for the official logo. Immediately below, a LARGE, ULTRA-BOLD, commanding crisp white sans-serif headline "${headline}" (2 strong punchy lines — NO small subheadline text beneath it!). Directly beneath the headline, a MASSIVE 3D extruded metallic gold hero figure "${heroBig}" (thick specular bevel, warm sheen, soft drop shadow) with crisp white label "${heroCaption}".`,
+      `CONVERSION PILLS (lower-left): Two sleek dark-emerald rounded pill badges with glowing gold borders reading "${pill1}" and "${pill2}", followed by one luminous solid gold rounded CTA button with arrow icon reading "${cta}".`,
+      `FOREGROUND SUBJECT (lower-right): ${personaScene}, ${spec.subjectPlacement}.`,
+      footerSpec,
+      STRICT_TEXT_RULE,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
+
     return {
-      styleId, paletteId, prompt,
-      logoPosition: 'top-left', logoStyle: 'cardless_emerald', allowSkyStretch: false,
-      expectedText: texts, facts,
+      styleId,
+      paletteId,
+      sceneZone,
+      archRef,
+      prompt,
+      logoPosition: 'top-center',
+      logoStyle: 'cardless_white',
+      allowSkyStretch: false,
+      expectedText: texts,
+      bundle,
+      facts,
     };
   }
 
   if (styleId === 'CAMPAIGN_NEWSPAPER_EDITORIAL') {
+    const paletteId: SpecialPaletteId = 'BRIGHT_EDITORIAL_EMERALD';
     const masthead = 'KABAR PROPERTI SOLO BARU';
     const dateLine = `${city}, Desember 2026`;
-    const texts = [masthead, dateLine, headline, subline, pillStr(facts.pills[0]), cta, footerLine];
+    const newsHeadline = bundle.newspaperHeadline;
+    const texts = [masthead, dateLine, newsHeadline, ...footerContactTexts];
     const prompt = [
-      ...base,
-      'BLUEPRINT = CURIOSITY. Single focus: a news headline on a newspaper held in the hands. This is a pattern-interrupt ad.',
-      'SCENE: a stylish Indonesian person (face hidden behind the paper; only both hands and forearms visible) holds a large broadsheet newspaper toward the camera. Their sleeves are a soft FRESH sage-green linen shirt (#8FBF9F, light and bright) echoing the brand accent. Background: a bright Japandi living room, creamy and warm, with strong soft bokeh blur (the newspaper is the only sharp object).',
-      'LAYOUT (percent of canvas height):',
-      '0-13%: bright cream header zone (top-center) reserved for the official logo, with a thin champagne-gold hairline under it.',
-      `14-84%: the newspaper, crisp paper texture, subtle fold shadow. Masthead "${masthead}" in a high-contrast bold serif (Playfair Display style) between two thin fresh-green rules; date line "${dateLine}" small serif.`,
-      `Front-page headline "${headline}" in large bold high-contrast serif, charcoal, then subheadline "${subline}" in regular serif.`,
-      `Newspaper photograph (lower half of the paper): a happy young Indonesian couple (NO hijab) holding a house key, standing in front of the real ${projectName} townhouses, bright blue morning sky and pink tabebuia trees. ${archBlock}`,
-      `86-93%: a thin ivory rounded pill with gold border and tiny green icon reading "${pillStr(facts.pills[0])}".`,
-      `94-100%: bright ivory footer bar, champagne-gold top border, with CTA text "${cta}" and "${footerLine}".`,
+      `Smooth editorial 3:4 real-estate campaign photograph for ${projectName} inspired by luxury newspaper cover ads (POV: ${spec.label}).`,
+      `VISUAL MOOD: ${SPECIAL_PALETTES[paletteId].mood}.`,
+      'SCENE & FRAMING: Two hands in a fresh sage-emerald linen shirt hold a crisp unfolded white broadsheet newspaper toward the camera in a bright sunlit living room with creamy bokeh. Keep the top 15% clean bright cream wall space above the person reserved for the official logo (no hair overlapping top logo zone).',
+      `NEWSPAPER FRONT PAGE: Authentic matte paper texture. Serif masthead "${masthead}" between thin emerald rules, date "${dateLine}", and one LARGE, commanding bold black serif headline "${newsHeadline}" (NO small subheadline filler text beneath it).`,
+      `PRINTED PHOTO INSIDE NEWSPAPER: Lower half of the newspaper prints a vibrant photo of ${personaScene} ${spec.newspaperPhotoContext}. ${sceneFidelity}`,
+      footerSpec,
+      STRICT_TEXT_RULE,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
+
     return {
-      styleId, paletteId, prompt,
-      logoPosition: 'top-center', logoStyle: 'cardless_emerald', allowSkyStretch: false,
-      expectedText: texts, facts,
+      styleId,
+      paletteId,
+      sceneZone,
+      archRef,
+      prompt,
+      logoPosition: 'top-center',
+      logoStyle: 'cardless_emerald',
+      allowSkyStretch: false,
+      expectedText: texts,
+      bundle,
+      facts,
     };
   }
 
   if (styleId === 'CAMPAIGN_DYNAMIC_INVITE_FLOAT') {
-    const texts = [headline, heroBig, heroCaption, pillStr(facts.pills[0]), cta, footerLine];
+    const paletteId: SpecialPaletteId = 'EMERALD_GOLD_SIGNATURE';
+    const texts = [headline, heroBig, heroCaption, pill1, cta, ...footerContactTexts];
     const prompt = [
-      ...base,
-      'BLUEPRINT = INVITATION. Single focus: a welcoming person reaching toward the viewer, with two floating fact badges.',
-      archBlock,
-      'LAYOUT (percent of canvas height):',
-      '0-12%: clean bright header zone (top-left) reserved for the official logo.',
-      `14-30%: headline "${headline}" centered, 2 lines, rounded geometric sans ExtraBold (Poppins style), warm charcoal on the ivory wash; key word may be gold.`,
-      'SUBJECT (30-96%): an attractive Indonesian woman, 27yo, sleek shoulder-length dark-brown hair, NO hijab, warm cream blazer over ivory top, genuine radiant smile, wide-angle 24mm perspective, ONE open hand reaching toward the camera (hand slightly larger, inviting "come in"). Large: at least 50% of canvas height, centered, soft golden rim light, warm glow behind head.',
-      `BADGES: two tilted (about 7 degrees, opposite directions) frosted-ivory rounded badges with thin champagne-gold borders and soft shadows floating at left and right of the subject at 52-66% height. Left badge: bold "${heroBig}" with small "${heroCaption}". Right badge: "${pillStr(facts.pills[0])}". Add one tiny out-of-focus decorative badge at the far edge for depth.`,
-      `BACKGROUND: the real ${projectName} facade in the lower 45%, bright and sharp, blending upward into the ivory-champagne wash.`,
-      `92-98%: frosted ivory glass capsule with gold rim, charcoal bold text "${cta}", small "${footerLine}" beneath inside the capsule area.`,
+      `Smooth, energetic 3:4 real-estate invitation poster for ${projectName} with 3D depth and wide-angle dynamic perspective (POV: ${spec.label}).`,
+      `VISUAL MOOD: ${lightingMood} transitioning smoothly into the authentic scene below, crisp white & metallic gold typography.`,
+      sceneFidelity,
+      `HEADLINE: Clean empty top-left emerald zone reserved for the official logo. Across upper center, one LARGE, ULTRA-BOLD crisp white geometric sans headline "${headline}" with a subtle energetic upward tilt (NO small subheadline beneath it).`,
+      `FOREGROUND HERO SUBJECT (24mm wide-angle): A charismatic young Indonesian woman (27yo, sleek shoulder-length dark hair, NO hijab, warm cream blazer over ivory top, radiant smile) leaning dynamically forward ${spec.newspaperPhotoContext} with ONE open welcoming hand reaching toward the camera, natural golden rim light.`,
+      `3D FLOATING CARDS: Two angled emerald-and-gold frosted glass cards floating beside her — left card shows bold gold "${heroBig}" with "${heroCaption}", right card shows crisp white "${pill1}", plus subtle foreground bokeh accents and a solid gold pill CTA "${cta}".`,
+      footerSpec,
+      STRICT_TEXT_RULE,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
+
     return {
-      styleId, paletteId, prompt,
-      logoPosition: 'top-left', logoStyle: 'cardless_emerald', allowSkyStretch: false,
-      expectedText: texts, facts,
+      styleId,
+      paletteId,
+      sceneZone,
+      archRef,
+      prompt,
+      logoPosition: 'top-left',
+      logoStyle: 'cardless_white',
+      allowSkyStretch: false,
+      expectedText: texts,
+      bundle,
+      facts,
     };
   }
 
   // CAMPAIGN_LUXURY_SPEC_PHONE
-  const specRows = facts.pills.slice(0, 3).map(pillStr);
-  const iconLabels = facts.icons.slice(0, 4).map((f) => f.iconLabel);
-  const texts = [headline, heroBig, heroCaption, ...specRows, ...iconLabels, city, cta, footerLine];
+  const paletteId: SpecialPaletteId = 'BRIGHT_EDITORIAL_EMERALD';
+  const specRows = bundle.pills.slice(0, 3).map((f) => `${f.label}: ${f.value}`);
+  const iconLabels = bundle.icons.slice(0, 4).map((f) => f.iconLabel);
+  const texts = [headline, heroBig, heroCaption, ...specRows, ...iconLabels, city, cta, ...footerContactTexts];
   const prompt = [
-    ...base,
-    'BLUEPRINT = CLEAR INFORMATION. Single focus: one neat spec panel; calm and uncluttered, never crowded.',
-    archBlock,
-    'LAYOUT (percent of canvas height):',
-    '0-13%: clean bright header zone (top-left) reserved for the official logo.',
-    `14-23%: title "${headline}" — heavy geometric sans ExtraBold, warm charcoal, left-aligned.`,
-    `24-62%: ONE large frosted-ivory glass panel (rounded corners ~28px, 1px champagne-gold border, soft shadow, subtle backdrop blur) containing: top-left a gold chip with "${heroBig}" and caption "${heroCaption}"; two small white-framed polaroid photo thumbnails (architectural details, NO text on them) angled gently at the upper-right of the panel; three clean rows (medium-weight sans) "${specRows.join('", "')}" separated by hairline fresh-green dividers; and a row of four thin champagne-gold line icons with labels ${iconLabels.map((l) => `"${l}"`).join(', ')}.`,
-    `BACKGROUND PHOTO (58-100%): the real ${projectName} townhouse row in bright warm daylight, sharp, with pink tabebuia trees.`,
-    `FOREGROUND (bottom-right, overlapping the facade): a realistic hand holding a modern smartphone whose screen shows a clean map with a gold location pin and the text "${city}", plus a small gold rounded button reading "${cta}".`,
-    `95-100%: bright ivory footer bar, champagne-gold top border, charcoal letters "${footerLine}".`,
+    `Smooth architectural 3:4 real-estate showcase poster for ${projectName} combining crisp editorial info design with tactile 3D foreground props (POV: ${spec.label}).`,
+    `VISUAL MOOD: ${SPECIAL_PALETTES[paletteId].mood}, bright morning light transitioning smoothly into the authentic ${spec.label.toLowerCase()} showcase.`,
+    sceneFidelity,
+    `TOP & HERO CARD: Clean empty top-left bright zone reserved for the official logo. One LARGE, BOLD 3D deep-emerald headline "${headline}" with light-gold edge (NO small subheadline beneath it). Central frosted ivory-emerald glass card with gold border featuring: gold badge "${heroBig}" ("${heroCaption}"), two angled white-framed Polaroid architectural/interior detail snapshots tucked at the upper corner (no text on photos), three clean spec lines (${specRows.map((r) => `"${r}"`).join(', ')}), and four minimalist gold line icons labeled ${iconLabels.map((l) => `"${l}"`).join(', ')}.`,
+    `LOWER SCENE & SMARTPHONE PROP: Crisp sunlit showcase of the authentic ${projectName} scene across the lower 42%. Overlapping the lower-right foreground, a realistic hand holds a sleek smartphone displaying a clean map pin for "${city}" with a floating emerald-gold CTA card reading "${cta}".`,
+    footerSpec,
+    STRICT_TEXT_RULE,
     `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
   ].join(' ');
+
   return {
-    styleId, paletteId, prompt,
-    logoPosition: 'top-left', logoStyle: 'cardless_emerald', allowSkyStretch: false,
-    expectedText: texts, facts,
+    styleId,
+    paletteId,
+    sceneZone,
+    archRef,
+    prompt,
+    logoPosition: 'top-left',
+    logoStyle: 'cardless_emerald',
+    allowSkyStretch: false,
+    expectedText: texts,
+    bundle,
+    facts,
   };
 }
