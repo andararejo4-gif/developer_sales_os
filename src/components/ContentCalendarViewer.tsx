@@ -41,10 +41,7 @@ import {
   SocialConnectModal,
   type ConnectedSocialAccount,
 } from './content/SocialConnectModal';
-import {
-  ContentAnalyticsPanel,
-  type SlotAnalyticsMiniBadge,
-} from './content/ContentAnalyticsPanel';
+import type { SlotAnalyticsMiniBadge } from './content/ContentAnalyticsPanel';
 import {
   getQueryParam,
   setQueryParam,
@@ -66,8 +63,8 @@ import type {
   PostingStatus,
 } from '../lib/content-calendar/types';
 
-type CalendarViewTab = 'month' | 'week' | 'day' | 'analytics';
-const VALID_CAL_TABS: CalendarViewTab[] = ['month', 'week', 'day', 'analytics'];
+type CalendarViewTab = 'month' | 'week' | 'day';
+const VALID_CAL_TABS: CalendarViewTab[] = ['month', 'week', 'day'];
 
 interface ContentCalendarViewerProps {
   projectId?: string;
@@ -1294,11 +1291,11 @@ export function ContentCalendarViewer({
             </div>
           )}
 
-          {/* View Mode: Day (Default), Week, Month, Analytics */}
+          {/* View Mode: Day (Default), Week, Month */}
           <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
             <span className="text-xs font-bold text-warmmuted">Tampilan:</span>
-            <div className="grid grid-cols-4 sm:flex p-1 bg-sandstone rounded-xl border border-warmborder flex-1 sm:flex-none">
-              {(['day', 'week', 'month', 'analytics'] as const).map((m) => (
+            <div className="grid grid-cols-3 sm:flex p-1 bg-sandstone rounded-xl border border-warmborder flex-1 sm:flex-none">
+              {(['day', 'week', 'month'] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setViewMode(m)}
@@ -1308,13 +1305,7 @@ export function ContentCalendarViewer({
                       : 'text-warmmuted hover:text-espresso'
                   }`}
                 >
-                  {m === 'day'
-                    ? 'Harian'
-                    : m === 'week'
-                    ? 'Mingguan'
-                    : m === 'month'
-                    ? 'Bulanan'
-                    : 'Analitik'}
+                  {m === 'day' ? 'Harian' : m === 'week' ? 'Mingguan' : 'Bulanan'}
                 </button>
               ))}
             </div>
@@ -1322,7 +1313,7 @@ export function ContentCalendarViewer({
         </div>
 
         {/* Filters Bar — Hanya tampil di Desktop untuk mode Mingguan & Bulanan; Mobile selalu bersih */}
-        {viewMode !== 'day' && viewMode !== 'analytics' && (
+        {viewMode !== 'day' && (
         <div className="hidden md:flex px-6 py-2.5 bg-sandstone/30 border-b border-warmborder flex-wrap items-center gap-3 text-xs shrink-0">
           <span className="text-warmmuted font-bold flex items-center gap-1">
             <Filter className="size-3.5 text-terracotta" />
@@ -1384,18 +1375,7 @@ export function ContentCalendarViewer({
 
         {/* Papan Kerja Kertas Berpin */}
         <div className="p-4 sm:p-6 pb-24 md:pb-6 overflow-y-auto flex-1 bg-[#F3ECE0] bg-[radial-gradient(#D9CEBE_1px,transparent_1px)] [background-size:18px_18px] space-y-6">
-          {viewMode === 'analytics' ? (
-            <ContentAnalyticsPanel
-              projectId={projectId}
-              projectName={projectName}
-              track={track}
-              userEmail={userEmail}
-              userRole={userRole}
-              isDemoMode={isDemoMode}
-              onOpenConnectModal={() => setIsSocialModalOpen(true)}
-              onSlotMetricsLoaded={(map) => setSlotAnalyticsMap(map)}
-            />
-          ) : !calendar ? (
+          {!calendar ? (
             <div className="p-12 text-center rounded-3xl bg-white border border-dashed border-warmborder space-y-4 my-4">
               <div className="size-16 rounded-2xl bg-sandstone text-warmmuted grid place-items-center mx-auto">
                 <CalendarIcon className="size-8 text-warmmuted" />

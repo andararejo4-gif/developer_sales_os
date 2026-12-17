@@ -12,6 +12,7 @@ export type DashboardView =
   | 'target'
   | 'kalender'
   | 'bank_konten'
+  | 'analitik_konten'
   | 'playbook'
   | 'rute'
   | 'lapangan'
@@ -48,6 +49,7 @@ export const VIEW_PATHS: Record<DashboardView, string> = {
   target: '/target-penjualan',
   kalender: '/kalender-konten',
   bank_konten: '/bank-konten',
+  analitik_konten: '/analitik-konten',
   playbook: '/playbook',
   rute: '/rute-harian',
   lapangan: '/lapangan',

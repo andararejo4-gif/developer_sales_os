@@ -115,6 +115,7 @@ import {
   Award,
   BookOpen,
   Building2,
+  BarChart3,
   HardDrive,
   CheckCircle2,
   ChevronDown,
@@ -184,6 +185,7 @@ const SimpleCommissionCrudPage = lazy(() => import('./components/simple/SimpleCo
 const SimpleDmSocialAnalyticsPage = lazy(() => import('./components/simple/SimpleDmPages').then((m) => ({ default: m.SimpleDmSocialAnalyticsPage })));
 const SimpleDmContentBankPage = lazy(() => import('./components/simple/SimpleDmPages').then((m) => ({ default: m.SimpleDmContentBankPage })));
 const ContentBankPage = lazy(() => import('./components/ContentBankPage').then((m) => ({ default: m.ContentBankPage })));
+const ContentAnalyticsPanel = lazy(() => import('./components/content/ContentAnalyticsPanel').then((m) => ({ default: m.ContentAnalyticsPanel })));
 const PrivacyPolicyPage = lazy(() => import('./components/legal/PrivacyPolicyPage').then((m) => ({ default: m.PrivacyPolicyPage })));
 import {
   DEFAULT_ITEMS,
@@ -2392,6 +2394,18 @@ export default function App() {
               <Users className="size-4 shrink-0 text-terracotta" />
               <span>Kelola User (6 Role)</span>
             </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('analitik_konten'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-medium text-left cursor-pointer ${
+                activeView === 'analitik_konten'
+                  ? 'bg-espresso text-white font-semibold shadow-sm'
+                  : 'text-warmmuted hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <BarChart3 className="size-4 shrink-0 text-emerald-700" />
+              <span>Analitik Konten</span>
+            </button>
           </div>
         )}
 
@@ -2412,6 +2426,18 @@ export default function App() {
               >
                 <HardDrive className="size-4 shrink-0" />
                 <span>Bank Konten (Drive)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleItemClick(() => openView('analitik_konten'))}
+                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                  activeView === 'analitik_konten'
+                    ? 'bg-amber-50 text-terracotta font-bold'
+                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+                }`}
+              >
+                <BarChart3 className="size-4 shrink-0" />
+                <span>Analitik Konten</span>
               </button>
             {canReadFeature('playbook') && (
               <button
@@ -3388,6 +3414,19 @@ export default function App() {
               userRole={role}
               userEmail={user.email}
             />
+          )}
+
+          {activeView === 'analitik_konten' && (
+            <div className="bg-white rounded-3xl border border-warmborder shadow-xs overflow-hidden">
+              <ContentAnalyticsPanel
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                track={role === 'SE' ? 'SALES_IN_HOUSE' : 'OFFICIAL'}
+                userEmail={user.email}
+                userRole={role}
+                onOpenConnectModal={() => openView('kalender')}
+              />
+            </div>
           )}
 
           {activeView === 'kalender' &&
