@@ -521,3 +521,52 @@ export async function fetchZernioFollowerStats(params: {
     stats: data?.stats && typeof data.stats === 'object' ? data.stats : {},
   };
 }
+
+export async function fetchZernioPublishedPosts(params: {
+  keyIndex: number;
+  profileId?: string;
+  limit?: number;
+}): Promise<ZernioAnalyticsPost[]> {
+  const qs = new URLSearchParams();
+  if (params.profileId) qs.set('profileId', params.profileId);
+  qs.set('status', 'published');
+  qs.set('limit', String(params.limit || 50));
+  const data = await zernioFetch<any>(params.keyIndex, `/posts?${qs.toString()}`, {
+    method: 'GET',
+  });
+  const posts = Array.isArray(data?.posts) ? data.posts : [];
+  return posts.map((p: any) => {
+    const firstPlat = Array.isArray(p.platforms) ? p.platforms[0] : null;
+    const accObj = firstPlat?.accountId && typeof firstPlat.accountId === 'object' ? firstPlat.accountId : null;
+    const accIdStr = accObj ? String(accObj._id || '') : String(firstPlat?.accountId || '');
+    const username = accObj?.username ? String(accObj.username) : String(firstPlat?.accountUsername || '');
+    return {
+      _id: String(p._id || ''),
+      latePostId: String(p._id || ''),
+      content: String(p.content || ''),
+      publishedAt: String(p.publishedAt || p.createdAt || ''),
+      scheduledFor: p.scheduledFor ? String(p.scheduledFor) : undefined,
+      status: String(p.status || 'published'),
+      platform: String(firstPlat?.platform || p.platform || 'instagram').toLowerCase(),
+      platformPostUrl: String(firstPlat?.platformPostUrl || p.platformPostUrl || ''),
+      profileId: String(p.profileId || params.profileId || ''),
+      thumbnailUrl: String(p.mediaItems?.[0]?.url || p.thumbnailUrl || ''),
+      mediaType: Array.isArray(p.mediaItems) && p.mediaItems.length > 1 ? 'CAROUSEL_ALBUM' : String(p.mediaItems?.[0]?.type || ''),
+      analytics: {},
+      platforms: firstPlat
+        ? [
+            {
+              platform: String(firstPlat.platform || 'instagram').toLowerCase(),
+              status: String(firstPlat.status || 'published'),
+              platformPostId: firstPlat.platformPostId ? String(firstPlat.platformPostId) : undefined,
+              accountId: accIdStr,
+              accountUsername: username,
+              platformPostUrl: String(firstPlat.platformPostUrl || ''),
+              syncStatus: 'pending',
+              analytics: {},
+            },
+          ]
+        : [],
+    } as ZernioAnalyticsPost;
+  });
+}

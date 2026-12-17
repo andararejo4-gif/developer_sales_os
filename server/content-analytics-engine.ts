@@ -12,6 +12,7 @@ import path from 'node:path';
 import {
   fetchZernioAnalytics,
   fetchZernioFollowerStats,
+  fetchZernioPublishedPosts,
   type ZernioAnalyticsPost,
   type ZernioFollowerAccountStat,
   type ZernioRawMetrics,
@@ -317,24 +318,49 @@ async function fetchProfileBundleWithCache(params: {
 
   const toDate = new Date();
   const fromDate = new Date(toDate.getTime() - params.days * 24 * 60 * 60 * 1000);
-  const [analyticsRes, followerRes] = await Promise.all([
+  const fromDateYmd = fromDate.toISOString().slice(0, 10);
+  const toDateYmd = toDate.toISOString().slice(0, 10);
+
+  const [analyticsRes, followerRes, publishedPosts] = await Promise.all([
     fetchZernioAnalytics({
       keyIndex: params.keyIndex,
       profileId: params.profileId,
-      fromDate: fromDate.toISOString(),
-      toDate: toDate.toISOString(),
+      fromDate: fromDateYmd,
+      toDate: toDateYmd,
       limit: 100,
     }).catch(() => ({ posts: [] as ZernioAnalyticsPost[], hasAnalyticsAccess: true })),
     fetchZernioFollowerStats({
       keyIndex: params.keyIndex,
       profileId: params.profileId,
     }).catch(() => ({ accounts: [] as ZernioFollowerAccountStat[], stats: {} })),
+    fetchZernioPublishedPosts({
+      keyIndex: params.keyIndex,
+      profileId: params.profileId,
+      limit: 50,
+    }).catch(() => [] as ZernioAnalyticsPost[]),
   ]);
+
+  // Gabungkan post yang baru published di Zernio tapi belum masuk snapshot /analytics pertama
+  const mergedPosts: ZernioAnalyticsPost[] = [...(analyticsRes.posts || [])];
+  const existingPostIds = new Set<string>();
+  for (const p of mergedPosts) {
+    if (p._id) existingPostIds.add(String(p._id));
+    if (p.latePostId) existingPostIds.add(String(p.latePostId));
+  }
+  const fromTs = fromDate.getTime();
+  for (const pub of publishedPosts) {
+    const pid = String(pub.latePostId || pub._id || '');
+    if (!pid || existingPostIds.has(pid)) continue;
+    const pubTs = pub.publishedAt ? Date.parse(pub.publishedAt) : NaN;
+    if (Number.isFinite(pubTs) && pubTs < fromTs) continue;
+    existingPostIds.add(pid);
+    mergedPosts.push(pub);
+  }
 
   const bundle: CachedProfileBundle = {
     fetchedAt: Date.now(),
     hasAnalyticsAccess: analyticsRes.hasAnalyticsAccess !== false,
-    posts: analyticsRes.posts || [],
+    posts: mergedPosts,
     followerAccounts: followerRes.accounts || [],
   };
   memoryCache.set(cacheKey, bundle);
