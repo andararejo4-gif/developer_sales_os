@@ -3,6 +3,18 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-368 | 2026-12-17 | Typography & Urgency Director v7 + Continuous Visual Learning Registry (5 Preset Anti-Generik Lintas Poster & Carousel)
+- Oleh: Alexander (Hades/Main)
+- Status: selesai (terverifikasi 24/24 test pass, push `origin/main`, deploy `hades`, & pilot live v7)
+- Ubah:
+  - `server/typography-learning.ts` (NEW): registry pembelajaran visual & tipografi berkelanjutan (`TYPOGRAPHY_LEARNED_RULES` TL-001..TL-006 + `buildLearnedTypographyDirective`) otomatis disuntikkan ke Special Poster, Carousel Cover, & Closing CTA.
+  - `server/typography-director.ts` (NEW): 5 sistem tipografi kelas agensi dengan rotasi anti-generik (`PEARL_GOLD_ITALIC_3D` Pearl-White 3D Gold-Bevel Italic + Kartu Kaca 2-Kolom + Pita Urgensi Stopwatch + CTA Kalender `>`, `CHAMPAGNE_EXTRUDED_PILLS`, `EDITORIAL_SERIF_MAGAZINE`, `DYNAMIC_TILTED_GLASS`, `ARCHITECTURAL_MINIMAL_GOLD`).
+  - `server/verified-campaign-facts.ts`: pecah setiap fakta menjadi anatomi tipografi 3:1 (`label`, `bigValue`, `microUnit`) + tambah `urgencyLine` 100% terverifikasi Playbook v1.2 & 99 Surat Cinta (`Eksklusif Hanya 30 Unit!`, `SHM Pecah — Siap Balik Nama!`, dll.).
+  - `server/special-poster-engine.ts`, `server/poster-archetype-ai.ts`, `tests/content-calendar-v2.test.ts`: integrasi penuh Typography & Urgency Director ke 4 Special Poster, Carousel Cover, & Closing CTA.
+- Alasan/keputusan: mengakhiri teks pill satu baris yang datar/seragam, menaikkan kontras bobot & ukuran 3:1, menanam lapisan urgensi asli, serta memastikan tiap poster berbeda gaya tipografi (tidak generik) dengan mekanisme belajar berkelanjutan.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/content-calendar.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, deploy `hades`, & pilot live v7 di `acc2`.
+- Berikutnya: -
+
 ## P-367 | 2026-12-17 | Special Poster Engine v6 (Multi-POV 8 Zona Arsitektur Asli, Closing CTA Carousel, & Sinkronisasi `IT-kantor` ke `main` + Deploy)
 - Oleh: Alexander (Hades/Main)
 - Status: selesai (merge `origin/IT-kantor` `58ddeb1` tanpa konflik kode, terverifikasi test/typecheck/build, push `origin/main`, & deploy `hades`)

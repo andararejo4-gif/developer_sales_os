@@ -24,6 +24,11 @@ import {
   type CampaignFact,
   type CoherentCampaignBundle,
 } from './verified-campaign-facts';
+import {
+  pickTypographyPreset,
+  type TypographyPresetId,
+} from './typography-director';
+import { buildLearnedTypographyDirective } from './typography-learning';
 
 export type SpecialCampaignStyleId =
   | 'CAMPAIGN_3D_METRIC_COUPLE'
@@ -273,6 +278,7 @@ export interface SpecialPosterBuildResult {
   styleId: SpecialCampaignStyleId;
   paletteId: SpecialPaletteId;
   sceneZone: SpecialSceneZone;
+  typographyPreset: TypographyPresetId;
   archRef: string;
   prompt: string;
   logoPosition: LogoPosition;
@@ -303,6 +309,8 @@ export function buildSpecialCampaignPosterPrompt(params: {
   archRef: string;
   forceSceneZone?: SpecialSceneZone;
   excludeZones?: SpecialSceneZone[];
+  forceTypographyPreset?: TypographyPresetId;
+  excludeTypographyPresets?: TypographyPresetId[];
   sanitizer: (text: string) => string;
 }): SpecialPosterBuildResult {
   const { slot, styleId, projectName, city, sanitizer } = params;
@@ -317,15 +325,30 @@ export function buildSpecialCampaignPosterPrompt(params: {
     excludeZones: params.excludeZones,
   });
 
+  const preferredTypoByStyle: Record<SpecialCampaignStyleId, TypographyPresetId[]> = {
+    CAMPAIGN_3D_METRIC_COUPLE: ['PEARL_GOLD_ITALIC_3D', 'CHAMPAGNE_EXTRUDED_PILLS', 'ARCHITECTURAL_MINIMAL_GOLD'],
+    CAMPAIGN_NEWSPAPER_EDITORIAL: ['EDITORIAL_SERIF_MAGAZINE'],
+    CAMPAIGN_DYNAMIC_INVITE_FLOAT: ['DYNAMIC_TILTED_GLASS', 'PEARL_GOLD_ITALIC_3D'],
+    CAMPAIGN_LUXURY_SPEC_PHONE: ['ARCHITECTURAL_MINIMAL_GOLD', 'PEARL_GOLD_ITALIC_3D'],
+  };
+  const typoPreset = pickTypographyPreset({
+    seed: `${seed}:${styleId}`,
+    preferred: preferredTypoByStyle[styleId],
+    forcePreset: params.forceTypographyPreset,
+    excludePresets: params.excludeTypographyPresets,
+  });
+  const learnedCraft = buildLearnedTypographyDirective('SPECIAL_POSTER');
+
   const personaScene = COUPLE_OR_PERSONA_SCENES[stableHash(`${seed}:persona`) % COUPLE_OR_PERSONA_SCENES.length];
   const lightingMood = EMERALD_LIGHTING_MOODS[stableHash(`${seed}:light`) % EMERALD_LIGHTING_MOODS.length];
 
   const headline = bundle.headline;
+  const urgency = bundle.urgencyLine;
   const cta = bundle.cta;
   const heroBig = bundle.hero.heroBig || bundle.hero.value;
   const heroCaption = bundle.hero.heroCaption || bundle.hero.value;
-  const pill1 = `${bundle.pills[0].label}: ${bundle.pills[0].value}`;
-  const pill2 = `${bundle.pills[1].label}: ${bundle.pills[1].value}`;
+  const f1 = bundle.pills[0];
+  const f2 = bundle.pills[1];
   const footerContactTexts = [
     'Hubungi Kami:',
     OFFICIAL_CONTACT.whatsappNumber,
@@ -339,16 +362,18 @@ export function buildSpecialCampaignPosterPrompt(params: {
 
   if (styleId === 'CAMPAIGN_3D_METRIC_COUPLE') {
     const paletteId: SpecialPaletteId = 'EMERALD_GOLD_SIGNATURE';
-    const texts = [headline, heroCaption, heroBig, pill1, pill2, cta, ...footerContactTexts];
+    const metricTexts = [f1.label, f1.bigValue, f1.microUnit, f2.label, f2.bigValue, f2.microUnit].filter(Boolean);
+    const texts = [headline, heroCaption, heroBig, ...metricTexts, urgency, cta, ...footerContactTexts];
     const prompt = [
-      `Smooth, ultra-clean vertical 3:4 luxury Indonesian real-estate advertising poster for ${projectName} (POV: ${spec.label}).`,
-      `VISUAL MOOD: ${lightingMood}, paired with luminous 3D metallic champagne-gold typography and commanding crisp white headlines.`,
+      `Smooth, ultra-clean vertical 3:4 luxury Indonesian real-estate advertising poster for ${projectName} (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
+      `VISUAL MOOD: ${lightingMood}.`,
       sceneFidelity,
       `COMPOSITION: ${spec.composition}`,
-      `BOLD HEADLINE & 3D HERO (left-to-center): Clean empty deep-emerald top-center zone reserved for the official logo. Immediately below, a LARGE, ULTRA-BOLD, commanding crisp white sans-serif headline "${headline}" (2 strong punchy lines — NO small subheadline text beneath it!). Directly beneath the headline, a MASSIVE 3D extruded metallic gold hero figure "${heroBig}" (thick specular bevel, warm sheen, soft drop shadow) with crisp white label "${heroCaption}".`,
-      `CONVERSION PILLS (lower-left): Two sleek dark-emerald rounded pill badges with glowing gold borders reading "${pill1}" and "${pill2}", followed by one luminous solid gold rounded CTA button with arrow icon reading "${cta}".`,
+      `HEADLINE & HERO METRIC (left-to-center): Clean empty deep-emerald top-center zone reserved for the official logo. Headline "${headline}" rendered in ${typoPreset.headlineStyle} Directly beneath it, small crisp label "${heroCaption}" leading into hero figure "${heroBig}" rendered as ${typoPreset.heroMetricStyle}`,
+      typoPreset.buildMetricsAndUrgencyBlock({ f1, f2, urgency, cta }),
       `FOREGROUND SUBJECT (lower-right): ${personaScene}, ${spec.subjectPlacement}.`,
       footerSpec,
+      learnedCraft,
       STRICT_TEXT_RULE,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
@@ -357,6 +382,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       styleId,
       paletteId,
       sceneZone,
+      typographyPreset: typoPreset.id,
       archRef,
       prompt,
       logoPosition: 'top-center',
@@ -373,14 +399,15 @@ export function buildSpecialCampaignPosterPrompt(params: {
     const masthead = 'KABAR PROPERTI SOLO BARU';
     const dateLine = `${city}, Desember 2026`;
     const newsHeadline = bundle.newspaperHeadline;
-    const texts = [masthead, dateLine, newsHeadline, ...footerContactTexts];
+    const texts = [masthead, dateLine, newsHeadline, urgency, ...footerContactTexts];
     const prompt = [
-      `Smooth editorial 3:4 real-estate campaign photograph for ${projectName} inspired by luxury newspaper cover ads (POV: ${spec.label}).`,
+      `Smooth editorial 3:4 real-estate campaign photograph for ${projectName} inspired by luxury newspaper cover ads (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
       `VISUAL MOOD: ${SPECIAL_PALETTES[paletteId].mood}.`,
       'SCENE & FRAMING: Two hands in a fresh sage-emerald linen shirt hold a crisp unfolded white broadsheet newspaper toward the camera in a bright sunlit living room with creamy bokeh. Keep the top 15% clean bright cream wall space above the person reserved for the official logo (no hair overlapping top logo zone).',
-      `NEWSPAPER FRONT PAGE: Authentic matte paper texture. Serif masthead "${masthead}" between thin emerald rules, date "${dateLine}", and one LARGE, commanding bold black serif headline "${newsHeadline}" (NO small subheadline filler text beneath it).`,
+      `NEWSPAPER FRONT PAGE: Authentic matte paper texture. Serif masthead "${masthead}" between thin emerald rules, date "${dateLine}", headline "${newsHeadline}" in ${typoPreset.headlineStyle} Add a crisp emerald-gold urgency ribbon tag "${urgency}" at the corner of the printed photo.`,
       `PRINTED PHOTO INSIDE NEWSPAPER: Lower half of the newspaper prints a vibrant photo of ${personaScene} ${spec.newspaperPhotoContext}. ${sceneFidelity}`,
       footerSpec,
+      learnedCraft,
       STRICT_TEXT_RULE,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
@@ -389,6 +416,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       styleId,
       paletteId,
       sceneZone,
+      typographyPreset: typoPreset.id,
       archRef,
       prompt,
       logoPosition: 'top-center',
@@ -402,15 +430,16 @@ export function buildSpecialCampaignPosterPrompt(params: {
 
   if (styleId === 'CAMPAIGN_DYNAMIC_INVITE_FLOAT') {
     const paletteId: SpecialPaletteId = 'EMERALD_GOLD_SIGNATURE';
-    const texts = [headline, heroBig, heroCaption, pill1, cta, ...footerContactTexts];
+    const texts = [headline, heroBig, heroCaption, f1.label, f1.bigValue, urgency, cta, ...footerContactTexts];
     const prompt = [
-      `Smooth, energetic 3:4 real-estate invitation poster for ${projectName} with 3D depth and wide-angle dynamic perspective (POV: ${spec.label}).`,
+      `Smooth, energetic 3:4 real-estate invitation poster for ${projectName} with 3D depth and wide-angle dynamic perspective (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
       `VISUAL MOOD: ${lightingMood} transitioning smoothly into the authentic scene below, crisp white & metallic gold typography.`,
       sceneFidelity,
-      `HEADLINE: Clean empty top-left emerald zone reserved for the official logo. Across upper center, one LARGE, ULTRA-BOLD crisp white geometric sans headline "${headline}" with a subtle energetic upward tilt (NO small subheadline beneath it).`,
+      `HEADLINE: Clean empty top-left emerald zone reserved for the official logo. Headline "${headline}" rendered in ${typoPreset.headlineStyle}`,
       `FOREGROUND HERO SUBJECT (24mm wide-angle): A charismatic young Indonesian woman (27yo, sleek shoulder-length dark hair, NO hijab, warm cream blazer over ivory top, radiant smile) leaning dynamically forward ${spec.newspaperPhotoContext} with ONE open welcoming hand reaching toward the camera, natural golden rim light.`,
-      `3D FLOATING CARDS: Two angled emerald-and-gold frosted glass cards floating beside her — left card shows bold gold "${heroBig}" with "${heroCaption}", right card shows crisp white "${pill1}", plus subtle foreground bokeh accents and a solid gold pill CTA "${cta}".`,
+      `3D FLOATING CARDS & URGENCY (3:1 number-to-label contrast): Two angled emerald-and-gold frosted glass cards floating beside her — left card features HUGE bold italic "${heroBig}" with small "${heroCaption}", right card features HUGE bold italic "${f1.bigValue}" with small "${f1.label}", plus glowing gold urgency pill "${urgency}" and luminous gold CTA "${cta.toUpperCase()} >".`,
       footerSpec,
+      learnedCraft,
       STRICT_TEXT_RULE,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
@@ -419,6 +448,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       styleId,
       paletteId,
       sceneZone,
+      typographyPreset: typoPreset.id,
       archRef,
       prompt,
       logoPosition: 'top-left',
@@ -432,16 +462,17 @@ export function buildSpecialCampaignPosterPrompt(params: {
 
   // CAMPAIGN_LUXURY_SPEC_PHONE
   const paletteId: SpecialPaletteId = 'BRIGHT_EDITORIAL_EMERALD';
-  const specRows = bundle.pills.slice(0, 3).map((f) => `${f.label}: ${f.value}`);
+  const specRows = bundle.pills.slice(0, 3).map((f) => `${f.label}: ${f.bigValue} ${f.microUnit}`.trim());
   const iconLabels = bundle.icons.slice(0, 4).map((f) => f.iconLabel);
-  const texts = [headline, heroBig, heroCaption, ...specRows, ...iconLabels, city, cta, ...footerContactTexts];
+  const texts = [headline, heroBig, heroCaption, ...specRows, ...iconLabels, urgency, city, cta, ...footerContactTexts];
   const prompt = [
-    `Smooth architectural 3:4 real-estate showcase poster for ${projectName} combining crisp editorial info design with tactile 3D foreground props (POV: ${spec.label}).`,
+    `Smooth architectural 3:4 real-estate showcase poster for ${projectName} combining crisp editorial info design with tactile 3D foreground props (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
     `VISUAL MOOD: ${SPECIAL_PALETTES[paletteId].mood}, bright morning light transitioning smoothly into the authentic ${spec.label.toLowerCase()} showcase.`,
     sceneFidelity,
-    `TOP & HERO CARD: Clean empty top-left bright zone reserved for the official logo. One LARGE, BOLD 3D deep-emerald headline "${headline}" with light-gold edge (NO small subheadline beneath it). Central frosted ivory-emerald glass card with gold border featuring: gold badge "${heroBig}" ("${heroCaption}"), two angled white-framed Polaroid architectural/interior detail snapshots tucked at the upper corner (no text on photos), three clean spec lines (${specRows.map((r) => `"${r}"`).join(', ')}), and four minimalist gold line icons labeled ${iconLabels.map((l) => `"${l}"`).join(', ')}.`,
-    `LOWER SCENE & SMARTPHONE PROP: Crisp sunlit showcase of the authentic ${projectName} scene across the lower 42%. Overlapping the lower-right foreground, a realistic hand holds a sleek smartphone displaying a clean map pin for "${city}" with a floating emerald-gold CTA card reading "${cta}".`,
+    `TOP & HERO CARD: Clean empty top-left bright zone reserved for the official logo. Headline "${headline}" in deep-emerald 3D bold with light-gold edge (${typoPreset.headlineStyle}). Central frosted ivory-emerald glass card with gold border featuring: luminous badge "${heroBig}" ("${heroCaption}"), two angled white-framed Polaroid detail snapshots tucked at the upper corner (no text on photos), three scannable spec lines with 3:1 bold value contrast (${specRows.map((r) => `"${r}"`).join(', ')}), four minimalist gold line icons labeled ${iconLabels.map((l) => `"${l}"`).join(', ')}, and a crisp gold urgency strip "${urgency}".`,
+    `LOWER SCENE & SMARTPHONE PROP: Crisp sunlit showcase of the authentic ${projectName} scene across the lower 42%. Overlapping the lower-right foreground, a realistic hand holds a sleek smartphone displaying a clean map pin for "${city}" with a floating emerald-gold CTA card reading "${cta.toUpperCase()} >".`,
     footerSpec,
+    learnedCraft,
     STRICT_TEXT_RULE,
     `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
   ].join(' ');
@@ -450,6 +481,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
     styleId,
     paletteId,
     sceneZone,
+    typographyPreset: typoPreset.id,
     archRef,
     prompt,
     logoPosition: 'top-left',

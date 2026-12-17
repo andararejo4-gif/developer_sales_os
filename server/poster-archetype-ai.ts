@@ -40,6 +40,8 @@ import {
   pickSpecialCampaignStyle,
   type SpecialCampaignStyleId,
 } from './special-poster-engine';
+import { pickTypographyPreset } from './typography-director';
+import { buildLearnedTypographyDirective } from './typography-learning';
 import type { CalendarSlotV2, ContentArchetypeV2, EmotionToneV2 } from './content-calendar-v2';
 
 const execFileAsync = promisify(execFile);
@@ -1185,6 +1187,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
         archetypeLogoSafeZone(logo.logoPosition),
         NO_AI_LOGO_CLAUSE,
         MASTER_TAIL,
+        pickTypographyPreset({ seed: `${slot.slotId}:closing-typo` }).closingCtaRule,
+        buildLearnedTypographyDirective('CLOSING_CTA'),
         TYPO_RULE,
         ...cardLines,
       ]
@@ -1454,6 +1458,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
             ? `FULL-BLEED 3:4 editorial Indonesian architectural lifestyle carousel cover for ${projectName}. ${ARCHITECTURE_LOCK} ${archSlidePov.camera}`
             : 'FULL-BLEED 3:4 editorial Indonesian luxury lifestyle social media carousel cover, natural sunlit indoor magazine photography (ZERO boxed panels).',
           `COHESIVE CAROUSEL VISUAL THEME ("${carouselTheme.label}"): ${carouselTheme.paletteDirective}.`,
+          pickTypographyPreset({ seed: `${slot.slotId}:cover-typo` }).carouselCoverRule,
+          buildLearnedTypographyDirective('CAROUSEL_COVER'),
           archSlidePov
             ? ''
             : `Subject: ${activeCharacter}. ${slide.sceneAction ? `ACTION: ${slide.sceneAction}.` : ''}`,

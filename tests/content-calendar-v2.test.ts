@@ -456,11 +456,12 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
         expect(im.prompt).toContain('TEXT STRINGS:');
         expect(im.prompt.toLowerCase()).toContain('emerald');
         expect(im.prompt).not.toContain('NO dark emerald');
-        // Prompt ringkas ala Art Director + Grand Luxury Footer (tidak membengkak 5.600+ char)
-        expect(im.prompt.length).toBeLessThan(3600);
+        // Prompt ringkas ala Art Director + Grand Luxury Footer + Typography Director
+        expect(im.prompt.length).toBeLessThan(4200);
         expect(im.prompt.toLowerCase()).not.toContain('0 dp');
         expect(im.prompt.toLowerCase()).not.toContain('dp 0%');
         expect(im.prompt.toLowerCase()).not.toContain('cicilan 4 jt');
+        expect(im.prompt.toLowerCase()).not.toContain('cicilan 7 juta');
         expect(im.prompt.toLowerCase()).not.toContain('1 jutaan');
         for (const banned of ['Indriati', 'Row 7', 'ROW 7', 'Japandi 2 Lantai', 'mini-golf', 'Clubhouse', 'Pakuwon']) {
           expect(im.prompt).not.toContain(banned);
