@@ -173,7 +173,7 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       const uniquePovs = new Set(aImages.map((img) => img.meta.pov).filter(Boolean));
       expect(uniquePovs.size).toBeGreaterThanOrEqual(Math.min(3, aImages.length));
 
-      // 3) Split This-or-That: kini Carousel Interaktif 4 slide Multi-POV (Fasad -> Interior -> One Gate -> Closing CTA WA resmi)
+      // 3) Split This-or-That: kini Carousel Edukasi Dilema 4 slide Multi-POV (Fasad -> Interior -> One Gate -> Closing CTA WA resmi)
       const sScript = await generateArchetypeScriptWithAi({ slot: splitSlot, projectName: 'The Park Townhouse', city: 'Sukoharjo' });
       const sImages = buildArchetypeNanoBananaPrompts({ slot: splitSlot, script: sScript, projectName: 'The Park Townhouse' });
       expect(sImages.length).toBe(4);
@@ -181,6 +181,9 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       expect(sImages[0].meta.allowSkyStretch).toBe(false);
       expect(sImages[0].prompt).toContain('LOGO SAFE ZONE (MANDATORY)');
       expect(sImages[0].prompt).toContain('NO SLIDE NUMBERING');
+      expect(sImages[0].prompt).toContain('TOP EDUCATIONAL QUESTION');
+      expect(sImages[0].prompt).toContain('BOTTOM EDUCATIONAL INSIGHT BAR');
+      expect(sImages[0].prompt.toLowerCase()).not.toContain('generic');
       expect(sImages[1].meta.reference).toMatch(/^rv2-I(09|03)\.jpg$/);
       expect(sImages[2].meta.reference).toMatch(/^rv2-(N37|N13|N17|N25|OT\d+)\.jpg$/);
       expect(sImages[3].meta.isMandatoryClosingCta).toBe(true);

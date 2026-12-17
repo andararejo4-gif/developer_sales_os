@@ -547,42 +547,42 @@ function buildGroundedFallbackScript(slot: CalendarSlotV2, projectName: string):
     return {
       archetype: slot.archetype,
       aiGenerated: false,
-      caption: `Tim kiri atau tim kanan? Geser sampai akhir buat cek semua perbandingan hunian ${projectName} — tulis pilihanmu di komentar ya! #${projectName.replace(/[^a-zA-Z0-9]/g, '')}`,
-      hashtags: [`#${projectName.replace(/[^a-zA-Z0-9]/g, '')}`, '#ThisOrThat', '#InspirasiRumah', '#SoloBaru'],
+      caption: `Beli rumah itu soal prioritas jangka panjang. Dari 3 dilema ini, kamu tim kiri atau tim kanan? Tulis pilihanmu di komentar ya! #${projectName.replace(/[^a-zA-Z0-9]/g, '')}`,
+      hashtags: [`#${projectName.replace(/[^a-zA-Z0-9]/g, '')}`, '#EdukasiProperti', '#TipsBeliRumah', '#SoloBaru'],
       slides: [
         {
           slideNumber: 1,
           role: 'COMPARISON',
-          hookTop: 'This OR That',
-          bodyCopy: 'Pilih karakter fasad hunian impianmu',
-          leftLabel: 'Townhouse The Park',
-          rightLabel: 'Klasik Ornamen',
-          visualDirection: 'Vertical 50:50 split comparison of authentic The Park facade vs classic ornate house',
+          hookTop: 'Pilih Lokasi atau Value Ruang?',
+          bodyCopy: 'Selisih 10 menit akses, dapat rumah 2 lantai lebih lega & hemat ratusan juta.',
+          leftLabel: '12 Mnt Solo Baru',
+          rightLabel: 'Tengah Kota Padat',
+          visualDirection: 'Vertical 50:50 split educational comparison of authentic sunlit The Park townhouse vs dense city house',
         },
         {
           slideNumber: 2,
           role: 'COMPARISON',
-          hookTop: 'This OR That',
-          bodyCopy: 'Pilih kenyamanan ruang tamu keluarga',
+          hookTop: 'Kenapa Plafon Tinggi Lebih Sejuk?',
+          bodyCopy: 'Udara panas naik ke atas — plafon 3,8 M bikin ruang keluarga adem & hemat AC.',
           leftLabel: 'High Ceiling 3,8 M',
-          rightLabel: 'Plafon Standar',
-          visualDirection: 'Vertical 50:50 split comparison of authentic double-height living room vs standard cramped living room',
+          rightLabel: 'Plafon Standar 2,8 M',
+          visualDirection: 'Vertical 50:50 split educational comparison of authentic double-height living room vs standard ceiling room',
         },
         {
           slideNumber: 3,
           role: 'COMPARISON',
-          hookTop: 'This OR That',
-          bodyCopy: 'Pilih ketenangan lingkungan & akses rumah',
+          hookTop: 'Lingkungan Ramai atau Privat?',
+          bodyCopy: 'One Gate System & Security 24 Jam jaga privasi dan kenyamanan anak tiap hari.',
           leftLabel: 'One Gate 24 Jam',
-          rightLabel: 'Cluster Terbuka',
-          visualDirection: 'Vertical 50:50 split comparison of authentic One-Gate exclusive entrance vs open crowded street',
+          rightLabel: 'Akses Terbuka',
+          visualDirection: 'Vertical 50:50 split educational comparison of authentic One-Gate exclusive entrance vs open residential street',
         },
         {
           slideNumber: 4,
           role: 'ARCHITECTURAL_CTA_CLOSING',
-          hookTop: 'Tim Kiri Semua? Ini Rumahmu',
+          hookTop: 'Prioritas Keluargamu yang Mana?',
           hookHighlight: 'SHM Pecah • Mulai Rp 698 Jt',
-          bodyCopy: `Booking Rp 5 Juta resmi PT, tersedia Cash Tempo hingga 24 bulan di ${projectName}.`,
+          bodyCopy: `Di ${projectName}, legalitas SHM sudah pecah per unit, Booking Rp 5 Juta resmi PT, tersedia Cash Tempo 24 bulan.`,
           ctaBadge: 'Jadwalkan Kunjungan',
           visualDirection: `Hero luxury architectural closing poster of ${projectName} in warm daylight`,
         },
@@ -849,7 +849,11 @@ ATURAN CREATIVE DIRECTION & CONTINUITY (WAJIB):
    - Slide 1 (COVER_HOOK): hookTop MAKS 3-4 kata, hookHighlight MAKS 3 kata (punchline tajam), bodyCopy MAKS 12 kata.
    - Slide 2..N-1 (EDUCATION_POINT): 1 slide = 1 ide tajam, hookTop MAKS 5-6 kata, bodyCopy MAKS 14 kata.
    - Slide Terakhir (ARCHITECTURAL_CTA_CLOSING): role="ARCHITECTURAL_CTA_CLOSING", showsArchitecture=true, ctaBadge kuat & meyakinkan.
-5. KHUSUS SPLIT_THIS_OR_THAT (WAJIB 4 slide): Slide 1-3 adalah 3 ronde perbandingan VISUAL NYATA (Slide 1 Fasad, Slide 2 Interior High Ceiling/Dapur, Slide 3 Lingkungan One Gate/Courtyard; leftLabel keunggulan asli ${projectName}, rightLabel pembanding), dan Slide 4 WAJIB role="ARCHITECTURAL_CTA_CLOSING".
+5. KHUSUS SPLIT_THIS_OR_THAT (WAJIB 4 slide — EDUKASI DILEMA PEMBELI BERKELAS):
+   - Slide 1-3 mengangkat DILEMA NYATA & LOGIS pembeli rumah (Slide 1 Lokasi vs Value Ruang, Slide 2 Desain & Sirkulasi Plafon 3,8M, Slide 3 Privasi One Gate / Finansial Cash Tempo & SHM Pecah).
+   - WAJIB: hookTop = pertanyaan edukatif singkat (maks 6 kata), leftLabel & rightLabel MAKS 22 karakter (ringkas, sopan, elegan), bodyCopy = 1 kalimat insight edukasi properti (maks 12 kata).
+   - DILARANG KERAS menulis kata "Generic", "The Park:", "lo", "nemplok", atau mengejek kompetitor secara kasar!
+   - Slide 4 WAJIB role="ARCHITECTURAL_CTA_CLOSING".
 6. Kembalikan HANYA JSON RINGKAS & VALID (tanpa newline mentah di dalam string, tanpa markdown):
 {
   "caption": "caption IG/TikTok 2-3 kalimat natural bahasa ngobrol + CTA",
@@ -1347,32 +1351,40 @@ export function buildArchetypeNanoBananaPrompts(params: {
         fallbackRef: string;
         leftFidelity: string;
         rightContrast: (rightLabel: string) => string;
+        defaultQuestion: string;
         defaultLeft: string;
         defaultRight: string;
+        defaultInsight: string;
       }> = [
         {
           povId: 'FRONTAL_2UNIT_HERO',
           fallbackRef: 'rv2-N10.jpg',
           leftFidelity: `The LEFT half MUST faithfully preserve the exact 2-story modern tropical townhouse facade from the attached reference photo of ${projectName} (asymmetric single-slope roof with warm teak soffit, tall vertical & trapezoid windows, clean white walls, dark charcoal ground level, pink tabebuia).`,
-          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" Indonesian 2-story house facade matched in exact camera distance, horizon height, scale, and bright morning daylight.`,
-          defaultLeft: 'Townhouse The Park',
-          defaultRight: 'Klasik Ornamen',
+          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" Indonesian house facade matched in exact camera distance, horizon height, scale, and bright morning daylight.`,
+          defaultQuestion: 'Pilih Lokasi atau Value Ruang?',
+          defaultLeft: '12 Mnt Solo Baru',
+          defaultRight: 'Tengah Kota Padat',
+          defaultInsight: 'Selisih 10 menit akses, dapat 2 lantai lega & hemat ratusan juta.',
         },
         {
           povId: 'INTERIOR_LIVING_TRAPEZOID',
           fallbackRef: 'rv2-I09.jpg',
           leftFidelity: `The LEFT half MUST faithfully preserve the exact bright double-height living room interior from the attached interior render of ${projectName} (tall slanted high ceiling, black pendant lamps, warm teak staircase, beige linen sofas, airy daylight — NO exterior roof).`,
-          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" ordinary cramped low-ceiling living room matched in exact eye-level camera height and perspective.`,
+          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" standard low-ceiling living room matched in exact eye-level camera height and perspective.`,
+          defaultQuestion: 'Kenapa Plafon Tinggi Lebih Sejuk?',
           defaultLeft: 'High Ceiling 3,8 M',
-          defaultRight: 'Plafon Standar',
+          defaultRight: 'Plafon Standar 2,8 M',
+          defaultInsight: 'Udara panas naik ke atas — ruang keluarga lebih adem & hemat AC.',
         },
         {
           povId: 'GATE_BOULEVARD_EXCLUSIVE',
           fallbackRef: 'rv2-N37.jpg',
           leftFidelity: `The LEFT half MUST faithfully preserve the exact prestigious One-Gate cluster entrance canopy, patterned paving boulevard, and lush greenery from the attached render of ${projectName}.`,
           rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" ordinary open residential street without security gate, matched in exact perspective and daylight.`,
+          defaultQuestion: 'Lingkungan Ramai atau Privat?',
           defaultLeft: 'One Gate 24 Jam',
-          defaultRight: 'Cluster Terbuka',
+          defaultRight: 'Akses Terbuka',
+          defaultInsight: 'One Gate System & Security 24 Jam jaga privasi keluarga tiap hari.',
         },
       ];
       const round = splitRoundConfig[roundIdx];
@@ -1394,28 +1406,42 @@ export function buildArchetypeNanoBananaPrompts(params: {
       });
       prevLogoPos = logo.logoPosition;
 
-      const left = slide.leftLabel && !/kpr|cicil/i.test(slide.leftLabel) ? slide.leftLabel : round.defaultLeft;
-      const right = slide.rightLabel && !/kpr|cicil/i.test(slide.rightLabel) ? slide.rightLabel : round.defaultRight;
+      const badSplitTone = /generic|the park:|nemplok|\blo\b|pengap|jelek|murahan|pusing|kpr|cicil/i;
+      const rawLeft = String(slide.leftLabel || '').trim();
+      const rawRight = String(slide.rightLabel || '').trim();
+      const left = rawLeft && rawLeft.length <= 24 && !badSplitTone.test(rawLeft) ? rawLeft : round.defaultLeft;
+      const right = rawRight && rawRight.length <= 24 && !badSplitTone.test(rawRight) ? rawRight : round.defaultRight;
+      const rawQuestion = String(slide.hookTop || '').trim();
+      const eduQuestion =
+        rawQuestion && rawQuestion.length <= 42 && !/^this\s+or\s+that$/i.test(rawQuestion) && !badSplitTone.test(rawQuestion)
+          ? rawQuestion
+          : round.defaultQuestion;
+      const rawInsight = String(slide.bodyCopy || '').trim();
+      const eduInsight =
+        rawInsight && rawInsight.length <= 82 && !badSplitTone.test(rawInsight) && !/^kiri:/i.test(rawInsight)
+          ? rawInsight
+          : round.defaultInsight;
+
       const prompt = [
-        'Interactive Instagram "This OR That" vertical 3:4 split comparison carousel slide, ultra-crisp sunlit real estate editorial photography.',
+        'Educational Instagram "This OR That" vertical 3:4 split real-estate buyer guide carousel slide, ultra-crisp sunlit architectural editorial photography.',
         `EXACT 50:50 VERTICAL SPLIT separated by a sleek thin metallic champagne-gold & white vertical line down the center. ${round.leftFidelity}`,
         round.rightContrast(right),
         archetypeLogoSafeZone(logo.logoPosition),
-        'TYPOGRAPHY (Pearl-White Bold Italic with 3D metallic gold bevel rim, high contrast): upper-left (cleanly below top 16% safe zone) bold tilted title "This", lower-right bold tilted title "That".',
-        'Center of the vertical divider: sleek deep-emerald (#0A3D2C) rounded square badge with gleaming metallic gold border and bold white text "OR".',
-        `Bottom-left sleek dark-emerald pill badge with gold border reading "${left}". Bottom-right sleek dark-emerald pill badge with gold border reading "${right}".`,
-        'Subtle small bottom-right corner indicator reading "Geser →".',
+        `TOP EDUCATIONAL QUESTION (cleanly below top 16% safe zone, centered over a subtle dark-emerald top atmospheric vignette for crisp readability): commanding bold crisp white geometric sans headline "${eduQuestion}".`,
+        'SPLIT VISUAL MARKERS (Pearl-White Bold Italic with 3D metallic gold bevel rim): left side subtle "This", right side subtle "That"; center of the vertical divider holds a sleek deep-emerald (#0A3D2C) rounded square badge with gleaming gold border reading "OR".',
+        `COMPARISON PILLS (above the bottom insight bar): bottom-left sleek dark-emerald pill with gold border reading "${left}"; bottom-right sleek dark-emerald pill with gold border reading "${right}".`,
+        `BOTTOM EDUCATIONAL INSIGHT BAR (sleek frosted deep-emerald strip with thin gold top border along the bottom edge): crisp legible ivory takeaway sentence reading "${eduInsight}" plus a tiny subtle "Geser →" indicator at the far right.`,
         NO_AI_LOGO_CLAUSE,
         NO_SLIDE_NUMBER_CLAUSE,
-        'Zero typos, zero extra random text, clean luxury high-contrast social media aesthetic.',
+        'Zero typos, zero extra random text, refined high-value educational real-estate aesthetic.',
       ].join(' ');
 
       return {
         slideNumber: slide.slideNumber,
         totalSlides,
         prompt,
-        headline: `${left} OR ${right}`,
-        subheadline: slide.bodyCopy,
+        headline: eduQuestion,
+        subheadline: `${left} OR ${right} — ${eduInsight}`,
         meta: {
           model: POSTER_MODEL,
           archetype: slot.archetype,

@@ -3,6 +3,17 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-372 | 2026-12-17 | Tingkatkan Fokus Edukasi `SPLIT_THIS_OR_THAT` (Dilema Pembeli Berkelas, Pertanyaan Edukatif, Strip Insight, & Guard Anti-Ejekan)
+- Oleh: Alexander (Hades/Main)
+- Status: selesai (terverifikasi 16/16 test pass, push `origin/main`, & deploy `hades`)
+- Ubah:
+  - `server/poster-archetype-ai.ts`: rombak `SPLIT_THIS_OR_THAT` menjadi format **Edukasi Dilema Pembeli Properti** — tiap slide perbandingan (Slide 1–3) wajib menampilkan **Pertanyaan Edukatif di atas**, 2 pill ringkas (`<= 24` char, sopan & logis), dan **Bottom Educational Insight Bar** (1 kalimat takeaway edukasi properti bernilai jual), plus guard programatik yang menolak kata kasar/bias (`Generic`, `The Park:`, `nemplok`, `lo`, `pengap`, `jelek`).
+  - `server/typography-learning.ts`: tambah aturan permanen `TL-008` ke Continuous Learning Registry.
+  - `tests/content-calendar-v2.test.ts`: tambah assertion wajib `TOP EDUCATIONAL QUESTION`, `BOTTOM EDUCATIONAL INSIGHT BAR`, & larangan `generic`.
+- Alasan/keputusan: hasil LLM sebelumnya membandingkan "The Park vs Cluster Generic" secara kasar/bias dan tanpa konteks edukasi; format dilema nyata + insight edukasi jauh lebih elegan, saveable, dan bernilai jual tinggi.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, push `origin/main`, & deploy `dist-server.mjs` ke `hades`.
+- Berikutnya: -
+
 ## P-371 | 2026-12-17 | Upgrade `SPLIT_THIS_OR_THAT` Menjadi Carousel Interaktif 4 Slide Multi-POV (Fasad → Interior → One-Gate → Closing CTA WA Resmi)
 - Oleh: Alexander (Hades/Main)
 - Status: selesai (terverifikasi 24/24 test pass, push `origin/main`, & deploy `hades`)

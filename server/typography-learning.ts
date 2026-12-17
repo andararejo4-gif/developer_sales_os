@@ -71,6 +71,14 @@ export const TYPOGRAPHY_LEARNED_RULES: LearnedVisualRule[] = [
     rule: 'Never draw slide numbers, step numbers, or pagination badges (e.g. 01, 02, 2, 3, 4, 5, Slide 2/5, CEK 01) on carousel slides.',
     evidence: 'Feedback kurasi Alexander — hilangkan penomoran slide carousel.',
   },
+  {
+    id: 'TL-008',
+    date: '2026-12-17',
+    polarity: 'DO',
+    scope: 'ALL',
+    rule: 'For This-or-That carousels, frame genuine buyer education dilemmas with a top educational question, concise <=24-char labels, and a 1-line educational insight bar — never mock "generic" competitors.',
+    evidence: 'Feedback kurasi Alexander Sesi 2 — fokus edukasi dilema pembeli berkelas.',
+  },
 ];
 
 /** Ringkasan padat pelajaran aktif untuk disuntikkan ke prompt visual & Creative Director. */
