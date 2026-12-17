@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-362 | 2026-12-17 | Ringkas Sidebar & Menu Mobile: Gabungkan Surat Cinta, Riset Pasar, Target, Kalender, & Rute ke Menu Playbook
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx`, `src/components/mobile/MobileMoreSheet.tsx`
+- Alasan/keputusan: Menghapus item sidebar terpisah (`Riset Pasar`, `Target Penjualan`, `Kalender Konten`, `Surat Cinta Keunggulan`, `Rute Harian`) dari menu SE & Materi/Pengaturan (desktop + mobile `MobileMoreSheet`) karena keenam modul sudah tersedia dalam tab switcher di atas halaman `Playbook`. Rute URL langsung, `JalurProyek`, dan menu eksternal `Keunggulan Unit` tetap berjalan normal.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`
+- Berikutnya: -
+
 ## P-361 | 2026-12-17 | Batasi Auto Lead KPR Hanya untuk Tahap BOOKING / DP_KPR_PROCESS & Sesuai Project ID Asli
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
