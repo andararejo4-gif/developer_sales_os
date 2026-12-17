@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-358 | 2026-12-17 | Engine Calendar v2 Lengkap (Edukasi 5-Pilar, Marketing Multi-POV, 4 Special Posters, Zero-Hallucination Guard, & Live Scheduler)
+- Oleh: Hades (Main)
+- Status: selesai (`ba36afe`–`f195f64` di `main`)
+- Ubah: `server/content-media-worker.ts`, `server/poster-archetype-ai.ts`, `server/special-poster-engine.ts`, `server/verified-campaign-facts.ts`, `server/pov-library.ts`, `server/hook-humanizer.ts`, `server/content-calendar-v2.ts`, `server/poster-composer.py`, `server/card-library.ts`, `server/index.ts`, `src/lib/content-calendar/calendar-generator.ts`, `src/components/ContentCalendarViewer.tsx`, `src/components/LoveLetterViewerModal.tsx`, `src/components/content/SocialConnectModal.tsx`, `tests/content-calendar-v2.test.ts`, `tests/content-calendar.test.ts`
+- Alasan/keputusan: Menyambungkan live scheduler ke Calendar v2 AI — Edukasi 5-pilar full-bleed (5–6 slide, Creative Director 2-pass `9router`, blur maks 10%, Knowledge Base grounding + Zero-Hallucination guard), Marketing Reference-First multi-POV, 4 Special Campaign Poster 3:4 + logo contrast guard, whitelist SE Raka, auto-save Bank Konten, bank fakta terverifikasi, overlay logo resmi/cardless +30%, rotasi cardless/luxury, isolasi akun sosial Official/Personal, & filter Bab dinamis Love Letter.
+- Verifikasi: 12 commit (`ba36afe`–`f195f64`) terverifikasi di `main` & `origin/main` (setelah merge `origin/IT-kantor` `4c9c96e`).
+- Berikutnya: -
+
 ## P-357 | 2026-12-16 | Auto-Release Lead ke Lead Pool & Distribusi Round-Robin H-1 Saat SE Dinonaktifkan/Resign
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
