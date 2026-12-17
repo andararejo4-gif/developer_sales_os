@@ -547,17 +547,44 @@ function buildGroundedFallbackScript(slot: CalendarSlotV2, projectName: string):
     return {
       archetype: slot.archetype,
       aiGenerated: false,
-      caption: `Kalau kamu tim yang mana? Tulis pilihanmu di kolom komentar ya! #${projectName.replace(/[^a-zA-Z0-9]/g, '')}`,
-      hashtags: [`#${projectName.replace(/[^a-zA-Z0-9]/g, '')}`, '#ThisOrThat', '#InspirasiRumah'],
+      caption: `Tim kiri atau tim kanan? Geser sampai akhir buat cek semua perbandingan hunian ${projectName} — tulis pilihanmu di komentar ya! #${projectName.replace(/[^a-zA-Z0-9]/g, '')}`,
+      hashtags: [`#${projectName.replace(/[^a-zA-Z0-9]/g, '')}`, '#ThisOrThat', '#InspirasiRumah', '#SoloBaru'],
       slides: [
         {
           slideNumber: 1,
           role: 'COMPARISON',
           hookTop: 'This OR That',
-          bodyCopy: `Pilih gaya hunian favoritmu: ${p1.title}`,
-          leftLabel: 'Japandi Modern',
-          rightLabel: 'Modern Classic',
-          visualDirection: 'Vertical 50:50 split comparison of two elegant sunlit Indonesian house facades',
+          bodyCopy: 'Pilih karakter fasad hunian impianmu',
+          leftLabel: 'Townhouse The Park',
+          rightLabel: 'Klasik Ornamen',
+          visualDirection: 'Vertical 50:50 split comparison of authentic The Park facade vs classic ornate house',
+        },
+        {
+          slideNumber: 2,
+          role: 'COMPARISON',
+          hookTop: 'This OR That',
+          bodyCopy: 'Pilih kenyamanan ruang tamu keluarga',
+          leftLabel: 'High Ceiling 3,8 M',
+          rightLabel: 'Plafon Standar',
+          visualDirection: 'Vertical 50:50 split comparison of authentic double-height living room vs standard cramped living room',
+        },
+        {
+          slideNumber: 3,
+          role: 'COMPARISON',
+          hookTop: 'This OR That',
+          bodyCopy: 'Pilih ketenangan lingkungan & akses rumah',
+          leftLabel: 'One Gate 24 Jam',
+          rightLabel: 'Cluster Terbuka',
+          visualDirection: 'Vertical 50:50 split comparison of authentic One-Gate exclusive entrance vs open crowded street',
+        },
+        {
+          slideNumber: 4,
+          role: 'ARCHITECTURAL_CTA_CLOSING',
+          hookTop: 'Tim Kiri Semua? Ini Rumahmu',
+          hookHighlight: 'SHM Pecah • Mulai Rp 698 Jt',
+          bodyCopy: `Booking Rp 5 Juta resmi PT, tersedia Cash Tempo hingga 24 bulan di ${projectName}.`,
+          ctaBadge: 'Jadwalkan Kunjungan',
+          visualDirection: `Hero luxury architectural closing poster of ${projectName} in warm daylight`,
         },
       ],
     };
@@ -822,7 +849,7 @@ ATURAN CREATIVE DIRECTION & CONTINUITY (WAJIB):
    - Slide 1 (COVER_HOOK): hookTop MAKS 3-4 kata, hookHighlight MAKS 3 kata (punchline tajam), bodyCopy MAKS 12 kata.
    - Slide 2..N-1 (EDUCATION_POINT): 1 slide = 1 ide tajam, hookTop MAKS 5-6 kata, bodyCopy MAKS 14 kata.
    - Slide Terakhir (ARCHITECTURAL_CTA_CLOSING): role="ARCHITECTURAL_CTA_CLOSING", showsArchitecture=true, ctaBadge kuat & meyakinkan.
-5. KHUSUS SPLIT_THIS_OR_THAT: perbandingan VISUAL ARSITEKTUR nyata (leftLabel gaya asli ${projectName}, rightLabel gaya pembanding).
+5. KHUSUS SPLIT_THIS_OR_THAT (WAJIB 4 slide): Slide 1-3 adalah 3 ronde perbandingan VISUAL NYATA (Slide 1 Fasad, Slide 2 Interior High Ceiling/Dapur, Slide 3 Lingkungan One Gate/Courtyard; leftLabel keunggulan asli ${projectName}, rightLabel pembanding), dan Slide 4 WAJIB role="ARCHITECTURAL_CTA_CLOSING".
 6. Kembalikan HANYA JSON RINGKAS & VALID (tanpa newline mentah di dalam string, tanpa markdown):
 {
   "caption": "caption IG/TikTok 2-3 kalimat natural bahasa ngobrol + CTA",
@@ -1041,7 +1068,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
   return script.slides.map((slide, idx) => {
     const isFinalCarouselSlide = totalSlides > 1 && idx === totalSlides - 1;
     const isBofuSingle = totalSlides === 1 && (slot.archetype === 'BOFU_OFFER_CLOSING' || slot.archetype === 'ARCHITECTURAL_LIFESTYLE');
-    const isSplit = slot.archetype === 'SPLIT_THIS_OR_THAT' && idx === 0;
+    const isSplit = slot.archetype === 'SPLIT_THIS_OR_THAT' && !isFinalCarouselSlide;
     const isHolidayGreeting = slot.archetype === 'HOLIDAY_GREETING' && idx === 0;
 
     // WAJIB: Final slide of any multi-slide carousel & BOFU closing ALWAYS use bright luxury Cardless/Card Megah + rotational hero architecture!
@@ -1314,37 +1341,73 @@ export function buildArchetypeNanoBananaPrompts(params: {
     }
 
     if (isSplit) {
-      const splitPovId: PovId = 'FRONTAL_2UNIT_HERO';
+      const roundIdx = idx % 3;
+      const splitRoundConfig: Array<{
+        povId: PovId;
+        fallbackRef: string;
+        leftFidelity: string;
+        rightContrast: (rightLabel: string) => string;
+        defaultLeft: string;
+        defaultRight: string;
+      }> = [
+        {
+          povId: 'FRONTAL_2UNIT_HERO',
+          fallbackRef: 'rv2-N10.jpg',
+          leftFidelity: `The LEFT half MUST faithfully preserve the exact 2-story modern tropical townhouse facade from the attached reference photo of ${projectName} (asymmetric single-slope roof with warm teak soffit, tall vertical & trapezoid windows, clean white walls, dark charcoal ground level, pink tabebuia).`,
+          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" Indonesian 2-story house facade matched in exact camera distance, horizon height, scale, and bright morning daylight.`,
+          defaultLeft: 'Townhouse The Park',
+          defaultRight: 'Klasik Ornamen',
+        },
+        {
+          povId: 'INTERIOR_LIVING_TRAPEZOID',
+          fallbackRef: 'rv2-I09.jpg',
+          leftFidelity: `The LEFT half MUST faithfully preserve the exact bright double-height living room interior from the attached interior render of ${projectName} (tall slanted high ceiling, black pendant lamps, warm teak staircase, beige linen sofas, airy daylight — NO exterior roof).`,
+          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" ordinary cramped low-ceiling living room matched in exact eye-level camera height and perspective.`,
+          defaultLeft: 'High Ceiling 3,8 M',
+          defaultRight: 'Plafon Standar',
+        },
+        {
+          povId: 'GATE_BOULEVARD_EXCLUSIVE',
+          fallbackRef: 'rv2-N37.jpg',
+          leftFidelity: `The LEFT half MUST faithfully preserve the exact prestigious One-Gate cluster entrance canopy, patterned paving boulevard, and lush greenery from the attached render of ${projectName}.`,
+          rightContrast: (r) => `The RIGHT half shows a contrasting "${r}" ordinary open residential street without security gate, matched in exact perspective and daylight.`,
+          defaultLeft: 'One Gate 24 Jam',
+          defaultRight: 'Cluster Terbuka',
+        },
+      ];
+      const round = splitRoundConfig[roundIdx];
       const rv2 = pickRv2ReferenceForPov({
-        povId: splitPovId,
+        povId: round.povId,
         cluster: 'ALL',
         usedRefKeys,
-        seed: `${slot.slotId}:split-ref`,
+        seed: `${slot.slotId}:split-ref-s${idx}`,
       });
       if (rv2?.key) usedRefKeys.add(rv2.key);
-      const archRef = params.architectureRef || rv2?.file || DEFAULT_CLOSEUP_HERO_REF;
+      const archRef = params.architectureRef || rv2?.file || round.fallbackRef;
 
       const logo = pickArchetypeLogo({
         layout: 'split_compare',
         slideIndex: idx,
-        seed: `${slot.slotId}:split:logo`,
+        seed: `${slot.slotId}:split-s${idx}:logo`,
         usedCombos: usedLogoCombos,
         prevPos: prevLogoPos,
       });
       prevLogoPos = logo.logoPosition;
 
-      const left = slide.leftLabel && !/kpr|aman|cicil/i.test(slide.leftLabel) ? slide.leftLabel : 'Japandi The Park';
-      const right = slide.rightLabel && !/kpr|aman|cicil/i.test(slide.rightLabel) ? slide.rightLabel : 'Modern Classic';
+      const left = slide.leftLabel && !/kpr|cicil/i.test(slide.leftLabel) ? slide.leftLabel : round.defaultLeft;
+      const right = slide.rightLabel && !/kpr|cicil/i.test(slide.rightLabel) ? slide.rightLabel : round.defaultRight;
       const prompt = [
-        'Interactive Instagram "This OR That" vertical 3:4 split architectural comparison poster, bright crisp sunlit real estate editorial photography.',
-        `STRICT ARCHITECTURAL PRESERVATION ON LEFT HALF: exact 50:50 vertical split down the center separated by a clean thin white vertical line. The LEFT half MUST faithfully preserve the exact 2-story Japandi townhouse facade from the attached reference photo of ${projectName} (exact angled roof pitch, tall vertical window, warm wood accents, clean white walls, and realistic sunlit shadows).`,
-        `The RIGHT half shows a contrasting "${right}" luxury Indonesian 2-story house facade matched in exact camera distance, horizon height, scale, and bright morning daylight so both halves align seamlessly across the center divider.`,
+        'Interactive Instagram "This OR That" vertical 3:4 split comparison carousel slide, ultra-crisp sunlit real estate editorial photography.',
+        `EXACT 50:50 VERTICAL SPLIT separated by a sleek thin metallic champagne-gold & white vertical line down the center. ${round.leftFidelity}`,
+        round.rightContrast(right),
         archetypeLogoSafeZone(logo.logoPosition),
-        'Upper-left (cleanly below top 16% safe zone) bold white outlined tilted title reading "This". Bottom-right bold white outlined tilted title reading "That".',
-        'Center of the vertical divider: warm dark-brown rounded square badge with bold white text reading "OR".',
-        `Bottom-left clean warm dark-brown pill badge with crisp white text reading "${left}". Bottom-right clean warm dark-brown pill badge with crisp white text reading "${right}".`,
+        'TYPOGRAPHY (Pearl-White Bold Italic with 3D metallic gold bevel rim, high contrast): upper-left (cleanly below top 16% safe zone) bold tilted title "This", lower-right bold tilted title "That".',
+        'Center of the vertical divider: sleek deep-emerald (#0A3D2C) rounded square badge with gleaming metallic gold border and bold white text "OR".',
+        `Bottom-left sleek dark-emerald pill badge with gold border reading "${left}". Bottom-right sleek dark-emerald pill badge with gold border reading "${right}".`,
+        'Subtle small bottom-right corner indicator reading "Geser →".',
         NO_AI_LOGO_CLAUSE,
-        'Zero typos, zero extra random text, clean bright high-contrast social media aesthetic.',
+        NO_SLIDE_NUMBER_CLAUSE,
+        'Zero typos, zero extra random text, clean luxury high-contrast social media aesthetic.',
       ].join(' ');
 
       return {
@@ -1358,7 +1421,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
           archetype: slot.archetype,
           layout: 'split_compare',
           themeId: chosenThemeId,
-          pov: splitPovId,
+          pov: round.povId,
           reference: archRef, // WAJIB pakai referensi asli The Park agar arsitektur sisi kiri 100% akurat!
           refKey: rv2?.key,
           logoPosition: logo.logoPosition,

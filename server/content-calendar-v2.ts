@@ -174,7 +174,7 @@ function defaultFormatAndSlides(archetype: ContentArchetypeV2, slideSeed: string
     case 'HUMAN_EMOTION_HOOK':
       return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
     case 'SPLIT_THIS_OR_THAT':
-      return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'MOFU', needsHumanCharacter: false };
     case 'MYTH_VS_FACT':
       return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
     case 'CHECKLIST_SAVEABLE':
@@ -207,7 +207,7 @@ function angleDirectionFor(archetype: ContentArchetypeV2, projectName: string, h
     case 'HUMAN_EMOTION_HOOK':
       return `Carousel edukasi emosional (gaya cover manusia Indonesia ekspresif + highlight box kuning/terracotta miring + 3 pain point singkat). Slide 1-4 murni edukasi relatable tanpa foto fasad; Slide 5 WAJIB CTA Closing meyakinkan dengan foto arsitektur asli ${projectName}.`;
     case 'SPLIT_THIS_OR_THAT':
-      return `Poster interaktif Split 50:50 "This OR That" dengan badge OR di tengah & 2 pill label di bawah untuk memancing komentar audiens.`;
+      return `Carousel interaktif 4 slide Split 50:50 "This OR That" Multi-POV (Slide 1 Fasad, Slide 2 Interior, Slide 3 Lingkungan/Fasilitas + Slide 4 WAJIB Grand Closing CTA ${projectName} dengan WA resmi).`;
     case 'MYTH_VS_FACT':
       return `Carousel "Mitos vs Fakta" seputar beli rumah / KPR / legalitas. Slide terakhir WAJIB CTA Closing dengan foto arsitektur asli ${projectName}.`;
     case 'CHECKLIST_SAVEABLE':
@@ -288,13 +288,10 @@ export function buildContentCalendarV2(params: {
         archetype = finalPool[seed % finalPool.length] || pool[0];
       }
 
-      // Enforce maksimal 2 sesi CAROUSEL (> 1 foto) per hari: jika sesi ke-3 ikut CAROUSEL, ubah ke SINGLE_POSTER
+      // Enforce maksimal 2 sesi CAROUSEL (> 1 foto) per hari: jika sesi ke-3 ikut CAROUSEL, ubah ke SINGLE_POSTER BOFU
       const tentativeSpec = defaultFormatAndSlides(archetype, `${params.projectId}:${dateIso}:s${sessionIndex}`);
       if (tentativeSpec.mediaFormat === 'CAROUSEL' && dayCarouselCount >= 2) {
-        const singleFallback: ContentArchetypeV2 = !dayArchetypes.includes('BOFU_OFFER_CLOSING')
-          ? 'BOFU_OFFER_CLOSING'
-          : 'SPLIT_THIS_OR_THAT';
-        archetype = singleFallback;
+        archetype = 'BOFU_OFFER_CLOSING';
       }
 
       if (sessionIndex === 1) prevSesi1Archetype = archetype;

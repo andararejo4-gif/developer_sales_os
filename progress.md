@@ -3,6 +3,17 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-371 | 2026-12-17 | Upgrade `SPLIT_THIS_OR_THAT` Menjadi Carousel Interaktif 4 Slide Multi-POV (Fasad → Interior → One-Gate → Closing CTA WA Resmi)
+- Oleh: Alexander (Hades/Main)
+- Status: selesai (terverifikasi 24/24 test pass, push `origin/main`, & deploy `hades`)
+- Ubah:
+  - `server/content-calendar-v2.ts`: ubah `SPLIT_THIS_OR_THAT` dari `SINGLE_POSTER` (1 slide) menjadi `CAROUSEL` (`totalSlides: 4`, `MOFU`) + fallback `dayCarouselCount >= 2` ke `BOFU_OFFER_CLOSING`.
+  - `server/poster-archetype-ai.ts`: perluas `SPLIT_THIS_OR_THAT` menjadi 3 ronde perbandingan Multi-POV (Slide 1 Fasad `rv2-N10/N05` · Slide 2 Interior Double-Height `rv2-I09` · Slide 3 One-Gate `rv2-N37` + Slide 4 Mandatory Grand Closing CTA WA `0882-0073-92379`), upgrade visual badge & pill ke Emerald-Gold + Pearl-White Italic, & pasang `NO_SLIDE_NUMBER_CLAUSE`.
+  - `tests/content-calendar-v2.test.ts`: perbarui test `SPLIT_THIS_OR_THAT` memverifikasi 4 slide Multi-POV (`rv2-I*`, `rv2-N37/OT*`, closing CTA WA `0882-0073-92379`, & `NO SLIDE NUMBERING`).
+- Alasan/keputusan: sebelumnya Sesi 2 `SPLIT_THIS_OR_THAT` hanya menghasilkan 1/1 slide tanpa slide lanjutan dan tanpa penutup CTA/WA resmi; format 4 slide Multi-POV jauh lebih interaktif dan langsung menutup dengan konversi.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/content-calendar.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, push `origin/main`, & deploy `dist-server.mjs` ke `hades`.
+- Berikutnya: -
+
 ## P-370 | 2026-12-17 | Modal "Post di mana?", Tombol "Posting Sekarang", Fix Timeout Zernio 25s, & Auto-Status `SUDAH_POSTING` + Link Otomatis
 - Oleh: Alexander (Hades/Main)
 - Status: selesai (verifikasi typecheck, build server & frontend, push `origin/main`, & deploy `hades`)
