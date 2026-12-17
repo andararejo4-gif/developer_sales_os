@@ -146,6 +146,8 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
         expect(img.meta.logoStyle).toBeTruthy();
         expect(img.prompt).toContain('LOGO SAFE ZONE (MANDATORY)');
         expect(img.prompt).toContain('STRICTLY NO AI-drawn brand logo');
+        expect(img.prompt).toContain('NO SLIDE NUMBERING');
+        expect(img.prompt).not.toMatch(/number tag "0|gold numeral "0|pill "CEK 0/);
         if (i < hImages.length - 1) {
           expect(img.meta.allowSkyStretch).toBe(false);
         } else {

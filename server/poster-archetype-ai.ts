@@ -65,6 +65,9 @@ const CLOSING_POV_POOL: PovId[] = [
 const NO_AI_LOGO_CLAUSE =
   'STRICTLY NO AI-drawn brand logo, emblem, crest, or watermark anywhere on the image — the official PNG brand logo will be composited separately into the reserved safe zone.';
 
+const NO_SLIDE_NUMBER_CLAUSE =
+  'NEGATIVE PROMPT — STRICTLY NO SLIDE NUMBERING: DO NOT draw any slide numbers, step numbers, numeric badges, counters, or pagination labels anywhere on the image (NO "01", "02", "03", "1", "2", "3", "4", "5", "Slide 2", "2/5", "CEK 01", or numbered circles/badges).';
+
 export type EduLayoutVariant =
   | 'EDITORIAL_TOP_PHOTO'
   | 'SOFT_FOCUS_CARD'
@@ -276,13 +279,12 @@ function buildEduVariantDirective(params: {
     logoPosition,
     hasHuman,
   } = params;
-  const pointNum = String(Math.max(1, slideNumber - 1)).padStart(2, '0');
   const subjectLine = hasHuman && characterPersona
     ? `CHARACTER CONTINUITY (SAME PERSON AS SLIDE 1): ${characterPersona}. ACTION IN THIS SLIDE: ${sceneAction}.`
     : `SCENE & ACTION: ${sceneAction}.`;
   const povLine = cameraPov ? `CAMERA POV: ${cameraPov}.` : 'CAMERA POV: natural candid 35mm editorial lifestyle framing.';
   const focusLine = hasHuman ? SELECTIVE_FOCUS_HUMAN_CLAUSE : 'Crisp full-bleed architectural/editorial daylight focus across the frame.';
-  const fullBleedBase = `FULL-BLEED 3:4 CINEMATIC EDITORIAL PHOTOGRAPHY (slide ${slideNumber} of ${totalSlides} — ZERO opaque PowerPoint boxes, ZERO 50:50 split cardboard panels; the real photograph fills 100% of the canvas edge-to-edge). COHESIVE COLOR GRADING ("${theme.label}"): ${theme.paletteDirective}.`;
+  const fullBleedBase = `FULL-BLEED 3:4 CINEMATIC EDITORIAL PHOTOGRAPHY (ZERO opaque PowerPoint boxes, ZERO 50:50 split cardboard panels; the real photograph fills 100% of the canvas edge-to-edge). COHESIVE COLOR GRADING ("${theme.label}"): ${theme.paletteDirective}.`;
 
   // Always keep typography away from the reserved logo corner and never covering the subject's face
   switch (variant) {
@@ -293,9 +295,10 @@ function buildEduVariantDirective(params: {
         povLine,
         focusLine,
         'COMPOSITION: subject framed cleanly in the upper-middle 65% of the full-bleed photo with natural breathing room at the lower third; soft natural cinematic shadow falloff along the bottom 30% for crisp cardless text.',
-        `LOWER-LEFT EDITORIAL TYPOGRAPHY (directly over the photo, no heavy box): bold crisp white/ivory headline "${hookTop}" with a subtle ${theme.accentBox} number tag "${pointNum}".`,
+        `LOWER-LEFT EDITORIAL TYPOGRAPHY (directly over the photo, no heavy box): bold crisp white/ivory headline "${hookTop}" accented with a thin brushed-gold hairline rule.`,
         bodyCopy ? `Directly below headline, clean legible light copy reading "${bodyCopy}".` : '',
         'Subtle small bottom-right corner indicator reading "Geser →".',
+        NO_SLIDE_NUMBER_CLAUSE,
       ];
     case 'SOFT_FOCUS_CARD':
       return [
@@ -306,9 +309,10 @@ function buildEduVariantDirective(params: {
         logoPosition === 'top-left'
           ? 'COMPOSITION: position the subject cleanly on the right 52% of the full-bleed frame; keep the left 48% softly out-of-focus (~10% subtle bokeh) as natural negative space below the top 18% logo zone.'
           : 'COMPOSITION: position the subject cleanly on the left 52% of the full-bleed frame; keep the right 48% softly out-of-focus (~10% subtle bokeh) as natural negative space below the top 18% logo zone.',
-        `TYPOGRAPHY IN OPEN SIDE SPACE (floating cleanly over the subtle bokeh without covering the subject): compact ${theme.accentBox} tag "${pointNum}" above bold crisp white headline "${hookTop}".`,
+        `TYPOGRAPHY IN OPEN SIDE SPACE (floating cleanly over the subtle bokeh without covering the subject): bold crisp white headline "${hookTop}" with a subtle brushed-gold accent line.`,
         bodyCopy ? `Directly beneath headline, short punchy white body text with soft readability shadow reading "${bodyCopy}".` : '',
         'Subtle small bottom corner indicator reading "Geser →".',
+        NO_SLIDE_NUMBER_CLAUSE,
       ];
     case 'NUMBERED_SPOTLIGHT':
       return [
@@ -317,9 +321,10 @@ function buildEduVariantDirective(params: {
         povLine,
         focusLine,
         'COMPOSITION: environmental wide-medium full-bleed portrait with the subject positioned naturally in the lower-right 55%, leaving clean airy architectural/window space on the upper-left (cleanly below top 18% safe zone).',
-        `UPPER-LEFT MAGAZINE CALLOUT (cardless): oversized refined gold numeral "${pointNum}" beside bold crisp editorial headline "${hookTop}".`,
+        `UPPER-LEFT MAGAZINE CALLOUT (cardless): bold crisp editorial headline "${hookTop}" with a sleek vertical champagne-gold accent bar beside it.`,
         bodyCopy ? `Short 1-line readable takeaway directly underneath: "${bodyCopy}".` : '',
         'Subtle small bottom-right corner indicator reading "Geser →".',
+        NO_SLIDE_NUMBER_CLAUSE,
       ];
     case 'SIDE_FRAMED_LIFESTYLE': {
       const textOnLeft = logoPosition === 'top-right';
@@ -334,6 +339,7 @@ function buildEduVariantDirective(params: {
         `STACKED EDITORIAL TYPOGRAPHY (no heavy panel): bold high-contrast headline "${hookTop}" with a thin brushed-gold accent line underneath.`,
         bodyCopy ? `Concise crisp subtitle directly below: "${bodyCopy}".` : '',
         'Subtle small bottom corner indicator reading "Geser →".',
+        NO_SLIDE_NUMBER_CLAUSE,
       ];
     }
     case 'PULL_QUOTE_STRIP':
@@ -346,6 +352,7 @@ function buildEduVariantDirective(params: {
         `LOWER-CENTER PULL-QUOTE TYPOGRAPHY (cardless with thin vertical champagne-gold accent bar on left): bold crisp headline "${hookTop}".`,
         bodyCopy ? `Directly below inside a sleek slim ${theme.accentBox}: "${bodyCopy}".` : '',
         'Subtle small bottom-right corner indicator reading "Geser →".',
+        NO_SLIDE_NUMBER_CLAUSE,
       ];
     case 'CHECKLIST_VISUAL_GRID':
       return [
@@ -354,9 +361,10 @@ function buildEduVariantDirective(params: {
         povLine,
         focusLine,
         'COMPOSITION: dynamic three-quarter candid full-bleed shot with subject in sharp focus on one side and clean natural ambient space along the lower-opposite edge.',
-        `CLEAN EDITORIAL CHECKLIST CALLOUT (floating lightly over the full-bleed photo, zero big opaque box): sleek ${theme.accentBox} pill "CEK ${pointNum}" above bold legible headline "${hookTop}".`,
+        `CLEAN EDITORIAL CHECKLIST CALLOUT (floating lightly over the full-bleed photo, zero big opaque box): small minimalist gold checkmark icon beside bold legible headline "${hookTop}".`,
         bodyCopy ? `Crisp short body line directly below: "${bodyCopy}".` : '',
         'Subtle small bottom-right corner indicator reading "Geser →".',
+        NO_SLIDE_NUMBER_CLAUSE,
       ];
   }
 }
@@ -687,7 +695,7 @@ function buildGroundedFallbackScript(slot: CalendarSlotV2, projectName: string):
       slides.push({
         slideNumber: i,
         role: 'EDUCATION_POINT',
-        hookTop: `0${i - 1}. ${clipWords(pt.title, 30)}`,
+        hookTop: clipWords(pt.title, 30),
         bodyCopy: clipWords(pt.copy, 88),
         visualDirection: 'Clean bright Indonesian home editorial lifestyle scene with soft natural daylight',
         sceneAction: 'enjoying a calm everyday moment inside a bright airy modern Indonesian home',
@@ -1186,6 +1194,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
         `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design): LEFT HALF smooth curved warm-ivory panel with gold upper border & emerald WhatsApp icon reading "Hubungi Kami:", bold "0882-0073-92379", and "Mr. Andara • @theparktownhouse"; RIGHT HALF deep-emerald (#0A3D2C) bar with gold hairline reading "${projectName.toUpperCase()}" and "Exclusive Residential & Townhouse".`,
         archetypeLogoSafeZone(logo.logoPosition),
         NO_AI_LOGO_CLAUSE,
+        NO_SLIDE_NUMBER_CLAUSE,
         MASTER_TAIL,
         pickTypographyPreset({ seed: `${slot.slotId}:closing-typo` }).closingCtaRule,
         buildLearnedTypographyDirective('CLOSING_CTA'),
@@ -1258,7 +1267,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
       const isInteriorOrSpecial = mktPov.sceneKind === 'INTERIOR' || mktPov.sceneKind === 'CLUBHOUSE' || mktPov.sceneKind === 'GATE';
       const prompt = [
         MASTER_HEAD,
-        `FULL-BLEED 3:4 luxury Indonesian real estate marketing carousel slide (${slide.slideNumber}/${totalSlides}) for ${projectName} — Reference-First Multi-POV Architectural Showcase (${storyRhythm}, POV: ${mktPov.label}).`,
+        `FULL-BLEED 3:4 luxury Indonesian real estate marketing carousel slide for ${projectName} — Reference-First Multi-POV Architectural Showcase (${storyRhythm}, POV: ${mktPov.label}).`,
         `STRICT ARCHITECTURAL FIDELITY (REFERENCE-FIRST): elevate directly from the attached architect render (${mktRef}) WITHOUT altering building geometry, roof slope, window shapes, or layout. ${isInteriorOrSpecial ? mktPov.rowRule : `${ARCHITECTURE_LOCK} ${mktPov.rowRule}`}`,
         mktPov.camera,
         lightingMood ? lightingMood.directive : '',
@@ -1270,6 +1279,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
           : `BESPOKE FLOATING LUXURY ACCENT BAR (compact frosted ivory/champagne card placed cleanly in ${mktPov.skyZone} or lower safe margin, preserving 75%+ unobstructed architectural view): headline "${slide.hookTop}"${slide.hookHighlight ? ` • "${slide.hookHighlight}"` : ''}, concise subtitle "${slide.bodyCopy}".`,
         'Subtle small bottom-right corner indicator reading "Geser →".',
         NO_AI_LOGO_CLAUSE,
+        NO_SLIDE_NUMBER_CLAUSE,
         MASTER_TAIL,
         TYPO_RULE,
       ]
@@ -1460,6 +1470,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
           `COHESIVE CAROUSEL VISUAL THEME ("${carouselTheme.label}"): ${carouselTheme.paletteDirective}.`,
           pickTypographyPreset({ seed: `${slot.slotId}:cover-typo` }).carouselCoverRule,
           buildLearnedTypographyDirective('CAROUSEL_COVER'),
+          NO_SLIDE_NUMBER_CLAUSE,
           archSlidePov
             ? ''
             : `Subject: ${activeCharacter}. ${slide.sceneAction ? `ACTION: ${slide.sceneAction}.` : ''}`,

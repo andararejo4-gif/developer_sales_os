@@ -63,6 +63,14 @@ export const TYPOGRAPHY_LEARNED_RULES: LearnedVisualRule[] = [
     rule: 'Never use washed-out pale ivory skies behind gold text, never truncate words mid-sentence, and never let hair or graphic elements overlap the reserved official logo safe zone.',
     evidence: 'Audit v2-4special & v3-ab.',
   },
+  {
+    id: 'TL-007',
+    date: '2026-12-17',
+    polarity: 'DONT',
+    scope: 'ALL',
+    rule: 'Never draw slide numbers, step numbers, or pagination badges (e.g. 01, 02, 2, 3, 4, 5, Slide 2/5, CEK 01) on carousel slides.',
+    evidence: 'Feedback kurasi Alexander — hilangkan penomoran slide carousel.',
+  },
 ];
 
 /** Ringkasan padat pelajaran aktif untuk disuntikkan ke prompt visual & Creative Director. */

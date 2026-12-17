@@ -3,6 +3,17 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-369 | 2026-12-17 | Negative Prompt Larangan Penomoran Slide Carousel & Hapus Prefix Angka (`01/02/2/3/4/5`)
+- Oleh: Alexander (Hades/Main)
+- Status: selesai (terverifikasi 16/16 test pass, push `origin/main`, & deploy `hades`)
+- Ubah:
+  - `server/poster-archetype-ai.ts`: tambah `NO_SLIDE_NUMBER_CLAUSE` pada semua slide carousel (Edukasi Cover, Edukasi Isi, Marketing Multi-POV, & Closing CTA), hapus `pointNum`/`CEK 01`/`number tag`/`gold numeral` & prefix `01.`/`slide 2 of 5` dari prompt carousel.
+  - `server/typography-learning.ts`: tambah aturan permanen `TL-007` larangan penomoran slide carousel ke Continuous Learning Registry.
+  - `tests/content-calendar-v2.test.ts`: tambah assertion wajib `NO SLIDE NUMBERING` & larangan `number tag "0` / `gold numeral "0` / `pill "CEK 0`.
+- Alasan/keputusan: menghilangkan penomoran slide (`2, 3, 4, 5`, `01/02`, `CEK 01`) yang sering muncul di tiap slide carousel AI agar tampilan jauh lebih bersih & editorial.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, deploy `dist-server.mjs` ke `hades` & `/api/health` OK.
+- Berikutnya: -
+
 ## P-368 | 2026-12-17 | Typography & Urgency Director v7 + Continuous Visual Learning Registry (5 Preset Anti-Generik Lintas Poster & Carousel)
 - Oleh: Alexander (Hades/Main)
 - Status: selesai (terverifikasi 24/24 test pass, push `origin/main`, deploy `hades`, & pilot live v7)
