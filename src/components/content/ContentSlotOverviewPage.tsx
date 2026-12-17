@@ -368,7 +368,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
               className="w-full sm:w-auto min-h-[44px] px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
             >
               {isPublishing ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-              <span>{isPublishing ? 'Memposting...' : 'Posting ke Social Media Sekarang'}</span>
+              <span>{isPublishing ? 'Memposting...' : 'Posting Sekarang'}</span>
             </button>
           </div>
         )}

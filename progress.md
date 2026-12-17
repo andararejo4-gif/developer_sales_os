@@ -3,6 +3,17 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-370 | 2026-12-17 | Modal "Post di mana?", Tombol "Posting Sekarang", Fix Timeout Zernio 25s, & Auto-Status `SUDAH_POSTING` + Link Otomatis
+- Oleh: Alexander (Hades/Main)
+- Status: selesai (verifikasi typecheck, build server & frontend, push `origin/main`, & deploy `hades`)
+- Ubah:
+  - `server/zernio-client.ts`: naikkan timeout `POST /posts` dari `25000ms` → `90000ms` (atasi timeout saat upload 5-slide carousel ke Instagram) + tambah auto-recovery lookup `GET /posts?limit=5` bila HTTP sempat abort agar `postId`/`postUrl` tetap tertangkap.
+  - `server/index.ts` (`POST /api/se/content-slots/publish`): dukung multi-platform `platforms[]`, simpan otomatis `status = 'SUDAH_POSTING'` & `posted_url` ke `sales_os.se_content_slots` + log `se_field_logs`.
+  - `src/components/ContentCalendarViewer.tsx`, `src/components/content/ContentSlotOverviewPage.tsx`: ubah label tombol menjadi **`Posting Sekarang`**, munculkan modal **"Post di mana?"** berisi daftar akun sosmed yang sudah login/terhubung (bisa pilih 1 atau lebih), otomatis update status sesi menjadi `SUDAH_POSTING` + isi link konten tanpa perlu klik simpan/tempel link lagi (termasuk silent sync 8 detik bila permalink masih diproses Zernio).
+- Alasan/keputusan: sebelumnya `AbortSignal.timeout(25000)` memutus koneksi saat Zernio sedang upload 5-slide carousel ke Instagram, sehingga postingan masuk ke Instagram tetapi DB & UI gagal update status dan link.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`, push `origin/main`, deploy `dist-server.mjs` + `dist/` ke `hades`, & `/api/health` OK.
+- Berikutnya: -
+
 ## P-369 | 2026-12-17 | Negative Prompt Larangan Penomoran Slide Carousel & Hapus Prefix Angka (`01/02/2/3/4/5`)
 - Oleh: Alexander (Hades/Main)
 - Status: selesai (terverifikasi 16/16 test pass, push `origin/main`, & deploy `hades`)

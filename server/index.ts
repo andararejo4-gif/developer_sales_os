@@ -6137,21 +6137,30 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const targetPlatform = mapCalendarPlatformToZernio(String(body.platform || row.platform || 'Instagram'));
+      const requestedPlatformsRaw: string[] = Array.isArray(body.platforms) && body.platforms.length > 0
+        ? body.platforms.map((p: unknown) => String(p || '').trim()).filter(Boolean)
+        : [String(body.platform || row.platform || 'Instagram')];
+      const targetPlatforms = Array.from(
+        new Set(requestedPlatformsRaw.map((p) => mapCalendarPlatformToZernio(p)))
+      );
+
       const owner = resolveSocialOwner(body.track, body.projectId);
-      const accRows = await sql`
+      const connectedRows = await sql`
         SELECT * FROM sales_os.se_social_accounts
-        WHERE se_email = ${owner.ownerKey} AND platform = ${targetPlatform} AND status = 'CONNECTED'
-        LIMIT 1
+        WHERE se_email = ${owner.ownerKey} AND status = 'CONNECTED'
       `;
-      const acc = accRows[0];
-      if (!acc) {
+      const matchedAccounts = targetPlatforms
+        .map((tp) => connectedRows.find((a) => String(a.platform) === tp))
+        .filter((a): a is NonNullable<typeof a> => Boolean(a));
+
+      if (matchedAccounts.length === 0) {
+        const firstTarget = targetPlatforms[0] || 'instagram';
         sendJson(res, 400, {
           ok: false,
           code: 'SOCIAL_NOT_CONNECTED',
-          platform: targetPlatform,
+          platform: firstTarget,
           scope: owner.scope,
-          error: `Akun ${targetPlatform.toUpperCase()} (${owner.scope === 'OFFICIAL' ? 'Official Proyek' : 'Pribadi'}) belum terhubung. Hubungkan akun Anda di menu "Akun Sosmed Terhubung".`,
+          error: `Akun ${firstTarget.toUpperCase()} (${owner.scope === 'OFFICIAL' ? 'Official Proyek' : 'Pribadi'}) belum terhubung. Hubungkan akun Anda di menu "Akun Sosmed Terhubung".`,
         });
         return;
       }
@@ -6172,48 +6181,91 @@ const server = http.createServer(async (req, res) => {
 
       const hostHeader = String(req.headers.host || 'developerproperti.giivepro.com');
       const proto = String(req.headers['x-forwarded-proto'] || 'https');
-      const pubResult = await publishSlotViaZernio({
-        keyIndex: Number(acc.zernio_key_index || 0),
-        accountId: String(acc.zernio_account_id),
-        platform: targetPlatform,
-        content: fullContent,
-        mediaUrls,
-        isVideo,
-        requestOrigin: `${proto}://${hostHeader}`,
-      });
+      const todayStr = toWibDateStr(new Date());
+      const postingCat = isVideo ? 'REEL' : 'STORY';
 
-      const finalPostUrl = pubResult.postUrl || '';
+      const publishResults: Array<{
+        platform: string;
+        username: string;
+        postId: string;
+        postUrl: string;
+        status: string;
+        error?: string;
+      }> = [];
+
+      for (const acc of matchedAccounts) {
+        const plat = mapCalendarPlatformToZernio(String(acc.platform));
+        try {
+          const pubResult = await publishSlotViaZernio({
+            keyIndex: Number(acc.zernio_key_index || 0),
+            accountId: String(acc.zernio_account_id),
+            platform: plat,
+            content: fullContent,
+            mediaUrls,
+            isVideo,
+            requestOrigin: `${proto}://${hostHeader}`,
+          });
+          const urlOut = pubResult.postUrl || '';
+          publishResults.push({
+            platform: plat,
+            username: String(acc.account_username || ''),
+            postId: pubResult.postId,
+            postUrl: urlOut,
+            status: pubResult.status,
+          });
+          await sql`
+            INSERT INTO sales_os.se_field_logs (
+              se_email, se_name, log_type, title, location_label, notes, payload
+            ) VALUES (
+              ${user.email}, ${user.name}, 'CONTENT_POSTING',
+              ${`Auto-Publish ${plat.toUpperCase()} (${slotId})`},
+              ${urlOut || `post:${pubResult.postId}`},
+              ${`Diposting via Zernio ke @${acc.account_username || plat}`},
+              ${sql.json({ slotId, platform: plat, postId: pubResult.postId, keyIndex: Number(acc.zernio_key_index || 0), postUrl: urlOut, postingCat, reportDate: todayStr })}
+            )
+          `.catch(() => {});
+        } catch (err) {
+          publishResults.push({
+            platform: plat,
+            username: String(acc.account_username || ''),
+            postId: '',
+            postUrl: '',
+            status: 'failed',
+            error: err instanceof Error ? err.message : 'Gagal memposting',
+          });
+        }
+      }
+
+      const succeeded = publishResults.filter((r) => r.status !== 'failed');
+      if (succeeded.length === 0) {
+        sendJson(res, 502, {
+          ok: false,
+          error: publishResults[0]?.error || 'Gagal memposting ke social media.',
+          results: publishResults,
+        });
+        return;
+      }
+
+      const primary = succeeded.find((r) => r.postUrl) || succeeded[0];
+      const finalPostUrl = primary.postUrl || '';
 
       await sql`
         UPDATE sales_os.se_content_slots
         SET status = 'SUDAH_POSTING',
-            posted_url = ${finalPostUrl},
+            posted_url = CASE WHEN ${finalPostUrl} <> '' THEN ${finalPostUrl} ELSE posted_url END,
             updated_at = NOW()
         WHERE se_email = ${user.email} AND slot_id = ${slotId}
       `;
 
-      const todayStr = toWibDateStr(new Date());
-      const postingCat = isVideo ? 'REEL' : 'STORY';
-      await sql`
-        INSERT INTO sales_os.se_field_logs (
-          se_email, se_name, log_type, title, location_label, notes, payload
-        ) VALUES (
-          ${user.email}, ${user.name}, 'CONTENT_POSTING',
-          ${`Auto-Publish ${targetPlatform.toUpperCase()} (${slotId})`},
-          ${finalPostUrl || `post:${pubResult.postId}`},
-          ${`Diposting via Zernio ke @${acc.account_username || targetPlatform}`},
-          ${sql.json({ slotId, platform: targetPlatform, postId: pubResult.postId, keyIndex: Number(acc.zernio_key_index || 0), postUrl: finalPostUrl, postingCat, reportDate: todayStr })}
-        )
-      `.catch(() => {});
-
       sendJson(res, 200, {
         ok: true,
         slotId,
-        platform: targetPlatform,
-        username: acc.account_username,
-        postId: pubResult.postId,
+        platform: primary.platform,
+        username: primary.username,
+        postId: primary.postId,
         postUrl: finalPostUrl,
-        status: pubResult.status,
+        status: 'SUDAH_POSTING',
+        results: publishResults,
       });
       return;
     }

@@ -270,6 +270,8 @@ export function ContentCalendarViewer({
   const [maxSocialAccounts, setMaxSocialAccounts] = useState<number>(4);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [publishingSlotId, setPublishingSlotId] = useState<string | null>(null);
+  const [publishModalSlot, setPublishModalSlot] = useState<ContentSlot | null>(null);
+  const [selectedPublishPlatforms, setSelectedPublishPlatforms] = useState<string[]>([]);
 
   const loadSocialAccounts = async (overrideTrack?: ContentTrack) => {
     const activeTrack = userRole === 'SE' ? 'SALES_IN_HOUSE' : (overrideTrack || track);
@@ -788,7 +790,29 @@ export function ContentCalendarViewer({
       ? 'bg-white rounded-2xl border border-warmborder w-full flex flex-col overflow-hidden shadow-xs'
       : 'bg-white rounded-3xl shadow-2xl border border-warmborder w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden';
 
-  const handlePublishSlotNow = async (slot: ContentSlot) => {
+  const openPublishTargetModal = (slot: ContentSlot) => {
+    const connected = socialAccounts.filter((a) => !a.status || a.status === 'CONNECTED');
+    const slotPlat = slot.platform.toLowerCase();
+    const matched = connected.find(
+      (a) =>
+        a.platform.toLowerCase() === slotPlat ||
+        (slotPlat.includes('youtube') && a.platform.toLowerCase() === 'youtube') ||
+        (slotPlat === 'x' && a.platform.toLowerCase() === 'twitter')
+    );
+    setSelectedPublishPlatforms(
+      matched ? [matched.platform] : connected.map((a) => a.platform)
+    );
+    setPublishModalSlot(slot);
+  };
+
+  const togglePublishPlatform = (platform: string) => {
+    setSelectedPublishPlatforms((prev) =>
+      prev.includes(platform) ? prev.filter((p) => p !== platform) : [...prev, platform]
+    );
+  };
+
+  const handlePublishSlotNow = async (slot: ContentSlot, platforms?: string[]) => {
+    const chosenPlatforms = (platforms && platforms.length > 0 ? platforms : [slot.platform]).filter(Boolean);
     setPublishingSlotId(slot.id);
     try {
       const res = await fetch('/api/se/content-slots/publish', {
@@ -800,7 +824,8 @@ export function ContentCalendarViewer({
         },
         body: JSON.stringify({
           slotId: slot.id,
-          platform: slot.platform,
+          platform: chosenPlatforms[0] || slot.platform,
+          platforms: chosenPlatforms,
           track: userRole === 'SE' ? 'SALES_IN_HOUSE' : track,
           projectId,
         }),
@@ -808,6 +833,7 @@ export function ContentCalendarViewer({
       const data = await res.json();
       if (!res.ok || !data.ok) {
         if (data.code === 'SOCIAL_NOT_CONNECTED') {
+          setPublishModalSlot(null);
           setIsSocialModalOpen(true);
         }
         setToastMessage(data.error || 'Gagal memposting ke social media.');
@@ -818,23 +844,199 @@ export function ContentCalendarViewer({
       setCalendar((prev) => {
         if (!prev) return null;
         const nextSlots = prev.slots.map((s) =>
-          s.id === slot.id ? { ...s, postedUrl: nextUrl, status: 'SUDAH_POSTING' as const } : s
+          s.id === slot.id
+            ? { ...s, postedUrl: nextUrl || s.postedUrl, status: 'SUDAH_POSTING' as const }
+            : s
         );
-        return {
+        const updated = {
           ...prev,
           slots: nextSlots,
           postedSlotsCount: nextSlots.filter((s) => s.status === 'SUDAH_POSTING').length,
         };
+        savePersistedState(`devos_cal_plan_${projectId}`, updated);
+        return updated;
       });
+      setPublishModalSlot(null);
       if (onDataChanged) onDataChanged();
+      const publishedLabels = Array.isArray(data.results)
+        ? data.results
+            .filter((r: { status?: string }) => r.status !== 'failed')
+            .map((r: { platform?: string; username?: string }) =>
+              `${String(r.platform || '').toUpperCase()}${r.username ? ` (@${r.username})` : ''}`
+            )
+            .join(', ')
+        : `${data.platform || slot.platform}${data.username ? ` (@${data.username})` : ''}`;
       setToastMessage(
-        `Berhasil diposting ke ${slot.platform}${data.username ? ` (@${data.username})` : ''} & link terisi otomatis!`
+        `Berhasil diposting ke ${publishedLabels} — status otomatis Sudah Diposting${nextUrl ? ' & link terisi!' : '!'}`
       );
+
+      // Jika permalink masih diproses Zernio di background, tarik sinkronisasi otomatis 8 detik kemudian
+      if (!nextUrl) {
+        window.setTimeout(() => {
+          void fetch(`/api/se/content-slots?day=${slot.dayNumber}`, {
+            headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
+          })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              const found = (d?.slots || []).find(
+                (item: { slot_id?: string; posted_url?: string }) => item.slot_id === slot.id
+              );
+              if (found?.posted_url) {
+                const syncedUrl = String(found.posted_url);
+                updateSlotPosting(projectId, slot.id, syncedUrl, 'SUDAH_POSTING');
+                setCalendar((prev) => {
+                  if (!prev) return null;
+                  const nextSlots = prev.slots.map((s) =>
+                    s.id === slot.id ? { ...s, postedUrl: syncedUrl, status: 'SUDAH_POSTING' as const } : s
+                  );
+                  return {
+                    ...prev,
+                    slots: nextSlots,
+                    postedSlotsCount: nextSlots.filter((s) => s.status === 'SUDAH_POSTING').length,
+                  };
+                });
+              }
+            })
+            .catch(() => {});
+        }, 8000);
+      }
     } catch {
       setToastMessage('Koneksi gagal saat memposting ke social media.');
     } finally {
       setPublishingSlotId(null);
     }
+  };
+
+  const renderPublishTargetModal = () => {
+    if (!publishModalSlot) return null;
+    const connected = socialAccounts.filter((a) => !a.status || a.status === 'CONNECTED');
+    const isBusy = publishingSlotId === publishModalSlot.id;
+    return (
+      <div
+        className="fixed inset-0 z-[70] bg-espresso/60 backdrop-blur-xs flex items-center justify-center p-4"
+        onClick={() => {
+          if (!isBusy) setPublishModalSlot(null);
+        }}
+      >
+        <div
+          className="bg-white rounded-2xl border border-warmborder shadow-2xl w-full max-w-md overflow-hidden"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="px-5 py-4 border-b border-warmborder flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-extrabold text-espresso">Post di mana?</h3>
+              <p className="text-xs text-warmmuted mt-0.5 line-clamp-1">
+                {publishModalSlot.title}
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={() => setPublishModalSlot(null)}
+              className="p-2 rounded-xl hover:bg-sandstone text-warmmuted cursor-pointer disabled:opacity-50"
+              aria-label="Tutup modal"
+            >
+              <X className="size-4" />
+            </button>
+          </div>
+
+          <div className="p-5 space-y-3">
+            {connected.length === 0 ? (
+              <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 space-y-3">
+                <p className="font-semibold">
+                  Belum ada akun social media yang login di akun ini.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPublishModalSlot(null);
+                    setIsSocialModalOpen(true);
+                  }}
+                  className="min-h-[44px] w-full px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Hubungkan Akun Sosmed
+                </button>
+              </div>
+            ) : (
+              <>
+                <p className="text-xs text-warmmuted">
+                  Pilih akun social media yang sudah terhubung untuk langsung memposting konten ini. Status sesi &amp; link konten akan terisi otomatis setelah berhasil.
+                </p>
+                <div className="space-y-2">
+                  {connected.map((acc) => {
+                    const checked = selectedPublishPlatforms.includes(acc.platform);
+                    return (
+                      <button
+                        key={acc.platform}
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => togglePublishPlatform(acc.platform)}
+                        className={`w-full min-h-[52px] px-3.5 py-2.5 rounded-xl border text-left flex items-center justify-between gap-3 transition-colors cursor-pointer ${
+                          checked
+                            ? 'bg-emerald-50 border-emerald-500 text-espresso'
+                            : 'bg-white border-warmborder text-espresso hover:bg-sandstone/50'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-xs font-extrabold uppercase tracking-wide text-espresso">
+                            {acc.platform}
+                          </div>
+                          <div className="text-xs text-warmmuted truncate">
+                            {acc.account_username ? `@${acc.account_username}` : 'Terhubung'}
+                          </div>
+                        </div>
+                        <span
+                          className={`size-5 rounded-md border flex items-center justify-center shrink-0 ${
+                            checked
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-warmborder bg-white'
+                          }`}
+                        >
+                          {checked && <CheckCircle2 className="size-3.5" />}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    setPublishModalSlot(null);
+                    setIsSocialModalOpen(true);
+                  }}
+                  className="text-xs font-bold text-terracotta hover:underline cursor-pointer"
+                >
+                  + Kelola / Tambah Akun Sosmed Lain
+                </button>
+              </>
+            )}
+          </div>
+
+          {connected.length > 0 && (
+            <div className="px-5 py-3.5 bg-sandstone/40 border-t border-warmborder flex items-center justify-end gap-2">
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setPublishModalSlot(null)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-white border border-warmborder text-xs font-bold text-espresso cursor-pointer disabled:opacity-50"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={isBusy || selectedPublishPlatforms.length === 0}
+                onClick={() => void handlePublishSlotNow(publishModalSlot, selectedPublishPlatforms)}
+                className="min-h-[44px] px-4 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {isBusy ? <Loader2 className="size-3.5 animate-spin" /> : <Send className="size-3.5" />}
+                <span>{isBusy ? 'Memposting...' : 'Posting Sekarang'}</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   const selectedDetailSlot = selectedDetailSlotId && calendar
@@ -853,7 +1055,7 @@ export function ContentCalendarViewer({
             socialAccounts={socialAccounts}
             isPublishing={publishingSlotId === selectedDetailSlot.id}
             onOpenSocialModal={() => setIsSocialModalOpen(true)}
-            onPublishNow={() => handlePublishSlotNow(selectedDetailSlot)}
+            onPublishNow={() => openPublishTargetModal(selectedDetailSlot)}
             onBack={closeSlotDetail}
             onMediaMetaUpdated={(slotId, nextMeta) =>
               setSlotMediaMap((prev) => ({ ...prev, [slotId]: nextMeta }))
@@ -874,6 +1076,7 @@ export function ContentCalendarViewer({
             projectName={projectName}
             onAccountsChanged={loadSocialAccounts}
           />
+          {renderPublishTargetModal()}
         </div>
       </div>
     );
@@ -1737,7 +1940,7 @@ export function ContentCalendarViewer({
                             disabled={publishingSlotId === slot.id}
                             onClick={(e) => {
                               e.stopPropagation();
-                              void handlePublishSlotNow(slot);
+                              openPublishTargetModal(slot);
                             }}
                             className="min-h-[44px] md:min-h-[36px] px-3 py-1.5 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-60"
                           >
@@ -1746,7 +1949,7 @@ export function ContentCalendarViewer({
                             ) : (
                               <Send className="size-3.5" />
                             )}
-                            <span>{publishingSlotId === slot.id ? 'Memposting...' : 'Posting ke Social Media Sekarang'}</span>
+                            <span>{publishingSlotId === slot.id ? 'Memposting...' : 'Posting Sekarang'}</span>
                           </button>
                         )}
                         <button
@@ -1988,6 +2191,8 @@ export function ContentCalendarViewer({
             </div>
           );
         })()}
+
+        {renderPublishTargetModal()}
 
         {/* Toast */}
         {toastMessage && (

@@ -109,7 +109,8 @@ export function getZernioKeys(): string[] {
 async function zernioFetch<T = any>(
   keyIndex: number,
   endpoint: string,
-  init: RequestInit = {}
+  init: RequestInit = {},
+  timeoutMs = 25000
 ): Promise<T> {
   const keys = getZernioKeys();
   const apiKey = keys[keyIndex] || keys[0];
@@ -124,7 +125,7 @@ async function zernioFetch<T = any>(
       'Content-Type': 'application/json',
       ...(init.headers || {}),
     },
-    signal: AbortSignal.timeout(25000),
+    signal: AbortSignal.timeout(timeoutMs),
   });
   const text = await res.text();
   let json: any = {};
@@ -241,20 +242,59 @@ export async function publishSlotViaZernio(params: {
       url: resolvePublicMediaUrl(u, params.requestOrigin),
     }));
 
-  const created = await zernioFetch<any>(params.keyIndex, '/posts', {
-    method: 'POST',
-    body: JSON.stringify({
-      content: params.content,
-      mediaItems,
-      platforms: [
-        {
-          platform: params.platform,
-          accountId: params.accountId,
-        },
-      ],
-      publishNow: true,
-    }),
-  });
+  const startedAtMs = Date.now();
+  let created: any = null;
+  try {
+    // Upload multi-slide carousel / video ke Instagram/Facebook sering butuh 30-75 detik di Zernio.
+    created = await zernioFetch<any>(
+      params.keyIndex,
+      '/posts',
+      {
+        method: 'POST',
+        body: JSON.stringify({
+          content: params.content,
+          mediaItems,
+          platforms: [
+            {
+              platform: params.platform,
+              accountId: params.accountId,
+            },
+          ],
+          publishNow: true,
+        }),
+      },
+      90000
+    );
+  } catch (err) {
+    // Recovery bila HTTP sempat timeout namun Zernio sudah memproses publish di background
+    const msg = err instanceof Error ? err.message : String(err);
+    if (/timeout|aborted/i.test(msg)) {
+      try {
+        const recent = await zernioFetch<any>(params.keyIndex, '/posts?limit=5', { method: 'GET' }, 20000);
+        const list: any[] = Array.isArray(recent?.posts)
+          ? recent.posts
+          : Array.isArray(recent?.data)
+            ? recent.data
+            : [];
+        const matched = list.find((p) => {
+          const ts = new Date(p?.createdAt || p?.updatedAt || 0).getTime();
+          if (ts < startedAtMs - 15_000) return false;
+          const plats = Array.isArray(p?.platforms) ? p.platforms : [];
+          return plats.some(
+            (pl: any) =>
+              String(pl?.platform || '').toLowerCase() === params.platform &&
+              (!pl?.accountId || String(pl.accountId?._id || pl.accountId) === params.accountId)
+          );
+        });
+        if (matched) {
+          created = { post: matched };
+        }
+      } catch {
+        /* ignore recovery error */
+      }
+    }
+    if (!created) throw err;
+  }
 
   const postObj = created?.post || created?.data || created;
   const postId = String(postObj?._id || postObj?.id || '');
