@@ -42,6 +42,10 @@ import {
   type ConnectedSocialAccount,
 } from './content/SocialConnectModal';
 import {
+  ContentAnalyticsPanel,
+  type SlotAnalyticsMiniBadge,
+} from './content/ContentAnalyticsPanel';
+import {
   getQueryParam,
   setQueryParam,
   loadPersistedState,
@@ -62,8 +66,8 @@ import type {
   PostingStatus,
 } from '../lib/content-calendar/types';
 
-type CalendarViewTab = 'month' | 'week' | 'day';
-const VALID_CAL_TABS: CalendarViewTab[] = ['month', 'week', 'day'];
+type CalendarViewTab = 'month' | 'week' | 'day' | 'analytics';
+const VALID_CAL_TABS: CalendarViewTab[] = ['month', 'week', 'day', 'analytics'];
 
 interface ContentCalendarViewerProps {
   projectId?: string;
@@ -267,6 +271,7 @@ export function ContentCalendarViewer({
     return Math.max(1, Math.min(totalDaysInMonth, savedDay));
   });
   const [socialAccounts, setSocialAccounts] = useState<ConnectedSocialAccount[]>([]);
+  const [slotAnalyticsMap, setSlotAnalyticsMap] = useState<Record<string, SlotAnalyticsMiniBadge>>({});
   const [maxSocialAccounts, setMaxSocialAccounts] = useState<number>(4);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [publishingSlotId, setPublishingSlotId] = useState<string | null>(null);
@@ -288,6 +293,21 @@ export function ContentCalendarViewer({
         if (data.ok) {
           setSocialAccounts(Array.isArray(data.accounts) ? data.accounts : []);
           if (data.maxAccounts) setMaxSocialAccounts(Number(data.maxAccounts));
+        }
+      }
+      if (!isDemoMode) {
+        const aRes = await fetch(`/api/se/content-analytics/slots-map?${qs.toString()}`, {
+          credentials: 'include',
+          headers: {
+            'X-User-Email': userEmail,
+            'X-User-Role': userRole,
+          },
+        });
+        if (aRes.ok) {
+          const aJson = await aRes.json();
+          if (aJson?.ok && aJson.slotMetricsMap) {
+            setSlotAnalyticsMap(aJson.slotMetricsMap);
+          }
         }
       }
     } catch {
@@ -1274,11 +1294,11 @@ export function ContentCalendarViewer({
             </div>
           )}
 
-          {/* View Mode: Day (Default), Week, Month */}
+          {/* View Mode: Day (Default), Week, Month, Analytics */}
           <div className="flex items-center justify-between sm:justify-start gap-2 w-full sm:w-auto">
             <span className="text-xs font-bold text-warmmuted">Tampilan:</span>
-            <div className="grid grid-cols-3 sm:flex p-1 bg-sandstone rounded-xl border border-warmborder flex-1 sm:flex-none">
-              {(['day', 'week', 'month'] as const).map((m) => (
+            <div className="grid grid-cols-4 sm:flex p-1 bg-sandstone rounded-xl border border-warmborder flex-1 sm:flex-none">
+              {(['day', 'week', 'month', 'analytics'] as const).map((m) => (
                 <button
                   key={m}
                   onClick={() => setViewMode(m)}
@@ -1288,7 +1308,13 @@ export function ContentCalendarViewer({
                       : 'text-warmmuted hover:text-espresso'
                   }`}
                 >
-                  {m === 'day' ? 'Harian' : m === 'week' ? 'Mingguan' : 'Bulanan'}
+                  {m === 'day'
+                    ? 'Harian'
+                    : m === 'week'
+                    ? 'Mingguan'
+                    : m === 'month'
+                    ? 'Bulanan'
+                    : 'Analitik'}
                 </button>
               ))}
             </div>
@@ -1296,7 +1322,7 @@ export function ContentCalendarViewer({
         </div>
 
         {/* Filters Bar — Hanya tampil di Desktop untuk mode Mingguan & Bulanan; Mobile selalu bersih */}
-        {viewMode !== 'day' && (
+        {viewMode !== 'day' && viewMode !== 'analytics' && (
         <div className="hidden md:flex px-6 py-2.5 bg-sandstone/30 border-b border-warmborder flex-wrap items-center gap-3 text-xs shrink-0">
           <span className="text-warmmuted font-bold flex items-center gap-1">
             <Filter className="size-3.5 text-terracotta" />
@@ -1358,7 +1384,18 @@ export function ContentCalendarViewer({
 
         {/* Papan Kerja Kertas Berpin */}
         <div className="p-4 sm:p-6 pb-24 md:pb-6 overflow-y-auto flex-1 bg-[#F3ECE0] bg-[radial-gradient(#D9CEBE_1px,transparent_1px)] [background-size:18px_18px] space-y-6">
-          {!calendar ? (
+          {viewMode === 'analytics' ? (
+            <ContentAnalyticsPanel
+              projectId={projectId}
+              projectName={projectName}
+              track={track}
+              userEmail={userEmail}
+              userRole={userRole}
+              isDemoMode={isDemoMode}
+              onOpenConnectModal={() => setIsSocialModalOpen(true)}
+              onSlotMetricsLoaded={(map) => setSlotAnalyticsMap(map)}
+            />
+          ) : !calendar ? (
             <div className="p-12 text-center rounded-3xl bg-white border border-dashed border-warmborder space-y-4 my-4">
               <div className="size-16 rounded-2xl bg-sandstone text-warmmuted grid place-items-center mx-auto">
                 <CalendarIcon className="size-8 text-warmmuted" />
@@ -1794,6 +1831,27 @@ export function ContentCalendarViewer({
                         <p className="text-xs font-medium text-warmmuted mt-1 italic">
                           {slot.platform} · {slot.format}
                         </p>
+
+                        {/* Mini Badge Analitik Zernio (jika slot sudah ter-sync) */}
+                        {isUploaded && slotAnalyticsMap[slot.id] && (
+                          <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                            <span
+                              className={`px-2 py-0.5 rounded-full border ${
+                                slotAnalyticsMap[slot.id].tier === 'WINNER'
+                                  ? 'bg-emerald-100 text-emerald-900 border-emerald-300'
+                                  : 'bg-white/90 text-espresso border-black/15'
+                              }`}
+                            >
+                              {slotAnalyticsMap[slot.id].outlierMultiple}x Outlier
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-white/80 text-espresso border border-black/10">
+                              {slotAnalyticsMap[slot.id].views} views
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-white/80 text-espresso border border-black/10">
+                              {slotAnalyticsMap[slot.id].shares} share · {slotAnalyticsMap[slot.id].saves} save
+                            </span>
+                          </div>
+                        )}
 
                         {/* Brief & Prompt AI */}
                         <div className="mt-3 p-3 rounded-xl bg-white/70 border border-black/10 text-xs space-y-1.5">

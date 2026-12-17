@@ -387,3 +387,137 @@ function extractPlatformPostUrl(postObj: any, platform: ZernioPlatform): string 
   }
   return '';
 }
+
+// ============================================================================
+// ZERNIO ANALYTICS & FOLLOWER STATS (READ-ONLY, MULTI-PLATFORM)
+// ============================================================================
+
+export interface ZernioRawMetrics {
+  impressions?: number | null;
+  reach?: number | null;
+  likes?: number | null;
+  comments?: number | null;
+  shares?: number | null;
+  saves?: number | null;
+  clicks?: number | null;
+  views?: number | null;
+  follows?: number | null;
+  igReelsAvgWatchTime?: number | null;
+  igReelsVideoViewTotalTime?: number | null;
+  reelsSkipRate?: number | null;
+  completionRate?: number | null;
+  profileViews?: number | null;
+  websiteClicks?: number | null;
+  replays?: number | null;
+  reposts?: number | null;
+  videoDurationSeconds?: number | null;
+  engagementRate?: number | null;
+  audienceTypes?: Record<string, any> | null;
+  impressionSources?: Record<string, any> | null;
+  lastUpdated?: string | null;
+}
+
+export interface ZernioAnalyticsPlatformEntry {
+  platform: string;
+  status?: string;
+  platformPostId?: string;
+  accountId?: string;
+  accountUsername?: string;
+  analytics?: ZernioRawMetrics;
+  syncStatus?: string;
+  platformPostUrl?: string;
+}
+
+export interface ZernioAnalyticsPost {
+  _id: string;
+  latePostId?: string;
+  content?: string;
+  publishedAt?: string;
+  scheduledFor?: string;
+  status?: string;
+  analytics?: ZernioRawMetrics;
+  platforms?: ZernioAnalyticsPlatformEntry[];
+  platform?: string;
+  platformPostUrl?: string;
+  isExternal?: boolean;
+  profileId?: string;
+  thumbnailUrl?: string;
+  mediaType?: string;
+  mediaProductType?: string;
+}
+
+export interface ZernioAnalyticsResponse {
+  overview?: {
+    totalPosts?: number;
+    publishedPosts?: number;
+    scheduledPosts?: number;
+    lastSync?: string | null;
+  };
+  posts: ZernioAnalyticsPost[];
+  hasAnalyticsAccess?: boolean;
+}
+
+export interface ZernioFollowerAccountStat {
+  _id: string;
+  profileId?: string;
+  isActive?: boolean;
+  platform: string;
+  username?: string;
+  displayName?: string;
+  profilePicture?: string | null;
+  currentFollowers?: number;
+  lastUpdated?: string | null;
+  growth?: number;
+  growthPercentage?: number;
+  dataPoints?: number;
+  accountStats?: {
+    followsCount?: number;
+    mediaCount?: number;
+  };
+}
+
+export interface ZernioFollowerStatsResponse {
+  accounts: ZernioFollowerAccountStat[];
+  stats: Record<string, Array<{ date: string; followers: number }>>;
+}
+
+export async function fetchZernioAnalytics(params: {
+  keyIndex: number;
+  profileId?: string;
+  platform?: string;
+  fromDate?: string;
+  toDate?: string;
+  limit?: number;
+}): Promise<ZernioAnalyticsResponse> {
+  const qs = new URLSearchParams();
+  if (params.profileId) qs.set('profileId', params.profileId);
+  if (params.platform && params.platform !== 'all') qs.set('platform', params.platform);
+  if (params.fromDate) qs.set('fromDate', params.fromDate);
+  if (params.toDate) qs.set('toDate', params.toDate);
+  if (params.limit) qs.set('limit', String(params.limit));
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const data = await zernioFetch<any>(params.keyIndex, `/analytics${suffix}`, {
+    method: 'GET',
+  });
+  return {
+    overview: data?.overview || {},
+    posts: Array.isArray(data?.posts) ? data.posts : [],
+    hasAnalyticsAccess: data?.hasAnalyticsAccess !== false,
+  };
+}
+
+export async function fetchZernioFollowerStats(params: {
+  keyIndex: number;
+  profileId?: string;
+}): Promise<ZernioFollowerStatsResponse> {
+  const qs = new URLSearchParams();
+  if (params.profileId) qs.set('profileId', params.profileId);
+  const suffix = qs.toString() ? `?${qs.toString()}` : '';
+  const data = await zernioFetch<any>(params.keyIndex, `/accounts/follower-stats${suffix}`, {
+    method: 'GET',
+  });
+  return {
+    accounts: Array.isArray(data?.accounts) ? data.accounts : [],
+    stats: data?.stats && typeof data.stats === 'object' ? data.stats : {},
+  };
+}

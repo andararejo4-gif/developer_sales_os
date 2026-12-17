@@ -565,6 +565,12 @@ import {
   type ZernioPlatform,
 } from './zernio-client';
 import {
+  buildContentAnalyticsPayload,
+  type FieldLogPostLink,
+  type SlotMetadataBinding,
+  type SocialAccountBinding,
+} from './content-analytics-engine';
+import {
   startBaileysForSe,
   disconnectBaileysForSe,
   getWaStatusForSe,
@@ -6267,6 +6273,175 @@ const server = http.createServer(async (req, res) => {
         status: 'SUDAH_POSTING',
         results: publishResults,
       });
+      return;
+    }
+
+    // =========================================================================
+    // CONTENT ANALYTICS MULTI-PLATFORM (SE & SM — READ-ONLY ZERNIO + AUDIT ENGINE)
+    // =========================================================================
+    if (
+      (pathname === '/api/se/content-analytics' ||
+        pathname === '/api/se/content-analytics/slots-map') &&
+      req.method === 'GET'
+    ) {
+      const roleUpper = String(user?.role || '').toUpperCase();
+      const canViewTeamOrOfficial = [
+        'SM',
+        'ADMIN',
+        'DIREKSI',
+        'IT',
+        'SUPERADMIN',
+        'SUPERADMIN_IT',
+      ].includes(roleUpper);
+
+      const requestedScope = String(parsedUrl.searchParams.get('scope') || '').toLowerCase();
+      const trackParam = parsedUrl.searchParams.get('track');
+      const projectIdParam = parsedUrl.searchParams.get('projectId');
+      const platformParam = String(parsedUrl.searchParams.get('platform') || 'all').toLowerCase();
+      const daysParam = Math.max(7, Math.min(365, Number(parsedUrl.searchParams.get('days') || 30)));
+      const forceRefresh = parsedUrl.searchParams.get('refresh') === '1';
+
+      let effectiveScope: 'PERSONAL' | 'OFFICIAL' | 'TEAM' = 'PERSONAL';
+      let ownerKeys: string[] = [];
+
+      if (requestedScope === 'team' && canViewTeamOrOfficial) {
+        effectiveScope = 'TEAM';
+      } else if (
+        (requestedScope === 'official' || String(trackParam || '').toUpperCase() === 'OFFICIAL') &&
+        canViewTeamOrOfficial &&
+        projectIdParam
+      ) {
+        const owner = resolveSocialOwner('OFFICIAL', projectIdParam);
+        effectiveScope = owner.scope;
+        ownerKeys = [owner.ownerKey];
+      } else {
+        effectiveScope = 'PERSONAL';
+        ownerKeys = [String(user?.email || '').trim().toLowerCase()];
+      }
+
+      const accRows =
+        effectiveScope === 'TEAM'
+          ? await sql`
+              SELECT se_email, platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username
+              FROM sales_os.se_social_accounts
+              WHERE status = 'CONNECTED'
+              ORDER BY connected_at ASC
+            `
+          : await sql`
+              SELECT se_email, platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username
+              FROM sales_os.se_social_accounts
+              WHERE se_email = ANY(${ownerKeys}) AND status = 'CONNECTED'
+              ORDER BY connected_at ASC
+            `;
+
+      const accounts: SocialAccountBinding[] = accRows.map((r: any) => ({
+        se_email: String(r.se_email || '').toLowerCase(),
+        platform: String(r.platform || 'instagram').toLowerCase(),
+        zernio_key_index: Number(r.zernio_key_index || 0),
+        zernio_profile_id: String(r.zernio_profile_id || ''),
+        zernio_account_id: String(r.zernio_account_id || ''),
+        account_username: r.account_username ? String(r.account_username) : '',
+      }));
+
+      const relevantOwners = Array.from(
+        new Set(
+          [
+            ...ownerKeys,
+            ...accounts.map((a) => a.se_email),
+            String(user?.email || '').trim().toLowerCase(),
+          ].filter(Boolean)
+        )
+      );
+
+      const slotRows =
+        effectiveScope === 'TEAM'
+          ? await sql`
+              SELECT se_email, slot_id, title, funnel_stage, format, platform, posted_url, status
+              FROM sales_os.se_content_slots
+              WHERE status = 'SUDAH_POSTING' OR posted_url IS NOT NULL
+              ORDER BY updated_at DESC
+              LIMIT 500
+            `
+          : await sql`
+              SELECT se_email, slot_id, title, funnel_stage, format, platform, posted_url, status
+              FROM sales_os.se_content_slots
+              WHERE LOWER(se_email) = ANY(${relevantOwners})
+              ORDER BY updated_at DESC
+              LIMIT 300
+            `;
+
+      const slots: SlotMetadataBinding[] = slotRows.map((r: any) => ({
+        se_email: String(r.se_email || '').toLowerCase(),
+        slot_id: String(r.slot_id || ''),
+        title: r.title ? String(r.title) : null,
+        funnel_stage: r.funnel_stage ? String(r.funnel_stage) : null,
+        format: r.format ? String(r.format) : null,
+        platform: r.platform ? String(r.platform) : null,
+        posted_url: r.posted_url ? String(r.posted_url) : null,
+        status: r.status ? String(r.status) : null,
+      }));
+
+      const logRows =
+        effectiveScope === 'TEAM'
+          ? await sql`
+              SELECT se_email, se_name, location_label, payload
+              FROM sales_os.se_field_logs
+              WHERE log_type = 'CONTENT_POSTING'
+              ORDER BY created_at DESC
+              LIMIT 500
+            `
+          : await sql`
+              SELECT se_email, se_name, location_label, payload
+              FROM sales_os.se_field_logs
+              WHERE log_type = 'CONTENT_POSTING' AND LOWER(se_email) = ANY(${relevantOwners})
+              ORDER BY created_at DESC
+              LIMIT 200
+            `;
+
+      const ownerLabels: Record<string, string> = {};
+      if (user?.email && user?.name) {
+        ownerLabels[String(user.email).toLowerCase()] = String(user.name);
+      }
+      const fieldLogs: FieldLogPostLink[] = logRows.map((r: any) => {
+        const email = String(r.se_email || '').toLowerCase();
+        if (email && r.se_name && !ownerLabels[email]) {
+          ownerLabels[email] = String(r.se_name);
+        }
+        const p = r.payload && typeof r.payload === 'object' ? r.payload : {};
+        return {
+          se_email: email,
+          se_name: r.se_name ? String(r.se_name) : null,
+          slotId: p.slotId ? String(p.slotId) : undefined,
+          postId: p.postId ? String(p.postId) : undefined,
+          postUrl: p.postUrl ? String(p.postUrl) : r.location_label ? String(r.location_label) : undefined,
+          platform: p.platform ? String(p.platform) : undefined,
+          keyIndex: p.keyIndex !== undefined ? Number(p.keyIndex) : undefined,
+        };
+      });
+
+      const payload = await buildContentAnalyticsPayload({
+        scope: effectiveScope,
+        platformFilter: platformParam,
+        days: daysParam,
+        forceRefresh,
+        accounts,
+        slots,
+        fieldLogs,
+        ownerLabels,
+      });
+
+      if (pathname === '/api/se/content-analytics/slots-map') {
+        sendJson(res, 200, {
+          ok: true,
+          scope: payload.scope,
+          syncedAt: payload.syncedAt,
+          fromCache: payload.fromCache,
+          slotMetricsMap: payload.slotMetricsMap,
+        });
+        return;
+      }
+
+      sendJson(res, 200, payload);
       return;
     }
 
