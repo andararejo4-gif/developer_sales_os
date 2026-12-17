@@ -380,7 +380,29 @@ export function importProjectPlaybooks(
   if (!plans || typeof plans !== 'object') return;
   const projMap = new Map<string, PlaybookPlan>();
   for (const [role, plan] of Object.entries(plans)) {
-    if (plan && typeof plan === 'object') projMap.set(role, plan as PlaybookPlan);
+    if (!plan || typeof plan !== 'object') continue;
+    const raw = plan as PlaybookPlan & { sopSteps?: PlaybookPlan['dailySop'] };
+    const fallback = generatePlaybookPlan(projectId, role as PlaybookRole);
+    const dailySop =
+      Array.isArray(raw.dailySop) && raw.dailySop.length > 0
+        ? raw.dailySop
+        : Array.isArray(raw.sopSteps) && raw.sopSteps.length > 0
+        ? raw.sopSteps
+        : fallback.dailySop;
+    projMap.set(role, {
+      ...fallback,
+      ...raw,
+      dailySop,
+      bantCriteria:
+        Array.isArray(raw.bantCriteria) && raw.bantCriteria.length > 0
+          ? raw.bantCriteria
+          : fallback.bantCriteria,
+      kpiMetrics:
+        Array.isArray(raw.kpiMetrics) && raw.kpiMetrics.length > 0
+          ? raw.kpiMetrics
+          : fallback.kpiMetrics,
+      reverseFunnelTargets: raw.reverseFunnelTargets || fallback.reverseFunnelTargets,
+    });
   }
   if (projMap.size > 0) playbookStore.set(projectId, projMap);
 }

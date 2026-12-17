@@ -115,12 +115,10 @@ import {
   Award,
   BookOpen,
   Building2,
-  Calendar,
   HardDrive,
   CheckCircle2,
   ChevronDown,
   Clock,
-  Compass,
   Database,
   Edit3,
   FileCheck,
@@ -2415,46 +2413,18 @@ export default function App() {
                 <HardDrive className="size-4 shrink-0" />
                 <span>Bank Konten (Drive)</span>
               </button>
-            {canReadFeature('content_calendar') && (
-              <button
-                type="button"
-                onClick={() => handleItemClick(() => openView('kalender'))}
-                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                  activeView === 'kalender'
-                    ? 'bg-amber-50 text-terracotta font-bold'
-                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-                }`}
-              >
-                <Calendar className="size-4 shrink-0" />
-                <span>Kalender Konten</span>
-              </button>
-            )}
             {canReadFeature('playbook') && (
               <button
                 type="button"
                 onClick={() => handleItemClick(() => openView('playbook'))}
                 className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                  activeView === 'playbook'
+                  ['playbook', 'surat_cinta', 'riset', 'target', 'kalender', 'rute'].includes(activeView)
                     ? 'bg-amber-50 text-terracotta font-bold'
                     : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
                 }`}
               >
                 <BookOpen className="size-4 shrink-0" />
                 <span>Playbook</span>
-              </button>
-            )}
-            {canReadFeature('daily_route') && (
-              <button
-                type="button"
-                onClick={() => handleItemClick(() => openView('rute'))}
-                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                  activeView === 'rute'
-                    ? 'bg-amber-50 text-terracotta font-bold'
-                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-                }`}
-              >
-                <MapPin className="size-4 shrink-0" />
-                <span>Rute Harian Canvassing</span>
               </button>
             )}
             {canReadFeature('field_ops') && (
@@ -2483,20 +2453,6 @@ export default function App() {
               >
                 <Database className="size-4 shrink-0" />
                 <span>Knowledge Base Produk</span>
-              </button>
-            )}
-            {canReadFeature('surat_cinta') && (
-              <button
-                type="button"
-                onClick={() => handleItemClick(() => openView('surat_cinta'))}
-                className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                  activeView === 'surat_cinta'
-                    ? 'bg-amber-50 text-terracotta font-bold'
-                    : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-                }`}
-              >
-                <HeartHandshake className="size-4 shrink-0" />
-                <span>Surat Cinta Keunggulan</span>
               </button>
             )}
             {canReadFeature('vault') && (
@@ -2570,7 +2526,7 @@ export default function App() {
               <ChevronDown className={`size-3.5 transition-transform ${showSecondaryNav ? 'rotate-180' : ''}`} />
             </button>
             {(showSecondaryNav ||
-              ['jalur', 'riset', 'target', 'kalender', 'playbook', 'lapangan', 'website', 'komisi', 'kb', 'surat_cinta', 'referral', 'garansi'].includes(activeView)) && (
+              ['jalur', 'riset', 'target', 'kalender', 'playbook', 'rute', 'lapangan', 'website', 'komisi', 'kb', 'surat_cinta', 'referral', 'garansi'].includes(activeView)) && (
               <div className="space-y-1">
             <button
               type="button"
@@ -2587,48 +2543,9 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => handleItemClick(() => openView('riset'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'riset'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <Compass className="size-4 shrink-0" />
-              <span>Riset Pasar (Radius 25km)</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('target'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'target'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <TrendingUp className="size-4 shrink-0" />
-              <span>Target Penjualan 100%</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('kalender'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'kalender'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <Calendar className="size-4 shrink-0" />
-              <span>Kalender Konten (30 Hari)</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => handleItemClick(() => openView('playbook'))}
               className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'playbook'
+                ['playbook', 'surat_cinta', 'riset', 'target', 'kalender', 'rute'].includes(activeView)
                   ? 'bg-amber-50 text-terracotta font-bold'
                   : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
               }`}
@@ -2687,19 +2604,6 @@ export default function App() {
             >
               <Database className="size-4 shrink-0" />
               <span>Materi, Brosur &amp; Simulasi</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openView('surat_cinta'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'surat_cinta'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <HeartHandshake className="size-4 shrink-0" />
-              <span>Surat Cinta Keunggulan</span>
             </button>
             {role !== 'SM' && role !== 'ADMIN' && (
               <button
@@ -3276,11 +3180,11 @@ export default function App() {
               </button>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
                 {[
+                  { id: 'playbook' as const, label: 'Playbook' },
                   { id: 'surat_cinta' as const, label: 'Surat Cinta' },
                   { id: 'riset' as const, label: 'Riset Pasar' },
                   { id: 'target' as const, label: 'Target Penjualan' },
                   { id: 'kalender' as const, label: 'Kalender Konten' },
-                  { id: 'playbook' as const, label: 'Playbook' },
                   { id: 'rute' as const, label: 'Rute Harian' },
                 ].map((sub) => (
                   <button
@@ -3503,14 +3407,22 @@ export default function App() {
               />
             ))}
 
-          {activeView === 'playbook' && (
-            <PlaybookViewer
-              variant="page"
-              projectId={activeProject.id}
-              projectName={activeProject.nama}
-              userRole={role}
-            />
-          )}
+          {activeView === 'playbook' && (() => {
+            const [latPart, lngPart] = String(activeProject.koordinatGps || '')
+              .split(',')
+              .map((part) => Number(part.trim()));
+            return (
+              <PlaybookViewer
+                variant="page"
+                projectId={activeProject.id}
+                projectName={activeProject.nama}
+                projectLat={Number.isFinite(latPart) && Math.abs(latPart) > 0.01 ? latPart : undefined}
+                projectLng={Number.isFinite(lngPart) && Math.abs(lngPart) > 0.01 ? lngPart : undefined}
+                userRole={role}
+                userEmail={user.email}
+              />
+            );
+          })()}
 
           {activeView === 'rute' && (
             <DailyRouteViewer

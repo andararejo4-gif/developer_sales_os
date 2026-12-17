@@ -325,7 +325,7 @@ function scheduleAutoGenerateProjectStages(
   })();
   return true;
 }
-import { haversineDistanceKm } from './poi-lookup';
+import { fetchNearbyPoisFromOsm, haversineDistanceKm } from './poi-lookup';
 import {
   checkCreatorOriginality,
   generateLiveCopilotCue,
@@ -7785,7 +7785,11 @@ const server = http.createServer(async (req, res) => {
             SELECT l.id, l.project_id, l.owner_se_email, l.full_name, l.phone_wa, l.unit_interest, l.cluster_interest, l.unit_price_idr
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
-              AND (UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%' OR l.stage = 'DP_KPR_PROCESS')
+              ${projectIdParam ? sql`AND l.project_id = ${projectIdParam}` : sql``}
+              AND (
+                l.stage = 'DP_KPR_PROCESS'
+                OR (l.stage = 'BOOKING' AND UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%')
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM sales_os.bank_applications b
                 WHERE b.lead_id = l.id AND b.tenant_id = l.tenant_id
@@ -7795,8 +7799,12 @@ const server = http.createServer(async (req, res) => {
             SELECT l.id, l.project_id, l.owner_se_email, l.full_name, l.phone_wa, l.unit_interest, l.cluster_interest, l.unit_price_idr
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
+              ${projectIdParam ? sql`AND l.project_id = ${projectIdParam}` : sql``}
               AND l.owner_se_email = ${user.email}
-              AND (UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%' OR l.stage = 'DP_KPR_PROCESS')
+              AND (
+                l.stage = 'DP_KPR_PROCESS'
+                OR (l.stage = 'BOOKING' AND UPPER(COALESCE(l.payment_scheme, '')) LIKE '%KPR%')
+              )
               AND NOT EXISTS (
                 SELECT 1 FROM sales_os.bank_applications b
                 WHERE b.lead_id = l.id AND b.tenant_id = l.tenant_id
@@ -7811,7 +7819,7 @@ const server = http.createServer(async (req, res) => {
             unit_code, cluster, target_bank, plafond_amount, status, status_notes, source_mode
           ) VALUES (
             ${user.tenantId},
-            ${projectIdParam || String(lead.project_id || user.projectId || 'the-park-sukoharjo')},
+            ${String(lead.project_id || projectIdParam || user.projectId || 'the-park-sukoharjo')},
             ${lead.id}::uuid,
             ${String(lead.owner_se_email)},
             ${String(lead.full_name)},
@@ -9603,6 +9611,53 @@ const server = http.createServer(async (req, res) => {
         monthlyAicQuota: Number(body.monthlyAicQuota || 0),
       });
       sendJson(res, 200, { ok: true, ...result });
+      return;
+    }
+
+    if (pathname === '/api/poi/nearby' && req.method === 'GET') {
+      const lat = Number(parsedUrl.searchParams.get('lat'));
+      const lng = Number(parsedUrl.searchParams.get('lng'));
+      const radiusMeters = Math.min(8000, Math.max(500, Number(parsedUrl.searchParams.get('radius') || 3000)));
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+        sendJson(res, 400, { ok: false, error: 'Koordinat lat & lng wajib valid.' });
+        return;
+      }
+      const pois = await fetchNearbyPoisFromOsm(lat, lng, radiusMeters);
+      let areaLabel = `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+      const geoKey = String(process.env.GEOAPIFY_API_KEY || '').trim();
+      if (geoKey) {
+        try {
+          const revRes = await fetch(
+            `https://api.geoapify.com/v1/geocode/reverse?lat=${lat}&lon=${lng}&lang=id&apiKey=${encodeURIComponent(geoKey)}`,
+            { signal: AbortSignal.timeout(4500) }
+          );
+          if (revRes.ok) {
+            const revJson = (await revRes.json()) as {
+              features?: Array<{
+                properties?: {
+                  suburb?: string;
+                  district?: string;
+                  city?: string;
+                  street?: string;
+                  formatted?: string;
+                };
+              }>;
+            };
+            const p = revJson.features?.[0]?.properties;
+            if (p) {
+              const parts = [p.street, p.suburb || p.district, p.city].filter(Boolean);
+              if (parts.length > 0) areaLabel = parts.join(', ');
+              else if (p.formatted) areaLabel = p.formatted;
+            }
+          }
+        } catch {
+          // fallback ke koordinat atau nama POI terdekat
+        }
+      }
+      if (areaLabel === `${lat.toFixed(4)}, ${lng.toFixed(4)}` && pois.length > 0) {
+        areaLabel = `Sekitar ${pois[0].name}`;
+      }
+      sendJson(res, 200, { ok: true, areaLabel, pois });
       return;
     }
 

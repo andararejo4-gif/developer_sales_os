@@ -1,9 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import {
   X,
-  Calendar,
   BookOpen,
-  MapPin,
   PhoneCall,
   Globe,
   Users,
@@ -181,12 +179,9 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
   };
 
   const seMenuItems: SheetActionItem[] = [
-    { label: 'Kalender Konten', subtitle: 'Jadwal posting & pengingat SE', icon: Calendar, onClick: actions.onOpenCalendar, tone: 'terracotta' },
-    { label: 'Playbook', subtitle: 'SOP, skrip follow-up & objection handling', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
-    { label: 'Rute Harian Canvassing', subtitle: 'Titik kunjungan & input rute mandiri', icon: MapPin, onClick: actions.onOpenDailyRoute, tone: 'terracotta' },
+    { label: 'Playbook', subtitle: 'SOP, skrip, surat cinta, kalender & rute harian', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
     { label: 'Absen, GPS, Call', subtitle: 'Presensi GPS, bukti foto & log panggilan', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
     { label: 'Materi, Brosur & Simulasi', subtitle: 'Spesifikasi, siteplan, harga & simulasi KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
-    { label: 'Surat Cinta Keunggulan', subtitle: 'Materi storytelling & nilai jual proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
     { label: 'Dokumen Vault Pembeli', subtitle: 'Semua berkas konsumen tersimpan terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
@@ -196,16 +191,12 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
 
   const isPlatformInternal = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
   const defaultProjectMenuItems: SheetActionItem[] = [
-    { label: 'Target Penjualan 100%', subtitle: 'Skenario sold out & alokasi kuota SE', icon: TrendingUp, onClick: actions.onOpenTarget, tone: 'terracotta' },
-    { label: 'Kalender Konten (30 Hari)', subtitle: 'Jadwal TOFU, MOFU, BOFU harian', icon: Calendar, onClick: actions.onOpenCalendar, tone: 'terracotta' },
-    { label: 'Playbook Sales (SE/TL/SM)', subtitle: 'SOP eksekusi & BANT >= 7', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
-    { label: 'Rute Harian Kanvasing', subtitle: 'Titik lokasi & target kunjungan', icon: MapPin, onClick: actions.onOpenDailyRoute, tone: 'terracotta' },
+    { label: 'Playbook Sales (SE/TL/SM)', subtitle: 'Playbook, surat cinta, riset, target, kalender & rute', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
     { label: 'Absen, GPS, Call & AI Guide', subtitle: 'Operasional lapangan harian', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
     { label: 'Website Landing Page', subtitle: 'Pratinjau & kalkulator KPR', icon: Globe, onClick: actions.onOpenWebsite, tone: 'terracotta' },
     { label: 'CRM & Pipeline (7 Stage)', subtitle: 'Prospek aktif & jadwal follow-up', icon: Users, onClick: actions.onOpenCrm, tone: 'terracotta' },
     { label: 'Aturan Komisi Penjualan', subtitle: 'Skema pembagian komisi 100%', icon: Percent, onClick: actions.onOpenCommission, tone: 'olive' },
     { label: 'Materi, Brosur & Simulasi', subtitle: 'Fakta terverifikasi & kuis produk', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
-    { label: 'Surat Cinta Keunggulan', subtitle: 'Dokumen keunggulan proyek', icon: HeartHandshake, onClick: actions.onOpenLoveLetter, tone: 'terracotta' },
     { label: 'Dokumen Vault Pembeli', subtitle: 'Semua berkas konsumen tersimpan terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
     { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
     { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },

@@ -3,27 +3,67 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-362 | 2026-12-17 | Special Poster Engine v6 — Multi-POV Arsitektur Asli (8 Zona: Fasad, Jalan, Interior, Courtyard, Kolam Renang, & One-Gate)
+## P-367 | 2026-12-17 | Special Poster Engine v6 (Multi-POV 8 Zona Arsitektur Asli, Closing CTA Carousel, & Sinkronisasi `IT-kantor` ke `main` + Deploy)
 - Oleh: Alexander (Hades/Main)
-- Status: selesai lokal (fokus konsep & kode lokal, belum uji render / deploy sesuai arahan)
+- Status: selesai (merge `origin/IT-kantor` `58ddeb1` tanpa konflik kode, terverifikasi test/typecheck/build, push `origin/main`, & deploy `hades`)
 - Ubah:
-  - `server/special-poster-engine.ts`: tambah `SCENE_ZONE_CATALOG` (8 zona POV terpetakan ke 65 render `rv2-*.jpg` asli: `EXTERIOR_FACADE`, `EXTERIOR_STREET`, `INTERIOR_LIVING`, `INTERIOR_KITCHEN`, `INTERIOR_BEDROOM`, `INNER_COURTYARD`, `POOL_RESORT`, `ONE_GATE_BOULEVARD`), `pickSpecialSceneZoneAndRef()` dengan afinitas tema (40% Eksterior · 35% Interior/Courtyard · 25% Kolam & One-Gate), serta prompt fidelity adaptif per zona agar interior/kolam/gerbang tidak pernah bentrok dengan deskripsi atap luar.
-  - `server/poster-archetype-ai.ts`: sambungkan `meta.reference` & `meta.pov` langsung ke `sp.archRef` & `sp.sceneZone` hasil Multi-POV selector.
-  - `tests/content-calendar-v2.test.ts`: tambah unit test Multi-POV (`INTERIOR_LIVING` `rv2-I*`, `POOL_RESORT` `rv2-NC01/N*`, `ONE_GATE_BOULEVARD` `rv2-N37/OT*`, bebas klaim fiktif, & wajib WA resmi `0882-0073-92379`).
-- Alasan/keputusan: agar poster tidak monoton di fasad depan saja, melainkan menampilkan kekayaan ruang tamu double-height, dapur/kamar tidur jati, taman courtyard, kolam renang resort, & gerbang One-Gate dengan 100% fidelitas render asli The Park.
-- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/content-calendar.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`.
-- Berikutnya: uji pilot sampel POV Interior/Kolam Renang/Gerbang atau commit & deploy ke `hades` saat diminta.
+  - `server/special-poster-engine.ts`: tambah `SCENE_ZONE_CATALOG` (8 zona POV dari 65 render `rv2-*.jpg` asli: Fasad, Jalan Cluster, Ruang Tamu Double-Height `rv2-I09/I03`, Dapur/Makan `rv2-I06/I16`, Kamar Tidur `rv2-I08`, Courtyard `rv2-I15`, Kolam Renang `rv2-NC01/N39`, & One-Gate `rv2-N37/OT*`), `pickSpecialSceneZoneAndRef()` (40% Eksterior · 35% Interior/Courtyard · 25% Kolam & Gerbang), serta prompt fidelity adaptif per zona.
+  - `server/poster-archetype-ai.ts`: aktifkan Special Poster v6 untuk 100% `SINGLE_POSTER` BOFU, sambungkan `meta.reference` & `meta.pov` ke Multi-POV selector, dan tingkatkan poster penutup carousel (`closing_cta`) dengan Bold Hook tanpa subheadline kecil + Grand Split Curved Luxury Footer WA resmi `0882-0073-92379`.
+  - `tests/content-calendar-v2.test.ts`: tambah unit test Multi-POV (`INTERIOR_LIVING`, `POOL_RESORT`, `ONE_GATE_BOULEVARD`) & WA resmi `0882-0073-92379`.
+  - Merge `origin/IT-kantor` (`P-361`–`P-365`: Auto Lead KPR, konsolidasi tab Playbook, SOP Harian, penempatan SE peta Leaflet `/api/poi/nearby`).
+- Alasan/keputusan: menyatukan seluruh perubahan `IT-kantor` + engine poster v6 Multi-POV & closing CTA carousel ke produksi sebelum Sesi 2 Raka SE (14:00 WIB).
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/content-calendar.test.ts`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`, deploy `dist/` + `dist-server.mjs` ke `hades`, & `/api/health` + `flow-api` `/health` OK.
+- Berikutnya: pantau eksekusi otomatis Sesi 2 (14:00 WIB, mulai 13:00 WIB) & Sesi 3 (19:30 WIB) Raka SE di `acc2`.
 
-## P-361 | 2026-12-17 | Special Poster Engine v5 (Bold Hook Tanpa Subheadline, Grand Split Curved Luxury Footer WA Resmi, & 4 Sumbu Anti-Generik)
+## P-366 | 2026-12-17 | Special Poster Engine v5 (Bold Hook Tanpa Subheadline, Grand Split Curved Luxury Footer WA Resmi, & 4 Sumbu Anti-Generik)
 - Oleh: Alexander (Hades/Main)
-- Status: selesai lokal & terverifikasi pilot live (`special_1_grand_footer_v5.png`, belum deploy ke `hades`)
+- Status: selesai & terverifikasi 4/4 pilot visual live (`special_1_grand_footer_v5.png` – `special_4_spec_phone_v5.png`)
 - Ubah:
   - `server/verified-campaign-facts.ts`: tambah `OFFICIAL_CONTACT` (`WA 0882-0073-92379 (Mr. Andara) • @theparktownhouse`, `Jl. Veteran, Jetis, Sukoharjo — Simpang 4 Carikan`), fakta resmi Playbook v1.2 (`PRICE_START: Rp 698 Jt`, `BOOKING_FEE: Rp 5 Jt`), & 6 `COHERENT_CAMPAIGN_BUNDLES`.
-  - `server/special-poster-engine.ts`: jalur Single-Ref smooth (`rv2-*.jpg`, 100% arsitektur khas The Park), hapus subheadline kecil di bawah judul utama agar hook jauh lebih kuat, tambah **Grand Split Curved Luxury Footer** (sayap kiri ivory lengkung + WA `0882-0073-92379`, sayap kanan deep emerald `THE PARK TOWNHOUSE`), & 4 sumbu rotasi anti-generik (5 persona × 3 sub-mood cahaya × 6 bundle fakta × rotasi `rv2`).
-  - `server/poster-archetype-ai.ts`, `tests/content-calendar-v2.test.ts`: pasang Grand Luxury Footer WA resmi pada `closing_cta` & semua 4 Special Poster, plus unit test verifikasi nomor resmi & zero hallucination.
-- Alasan/keputusan: hasil pilot #1 (Single-Ref `rv2` + Art-Director Emerald-Gold) jauh lebih smooth dari Dual-Reference BRI; menghapus subheadline kecil & memakai Grand Split Curved Luxury Footer menghasilkan standar agensi dengan 0 typo & 100% data asli.
-- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts` (16/16 pass, 623 expect), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, pilot visual `special_1_grand_footer_v5.png` OK.
-- Berikutnya: uji 3 gaya lainnya (`NEWSPAPER_EDITORIAL`, `DYNAMIC_INVITE_FLOAT`, `LUXURY_SPEC_PHONE`) atau commit/push ke `main` & deploy ke `hades` saat siap.
+  - `server/special-poster-engine.ts`: jalur Single-Ref smooth (`rv2-*.jpg`), hapus subheadline kecil di bawah judul utama, tambah **Grand Split Curved Luxury Footer** (sayap kiri ivory lengkung + WA `0882-0073-92379`, sayap kanan deep emerald `THE PARK TOWNHOUSE`), & 4 sumbu rotasi anti-generik (5 persona × 3 sub-mood cahaya × 6 bundle fakta × rotasi `rv2`).
+- Alasan/keputusan: hasil Single-Ref `rv2` + Art-Director Emerald-Gold jauh lebih smooth, nol typo, 100% data asli Playbook v1.2 & 99 Surat Cinta, dan nomor WA resmi tampil megah di footer tanpa menghalangi bangunan/subjek.
+- Verifikasi: 4/4 render pilot live di `acc2` sukses tanpa rate limit & tanpa typo (`special_1`–`special_4`).
+- Berikutnya: -
+
+## P-365 | 2026-12-17 | Pilih Penempatan SE Lewat Peta Interaktif + Deteksi Lokasi Sekitar Otomatis (`/api/poi/nearby`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/poi/nearby`), `src/components/PlaybookViewer.tsx`, `src/App.tsx`
+- Alasan/keputusan: Mengganti input manual area/tujuan penempatan SE di Playbook dengan peta Leaflet interaktif untuk SM: klik titik di peta (atau tombol `Pusatkan ke Proyek` / `Pindai Sekitar Titik`) otomatis memanggil `/api/poi/nearby` (Geoapify + cache DB), mengisi nama area, dan memilihkan daftar lokasi sekitar sebagai chip toggle untuk SOP Harian SE.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: -
+
+## P-364 | 2026-12-17 | Perjelas SOP Harian (Tujuan Lapangan) & Pengaturan Penempatan Lokasi SE oleh SM
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PlaybookViewer.tsx`, `src/App.tsx`, `server/project-intelligence.ts`
+- Alasan/keputusan: SOP Harian sebelumnya hanya 3 langkah singkat (SE) / 1 langkah (role lain) dan tidak merinci lokasi tujuan. Kini SM/TL/Admin/Direksi dapat mengatur area penempatan & daftar titik tujuan wajib SE (default proyek atau per-SE, dengan tombol isi cepat dari `rute_harian`) yang tersimpan di `sales_os.project_stage_outputs` (`playbook.sePlacement`), dan SOP Harian (6 langkah SE, 3–4 langkah role lain) otomatis menampilkan lokasi tujuan tersebut.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: -
+
+## P-363 | 2026-12-17 | Perbaiki SOP Harian Playbook Kosong (Normalisasi `sopSteps` Server -> `dailySop` Client)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/playbook/playbook-generator.ts` (`importProjectPlaybooks`), `server/project-intelligence.ts` (`buildDynamicPlaybook`)
+- Alasan/keputusan: `server/project-intelligence.ts` menyimpan `sopSteps` di `sales_os.project_stage_outputs` sedangkan `PlaybookViewer.tsx` membaca `dailySop`, sehingga saat data server di-import oleh `importProjectPlaybooks()`, `dailySop` menjadi `undefined` dan tab `SOP Harian` kosong di semua 5 role. Kini `importProjectPlaybooks()` memetakan `sopSteps` -> `dailySop` (plus fallback array kosong) dan `buildDynamicPlaybook()` ikut mengisi `dailySop`.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: -
+
+## P-362 | 2026-12-17 | Ringkas Sidebar & Menu Mobile: Gabungkan Surat Cinta, Riset Pasar, Target, Kalender, & Rute ke Menu Playbook
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/App.tsx`, `src/components/mobile/MobileMoreSheet.tsx`
+- Alasan/keputusan: Menghapus item sidebar terpisah (`Riset Pasar`, `Target Penjualan`, `Kalender Konten`, `Surat Cinta Keunggulan`, `Rute Harian`) dari menu SE & Materi/Pengaturan (desktop + mobile `MobileMoreSheet`) karena keenam modul sudah tersedia dalam tab switcher di atas halaman `Playbook`, serta memindahkan tab `Playbook` ke urutan paling awal. Rute URL langsung, `JalurProyek`, dan menu eksternal `Keunggulan Unit` tetap berjalan normal.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`
+- Berikutnya: -
+
+## P-361 | 2026-12-17 | Batasi Auto Lead KPR Hanya untuk Tahap BOOKING / DP_KPR_PROCESS & Sesuai Project ID Asli
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `server/index.ts` (`GET /api/kpr/applications`)
+- Alasan/keputusan: Sebelumnya semua lead baru (`NEW`) yang `payment_scheme` default-nya `KPR` otomatis masuk ke `bank_applications` sebagai `Auto Lead KPR` (`Analis: Belum ditentukan`) dan menempel ke `projectIdParam` yang sedang dibuka. Kini `LEAD_AUTO` hanya menarik lead pada tahap `DP_KPR_PROCESS` atau `BOOKING` + `KPR`, difilter per `project_id`, dan disimpan memakai `lead.project_id` aslinya.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, deploy via `cerberus` (`/usr/local/bin/dsos-api-deploy`) & `/api/health` OK
+- Berikutnya: -
 
 ## P-360 | 2026-12-17 | Sinkronkan Aturan 1 Video/Minggu (20 Foto + 1 Video) ke Scheduler DB, Project Intelligence, & UI Kalender Konten
 - Oleh: Alexander (Hades/Main)

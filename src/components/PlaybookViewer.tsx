@@ -3,7 +3,9 @@
 // Reverse-Funnel Math, BANT >= 7 Scoring, SOP, & Dual/Triple Role Hierarchy
 // ============================================================================
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
 import {
   BookOpen,
   Download,
@@ -16,6 +18,11 @@ import {
   Sparkles,
   Target,
   CheckCircle2,
+  MapPin,
+  Save,
+  Users,
+  Crosshair,
+  Loader2,
 } from 'lucide-react';
 import {
   exportProjectPlaybooks,
@@ -36,26 +43,247 @@ import {
   generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
-import type { PlaybookPlan, PlaybookRole } from '../lib/playbook/types';
+import type { PlaybookPlan, PlaybookRole, SopStep } from '../lib/playbook/types';
 
 type PlaybookTab = 'sop' | 'scripts' | 'bant' | 'kpi' | 'funnel' | 'roleplay';
 const VALID_PLAYBOOK_TABS: PlaybookTab[] = ['sop', 'scripts', 'bant', 'kpi', 'funnel', 'roleplay'];
 
+interface SePlacementEntry {
+  area: string;
+  destinations: string[];
+  lat?: number;
+  lng?: number;
+}
+
+interface SePlacementConfig {
+  defaultArea: string;
+  destinations: string[];
+  lat?: number;
+  lng?: number;
+  bySeEmail: Record<string, SePlacementEntry>;
+}
+
+interface NearbyPoiOption {
+  name: string;
+  category: string;
+  distanceKm: number;
+  lat: number;
+  lng: number;
+}
+
+interface OrgSeOption {
+  email: string;
+  name: string;
+  projectId?: string;
+}
+
 interface PlaybookViewerProps {
   projectId?: string;
   projectName?: string;
+  projectLat?: number;
+  projectLng?: number;
   initialRole?: PlaybookRole;
   userRole?: string;
+  userEmail?: string;
   isDemoMode?: boolean;
   variant?: 'modal' | 'page';
   onClose?: () => void;
 }
 
+function buildEnrichedSopSteps(
+  baseSteps: SopStep[],
+  effectiveRole: PlaybookRole,
+  projectName: string,
+  placement: SePlacementEntry
+): SopStep[] {
+  const areaLabel = placement.area.trim() || `Area Sekitar ${projectName}`;
+  const destList = placement.destinations.map((d) => d.trim()).filter(Boolean);
+  const destText =
+    destList.length > 0
+      ? destList.map((d, i) => `${i + 1}) ${d}`).join(' · ')
+      : `Marketing Gallery ${projectName}, komplek perkantoran/instansi, RS/puskesmas, sekolah/kampus, & pusat keramaian sekitar ${areaLabel}`;
+
+  if (effectiveRole === 'SE') {
+    if (baseSteps.length >= 5) {
+      return baseSteps.map((step) => {
+        if (step.channel === 'Canvassing') {
+          return {
+            ...step,
+            activityName: `Kanvasing & Penempatan Lapangan (${areaLabel})`,
+            instruction: `Penempatan aktif: ${areaLabel}. Titik tujuan wajib yang harus didatangi: ${destText}. Bagikan brosur resmi ${projectName}, ambil foto check-in GPS di tiap titik, dan catat kontak prospek baru.`,
+          };
+        }
+        return step;
+      });
+    }
+
+    return [
+      {
+        timeOrFrequency: '08:00 - 09:00 WIB',
+        channel: 'WhatsApp / DM',
+        activityName: `Morning Briefing & Respon Lead Masuk (Marketing Gallery ${projectName})`,
+        instruction: `Mulai aktivitas di Marketing Gallery / pos jaga ${projectName}. Balas seluruh lead baru dalam SLA <= 5 menit, siapkan brosur cetak & pricelist resmi, lalu cek titik penempatan dari Sales Manager (${areaLabel}).`,
+        targetOutput: '100% lead baru terespons & perlengkapan kanvasing siap.',
+        slaMinutes: 5,
+      },
+      {
+        timeOrFrequency: '09:00 - 12:00 WIB',
+        channel: 'Canvassing',
+        activityName: `Kanvasing Lapangan Pagi — Penempatan: ${areaLabel}`,
+        instruction: `Kunjungi titik tujuan wajib secara berurutan: ${destText}. Bagikan brosur resmi ${projectName}, tempel/titip materi promo bila diizinkan, ambil foto bukti GPS check-in di lokasi, dan gali kontak calon pembeli.`,
+        targetOutput: '15+ brosur terdistribusi, check-in GPS tercatat, & 3+ kontak prospek baru.',
+      },
+      {
+        timeOrFrequency: '12:00 - 13:30 WIB',
+        channel: 'Supervisi',
+        activityName: `Input Kontak Siang & Kualifikasi Awal (Pos Penempatan / Gallery)`,
+        instruction: `Kembali ke pos penempatan ${areaLabel} atau Marketing Gallery untuk input seluruh kontak hasil kanvasing pagi ke Pipeline CRM beserta domisili, kebutuhan unit, dan rencana skema bayar.`,
+        targetOutput: 'Seluruh prospek pagi tercatat rapi di Pipeline CRM.',
+      },
+      {
+        timeOrFrequency: '13:30 - 15:30 WIB',
+        channel: 'Telepon / Calling',
+        activityName: `Follow-Up Telepon & Dampingi Survei Lokasi (${projectName})`,
+        instruction: `Hubungi prospek hangat untuk konfirmasi jadwal survei. Jika ada janji temu, sambut tamu di Marketing Gallery dan dampingi survei langsung ke unit/kavling ${projectName} sambil jelaskan simulasi KPR/Cash.`,
+        targetOutput: 'Minimal 2 janji survei terkonfirmasi atau 1 pendampingan survei lokasi.',
+      },
+      {
+        timeOrFrequency: '15:30 - 17:00 WIB',
+        channel: 'Posting Medsos',
+        activityName: `Eksekusi Konten Medsos & Kanvasing Sore (${areaLabel})`,
+        instruction: `Posting konten POV/edukasi sesuai Kalender Konten di akun medsos sales, lalu lanjutkan penyebaran brosur & relasi sore di titik keramaian sekitar ${areaLabel}.`,
+        targetOutput: '1 postingan medsos live + tambahan prospek sore.',
+      },
+      {
+        timeOrFrequency: '17:00 - 17:30 WIB',
+        channel: 'Supervisi',
+        activityName: 'Laporan Harian 13 Item & Sinkronisasi Tim',
+        instruction: `Evaluasi skor BANT >= 7 untuk prospek potensial, pastikan absen GPS, log telepon, dan bukti foto kanvasing sudah masuk sebelum menutup laporan harian di Developer Sales OS.`,
+        targetOutput: 'Laporan harian 13 item terisi 100%.',
+      },
+    ];
+  }
+
+  if (baseSteps.length >= 3) return baseSteps;
+
+  if (effectiveRole === 'TL') {
+    return [
+      {
+        timeOrFrequency: '08:00 - 09:00 WIB',
+        channel: 'Supervisi',
+        activityName: `Audit Radar SLA 5 Menit & Briefing Tim SE (${projectName})`,
+        instruction: `Periksa kecepatan respon seluruh SE terhadap lead baru. Lead yang melewati batas 5 menit segera dialihkan ke SE piket.`,
+        targetOutput: '0 lead terlewat > 5 menit.',
+      },
+      {
+        timeOrFrequency: '10:00 - 14:00 WIB',
+        channel: 'Canvassing',
+        activityName: `Inspeksi Lapangan & Pendampingan Penempatan SE (${areaLabel})`,
+        instruction: `Pantau check-in GPS tim SE pada titik penempatan (${destText}) dan bantu coaching langsung di lapangan bila diperlukan.`,
+        targetOutput: 'Seluruh SE aktif di titik penempatan yang ditetapkan SM.',
+      },
+      {
+        timeOrFrequency: '14:00 - 16:30 WIB',
+        channel: 'Telepon / Calling',
+        activityName: 'Review Kualifikasi BANT >= 7 & Pendampingan Negosiasi',
+        instruction: `Dampingi SE pada prospek hangat yang siap survei ulang atau negosiasi harga sebelum eskalasi ke Sales Manager.`,
+        targetOutput: 'Hot prospect tervalidasi BANT >= 7.',
+      },
+      {
+        timeOrFrequency: '17:00 - 17:30 WIB',
+        channel: 'Supervisi',
+        activityName: 'Rekap Laporan Harian Tim & Eskalasi Kendala',
+        instruction: `Validasi kelengkapan 13 item laporan harian seluruh SE dan laporkan ringkasan ke Sales Manager.`,
+        targetOutput: '100% laporan harian tim terverifikasi.',
+      },
+    ];
+  }
+
+  if (effectiveRole === 'SM') {
+    return [
+      {
+        timeOrFrequency: '08:30 - 09:30 WIB',
+        channel: 'Supervisi',
+        activityName: `Atur Lokasi Penempatan SE & Review Pipeline (${projectName})`,
+        instruction: `Tetapkan area penempatan dan titik tujuan harian tiap SE (saat ini: ${areaLabel}), lalu evaluasi pergerakan pipeline serta ketersediaan stok unit.`,
+        targetOutput: 'Penempatan SE aktif dan target harian terarah.',
+      },
+      {
+        timeOrFrequency: '10:00 - 15:00 WIB',
+        channel: 'Supervisi',
+        activityName: `Standby Marketing Gallery, Approval Diskon, & Pendampingan Closing`,
+        instruction: `Dampingi negosiasi closing di lokasi proyek ${projectName}, tinjau pengajuan diskon/skema bayar khusus, dan pastikan berkas booking berjalan.`,
+        targetOutput: 'Keputusan negosiasi & approval berjalan cepat.',
+      },
+      {
+        timeOrFrequency: '15:00 - 17:00 WIB',
+        channel: 'Supervisi',
+        activityName: 'Evaluasi Riset Pasar, Kalender Konten, & Rute Kanvasing',
+        instruction: `Periksa efektivitas titik kanvasing dan kualitas lead dari iklan digital, lalu sesuaikan penempatan SE untuk hari berikutnya.`,
+        targetOutput: 'Strategi tim & distribusi area selalu optimal.',
+      },
+    ];
+  }
+
+  if (effectiveRole === 'DIGITAL_MARKETING') {
+    return [
+      {
+        timeOrFrequency: '08:00 - 09:30 WIB',
+        channel: 'Iklan Berbayar',
+        activityName: `Audit Budget & CPL Kampanye Iklan (${projectName})`,
+        instruction: `Evaluasi biaya per lead (CPL) Meta/TikTok Ads radius 25km sekitar ${areaLabel} dan matikan ad-set yang melebihi batas wajar.`,
+        targetOutput: 'CPL iklan terkendali & efisien.',
+      },
+      {
+        timeOrFrequency: '10:00 - 14:00 WIB',
+        channel: 'Posting Medsos',
+        activityName: 'Publikasi Konten Official Sesuai Kalender Konten',
+        instruction: `Unggah konten TOFU/MOFU/BOFU akun official ${projectName} dari Bank Konten sesuai jadwal harian.`,
+        targetOutput: 'Slot konten official tayang tepat waktu.',
+      },
+      {
+        timeOrFrequency: '14:30 - 17:00 WIB',
+        channel: 'Supervisi',
+        activityName: 'Sinkronisasi Kualitas Lead Inbound dengan Tim SE',
+        instruction: `Tinjau feedback BANT dari tim SE untuk menyempurnakan targeting demografi dan materi iklan.`,
+        targetOutput: 'Kualitas lead inbound meningkat.',
+      },
+    ];
+  }
+
+  return [
+    {
+      timeOrFrequency: '08:30 - 10:30 WIB',
+      channel: 'Supervisi',
+      activityName: `Verifikasi Mutasi Booking Fee & Kwitansi (${projectName})`,
+      instruction: `Periksa mutasi rekening resmi developer untuk setiap tanda jadi yang masuk, terbitkan kwitansi resmi, dan kunci status kavling.`,
+      targetOutput: 'Kwitansi terbit & status unit sinkron.',
+    },
+    {
+      timeOrFrequency: '11:00 - 15:00 WIB',
+      channel: 'WhatsApp / DM',
+      activityName: 'Checklist Berkas Pembeli & Pengajuan KPR Bank Mitra',
+      instruction: `Validasi kelengkapan KTP, NPWP, slip gaji, dan SLIK di Dokumen Vault Pembeli lalu kirim pengajuan ke bank tujuan.`,
+      targetOutput: 'Berkas pengajuan KPR lengkap & terpantau.',
+    },
+    {
+      timeOrFrequency: '15:00 - 17:00 WIB',
+      channel: 'Supervisi',
+      activityName: 'Koordinasi Legalitas SHM/PBG & Jadwal Akad Notaris',
+      instruction: `Pastikan sertifikat SHM & PBG kavling ${projectName} siap untuk akad kredit maupun pelunasan cash keras.`,
+      targetOutput: 'Jadwal akad & dokumen legalitas aman.',
+    },
+  ];
+}
+
 export function PlaybookViewer({
   projectId = 'proj-the-park-01',
   projectName = 'The Park Townhouse Sukoharjo',
+  projectLat = -7.655,
+  projectLng = 110.818,
   initialRole = 'SE',
   userRole,
+  userEmail,
   isDemoMode = false,
   variant = 'modal',
   onClose,
@@ -83,6 +311,30 @@ export function PlaybookViewer({
     return isStalePlaybookForProject(initial, projectId) ? null : initial;
   });
 
+  const [playbookStagePayload, setPlaybookStagePayload] = useState<Record<string, any> | null>(null);
+  const [sePlacement, setSePlacement] = useState<SePlacementConfig>({
+    defaultArea: '',
+    destinations: [],
+    bySeEmail: {},
+  });
+  const [routeSuggestions, setRouteSuggestions] = useState<string[]>([]);
+  const [seUsers, setSeUsers] = useState<OrgSeOption[]>([]);
+  const [selectedPlacementTarget, setSelectedPlacementTarget] = useState<string>('__DEFAULT__');
+  const [draftArea, setDraftArea] = useState<string>('');
+  const [draftDestinations, setDraftDestinations] = useState<string[]>([]);
+  const safeProjectLat = Number.isFinite(projectLat) && Math.abs(projectLat) > 0.01 ? projectLat : -7.655;
+  const safeProjectLng = Number.isFinite(projectLng) && Math.abs(projectLng) > 0.01 ? projectLng : 110.818;
+  const [pinLat, setPinLat] = useState<number>(safeProjectLat);
+  const [pinLng, setPinLng] = useState<number>(safeProjectLng);
+  const safePinLat = Number.isFinite(pinLat) && Math.abs(pinLat) > 0.01 ? pinLat : safeProjectLat;
+  const safePinLng = Number.isFinite(pinLng) && Math.abs(pinLng) > 0.01 ? pinLng : safeProjectLng;
+  const [nearbyPois, setNearbyPois] = useState<NearbyPoiOption[]>([]);
+  const [loadingNearby, setLoadingNearby] = useState<boolean>(false);
+  const [savingPlacement, setSavingPlacement] = useState<boolean>(false);
+  const placementMapRef = useRef<HTMLDivElement | null>(null);
+  const placementLeafletRef = useRef<L.Map | null>(null);
+  const placementLayerRef = useRef<L.LayerGroup | null>(null);
+
   useEffect(() => {
     if (isSeOnly && role !== 'SE') setRole('SE');
     const candidate = getPlaybook(projectId, effectiveRole, isDemoMode);
@@ -93,10 +345,47 @@ export function PlaybookViewer({
     let cancelled = false;
     fetchProjectStageStates(projectId).then(async (states) => {
       if (cancelled) return;
+      const routeState = states?.find((s) => s.stageKey === 'rute_harian');
+      const routePayload = routeState?.payload as { spots?: Array<{ name?: string; area?: string }> } | undefined;
+      if (Array.isArray(routePayload?.spots)) {
+        const hints = routePayload.spots
+          .map((sp) => (sp.name ? (sp.area ? `${sp.name} (${sp.area})` : sp.name) : ''))
+          .filter(Boolean)
+          .slice(0, 8);
+        setRouteSuggestions(hints);
+      } else {
+        setRouteSuggestions([]);
+      }
+
       const state = states?.find((s) => s.stageKey === 'playbook');
       const payload = state?.payload as
-        | { byRole?: Record<string, PlaybookPlan>; plans?: Record<string, PlaybookPlan> }
+        | {
+            byRole?: Record<string, PlaybookPlan>;
+            plans?: Record<string, PlaybookPlan>;
+            sePlacement?: Partial<SePlacementConfig>;
+          }
         | undefined;
+      if (payload && typeof payload === 'object') {
+        setPlaybookStagePayload(payload);
+        if (payload.sePlacement && typeof payload.sePlacement === 'object') {
+          setSePlacement({
+            defaultArea: String(payload.sePlacement.defaultArea || ''),
+            destinations: Array.isArray(payload.sePlacement.destinations)
+              ? payload.sePlacement.destinations.map((d) => String(d || '')).filter(Boolean)
+              : [],
+            bySeEmail:
+              payload.sePlacement.bySeEmail && typeof payload.sePlacement.bySeEmail === 'object'
+                ? payload.sePlacement.bySeEmail
+                : {},
+          });
+        } else {
+          setSePlacement({ defaultArea: '', destinations: [], bySeEmail: {} });
+        }
+      } else {
+        setPlaybookStagePayload(null);
+        setSePlacement({ defaultArea: '', destinations: [], bySeEmail: {} });
+      }
+
       const plans = payload?.byRole || payload?.plans;
       const candidatePlan = plans?.[effectiveRole];
       if (plans && typeof plans === 'object' && !isStalePlaybookForProject(candidatePlan, projectId)) {
@@ -117,6 +406,83 @@ export function PlaybookViewer({
     };
   }, [projectId, effectiveRole, isDemoMode]);
 
+  useEffect(() => {
+    if (!canManageStage) return;
+    let cancelled = false;
+    fetch('/api/org/users')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ok || !Array.isArray(json.users)) return;
+        const list: OrgSeOption[] = json.users
+          .filter(
+            (u: any) =>
+              String(u.role || '').toUpperCase() === 'SE' &&
+              u.is_active !== false &&
+              u.isActive !== false
+          )
+          .map((u: any) => ({
+            email: String(u.email || ''),
+            name: String(u.name || u.email || 'SE'),
+            projectId: String(u.project_id || u.projectId || ''),
+          }))
+          .filter((u: OrgSeOption) => Boolean(u.email));
+        setSeUsers(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageStage]);
+
+  const fetchNearbyForPin = async (lat: number, lng: number, autoSelect: boolean) => {
+    setLoadingNearby(true);
+    try {
+      const res = await fetch(`/api/poi/nearby?lat=${lat}&lng=${lng}&radius=3000`);
+      const json = await res.json();
+      if (res.ok && json?.ok) {
+        const pois: NearbyPoiOption[] = Array.isArray(json.pois) ? json.pois : [];
+        setNearbyPois(pois);
+        if (autoSelect) {
+          if (json.areaLabel) setDraftArea(String(json.areaLabel));
+          const topLabels = pois.slice(0, 6).map((p) => `${p.name} (${p.category}, ${p.distanceKm.toFixed(1)} km)`);
+          setDraftDestinations(topLabels);
+        }
+      }
+    } catch {
+      // ignore network error
+    } finally {
+      setLoadingNearby(false);
+    }
+  };
+
+  useEffect(() => {
+    if (selectedPlacementTarget === '__DEFAULT__') {
+      setDraftArea(sePlacement.defaultArea);
+      setDraftDestinations(sePlacement.destinations);
+      setPinLat(Number.isFinite(sePlacement.lat) ? Number(sePlacement.lat) : safeProjectLat);
+      setPinLng(Number.isFinite(sePlacement.lng) ? Number(sePlacement.lng) : safeProjectLng);
+      return;
+    }
+    const perSe = sePlacement.bySeEmail[selectedPlacementTarget];
+    setDraftArea(perSe?.area || sePlacement.defaultArea || '');
+    const dests = perSe?.destinations?.length ? perSe.destinations : sePlacement.destinations;
+    setDraftDestinations(dests);
+    setPinLat(
+      Number.isFinite(perSe?.lat)
+        ? Number(perSe?.lat)
+        : Number.isFinite(sePlacement.lat)
+        ? Number(sePlacement.lat)
+        : safeProjectLat
+    );
+    setPinLng(
+      Number.isFinite(perSe?.lng)
+        ? Number(perSe?.lng)
+        : Number.isFinite(sePlacement.lng)
+        ? Number(sePlacement.lng)
+        : safeProjectLng
+    );
+  }, [selectedPlacementTarget, sePlacement, safeProjectLat, safeProjectLng]);
+
   const [activeTab, setActiveTab] = useState<PlaybookTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
     if (urlTab && VALID_PLAYBOOK_TABS.includes(urlTab as PlaybookTab)) {
@@ -124,6 +490,171 @@ export function PlaybookViewer({
     }
     return loadPersistedState<PlaybookTab>(`devos_playbook_tab_${projectId}`, 'sop');
   });
+
+  useEffect(() => {
+    if (!canManageStage || activeTab !== 'sop' || !placementMapRef.current) {
+      if (placementLeafletRef.current) {
+        placementLeafletRef.current.remove();
+        placementLeafletRef.current = null;
+        placementLayerRef.current = null;
+      }
+      return;
+    }
+    if (!placementLeafletRef.current) {
+      const map = L.map(placementMapRef.current, {
+        center: [safePinLat, safePinLng],
+        zoom: 14,
+        zoomControl: true,
+      });
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap',
+        maxZoom: 19,
+      }).addTo(map);
+      const group = L.layerGroup().addTo(map);
+      map.on('click', (ev: L.LeafletMouseEvent) => {
+        const nextLat = Number(ev.latlng.lat.toFixed(6));
+        const nextLng = Number(ev.latlng.lng.toFixed(6));
+        setPinLat(nextLat);
+        setPinLng(nextLng);
+        void fetchNearbyForPin(nextLat, nextLng, true);
+      });
+      placementLeafletRef.current = map;
+      placementLayerRef.current = group;
+      setTimeout(() => map.invalidateSize(), 150);
+    }
+    return () => {
+      if (placementLeafletRef.current) {
+        placementLeafletRef.current.remove();
+        placementLeafletRef.current = null;
+        placementLayerRef.current = null;
+      }
+    };
+  }, [canManageStage, activeTab, effectiveRole, projectId, Boolean(playbook)]);
+
+  useEffect(() => {
+    const map = placementLeafletRef.current;
+    const group = placementLayerRef.current;
+    if (!map || !group) return;
+    group.clearLayers();
+    map.setView([safePinLat, safePinLng], map.getZoom() || 14, { animate: true });
+
+    L.circle([safePinLat, safePinLng], {
+      radius: 2500,
+      color: '#B86B43',
+      fillColor: '#B86B43',
+      fillOpacity: 0.1,
+      weight: 1.5,
+    }).addTo(group);
+
+    L.circleMarker([safePinLat, safePinLng], {
+      radius: 8,
+      color: '#ffffff',
+      weight: 2.5,
+      fillColor: '#B86B43',
+      fillOpacity: 1,
+    })
+      .bindPopup(`<b>Titik Penempatan SE</b><br/>${draftArea || `${safePinLat.toFixed(4)}, ${safePinLng.toFixed(4)}`}`)
+      .addTo(group);
+
+    nearbyPois.slice(0, 16).forEach((poi) => {
+      if (!Number.isFinite(poi?.lat) || !Number.isFinite(poi?.lng)) return;
+      const label = `${poi.name} (${poi.category}, ${poi.distanceKm.toFixed(1)} km)`;
+      const isSelected = draftDestinations.includes(label);
+      const marker = L.circleMarker([poi.lat, poi.lng], {
+        radius: isSelected ? 6 : 5,
+        color: '#ffffff',
+        weight: 1.5,
+        fillColor: isSelected ? '#4E6B50' : '#64748b',
+        fillOpacity: 0.95,
+      });
+      marker.bindTooltip(`${poi.name} (${poi.category} · ${poi.distanceKm.toFixed(1)} km)`);
+      marker.on('click', () => {
+        setDraftDestinations((prev) =>
+          prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]
+        );
+      });
+      marker.addTo(group);
+    });
+  }, [safePinLat, safePinLng, nearbyPois, draftDestinations, draftArea]);
+
+  const activePlacement: SePlacementEntry = (() => {
+    const targetEmail =
+      isSeOnly && userEmail
+        ? userEmail
+        : selectedPlacementTarget !== '__DEFAULT__'
+        ? selectedPlacementTarget
+        : '';
+    if (targetEmail && sePlacement.bySeEmail[targetEmail]) {
+      const specific = sePlacement.bySeEmail[targetEmail];
+      return {
+        area: specific.area || sePlacement.defaultArea,
+        destinations: specific.destinations?.length ? specific.destinations : sePlacement.destinations,
+        lat: specific.lat ?? sePlacement.lat,
+        lng: specific.lng ?? sePlacement.lng,
+      };
+    }
+    return {
+      area: sePlacement.defaultArea,
+      destinations: sePlacement.destinations,
+      lat: sePlacement.lat,
+      lng: sePlacement.lng,
+    };
+  })();
+
+  const handleSaveSePlacement = async () => {
+    if (!canManageStage) return;
+    setSavingPlacement(true);
+    const cleanedArea = draftArea.trim() || `${pinLat.toFixed(4)}, ${pinLng.toFixed(4)}`;
+    const cleanedDests = draftDestinations.map((line) => line.trim()).filter(Boolean);
+
+    const nextPlacement: SePlacementConfig =
+      selectedPlacementTarget === '__DEFAULT__'
+        ? {
+            ...sePlacement,
+            defaultArea: cleanedArea,
+            destinations: cleanedDests,
+            lat: pinLat,
+            lng: pinLng,
+          }
+        : {
+            ...sePlacement,
+            bySeEmail: {
+              ...sePlacement.bySeEmail,
+              [selectedPlacementTarget]: {
+                area: cleanedArea,
+                destinations: cleanedDests,
+                lat: pinLat,
+                lng: pinLng,
+              },
+            },
+          };
+
+    const basePayload =
+      playbookStagePayload && typeof playbookStagePayload === 'object'
+        ? playbookStagePayload
+        : { byRole: exportProjectPlaybooks(projectId) };
+    const nextPayload = {
+      ...basePayload,
+      sePlacement: nextPlacement,
+    };
+
+    const saved = await saveProjectStageState(projectId, 'playbook', {
+      status: 'COMPLETED',
+      payload: nextPayload,
+      bumpVersion: false,
+    });
+    setSavingPlacement(false);
+    if (saved) {
+      setPlaybookStagePayload(nextPayload);
+      setSePlacement(nextPlacement);
+      setToastMessage('Lokasi penempatan SE & titik tujuan SOP berhasil disimpan.');
+      setTimeout(() => setToastMessage(null), 3000);
+    } else {
+      setToastMessage('Gagal menyimpan penempatan SE.');
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
+
   const [isExporting, setIsExporting] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -475,7 +1006,197 @@ export function PlaybookViewer({
               )}
               {/* TAB 1: SOP HARIAN */}
               {activeTab === 'sop' && (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  {/* Penempatan Lokasi SE (Diatur oleh SM, dibaca oleh SE & TL) */}
+                  {(effectiveRole === 'SE' || effectiveRole === 'TL' || canManageStage) && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-sandstone/40 border border-warmborder space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="size-8 rounded-xl bg-terracotta/15 text-terracotta flex items-center justify-center shrink-0">
+                            <MapPin className="size-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-extrabold text-espresso">
+                              Penempatan Lokasi &amp; Titik Tujuan Lapangan SE
+                            </h4>
+                            <p className="text-[11px] text-warmmuted">
+                              {canManageStage
+                                ? 'Diatur oleh Sales Manager (SM). Perubahan langsung memperbarui daftar tujuan di SOP Harian.'
+                                : 'Menentukan area jaga & daftar lokasi yang wajib dikunjungi hari ini.'}
+                            </p>
+                          </div>
+                        </div>
+                        {activePlacement.area && (
+                          <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-terracotta border border-amber-200 text-[11px] font-bold">
+                            Area Aktif: {activePlacement.area}
+                          </span>
+                        )}
+                      </div>
+
+                      {canManageStage ? (
+                        <div className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-[11px] font-bold text-espresso flex items-center gap-1.5 mb-1">
+                                <Users className="size-3.5 text-terracotta" />
+                                <span>Target SE</span>
+                              </label>
+                              <select
+                                value={selectedPlacementTarget}
+                                onChange={(e) => setSelectedPlacementTarget(e.target.value)}
+                                className="w-full h-9 px-3 rounded-xl border border-warmborder bg-white text-xs font-semibold text-espresso"
+                              >
+                                <option value="__DEFAULT__">Default Proyek (Semua SE)</option>
+                                {seUsers.map((se) => (
+                                  <option key={se.email} value={se.email}>
+                                    {se.name} ({se.email})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-bold text-espresso block mb-1">
+                                Area / Pos Penempatan (Otomatis dari Peta)
+                              </label>
+                              <div className="h-9 px-3 rounded-xl border border-warmborder bg-white text-xs text-espresso flex items-center justify-between gap-2">
+                                <span className="truncate font-semibold">
+                                  {draftArea || `Klik peta untuk memilih titik (${pinLat.toFixed(4)}, ${pinLng.toFixed(4)})`}
+                                </span>
+                                {loadingNearby && <Loader2 className="size-3.5 animate-spin text-terracotta shrink-0" />}
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Peta Interaktif Pilih Titik Penempatan */}
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[11px] font-bold text-warmmuted">
+                                Klik langsung pada peta untuk menentukan titik penempatan &amp; memindai lokasi sekitar otomatis (radius 2.5–3 km).
+                              </span>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setPinLat(safeProjectLat);
+                                    setPinLng(safeProjectLng);
+                                    void fetchNearbyForPin(safeProjectLat, safeProjectLng, true);
+                                  }}
+                                  className="h-7 px-2.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Crosshair className="size-3 text-terracotta" />
+                                  <span>Pusatkan ke Proyek</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={loadingNearby}
+                                  onClick={() => void fetchNearbyForPin(pinLat, pinLng, true)}
+                                  className="h-7 px-2.5 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                                >
+                                  <span>{loadingNearby ? 'Memindai...' : 'Pindai Sekitar Titik'}</span>
+                                </button>
+                              </div>
+                            </div>
+                            <div
+                              ref={placementMapRef}
+                              className="w-full h-64 sm:h-72 rounded-2xl border border-warmborder overflow-hidden z-0"
+                            />
+                          </div>
+
+                          {/* Daftar Titik Sekitar (Otomatis Terpilih, Klik Chip untuk Toggle) */}
+                          <div className="space-y-2">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="text-[11px] font-bold text-espresso">
+                                Lokasi Sekitar Terdeteksi ({draftDestinations.length} dipilih untuk SOP SE)
+                              </label>
+                              {routeSuggestions.length > 0 && nearbyPois.length === 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDraftDestinations(routeSuggestions)}
+                                  className="text-[11px] font-bold text-terracotta hover:underline cursor-pointer"
+                                >
+                                  + Gunakan Titik Rute Harian ({routeSuggestions.length})
+                                </button>
+                              )}
+                            </div>
+                            {nearbyPois.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {nearbyPois.slice(0, 14).map((poi, i) => {
+                                  const label = `${poi.name} (${poi.category}, ${poi.distanceKm.toFixed(1)} km)`;
+                                  const active = draftDestinations.includes(label);
+                                  return (
+                                    <button
+                                      key={`${poi.name}-${i}`}
+                                      type="button"
+                                      onClick={() =>
+                                        setDraftDestinations((prev) =>
+                                          prev.includes(label)
+                                            ? prev.filter((item) => item !== label)
+                                            : [...prev, label]
+                                        )
+                                      }
+                                      className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                                        active
+                                          ? 'bg-olive text-white border-olive'
+                                          : 'bg-white text-espresso border-warmborder hover:bg-sandstone'
+                                      }`}
+                                    >
+                                      {active ? '✓ ' : '+ '}
+                                      {poi.name} · {poi.distanceKm.toFixed(1)} km
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            ) : draftDestinations.length > 0 ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                {draftDestinations.map((dest, i) => (
+                                  <span
+                                    key={i}
+                                    className="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-olive/15 text-espresso border border-olive/30"
+                                  >
+                                    ✓ {dest}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-[11px] text-warmmuted">
+                                Klik titik pada peta atau tekan &quot;Pindai Sekitar Titik&quot; untuk memilih tempat tujuan secara otomatis.
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              disabled={savingPlacement}
+                              onClick={handleSaveSePlacement}
+                              className="h-9 px-4 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Save className="size-3.5" />
+                              <span>{savingPlacement ? 'Menyimpan...' : 'Simpan Penempatan SE'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-white border border-warmborder space-y-1.5 text-xs">
+                          <p className="font-bold text-espresso">
+                            Lokasi Penempatan: {activePlacement.area || `Area Sekitar ${projectName}`}
+                          </p>
+                          {activePlacement.destinations.length > 0 ? (
+                            <ol className="list-decimal list-inside space-y-0.5 text-warmmuted">
+                              {activePlacement.destinations.map((dest, i) => (
+                                <li key={i}>{dest}</li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <p className="text-warmmuted">
+                              Ikuti titik kunjungan pada Rute Harian &amp; koordinasikan pos jaga dengan Sales Manager.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <h3 className="text-sm font-extrabold text-espresso">
                       Rutinitas Kerja Harian ({role})
@@ -486,7 +1207,12 @@ export function PlaybookViewer({
                   </div>
 
                   <div className="space-y-3">
-                    {(Array.isArray(playbook.dailySop) ? playbook.dailySop : []).map((sop, idx) => (
+                    {buildEnrichedSopSteps(
+                      Array.isArray(playbook.dailySop) ? playbook.dailySop : [],
+                      effectiveRole,
+                      projectName,
+                      activePlacement
+                    ).map((sop, idx) => (
                       <div
                         key={idx}
                         className="p-4 sm:p-5 rounded-2xl bg-white border border-warmborder shadow-xs hover:border-warmborder/80 transition-all space-y-3"
