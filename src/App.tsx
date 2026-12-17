@@ -3413,6 +3413,7 @@ export default function App() {
               projectId={activeProject.id}
               projectName={activeProject.nama}
               userRole={role}
+              userEmail={user.email}
             />
           )}
 

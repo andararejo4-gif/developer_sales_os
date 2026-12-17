@@ -16,6 +16,9 @@ import {
   Sparkles,
   Target,
   CheckCircle2,
+  MapPin,
+  Save,
+  Users,
 } from 'lucide-react';
 import {
   exportProjectPlaybooks,
@@ -36,19 +39,223 @@ import {
   generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
-import type { PlaybookPlan, PlaybookRole } from '../lib/playbook/types';
+import type { PlaybookPlan, PlaybookRole, SopStep } from '../lib/playbook/types';
 
 type PlaybookTab = 'sop' | 'scripts' | 'bant' | 'kpi' | 'funnel' | 'roleplay';
 const VALID_PLAYBOOK_TABS: PlaybookTab[] = ['sop', 'scripts', 'bant', 'kpi', 'funnel', 'roleplay'];
+
+interface SePlacementEntry {
+  area: string;
+  destinations: string[];
+}
+
+interface SePlacementConfig {
+  defaultArea: string;
+  destinations: string[];
+  bySeEmail: Record<string, SePlacementEntry>;
+}
+
+interface OrgSeOption {
+  email: string;
+  name: string;
+  projectId?: string;
+}
 
 interface PlaybookViewerProps {
   projectId?: string;
   projectName?: string;
   initialRole?: PlaybookRole;
   userRole?: string;
+  userEmail?: string;
   isDemoMode?: boolean;
   variant?: 'modal' | 'page';
   onClose?: () => void;
+}
+
+function buildEnrichedSopSteps(
+  baseSteps: SopStep[],
+  effectiveRole: PlaybookRole,
+  projectName: string,
+  placement: SePlacementEntry
+): SopStep[] {
+  const areaLabel = placement.area.trim() || `Area Sekitar ${projectName}`;
+  const destList = placement.destinations.map((d) => d.trim()).filter(Boolean);
+  const destText =
+    destList.length > 0
+      ? destList.map((d, i) => `${i + 1}) ${d}`).join(' · ')
+      : `Marketing Gallery ${projectName}, komplek perkantoran/instansi, RS/puskesmas, sekolah/kampus, & pusat keramaian sekitar ${areaLabel}`;
+
+  if (effectiveRole === 'SE') {
+    if (baseSteps.length >= 5) {
+      return baseSteps.map((step) => {
+        if (step.channel === 'Canvassing') {
+          return {
+            ...step,
+            activityName: `Kanvasing & Penempatan Lapangan (${areaLabel})`,
+            instruction: `Penempatan aktif: ${areaLabel}. Titik tujuan wajib yang harus didatangi: ${destText}. Bagikan brosur resmi ${projectName}, ambil foto check-in GPS di tiap titik, dan catat kontak prospek baru.`,
+          };
+        }
+        return step;
+      });
+    }
+
+    return [
+      {
+        timeOrFrequency: '08:00 - 09:00 WIB',
+        channel: 'WhatsApp / DM',
+        activityName: `Morning Briefing & Respon Lead Masuk (Marketing Gallery ${projectName})`,
+        instruction: `Mulai aktivitas di Marketing Gallery / pos jaga ${projectName}. Balas seluruh lead baru dalam SLA <= 5 menit, siapkan brosur cetak & pricelist resmi, lalu cek titik penempatan dari Sales Manager (${areaLabel}).`,
+        targetOutput: '100% lead baru terespons & perlengkapan kanvasing siap.',
+        slaMinutes: 5,
+      },
+      {
+        timeOrFrequency: '09:00 - 12:00 WIB',
+        channel: 'Canvassing',
+        activityName: `Kanvasing Lapangan Pagi — Penempatan: ${areaLabel}`,
+        instruction: `Kunjungi titik tujuan wajib secara berurutan: ${destText}. Bagikan brosur resmi ${projectName}, tempel/titip materi promo bila diizinkan, ambil foto bukti GPS check-in di lokasi, dan gali kontak calon pembeli.`,
+        targetOutput: '15+ brosur terdistribusi, check-in GPS tercatat, & 3+ kontak prospek baru.',
+      },
+      {
+        timeOrFrequency: '12:00 - 13:30 WIB',
+        channel: 'Supervisi',
+        activityName: `Input Kontak Siang & Kualifikasi Awal (Pos Penempatan / Gallery)`,
+        instruction: `Kembali ke pos penempatan ${areaLabel} atau Marketing Gallery untuk input seluruh kontak hasil kanvasing pagi ke Pipeline CRM beserta domisili, kebutuhan unit, dan rencana skema bayar.`,
+        targetOutput: 'Seluruh prospek pagi tercatat rapi di Pipeline CRM.',
+      },
+      {
+        timeOrFrequency: '13:30 - 15:30 WIB',
+        channel: 'Telepon / Calling',
+        activityName: `Follow-Up Telepon & Dampingi Survei Lokasi (${projectName})`,
+        instruction: `Hubungi prospek hangat untuk konfirmasi jadwal survei. Jika ada janji temu, sambut tamu di Marketing Gallery dan dampingi survei langsung ke unit/kavling ${projectName} sambil jelaskan simulasi KPR/Cash.`,
+        targetOutput: 'Minimal 2 janji survei terkonfirmasi atau 1 pendampingan survei lokasi.',
+      },
+      {
+        timeOrFrequency: '15:30 - 17:00 WIB',
+        channel: 'Posting Medsos',
+        activityName: `Eksekusi Konten Medsos & Kanvasing Sore (${areaLabel})`,
+        instruction: `Posting konten POV/edukasi sesuai Kalender Konten di akun medsos sales, lalu lanjutkan penyebaran brosur & relasi sore di titik keramaian sekitar ${areaLabel}.`,
+        targetOutput: '1 postingan medsos live + tambahan prospek sore.',
+      },
+      {
+        timeOrFrequency: '17:00 - 17:30 WIB',
+        channel: 'Supervisi',
+        activityName: 'Laporan Harian 13 Item & Sinkronisasi Tim',
+        instruction: `Evaluasi skor BANT >= 7 untuk prospek potensial, pastikan absen GPS, log telepon, dan bukti foto kanvasing sudah masuk sebelum menutup laporan harian di Developer Sales OS.`,
+        targetOutput: 'Laporan harian 13 item terisi 100%.',
+      },
+    ];
+  }
+
+  if (baseSteps.length >= 3) return baseSteps;
+
+  if (effectiveRole === 'TL') {
+    return [
+      {
+        timeOrFrequency: '08:00 - 09:00 WIB',
+        channel: 'Supervisi',
+        activityName: `Audit Radar SLA 5 Menit & Briefing Tim SE (${projectName})`,
+        instruction: `Periksa kecepatan respon seluruh SE terhadap lead baru. Lead yang melewati batas 5 menit segera dialihkan ke SE piket.`,
+        targetOutput: '0 lead terlewat > 5 menit.',
+      },
+      {
+        timeOrFrequency: '10:00 - 14:00 WIB',
+        channel: 'Canvassing',
+        activityName: `Inspeksi Lapangan & Pendampingan Penempatan SE (${areaLabel})`,
+        instruction: `Pantau check-in GPS tim SE pada titik penempatan (${destText}) dan bantu coaching langsung di lapangan bila diperlukan.`,
+        targetOutput: 'Seluruh SE aktif di titik penempatan yang ditetapkan SM.',
+      },
+      {
+        timeOrFrequency: '14:00 - 16:30 WIB',
+        channel: 'Telepon / Calling',
+        activityName: 'Review Kualifikasi BANT >= 7 & Pendampingan Negosiasi',
+        instruction: `Dampingi SE pada prospek hangat yang siap survei ulang atau negosiasi harga sebelum eskalasi ke Sales Manager.`,
+        targetOutput: 'Hot prospect tervalidasi BANT >= 7.',
+      },
+      {
+        timeOrFrequency: '17:00 - 17:30 WIB',
+        channel: 'Supervisi',
+        activityName: 'Rekap Laporan Harian Tim & Eskalasi Kendala',
+        instruction: `Validasi kelengkapan 13 item laporan harian seluruh SE dan laporkan ringkasan ke Sales Manager.`,
+        targetOutput: '100% laporan harian tim terverifikasi.',
+      },
+    ];
+  }
+
+  if (effectiveRole === 'SM') {
+    return [
+      {
+        timeOrFrequency: '08:30 - 09:30 WIB',
+        channel: 'Supervisi',
+        activityName: `Atur Lokasi Penempatan SE & Review Pipeline (${projectName})`,
+        instruction: `Tetapkan area penempatan dan titik tujuan harian tiap SE (saat ini: ${areaLabel}), lalu evaluasi pergerakan pipeline serta ketersediaan stok unit.`,
+        targetOutput: 'Penempatan SE aktif dan target harian terarah.',
+      },
+      {
+        timeOrFrequency: '10:00 - 15:00 WIB',
+        channel: 'Supervisi',
+        activityName: `Standby Marketing Gallery, Approval Diskon, & Pendampingan Closing`,
+        instruction: `Dampingi negosiasi closing di lokasi proyek ${projectName}, tinjau pengajuan diskon/skema bayar khusus, dan pastikan berkas booking berjalan.`,
+        targetOutput: 'Keputusan negosiasi & approval berjalan cepat.',
+      },
+      {
+        timeOrFrequency: '15:00 - 17:00 WIB',
+        channel: 'Supervisi',
+        activityName: 'Evaluasi Riset Pasar, Kalender Konten, & Rute Kanvasing',
+        instruction: `Periksa efektivitas titik kanvasing dan kualitas lead dari iklan digital, lalu sesuaikan penempatan SE untuk hari berikutnya.`,
+        targetOutput: 'Strategi tim & distribusi area selalu optimal.',
+      },
+    ];
+  }
+
+  if (effectiveRole === 'DIGITAL_MARKETING') {
+    return [
+      {
+        timeOrFrequency: '08:00 - 09:30 WIB',
+        channel: 'Iklan Berbayar',
+        activityName: `Audit Budget & CPL Kampanye Iklan (${projectName})`,
+        instruction: `Evaluasi biaya per lead (CPL) Meta/TikTok Ads radius 25km sekitar ${areaLabel} dan matikan ad-set yang melebihi batas wajar.`,
+        targetOutput: 'CPL iklan terkendali & efisien.',
+      },
+      {
+        timeOrFrequency: '10:00 - 14:00 WIB',
+        channel: 'Posting Medsos',
+        activityName: 'Publikasi Konten Official Sesuai Kalender Konten',
+        instruction: `Unggah konten TOFU/MOFU/BOFU akun official ${projectName} dari Bank Konten sesuai jadwal harian.`,
+        targetOutput: 'Slot konten official tayang tepat waktu.',
+      },
+      {
+        timeOrFrequency: '14:30 - 17:00 WIB',
+        channel: 'Supervisi',
+        activityName: 'Sinkronisasi Kualitas Lead Inbound dengan Tim SE',
+        instruction: `Tinjau feedback BANT dari tim SE untuk menyempurnakan targeting demografi dan materi iklan.`,
+        targetOutput: 'Kualitas lead inbound meningkat.',
+      },
+    ];
+  }
+
+  return [
+    {
+      timeOrFrequency: '08:30 - 10:30 WIB',
+      channel: 'Supervisi',
+      activityName: `Verifikasi Mutasi Booking Fee & Kwitansi (${projectName})`,
+      instruction: `Periksa mutasi rekening resmi developer untuk setiap tanda jadi yang masuk, terbitkan kwitansi resmi, dan kunci status kavling.`,
+      targetOutput: 'Kwitansi terbit & status unit sinkron.',
+    },
+    {
+      timeOrFrequency: '11:00 - 15:00 WIB',
+      channel: 'WhatsApp / DM',
+      activityName: 'Checklist Berkas Pembeli & Pengajuan KPR Bank Mitra',
+      instruction: `Validasi kelengkapan KTP, NPWP, slip gaji, dan SLIK di Dokumen Vault Pembeli lalu kirim pengajuan ke bank tujuan.`,
+      targetOutput: 'Berkas pengajuan KPR lengkap & terpantau.',
+    },
+    {
+      timeOrFrequency: '15:00 - 17:00 WIB',
+      channel: 'Supervisi',
+      activityName: 'Koordinasi Legalitas SHM/PBG & Jadwal Akad Notaris',
+      instruction: `Pastikan sertifikat SHM & PBG kavling ${projectName} siap untuk akad kredit maupun pelunasan cash keras.`,
+      targetOutput: 'Jadwal akad & dokumen legalitas aman.',
+    },
+  ];
 }
 
 export function PlaybookViewer({
@@ -56,6 +263,7 @@ export function PlaybookViewer({
   projectName = 'The Park Townhouse Sukoharjo',
   initialRole = 'SE',
   userRole,
+  userEmail,
   isDemoMode = false,
   variant = 'modal',
   onClose,
@@ -83,6 +291,19 @@ export function PlaybookViewer({
     return isStalePlaybookForProject(initial, projectId) ? null : initial;
   });
 
+  const [playbookStagePayload, setPlaybookStagePayload] = useState<Record<string, any> | null>(null);
+  const [sePlacement, setSePlacement] = useState<SePlacementConfig>({
+    defaultArea: '',
+    destinations: [],
+    bySeEmail: {},
+  });
+  const [routeSuggestions, setRouteSuggestions] = useState<string[]>([]);
+  const [seUsers, setSeUsers] = useState<OrgSeOption[]>([]);
+  const [selectedPlacementTarget, setSelectedPlacementTarget] = useState<string>('__DEFAULT__');
+  const [draftArea, setDraftArea] = useState<string>('');
+  const [draftDestinationsText, setDraftDestinationsText] = useState<string>('');
+  const [savingPlacement, setSavingPlacement] = useState<boolean>(false);
+
   useEffect(() => {
     if (isSeOnly && role !== 'SE') setRole('SE');
     const candidate = getPlaybook(projectId, effectiveRole, isDemoMode);
@@ -93,10 +314,47 @@ export function PlaybookViewer({
     let cancelled = false;
     fetchProjectStageStates(projectId).then(async (states) => {
       if (cancelled) return;
+      const routeState = states?.find((s) => s.stageKey === 'rute_harian');
+      const routePayload = routeState?.payload as { spots?: Array<{ name?: string; area?: string }> } | undefined;
+      if (Array.isArray(routePayload?.spots)) {
+        const hints = routePayload.spots
+          .map((sp) => (sp.name ? (sp.area ? `${sp.name} (${sp.area})` : sp.name) : ''))
+          .filter(Boolean)
+          .slice(0, 8);
+        setRouteSuggestions(hints);
+      } else {
+        setRouteSuggestions([]);
+      }
+
       const state = states?.find((s) => s.stageKey === 'playbook');
       const payload = state?.payload as
-        | { byRole?: Record<string, PlaybookPlan>; plans?: Record<string, PlaybookPlan> }
+        | {
+            byRole?: Record<string, PlaybookPlan>;
+            plans?: Record<string, PlaybookPlan>;
+            sePlacement?: Partial<SePlacementConfig>;
+          }
         | undefined;
+      if (payload && typeof payload === 'object') {
+        setPlaybookStagePayload(payload);
+        if (payload.sePlacement && typeof payload.sePlacement === 'object') {
+          setSePlacement({
+            defaultArea: String(payload.sePlacement.defaultArea || ''),
+            destinations: Array.isArray(payload.sePlacement.destinations)
+              ? payload.sePlacement.destinations.map((d) => String(d || '')).filter(Boolean)
+              : [],
+            bySeEmail:
+              payload.sePlacement.bySeEmail && typeof payload.sePlacement.bySeEmail === 'object'
+                ? payload.sePlacement.bySeEmail
+                : {},
+          });
+        } else {
+          setSePlacement({ defaultArea: '', destinations: [], bySeEmail: {} });
+        }
+      } else {
+        setPlaybookStagePayload(null);
+        setSePlacement({ defaultArea: '', destinations: [], bySeEmail: {} });
+      }
+
       const plans = payload?.byRole || payload?.plans;
       const candidatePlan = plans?.[effectiveRole];
       if (plans && typeof plans === 'object' && !isStalePlaybookForProject(candidatePlan, projectId)) {
@@ -116,6 +374,119 @@ export function PlaybookViewer({
       cancelled = true;
     };
   }, [projectId, effectiveRole, isDemoMode]);
+
+  useEffect(() => {
+    if (!canManageStage) return;
+    let cancelled = false;
+    fetch('/api/org/users')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ok || !Array.isArray(json.users)) return;
+        const list: OrgSeOption[] = json.users
+          .filter(
+            (u: any) =>
+              String(u.role || '').toUpperCase() === 'SE' &&
+              u.is_active !== false &&
+              u.isActive !== false
+          )
+          .map((u: any) => ({
+            email: String(u.email || ''),
+            name: String(u.name || u.email || 'SE'),
+            projectId: String(u.project_id || u.projectId || ''),
+          }))
+          .filter((u: OrgSeOption) => Boolean(u.email));
+        setSeUsers(list);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [canManageStage]);
+
+  useEffect(() => {
+    if (selectedPlacementTarget === '__DEFAULT__') {
+      setDraftArea(sePlacement.defaultArea);
+      setDraftDestinationsText(sePlacement.destinations.join('\n'));
+      return;
+    }
+    const perSe = sePlacement.bySeEmail[selectedPlacementTarget];
+    setDraftArea(perSe?.area || sePlacement.defaultArea || '');
+    const dests = perSe?.destinations?.length ? perSe.destinations : sePlacement.destinations;
+    setDraftDestinationsText(dests.join('\n'));
+  }, [selectedPlacementTarget, sePlacement]);
+
+  const activePlacement: SePlacementEntry = (() => {
+    const targetEmail =
+      isSeOnly && userEmail
+        ? userEmail
+        : selectedPlacementTarget !== '__DEFAULT__'
+        ? selectedPlacementTarget
+        : '';
+    if (targetEmail && sePlacement.bySeEmail[targetEmail]) {
+      const specific = sePlacement.bySeEmail[targetEmail];
+      return {
+        area: specific.area || sePlacement.defaultArea,
+        destinations: specific.destinations?.length ? specific.destinations : sePlacement.destinations,
+      };
+    }
+    return {
+      area: sePlacement.defaultArea,
+      destinations: sePlacement.destinations,
+    };
+  })();
+
+  const handleSaveSePlacement = async () => {
+    if (!canManageStage) return;
+    setSavingPlacement(true);
+    const cleanedArea = draftArea.trim();
+    const cleanedDests = draftDestinationsText
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+
+    const nextPlacement: SePlacementConfig =
+      selectedPlacementTarget === '__DEFAULT__'
+        ? {
+            ...sePlacement,
+            defaultArea: cleanedArea,
+            destinations: cleanedDests,
+          }
+        : {
+            ...sePlacement,
+            bySeEmail: {
+              ...sePlacement.bySeEmail,
+              [selectedPlacementTarget]: {
+                area: cleanedArea,
+                destinations: cleanedDests,
+              },
+            },
+          };
+
+    const basePayload =
+      playbookStagePayload && typeof playbookStagePayload === 'object'
+        ? playbookStagePayload
+        : { byRole: exportProjectPlaybooks(projectId) };
+    const nextPayload = {
+      ...basePayload,
+      sePlacement: nextPlacement,
+    };
+
+    const saved = await saveProjectStageState(projectId, 'playbook', {
+      status: 'COMPLETED',
+      payload: nextPayload,
+      bumpVersion: false,
+    });
+    setSavingPlacement(false);
+    if (saved) {
+      setPlaybookStagePayload(nextPayload);
+      setSePlacement(nextPlacement);
+      setToastMessage('Lokasi penempatan SE & titik tujuan SOP berhasil disimpan.');
+      setTimeout(() => setToastMessage(null), 3000);
+    } else {
+      setToastMessage('Gagal menyimpan penempatan SE.');
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
 
   const [activeTab, setActiveTab] = useState<PlaybookTab>(() => {
     const urlTab = variant === 'page' ? getQueryParam('tab') : null;
@@ -475,7 +846,125 @@ export function PlaybookViewer({
               )}
               {/* TAB 1: SOP HARIAN */}
               {activeTab === 'sop' && (
-                <div className="space-y-3">
+                <div className="space-y-4">
+                  {/* Penempatan Lokasi SE (Diatur oleh SM, dibaca oleh SE & TL) */}
+                  {(effectiveRole === 'SE' || effectiveRole === 'TL' || canManageStage) && (
+                    <div className="p-4 sm:p-5 rounded-2xl bg-sandstone/40 border border-warmborder space-y-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="size-8 rounded-xl bg-terracotta/15 text-terracotta flex items-center justify-center shrink-0">
+                            <MapPin className="size-4" />
+                          </div>
+                          <div>
+                            <h4 className="text-xs sm:text-sm font-extrabold text-espresso">
+                              Penempatan Lokasi &amp; Titik Tujuan Lapangan SE
+                            </h4>
+                            <p className="text-[11px] text-warmmuted">
+                              {canManageStage
+                                ? 'Diatur oleh Sales Manager (SM). Perubahan langsung memperbarui daftar tujuan di SOP Harian.'
+                                : 'Menentukan area jaga & daftar lokasi yang wajib dikunjungi hari ini.'}
+                            </p>
+                          </div>
+                        </div>
+                        {activePlacement.area && (
+                          <span className="px-2.5 py-1 rounded-lg bg-amber-50 text-terracotta border border-amber-200 text-[11px] font-bold">
+                            Area Aktif: {activePlacement.area}
+                          </span>
+                        )}
+                      </div>
+
+                      {canManageStage ? (
+                        <div className="space-y-3 pt-1">
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div>
+                              <label className="text-[11px] font-bold text-espresso flex items-center gap-1.5 mb-1">
+                                <Users className="size-3.5 text-terracotta" />
+                                <span>Target SE</span>
+                              </label>
+                              <select
+                                value={selectedPlacementTarget}
+                                onChange={(e) => setSelectedPlacementTarget(e.target.value)}
+                                className="w-full h-9 px-3 rounded-xl border border-warmborder bg-white text-xs font-semibold text-espresso"
+                              >
+                                <option value="__DEFAULT__">Default Proyek (Semua SE)</option>
+                                {seUsers.map((se) => (
+                                  <option key={se.email} value={se.email}>
+                                    {se.name} ({se.email})
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <label className="text-[11px] font-bold text-espresso block mb-1">
+                                Area / Pos Penempatan SE
+                              </label>
+                              <input
+                                type="text"
+                                value={draftArea}
+                                onChange={(e) => setDraftArea(e.target.value)}
+                                placeholder={`Contoh: Marketing Gallery ${projectName} & Solo Baru`}
+                                className="w-full h-9 px-3 rounded-xl border border-warmborder bg-white text-xs text-espresso"
+                              />
+                            </div>
+                          </div>
+
+                          <div>
+                            <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                              <label className="text-[11px] font-bold text-espresso">
+                                Daftar Tujuan Kunjungan (1 baris = 1 lokasi wajib)
+                              </label>
+                              {routeSuggestions.length > 0 && (
+                                <button
+                                  type="button"
+                                  onClick={() => setDraftDestinationsText(routeSuggestions.join('\n'))}
+                                  className="text-[11px] font-bold text-terracotta hover:underline cursor-pointer"
+                                >
+                                  + Isi dari Rute Harian ({routeSuggestions.length} titik)
+                                </button>
+                              )}
+                            </div>
+                            <textarea
+                              rows={3}
+                              value={draftDestinationsText}
+                              onChange={(e) => setDraftDestinationsText(e.target.value)}
+                              placeholder={`Contoh:\nMarketing Gallery / Pos Jaga ${projectName}\nRS Indriati & Kawasan Solo Baru\nKomplek Pemda & Alun-alun Sukoharjo\nPasar & Pusat Pertokoan Sekitar`}
+                              className="w-full p-3 rounded-xl border border-warmborder bg-white text-xs text-espresso leading-relaxed"
+                            />
+                          </div>
+
+                          <div className="flex justify-end">
+                            <button
+                              type="button"
+                              disabled={savingPlacement}
+                              onClick={handleSaveSePlacement}
+                              className="h-9 px-4 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                            >
+                              <Save className="size-3.5" />
+                              <span>{savingPlacement ? 'Menyimpan...' : 'Simpan Penempatan SE'}</span>
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="p-3 rounded-xl bg-white border border-warmborder space-y-1.5 text-xs">
+                          <p className="font-bold text-espresso">
+                            Lokasi Penempatan: {activePlacement.area || `Area Sekitar ${projectName}`}
+                          </p>
+                          {activePlacement.destinations.length > 0 ? (
+                            <ol className="list-decimal list-inside space-y-0.5 text-warmmuted">
+                              {activePlacement.destinations.map((dest, i) => (
+                                <li key={i}>{dest}</li>
+                              ))}
+                            </ol>
+                          ) : (
+                            <p className="text-warmmuted">
+                              Ikuti titik kunjungan pada Rute Harian &amp; koordinasikan pos jaga dengan Sales Manager.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <div className="flex flex-wrap items-center justify-between gap-1 mb-1">
                     <h3 className="text-sm font-extrabold text-espresso">
                       Rutinitas Kerja Harian ({role})
@@ -486,7 +975,12 @@ export function PlaybookViewer({
                   </div>
 
                   <div className="space-y-3">
-                    {(Array.isArray(playbook.dailySop) ? playbook.dailySop : []).map((sop, idx) => (
+                    {buildEnrichedSopSteps(
+                      Array.isArray(playbook.dailySop) ? playbook.dailySop : [],
+                      effectiveRole,
+                      projectName,
+                      activePlacement
+                    ).map((sop, idx) => (
                       <div
                         key={idx}
                         className="p-4 sm:p-5 rounded-2xl bg-white border border-warmborder shadow-xs hover:border-warmborder/80 transition-all space-y-3"

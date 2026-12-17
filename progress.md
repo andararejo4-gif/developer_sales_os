@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-364 | 2026-12-17 | Perjelas SOP Harian (Tujuan Lapangan) & Pengaturan Penempatan Lokasi SE oleh SM
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/components/PlaybookViewer.tsx`, `src/App.tsx`, `server/project-intelligence.ts`
+- Alasan/keputusan: SOP Harian sebelumnya hanya 3 langkah singkat (SE) / 1 langkah (role lain) dan tidak merinci lokasi tujuan. Kini SM/TL/Admin/Direksi dapat mengatur area penempatan & daftar titik tujuan wajib SE (default proyek atau per-SE, dengan tombol isi cepat dari `rute_harian`) yang tersimpan di `sales_os.project_stage_outputs` (`playbook.sePlacement`), dan SOP Harian (6 langkah SE, 3–4 langkah role lain) otomatis menampilkan lokasi tujuan tersebut.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: -
+
 ## P-363 | 2026-12-17 | Perbaiki SOP Harian Playbook Kosong (Normalisasi `sopSteps` Server -> `dailySop` Client)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

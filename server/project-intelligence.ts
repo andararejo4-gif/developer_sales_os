@@ -1011,33 +1011,147 @@ export function buildDynamicPlaybookByRole(input: {
             {
               timeOrFrequency: '08:00 - 09:00 WIB',
               channel: 'WhatsApp / DM',
-              activityName: 'Respon Lead Masuk & Morning Briefing',
-              instruction: `Balas seluruh lead ${input.projectName} dalam SLA <= 5 menit dan siapkan brosur/pricelist resmi.`,
-              targetOutput: '100% lead baru terespons',
+              activityName: 'Morning Briefing & Respon Lead Masuk (Kantor / Marketing Gallery)',
+              instruction: `Mulai hari di kantor pemasaran / pos jaga ${input.projectName}. Balas seluruh lead baru dalam SLA <= 5 menit, siapkan brosur cetak, pricelist resmi, dan cek titik penempatan dari Sales Manager.`,
+              targetOutput: '100% lead baru terespons & perlengkapan kanvasing siap.',
               slaMinutes: 5,
             },
             {
-              timeOrFrequency: '09:00 - 15:00 WIB',
+              timeOrFrequency: '09:00 - 12:00 WIB',
               channel: 'Canvassing',
-              activityName: `Kanvasing & Follow-Up Lapangan (${loc})`,
-              instruction: `Jalankan rute GPS sekitar ${loc}, bagikan brosur resmi ${input.projectName}, dan arahkan prospek ke survei lokasi.`,
-              targetOutput: '15 brosur terdistribusi & 2+ prospek baru',
+              activityName: `Kanvasing Lapangan Pagi & Sebar Brosur (${loc})`,
+              instruction: `Bergerak sesuai penempatan SM di sekitar ${loc}: datangi komplek perkantoran/instansi, RS/puskesmas, sekolah/kampus, pasar/pusat belanja, serta area perumahan pembanding. Bagikan brosur resmi ${input.projectName}, ambil foto check-in GPS, dan kumpulkan kontak prospek.`,
+              targetOutput: '15+ brosur terdistribusi, foto GPS tercatat, & 3+ kontak prospek baru.',
             },
             {
-              timeOrFrequency: '16:00 - 18:00 WIB',
+              timeOrFrequency: '12:00 - 13:30 WIB',
+              channel: 'Supervisi',
+              activityName: 'Input Kontak Siang & Kualifikasi Awal (Pos Jaga / Gallery)',
+              instruction: `Kembali ke pos penempatan / marketing gallery untuk rekap kontak hasil kanvasing pagi ke Pipeline CRM, lengkapi domisili, kebutuhan unit, dan estimasi skema bayar.`,
+              targetOutput: 'Seluruh prospek pagi tercatat rapi di Pipeline CRM.',
+            },
+            {
+              timeOrFrequency: '13:30 - 15:30 WIB',
               channel: 'Telepon / Calling',
-              activityName: 'Kualifikasi BANT & Jadwalkan Survei',
-              instruction: `Evaluasi skor BANT >= 7 dan input progres ke Pipeline CRM sebelum laporan harian.`,
-              targetOutput: 'Laporan harian 13 item terisi',
+              activityName: `Follow-Up Telepon & Dampingi Survei Lokasi (${input.projectName})`,
+              instruction: `Telepon prospek hangat untuk konfirmasi janji survei. Jika ada tamu survei, sambut dan dampingi langsung melihat kavling/show unit di ${input.projectName} (${loc}) sambil jelaskan simulasi KPR/Cash.`,
+              targetOutput: 'Minimal 2 janji survei terkonfirmasi atau 1 pendampingan survei lokasi.',
+            },
+            {
+              timeOrFrequency: '15:30 - 17:00 WIB',
+              channel: 'Posting Medsos',
+              activityName: `Eksekusi Konten Medsos & Kanvasing Sore (${loc})`,
+              instruction: `Unggah konten POV/edukasi sesuai Kalender Konten di akun medsos sales, lalu lanjutkan kanvasing sore di titik keramaian sekitar ${loc} (area kuliner, perumahan, atau pusat aktivitas warga).`,
+              targetOutput: '1 postingan medsos live + tambahan kontak prospek sore.',
+            },
+            {
+              timeOrFrequency: '17:00 - 17:30 WIB',
+              channel: 'Supervisi',
+              activityName: 'Laporan Harian 13 Item & Sinkronisasi Tim',
+              instruction: `Evaluasi skor BANT >= 7 untuk prospek potensial, unggah bukti absen GPS, log telepon, dan tutup laporan harian SE di Developer Sales OS sebelum pulang.`,
+              targetOutput: 'Laporan harian 13 item terisi 100%.',
+            },
+          ]
+        : role === 'TL'
+        ? [
+            {
+              timeOrFrequency: '08:00 - 09:00 WIB',
+              channel: 'Supervisi',
+              activityName: `Audit Radar SLA 5 Menit & Briefing Tim SE (${input.projectName})`,
+              instruction: `Cek kecepatan respon seluruh SE di ${input.projectName}. Lead yang lewat 5 menit segera dialihkan ke SE piket agar tidak ada prospek dingin.`,
+              targetOutput: '0 lead terlewat > 5 menit.',
+            },
+            {
+              timeOrFrequency: '10:00 - 14:00 WIB',
+              channel: 'Canvassing',
+              activityName: `Inspeksi Lapangan & Pendampingan Kanvasing (${loc})`,
+              instruction: `Pantau posisi check-in GPS SE di titik penempatan sekitar ${loc} dan bantu coaching langsung jika ada prospek yang butuh pendampingan.`,
+              targetOutput: 'Seluruh SE aktif di titik penempatan yang ditetapkan.',
+            },
+            {
+              timeOrFrequency: '14:00 - 16:30 WIB',
+              channel: 'Telepon / Calling',
+              activityName: 'Pendampingan Negosiasi & Review BANT >= 7',
+              instruction: `Evaluasi kualitas prospek yang akan masuk tahap booking dan bantu negosiasi awal sebelum diteruskan ke SM.`,
+              targetOutput: 'Pipeline hot prospect tervalidasi BANT >= 7.',
+            },
+            {
+              timeOrFrequency: '17:00 - 17:30 WIB',
+              channel: 'Supervisi',
+              activityName: 'Rekap Laporan Harian Tim & Eskalasi Kendala',
+              instruction: `Periksa kelengkapan 13 item laporan harian tiap SE dan laporkan kendala lapangan ke Sales Manager.`,
+              targetOutput: '100% laporan harian tim terverifikasi.',
+            },
+          ]
+        : role === 'SM'
+        ? [
+            {
+              timeOrFrequency: '08:30 - 09:30 WIB',
+              channel: 'Supervisi',
+              activityName: `Atur Penempatan Lokasi SE & Review Pipeline (${input.projectName})`,
+              instruction: `Tetapkan area penempatan dan titik tujuan kanvasing harian SE di ${loc}, lalu pantau status stok unit serta lead masuk.`,
+              targetOutput: 'Penempatan SE tersinkron dan target harian jelas.',
+            },
+            {
+              timeOrFrequency: '10:00 - 15:00 WIB',
+              channel: 'Supervisi',
+              activityName: `Pendampingan Closing, Diskon, & Approval KPR (${input.projectName})`,
+              instruction: `Standby di Marketing Gallery / lokasi proyek untuk mendampingi negosiasi closing, persetujuan diskon, dan skema pembayaran khusus.`,
+              targetOutput: 'Keputusan negosiasi & approval berjalan cepat.',
+            },
+            {
+              timeOrFrequency: '15:00 - 17:00 WIB',
+              channel: 'Supervisi',
+              activityName: 'Audit Riset Pasar, Kalender Konten, & Performa Tim',
+              instruction: `Evaluasi hasil kunjungan lokasi, konversi iklan digital, dan kesesuaian materi promosi ${input.projectName}.`,
+              targetOutput: 'Strategi mingguan dan penempatan SE teroptimasi.',
+            },
+          ]
+        : role === 'DIGITAL_MARKETING'
+        ? [
+            {
+              timeOrFrequency: '08:00 - 09:30 WIB',
+              channel: 'Iklan Berbayar',
+              activityName: `Audit Budget & CPL Iklan (${input.projectName})`,
+              instruction: `Cek performa Meta/TikTok Ads radius 25km sekitar ${loc} dan hentikan ad-set dengan CPL di atas batas wajar.`,
+              targetOutput: 'CPL iklan terjaga efisien.',
+            },
+            {
+              timeOrFrequency: '10:00 - 14:00 WIB',
+              channel: 'Posting Medsos',
+              activityName: 'Produksi & Publikasi Konten Kalender Official',
+              instruction: `Publikasikan konten TOFU/MOFU/BOFU akun official ${input.projectName} sesuai jadwal Kalender Konten dan Bank Konten.`,
+              targetOutput: 'Slot konten official tayang tepat waktu.',
+            },
+            {
+              timeOrFrequency: '14:30 - 17:00 WIB',
+              channel: 'Supervisi',
+              activityName: 'Sinkronisasi Kualitas Lead Inbound dengan SE/TL',
+              instruction: `Review feedback kecocokan prospek BANT dari tim SE untuk menyempurnakan targeting iklan hari berikutnya.`,
+              targetOutput: 'Kualitas lead inbound meningkat.',
             },
           ]
         : [
             {
-              timeOrFrequency: 'Harian 08:30 WIB',
+              timeOrFrequency: '08:30 - 10:30 WIB',
               channel: 'Supervisi',
-              activityName: `Review Pipeline & Kinerja ${input.projectName}`,
-              instruction: `Pantau SLA respon tim, status stok unit di ${loc}, dan progres berkas/pembayaran pembeli.`,
-              targetOutput: 'Zero lead terlewat & stok unit sinkron',
+              activityName: `Verifikasi Mutasi Booking Fee & Kwitansi (${input.projectName})`,
+              instruction: `Cek mutasi rekening resmi developer untuk setiap tanda jadi yang masuk dan terbitkan kwitansi resmi serta kunci status unit.`,
+              targetOutput: 'Kwitansi terbit & status kavling sinkron.',
+            },
+            {
+              timeOrFrequency: '11:00 - 15:00 WIB',
+              channel: 'WhatsApp / DM',
+              activityName: 'Checklist Berkas Pembeli & Pengajuan KPR Bank Mitra',
+              instruction: `Lengkapi dokumen KTP, NPWP, slip gaji, dan SLIK di Dokumen Vault Pembeli lalu ajukan ke bank tujuan.`,
+              targetOutput: 'Berkas pengajuan KPR lengkap & terpantau.',
+            },
+            {
+              timeOrFrequency: '15:00 - 17:00 WIB',
+              channel: 'Supervisi',
+              activityName: 'Koordinasi Notaris, SHM/PBG, & Jadwal Akad',
+              instruction: `Pastikan legalitas kavling di ${input.projectName} siap akad dan perbarui progres tahap berkas di sistem.`,
+              targetOutput: 'Jadwal akad & dokumen legalitas aman.',
             },
           ];
 
