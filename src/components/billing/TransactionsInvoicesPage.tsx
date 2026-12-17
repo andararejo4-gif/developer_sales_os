@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { SpkbTemplateSettingsModal } from '../spkb/SpkbTemplateSettingsModal';
+import { BookingPaymentSchedulePanel } from './BookingPaymentSchedulePanel';
 
 export interface PaymentInvoiceRecord {
   id?: string;
@@ -664,7 +665,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   userRole,
   onOpenCancelSubscription,
 }) => {
-  const [activeTab, setActiveTab] = useState<'lead' | 'service'>('lead');
+  const [activeTab, setActiveTab] = useState<'lead' | 'schedule' | 'service'>('lead');
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState<LeadOption[]>([]);
   const [loadingLeads, setLoadingLeads] = useState(false);
@@ -1118,6 +1119,18 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('schedule')}
+            className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
+              activeTab === 'schedule'
+                ? 'bg-espresso text-white'
+                : 'text-warmmuted hover:text-espresso'
+            }`}
+          >
+            <Clock className="size-3.5" />
+            <span>Jadwal &amp; Validasi Pembayaran</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('service')}
             className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors inline-flex items-center gap-1.5 ${
               activeTab === 'service'
@@ -1414,6 +1427,10 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
             </div>
           </section>
         </div>
+      )}
+
+      {activeTab === 'schedule' && (
+        <BookingPaymentSchedulePanel projectId={projectId} userRole={userRole} />
       )}
 
       {activeTab === 'service' && (

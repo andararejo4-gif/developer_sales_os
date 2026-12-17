@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PlatformFeatureFlagsCard } from './PlatformFeatureFlagsCard';
+import { PlatformBankControlCard } from './PlatformBankControlCard';
 import {
   ShieldAlert,
   Database,
@@ -1326,6 +1328,8 @@ export function ItCommandCenterDashboard({
           </div>
         </div>
       )}
+      <PlatformFeatureFlagsCard />
+      <PlatformBankControlCard />
     </div>
   );
 }

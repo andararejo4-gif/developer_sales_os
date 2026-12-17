@@ -10,7 +10,6 @@ import { FaqAndFooterV3 } from './FaqAndFooterV3';
 import { CommandPalette } from '../CommandPalette';
 import { OnboardingWizardModal } from '../OnboardingWizardModal';
 import { LoveLetterViewerModal } from '../LoveLetterViewerModal';
-import { LoginModal } from '../LoginModal';
 import { MarketResearchViewer } from '../MarketResearchViewer';
 import { SalesTargetViewer } from '../SalesTargetViewer';
 import { JalurProyek } from '../JalurProyek';
@@ -26,7 +25,9 @@ export const PublicHomepageV3: React.FC<PublicHomepageV3Props> = ({ onEnterDashb
   const [isWizardOpen, setIsWizardOpen] = useState(false);
   const [selectedWizardPlan, setSelectedWizardPlan] = useState<'gold' | 'platinum' | 'diamond'>('platinum');
   const [isLoveLetterOpen, setIsLoveLetterOpen] = useState(false);
-  const [isLoginOpen, setIsLoginOpen] = useState(false);
+  const openLoginPage = () => {
+    window.location.assign('/login');
+  };
   const [isMarketResearchOpen, setIsMarketResearchOpen] = useState(false);
   const [isSalesTargetOpen, setIsSalesTargetOpen] = useState(false);
   const [isJalurProyekOpen, setIsJalurProyekOpen] = useState(false);
@@ -85,7 +86,7 @@ export const PublicHomepageV3: React.FC<PublicHomepageV3Props> = ({ onEnterDashb
       <RailNavV3
         onOpenCommandPalette={() => setIsCommandPaletteOpen(true)}
         onOpenWizard={() => openRegistrationPage('platinum')}
-        onOpenLogin={() => setIsLoginOpen(true)}
+        onOpenLogin={openLoginPage}
         onScrollTo={scrollToSection}
       />
 
@@ -122,7 +123,7 @@ export const PublicHomepageV3: React.FC<PublicHomepageV3Props> = ({ onEnterDashb
         onClose={() => setIsCommandPaletteOpen(false)}
         onOpenWizard={() => setIsWizardOpen(true)}
         onOpenLoveLetter={() => setIsLoveLetterOpen(true)}
-        onOpenLogin={() => setIsLoginOpen(true)}
+        onOpenLogin={openLoginPage}
         onOpenMarketResearch={() => setIsMarketResearchOpen(true)}
         onOpenSalesTarget={() => setIsSalesTargetOpen(true)}
         onOpenJalurProyek={() => setIsJalurProyekOpen(true)}
@@ -140,12 +141,6 @@ export const PublicHomepageV3: React.FC<PublicHomepageV3Props> = ({ onEnterDashb
       <LoveLetterViewerModal
         isOpen={isLoveLetterOpen}
         onClose={() => setIsLoveLetterOpen(false)}
-      />
-
-      <LoginModal
-        isOpen={isLoginOpen}
-        onClose={() => setIsLoginOpen(false)}
-        onSuccessLogin={(role) => onEnterDashboard(role)}
       />
 
       {isMarketResearchOpen && (

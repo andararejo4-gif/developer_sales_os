@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { MultiBankDirectoryPanel } from './bank/MultiBankDirectoryPanel';
 import type { BankApplicationRecord, BankSubmissionStatus } from '../lib/foundations/r3-r4-contracts';
 
 interface PipelineLeadOption {
@@ -780,6 +781,8 @@ export const BankSubmissionWorkflowPage: React.FC<BankSubmissionWorkflowPageProp
           })}
         </div>
       )}
+
+      <MultiBankDirectoryPanel projectId={projectId} />
     </div>
   );
 };

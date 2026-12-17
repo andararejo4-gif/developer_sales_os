@@ -3,6 +3,47 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-370 | 2026-12-17 | Fase 5 (Selesai Semua 5 Fase): Tahap KPR Bank, Pengaturan Bank & Staf (Maks 3), Ringkasan Bank, & Overwrite Sementara Superadmin TI
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; belum deploy ke VPS)
+- Ubah: `db/migrations/0066_bank_stages_and_platform_admin.sql`, `server/bank-portal.ts`, `server/index.ts`, `src/components/bank/BankSettingsAndSummaryPanel.tsx`, `src/components/bank/BankDashboardPage.tsx`, `src/components/superadmin/PlatformBankControlCard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `tests/phase5-bank-governance.test.ts`
+- Alasan/keputusan: Menyelesaikan pelacakan tahap KPR hanya oleh akun bank (fallback `"Tahap KPR"`), pengaturan bank (`is_accepting_submissions`, wilayah, tahap KPR), kelola `BANK_STAFF` maks 3 per bank, blokir tenant, ringkasan bank, verifikasi bank & metrik agregat tanpa dokumen pribadi di `SUPERADMIN_TI` + tombol Overwrite Sementara selama belum ada bank aktif, serta perbaikan guard redirect `/hari-ini` saat klik `Masuk`.
+- Verifikasi: Migrasi `0066` OK, `rtk bun test` 5 file Fase 1–5 (`14/14 pass`), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: Push ke branch `IT-kantor` jika diminta, dan deploy saat siap rilis.
+
+## P-369 | 2026-12-17 | Fase 4 Direktori Bank Global & Dashboard Bank (`/bank`), Multi-Bank KPR, Signed URL 30 Hari, & Fix Tombol Masuk `/login`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (Fase 4 selesai; siap lanjut Fase 5; lokal saja, belum deploy)
+- Ubah: `db/migrations/0065_bank_directory_and_kpr_review.sql`, `server/bank-portal.ts`, `server/index.ts`, `server/auth.ts`, `src/data.ts`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/bank/BankDashboardPage.tsx`, `src/components/bank/MultiBankDirectoryPanel.tsx`, `src/components/BankSubmissionWorkflowPage.tsx`, `src/components/portal/CustomerPortalPage.tsx`, `src/components/v3/RailNavV3.tsx`, `src/App.tsx`, `tests/rls-bank-isolation.test.ts`
+- Alasan/keputusan: Membangun Direktori Bank/BPR global terverifikasi (seed 2 bank demo), role `BANK_STAFF` & `BANK_ADMIN` (2FA opsional dulu), pengajuan paralel multi-bank dengan rate limit 20/hari/tenant/bank, persetujuan berbagi dokumen KPR oleh pembeli, signed URL 30 hari ber-watermark, review 2 lapis (`DITERIMA`/`DITOLAK`/`MINTA_REVISI`), audit log akses, & perbaikan tombol `Masuk` ke `/login`.
+- Verifikasi: Migrasi `0065` OK, `rtk bun test` 4 file Fase 1–4 (`12/12 pass`; role uji `dsos_rls_bank_test_role` di-DROP di `afterAll`), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: Lanjut Fase 5 (pelacakan tahap KPR hanya oleh bank / fallback `"Tahap KPR"`, pengaturan bank terima pengajuan & blokir tenant, ringkasan bank, serta layar pengaturan Admin Tenant & Admin Platform `SUPERADMIN_TI`).
+
+## P-368 | 2026-12-17 | Fase 3 Portal Pengguna: Timeline Progres, Salinan PDF Server, Rekening Resmi, Bukti Transfer, & Pengingat In-App
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (Fase 3 selesai; siap lanjut Fase 4–5; lokal saja, belum deploy)
+- Ubah: `db/migrations/0064_customer_branding_and_reminders.sql`, `server/customer-portal.ts`, `server/index.ts`, `src/components/portal/CustomerPortalPage.tsx`, `src/components/v3/PublicHomepageV3.tsx`, `tests/customer-portal-phase3.test.ts`
+- Alasan/keputusan: Mengganti `LoginModal` di `PublicHomepageV3` ke halaman `/login`, menambah `tenant_branding` & `reminders` in-app (H-7, H-3, H-1, terlambat, cek ulang), generator PDF 1.4 read-only di server (`GET /api/customer/bookings/:id/document.pdf`), upload bukti transfer pembeli (`POST /api/customer/payments/proof`), serta petunjuk rekening resmi per tenant.
+- Verifikasi: Migrasi `0064` OK, `rtk bun test tests/booking-lifecycle.test.ts tests/rls-customer-isolation.test.ts tests/customer-portal-phase3.test.ts` (10/10 pass), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: Lanjut Fase 4 (Direktori Bank/BPR global terverifikasi, onboarding bank, pilih bank & "Ajukan ke bank" multi-bank, persetujuan dokumen per bank, watermark + signed URL, Dashboard Bank review 2 lapis, & audit log akses).
+
+## P-367 | 2026-12-17 | Fase 2 Portal Pengguna & Bank: Akun Global Pelanggan (Nomor HP), Halaman Login Penuh, Persetujuan Tautan, Enkripsi PII & RLS Ketat
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (Fase 2 selesai; siap lanjut Fase 3–5)
+- Ubah: `db/migrations/0063_customer_accounts_links_and_rls.sql`, `server/customer-portal.ts`, `server/booking-lifecycle.ts`, `server/index.ts`, `src/components/auth/LoginPage.tsx`, `src/components/portal/CustomerPortalPage.tsx`, `src/App.tsx`, `tests/rls-customer-isolation.test.ts`
+- Alasan/keputusan: Membangun akun global pelanggan berbasis nomor HP E.164 tanpa OTP sementara (`POST /api/customer/login`), halaman login penuh (`/login` & `/portal/login`) menggantikan modal, layar persetujuan/cabut/laporkan-nomor-bukan-milik-saya (`customer_links`), enkripsi kolom NIK & alamat (`buyer_nik_encrypted`, `buyer_address_encrypted`), serta RLS ketat lintas pelanggan & lintas tenant.
+- Verifikasi: Migrasi `0062` & `0063` OK di PostgreSQL, `rtk bun test tests/booking-lifecycle.test.ts tests/rls-customer-isolation.test.ts` (8/8 pass; role uji `dsos_rls_test_role` otomatis di-DROP di `afterAll`), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: Lanjut Fase 3 (Dashboard Pengguna lengkap: ringkasan & salinan dokumen PDF read-only, timeline progres kanonik, petunjuk rekening resmi tenant, pengingat H-7/H-3/H-1 di dashboard).
+
+## P-366 | 2026-12-17 | Fase 1 Portal Pengguna & Bank: Event `booking_document_issued`, Jadwal Pembayaran, Role `KEUANGAN`, & Feature Flags
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (Fase 1 selesai; siap lanjut Fase 2–5)
+- Ubah: `db/migrations/0062_booking_lifecycle_and_payment_schedule.sql`, `server/booking-lifecycle.ts`, `server/index.ts`, `server/auth.ts`, `src/data.ts`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/billing/BookingPaymentSchedulePanel.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/superadmin/PlatformFeatureFlagsCard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `tests/booking-lifecycle.test.ts`
+- Alasan/keputusan: Membangun kejadian generik `booking_document_issued` (snapshot `bookings` + generate `payment_schedules` dari `tenant_payment_rules`), pemetaan tahap pipeline tenant ke 5 milestone kanonik (`tenant_milestone_map`), validasi pembayaran khusus `ADMIN`/`KEUANGAN`, serta `platform_feature_flags` (`customer_portal`, `bank_dashboard`) di `SUPERADMIN_IT`.
+- Verifikasi: `rtk bun test tests/booking-lifecycle.test.ts` (6/6 pass), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: Jalankan migrasi `0062` di DB target lalu lanjut Fase 2 (akun global pelanggan, login OTP dashboard, persetujuan tautan developer, & tes RLS ketat).
+- Catatan: Saat ini belum ada bank yang memakai sistem secara langsung, sehingga tahap bank sementara dapat di-overwrite dan fitur Dashboard Bank/Pengguna dapat dinonaktifkan/diaktifkan lewat toggle di Superadmin TI (`platform_feature_flags`).
+
 ## P-365 | 2026-12-17 | Pilih Penempatan SE Lewat Peta Interaktif + Deteksi Lokasi Sekitar Otomatis (`/api/poi/nearby`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

@@ -9,6 +9,9 @@ import {
 } from './components/RoleNotificationCenter';
 
 const PublicHomepageV3 = lazy(() => import('./components/v3/PublicHomepageV3').then((m) => ({ default: m.PublicHomepageV3 })));
+const LoginPage = lazy(() => import('./components/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+const CustomerPortalPage = lazy(() => import('./components/portal/CustomerPortalPage').then((m) => ({ default: m.CustomerPortalPage })));
+const BankDashboardPage = lazy(() => import('./components/bank/BankDashboardPage').then((m) => ({ default: m.BankDashboardPage })));
 const AddSeModal = lazy(() => import('./components/AddSeModal').then((m) => ({ default: m.AddSeModal })));
 const MarketResearchViewer = lazy(() => import('./components/MarketResearchViewer').then((m) => ({ default: m.MarketResearchViewer })));
 const SalesTargetViewer = lazy(() => import('./components/SalesTargetViewer').then((m) => ({ default: m.SalesTargetViewer })));
@@ -429,7 +432,7 @@ export default function App() {
   useEffect(() => {
     const isPublicPath =
       typeof window !== 'undefined' &&
-      /^\/(daftar|checkout|p)(\/|$)/.test(window.location.pathname);
+      /^\/(daftar|checkout|p|login|portal|bank)(\/|$)/.test(window.location.pathname);
     const shouldApplyDark =
       isDarkTheme && viewMode === 'dashboard' && Boolean(authSession) && !isPublicPath;
     document.documentElement.classList.toggle('dark', shouldApplyDark);
@@ -1176,6 +1179,12 @@ export default function App() {
   // Tata letak sederhana memakai "Hari Ini" sebagai beranda (kecuali peran portal khusus).
   // Pemilik Lahan (LANDOWNER) langsung mendarat di Portal KSO (/dashboard).
   useEffect(() => {
+    const isStandalonePublic =
+      typeof window !== 'undefined' &&
+      /^\/(daftar|checkout|p|login|portal|bank|privacy-policy|kebijakan-privasi|terms|terms-of-service|terms-and-conditions|syarat-ketentuan)(\/|$)/.test(
+        window.location.pathname
+      );
+    if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (!simpleLayoutActive) return;
     if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING') && activeView === 'today') {
       setActiveView('dashboard');
@@ -1187,16 +1196,22 @@ export default function App() {
       setActiveView('today');
       navigateToView('today');
     }
-  }, [simpleLayoutActive, activeView, role]);
+  }, [simpleLayoutActive, activeView, role, authSession, viewMode]);
 
   // Peran di luar cakupan (mitra, pemilik lahan, dll) tetap memakai dashboard lama.
   useEffect(() => {
+    const isStandalonePublic =
+      typeof window !== 'undefined' &&
+      /^\/(daftar|checkout|p|login|portal|bank|privacy-policy|kebijakan-privasi|terms|terms-of-service|terms-and-conditions|syarat-ketentuan)(\/|$)/.test(
+        window.location.pathname
+      );
+    if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (simpleLayoutActive) return;
     if (['today', 'approvals', 'guide', 'product', 'files', 'settings'].includes(activeView)) {
       setActiveView('dashboard');
       navigateToView('dashboard');
     }
-  }, [simpleLayoutActive, activeView]);
+  }, [simpleLayoutActive, activeView, authSession, viewMode]);
 
   useEffect(() => {
     saveUnitsForProject(activeProjectId, units);
@@ -1916,6 +1931,44 @@ export default function App() {
   if (typeof window !== 'undefined' && window.location.pathname.startsWith('/p/')) {
     const slug = decodeURIComponent(window.location.pathname.replace(/^\/p\//, '').split('/')[0] || 'the-park-sukoharjo');
     return <PublicProjectSitePage slug={slug} />;
+  }
+
+  if (typeof window !== 'undefined' && (window.location.pathname === '/portal' || window.location.pathname === '/portal/login')) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+        <CustomerPortalPage />
+      </Suspense>
+    );
+  }
+
+  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/bank')) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+        <BankDashboardPage />
+      </Suspense>
+    );
+  }
+
+  if (typeof window !== 'undefined' && window.location.pathname === '/login') {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+        <LoginPage
+          onSuccessStaffLogin={(chosenRole) => {
+            if (chosenRole === 'BANK_STAFF' || chosenRole === 'BANK_ADMIN') {
+              window.location.assign('/bank');
+              return;
+            }
+            const session = loadAuthSession();
+            if (!session) return;
+            clearImpersonatorBackup();
+            setAuthSession(session);
+            setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
+            setViewMode('dashboard');
+            window.history.replaceState({}, '', '/');
+          }}
+        />
+      </Suspense>
+    );
   }
 
   if (viewMode === 'homepage' || !authSession) {

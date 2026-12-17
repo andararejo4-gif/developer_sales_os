@@ -48,6 +48,46 @@ import {
 } from './project-intelligence';
 import { startDriveTokenKeepAliveScheduler } from './gdrive-client';
 import { handleContentBankRoute } from './content-bank-routes';
+import {
+  cancelBookingByDocument,
+  ensureBookingLifecycleTables,
+  ensureDefaultTenantBookingConfig,
+  triggerBookingDocumentIssued,
+  verifyPaymentScheduleItem,
+} from './booking-lifecycle';
+import {
+  getCustomerBookingPdf,
+  getCustomerConsentedBookings,
+  getCustomerFromRequest,
+  listCustomerLinks,
+  loginCustomerByPhone,
+  markCustomerReminderRead,
+  syncAndGetCustomerReminders,
+  updateCustomerLinkConsent,
+  uploadCustomerPaymentProof,
+} from './customer-portal';
+import {
+  addBankStaff,
+  blockTenantByBank,
+  consentKprBankApplication,
+  getBankActorContext,
+  getBankSettingsAndSummary,
+  getPlatformKprOverview,
+  isBankDashboardEnabled,
+  listBankIncomingApplications,
+  listBankStaff,
+  listPublicBankDirectory,
+  onboardBankApplication,
+  overwriteKprApplicationByPlatformAdmin,
+  reviewBankDocumentShare,
+  setTenantBankFavorite,
+  submitMultiBankKprApplication,
+  unblockTenantByBank,
+  updateBankApplicationStage,
+  updateBankSettings,
+  verifyBankByPlatformAdmin,
+  viewBankSignedDocument,
+} from './bank-portal';
 
 const CORE_PROJECT_AI_STAGES = [
   'surat_cinta_99',
@@ -1722,6 +1762,223 @@ const server = http.createServer(async (req, res) => {
   const pathname = parsedUrl.pathname;
 
   try {
+    // 0A. CUSTOMER PORTAL ENDPOINTS (Fase 2: Login Nomor HP + Persetujuan Tautan Developer)
+    if (pathname === '/api/customer/login' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const clientIp = String(req.socket?.remoteAddress || 'unknown');
+      const result = await loginCustomerByPhone({
+        phoneRaw: String(body.phone || ''),
+        ipAddress: clientIp,
+        userAgent: String(req.headers['user-agent'] || ''),
+      });
+      if (!result.ok) {
+        sendJson(res, result.statusCode, { ok: false, error: result.error });
+        return;
+      }
+      sendJson(res, 200, result);
+      return;
+    }
+
+    if (pathname === '/api/customer/me' && req.method === 'GET') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid atau telah berakhir.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, customer });
+      return;
+    }
+
+    if (pathname === '/api/customer/links' && req.method === 'GET') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const links = await listCustomerLinks(customer.id);
+      sendJson(res, 200, { ok: true, links });
+      return;
+    }
+
+    if (pathname === '/api/customer/links/consent' && req.method === 'POST') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const linkId = String(body.linkId || '').trim();
+      const action = String(body.action || 'CONSENT').trim().toUpperCase();
+      if (!linkId || !['CONSENT', 'REVOKE', 'WRONG_OWNER'].includes(action)) {
+        sendJson(res, 400, { ok: false, error: 'linkId dan action (CONSENT / REVOKE / WRONG_OWNER) wajib valid.' });
+        return;
+      }
+      const resConsent = await updateCustomerLinkConsent({
+        customerId: customer.id,
+        linkId,
+        action: action as 'CONSENT' | 'REVOKE' | 'WRONG_OWNER',
+        note: body.note ? String(body.note) : undefined,
+      });
+      if (!resConsent.ok) {
+        sendJson(res, 404, { ok: false, error: resConsent.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, link: resConsent.link });
+      return;
+    }
+
+    if (pathname === '/api/customer/bookings' && req.method === 'GET') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const bookings = await getCustomerConsentedBookings(customer.id);
+      sendJson(res, 200, { ok: true, bookings });
+      return;
+    }
+
+    const pdfMatch = pathname.match(/^\/api\/customer\/bookings\/([^/]+)\/document\.pdf$/);
+    if (pdfMatch && req.method === 'GET') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const bookingId = decodeURIComponent(pdfMatch[1] || '');
+      const pdfRes = await getCustomerBookingPdf(customer.id, bookingId);
+      if (!pdfRes.ok) {
+        sendJson(res, 404, { ok: false, error: pdfRes.error });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `inline; filename="${pdfRes.filename}"`,
+        'Content-Length': String(pdfRes.buffer.length),
+      });
+      res.end(pdfRes.buffer);
+      return;
+    }
+
+    if (pathname === '/api/customer/payments/proof' && req.method === 'POST') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const scheduleId = String(body.scheduleId || '').trim();
+      const fileDataUrl = String(body.fileDataUrl || '').trim();
+      if (!scheduleId || !fileDataUrl) {
+        sendJson(res, 400, { ok: false, error: 'scheduleId dan file bukti transfer wajib diisi.' });
+        return;
+      }
+      const uploadRes = await uploadCustomerPaymentProof({
+        customerId: customer.id,
+        scheduleId,
+        fileDataUrl,
+        mimeType: body.mimeType ? String(body.mimeType) : undefined,
+        notes: body.notes ? String(body.notes) : undefined,
+      });
+      if (!uploadRes.ok) {
+        sendJson(res, 400, { ok: false, error: uploadRes.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, schedule: uploadRes.schedule });
+      return;
+    }
+
+    if (pathname === '/api/customer/reminders' && req.method === 'GET') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const reminders = await syncAndGetCustomerReminders(customer.id);
+      sendJson(res, 200, { ok: true, reminders });
+      return;
+    }
+
+    if (pathname === '/api/customer/reminders/read' && req.method === 'POST') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      if (body.reminderId) {
+        await markCustomerReminderRead(customer.id, String(body.reminderId));
+      }
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/customer/kpr-consents' && req.method === 'GET') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const apps = await sql`
+        SELECT ka.id, ka.booking_id, ka.tenant_id, ka.unit_code, ka.plafond_idr, ka.status,
+               ka.bank_stage, ka.customer_consent_at, ka.is_selected_by_customer,
+               bk.name AS bank_name, bk.bank_type, t.company_name AS developer_name
+        FROM sales_os.kpr_applications ka
+        JOIN sales_os.customer_links cl
+          ON cl.booking_id = ka.booking_id
+         AND cl.customer_id = ${customer.id}::uuid
+         AND cl.consent_at IS NOT NULL
+         AND cl.revoked_at IS NULL
+        JOIN sales_os.banks bk ON bk.id = ka.bank_id
+        LEFT JOIN sales_os.tenants t ON t.tenant_id = ka.tenant_id
+        ORDER BY ka.submitted_at DESC
+      `;
+      sendJson(res, 200, { ok: true, applications: apps });
+      return;
+    }
+
+    if (pathname === '/api/customer/kpr-consents' && req.method === 'POST') {
+      const customer = await getCustomerFromRequest(req);
+      if (!customer) {
+        sendJson(res, 401, { ok: false, error: 'Sesi pelanggan tidak valid.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const resConsent = await consentKprBankApplication({
+        customerId: customer.id,
+        applicationId: String(body.applicationId || '').trim(),
+        approve: Boolean(body.approve),
+      });
+      if (!resConsent.ok) {
+        sendJson(res, 400, { ok: false, error: resConsent.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, application: resConsent.application });
+      return;
+    }
+
+    if (pathname === '/api/banks/onboard' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const resOnboard = await onboardBankApplication({
+        bankCode: String(body.bankCode || ''),
+        name: String(body.name || ''),
+        bankType: (String(body.bankType || 'BANK_UMUM').toUpperCase() as any),
+        serviceAreas: Array.isArray(body.serviceAreas) ? body.serviceAreas.map(String) : ['Nasional'],
+        kprProducts: Array.isArray(body.kprProducts) ? body.kprProducts.map(String) : ['KPR Komersial'],
+        officialContact: String(body.officialContact || ''),
+        licenseNumber: String(body.licenseNumber || ''),
+        adminName: String(body.adminName || ''),
+        adminEmail: String(body.adminEmail || ''),
+        adminPassword: String(body.adminPassword || ''),
+      });
+      if (!resOnboard.ok) {
+        sendJson(res, 400, { ok: false, error: resOnboard.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, bank: resOnboard.bank });
+      return;
+    }
+
     // 0. AUTHENTICATION ENDPOINTS (Server-side session + TOTP 2FA, F91)
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const body = await readJsonBody(req);
@@ -11696,7 +11953,27 @@ const server = http.createServer(async (req, res) => {
           units: prepared.unitsSnapshot.map((u: any) => u.unitCode),
         },
       });
-      sendJson(res, 200, { ok: true, document: saved[0] });
+      // Kejadian generik Fase 1: booking_document_issued -> snapshot booking & jadwal pembayaran
+      const lifecycleResult = await triggerBookingDocumentIssued({
+        tenantId: user.tenantId,
+        projectId,
+        leadId,
+        documentId: String(saved[0].id),
+        documentNumber: spkbNumber,
+        templateCode: 'BOOKING_DOC',
+        unitCode: vaultUnitLabel,
+        paymentMethod: prepared.method,
+        tenorMonths: prepared.tenorMonths,
+        priceSnapshotIdr: prepared.priceIdr,
+        buyerName: vaultLeadName,
+        buyerPhoneRaw: String(docPayload.buyerPhone || ''),
+        buyerNik: String(docPayload.buyerNik || ''),
+        buyerAddress: String(docPayload.buyerAddress || ''),
+        unitsSnapshot: prepared.unitsSnapshot,
+        issuedAt,
+        issuedBy: user.email,
+      });
+      sendJson(res, 200, { ok: true, document: saved[0], lifecycle: lifecycleResult });
       return;
     }
 
@@ -11939,7 +12216,541 @@ const server = http.createServer(async (req, res) => {
         summary: `Batalkan SPKB ${String(rows[0].spkb_number || '')}`,
         details: { entity: 'SPKB_DOCUMENT', leadId, reason },
       });
+      await cancelBookingByDocument(user.tenantId, leadId, reason);
       sendJson(res, 200, { ok: true, document: rows[0] });
+      return;
+    }
+
+    // ========================================================================
+    // FASE 1: KONFIGURASI MILESTONE, ATURAN JADWAL, BOOKING & VALIDASI BAYAR
+    // ========================================================================
+    if (pathname === '/api/booking-lifecycle/config' && req.method === 'GET') {
+      await ensureDefaultTenantBookingConfig(user.tenantId);
+      const [milestones, templates, paymentRules] = await Promise.all([
+        sql`
+          SELECT tenant_stage, stage_label, canonical_milestone, display_order
+          FROM sales_os.tenant_milestone_map
+          WHERE tenant_id = ${user.tenantId}
+          ORDER BY display_order ASC, tenant_stage ASC
+        `,
+        sql`
+          SELECT id, template_code, template_name, trigger_event, header_config, fields_config, is_active
+          FROM sales_os.tenant_document_templates
+          WHERE tenant_id = ${user.tenantId}
+          ORDER BY created_at ASC
+        `,
+        sql`
+          SELECT id, payment_method, rule_name, schedule_items, reminder_days_before, is_active
+          FROM sales_os.tenant_payment_rules
+          WHERE tenant_id = ${user.tenantId}
+          ORDER BY payment_method ASC
+        `,
+      ]);
+      sendJson(res, 200, { ok: true, milestones, templates, paymentRules });
+      return;
+    }
+
+    if (pathname === '/api/booking-lifecycle/config' && req.method === 'PUT') {
+      if (!['ADMIN', 'KEUANGAN', 'SM', 'DIREKSI', 'IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Tidak memiliki izin mengubah konfigurasi booking.' });
+        return;
+      }
+      await ensureDefaultTenantBookingConfig(user.tenantId);
+      const body = await readJsonBody(req);
+      if (Array.isArray(body.milestones)) {
+        for (const m of body.milestones) {
+          const tenantStage = String(m.tenant_stage || m.tenantStage || '').trim();
+          const canonical = String(m.canonical_milestone || m.canonicalMilestone || '').trim();
+          const stageLabel = String(m.stage_label || m.stageLabel || tenantStage).trim();
+          const displayOrder = Number(m.display_order ?? m.displayOrder ?? 0);
+          if (!tenantStage || !['pra_booking', 'booking', 'proses_dp_kpr', 'akad_lunas', 'batal'].includes(canonical)) {
+            continue;
+          }
+          await sql`
+            INSERT INTO sales_os.tenant_milestone_map (
+              tenant_id, tenant_stage, stage_label, canonical_milestone, display_order, updated_by, updated_at
+            ) VALUES (
+              ${user.tenantId}, ${tenantStage}, ${stageLabel}, ${canonical}, ${displayOrder}, ${user.email}, NOW()
+            )
+            ON CONFLICT (tenant_id, tenant_stage) DO UPDATE SET
+              stage_label = EXCLUDED.stage_label,
+              canonical_milestone = EXCLUDED.canonical_milestone,
+              display_order = EXCLUDED.display_order,
+              updated_by = EXCLUDED.updated_by,
+              updated_at = NOW()
+          `;
+        }
+      }
+      if (Array.isArray(body.paymentRules)) {
+        for (const r of body.paymentRules) {
+          const method = String(r.payment_method || r.paymentMethod || '').trim().toUpperCase();
+          const ruleName = String(r.rule_name || r.ruleName || method).trim();
+          const scheduleItems = Array.isArray(r.schedule_items || r.scheduleItems)
+            ? (r.schedule_items || r.scheduleItems)
+            : [];
+          if (!method) continue;
+          await sql`
+            INSERT INTO sales_os.tenant_payment_rules (
+              tenant_id, payment_method, rule_name, schedule_items, updated_by, updated_at
+            ) VALUES (
+              ${user.tenantId}, ${method}, ${ruleName}, ${sql.json(scheduleItems)}, ${user.email}, NOW()
+            )
+            ON CONFLICT (tenant_id, payment_method) DO UPDATE SET
+              rule_name = EXCLUDED.rule_name,
+              schedule_items = EXCLUDED.schedule_items,
+              updated_by = EXCLUDED.updated_by,
+              updated_at = NOW()
+          `;
+        }
+      }
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/bookings' && req.method === 'GET') {
+      await ensureBookingLifecycleTables();
+      const projectIdFilter = String(url.searchParams.get('projectId') || '').trim();
+      const bookingRows = projectIdFilter
+        ? await sql`
+            SELECT b.*, pl.stage AS current_pipeline_stage
+            FROM sales_os.bookings b
+            LEFT JOIN sales_os.pipeline_leads pl
+              ON pl.tenant_id = b.tenant_id AND pl.id::text = b.lead_id
+            WHERE b.tenant_id = ${user.tenantId} AND b.project_id = ${projectIdFilter}
+            ORDER BY b.issued_at DESC
+          `
+        : await sql`
+            SELECT b.*, pl.stage AS current_pipeline_stage
+            FROM sales_os.bookings b
+            LEFT JOIN sales_os.pipeline_leads pl
+              ON pl.tenant_id = b.tenant_id AND pl.id::text = b.lead_id
+            WHERE b.tenant_id = ${user.tenantId}
+            ORDER BY b.issued_at DESC
+          `;
+      const bookingIds = bookingRows.map((b) => String(b.id));
+      const scheduleRows = bookingIds.length
+        ? await sql`
+            SELECT * FROM sales_os.payment_schedules
+            WHERE tenant_id = ${user.tenantId} AND booking_id = ANY(${bookingIds}::uuid[])
+            ORDER BY sequence_no ASC, due_date ASC
+          `
+        : [];
+      const schedulesByBooking = new Map<string, any[]>();
+      for (const s of scheduleRows) {
+        const bid = String(s.booking_id);
+        const list = schedulesByBooking.get(bid) || [];
+        list.push(s);
+        schedulesByBooking.set(bid, list);
+      }
+      const items = bookingRows.map((b) => ({
+        ...b,
+        schedules: schedulesByBooking.get(String(b.id)) || [],
+      }));
+      sendJson(res, 200, { ok: true, bookings: items });
+      return;
+    }
+
+    if (pathname === '/api/bookings/payments/verify' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const scheduleId = String(body.scheduleId || '').trim();
+      const decision = String(body.decision || '').trim().toUpperCase();
+      if (!scheduleId || !['TERVERIFIKASI', 'PERLU_DICEK_ULANG'].includes(decision)) {
+        sendJson(res, 400, { ok: false, error: 'scheduleId dan decision (TERVERIFIKASI / PERLU_DICEK_ULANG) wajib diisi.' });
+        return;
+      }
+      const result = await verifyPaymentScheduleItem({
+        tenantId: user.tenantId,
+        scheduleId,
+        decision: decision as 'TERVERIFIKASI' | 'PERLU_DICEK_ULANG',
+        paidAmountIdr: body.paidAmountIdr != null ? Number(body.paidAmountIdr) : undefined,
+        rejectReason: body.rejectReason ? String(body.rejectReason) : undefined,
+        note: body.note ? String(body.note) : undefined,
+        actorEmail: user.email,
+        actorRole: user.role,
+      });
+      if (!result.ok) {
+        sendJson(res, result.error?.includes('Hanya peran') ? 403 : 400, { ok: false, error: result.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, schedule: result.schedule });
+      return;
+    }
+
+    if (pathname === '/api/platform/feature-flags' && req.method === 'GET') {
+      await ensureBookingLifecycleTables();
+      const flags = await sql`
+        SELECT feature_key, is_enabled, description, updated_by, updated_at
+        FROM sales_os.platform_feature_flags
+        ORDER BY feature_key ASC
+      `;
+      sendJson(res, 200, { ok: true, flags });
+      return;
+    }
+
+    if (pathname === '/api/platform/feature-flags' && req.method === 'PUT') {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Superadmin TI / Superadmin yang dapat mengubah toggle fitur platform.' });
+        return;
+      }
+      await ensureBookingLifecycleTables();
+      const body = await readJsonBody(req);
+      const featureKey = String(body.featureKey || '').trim();
+      if (!featureKey) {
+        sendJson(res, 400, { ok: false, error: 'featureKey wajib diisi.' });
+        return;
+      }
+      const isEnabled = Boolean(body.isEnabled);
+      const rows = await sql`
+        UPDATE sales_os.platform_feature_flags
+        SET is_enabled = ${isEnabled}, updated_by = ${user.email}, updated_at = NOW()
+        WHERE feature_key = ${featureKey}
+        RETURNING *
+      `;
+      if (!rows[0]) {
+        sendJson(res, 404, { ok: false, error: 'Feature flag tidak ditemukan.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, flag: rows[0] });
+      return;
+    }
+
+    // ========================================================================
+    // FASE 4: DIREKTORI BANK GLOBAL, MULTI-BANK KPR, & DASHBOARD BANK
+    // ========================================================================
+    if (pathname === '/api/banks/directory' && req.method === 'GET') {
+      const banks = await listPublicBankDirectory({
+        tenantId: user.tenantId,
+        bankType: url.searchParams.get('bankType') || undefined,
+        area: url.searchParams.get('area') || undefined,
+      });
+      const enabled = await isBankDashboardEnabled();
+      sendJson(res, 200, { ok: true, enabled, banks });
+      return;
+    }
+
+    if (pathname === '/api/banks/favorite' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      const bankId = String(body.bankId || '').trim();
+      if (!bankId) {
+        sendJson(res, 400, { ok: false, error: 'bankId wajib diisi.' });
+        return;
+      }
+      await setTenantBankFavorite(user.tenantId, bankId, Boolean(body.isFavorite));
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/kpr/multi-bank' && req.method === 'GET') {
+      const projectIdFilter = String(url.searchParams.get('projectId') || '').trim();
+      const apps = projectIdFilter
+        ? await sql`
+            SELECT ka.*, bk.name AS bank_name, bk.bank_type
+            FROM sales_os.kpr_applications ka
+            JOIN sales_os.banks bk ON bk.id = ka.bank_id
+            WHERE ka.tenant_id = ${user.tenantId} AND ka.project_id = ${projectIdFilter}
+            ORDER BY ka.submitted_at DESC
+          `
+        : await sql`
+            SELECT ka.*, bk.name AS bank_name, bk.bank_type
+            FROM sales_os.kpr_applications ka
+            JOIN sales_os.banks bk ON bk.id = ka.bank_id
+            WHERE ka.tenant_id = ${user.tenantId}
+            ORDER BY ka.submitted_at DESC
+          `;
+      sendJson(res, 200, { ok: true, applications: apps });
+      return;
+    }
+
+    if (pathname === '/api/kpr/multi-bank/submit' && req.method === 'POST') {
+      if (!['ADMIN', 'SM', 'DIREKSI', 'SE'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Peran Anda tidak diizinkan mengajukan KPR ke bank.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const bookingId = String(body.bookingId || '').trim();
+      const bankId = String(body.bankId || '').trim();
+      if (!bookingId || !bankId) {
+        sendJson(res, 400, { ok: false, error: 'bookingId dan bankId wajib diisi.' });
+        return;
+      }
+      const resSubmit = await submitMultiBankKprApplication({
+        tenantId: user.tenantId,
+        projectId: String(body.projectId || ''),
+        bookingId,
+        bankId,
+        plafondIdr: body.plafondIdr != null ? Number(body.plafondIdr) : undefined,
+        actorEmail: user.email,
+        actorRole: user.role,
+      });
+      if (!resSubmit.ok) {
+        sendJson(res, 400, { ok: false, error: resSubmit.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, application: resSubmit.application, sharedCount: resSubmit.sharedCount });
+      return;
+    }
+
+    if (pathname === '/api/platform/banks' && req.method === 'GET') {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Akses khusus Admin Platform.' });
+        return;
+      }
+      const banks = await sql`
+        SELECT id, bank_code, name, bank_type, service_areas, kpr_products, verification_status,
+               is_accepting_submissions, official_contact, license_number, verified_by, verified_at, created_at
+        FROM sales_os.banks
+        ORDER BY created_at DESC
+      `;
+      sendJson(res, 200, { ok: true, banks });
+      return;
+    }
+
+    if (pathname === '/api/platform/banks/verify' && req.method === 'POST') {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin Platform yang dapat memverifikasi bank.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const bankId = String(body.bankId || '').trim();
+      const status = String(body.status || '').toUpperCase();
+      if (!bankId || !['VERIFIED', 'SUSPENDED'].includes(status)) {
+        sendJson(res, 400, { ok: false, error: 'bankId dan status (VERIFIED / SUSPENDED) wajib diisi.' });
+        return;
+      }
+      const resVer = await verifyBankByPlatformAdmin({
+        bankId,
+        status: status as 'VERIFIED' | 'SUSPENDED',
+        actorEmail: user.email,
+      });
+      if (!resVer.ok) {
+        sendJson(res, 404, { ok: false, error: 'Bank tidak ditemukan.' });
+        return;
+      }
+      sendJson(res, 200, { ok: true, bank: resVer.bank });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/applications' && req.method === 'GET') {
+      const enabled = await isBankDashboardEnabled();
+      if (!enabled) {
+        sendJson(res, 403, { ok: false, error: 'Dashboard Bank sedang dinonaktifkan oleh Superadmin TI.' });
+        return;
+      }
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor) {
+        sendJson(res, 403, { ok: false, error: 'Akun ini tidak terdaftar sebagai staf/admin Bank/BPR.' });
+        return;
+      }
+      const applications = await listBankIncomingApplications(bankActor.bankId);
+      sendJson(res, 200, { ok: true, bank: bankActor, applications });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/document' && req.method === 'GET') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor) {
+        sendJson(res, 403, { ok: false, error: 'Akses ditolak.' });
+        return;
+      }
+      const token = String(url.searchParams.get('token') || '').trim();
+      if (!token) {
+        sendJson(res, 400, { ok: false, error: 'Token dokumen wajib diisi.' });
+        return;
+      }
+      const clientIp = String(req.socket?.remoteAddress || 'unknown');
+      const docRes = await viewBankSignedDocument({
+        signedToken: token,
+        bankId: bankActor.bankId,
+        bankName: bankActor.bankName,
+        actorEmail: user.email,
+        actorRole: bankActor.role,
+        ipAddress: clientIp,
+      });
+      if (!docRes.ok) {
+        sendJson(res, 403, { ok: false, error: docRes.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, document: docRes.document });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/review-document' && req.method === 'POST') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor) {
+        sendJson(res, 403, { ok: false, error: 'Akses ditolak.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const shareId = String(body.shareId || '').trim();
+      const decision = String(body.decision || '').toUpperCase();
+      if (!shareId || !['DITERIMA', 'DITOLAK', 'MINTA_REVISI'].includes(decision)) {
+        sendJson(res, 400, { ok: false, error: 'shareId dan decision (DITERIMA / DITOLAK / MINTA_REVISI) wajib valid.' });
+        return;
+      }
+      const revRes = await reviewBankDocumentShare({
+        bankId: bankActor.bankId,
+        shareId,
+        decision: decision as 'DITERIMA' | 'DITOLAK' | 'MINTA_REVISI',
+        notes: String(body.notes || ''),
+        actorEmail: user.email,
+        actorRole: bankActor.role,
+      });
+      if (!revRes.ok) {
+        sendJson(res, 400, { ok: false, error: revRes.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, review: revRes.review });
+      return;
+    }
+
+    // FASE 5: TAHAP KPR BANK, PENGATURAN BANK, STAF (MAKS 3), & ADMIN PLATFORM
+    if (pathname === '/api/bank-portal/applications/stage' && req.method === 'POST') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor) {
+        sendJson(res, 403, { ok: false, error: 'Hanya akun Bank/BPR yang boleh memperbarui tahap KPR.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const resStage = await updateBankApplicationStage({
+        bankId: bankActor.bankId,
+        applicationId: String(body.applicationId || '').trim(),
+        bankStage: String(body.bankStage || ''),
+        status: body.status ? (String(body.status).toUpperCase() as any) : undefined,
+        rejectionReason: body.rejectionReason ? String(body.rejectionReason) : undefined,
+        actorEmail: user.email,
+        actorRole: bankActor.role,
+      });
+      if (!resStage.ok) {
+        sendJson(res, 400, { ok: false, error: resStage.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, application: resStage.application });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/settings' && req.method === 'GET') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor) {
+        sendJson(res, 403, { ok: false, error: 'Akses khusus akun Bank/BPR.' });
+        return;
+      }
+      const data = await getBankSettingsAndSummary(bankActor.bankId);
+      sendJson(res, 200, { ok: true, ...data });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/settings' && req.method === 'PUT') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor || bankActor.role !== 'BANK_ADMIN') {
+        sendJson(res, 403, { ok: false, error: 'Hanya BANK_ADMIN yang dapat mengubah pengaturan bank.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const resSet = await updateBankSettings({
+        bankId: bankActor.bankId,
+        isAcceptingSubmissions: body.isAcceptingSubmissions,
+        serviceAreas: Array.isArray(body.serviceAreas) ? body.serviceAreas.map(String) : undefined,
+        requiredDocTypes: Array.isArray(body.requiredDocTypes) ? body.requiredDocTypes.map(String) : undefined,
+        bankStages: Array.isArray(body.bankStages) ? body.bankStages.map(String) : undefined,
+      });
+      sendJson(res, resSet.ok ? 200 : 404, resSet);
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/staff' && req.method === 'GET') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor || bankActor.role !== 'BANK_ADMIN') {
+        sendJson(res, 403, { ok: false, error: 'Hanya BANK_ADMIN yang dapat mengelola staf bank.' });
+        return;
+      }
+      const staff = await listBankStaff(bankActor.bankId);
+      sendJson(res, 200, { ok: true, staff });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/staff' && req.method === 'POST') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor || bankActor.role !== 'BANK_ADMIN') {
+        sendJson(res, 403, { ok: false, error: 'Hanya BANK_ADMIN yang dapat menambah staf bank.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const resAdd = await addBankStaff({
+        bankId: bankActor.bankId,
+        name: String(body.name || ''),
+        email: String(body.email || ''),
+        password: String(body.password || ''),
+      });
+      if (!resAdd.ok) {
+        sendJson(res, 400, { ok: false, error: resAdd.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, staff: resAdd.staff });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/blocks' && req.method === 'POST') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor || bankActor.role !== 'BANK_ADMIN') {
+        sendJson(res, 403, { ok: false, error: 'Hanya BANK_ADMIN yang dapat memblokir tenant.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const resBlk = await blockTenantByBank({
+        bankId: bankActor.bankId,
+        tenantId: String(body.tenantId || ''),
+        reason: String(body.reason || ''),
+        actorEmail: user.email,
+      });
+      if (!resBlk.ok) {
+        sendJson(res, 400, { ok: false, error: resBlk.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/bank-portal/blocks' && req.method === 'DELETE') {
+      const bankActor = await getBankActorContext(user.email);
+      if (!bankActor || bankActor.role !== 'BANK_ADMIN') {
+        sendJson(res, 403, { ok: false, error: 'Hanya BANK_ADMIN yang dapat membuka blokir tenant.' });
+        return;
+      }
+      const tenantIdToUnblock = String(url.searchParams.get('tenantId') || '').trim();
+      await unblockTenantByBank(bankActor.bankId, tenantIdToUnblock, user.email);
+      sendJson(res, 200, { ok: true });
+      return;
+    }
+
+    if (pathname === '/api/platform/kpr-overview' && req.method === 'GET') {
+      if (!['SUPERADMIN_TI', 'SUPERADMIN'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Akses khusus Admin Platform.' });
+        return;
+      }
+      const overview = await getPlatformKprOverview();
+      sendJson(res, 200, { ok: true, ...overview });
+      return;
+    }
+
+    if (pathname === '/api/platform/kpr-overwrite' && req.method === 'POST') {
+      if (!['SUPERADMIN_TI', 'SUPERADMIN'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Superadmin TI yang dapat melakukan overwrite sementara.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const resOw = await overwriteKprApplicationByPlatformAdmin({
+        applicationId: String(body.applicationId || '').trim(),
+        bankStage: String(body.bankStage || 'Tahap KPR'),
+        status: String(body.status || 'DALAM_REVIEW_BANK'),
+        note: String(body.note || ''),
+        actorEmail: user.email,
+        actorRole: user.role,
+      });
+      if (!resOw.ok) {
+        sendJson(res, 400, { ok: false, error: resOw.error });
+        return;
+      }
+      sendJson(res, 200, { ok: true, application: resOw.application });
       return;
     }
 
