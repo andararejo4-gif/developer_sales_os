@@ -3180,11 +3180,11 @@ export default function App() {
               </button>
               <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar text-[11px]">
                 {[
+                  { id: 'playbook' as const, label: 'Playbook' },
                   { id: 'surat_cinta' as const, label: 'Surat Cinta' },
                   { id: 'riset' as const, label: 'Riset Pasar' },
                   { id: 'target' as const, label: 'Target Penjualan' },
                   { id: 'kalender' as const, label: 'Kalender Konten' },
-                  { id: 'playbook' as const, label: 'Playbook' },
                   { id: 'rute' as const, label: 'Rute Harian' },
                 ].map((sub) => (
                   <button

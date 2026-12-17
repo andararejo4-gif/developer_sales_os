@@ -7,7 +7,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai
 - Ubah: `src/App.tsx`, `src/components/mobile/MobileMoreSheet.tsx`
-- Alasan/keputusan: Menghapus item sidebar terpisah (`Riset Pasar`, `Target Penjualan`, `Kalender Konten`, `Surat Cinta Keunggulan`, `Rute Harian`) dari menu SE & Materi/Pengaturan (desktop + mobile `MobileMoreSheet`) karena keenam modul sudah tersedia dalam tab switcher di atas halaman `Playbook`. Rute URL langsung, `JalurProyek`, dan menu eksternal `Keunggulan Unit` tetap berjalan normal.
+- Alasan/keputusan: Menghapus item sidebar terpisah (`Riset Pasar`, `Target Penjualan`, `Kalender Konten`, `Surat Cinta Keunggulan`, `Rute Harian`) dari menu SE & Materi/Pengaturan (desktop + mobile `MobileMoreSheet`) karena keenam modul sudah tersedia dalam tab switcher di atas halaman `Playbook`, serta memindahkan tab `Playbook` ke urutan paling awal. Rute URL langsung, `JalurProyek`, dan menu eksternal `Keunggulan Unit` tetap berjalan normal.
 - Verifikasi: `rtk bun run typecheck`, `rtk bun run build`
 - Berikutnya: -
 
