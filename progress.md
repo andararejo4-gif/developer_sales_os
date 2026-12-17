@@ -3,6 +3,46 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-377 | 2026-12-17 | [Sync IT-kantor P-370] Fase 5 Portal Pengguna & Bank: Tahap KPR Bank, Pengaturan Bank & Staf (Maks 3), Ringkasan Bank, & Overwrite Superadmin TI
+- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Status: selesai (ter-merge ke `main`; migrasi `0062`–`0066` siap dijalankan saat deploy)
+- Ubah: `db/migrations/0066_bank_stages_and_platform_admin.sql`, `server/bank-portal.ts`, `server/index.ts`, `src/components/bank/BankSettingsAndSummaryPanel.tsx`, `src/components/bank/BankDashboardPage.tsx`, `src/components/superadmin/PlatformBankControlCard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `tests/phase5-bank-governance.test.ts`
+- Alasan/keputusan: Menyelesaikan pelacakan tahap KPR hanya oleh akun bank (fallback `"Tahap KPR"`), pengaturan bank (`is_accepting_submissions`, wilayah, tahap KPR), kelola `BANK_STAFF` maks 3 per bank, blokir tenant, ringkasan bank, verifikasi bank & metrik agregat tanpa dokumen pribadi di `SUPERADMIN_TI` + tombol Overwrite Sementara.
+- Verifikasi: `rtk bun test`, `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`
+- Berikutnya: -
+
+## P-376 | 2026-12-17 | [Sync IT-kantor P-369] Fase 4 Direktori Bank Global & Dashboard Bank (`/bank`), Multi-Bank KPR, Signed URL 30 Hari, & Fix Tombol Masuk `/login`
+- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Status: selesai (ter-merge ke `main`)
+- Ubah: `db/migrations/0065_bank_directory_and_kpr_review.sql`, `server/bank-portal.ts`, `server/index.ts`, `server/auth.ts`, `src/data.ts`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/bank/BankDashboardPage.tsx`, `src/components/bank/MultiBankDirectoryPanel.tsx`, `src/components/BankSubmissionWorkflowPage.tsx`, `src/components/portal/CustomerPortalPage.tsx`, `src/components/v3/RailNavV3.tsx`, `src/App.tsx`, `tests/rls-bank-isolation.test.ts`
+- Alasan/keputusan: Membangun Direktori Bank/BPR global terverifikasi, role `BANK_STAFF` & `BANK_ADMIN`, pengajuan paralel multi-bank, persetujuan berbagi dokumen KPR oleh pembeli, signed URL 30 hari ber-watermark, review 2 lapis, & perbaikan tombol `Masuk` ke `/login`.
+- Verifikasi: Terverifikasi di `IT-kantor` (`8464857`) & merge bersih ke `main`.
+- Berikutnya: -
+
+## P-375 | 2026-12-17 | [Sync IT-kantor P-368] Fase 3 Portal Pengguna: Timeline Progres, Salinan PDF Server, Rekening Resmi, Bukti Transfer, & Pengingat In-App
+- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Status: selesai (ter-merge ke `main`)
+- Ubah: `db/migrations/0064_customer_branding_and_reminders.sql`, `server/customer-portal.ts`, `server/index.ts`, `src/components/portal/CustomerPortalPage.tsx`, `src/components/v3/PublicHomepageV3.tsx`, `tests/customer-portal-phase3.test.ts`
+- Alasan/keputusan: Mengganti `LoginModal` ke `/login`, menambah `tenant_branding` & `reminders` in-app, generator PDF 1.4 read-only di server, upload bukti transfer pembeli, serta petunjuk rekening resmi per tenant.
+- Verifikasi: Terverifikasi di `IT-kantor` (`8464857`) & merge bersih ke `main`.
+- Berikutnya: -
+
+## P-374 | 2026-12-17 | [Sync IT-kantor P-367] Fase 2 Portal Pengguna & Bank: Akun Global Pelanggan (Nomor HP), Halaman Login Penuh, Persetujuan Tautan, Enkripsi PII & RLS Ketat
+- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Status: selesai (ter-merge ke `main`)
+- Ubah: `db/migrations/0063_customer_accounts_links_and_rls.sql`, `server/customer-portal.ts`, `server/booking-lifecycle.ts`, `server/index.ts`, `src/components/auth/LoginPage.tsx`, `src/components/portal/CustomerPortalPage.tsx`, `src/App.tsx`, `tests/rls-customer-isolation.test.ts`
+- Alasan/keputusan: Akun global pelanggan berbasis nomor HP E.164, halaman login penuh (`/login` & `/portal/login`), layar persetujuan tautan (`customer_links`), enkripsi NIK & alamat, serta RLS ketat lintas pelanggan & tenant.
+- Verifikasi: Terverifikasi di `IT-kantor` (`8464857`) & merge bersih ke `main`.
+- Berikutnya: -
+
+## P-373 | 2026-12-17 | [Sync IT-kantor P-366] Fase 1 Portal Pengguna & Bank: Event `booking_document_issued`, Jadwal Pembayaran, Role `KEUANGAN`, & Feature Flags
+- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Status: selesai (ter-merge ke `main`)
+- Ubah: `db/migrations/0062_booking_lifecycle_and_payment_schedule.sql`, `server/booking-lifecycle.ts`, `server/index.ts`, `server/auth.ts`, `src/data.ts`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/billing/BookingPaymentSchedulePanel.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/superadmin/PlatformFeatureFlagsCard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `tests/booking-lifecycle.test.ts`
+- Alasan/keputusan: Event `booking_document_issued`, `payment_schedules`, pemetaan milestone kanonik, role `KEUANGAN`, serta `platform_feature_flags` (`customer_portal`, `bank_dashboard`).
+- Verifikasi: Terverifikasi di `IT-kantor` (`8464857`) & merge bersih ke `main`.
+- Berikutnya: -
+
 ## P-372 | 2026-12-17 | Tingkatkan Fokus Edukasi `SPLIT_THIS_OR_THAT` (Dilema Pembeli Berkelas, Pertanyaan Edukatif, Strip Insight, & Guard Anti-Ejekan)
 - Oleh: Alexander (Hades/Main)
 - Status: selesai (terverifikasi 16/16 test pass, push `origin/main`, & deploy `hades`)

@@ -126,12 +126,16 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
               <kbd className="hidden lg:inline font-mono text-[10px] text-[#0B3D2E]">⌘K</kbd>
             </button>
 
-            <button
-              onClick={onOpenLogin}
+            <a
+              href="/login"
+              onClick={(e) => {
+                e.preventDefault();
+                onOpenLogin();
+              }}
               className="hidden md:inline-flex min-h-[38px] px-3.5 rounded-lg border border-[#CFE1D5] bg-white text-[#0B3D2E] text-xs font-semibold hover:bg-[#F6FAF7] transition-colors cursor-pointer items-center justify-center"
             >
               Masuk
-            </button>
+            </a>
 
             <button
               onClick={onOpenWizard}
@@ -171,12 +175,16 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
           >
             <Search className="size-4" />
           </button>
-          <button
-            onClick={onOpenLogin}
-            className="min-h-[44px] px-3 rounded-lg border border-[#CFE1D5] bg-white text-xs font-bold text-[#0B3D2E] cursor-pointer"
+          <a
+            href="/login"
+            onClick={(e) => {
+              e.preventDefault();
+              onOpenLogin();
+            }}
+            className="min-h-[44px] px-3 rounded-lg border border-[#CFE1D5] bg-white text-xs font-bold text-[#0B3D2E] cursor-pointer inline-flex items-center justify-center"
           >
             Masuk
-          </button>
+          </a>
         </div>
       </header>
 

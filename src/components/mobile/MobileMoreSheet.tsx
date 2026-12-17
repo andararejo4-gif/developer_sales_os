@@ -139,6 +139,15 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Verifikasi Booking H+1', href: '#booking-pipeline', icon: CheckCircle2 },
       { label: 'Checklist KPR & Multi-Bank', href: '#dokumen-kpr', icon: FileText },
     ],
+    KEUANGAN: [
+      { label: 'Jadwal & Validasi Pembayaran', href: '#transaksi', icon: ReceiptText },
+    ],
+    BANK_STAFF: [
+      { label: 'Dashboard Bank/BPR', href: '/bank', icon: Landmark },
+    ],
+    BANK_ADMIN: [
+      { label: 'Dashboard Bank/BPR', href: '/bank', icon: Landmark },
+    ],
     IT: [
       { label: 'Permission Fitur Pengguna', href: '#it-permissions', icon: ShieldCheck },
       { label: 'Knowledge AI Terpusat', href: '#it-knowledge', icon: Database },

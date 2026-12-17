@@ -7,6 +7,9 @@ export type RoleKey =
   | 'SM'
   | 'DIREKSI'
   | 'ADMIN'
+  | 'KEUANGAN'
+  | 'BANK_STAFF'
+  | 'BANK_ADMIN'
   | 'IT'
   | 'DIGITAL_MARKETING'
   | 'SUPERADMIN'
@@ -77,6 +80,36 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     avatarText: 'SR',
     badge: 'Admin Sales · Verifikasi & Legal',
     proyek: 'PT Andara Rejo Makmur',
+  },
+  KEUANGAN: {
+    name: 'Rina Kusuma',
+    role: 'KEUANGAN',
+    roleLabel: 'Staf Keuangan & Rekonsiliasi',
+    email: 'keuangan@andararejomakmur.co.id',
+    noWa: '+6281122334425',
+    avatarText: 'RK',
+    badge: 'Keuangan · Validasi Pembayaran & Mutasi',
+    proyek: 'PT Andara Rejo Makmur',
+  },
+  BANK_STAFF: {
+    name: 'Analis KPR (Demo Bank)',
+    role: 'BANK_STAFF',
+    roleLabel: 'Staf Review KPR Bank/BPR',
+    email: 'bank.staff@bankdemo.example',
+    noWa: '+6281100001001',
+    avatarText: 'BS',
+    badge: 'Bank Staff · Review Berkas KPR',
+    proyek: 'Direktori Bank Global',
+  },
+  BANK_ADMIN: {
+    name: 'Admin KPR (Demo Bank)',
+    role: 'BANK_ADMIN',
+    roleLabel: 'Admin Bank/BPR',
+    email: 'bank.admin@bankdemo.example',
+    noWa: '+6281100001002',
+    avatarText: 'BA',
+    badge: 'Bank Admin · Pengaturan & Tim Bank',
+    proyek: 'Direktori Bank Global',
   },
   IT: {
     name: 'Dodi Hartono',
