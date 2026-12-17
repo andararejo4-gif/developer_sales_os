@@ -486,14 +486,33 @@ export async function generateUniqueDaySlotsWithAi(
   const reelsDur1 = 15 + (seed % 3) * 5;
   const reelsDur2 = 20 + (seed % 3) * 5;
 
-  // Variasi format lintas hari:
-  // Slot 1 (TOFU): selalu Carousel Edukasi 5 slide
-  // Slot 2 (MOFU): bergantian antara Carousel Edukasi (bedah unit/fasilitas) & Reels / Video Pendek
-  // Slot 3 (BOFU): bergantian antara Single Image + Visual Quote (flagship poster) & Reels / Video Pendek
-  const slot2Format: GeneratedSlotSpec['format'] =
-    dayNumber % 2 === 0 ? 'Carousel Edukasi' : 'Reels / Video Pendek';
-  const slot3Format: GeneratedSlotSpec['format'] =
-    dayNumber % 2 === 1 ? 'Single Image + Visual Quote' : 'Reels / Video Pendek';
+  // Aturan Kalender Konten v2: 20 foto + tepat 1 video acak per minggu (7 hari).
+  // Slot 1 (TOFU): selalu Carousel Edukasi 5-6 slide; Slot 2/3 hanya jadi Video jika hari & sesi ini jatah video mingguan.
+  const { daysInMonth } = getWibClock();
+  const v2MonthPlan = buildContentCalendarV2({
+    projectId: `the-park-sukoharjo:${seEmail.toLowerCase()}`,
+    startDateIso: formatWibDateForDay(1),
+    days: daysInMonth,
+    loveLetterPoints: THE_PARK_99_POINTS.map((p) => ({
+      id: p.id,
+      category: p.category,
+      title: p.title,
+      copy: p.narrative,
+    })),
+  });
+  const targetDateIso = formatWibDateForDay(dayNumber);
+  const v2DaySlots = v2MonthPlan.filter((s) => s.dateIso === targetDateIso);
+  const v2S1 = v2DaySlots.find((s) => s.sessionIndex === 1);
+  const v2S2 = v2DaySlots.find((s) => s.sessionIndex === 2);
+  const v2S3 = v2DaySlots.find((s) => s.sessionIndex === 3);
+  const slot2IsVideo = v2S2?.mediaFormat === 'VIDEO' || v2S1?.mediaFormat === 'VIDEO';
+  const slot3IsVideo = !slot2IsVideo && v2S3?.mediaFormat === 'VIDEO';
+  const slot2Format: GeneratedSlotSpec['format'] = slot2IsVideo
+    ? 'Reels / Video Pendek'
+    : 'Carousel Edukasi';
+  const slot3Format: GeneratedSlotSpec['format'] = slot3IsVideo
+    ? 'Reels / Video Pendek'
+    : 'Single Image + Visual Quote';
 
   // Ambil daftar judul yang sudah pernah dibuat untuk akun SE ini agar 100% unik
   let existingTitles: string[] = [];
@@ -2150,8 +2169,8 @@ export async function pollActiveHermesJobs(): Promise<void> {
           duration: '8',
           resolution: '720p',
           lane: Number(nextItem.priority) === SCHEDULED_PRIORITY ? 'scheduled' : 'manual',
-          ...(nextMeta ? { model: nextMeta.model, reference: nextMeta.reference, ...(nextMeta.reference ? { account: 'acc1' } : {}) } : {}),
-          ...(nextItem.media_type === 'video' && nextItem.render_meta?.reference ? { reference: String(nextItem.render_meta.reference), account: 'acc1' } : {}),
+          ...(nextMeta ? { model: nextMeta.model, reference: nextMeta.reference } : {}),
+          ...(nextItem.media_type === 'video' && nextItem.render_meta?.reference ? { reference: String(nextItem.render_meta.reference) } : {}),
           ...(nextItem.media_type === 'video' && nextItem.render_meta?.model ? { model: String(nextItem.render_meta.model) } : {}),
         }),
         signal: AbortSignal.timeout(15000),

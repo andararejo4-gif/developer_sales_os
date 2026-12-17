@@ -3,6 +3,27 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-360 | 2026-12-17 | Sinkronkan Aturan 1 Video/Minggu (20 Foto + 1 Video) ke Scheduler DB, Project Intelligence, & UI Kalender Konten
+- Oleh: Hades (Main)
+- Status: selesai (terverifikasi 24/24 unit test pass & deploy `dist/` + `dist-server.mjs` ke `hades`)
+- Ubah:
+  - `server/content-media-worker.ts`: ganti hardcode `dayNumber % 2` di `generateUniqueDaySlotsWithAi()` agar mengikuti `buildContentCalendarV2()` (tepat 1 video acak per 7 hari, 20 slot lain foto).
+  - `server/project-intelligence.ts`: terapkan aturan 1 video/minggu & pembersihan brief `"Video POV"` pada slot foto di `buildDynamicContentCalendar()`.
+  - `src/components/ContentCalendarViewer.tsx`: cegah cache lama `project_stage_states` (`kalender_konten`) menimpa kalender v2 The Park atau kalender proyek yang melanggar batas video mingguan (`> 5` video/bulan).
+- Alasan/keputusan: sebelumnya UI masih tertimpa cache lama `project-intelligence` (video hampir tiap hari + POI nyasar) dan `generateUniqueDaySlotsWithAi()` masih menjadwalkan 1 video/hari ke `se_content_slots`.
+- Verifikasi: `rtk bun test tests/content-calendar-v2.test.ts tests/content-calendar.test.ts` (24/24 pass, 3532 expect), `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`, deploy `dist/` + `dist-server.mjs` ke `hades`, & perbaiki `slot-d17-s2` Raka menjadi `Carousel Edukasi`.
+- Berikutnya: pantau penyelesaian Slide 5 (`slot-d17-s1`) & Slot 2 (14:00 WIB) Raka di `acc2`.
+
+## P-359 | 2026-12-17 | Lepas Hardcode `acc1` di Worker & Auto-Failover Akun Hermes Flow (Rate Limit / Exhausted / Login / Timeout)
+- Oleh: Hades (Main)
+- Status: selesai (live di `hades`: `developer-sales-os-api` + `flow-api.service`, aktif di `acc2`)
+- Ubah:
+  - `server/content-media-worker.ts`: lepas hardcode `account: 'acc1'` pada dispatch job ber-referensi (gambar & video) agar mengikuti akun aktif/failover di Hermes.
+  - `hades:/opt/flow-service/app.py` & `flow_account.py` (backup `.bak-20261217`): perluas auto-failover `next_ok()` hingga 3 percobaan untuk `EXHAUSTED`, `NEEDS_LOGIN`, `RATE_LIMITED`/`unusual activity`, & `Timeout: tile gambar baru tidak muncul`, tambah cooldown auto-recovery 2 jam (`status_updated_at`), tandai `acc1 -> rate_limited`, & aktifkan `acc2`.
+- Alasan/keputusan: Slot 1 Raka pagi ini gagal (`7x Timeout` lalu `RATE_LIMITED` di `acc1` setelah 168 generasi); `attach_reference()` di `flow_engine.py` sudah terverifikasi otomatis mengunggah file referensi dari `/home/Hades01/developer-sales-os-api/public/brand/ref-pack-v2/rv2` & `/opt/flow-service/refs` ke project akun baru saat switch.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `py_compile` `app.py` & `flow_account.py`, restart `flow-api.service` & `pm2 developer-sales-os-api`, `/health` OK (`active_account: acc2`, `chrome_ready: true`, `dbConnected: true`).
+- Berikutnya: reset/retry Slot 1 Raka (`slot-d17-s1-sales_in_house`) bila ingin langsung diuji di `acc2`.
+
 ## P-358 | 2026-12-17 | Engine Calendar v2 Lengkap (Edukasi 5-Pilar, Marketing Multi-POV, 4 Special Posters, Zero-Hallucination Guard, & Live Scheduler)
 - Oleh: Hades (Main)
 - Status: selesai (`ba36afe`–`f195f64` di `main`)

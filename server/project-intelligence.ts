@@ -741,7 +741,19 @@ export function buildDynamicContentCalendar(input: {
   ];
 
   const slots: ContentSlot[] = [];
+  const projectSeed = Array.from(input.projectId).reduce((acc, ch) => (acc * 31 + ch.charCodeAt(0)) >>> 0, 7);
+  const cleanPhotoBrief = (raw: string) =>
+    raw
+      .replace(/^Video\s+(?:POV|walkthrough|pendek)\s+/i, 'Visual editorial ')
+      .replace(/^Reels\s+dinamis\s+/i, 'Visual editorial ');
+
   for (let day = 1; day <= 30; day++) {
+    const weekIdx = Math.floor((day - 1) / 7);
+    const weekStart = weekIdx * 7 + 1;
+    const weekLen = Math.min(7, 30 - weekStart + 1);
+    const videoDayInWeek = weekStart + ((projectSeed + weekIdx * 3) % weekLen);
+    const videoOrderInWeek: 1 | 2 | 3 = ((projectSeed + weekIdx) % 2 === 0 ? 2 : 3) as 1 | 2 | 3;
+
     const t = tofuTemplates[(day - 1) % tofuTemplates.length];
     const m = mofuTemplates[(day - 1) % mofuTemplates.length];
     const b = bofuTemplates[(day - 1) % bofuTemplates.length];
@@ -757,6 +769,19 @@ export function buildDynamicContentCalendar(input: {
       { order: 3, time: '19:30 WIB', stage: 'BOFU', tpl: b, llPoint: 60 + ((day - 1) % 35) },
     ];
     for (const r of rows) {
+      const isWeeklyVideo = day === videoDayInWeek && r.order === videoOrderInWeek;
+      const isTplVideo = r.tpl.format === 'Reels / Video Pendek' || r.tpl.format === 'Video Walkthrough / Room Tour';
+      const resolvedFormat: ContentFormat = isWeeklyVideo
+        ? (r.stage === 'MOFU' ? 'Video Walkthrough / Room Tour' : 'Reels / Video Pendek')
+        : isTplVideo
+          ? (r.stage === 'BOFU' ? 'Single Image + Visual Quote' : 'Carousel Edukasi')
+          : r.tpl.format;
+      const resolvedPlatform: ContentPlatform =
+        !isWeeklyVideo && r.tpl.platform === 'TikTok' ? 'Instagram' : r.tpl.platform;
+      const resolvedBrief = isWeeklyVideo
+        ? `[Video Mingguan 1x/minggu] ${r.tpl.brief}`
+        : cleanPhotoBrief(r.tpl.brief);
+
       slots.push({
         id: `slot-${input.projectId}-d${day}-${r.order}`,
         dayNumber: day,
@@ -764,10 +789,10 @@ export function buildDynamicContentCalendar(input: {
         scheduledTime: r.time,
         funnelStage: r.stage,
         track: day % 2 === 0 ? 'SALES_IN_HOUSE' : 'OFFICIAL',
-        platform: r.tpl.platform,
-        format: r.tpl.format,
+        platform: resolvedPlatform,
+        format: resolvedFormat,
         title: `Hari ${day}: ${r.tpl.title}`,
-        brief: r.tpl.brief,
+        brief: resolvedBrief,
         caption: r.tpl.caption,
         hashtags: [projectTag, locTag, `#Rumah${seg.replace(/\s+/g, '')}`, '#DeveloperSalesOS'],
         cta: r.tpl.cta,
