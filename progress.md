@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-363 | 2026-12-17 | Perbaiki SOP Harian Playbook Kosong (Normalisasi `sopSteps` Server -> `dailySop` Client)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai
+- Ubah: `src/lib/playbook/playbook-generator.ts` (`importProjectPlaybooks`), `server/project-intelligence.ts` (`buildDynamicPlaybook`)
+- Alasan/keputusan: `server/project-intelligence.ts` menyimpan `sopSteps` di `sales_os.project_stage_outputs` sedangkan `PlaybookViewer.tsx` membaca `dailySop`, sehingga saat data server di-import oleh `importProjectPlaybooks()`, `dailySop` menjadi `undefined` dan tab `SOP Harian` kosong di semua 5 role. Kini `importProjectPlaybooks()` memetakan `sopSteps` -> `dailySop` (plus fallback array kosong) dan `buildDynamicPlaybook()` ikut mengisi `dailySop`.
+- Verifikasi: `rtk bun run typecheck`, `bun build server/index.ts --target=node` + `node --check`, `rtk bun run build`
+- Berikutnya: -
+
 ## P-362 | 2026-12-17 | Ringkas Sidebar & Menu Mobile: Gabungkan Surat Cinta, Riset Pasar, Target, Kalender, & Rute ke Menu Playbook
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai

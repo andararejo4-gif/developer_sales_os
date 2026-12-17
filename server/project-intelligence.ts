@@ -1082,8 +1082,9 @@ export function buildDynamicPlaybookByRole(input: {
       },
       bantCriteria,
       sopSteps,
+      dailySop: sopSteps,
       kpiMetrics,
-    };
+    } as PlaybookPlan & { dailySop: SopStep[] };
   }
   return out;
 }
