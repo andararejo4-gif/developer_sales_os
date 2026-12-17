@@ -529,7 +529,7 @@ export function PlaybookViewer({
         placementLayerRef.current = null;
       }
     };
-  }, [canManageStage, activeTab, effectiveRole]);
+  }, [canManageStage, activeTab, effectiveRole, projectId, Boolean(playbook)]);
 
   useEffect(() => {
     const map = placementLeafletRef.current;
