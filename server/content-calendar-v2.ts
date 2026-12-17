@@ -56,12 +56,12 @@ export interface CalendarSlotV2 {
 }
 
 const INDONESIAN_CHARACTER_POOL = [
-  'Young Indonesian career woman (28yo), shoulder-length natural hair, neat cream linen shirt, sitting at a bright wooden desk by a sunlit window with floor plan papers on the table',
-  'Young Indonesian married couple (30yo) in casual earth-tone cotton shirts, sitting together at a bright dining table reviewing home budget notes and calculator',
-  'Young Indonesian woman (29yo) wearing a neat soft-beige hijab and sage linen blouse, seated on a bright modern living room sofa with notebook in hand',
-  'Indonesian male professional (33yo) in a neat rolled-sleeve off-white shirt, sitting at a sunlit study desk with laptop and house brochures',
-  'Indonesian young father (34yo) in casual olive polo shirt sitting in a bright modern living room with blueprints on the coffee table',
-  'Indonesian woman (31yo) in a soft taupe blouse sitting in a bright airy home office near indoor plants and daylight window',
+  'Attractive young Indonesian woman (27yo) with sleek shoulder-length dark brown hair, radiant natural complexion, wearing a tailored cream linen blazer over an ivory top, seated at a sunlit oak desk with architectural floor plans in a bright modern interior (NO hijab)',
+  'Photogenic young Indonesian woman (28yo) with soft wavy chestnut hair, effortless polished makeup, wearing a warm champagne silk blouse, seated in a bright luxury minimalist living room near tall sunlit windows holding a notebook (NO hijab)',
+  'Attractive young Indonesian married couple (29yo) — photogenic woman with neat shoulder-length dark hair in a soft taupe blouse and stylish husband in a crisp off-white linen shirt — seated together at a sunlit modern dining table reviewing home notes (NO hijab)',
+  'Stylish young Indonesian woman (26yo) with glossy natural straight black hair tucked neatly behind one ear, wearing an earth-tone knitted polo top, seated by a bright sunlit cafe-style home corner with a warm ceramic mug and house brochures (NO hijab)',
+  'Photogenic Indonesian career woman (30yo) with soft layered dark hair, wearing a refined sage-ivory cotton shirt, seated in an airy sunlit modern home office with indoor greenery and architectural layouts on the table (NO hijab)',
+  'Attractive Indonesian young couple (31yo) — radiant woman with loose soft-wave dark hair in a warm sand-colored dress and husband in a neat olive cotton shirt — sitting together on a bright modern sofa with floor plan sketches (NO hijab)',
 ] as const;
 
 const SESSION_LABELS: Record<1 | 2 | 3, 'Pagi' | 'Siang' | 'Sore'> = {
@@ -158,32 +158,37 @@ function pickPointsForArchetype(
   return picked;
 }
 
-function defaultFormatAndSlides(archetype: ContentArchetypeV2): {
+function defaultFormatAndSlides(archetype: ContentArchetypeV2, slideSeed: string): {
   mediaFormat: SlotMediaFormatV2;
   totalSlides: number;
   funnel: SlotFunnelV2;
   needsHumanCharacter: boolean;
   emotionTone?: EmotionToneV2;
 } {
+  // Aturan wajib:
+  // - Carousel Tema Edukasi (HUMAN_EMOTION_HOOK, MYTH_VS_FACT, CHECKLIST_SAVEABLE): random 5..6 foto (include CTA closing di akhir)
+  // - Carousel Non-Edukasi (POV_RELATABLE_STORY, ARCHITECTURAL_LIFESTYLE, HOLIDAY_CAROUSEL): random 3..5 foto (include CTA closing)
+  const eduCarouselSlides = 5 + (fnv1aHash(`${slideSeed}:edu-slides`) % 2); // 5 atau 6
+  const generalCarouselSlides = 3 + (fnv1aHash(`${slideSeed}:slides`) % 3); // 3, 4, atau 5
   switch (archetype) {
     case 'HUMAN_EMOTION_HOOK':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'PAIN_STRESS' };
     case 'SPLIT_THIS_OR_THAT':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'MYTH_VS_FACT':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'CONFUSED_THINKING' };
     case 'CHECKLIST_SAVEABLE':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: eduCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
     case 'POV_RELATABLE_STORY':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: generalCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'ARCHITECTURAL_LIFESTYLE':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 5, funnel: 'MOFU', needsHumanCharacter: false };
+      return { mediaFormat: 'CAROUSEL', totalSlides: generalCarouselSlides, funnel: 'MOFU', needsHumanCharacter: false };
     case 'BOFU_OFFER_CLOSING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'BOFU', needsHumanCharacter: false };
     case 'HOLIDAY_GREETING':
       return { mediaFormat: 'SINGLE_POSTER', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: false };
     case 'HOLIDAY_CAROUSEL':
-      return { mediaFormat: 'CAROUSEL', totalSlides: 4, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
+      return { mediaFormat: 'CAROUSEL', totalSlides: generalCarouselSlides, funnel: 'MOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
     case 'WEEKLY_VIDEO':
       return { mediaFormat: 'VIDEO', totalSlides: 1, funnel: 'TOFU', needsHumanCharacter: true, emotionTone: 'ASPIRATIONAL_WARM' };
   }
@@ -234,7 +239,7 @@ export function buildContentCalendarV2(params: {
   totalDays?: number;
   loveLetterPoints: LoveLetterPointRef[];
 }): CalendarSlotV2[] {
-  const totalDays = Math.max(1, Math.min(90, Number(params.totalDays || 28)));
+  const totalDays = Math.max(1, Math.min(90, Number(params.totalDays || 30)));
   const start = new Date(`${params.startDateIso.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(start.getTime())) {
     throw new Error(`Tanggal startDateIso tidak valid: ${params.startDateIso}`);
@@ -255,8 +260,9 @@ export function buildContentCalendarV2(params: {
     const weeklyVideo = pickWeeklyVideoSlot(params.projectId, weekIndex, params.startDateIso);
     const isVideoDay = weeklyVideo.dayOffsetInWeek === dayOffsetInWeek;
 
-    // Pick 3 distinct archetypes for the 3 sessions of this day
+    // Pick 3 distinct archetypes for the 3 sessions of this day (maksimal 2 sesi CAROUSEL > 1 foto per hari)
     const dayArchetypes: ContentArchetypeV2[] = [];
+    let dayCarouselCount = 0;
 
     for (const sessionIndex of [1, 2, 3] as const) {
       let archetype: ContentArchetypeV2;
@@ -282,10 +288,20 @@ export function buildContentCalendarV2(params: {
         archetype = finalPool[seed % finalPool.length] || pool[0];
       }
 
+      // Enforce maksimal 2 sesi CAROUSEL (> 1 foto) per hari: jika sesi ke-3 ikut CAROUSEL, ubah ke SINGLE_POSTER
+      const tentativeSpec = defaultFormatAndSlides(archetype, `${params.projectId}:${dateIso}:s${sessionIndex}`);
+      if (tentativeSpec.mediaFormat === 'CAROUSEL' && dayCarouselCount >= 2) {
+        const singleFallback: ContentArchetypeV2 = !dayArchetypes.includes('BOFU_OFFER_CLOSING')
+          ? 'BOFU_OFFER_CLOSING'
+          : 'SPLIT_THIS_OR_THAT';
+        archetype = singleFallback;
+      }
+
       if (sessionIndex === 1) prevSesi1Archetype = archetype;
       dayArchetypes.push(archetype);
 
-      const spec = defaultFormatAndSlides(archetype);
+      const spec = defaultFormatAndSlides(archetype, `${params.projectId}:${dateIso}:s${sessionIndex}`);
+      if (spec.mediaFormat === 'CAROUSEL') dayCarouselCount += 1;
       const pointsNeeded = spec.totalSlides > 1 ? 3 : 2;
       const sourceLoveLetterPoints = pickPointsForArchetype(
         params.loveLetterPoints,

@@ -27,6 +27,9 @@ interface SocialConnectModalProps {
   maxAccounts: number;
   userEmail: string;
   userRole: string;
+  track?: 'OFFICIAL' | 'SALES_IN_HOUSE';
+  projectId?: string;
+  projectName?: string;
   onAccountsChanged: () => Promise<void> | void;
 }
 
@@ -137,6 +140,9 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
   maxAccounts,
   userEmail,
   userRole,
+  track = 'SALES_IN_HOUSE',
+  projectId = '',
+  projectName = '',
   onAccountsChanged,
 }) => {
   const [busyPlatform, setBusyPlatform] = useState<string | null>(null);
@@ -144,11 +150,14 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
 
   if (!isOpen) return null;
 
+  const isOfficialScope = userRole !== 'SE' && track === 'OFFICIAL' && Boolean(projectId);
+  const scopeParams = `&track=${encodeURIComponent(isOfficialScope ? 'OFFICIAL' : 'SALES_IN_HOUSE')}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`;
+
   const handleConnect = async (platform: SocialPlatformId) => {
     setBusyPlatform(platform);
     setErrorMsg(null);
     try {
-      const res = await fetch(`/api/se/social/connect?platform=${encodeURIComponent(platform)}`, {
+      const res = await fetch(`/api/se/social/connect?platform=${encodeURIComponent(platform)}${scopeParams}`, {
         headers: {
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
@@ -182,7 +191,7 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
     setBusyPlatform(platform);
     setErrorMsg(null);
     try {
-      await fetch(`/api/se/social/accounts?platform=${encodeURIComponent(platform)}`, {
+      await fetch(`/api/se/social/accounts?platform=${encodeURIComponent(platform)}${scopeParams}`, {
         method: 'DELETE',
         headers: {
           'X-User-Email': userEmail,
@@ -202,14 +211,19 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
       <div className="bg-white rounded-3xl border border-warmborder max-w-xl w-full shadow-2xl overflow-hidden animate-in zoom-in-95">
         <div className="px-6 py-4 bg-sandstone border-b border-warmborder flex items-center justify-between gap-3">
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-base font-extrabold text-espresso">Akun Social Media Terhubung</h3>
               <span className="px-2 py-0.5 rounded-full bg-espresso text-white text-[11px] font-bold">
                 {accounts.length} / {maxAccounts} Akun
               </span>
+              <span className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${isOfficialScope ? 'bg-amber-100 text-amber-900 border border-amber-300' : 'bg-emerald-100 text-emerald-900 border border-emerald-300'}`}>
+                {isOfficialScope ? `Official · ${projectName || 'Proyek'}` : 'Pribadi (Independen)'}
+              </span>
             </div>
             <p className="text-xs text-warmmuted mt-0.5">
-              Login ke akun sosmed Anda untuk mengaktifkan tombol <strong>Posting ke Social Media Sekarang</strong>.
+              {isOfficialScope
+                ? 'Akun di sini khusus tab Official Proyek dan terpisah sepenuhnya dari akun Pribadi.'
+                : 'Akun di sini khusus tab Pribadi Anda dan terpisah sepenuhnya dari akun Official Proyek.'}
             </p>
           </div>
           <button

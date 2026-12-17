@@ -23,7 +23,7 @@ export interface Story {
 export const TOFU_STORIES: Record<string, Story> = {
   KEAMANAN: {
     match: /keamanan|security|smart|one-gate|privasi/i,
-    covers: [['Yang Membuat Rumah', 'Terasa Tenang'], ['Tenang Dimulai', 'dari Kebiasaan Kecil'], ['Istirahat Nyenyak', 'di Rumah Sendiri'], ['Rumah Tenang', 'untuk Si Kecil'], ['Pulang Larut', 'dengan Hati Tenang'], ['Cara Sederhana', 'Merasa Tenang']],
+    covers: [['Pulang Malam', 'Nggak Was-Was'], ['Anak Main di Luar', 'Tanpa Cemas'], ['Akses 1 Pintu', 'Tamu Terpantau'], ['Cluster Aman', 'Cek 4 Hal Ini'], ['Takut Rumah Kosong', 'Saat Dinas?'], ['Beda Banget', 'Cluster 1 Gerbang']],
     tips: [
       { head: ['Tenang Dimulai', 'dari Gerbang'], points: [['gate barrier', 'Akses Masuk', 'Lewat Mana Saja'], ['clipboard', 'Tamu Datang', 'Tercatat atau Tidak']] },
       { head: ['Kenali Siapa', 'yang Berjaga'], points: [['clock', 'Jadwal Jaga', 'Siang dan Malam'], ['telephone', 'Nomor Kontak', 'Mudah Dihubungi']] },
@@ -37,7 +37,7 @@ export const TOFU_STORIES: Record<string, Story> = {
   },
   ARSITEKTUR: {
     match: /arsitektur|japandi|garasi|desain/i,
-    covers: [['Rumah Rapi', 'Dimulai dari Denah'], ['Sederhana yang', 'Nyaman Dilihat'], ['Cahaya Alami', 'di Ruang Keluarga'], ['Rumah yang', 'Memudahkan Hari'], ['Ruang Kecil', 'yang Terasa Lega'], ['Detail Kecil', 'yang Terasa Besar']],
+    covers: [['Rumah Pengap?', 'Cek 2 Bukaan Ini'], ['Siang Masih', 'Nyalain Lampu?'], ['Salah Denah', 'Nyesel Bertahun'], ['Parkir Mobil', 'Nggak Kena Hujan'], ['Tipe Kompak', 'Tapi Terasa Lega'], ['Cek Ini Dulu', 'Sebelum Deal']],
     tips: [
       { head: ['Cahaya Masuk', 'dari Mana'], points: [['window', 'Arah Jendela', 'Cek Siang Hari'], ['lamp', 'Lampu Siang', 'Perlu atau Tidak']] },
       { head: ['Udara yang', 'Mengalir Bebas'], points: [['wind', 'Dua Bukaan', 'Depan dan Belakang'], ['open window', 'Uji Sederhana', 'Buka Semua Jendela']] },
@@ -51,7 +51,7 @@ export const TOFU_STORIES: Record<string, Story> = {
   },
   KELUARGA: {
     match: /clubhouse|fasilitas|lifestyle|keluarga/i,
-    covers: [['Akhir Pekan', 'yang Tak Perlu Jauh'], ['Waktu Bersama', 'yang Lebih Panjang'], ['Anak Bermain', 'di Dekat Rumah'], ['Olahraga Jadi', 'Kebiasaan Keluarga'], ['Rumah Tempat', 'Semua Berkumpul'], ['Hari Libur', 'Dimulai dari Rumah']],
+    covers: [['Weekend Nggak', 'Habis di Jalan'], ['Anak Main Aman', 'Depan Rumah'], ['Tamu Datang', 'Parkir Nggak Ribet'], ['Capek Kerja?', 'Pulang Langsung Adem'], ['Berenang Tinggal', 'Jalan Kaki'], ['Cek Lingkungan', 'Sebelum Beli']],
     tips: [
       { head: ['Dekat Itu', 'Menghemat Waktu'], points: [['footsteps', 'Jarak Fasilitas', 'Bisa Jalan Kaki'], ['clock', 'Jam Buka', 'Cocok dengan Jadwal']] },
       { head: ['Ruang Kumpul', 'yang Dipakai Semua'], points: [['sofa', 'Ruang Keluarga', 'Muat Semua'], ['dining table', 'Meja Makan', 'Jadi Pusatnya']] },
@@ -65,7 +65,7 @@ export const TOFU_STORIES: Record<string, Story> = {
   },
   KOMPARASI: {
     match: /komparasi|second|bangun sendiri|banding/i,
-    covers: [['Rumah Baru', 'atau Rumah Lama'], ['Sebelum Memilih', 'Kenali Bedanya'], ['Dua Pilihan', 'Satu Keputusan'], ['Renovasi atau', 'Langsung Tinggal'], ['Memilih Rumah', 'dengan Tenang'], ['Yang Perlu', 'Ditimbang Dulu']],
+    covers: [['Beli Second', 'Malah Boncos Renov?'], ['Bangun Sendiri', 'Siap Urus Tukang?'], ['Murah di Awal', 'Bengkak di Akhir?'], ['Jangan Tertipu', 'Cat Baru Doang'], ['Baru vs Second', 'Hitung Jujur!'], ['Cek 5 Hal Ini', 'Sebelum Bayar']],
     tips: [
       { head: ['Hitung Biaya', 'Sampai Selesai'], points: [['price tag', 'Harga Beli', 'Baru Awalnya'], ['tools', 'Biaya Perbaikan', 'Catat Perkiraannya']] },
       { head: ['Waktu Juga', 'Perlu Dihitung'], points: [['calendar', 'Siap Tinggal', 'Kapan Bisa Masuk'], ['helmet', 'Urusan Tukang', 'Siapa Mengawasi']] },
@@ -79,7 +79,7 @@ export const TOFU_STORIES: Record<string, Story> = {
   },
   LOKASI: {
     match: /lokasi|koridor|sudirman|jombor|alamat/i,
-    covers: [['Dekat yang', 'Benar Terasa'], ['Alamat Baru', 'untuk Hari Teratur'], ['Perjalanan Pulang', 'yang Lebih Ringan'], ['Lokasi Bukan', 'Sekadar Peta'], ['Rumah di Tempat', 'yang Kita Kenal'], ['Memilih Alamat', 'untuk Keluarga']],
+    covers: [['Macet 1 Jam', 'Tiap Hari?'], ['Dekat RS & Mall', 'Cek Menitnya'], ['Jangan Survei', 'Cuma Siang Hari'], ['Cek Jalan Cluster', 'Pas Lagi Hujan'], ['Hitung Menitnya', 'Bukan Brosurnya'], ['Lokasi Strategis', 'Atau Cuma Klaim?']],
     tips: [
       { head: ['Coba Jalannya', 'di Jam Sibuk'], points: [['sunrise', 'Rute Berangkat', 'Coba Pagi Hari'], ['sunset', 'Rute Pulang', 'Coba Sore Hari']] },
       { head: ['Hitung Menit', 'Bukan Kilometer'], points: [['briefcase', 'Ke Tempat Kerja', 'Catat Waktunya'], ['school', 'Ke Sekolah Anak', 'Jam Antar Jemput']] },
@@ -93,7 +93,7 @@ export const TOFU_STORIES: Record<string, Story> = {
   },
   RENCANA: {
     match: /skema|bayar|kpr|cash|harga|penawaran|momentum/i,
-    covers: [['Rencana Rumah', 'yang Masuk Akal'], ['Menabung Rumah', 'dengan Tenang'], ['Langkah Kecil', 'ke Rumah Pertama'], ['Atur Dulu', 'Lalu Melangkah'], ['Rumah Impian', 'yang Direncanakan'], ['Menyiapkan Rumah', 'Bersama Pasangan']],
+    covers: [['Jangan KPR', 'Sebelum Cek Ini'], ['Biaya Tersembunyi', 'Pas Beli Rumah'], ['Cicilan Aman', 'Biar Nggak Sesak'], ['Tempo vs KPR', 'Mana Lebih Cocok?'], ['Mau Beli Rumah', 'Tapi Bingung Mulai?'], ['Cek Kemampuan', 'Biar Nggak Zonk']],
     tips: [
       { head: ['Catat Dulu', 'Arus Bulanan'], points: [['wallet', 'Pemasukan', 'Rata-Rata Tetap'], ['receipt', 'Pengeluaran', 'Rutin dan Tak Rutin']] },
       { head: ['Siapkan Dana', 'di Luar Harga'], points: [['document', 'Biaya Surat', 'Minta Rinciannya'], ['sofa', 'Isi Rumah', 'Bertahap Saja']] },
@@ -109,15 +109,15 @@ export const TOFU_STORIES: Record<string, Story> = {
 
 /** Slide 5 TOFU: menghubungkan tips ke contoh nyata di cluster. */
 export const EXAMPLE_HEADS: Lines[] = [
-  ['Seperti Apa', 'Wujud Nyatanya'], ['Begini Rasanya', 'di Dalam Cluster'], ['Yang Sudah', 'Disiapkan di Sini'], ['Dari Daftar', 'Menjadi Nyata'],
-  ['Detail yang', 'Sudah Dipikirkan'], ['Bukan Sekadar', 'Rencana'], ['Contoh yang', 'Bisa Dilihat'], ['Semua Itu', 'Ada di Sini'],
-  ['Saat Daftar', 'Jadi Kenyataan'], ['Terasa Berbeda', 'Saat Dilihat'], ['Disiapkan untuk', 'Hari Biasa'], ['Wujudnya', 'di Cluster Ini'],
+  ['Begini Wujud', 'Aslinya di Lokasi'], ['Nggak Cuma Teori', 'Lihat Langsung'], ['Semua Poin Tadi', 'Sudah Ada di Sini'], ['Cek Sendiri', 'Biar Makin Yakin'],
+  ['Ini Bedanya', 'Pas Lihat Aslinya'], ['Bukan Gambar Doang', 'Bisa Dicek Langsung'], ['Sudah Siap Cek', 'Minggu Ini?'], ['Datang & Rasakan', 'Suasana Aslinya'],
+  ['Semua Sudah Beres', 'Tinggal Cek Lokasi'], ['Liat Langsung', 'Tanpa Basa-Basi'], ['Biar Nggak Ragu', 'Survei Langsung'], ['Ini Wujudnya', 'di Cluster Kami'],
 ];
 
 export const MOFU_COVERS: Lines[] = [
-  ['Lihat Lebih Dekat', 'Sebelum Memilih'], ['Satu per Satu', 'Kita Lihat'], ['Dari Denah', 'Sampai Gerbang'], ['Mengenal Rumah', 'dari Dalam'],
-  ['Apa Saja', 'yang Didapat'], ['Detail yang', 'Jarang Dilihat'], ['Rumah Ini', 'Cocok untuk Siapa'], ['Ruang demi Ruang', 'Apa Adanya'],
-  ['Kenali Rumahnya', 'Sebelum Berkunjung'], ['Yang Sering', 'Ditanyakan Keluarga'], ['Melihat Rumah', 'Lebih Teliti'], ['Dari Fasad', 'Sampai Kunci Pintu'],
+  ['Sebelum Survei', 'Cek Detail Ini'], ['Bedah Isi Rumah', 'Tanpa Ditutupi'], ['Apa Saja yang', 'Benar-Benar Dapat'], ['Lihat Aslinya', 'Dari Pagar ke Dalam'],
+  ['Jangan Cuma', 'Lihat Fasadnya'], ['Spek Asli Rumah', 'Yang Wajib Dicek'], ['Cocok Buat Siapa', 'Cek Jujurnya'], ['Cek Ruang & Denah', 'Sebelum Datang'],
+  ['Yang Paling Sering', 'Ditanya Pembeli'], ['Bongkar Detail', 'Rumah 2 Lantai Ini'], ['Cek Fakta Lokasi', '& Akses Aslinya'], ['Dari Garasi', 'Sampai Legalitas'],
 ];
 
 export interface Proof {
@@ -148,19 +148,12 @@ export const FIT_HEADS: Lines[] = [
   ['Cocok untuk', 'Penyuka Ketenangan'], ['Teman Tumbuh', 'untuk Keluarga'],
 ];
 
-/** Judul poster marketing (slide 6 carousel & cadangan poster tunggal). */
+/** Judul poster marketing (slide closing & poster tunggal — lugas, manusiawi, anti-AI slop). */
 export const POSTER_HOOKS: Lines[] = [
-  ['Tempat Pulang', 'yang Selalu Dirindu'], ['Ruang Tenang', 'yang Kita Pulangi'], ['Ruang Hangat', 'yang Selalu Dirindu'], ['Lampu Menyala', 'saat Langkah Tiba'],
-  ['Dapur Hangat', 'Tempat Cerita Tumbuh'], ['Ruang untuk Tawa', 'yang Tak Terburu'], ['Meja Makan', 'Tempat Kita Berkumpul'], ['Pulang Kerja', 'Lalu Duduk Bersama'],
-  ['Halaman Kecil', 'Tempat Anak Bermain'], ['Rumah untuk Keluarga', 'yang Tumbuh Bersama'], ['Teras Teduh', 'untuk Obrolan Ringan'], ['Ruang Keluarga', 'Tempat Hari Berakhir'],
-  ['Rumah Baru', 'untuk Cerita Baru'], ['Alamat Baru', 'untuk Keluarga Kita'], ['Pintu yang Dibuka', 'dengan Senyum'], ['Rumah yang Ditunggu', 'Seisi Keluarga'],
-  ['Kunci Pertama', 'untuk Rumah Kita'], ['Bab Baru', 'di Rumah Baru'], ['Ruang Tumbuh', 'untuk Si Kecil'], ['Sudut Favorit', 'di Rumah Sendiri'],
-  ['Hangat Dilihat', 'Nyaman Ditinggali'], ['Rumah Japandi', 'untuk Keluarga'], ['Tempat Istirahat', 'yang Layak Dinanti'], ['Rumah yang Membuat', 'Betah di Dalam'],
-  ['Pulang ke Tempat', 'yang Tenang'], ['Satu Rumah', 'untuk Banyak Cerita'], ['Waktu Tenang', 'di Rumah Sendiri'], ['Tempat Berkumpul', 'Setelah Hari Panjang'],
-  ['Rumah yang Siap', 'Menyambut Kita'], ['Waktunya Punya', 'Ruang Sendiri'], ['Langkah Pulang', 'yang Paling Ringan'], ['Cerita Keluarga', 'Dimulai di Sini'],
-  ['Rumah untuk', 'Hari-Hari Tenang'], ['Di Rumah Ini', 'Semua Berkumpul'], ['Tenang di Luar', 'Hangat di Dalam'], ['Ruang Nyaman', 'untuk Pulang'],
-  ['Tempat Tinggal', 'yang Terasa Dekat'], ['Rumah Dua Lantai', 'untuk Keluarga'], ['Saat Rumah', 'Jadi Tempat Kembali'], ['Setiap Pulang', 'Terasa Istimewa'],
-  ['Bangun Kenangan', 'di Rumah Baru'], ['Ruang Lapang', 'untuk Bertumbuh'], ['Rumah Impian', 'untuk Ditinggali'], ['Kembali ke Rumah', 'Kembali Tenang'],
-  ['Suara Tawa', 'dari Ruang Keluarga'], ['Obrolan Hangat', 'di Meja Makan'], ['Rumah Tempat', 'Semua Diterima'],
-  ['Dari Pintu Ini', 'Cerita Dimulai'], ['Rumah yang Kita', 'Ceritakan Nanti'], ['Untuk Keluarga', 'yang Kita Jaga'],
+  ['Pulang Kerja', 'Langsung Adem'], ['Rumah 2 Lantai', 'Siap Dicek Lokasi'], ['Cek Aslinya', 'Minggu Ini'], ['SHM Sudah Pecah', 'Hati Lebih Tenang'],
+  ['Garasi Dalam', 'Mobil Nggak Kepanasan'], ['5 Menit ke RS', 'Tanpa Macet'], ['Anak Main Aman', 'Di Dalam Cluster'], ['One-Gate 24 Jam', 'Tamu Terpantau'],
+  ['Rumah Terang', 'Tanpa Lampu Siang'], ['Denah Lega', 'Pas Buat Keluarga'], ['Mau Pindah Tahun Ini?', 'Cek Unitnya'], ['Nggak Perlu Renov', 'Tinggal Masuk'],
+  ['Cek Kualitas', 'Langsung di Lokasi'], ['Legalitas Beres', 'Sebelum Akad'], ['Skema Bayar Fleksibel', 'Bisa Diskusi'], ['Cluster Rapi', 'Jalan Lebar 2 Mobil'],
+  ['Japandi 2 Lantai', 'Dekat Solo Baru'], ['Lihat Unit Aslinya', 'Biar Nggak Ragu'], ['Beli Rumah Sekali', 'Pilih yang Pasti'], ['Survei Dulu', 'Nggak Harus Deal'],
+  ['Tanya Hitungan KPR', 'Biar Jelas di Awal'], ['Cluster Tenang', 'Bebas Lalu-Lalang'], ['Cek Progresnya', 'Langsung di Lokasi'], ['Jadwalkan Survei', 'Akhir Pekan Ini'],
 ];

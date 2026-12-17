@@ -262,7 +262,167 @@ export const POVS: Record<string, PovDef> = {
     allowCardless: true,
     cardOk: ['TOP_METRIC_PLAQUES', 'SLIM_IVORY_FLOATING_BAR', 'FLOATING_PILLS'],
   },
+  AERIAL_CLUSTER_OVERVIEW: {
+    id: 'AERIAL_CLUSTER_OVERVIEW',
+    label: 'Aerial drone bird-eye deretan cluster hijau (render asli)',
+    camera:
+      'CAMERA & POV: crisp elevated drone architectural overview elevated directly from the attached aerial architect render — preserving the exact repeating slanted townhouse rooflines, clean cluster paving lane, and lush green neighborhood canopy below, with generous upper sky for headline.',
+    rowRule:
+      'STRICT ARCHITECTURAL PRESERVATION: preserve exact cluster masterplan layout, parallel mono-pitch roof rhythm, and surrounding greenery from the attached aerial render.',
+    skyZone: 'top-wide',
+    sceneKind: 'STREET',
+    refFrames: ['AERIAL'],
+    reference: 'rv2-OT36.jpg',
+    weight: 'hero',
+    allowPeople: 'none',
+    allowCardless: true,
+    cardOk: ['HERO_METRIC_OPEN', 'TOP_METRIC_PLAQUES', 'EDITORIAL_OPEN'],
+  },
+  TWILIGHT_FACADE_GLOW: {
+    id: 'TWILIGHT_FACADE_GLOW',
+    label: 'Fasad senja blue-hour lampu interior menyala hangat (render asli)',
+    camera:
+      'CAMERA & POV: dramatic architectural twilight blue-hour shot elevated directly from the attached dusk facade render — preserving exact slanted roofs, dark stone ground floor, warm amber glowing trapezoid windows, soffit downlights, and indoor garage light contrasting against a deep twilight sky.',
+    rowRule: ROW_CONTINUITY_RULE,
+    skyZone: 'top-wide',
+    sceneKind: 'FACADE',
+    refFrames: ['FACADE_HERO'],
+    reference: 'rv2-N29.jpg',
+    weight: 'hero',
+    allowPeople: 'none',
+    allowCardless: true,
+    cardOk: ['HERO_METRIC_OPEN', 'SLIM_IVORY_FLOATING_BAR', 'ROYAL_EMERALD_MARBLE_ARCH'],
+  },
+  CLUBHOUSE_MINIGOLF_GARDEN: {
+    id: 'CLUBHOUSE_MINIGOLF_GARDEN',
+    label: 'Taman clubhouse mini-golf & area santai resort (render asli)',
+    camera:
+      'CAMERA & POV: serene luxury residential amenity photograph elevated directly from the attached clubhouse mini-golf garden render — preserving the exact manicured mini-golf green, lounge seating, warm garden lighting, and lush greenery with clean upper negative space.',
+    rowRule:
+      'STRICT ARCHITECTURAL PRESERVATION: preserve exact mini-golf green contours, paving, clubhouse terrace, and tropical greenery from the attached architect render.',
+    skyZone: 'top-left',
+    sceneKind: 'CLUBHOUSE',
+    refFrames: ['CLUBHOUSE'],
+    reference: 'rv2-N39.jpg',
+    weight: 'support',
+    allowPeople: 'optional',
+    allowCardless: true,
+    cardOk: ['SIDE_FROSTED_GLASS', 'CORNER_BESPOKE_GRID', 'TOP_METRIC_PLAQUES'],
+  },
+  BOULEVARD_ARCH_CANOPY: {
+    id: 'BOULEVARD_ARCH_CANOPY',
+    label: 'Boulevard kanopi kaca lengkung & paving simetris (render asli)',
+    camera:
+      'CAMERA & POV: grand symmetrical boulevard architectural photograph elevated directly from the attached arched entrance canopy render — preserving the exact curved glass-and-timber canopy, patterned star paving, and deep welcoming sightline toward the cluster.',
+    rowRule:
+      'STRICT ARCHITECTURAL PRESERVATION: preserve exact arched canopy structure, paving pattern, and lush boulevard framing from the attached architect render.',
+    skyZone: 'top-wide',
+    sceneKind: 'GATE',
+    refFrames: ['GATE'],
+    reference: 'rv2-OT31.jpg',
+    weight: 'hero',
+    allowPeople: 'none',
+    allowCardless: true,
+    cardOk: ['HERO_METRIC_OPEN', 'TOP_METRIC_PLAQUES', 'ROYAL_EMERALD_MARBLE_ARCH'],
+  },
+  INTERIOR_DINING_TEAK: {
+    id: 'INTERIOR_DINING_TEAK',
+    label: 'Interior ruang makan kayu jati hangat & plafon tinggi (render asli)',
+    camera:
+      'CAMERA & POV: Architectural Digest dining space photograph elevated directly from the attached dining architect render — preserving the exact solid teak dining table, white minimalist chairs, warm teak ceiling slats, and sunlit spacious feel.',
+    rowRule:
+      'STRICT ARCHITECTURAL PRESERVATION: preserve exact dining table, chairs, teak ceiling, and natural lighting from the attached architect render.',
+    skyZone: 'interior-top',
+    sceneKind: 'INTERIOR',
+    refFrames: ['INTERIOR_KITCHEN'],
+    reference: 'rv2-I16.jpg',
+    weight: 'support',
+    allowPeople: 'none',
+    allowCardless: true,
+    interiorFocus: true,
+    cardOk: ['SIDE_FROSTED_GLASS', 'CORNER_BESPOKE_GRID', 'FLOATING_PILLS'],
+  },
+  GATE_NIGHT_ILLUMINATED: {
+    id: 'GATE_NIGHT_ILLUMINATED',
+    label: 'Gerbang One-Gate eksklusif menyala saat senja/malam (render asli)',
+    camera:
+      'CAMERA & POV: prestigious twilight security entrance photograph elevated directly from the attached illuminated gate canopy render — preserving the exact timber-and-steel gate canopy, glowing warm architectural uplights, security barrier, and clean dark-blue evening sky above.',
+    rowRule:
+      'STRICT ARCHITECTURAL PRESERVATION: preserve exact gate canopy proportions, lighting accents, and paving lane from the attached architect render.',
+    skyZone: 'top-wide',
+    sceneKind: 'GATE',
+    refFrames: ['GATE'],
+    reference: 'rv2-OT37.jpg',
+    weight: 'support',
+    allowPeople: 'none',
+    allowCardless: true,
+    cardOk: ['TOP_METRIC_PLAQUES', 'HERO_METRIC_OPEN', 'SLIM_IVORY_FLOATING_BAR'],
+  },
 };
+
+export type CarouselLightingMoodId =
+  | 'CRISP_MORNING'
+  | 'GOLDEN_HOUR_WARM'
+  | 'SOFT_EDITORIAL_DAYLIGHT'
+  | 'TWILIGHT_BLUE_HOUR';
+
+export interface CarouselLightingMood {
+  id: CarouselLightingMoodId;
+  label: string;
+  directive: string;
+}
+
+export const CAROUSEL_LIGHTING_MOODS: Record<CarouselLightingMoodId, CarouselLightingMood> = {
+  CRISP_MORNING: {
+    id: 'CRISP_MORNING',
+    label: 'Crisp Morning',
+    directive:
+      'LIGHTING MOOD (Crisp Morning): clear luminous morning sunlight, clean sky-blue gradient overhead, crisp natural shadows, fresh vibrant greenery and bright ivory stucco.',
+  },
+  GOLDEN_HOUR_WARM: {
+    id: 'GOLDEN_HOUR_WARM',
+    label: 'Golden Hour Warm',
+    directive:
+      'LIGHTING MOOD (Golden Hour): warm low-angle late-afternoon golden sunlight skimming across the teak louvers and pink tabebuia blossoms, long soft shadows, rich sunlit hospitality warmth.',
+  },
+  SOFT_EDITORIAL_DAYLIGHT: {
+    id: 'SOFT_EDITORIAL_DAYLIGHT',
+    label: 'Soft Editorial Daylight',
+    directive:
+      'LIGHTING MOOD (Soft Editorial Daylight): diffused Architectural Digest gallery daylight, ultra-rich teak wood grain and charcoal stone texture, zero harsh glare, serene luxury magazine clarity.',
+  },
+  TWILIGHT_BLUE_HOUR: {
+    id: 'TWILIGHT_BLUE_HOUR',
+    label: 'Twilight Blue Hour',
+    directive:
+      'LIGHTING MOOD (Twilight Blue Hour): prestigious dusk blue-hour sky with warm 3000K interior lights and soffit downlights glowing invitingly through the trapezoid glass windows and wood garage bay.',
+  },
+};
+
+export const ALL_LIGHTING_MOOD_IDS = Object.keys(CAROUSEL_LIGHTING_MOODS) as CarouselLightingMoodId[];
+
+export function pickCarouselLightingMood(
+  seed: string,
+  exclude?: Iterable<CarouselLightingMoodId>
+): CarouselLightingMood {
+  const excluded = new Set(exclude || []);
+  const ordered = seededShuffle(ALL_LIGHTING_MOOD_IDS, `${seed}:light-mood`);
+  const chosenId = ordered.find((id) => !excluded.has(id)) || ordered[0];
+  return CAROUSEL_LIGHTING_MOODS[chosenId];
+}
+
+export type CarouselStoryRhythmId = 'ARRIVAL_TOUR' | 'INSIDE_OUT' | 'MACRO_TO_MICRO' | 'TWILIGHT_LUXURY';
+
+export const ALL_STORY_RHYTHMS: CarouselStoryRhythmId[] = [
+  'ARRIVAL_TOUR',
+  'INSIDE_OUT',
+  'MACRO_TO_MICRO',
+  'TWILIGHT_LUXURY',
+];
+
+export function pickCarouselStoryRhythm(seed: string): CarouselStoryRhythmId {
+  return ALL_STORY_RHYTHMS[hashStr(`${seed}:story-rhythm`) % ALL_STORY_RHYTHMS.length];
+}
 
 export type PovId = keyof typeof POVS;
 export const ALL_POV_IDS = Object.keys(POVS) as PovId[];
@@ -327,12 +487,27 @@ export function pickCarouselPovs(params: {
   seed: string;
   recentCoverPovs?: string[];
   includeInterior?: boolean;
+  rhythm?: CarouselStoryRhythmId;
 }): PovId[] {
   const { count, seed, recentCoverPovs = [], includeInterior = true } = params;
+  const rhythm = params.rhythm || pickCarouselStoryRhythm(seed);
   const heroes = seededShuffle(HERO_POV_IDS, `${seed}:hero`);
   const recentSet = new Set(recentCoverPovs.slice(-HERO_POV_IDS.length + 1));
-  const coverPov = heroes.find((id) => !recentSet.has(id)) || heroes[0];
-  // Closing poster selalu hero fasad agar rumah tampil megah sebagai penutup.
+
+  // Pilih cover sesuai pola ritme cerita agar 30 hari tidak monoton (Arrival / Inside-Out / Macro / Twilight)
+  const preferredCoverByRhythm: Record<CarouselStoryRhythmId, PovId[]> = {
+    ARRIVAL_TOUR: ['BOULEVARD_ARCH_CANOPY', 'GATE_BOULEVARD_EXCLUSIVE', 'DIAGONAL_STREET'],
+    INSIDE_OUT: ['INTERIOR_LIVING_TRAPEZOID', 'INTERIOR_DINING_TEAK', 'INNER_COURTYARD_GARDEN'],
+    MACRO_TO_MICRO: ['AERIAL_CLUSTER_OVERVIEW', 'DIAGONAL_STREET', 'FRONTAL_3UNIT_BRIGHT'],
+    TWILIGHT_LUXURY: ['TWILIGHT_FACADE_GLOW', 'GATE_NIGHT_ILLUMINATED', 'FRONTAL_2UNIT_HERO'],
+  };
+  const rhythmCoverPool = seededShuffle(preferredCoverByRhythm[rhythm], `${seed}:rcover`);
+  const coverPov: PovId =
+    rhythmCoverPool.find((id) => POVS[id] && !recentSet.has(id)) ||
+    heroes.find((id) => !recentSet.has(id)) ||
+    heroes[0];
+
+  // Closing poster selalu hero fasad agar rumah tampil megah sebagai penutup (berbeda dari cover).
   const facadeHeroes = heroes.filter((id) => POVS[id].sceneKind === 'FACADE' && id !== coverPov);
   const closingPov = facadeHeroes[0] || heroes.find((id) => id !== coverPov) || heroes[0];
 
@@ -345,8 +520,8 @@ export function pickCarouselPovs(params: {
   );
 
   const middle: PovId[] = [];
-  // 1. Wajib sertakan minimal 1 interior asli (living / kitchen / bedroom / courtyard)
-  if (includeInterior && midCount > 0) {
+  // 1. Wajib sertakan minimal 1 interior asli (living / kitchen / dining / bedroom / courtyard) jika cover belum interior
+  if (includeInterior && midCount > 0 && POVS[coverPov].sceneKind !== 'INTERIOR') {
     const interiorCandidates = pool.filter((id) => POVS[id].sceneKind === 'INTERIOR');
     const pick = interiorCandidates[0];
     if (pick) {
@@ -355,7 +530,7 @@ export function pickCarouselPovs(params: {
       usedKinds.add('INTERIOR');
     }
   }
-  // 2. Prioritaskan kategori scene yang BELUM muncul (CLUBHOUSE, GATE, STREET, dll.) agar tiap slide beda dunia visual
+  // 2. Prioritaskan kategori scene yang BELUM muncul (CLUBHOUSE, GATE, STREET, FACADE, INTERIOR) agar tiap slide beda dunia visual
   for (const id of pool) {
     if (middle.length >= midCount) break;
     if (!used.has(id) && !usedKinds.has(POVS[id].sceneKind)) {
@@ -373,8 +548,8 @@ export function pickCarouselPovs(params: {
     }
   }
 
-  // Susun: [cover, ...middle (interior di tengah agar ritme luar -> dalam -> fasilitas -> closing), closing]
-  if (middle.length >= 2 && POVS[middle[0]].sceneKind === 'INTERIOR') {
+  // Susun: [cover, ...middle (interior di tengah untuk ritme luar -> fasilitas -> dalam -> closing), closing]
+  if (rhythm !== 'INSIDE_OUT' && middle.length >= 2 && POVS[middle[0]].sceneKind === 'INTERIOR') {
     const [first, second, ...rest] = middle;
     return [coverPov, second, first, ...rest, closingPov].slice(0, count);
   }

@@ -268,10 +268,7 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     });
   };
 
-  if (!isOpen && variant === 'modal') return null;
-
-  const chapters = [
-    'Semua',
+  const DEFAULT_CHAPTERS = [
     'Bab I: Lokasi Strategis & Konektivitas Kawasan',
     'Bab II: Konsep Arsitektur & Desain Spasial Jepang Modern',
     'Bab III: Spesifikasi Teknis & Material Konstruksi Pilihan',
@@ -280,13 +277,67 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
     'Bab VI: Legalitas, Skema Pembiayaan & Reputasi Pengembang',
   ];
 
-  const filteredPoints = (points || []).filter(p => {
-    const matchesSearch = 
-      p.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.narrative.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.category.toLowerCase().includes(searchQuery.toLowerCase());
+  const dynamicChapters: string[] = [];
+  const chapterCounts = new Map<string, number>();
+  for (const pt of points || []) {
+    const ch = String(pt.chapter || '').trim();
+    if (!ch) continue;
+    if (!chapterCounts.has(ch)) dynamicChapters.push(ch);
+    chapterCounts.set(ch, (chapterCounts.get(ch) || 0) + 1);
+  }
+  const chapters = ['Semua', ...(dynamicChapters.length > 0 ? dynamicChapters : DEFAULT_CHAPTERS)];
 
-    const matchesChapter = selectedChapter === 'Semua' || p.chapter === selectedChapter;
+  const normalizeChapterKey = (value: string) =>
+    String(value || '')
+      .trim()
+      .toLowerCase()
+      .replace(/^bab\s+vi\b/, 'bab 6')
+      .replace(/^bab\s+iv\b/, 'bab 4')
+      .replace(/^bab\s+v\b/, 'bab 5')
+      .replace(/^bab\s+iii\b/, 'bab 3')
+      .replace(/^bab\s+ii\b/, 'bab 2')
+      .replace(/^bab\s+i\b/, 'bab 1')
+      .replace(/\s+/g, ' ');
+
+  const extractBabPrefix = (value: string) => {
+    const m = normalizeChapterKey(value).match(/^bab\s+\d+/);
+    return m ? m[0] : '';
+  };
+
+  // Pastikan selectedChapter selalu valid terhadap daftar bab proyek aktif (hindari state stale)
+  const effectiveSelectedChapter = chapters.includes(selectedChapter)
+    ? selectedChapter
+    : chapters.find(
+        (ch) =>
+          ch !== 'Semua' &&
+          (normalizeChapterKey(ch) === normalizeChapterKey(selectedChapter) ||
+            (extractBabPrefix(ch) !== '' && extractBabPrefix(ch) === extractBabPrefix(selectedChapter)))
+      ) || 'Semua';
+
+  useEffect(() => {
+    if (effectiveSelectedChapter !== selectedChapter) {
+      setSelectedChapter(effectiveSelectedChapter);
+    }
+  }, [effectiveSelectedChapter, selectedChapter]);
+
+  if (!isOpen && variant === 'modal') return null;
+
+  const q = searchQuery.trim().toLowerCase();
+  const filteredPoints = (points || []).filter((p) => {
+    const matchesSearch =
+      !q ||
+      String(p.title || '').toLowerCase().includes(q) ||
+      String(p.narrative || '').toLowerCase().includes(q) ||
+      String(p.category || '').toLowerCase().includes(q) ||
+      String(p.chapter || '').toLowerCase().includes(q);
+
+    const pCh = String(p.chapter || '').trim();
+    const matchesChapter =
+      effectiveSelectedChapter === 'Semua' ||
+      pCh === effectiveSelectedChapter ||
+      normalizeChapterKey(pCh) === normalizeChapterKey(effectiveSelectedChapter) ||
+      (extractBabPrefix(effectiveSelectedChapter) !== '' &&
+        extractBabPrefix(pCh) === extractBabPrefix(effectiveSelectedChapter));
     return matchesSearch && matchesChapter;
   });
 
@@ -497,13 +548,18 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
 
               <div className="w-full sm:w-auto">
                 <select
-                  value={selectedChapter}
+                  value={effectiveSelectedChapter}
                   onChange={e => setSelectedChapter(e.target.value)}
-                  className="w-full sm:w-64 h-9 px-3 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-sandstone/30 focus:border-terracotta focus:outline-none cursor-pointer"
+                  className="w-full sm:w-72 h-9 px-3 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-sandstone/30 focus:border-terracotta focus:outline-none cursor-pointer"
                 >
-                  {chapters.map((ch, idx) => (
-                    <option key={idx} value={ch}>{ch}</option>
-                  ))}
+                  {chapters.map((ch) => {
+                    const cnt = ch === 'Semua' ? (points?.length || 0) : (chapterCounts.get(ch) || 0);
+                    return (
+                      <option key={ch} value={ch}>
+                        {ch === 'Semua' ? `Semua Bab (${cnt})` : `${ch} (${cnt})`}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
             </div>

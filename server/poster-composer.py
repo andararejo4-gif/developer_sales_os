@@ -149,7 +149,7 @@ def _pick_auto_position(base):
     return scored[0][1]
 
 
-def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
+def place_logo(base, logo_path, logo_position="auto", logo_style="auto", allow_sky_stretch=True):
     """Adaptive logo: posisi (top-left/top-center/top-right) dan gaya (cardless_emerald/cardless_white/floating_emerald/floating_ivory/plaque)."""
     if not os.path.exists(logo_path):
         raise FileNotFoundError(f"Logo wajib tidak ditemukan: {logo_path}")
@@ -176,7 +176,7 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
         x0, bx0, bx1 = (W - pw) // 2, 0.20, 0.80
 
     room = headroom(base, bx0, bx1) - margin_top
-    if room < ph:
+    if allow_sky_stretch and room < ph:
         need = int((ph - room) * 1.08) + 4
         max_add = H * (0.075 if is_corner else 0.085)
         if need <= max_add and headroom(base, bx0, bx1) >= H * 0.012:
@@ -199,10 +199,11 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
 
     if style in ("cardless_emerald", "cardless_white"):
         use_logo = tint_logo_emerald(raw_logo) if style == "cardless_emerald" else raw_logo
-        clw = int(W * (0.225 if is_corner else 0.240))
+        clw = int(W * (0.295 if is_corner else 0.320))
         clh = int(clw * use_logo.height / use_logo.width)
-        ly = int(H * (0.024 if is_corner else 0.016))
-        max_h = max(int(H * 0.055), headroom(base, bx0, bx1) - ly - int(H * 0.012))
+        ly = int(H * (0.024 if is_corner else 0.018))
+        min_h = int(H * 0.095)
+        max_h = max(min_h, int(H * 0.125)) if not allow_sky_stretch else max(min_h, headroom(base, bx0, bx1) - ly - int(H * 0.010))
         if clh > max_h:
             clh = max_h
             clw = max(1, int(clh * use_logo.width / use_logo.height))
@@ -214,9 +215,9 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto"):
         else:
             lx = (W - clw) // 2
         shadow = Image.new("RGBA", base.size, (0, 0, 0, 0))
-        sh_col = (255, 252, 245, 95) if style == "cardless_emerald" else (8, 22, 18, 125)
-        shadow.paste(sh_col, (lx, ly + max(2, H // 450)), resized.getchannel("A"))
-        base.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(W * 0.007)))
+        sh_col = (255, 252, 245, 135) if style == "cardless_emerald" else (6, 20, 16, 165)
+        shadow.paste(sh_col, (lx, ly + max(2, H // 420)), resized.getchannel("A"))
+        base.alpha_composite(shadow.filter(ImageFilter.GaussianBlur(W * 0.010)))
         base.alpha_composite(resized, (lx, ly))
         return
 
@@ -371,6 +372,7 @@ def compose(cfg):
         cfg["logo_path"],
         logo_position=cfg.get("logo_position", "auto"),
         logo_style=cfg.get("logo_style", "auto"),
+        allow_sky_stretch=bool(cfg.get("allow_sky_stretch", True)),
     )
     base.convert("RGB").save(cfg["image_path"], format="PNG", optimize=True)
 

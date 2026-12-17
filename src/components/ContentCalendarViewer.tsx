@@ -268,9 +268,11 @@ export function ContentCalendarViewer({
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [publishingSlotId, setPublishingSlotId] = useState<string | null>(null);
 
-  const loadSocialAccounts = async () => {
+  const loadSocialAccounts = async (overrideTrack?: ContentTrack) => {
+    const activeTrack = userRole === 'SE' ? 'SALES_IN_HOUSE' : (overrideTrack || track);
     try {
-      const res = await fetch('/api/se/social/accounts', {
+      const qs = new URLSearchParams({ track: activeTrack, projectId });
+      const res = await fetch(`/api/se/social/accounts?${qs.toString()}`, {
         headers: {
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
@@ -298,7 +300,7 @@ export function ContentCalendarViewer({
     };
     window.addEventListener('message', onMsg);
     return () => window.removeEventListener('message', onMsg);
-  }, [userEmail, userRole]);
+  }, [userEmail, userRole, track, projectId]);
   const [selectedWeek, setSelectedWeek] = useState<number>(() =>
     loadPersistedState<number>(`devos_cal_week_${userScope}`, Math.ceil(wibCal.todayDate / 7))
   );
@@ -793,7 +795,12 @@ export function ContentCalendarViewer({
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
         },
-        body: JSON.stringify({ slotId: slot.id, platform: slot.platform }),
+        body: JSON.stringify({
+          slotId: slot.id,
+          platform: slot.platform,
+          track: userRole === 'SE' ? 'SALES_IN_HOUSE' : track,
+          projectId,
+        }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
@@ -859,6 +866,9 @@ export function ContentCalendarViewer({
             maxAccounts={maxSocialAccounts}
             userEmail={userEmail}
             userRole={userRole}
+            track={userRole === 'SE' ? 'SALES_IN_HOUSE' : track}
+            projectId={projectId}
+            projectName={projectName}
             onAccountsChanged={loadSocialAccounts}
           />
         </div>
@@ -1380,18 +1390,35 @@ export function ContentCalendarViewer({
                                   : 'bg-white/90 border-warmborder hover:border-terracotta'
                               }`}
                             >
-                              <div className="flex items-center justify-between text-[10px] font-bold">
-                                <span
-                                  className={`px-1.5 py-0.5 rounded ${
-                                    slot.funnelStage === 'TOFU'
-                                      ? 'bg-amber-100 text-amber-900'
+                              <div className="flex items-center justify-between gap-1 text-[10px] font-bold flex-wrap">
+                                <div className="flex items-center gap-1 flex-wrap">
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded ${
+                                      slot.funnelStage === 'TOFU'
+                                        ? 'bg-amber-100 text-amber-900'
+                                        : slot.funnelStage === 'MOFU'
+                                        ? 'bg-emerald-100 text-emerald-900'
+                                        : 'bg-orange-100 text-orange-900'
+                                    }`}
+                                  >
+                                    {slot.funnelStage}
+                                  </span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded border ${
+                                      slot.funnelStage === 'TOFU'
+                                        ? 'bg-sky-50 text-sky-900 border-sky-200'
+                                        : slot.funnelStage === 'MOFU'
+                                        ? 'bg-teal-50 text-teal-900 border-teal-200'
+                                        : 'bg-rose-50 text-rose-900 border-rose-200'
+                                    }`}
+                                  >
+                                    {slot.funnelStage === 'TOFU'
+                                      ? 'Tema Edukasi'
                                       : slot.funnelStage === 'MOFU'
-                                      ? 'bg-emerald-100 text-emerald-900'
-                                      : 'bg-orange-100 text-orange-900'
-                                  }`}
-                                >
-                                  {slot.funnelStage}
-                                </span>
+                                      ? 'Tema Bukti & Solusi'
+                                      : 'Tema Marketing'}
+                                  </span>
+                                </div>
                                 <span className="text-warmmuted">{slot.scheduledTime}</span>
                               </div>
                               <p className="text-xs font-extrabold text-espresso leading-snug line-clamp-2">
@@ -1516,18 +1543,35 @@ export function ContentCalendarViewer({
 
                       <div>
                         {/* Badge Header */}
-                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/10">
-                          <span
-                            className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${
-                              slot.funnelStage === 'TOFU'
-                                ? 'bg-amber-200/70 text-amber-950 border-amber-400/40'
+                        <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-black/10 flex-wrap">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold border ${
+                                slot.funnelStage === 'TOFU'
+                                  ? 'bg-amber-200/70 text-amber-950 border-amber-400/40'
+                                  : slot.funnelStage === 'MOFU'
+                                  ? 'bg-emerald-200/70 text-emerald-950 border-emerald-400/40'
+                                  : 'bg-orange-200/70 text-orange-950 border-orange-400/40'
+                              }`}
+                            >
+                              {slot.funnelStage} · {slot.scheduledTime}
+                            </span>
+                            <span
+                              className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${
+                                slot.funnelStage === 'TOFU'
+                                  ? 'bg-sky-100/90 text-sky-900 border-sky-300'
+                                  : slot.funnelStage === 'MOFU'
+                                  ? 'bg-teal-100/90 text-teal-900 border-teal-300'
+                                  : 'bg-rose-100/90 text-rose-900 border-rose-300'
+                              }`}
+                            >
+                              {slot.funnelStage === 'TOFU'
+                                ? 'Tema Edukasi'
                                 : slot.funnelStage === 'MOFU'
-                                ? 'bg-emerald-200/70 text-emerald-950 border-emerald-400/40'
-                                : 'bg-orange-200/70 text-orange-950 border-orange-400/40'
-                            }`}
-                          >
-                            {slot.funnelStage} · {slot.scheduledTime}
-                          </span>
+                                ? 'Tema Bukti & Solusi'
+                                : 'Tema Marketing'}
+                            </span>
+                          </div>
                           {isUploaded ? (
                             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold shadow-xs">
                               <CheckCircle2 className="size-3" />
@@ -1744,6 +1788,9 @@ export function ContentCalendarViewer({
           maxAccounts={maxSocialAccounts}
           userEmail={userEmail}
           userRole={userRole}
+          track={userRole === 'SE' ? 'SALES_IN_HOUSE' : track}
+          projectId={projectId}
+          projectName={projectName}
           onAccountsChanged={loadSocialAccounts}
         />
 
