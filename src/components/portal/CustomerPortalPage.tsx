@@ -412,7 +412,7 @@ export const CustomerPortalPage: React.FC = () => {
                 <div>
                   <div className="font-extrabold text-espresso">{ka.bank_name}</div>
                   <div className="text-[11px] text-warmmuted">
-                    {ka.developer_name || ka.tenant_id} &middot; Unit {ka.unit_code} &middot; Tahap: <strong>{ka.bank_stage || 'Tahap KPR'}</strong>
+                    {ka.developer_name || ka.tenant_id} &middot; Unit {ka.unit_code} &middot; Tahap: <strong>{(ka.bank_stage || 'Tahap KPR').replace(/_/g, ' ')}</strong>
                   </div>
                 </div>
                 {!ka.customer_consent_at && ka.status === 'MENUNGGU_PERSETUJUAN_PEMBELI' ? (
@@ -515,7 +515,7 @@ export const CustomerPortalPage: React.FC = () => {
                         </h3>
                         <p className="text-xs text-warmmuted">
                           Dokumen: <span className="font-mono font-semibold">{b.document_number}</span> &middot;{' '}
-                          {b.payment_method}
+                          {(b.payment_method || '').replace(/_/g, ' ')}
                         </p>
                       </div>
                     </div>

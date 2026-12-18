@@ -99,7 +99,7 @@ export const PlatformBankControlCard: React.FC = () => {
               <div>
                 <div className="font-bold text-espresso">{b.name}</div>
                 <div className="text-[11px] text-warmmuted">
-                  {b.bank_type} &middot; Status: <strong>{b.verification_status}</strong>
+                  {b.bank_type.replace(/_/g, ' ')} &middot; Status: <strong>{(b.verification_status || '').replace(/_/g, ' ')}</strong>
                 </div>
               </div>
               <div className="flex items-center gap-1.5">
@@ -155,7 +155,7 @@ export const PlatformBankControlCard: React.FC = () => {
                 <div>
                   <strong>{app.developer_name || app.tenant_id}</strong> &rarr; {app.bank_name} ({app.unit_code})
                   <div className="text-[11px] text-warmmuted">
-                    Tahap: <strong>{app.bank_stage}</strong> &middot; Status: {app.status}
+                    Tahap: <strong>{(app.bank_stage || '').replace(/_/g, ' ')}</strong> &middot; Status: {(app.status || '').replace(/_/g, ' ')}
                     {app.overwritten_by && <span className="text-amber-700"> (Overwrite: {app.overwritten_by})</span>}
                   </div>
                 </div>

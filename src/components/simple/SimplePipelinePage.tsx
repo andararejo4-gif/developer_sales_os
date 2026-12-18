@@ -848,7 +848,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <div className="rounded-xl bg-sandstone/60 p-3.5">
                 <dt className="font-bold text-warmmuted">Cara Bayar & Harga</dt>
                 <dd className="text-base font-extrabold text-espresso mt-0.5">
-                  {detailLead.payment_scheme || '-'}
+                          {(detailLead.payment_scheme || '-').replace(/_/g, ' ')}
                   {detailLead.unit_price_idr ? ` (${formatRupiah(detailLead.unit_price_idr)})` : ''}
                 </dd>
               </div>

@@ -455,7 +455,7 @@ export const CompanyAuditLogsModal: React.FC<CompanyAuditLogsModalProps> = ({
                     <div className="flex items-center gap-1.5 text-warmmuted">
                       <User className="size-3 text-terracotta" />
                       <span>
-                        Oleh: <strong>{log.resolved_actor_name || log.actor_name}</strong> ({log.resolved_actor_role || log.actor_role} · {log.actor_email})
+                        Oleh: <strong>{log.resolved_actor_name || log.actor_name}</strong> ({(log.resolved_actor_role || log.actor_role || '').replace(/_/g, ' ')} · {log.actor_email})
                       </span>
                     </div>
 

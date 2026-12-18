@@ -1851,7 +1851,7 @@ export function FieldOpsModal({
                           <div className="min-w-0">
                             <p className="text-xs font-extrabold text-espresso truncate">{log.location_label || log.title}</p>
                             <p className="text-[11px] text-warmmuted">
-                              {log.log_type} · {new Date(log.created_at).toLocaleString('id-ID')}
+                              {(log.log_type || '').replace(/_/g, ' ')} · {new Date(log.created_at).toLocaleString('id-ID')}
                             </p>
                           </div>
                         </div>

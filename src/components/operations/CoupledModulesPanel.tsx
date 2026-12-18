@@ -583,7 +583,7 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
             <div key={i} className="text-[11px] text-warmmuted flex items-center justify-between">
               <span className="truncate">
                 <CheckCircle2 className="size-3 inline mr-1 text-olive" />
-                {ev.action} · {ev.resource_type} ({ev.actor_email})
+                        {(ev.action || '').replace(/_/g, ' ')} · {(ev.resource_type || '').replace(/_/g, ' ')} ({ev.actor_email})
               </span>
               <span className="font-mono text-[10px] shrink-0">{String(ev.created_at || '').slice(0, 16)}</span>
             </div>

@@ -563,7 +563,7 @@ export const SmFieldMonitoringView: React.FC<SmFieldMonitoringViewProps> = ({
                           {fmtWibTime(pt.created_at)}
                         </span>
                         <span className="px-2 py-0.5 rounded bg-amber-100 text-terracotta text-[10px] font-extrabold">
-                          {pt.log_type}
+                                            {(pt.log_type || '').replace(/_/g, ' ')}
                         </span>
                         <span className="text-xs font-extrabold text-espresso truncate">
                           {pt.location_label || pt.title}
