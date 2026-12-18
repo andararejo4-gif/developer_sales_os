@@ -296,6 +296,47 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
   win.document.close();
 }
 
+export interface SmSeLeadUpdate {
+  summary: string;
+  createdAt: string;
+}
+
+export interface SmSeDetailLead {
+  id?: string;
+  fullName: string;
+  phone?: string;
+  address?: string;
+  unitInterest: string;
+  source: string;
+  stage: string;
+  bantTotal: number;
+  createdAt: string;
+  updatedAt?: string;
+  lastActivityAt?: string;
+  activityKind?: string;
+  activityAt?: string;
+  ownerName?: string;
+  ownerEmail?: string;
+  ownerRole?: string;
+  staffCode?: string;
+  teamLeader?: string;
+  projectId?: string;
+  projectName?: string;
+  paymentScheme?: string;
+  notes?: string;
+  nextAction?: string;
+  nextActionDate?: string;
+  updates?: SmSeLeadUpdate[];
+}
+
+export interface SmSeDetailPosting {
+  platform: string;
+  postedUrl: string;
+  title?: string;
+  reportDate?: string;
+  updatedAt?: string;
+}
+
 export interface SmSeDetailPayload {
   fieldLogs: Array<{
     logType: string;
@@ -306,14 +347,8 @@ export interface SmSeDetailPayload {
     photoDataUrl?: string | null;
     createdAt: string;
   }>;
-  leads: Array<{
-    fullName: string;
-    unitInterest: string;
-    source: string;
-    stage: string;
-    bantTotal: number;
-    createdAt: string;
-  }>;
+  leads: SmSeDetailLead[];
+  postings?: SmSeDetailPosting[];
   dailyNotes: Array<{
     reportDate: string;
     dialCount: number;
@@ -338,6 +373,9 @@ export interface SmSeDetailPayload {
 export interface SmTeamSeReportRow {
   seName: string;
   seEmail: string;
+  role?: string;
+  staffCode?: string;
+  teamLeader?: string;
   checkInAt: string | null;
   checkOutAt: string | null;
   gpsCount: number;
@@ -376,6 +414,139 @@ export interface SmDailyReportExportParams {
     totalBookingsToday: number;
   };
   seReports: SmTeamSeReportRow[];
+  ownLeads?: SmSeDetailLead[];
+  ownPostings?: SmSeDetailPosting[];
+  smRole?: string;
+  smStaffCode?: string;
+}
+
+const ANDARA_DETAIL_HEADERS = [
+  'Waktu (WIB)',
+  'Peran',
+  'ID Staf',
+  'Nama Staf',
+  'TL',
+  'Jenis',
+  'Nama Prospek',
+  'No. Telepon',
+  'Alamat',
+  'Sumber Lead',
+  'Status Pipeline',
+  'Pemilik',
+  'Proyek',
+  'Unit',
+  'Cara Pembayaran',
+  'Catatan',
+  'Rencana Tindak Lanjut',
+  'Tgl Tindak Lanjut',
+  'Kanal Posting',
+  'Link Posting',
+  'Update 1',
+  'Update 2',
+] as const;
+
+function dashText(value: unknown): string {
+  const s = String(value ?? '').trim();
+  return s || '-';
+}
+
+function escapeCellHtml(value: unknown): string {
+  return escapeHtml(dashText(value)).replace(/\r?\n/g, '<br/>');
+}
+
+function formatWibDateTime(value?: string | null): string {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
+}
+
+function formatShortWib(value?: string | null): string {
+  if (!value) return '-';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  const datePart = d.toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: '2-digit' });
+  const timePart = d.toLocaleTimeString('id-ID', { timeZone: 'Asia/Jakarta', hour: '2-digit', minute: '2-digit' });
+  return `${datePart}, ${timePart}`;
+}
+
+type SmSeDetailRow = { ts: number; cells: string[] };
+
+function buildLeadDetailRow(lead: SmSeDetailLead): SmSeDetailRow {
+  const role = dashText(lead.ownerRole || 'SE');
+  const staffName = dashText(lead.ownerName || lead.ownerEmail);
+  const tl = dashText(lead.teamLeader);
+  const fullName = dashText(lead.fullName);
+  const ownerLabel = `${fullName} (${role}${lead.staffCode ? ` ${lead.staffCode}` : ''} ${staffName} - TL ${
+    tl === '-' ? 'belum ditetapkan' : tl
+  })`;
+  const updates = lead.updates || [];
+  const update1 = updates[0] ? `[${formatShortWib(updates[0].createdAt)}] ${updates[0].summary}` : '-';
+  const update2 = updates[1] ? `[${formatShortWib(updates[1].createdAt)}] ${updates[1].summary}` : '-';
+  const activityAt = lead.activityAt || lead.createdAt;
+  const ts = new Date(activityAt).getTime();
+  return {
+    ts: Number.isNaN(ts) ? 0 : ts,
+    cells: [
+      formatWibDateTime(activityAt),
+      role,
+      dashText(lead.staffCode),
+      staffName,
+      tl,
+      dashText(lead.activityKind || 'Prospek masuk'),
+      fullName,
+      dashText(lead.phone),
+      dashText(lead.address),
+      dashText(lead.source),
+      dashText(lead.stage),
+      ownerLabel,
+      dashText(lead.projectName || lead.projectId),
+      dashText(lead.unitInterest),
+      dashText(lead.paymentScheme),
+      dashText(lead.notes),
+      dashText(lead.nextAction),
+      dashText(lead.nextActionDate),
+      '-',
+      '-',
+      update1,
+      update2,
+    ],
+  };
+}
+
+function buildPostingDetailRow(
+  posting: SmSeDetailPosting,
+  staff: { name: string; role?: string; staffCode?: string; teamLeader?: string }
+): SmSeDetailRow {
+  const waktu = posting.updatedAt || posting.reportDate;
+  const ts = new Date(waktu || '').getTime();
+  return {
+    ts: Number.isNaN(ts) ? 0 : ts,
+    cells: [
+      formatWibDateTime(waktu),
+      dashText(staff.role || 'SE'),
+      dashText(staff.staffCode),
+      dashText(staff.name),
+      dashText(staff.teamLeader),
+      'Posting',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      '-',
+      dashText(posting.platform),
+      dashText(posting.postedUrl),
+      '-',
+      '-',
+    ],
+  };
 }
 
 export function exportSmDailyReportExcel(params: SmDailyReportExportParams): void {
@@ -412,16 +583,6 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
       </tr>`;
         }
       );
-      const leads = (r.details?.leads || []).map(
-        (ld) => `
-      <tr>
-        <td style="border:1px solid #d1d5db;padding:6px;">${escapeHtml(r.seName)}</td>
-        <td style="border:1px solid #d1d5db;padding:6px;">${ld.createdAt ? new Date(ld.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'}</td>
-        <td style="border:1px solid #d1d5db;padding:6px;">LEAD (${escapeHtml(ld.stage)})</td>
-        <td style="border:1px solid #d1d5db;padding:6px;">${escapeHtml(ld.fullName)} — ${escapeHtml(ld.unitInterest)} (BANT ${ld.bantTotal})</td>
-        <td style="border:1px solid #d1d5db;padding:6px;">${escapeHtml(ld.source)}</td>
-      </tr>`
-      );
       const manuals = (r.details?.manualActivities || []).map(
         (m) => `
       <tr>
@@ -432,8 +593,46 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
         <td style="border:1px solid #d1d5db;padding:6px;">Aktivitas Manual Kantor</td>
       </tr>`
       );
-      return [...logs, ...leads, ...manuals];
+      return [...logs, ...manuals];
     })
+    .join('');
+
+  const detailRows: SmSeDetailRow[] = [];
+  for (const r of params.seReports) {
+    for (const ld of r.details?.leads || []) detailRows.push(buildLeadDetailRow(ld));
+    for (const p of r.details?.postings || []) {
+      detailRows.push(
+        buildPostingDetailRow(p, {
+          name: r.seName,
+          role: r.role || 'SE',
+          staffCode: r.staffCode,
+          teamLeader: r.teamLeader,
+        })
+      );
+    }
+  }
+  for (const ld of params.ownLeads || []) detailRows.push(buildLeadDetailRow(ld));
+  for (const p of params.ownPostings || []) {
+    detailRows.push(
+      buildPostingDetailRow(p, {
+        name: params.smName,
+        role: params.smRole || 'SM',
+        staffCode: params.smStaffCode,
+        teamLeader: '',
+      })
+    );
+  }
+  detailRows.sort((a, b) => a.ts - b.ts);
+  const detailHeadHtml = ANDARA_DETAIL_HEADERS.map(
+    (h) => `<th style="border:1px solid #2C1E16;padding:5px;">${escapeHtml(h)}</th>`
+  ).join('');
+  const detailRowsHtml = detailRows
+    .map(
+      (row) =>
+        `<tr>${row.cells
+          .map((cell) => `<td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeCellHtml(cell)}</td>`)
+          .join('')}</tr>`
+    )
     .join('');
 
   const isSeOnly = params.reportMode === 'se';
@@ -456,7 +655,7 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
       </tr></thead>
       <tbody>${seRowsHtml}</tbody>
     </table>
-    <h3 style="margin-top:16px;">RINCIAN AKTIVITAS DETAIL PER SE (ABSEN, GPS, CALL &amp; LEAD)</h3>
+    <h3 style="margin-top:16px;">RINCIAN AKTIVITAS DETAIL PER SE (ABSEN, GPS, CALL &amp; KANTOR)</h3>
     <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:12px;">
       <thead><tr style="background:#1E293B;color:#FFFFFF;">
         <th style="border:1px solid #1E293B;padding:6px;">Nama SE</th>
@@ -466,6 +665,11 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
         <th style="border:1px solid #1E293B;padding:6px;">Lokasi / Sumber</th>
       </tr></thead>
       <tbody>${seDetailRowsHtml || '<tr><td colspan="5" style="border:1px solid #d1d5db;padding:6px;text-align:center;">Belum ada rincian aktivitas SE pada periode ini.</td></tr>'}</tbody>
+    </table>
+    <h3 style="margin-top:16px;">RINCIAN DETAIL LEAD &amp; POSTING (FORMAT LENGKAP)</h3>
+    <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:11px;">
+      <thead><tr style="background:#2C1E16;color:#FFFFFF;">${detailHeadHtml}</tr></thead>
+      <tbody>${detailRowsHtml || '<tr><td colspan="22" style="border:1px solid #d1d5db;padding:6px;text-align:center;">Belum ada detail lead/posting pada periode ini.</td></tr>'}</tbody>
     </table>
   </body></html>`;
 
@@ -565,19 +769,25 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
 
       const leadsHtml =
         leads.length === 0
-          ? '<tr><td colspan="5" style="text-align:center;color:#64748B;">Belum ada prospek/lead pada periode ini.</td></tr>'
+          ? '<tr><td colspan="6" style="text-align:center;color:#64748B;">Belum ada prospek/lead pada periode ini.</td></tr>'
           : leads
-              .slice(0, 20)
-              .map(
-                (ld) => `
+              .map((ld) => {
+                const ownerLabel = dashText(
+                  `${ld.ownerRole || 'SE'}${ld.staffCode ? ` ${ld.staffCode}` : ''} ${ld.ownerName || ld.ownerEmail || r.seName}`
+                );
+                const updates = (ld.updates || [])
+                  .map((u) => `[${formatShortWib(u.createdAt)}] ${u.summary}`)
+                  .join('<br/>');
+                return `
           <tr>
-            <td><strong>${escapeHtml(ld.fullName)}</strong></td>
-            <td>${escapeHtml(ld.unitInterest)}</td>
-            <td>${escapeHtml(ld.source)}</td>
-            <td style="text-align:center;font-weight:700;">${escapeHtml(ld.stage)}</td>
-            <td style="text-align:center;">${ld.bantTotal}</td>
-          </tr>`
-              )
+            <td><strong>${escapeHtml(ld.fullName)}</strong><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.phone))} · ${escapeHtml(dashText(ld.address))}</span></td>
+            <td>${escapeHtml(dashText(ld.unitInterest))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.paymentScheme))}</span></td>
+            <td>${escapeHtml(dashText(ld.source))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.stage))} · BANT ${ld.bantTotal}</span></td>
+            <td>${escapeHtml(ownerLabel)}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.projectName || ld.projectId))}</span></td>
+            <td>${escapeHtml(dashText(ld.notes))}${updates ? `<br/><span style="font-size:6.8pt;color:#475569;">${updates}</span>` : ''}</td>
+            <td>${escapeHtml(dashText(ld.nextAction))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.nextActionDate))}</span></td>
+          </tr>`;
+              })
               .join('');
 
       const manuals = r.details?.manualActivities || [];
@@ -610,9 +820,9 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
           <thead><tr><th style="width:105px;">Waktu</th><th style="width:68px;">Tipe</th><th>Aktivitas</th><th>Lokasi &amp; Titik Koordinat</th><th style="width:64px;text-align:center;">Foto</th></tr></thead>
           <tbody>${logsHtml}</tbody>
         </table>
-        <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">C. Daftar Prospek / Lead Ditangani</div>
+        <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">C. Daftar Prospek / Lead Ditangani (${leads.length})</div>
         <table>
-          <thead><tr><th>Nama Prospek</th><th>Unit Minat</th><th>Sumber</th><th>Stage</th><th>BANT</th></tr></thead>
+          <thead><tr><th>Prospek, Telepon &amp; Alamat</th><th>Unit &amp; Pembayaran</th><th>Sumber &amp; Pipeline</th><th>Pemilik &amp; Proyek</th><th>Catatan &amp; Update</th><th>Rencana Tindak Lanjut</th></tr></thead>
           <tbody>${leadsHtml}</tbody>
         </table>
         <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">D. Catatan Aktivitas Harian Kantor / Non-Lead</div>

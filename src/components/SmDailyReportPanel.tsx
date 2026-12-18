@@ -16,6 +16,8 @@ import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import {
   exportSmDailyReportExcel,
   exportSmDailyReportPdf,
+  type SmSeDetailLead,
+  type SmSeDetailPosting,
   type SmTeamSeReportRow,
 } from '../lib/exporters/daily-report-exporter';
 import {
@@ -34,6 +36,8 @@ interface SmDailyReportResponse {
     role: string;
     ownActivities: Array<{ action: string; entity: string; entity_id?: string; created_at: string }>;
     manualActivities?: ManualDailyActivityItem[];
+    ownLeads?: SmSeDetailLead[];
+    ownPostings?: SmSeDetailPosting[];
   };
   teamTotals: {
     totalSe: number;
@@ -189,6 +193,9 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
       smManualActivities: data.smSummary.manualActivities || [],
       teamTotals: data.teamTotals,
       seReports: data.seReports,
+      ownLeads: data.smSummary.ownLeads || [],
+      ownPostings: data.smSummary.ownPostings || [],
+      smRole: data.smSummary.role,
     };
     if (format === 'pdf') exportSmDailyReportPdf(params);
     else exportSmDailyReportExcel(params);
@@ -550,13 +557,27 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                                   ) : (
                                     <ul className="space-y-1 max-h-44 overflow-y-auto pr-1">
                                       {leads.map((ld, idx) => (
-                                        <li key={idx} className="border-b border-warmborder/50 pb-1 last:border-0">
+                                        <li key={ld.id || idx} className="border-b border-warmborder/50 pb-1 last:border-0">
                                           <div className="font-semibold text-espresso">
                                             {ld.fullName} <span className="text-olive">({ld.stage})</span>
                                           </div>
                                           <div className="text-[10px] text-warmmuted">
                                             {ld.unitInterest} · {ld.source} · BANT {ld.bantTotal}
                                           </div>
+                                          <div className="text-[10px] text-warmmuted">
+                                            {ld.phone || '-'} · {ld.address || '-'} · {ld.paymentScheme || '-'}
+                                          </div>
+                                          <div className="text-[10px] text-warmmuted">
+                                            {ld.ownerName || ld.ownerEmail || '-'} · {ld.projectName || ld.projectId || '-'}
+                                          </div>
+                                          {ld.notes && (
+                                            <div className="text-[10px] text-warmmuted whitespace-pre-line">Catatan: {ld.notes}</div>
+                                          )}
+                                          {(ld.nextAction || ld.nextActionDate) && (
+                                            <div className="text-[10px] text-warmmuted">
+                                              RTL: {ld.nextAction || '-'} {ld.nextActionDate ? `(${ld.nextActionDate})` : ''}
+                                            </div>
+                                          )}
                                         </li>
                                       ))}
                                     </ul>

@@ -10352,10 +10352,10 @@ const server = http.createServer(async (req, res) => {
         )
       `;
 
-      const [seUsers, dailyNotes, fieldLogs, leadsInRange, smAuditLogs, manualActivities] = await Promise.all([
+      const [seUsers, dailyNotes, fieldLogs, leadsInRange, smAuditLogs, manualActivities, postingsInRange, leadUpdateLogs] = await Promise.all([
         restrictToSelfSe
           ? sql`
-              SELECT email, name, project_id, phone
+              SELECT email, name, project_id, phone, role, staff_code, team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND LOWER(email) = LOWER(${user.email})
@@ -10364,7 +10364,7 @@ const server = http.createServer(async (req, res) => {
             `
           : user.role === 'SM'
           ? sql`
-              SELECT email, name, project_id, phone
+              SELECT email, name, project_id, phone, role, staff_code, team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
@@ -10373,7 +10373,7 @@ const server = http.createServer(async (req, res) => {
               ORDER BY name ASC
             `
           : sql`
-              SELECT email, name, project_id, phone
+              SELECT email, name, project_id, phone, role, staff_code, team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
@@ -10418,27 +10418,51 @@ const server = http.createServer(async (req, res) => {
             `,
         restrictToSelfSe
           ? sql`
-              SELECT owner_se_email, full_name, unit_interest, source, stage, bant_total, booking_fee_paid, last_activity_at, created_at
-              FROM sales_os.pipeline_leads
-              WHERE tenant_id = ${user.tenantId}
-                AND LOWER(owner_se_email) = LOWER(${user.email})
-                AND COALESCE(validity_status, 'VALID') = 'VALID'
+              SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
+                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
+                     l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
+                     u.role AS owner_role, u.name AS owner_name, u.staff_code AS owner_staff_code, u.team_leader_email,
+                     tl.name AS tl_name, tl.staff_code AS tl_staff_code,
+                     CASE WHEN l.project_id = 'proj-the-park-01' THEN 'The Park Townhouse Sukoharjo'
+                          ELSE COALESCE(pr.project_name, l.project_id) END AS project_name
+              FROM sales_os.pipeline_leads l
+              LEFT JOIN sales_os.app_users u
+                ON LOWER(u.email) = LOWER(l.owner_se_email) AND u.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.app_users tl
+                ON LOWER(tl.email) = LOWER(u.team_leader_email) AND tl.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.projects_registry pr
+                ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
+              WHERE l.tenant_id = ${user.tenantId}
+                AND LOWER(l.owner_se_email) = LOWER(${user.email})
+                AND COALESCE(l.validity_status, 'VALID') = 'VALID'
                 AND (
-                  ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                 )
-              ORDER BY COALESCE(last_activity_at, created_at) DESC
+              ORDER BY COALESCE(l.last_activity_at, l.created_at) DESC
             `
           : sql`
-              SELECT owner_se_email, full_name, unit_interest, source, stage, bant_total, booking_fee_paid, last_activity_at, created_at
-              FROM sales_os.pipeline_leads
-              WHERE tenant_id = ${user.tenantId}
-                AND COALESCE(validity_status, 'VALID') = 'VALID'
+              SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
+                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
+                     l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
+                     u.role AS owner_role, u.name AS owner_name, u.staff_code AS owner_staff_code, u.team_leader_email,
+                     tl.name AS tl_name, tl.staff_code AS tl_staff_code,
+                     CASE WHEN l.project_id = 'proj-the-park-01' THEN 'The Park Townhouse Sukoharjo'
+                          ELSE COALESCE(pr.project_name, l.project_id) END AS project_name
+              FROM sales_os.pipeline_leads l
+              LEFT JOIN sales_os.app_users u
+                ON LOWER(u.email) = LOWER(l.owner_se_email) AND u.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.app_users tl
+                ON LOWER(tl.email) = LOWER(u.team_leader_email) AND tl.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.projects_registry pr
+                ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
+              WHERE l.tenant_id = ${user.tenantId}
+                AND COALESCE(l.validity_status, 'VALID') = 'VALID'
                 AND (
-                  ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                 )
-              ORDER BY COALESCE(last_activity_at, created_at) DESC
+              ORDER BY COALESCE(l.last_activity_at, l.created_at) DESC
             `,
         restrictToSelfSe
           ? Promise.resolve([])
@@ -10470,7 +10494,98 @@ const server = http.createServer(async (req, res) => {
                 AND activity_date <= ${endDate}::date
               ORDER BY activity_date DESC, created_at DESC
             `,
+        restrictToSelfSe
+          ? sql`
+              SELECT se_email, report_date, platform, posted_url, title, updated_at
+              FROM sales_os.se_content_slots
+              WHERE LOWER(se_email) = LOWER(${user.email})
+                AND status = 'SUDAH_POSTING'
+                AND COALESCE(report_date, (updated_at AT TIME ZONE 'Asia/Jakarta')::date) >= ${startDate}::date
+                AND COALESCE(report_date, (updated_at AT TIME ZONE 'Asia/Jakarta')::date) <= ${endDate}::date
+                AND COALESCE(posted_url, '') <> ''
+              ORDER BY COALESCE(report_date, (updated_at AT TIME ZONE 'Asia/Jakarta')::date) ASC, updated_at ASC
+            `
+          : sql`
+              SELECT p.se_email, p.report_date, p.platform, p.posted_url, p.title, p.updated_at
+              FROM sales_os.se_content_slots p
+              WHERE p.status = 'SUDAH_POSTING'
+                AND COALESCE(p.report_date, (p.updated_at AT TIME ZONE 'Asia/Jakarta')::date) >= ${startDate}::date
+                AND COALESCE(p.report_date, (p.updated_at AT TIME ZONE 'Asia/Jakarta')::date) <= ${endDate}::date
+                AND COALESCE(p.posted_url, '') <> ''
+                AND EXISTS (
+                  SELECT 1 FROM sales_os.app_users u
+                  WHERE LOWER(u.email) = LOWER(p.se_email) AND u.tenant_id = ${user.tenantId}
+                )
+              ORDER BY COALESCE(p.report_date, (p.updated_at AT TIME ZONE 'Asia/Jakarta')::date) ASC, p.updated_at ASC
+            `,
+        restrictToSelfSe
+          ? Promise.resolve([])
+          : sql`
+              SELECT target_id, summary, created_at
+              FROM sales_os.activity_audit_logs
+              WHERE tenant_id = ${user.tenantId}
+                AND target_entity = 'LEAD'
+                AND action = 'UPDATE'
+                AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date
+                AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
+              ORDER BY created_at DESC
+              LIMIT 500
+            `,
       ]);
+
+      const updatesByLeadId = new Map<string, Array<{ summary: string; createdAt: string }>>();
+      for (const row of leadUpdateLogs as any[]) {
+        const key = String(row.target_id || '');
+        if (!key) continue;
+        const list = updatesByLeadId.get(key) || [];
+        if (list.length < 2) {
+          list.push({ summary: String(row.summary || ''), createdAt: String(row.created_at || '') });
+          updatesByLeadId.set(key, list);
+        }
+      }
+
+      const mapLeadDetail = (l: any) => {
+        const createdDate = l.created_at ? toWibDateStr(new Date(l.created_at)) : '';
+        const isNewInRange = Boolean(createdDate) && createdDate >= startDate && createdDate <= endDate;
+        const tlLabel = l.tl_name
+          ? `${String(l.tl_name)}${l.tl_staff_code ? ` (${String(l.tl_staff_code)})` : ''}`
+          : String(l.team_leader_email || '');
+        return {
+          id: String(l.id || ''),
+          fullName: String(l.full_name || '-'),
+          phone: String(l.phone_wa || ''),
+          address: String(l.domicile || ''),
+          unitInterest: String(l.unit_interest || '-'),
+          source: String(l.source || '-'),
+          stage: String(l.stage || '-'),
+          bantTotal: Number(l.bant_total || 0),
+          createdAt: String(l.created_at || ''),
+          updatedAt: String(l.updated_at || ''),
+          lastActivityAt: String(l.last_activity_at || ''),
+          activityKind: isNewInRange ? 'Prospek masuk' : 'Update Prospek',
+          activityAt: String(isNewInRange ? (l.created_at || '') : (l.last_activity_at || l.updated_at || l.created_at || '')),
+          ownerName: String(l.owner_name || l.owner_se_name || ''),
+          ownerEmail: String(l.owner_se_email || ''),
+          ownerRole: String(l.owner_role || 'SE'),
+          staffCode: String(l.owner_staff_code || ''),
+          teamLeader: tlLabel,
+          projectId: String(l.project_id || ''),
+          projectName: String(l.project_name || l.project_id || ''),
+          paymentScheme: String(l.payment_scheme || ''),
+          notes: String(l.sales_notes || ''),
+          nextAction: String(l.next_action || ''),
+          nextActionDate: l.next_action_date ? String(l.next_action_date).slice(0, 10) : '',
+          updates: updatesByLeadId.get(String(l.id || '')) || [],
+        };
+      };
+
+      const mapPostingDetail = (p: any) => ({
+        platform: String(p.platform || ''),
+        postedUrl: String(p.posted_url || ''),
+        title: String(p.title || ''),
+        reportDate: p.report_date ? String(p.report_date).slice(0, 10) : '',
+        updatedAt: String(p.updated_at || ''),
+      });
 
       const notesByEmail = new Map<string, any>();
       for (const n of dailyNotes) {
@@ -10549,6 +10664,9 @@ const server = http.createServer(async (req, res) => {
           seName: String(se.name || se.email),
           seEmail: email,
           projectId: String(se.project_id || ''),
+          role: String(se.role || 'SE'),
+          staffCode: String(se.staff_code || ''),
+          teamLeader: String(se.team_leader_email || ''),
           checkInAt: checkIn ? String(checkIn.created_at) : null,
           checkOutAt: checkOut ? String(checkOut.created_at) : null,
           gpsCount: gpsLogs.length,
@@ -10574,14 +10692,10 @@ const server = http.createServer(async (req, res) => {
               photoDataUrl: l.photo_data_url ? String(l.photo_data_url) : null,
               createdAt: String(l.created_at || ''),
             })),
-            leads: myLeads.map((l: any) => ({
-              fullName: String(l.full_name || '-'),
-              unitInterest: String(l.unit_interest || '-'),
-              source: String(l.source || '-'),
-              stage: String(l.stage || '-'),
-              bantTotal: Number(l.bant_total || 0),
-              createdAt: String(l.created_at || ''),
-            })),
+            leads: myLeads.map(mapLeadDetail),
+            postings: postingsInRange
+              .filter((p: any) => String(p.se_email || '').toLowerCase() === email)
+              .map(mapPostingDetail),
             dailyNotes: Array.isArray(note.daily_notes_rows) ? note.daily_notes_rows : [],
             manualActivities: manualActivities
               .filter((m: any) => String(m.user_email || '').toLowerCase() === email)
@@ -10632,6 +10746,12 @@ const server = http.createServer(async (req, res) => {
                 ownActivities: smAuditLogs,
                 ownFieldLogs: smOwnLogs,
                 manualActivities: smManualActivities,
+                ownLeads: leadsInRange
+                  .filter((l: any) => String(l.owner_se_email || '').toLowerCase() === user.email.toLowerCase())
+                  .map(mapLeadDetail),
+                ownPostings: postingsInRange
+                  .filter((p: any) => String(p.se_email || '').toLowerCase() === user.email.toLowerCase())
+                  .map(mapPostingDetail),
               },
             }),
         teamTotals,

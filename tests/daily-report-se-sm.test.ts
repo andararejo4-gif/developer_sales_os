@@ -46,4 +46,41 @@ describe('Daily Report SE/SM, Manual Activity, Photo & Coordinate Suite', () => 
     expect(expSrc).toContain('Koordinat:');
     expect(expSrc).toContain('Catatan Aktivitas Harian Kantor / Non-Lead');
   });
+
+  test('Daily report lead detail includes complete Andara-style columns', () => {
+    const expSrc = readFileSync(join(process.cwd(), 'src', 'lib', 'exporters', 'daily-report-exporter.ts'), 'utf8');
+    for (const header of [
+      'Waktu (WIB)',
+      'Peran',
+      'ID Staf',
+      'Nama Staf',
+      'Nama Prospek',
+      'No. Telepon',
+      'Alamat',
+      'Sumber Lead',
+      'Status Pipeline',
+      'Pemilik',
+      'Proyek',
+      'Unit',
+      'Cara Pembayaran',
+      'Catatan',
+      'Rencana Tindak Lanjut',
+      'Tgl Tindak Lanjut',
+      'Kanal Posting',
+      'Link Posting',
+      'Update 1',
+      'Update 2',
+    ]) {
+      expect(expSrc).toContain(header);
+    }
+    const serverSrc = readFileSync(join(process.cwd(), 'server', 'index.ts'), 'utf8');
+    expect(serverSrc).toContain('l.phone_wa');
+    expect(serverSrc).toContain('l.domicile');
+    expect(serverSrc).toContain('l.payment_scheme');
+    expect(serverSrc).toContain('l.sales_notes');
+    expect(serverSrc).toContain('l.next_action');
+    expect(serverSrc).toContain('l.next_action_date');
+    expect(serverSrc).toContain('ownLeads');
+    expect(serverSrc).toContain('se_content_slots');
+  });
 });

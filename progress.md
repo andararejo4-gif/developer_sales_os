@@ -4,6 +4,15 @@ Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di ata
 
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-385 | 2026-12-18 | Lengkapi Detail Lead Laporan Harian SM & SE (Format Andara Sales OS)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: sebagian (lokal & siap push; belum deploy server)
+- Ubah: `server/index.ts` (query lead + join pemilik/TL/proyek, posting `se_content_slots`, update audit), `src/lib/exporters/daily-report-exporter.ts` (tabel detail 22 kolom + posting + PDF), `src/components/SmDailyReportPanel.tsx`, `src/components/SeDailyReportDetailPanel.tsx`, `tests/daily-report-se-sm.test.ts`
+- Alasan/keputusan: laporan SM/SE hanya menampilkan nama lead ringkas; disamakan dengan kolom export Andara (Waktu, Peran, ID Staf, Nama Staf, TL, Jenis, Nama Prospek, No. Telepon, Alamat, Sumber Lead, Status Pipeline, Pemilik, Proyek, Unit, Cara Pembayaran, Catatan, Rencana Tindak Lanjut, Tgl Tindak Lanjut, Kanal/Link Posting, Update 1/2) serta lead milik SM sendiri.
+- Verifikasi: `bun run typecheck` lolos; `npm run build` lolos; 3 test target `tests/daily-report-se-sm.test.ts` pass; query join diuji read-only ke DB produksi.
+- Berikutnya: deploy `dist-server.mjs` + frontend setelah perintah user; uji export nyata di produksi.
+- Catatan: belum ada perubahan DB/migrasi; `laporan-harian-sm` tetap hanya SE dengan `supervisor_email` = SM login, lead SM sendiri masuk `ownLeads`.
+
 ## P-384 | 2026-12-18 | Pulihkan Routing Bank Konten yang Tertangkap Rute Portal Bank
 - Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (deployed frontend ke `hades`)
