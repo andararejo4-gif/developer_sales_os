@@ -202,3 +202,243 @@ export function selectCampaignFacts(
     icons: bundle.icons,
   };
 }
+
+export interface DynamicCampaignProjectInput {
+  projectId: string;
+  brandName: string;
+  tagline?: string;
+  priceSegment?: 'PREMIUM' | 'MENENGAH' | 'SUBSIDI';
+  loveLetterPoints?: LoveLetterPointRef[];
+  /** Harga termurah riil dari sales_os.project_units / units (Rupiah). */
+  minPriceIdr?: number | null;
+  /** Ringkasan tipe unit riil (mis. "Tipe 75 / 95 / 110"). */
+  unitTypeSummary?: string;
+  /** Jumlah unit tersedia riil (opsional). */
+  availableUnits?: number | null;
+}
+
+function formatCompactRupiah(idr: number): string {
+  if (!Number.isFinite(idr) || idr <= 0) return '';
+  if (idr >= 1_000_000_000) {
+    const m = idr / 1_000_000_000;
+    return `Rp ${m % 1 === 0 ? m.toFixed(0) : m.toFixed(1).replace('.', ',')} M`;
+  }
+  const jt = Math.round(idr / 1_000_000);
+  return `Rp ${jt} Jt`;
+}
+
+function shortText(text: string, max: number): string {
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  return cut.slice(0, Math.max(1, cut.lastIndexOf(' '))).trim() || cut;
+}
+
+function factFromPoint(point: LoveLetterPointRef, index: number): CampaignFact {
+  const label = shortText(point.category || 'Keunggulan', 14);
+  const value = shortText(point.title || point.copy || 'Keunggulan Proyek', 24);
+  const words = value.split(' ').filter(Boolean);
+  const bigValue = shortText(words.slice(0, 2).join(' ') || value, 14);
+  return {
+    key: `PROJECT_POINT_${index}`,
+    label,
+    value,
+    bigValue,
+    microUnit: '',
+    iconLabel: label,
+    source: `Surat Cinta Proyek #${point.id}`,
+    match: new RegExp(
+      (point.category || point.title || 'proyek')
+        .split(/\s+/)
+        .filter((w) => w.length >= 3)
+        .slice(0, 4)
+        .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+        .join('|') || 'proyek',
+      'i'
+    ),
+  };
+}
+
+/**
+ * Bank fakta kampanye dinamis per proyek dari data riil (harga unit, tipe unit,
+ * 99 Surat Cinta proyek, brand kit). Proyek The Park memakai bank terverifikasi
+ * lama tanpa perubahan agar backward-compatible 100%.
+ */
+export function buildDynamicCampaignBundlesForProject(
+  input: DynamicCampaignProjectInput
+): CoherentCampaignBundle[] {
+  const pid = String(input.projectId || '').trim().toLowerCase();
+  if (pid === 'the-park-sukoharjo' || pid === 'proj-the-park-01' || pid === '') {
+    return COHERENT_CAMPAIGN_BUNDLES;
+  }
+
+  const brandName = String(input.brandName || 'Proyek Ini').trim() || 'Proyek Ini';
+  const points = Array.isArray(input.loveLetterPoints) ? input.loveLetterPoints : [];
+  const facts: CampaignFact[] = [];
+
+  if (input.minPriceIdr && input.minPriceIdr > 0) {
+    const big = formatCompactRupiah(input.minPriceIdr);
+    facts.push({
+      key: 'PRICE_START',
+      label: 'Harga Mulai',
+      value: big,
+      bigValue: big,
+      microUnit: 'Harga Resmi',
+      heroBig: big,
+      heroCaption: 'Harga Mulai dari',
+      iconLabel: shortText(`Mulai ${big}`, 14),
+      source: 'Data unit proyek (sales_os.project_units)',
+      match: /harga|mulai|jt|juta|miliar|investasi/i,
+    });
+  }
+
+  if (input.availableUnits && input.availableUnits > 0) {
+    const count = String(input.availableUnits);
+    facts.push({
+      key: 'UNITS_AVAILABLE',
+      label: 'Unit Tersedia',
+      value: `${count} Unit Tersedia`,
+      bigValue: `${count} Unit`,
+      microUnit: 'Siap Pilih',
+      heroBig: `${count} UNIT`,
+      heroCaption: 'Unit Tersedia',
+      iconLabel: shortText(`${count} Unit`, 14),
+      source: 'Data unit proyek (sales_os.project_units)',
+      match: /unit|tersedia|stok|pilih/i,
+    });
+  }
+
+  if (input.unitTypeSummary) {
+    const summary = shortText(input.unitTypeSummary, 24);
+    facts.push({
+      key: 'UNIT_TYPES',
+      label: 'Tipe Unit',
+      value: summary,
+      bigValue: shortText(summary, 14),
+      microUnit: 'Pilihan Tipe',
+      iconLabel: shortText('Tipe Unit', 14),
+      source: 'Data unit proyek (sales_os.project_units)',
+      match: /tipe|unit|lantai|luas|bangunan/i,
+    });
+  }
+
+  points.slice(0, 8).forEach((p, i) => {
+    const f = factFromPoint(p, i);
+    if (f.value) facts.push(f);
+  });
+
+  if (facts.length === 0) {
+    facts.push({
+      key: 'KONSULTASI_RESMI',
+      label: 'Konsultasi',
+      value: 'Tim Resmi Proyek',
+      bigValue: 'Resmi',
+      microUnit: 'Developer',
+      heroBig: 'RESMI',
+      heroCaption: 'Konsultasi Tim Resmi',
+      iconLabel: 'Tim Resmi',
+      source: 'Brand kit proyek',
+      match: /konsultasi|resmi|informasi|tim/i,
+    });
+    facts.push({
+      key: 'SURVEI_LOKASI',
+      label: 'Survei Lokasi',
+      value: 'Jadwalkan Kunjungan',
+      bigValue: 'Survei',
+      microUnit: 'Lokasi Proyek',
+      heroBig: 'SURVEI',
+      heroCaption: 'Jadwalkan Kunjungan',
+      iconLabel: 'Survei Lokasi',
+      source: 'Brand kit proyek',
+      match: /survei|kunjungan|lokasi|jadwal/i,
+    });
+  }
+
+  const pick = (i: number) => facts[i % facts.length];
+  const tagline = String(input.tagline || '').trim();
+  const segmentNote =
+    input.priceSegment === 'SUBSIDI'
+      ? 'Solusi hunian terjangkau untuk keluarga muda'
+      : input.priceSegment === 'MENENGAH'
+      ? 'Pilihan hunian nyaman untuk keluarga berkembang'
+      : 'Hunian berkualitas untuk keluarga modern';
+
+  const baseBundle = (params: {
+    id: string;
+    headline: string;
+    subheadline: string;
+    newspaperHeadline: string;
+    urgencyLine: string;
+    cta: string;
+    hero: CampaignFact;
+    pills: CampaignFact[];
+    icons: CampaignFact[];
+    match: RegExp;
+  }): CoherentCampaignBundle => ({
+    id: params.id,
+    headline: shortText(params.headline, 64),
+    subheadline: shortText(params.subheadline, 96),
+    newspaperHeadline: shortText(params.newspaperHeadline, 72),
+    urgencyLine: params.urgencyLine,
+    cta: params.cta,
+    hero: params.hero,
+    pills: params.pills,
+    icons: params.icons,
+    match: params.match,
+  });
+
+  const p0 = pick(0);
+  const p1 = pick(1);
+  const p2 = pick(2);
+  const p3 = pick(3);
+  return [
+    baseBundle({
+      id: 'PROJECT_VALUE',
+      headline: `Temukan Hunian Pilihan di ${brandName}`,
+      subheadline: tagline || segmentNote,
+      newspaperHeadline: `${brandName}: ${segmentNote}`,
+      urgencyLine: 'Jadwalkan Survei Lokasi',
+      cta: 'Hubungi Kami',
+      hero: p0,
+      pills: [p1, p2, p3],
+      icons: [p0, p1, p2, p3],
+      match: /harga|nilai|investasi|hunian|impian|mulai/i,
+    }),
+    baseBundle({
+      id: 'PROJECT_KEUNGGULAN',
+      headline: `Keunggulan Nyata ${brandName}`,
+      subheadline: p1.value || tagline || segmentNote,
+      newspaperHeadline: `Mengapa Memilih ${brandName}`,
+      urgencyLine: 'Konsultasi Langsung Tim Resmi',
+      cta: 'Konsultasi Sekarang',
+      hero: p1,
+      pills: [p2, p3, p0],
+      icons: [p1, p2, p3, p0],
+      match: /keunggulan|legal|aman|fasilitas|desain|lingkungan/i,
+    }),
+    baseBundle({
+      id: 'PROJECT_LOKASI',
+      headline: `Lokasi Strategis ${brandName}`,
+      subheadline: p2.value || tagline || segmentNote,
+      newspaperHeadline: `Akses Mudah ke ${brandName}`,
+      urgencyLine: 'Jadwalkan Survei Lokasi',
+      cta: 'Jadwalkan Survei',
+      hero: p2,
+      pills: [p3, p0, p1],
+      icons: [p2, p3, p0, p1],
+      match: /lokasi|akses|dekat|menit|jalan|kota/i,
+    }),
+    baseBundle({
+      id: 'PROJECT_KUNJUNGAN',
+      headline: `Lihat Langsung Hunian ${brandName}`,
+      subheadline: p3.value || tagline || segmentNote,
+      newspaperHeadline: `Kunjungi Lokasi ${brandName} Hari Ini`,
+      urgencyLine: 'Konsultasi Langsung Tim Resmi',
+      cta: 'Hubungi Kami',
+      hero: p3,
+      pills: [p0, p1, p2],
+      icons: [p3, p0, p1, p2],
+      match: /kunjungan|survei|booking|jadwal|konsultasi|hubungi/i,
+    }),
+  ];
+}

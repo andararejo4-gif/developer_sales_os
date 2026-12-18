@@ -18,10 +18,42 @@ import {
   generateArchetypeScriptWithAi,
   type ArchetypePlannedImage,
 } from './poster-archetype-ai';
-import { CAMPAIGN_FACT_BANK } from './verified-campaign-facts';
+import { CAMPAIGN_FACT_BANK, type CoherentCampaignBundle } from './verified-campaign-facts';
+import {
+  DEFAULT_PROJECT_ID,
+  normalizeProjectId,
+  resolveProjectFilePath,
+  resolveProjectVisualContext,
+  type ProjectVisualContext,
+} from './project-visual-kit';
 
 const execFileAsync = promisify(execFile);
 const BRAND_LOGO_PARK_PATH = path.resolve(process.cwd(), 'public', 'brand', 'logo-the-park.png');
+
+/** Path logo resmi proyek: dari brand kit project_id, fallback logo The Park untuk proyek default. */
+function resolveProjectLogoPath(ctx?: ProjectVisualContext | null): string {
+  const fromKit = ctx?.brandKit?.logoFilePath ? resolveProjectFilePath(ctx.brandKit.logoFilePath) : '';
+  if (fromKit) return fromKit;
+  return BRAND_LOGO_PARK_PATH;
+}
+
+/** Ringkas bank fakta dinamis proyek menjadi daftar kalimat untuk prompt LLM. */
+function dynamicKnowledgeFacts(ctx: ProjectVisualContext): string[] {
+  const lines: string[] = [];
+  const seen = new Set<string>();
+  for (const bundle of ctx.dynamicBundles as CoherentCampaignBundle[]) {
+    const facts = [bundle.hero, ...(bundle.pills || []), ...(bundle.icons || [])].filter(Boolean);
+    for (const f of facts) {
+      const line = `${f.label}: ${f.value}${f.heroCaption ? ` (${f.heroCaption})` : ''}`;
+      if (!seen.has(line)) {
+        seen.add(line);
+        lines.push(line);
+      }
+    }
+  }
+  if (ctx.brandKit.galleryAddress) lines.push(`Lokasi: ${ctx.brandKit.galleryAddress}`);
+  return lines.slice(0, 24);
+}
 const POSTER_COMPOSER_PY = path.resolve(process.cwd(), 'server', 'poster-composer.py');
 const POSTER_PYTHON = (process.env.POSTER_PYTHON || (process.platform === 'win32' ? 'python' : 'python3')).trim();
 
@@ -31,6 +63,7 @@ const POSTER_PYTHON = (process.env.POSTER_PYTHON || (process.platform === 'win32
  */
 async function composeBrandedPosterSlide(params: {
   imagePath: string;
+  logoPath?: string;
   slideIndex: number;
   totalSlides: number;
   layout: PosterLayout;
@@ -46,7 +79,7 @@ async function composeBrandedPosterSlide(params: {
   try {
     const payload = JSON.stringify({
       image_path: params.imagePath,
-      logo_path: BRAND_LOGO_PARK_PATH,
+      logo_path: params.logoPath || BRAND_LOGO_PARK_PATH,
       slide_index: params.slideIndex,
       total_slides: params.totalSlides,
       layout: params.layout,
@@ -468,11 +501,253 @@ function checkDeckCoherence(deck?: SlideDeckItem[]): string[] {
   return issues;
 }
 
+/**
+ * Generator 3 slot harian untuk proyek NON-The Park: memakai Brand Kit + bank fakta
+ * dinamis + Surat Cinta proyek (bukan hardcode The Park). Fallback deterministik
+ * tetap menghasilkan 3 slot valid meski LLM gagal/tidak tersedia.
+ */
+async function generateProjectDaySlots(
+  seEmail: string,
+  seName: string,
+  dayNumber: number,
+  projectId: string
+): Promise<GeneratedSlotSpec[]> {
+  const ctx = await resolveProjectVisualContext(projectId);
+  const brandName = ctx.brandKit.brandName || projectId;
+  const city = ctx.brandKit.galleryAddress || 'Lokasi Proyek';
+  const points = ctx.loveLetterPoints.length > 0
+    ? ctx.loveLetterPoints
+    : ctx.dynamicBundles.flatMap((b) =>
+        [b.hero, ...(b.pills || [])].filter(Boolean).map((f, i) => ({
+          id: i + 1,
+          category: f.label,
+          title: f.value,
+          copy: f.value,
+        }))
+      );
+  const seed = hashStr(`${projectId}:${seEmail.toLowerCase()}:day-${dayNumber}`);
+  const personaKeys: PersonaCode[] = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
+  const personaCode = personaKeys[(seed + dayNumber) % personaKeys.length];
+  const pillar = CONTENT_PILLARS[(seed + dayNumber * 5) % CONTENT_PILLARS.length];
+  const reelsDur1 = 15 + (seed % 3) * 5;
+  const reelsDur2 = 20 + (seed % 3) * 5;
+  const { daysInMonth } = getWibClock();
+  const v2MonthPlan = buildContentCalendarV2({
+    projectId: `${projectId}:${seEmail.toLowerCase()}`,
+    startDateIso: formatWibDateForDay(1),
+    days: daysInMonth,
+    loveLetterPoints: points,
+  });
+  const targetDateIso = formatWibDateForDay(dayNumber);
+  const v2DaySlots = v2MonthPlan.filter((s) => s.dateIso === targetDateIso);
+  const v2S1 = v2DaySlots.find((s) => s.sessionIndex === 1);
+  const v2S2 = v2DaySlots.find((s) => s.sessionIndex === 2);
+  const v2S3 = v2DaySlots.find((s) => s.sessionIndex === 3);
+  const slot2IsVideo = v2S2?.mediaFormat === 'VIDEO' || v2S1?.mediaFormat === 'VIDEO';
+  const slot3IsVideo = !slot2IsVideo && v2S3?.mediaFormat === 'VIDEO';
+  const slot2Format: GeneratedSlotSpec['format'] = slot2IsVideo ? 'Reels / Video Pendek' : 'Carousel Edukasi';
+  const slot3Format: GeneratedSlotSpec['format'] = slot3IsVideo ? 'Reels / Video Pendek' : 'Single Image + Visual Quote';
+
+  let existingTitles: string[] = [];
+  try {
+    const prevRows = await sql`
+      SELECT title FROM sales_os.se_content_slots
+      WHERE se_email = ${seEmail} AND project_id = ${projectId} AND title IS NOT NULL AND title <> ''
+      ORDER BY day_number DESC, slot_order DESC
+      LIMIT 30
+    `;
+    existingTitles = prevRows.map((r) => String(r.title));
+  } catch {
+    existingTitles = [];
+  }
+
+  const factLines = dynamicKnowledgeFacts(ctx);
+  const pointLines = points.slice(0, 12).map((p) => `- [${p.category}] ${p.title}: ${p.copy}`);
+  const baseUrl = (process.env.AI_ROUTER_URL || process.env.OPENAI_BASE_URL || 'https://9router.giivepro.com/v1').replace(/\/+$/, '');
+  const apiKey = process.env.AI_ROUTER_API_KEY || process.env.OPENAI_API_KEY || '';
+  const model = process.env.AI_ROUTER_MODEL || process.env.OPENAI_MODEL || 'andararejomakmurjosjis';
+
+  const buildFallback = (): GeneratedSlotSpec[] => {
+    const pickPoint = (offset: number) => points[(dayNumber * 3 + offset) % Math.max(1, points.length)] || {
+      id: 1, category: 'Keunggulan', title: `Hunian ${brandName}`, copy: `Hunian pilihan di ${brandName}`,
+    };
+    const p1 = pickPoint(0);
+    const p2 = pickPoint(1);
+    const p3 = pickPoint(2);
+    const wa = ctx.brandKit.whatsappNumber || '';
+    const cta = wa ? `Hubungi ${ctx.brandKit.whatsappName || brandName} di ${wa} untuk survei lokasi.` : `Hubungi tim ${brandName} untuk survei lokasi.`;
+    const hashtags = [`#${brandName.replace(/[^A-Za-z0-9]/g, '')}`, '#Properti', '#Hunian'];
+    const makeDeck = (prefix: string, main: { title: string; copy: string }, total: number, closing: boolean): SlideDeckItem[] => {
+      const deck: SlideDeckItem[] = [];
+      for (let i = 0; i < total; i++) {
+        const isLast = i === total - 1;
+        deck.push({
+          slideNumber: i + 1,
+          role: isLast && closing ? 'Poster Marketing Lengkap' : i === 0 ? 'Cover Hook' : `Poin ${i + 1}`,
+          kicker: isLast && closing ? brandName : `${prefix} ${i + 1}`,
+          headline: (i === 0 ? main.title : isLast && closing ? `MILIKI HUNIAN DI ${brandName}` : `${main.title}`).slice(0, 60),
+          subheadline: (isLast && closing ? `Jadwalkan Survei ${brandName}` : main.copy).slice(0, 70),
+          bullets: i > 0 && !(isLast && closing)
+            ? factLines.slice(i, i + 3).map((f) => f.slice(0, 60))
+            : undefined,
+          visualPrompt: `Editorial real estate visual for ${brandName} referencing the official project photos`,
+          isClosingPoster: Boolean(isLast && closing),
+        });
+      }
+      return deck;
+    };
+    return [
+      {
+        slotOrder: 1,
+        scheduledTime: '09:00 WIB',
+        funnelStage: 'TOFU',
+        platform: 'Instagram',
+        format: 'Carousel Edukasi',
+        hook: `Kenali ${brandName} lebih dekat sebelum memilih hunian ✨`,
+        title: `${pillar.label}: ${p1.title} — ${brandName}`,
+        brief: `Carousel edukasi TOFU membahas ${p1.category.toLowerCase()} di ${brandName} secara informatif.`,
+        visualPrompt: `Warm editorial visual introducing ${brandName}`,
+        caption: `Kenali ${brandName} lebih dekat ✨\n\n${p1.title}. ${p1.copy}\n\nSimpan postingan ini atau hubungi kami untuk info lengkap.`,
+        hashtags,
+        cta,
+        durationSeconds: 0,
+        personaCode,
+        slideDeck: makeDeck('Fakta', p1, 5, true),
+      },
+      {
+        slotOrder: 2,
+        scheduledTime: '14:00 WIB',
+        funnelStage: 'MOFU',
+        platform: slot2Format === 'Reels / Video Pendek' ? 'TikTok' : 'Instagram',
+        format: slot2Format,
+        hook: `Pertimbangan penting sebelum membeli hunian di ${brandName}`,
+        title: `Pertimbangan: ${p2.title}`,
+        brief: `MOFU membedah ${p2.title} dan keunggulan nyata ${brandName}.`,
+        visualPrompt: `Lifestyle visual showing ${p2.title} at ${brandName}`,
+        caption: `Pertimbangan penting sebelum memilih hunian di ${brandName}. ${p2.title}: ${p2.copy}`,
+        hashtags,
+        cta,
+        durationSeconds: slot2Format === 'Reels / Video Pendek' ? reelsDur1 : 0,
+        personaCode,
+        slideDeck: slot2Format === 'Carousel Edukasi' ? makeDeck('Bukti', p2, 5, false) : undefined,
+      },
+      {
+        slotOrder: 3,
+        scheduledTime: '19:30 WIB',
+        funnelStage: 'BOFU',
+        platform: 'Instagram',
+        format: slot3Format,
+        hook: `Miliki hunian pilihan di ${brandName} — tanyakan unit tersedia hari ini`,
+        title: `Penawaran: ${p3.title}`,
+        brief: `BOFU menonjolkan ${p3.title} dengan ajakan survei lokasi yang jelas.`,
+        visualPrompt: `Hero architectural visual of ${brandName}`,
+        caption: `Miliki hunian pilihan di ${brandName}. ${p3.title}: ${p3.copy}\n\n${cta}`,
+        hashtags,
+        cta,
+        durationSeconds: slot3Format === 'Reels / Video Pendek' ? reelsDur2 : 0,
+        personaCode,
+        slideDeck: slot3Format === 'Single Image + Visual Quote' ? makeDeck('Penawaran', p3, 1, true) : undefined,
+      },
+    ];
+  };
+
+  if (baseUrl && apiKey) {
+    try {
+      const prompt = `Kamu Creative Director properti untuk proyek "${brandName}" (${city}).
+Tulis 3 konten harian (TOFU 09:00, MOFU 14:00, BOFU 19:30) untuk akun "${seName}".
+Format: Slot 1 "Carousel Edukasi", Slot 2 "${slot2Format}", Slot 3 "${slot3Format}".
+
+BRAND KIT:
+- Nama brand: ${brandName}
+- Tagline: ${ctx.brandKit.tagline || '-'}
+- WhatsApp: ${ctx.brandKit.whatsappNumber || '-'} (${ctx.brandKit.whatsappName || '-'})
+- Instagram: ${ctx.brandKit.instagramHandle || '-'}
+- Alamat: ${ctx.brandKit.galleryAddress || '-'}
+
+FAKTA RESMI PROYEK (WAJIB JADI SUMBER ANGKA/KLAIM — DILARANG MENGARANG):
+${factLines.map((f, i) => `${i + 1}. ${f}`).join('\n') || '- (tidak ada data tambahan)'}
+
+POIN PROYEK:
+${pointLines.join('\n') || '- (gunakan brand kit)'}
+
+JUDUL YANG SUDAH TERPAKAI (WAJIB UNIK): ${existingTitles.length > 0 ? existingTitles.join(' | ') : '(belum ada)'}
+
+Balas HANYA JSON array valid berisi 3 objek dengan field: slotOrder, scheduledTime, funnelStage, platform, format, hook, title, brief, visualPrompt, caption, hashtags (array), cta, durationSeconds, slideDeck (array {slideNumber, role, kicker, headline, subheadline, bullets?, visualPrompt, isClosingPoster} — carousel 5 slide, single poster 1 slide). Jangan sebut nama proyek lain.`;
+      const resp = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+        body: JSON.stringify({
+          model,
+          stream: false,
+          temperature: 0.8,
+          messages: [
+            { role: 'system', content: 'Kamu copywriter properti Indonesia yang patuh data resmi proyek dan selalu membalas JSON array valid.' },
+            { role: 'user', content: prompt },
+          ],
+        }),
+        signal: AbortSignal.timeout(120000),
+      });
+      if (resp.ok) {
+        const json = (await resp.json()) as { choices?: Array<{ message?: { content?: string } }> };
+        const raw = json.choices?.[0]?.message?.content || '';
+        const match = raw.match(/\[[\s\S]*\]/);
+        if (match) {
+          const parsed = JSON.parse(match[0]) as GeneratedSlotSpec[];
+          if (Array.isArray(parsed) && parsed.length === 3) {
+            const formats: GeneratedSlotSpec['format'][] = ['Carousel Edukasi', slot2Format, slot3Format];
+            return parsed.map((item, idx) => {
+              const expectedFormat = formats[idx];
+              const maxSlides = expectedFormat === 'Single Image + Visual Quote' ? 1 : 5;
+              const deck = Array.isArray(item.slideDeck) && item.slideDeck.length > 0
+                ? item.slideDeck.slice(0, maxSlides).map((sl, sIdx) => ({
+                    slideNumber: sIdx + 1,
+                    role: sl.role || (sIdx === 0 ? 'Cover Hook' : sIdx === maxSlides - 1 ? 'Poster Marketing' : `Poin ${sIdx}`),
+                    kicker: String(sl.kicker || brandName),
+                    headline: String(sl.headline || item.title || brandName),
+                    subheadline: String(sl.subheadline || brandName),
+                    bullets: Array.isArray(sl.bullets) ? sl.bullets.slice(0, 3).map(String) : undefined,
+                    visualPrompt: sanitizeVisualPrompt(String(sl.visualPrompt || item.visualPrompt || ''), seName),
+                    isClosingPoster: Boolean(sl.isClosingPoster) || (expectedFormat === 'Carousel Edukasi' && sIdx === maxSlides - 1),
+                  }))
+                : undefined;
+              return {
+                slotOrder: (idx + 1) as 1 | 2 | 3,
+                scheduledTime: idx === 0 ? '09:00 WIB' : idx === 1 ? '14:00 WIB' : '19:30 WIB',
+                funnelStage: idx === 0 ? 'TOFU' : idx === 1 ? 'MOFU' : 'BOFU',
+                platform: String(item.platform || (idx === 1 && expectedFormat === 'Reels / Video Pendek' ? 'TikTok' : 'Instagram')),
+                format: expectedFormat,
+                hook: item.hook ? String(item.hook) : undefined,
+                title: String(item.title || `${pillar.label} — ${brandName}`),
+                brief: String(item.brief || ''),
+                visualPrompt: sanitizeVisualPrompt(String(item.visualPrompt || item.brief || ''), seName),
+                caption: String(item.caption || ''),
+                hashtags: Array.isArray(item.hashtags) ? item.hashtags.map(String).filter(Boolean).slice(0, 8) : [`#${brandName.replace(/[^A-Za-z0-9]/g, '')}`],
+                cta: String(item.cta || `Hubungi tim ${brandName} untuk survei lokasi.`),
+                durationSeconds: expectedFormat === 'Reels / Video Pendek' ? Number(item.durationSeconds) || (idx === 1 ? reelsDur1 : reelsDur2) : 0,
+                personaCode,
+                slideDeck: deck,
+              };
+            });
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[content-ai] Generate proyek non-Park gagal, pakai fallback:', err instanceof Error ? err.message : String(err));
+    }
+  }
+  return buildFallback();
+}
+
 export async function generateUniqueDaySlotsWithAi(
   seEmail: string,
   seName: string,
-  dayNumber: number
+  dayNumber: number,
+  projectIdRaw: string = DEFAULT_PROJECT_ID
 ): Promise<GeneratedSlotSpec[]> {
+  const projectId = normalizeProjectId(projectIdRaw);
+  if (projectId !== DEFAULT_PROJECT_ID) {
+    return generateProjectDaySlots(seEmail, seName, dayNumber, projectId);
+  }
   const seed = hashStr(`${seEmail.toLowerCase()}:day-${dayNumber}`);
   const personaKeys: PersonaCode[] = ['P1', 'P2', 'P3', 'P4', 'P5', 'P6'];
   const personaCode = personaKeys[(seed + dayNumber) % personaKeys.length];
@@ -953,8 +1228,10 @@ REVISI WAJIB (jawaban sebelumnya gagal validasi): ${issues.join(' | ')}. Perbaik
 export async function generateWeekSlotsForSe(
   seEmail: string,
   seName: string,
-  weekNumber: number
+  weekNumber: number,
+  projectIdRaw: string = DEFAULT_PROJECT_ID
 ): Promise<number> {
+  const projectId = normalizeProjectId(projectIdRaw);
   const { daysInMonth } = getWibClock();
   const startDay = (weekNumber - 1) * 7 + 1;
   const endDay = Math.min(daysInMonth, weekNumber * 7);
@@ -964,27 +1241,27 @@ export async function generateWeekSlotsForSe(
     const dayDateStr = formatWibDateForDay(day);
     const existing = await sql`
       SELECT slot_id FROM sales_os.se_content_slots
-      WHERE se_email = ${seEmail} AND day_number = ${day} AND visual_prompt IS NOT NULL
+      WHERE se_email = ${seEmail} AND project_id = ${projectId} AND day_number = ${day} AND visual_prompt IS NOT NULL
     `;
     if (existing.length >= 3) continue;
 
-    const aiSlots = await generateUniqueDaySlotsWithAi(seEmail, seName, day);
+    const aiSlots = await generateUniqueDaySlotsWithAi(seEmail, seName, day, projectId);
     for (const s of aiSlots) {
       const slotId = `slot-d${day}-s${s.slotOrder}-sales_in_house`;
       await sql`
         INSERT INTO sales_os.se_content_slots (
-          se_email, slot_id, status, posted_url, day_number, slot_order,
+          se_email, project_id, slot_id, status, posted_url, day_number, slot_order,
           scheduled_time, funnel_stage, platform, format, title, brief,
           visual_prompt, caption, hashtags, cta, duration_seconds,
           persona_code, slide_deck, media_status, report_date, updated_at
         ) VALUES (
-          ${seEmail}, ${slotId}, 'SIAP', '', ${day}, ${s.slotOrder},
+          ${seEmail}, ${projectId}, ${slotId}, 'SIAP', '', ${day}, ${s.slotOrder},
           ${s.scheduledTime}, ${s.funnelStage}, ${s.platform}, ${s.format},
           ${s.title}, ${s.brief}, ${s.visualPrompt}, ${s.caption},
           ${sql.json(s.hashtags)}, ${s.cta}, ${s.durationSeconds},
           ${s.personaCode || 'P1'}, ${sql.json(s.slideDeck || [])}, 'SCHEDULED', ${dayDateStr}::date, NOW()
         )
-        ON CONFLICT (se_email, slot_id) DO UPDATE SET
+        ON CONFLICT (se_email, project_id, slot_id) DO UPDATE SET
           day_number = EXCLUDED.day_number,
           slot_order = EXCLUDED.slot_order,
           scheduled_time = EXCLUDED.scheduled_time,
@@ -1024,11 +1301,17 @@ interface SlideContext {
   expectedTexts: string[];
 }
 
-async function loadSlideContext(seEmail: string, slotId: string, slideIdx: number): Promise<SlideContext> {
+async function loadSlideContext(
+  seEmail: string,
+  slotId: string,
+  slideIdx: number,
+  projectIdRaw: string = DEFAULT_PROJECT_ID
+): Promise<SlideContext> {
+  const projectId = normalizeProjectId(projectIdRaw);
   const slotRows = await sql`
     SELECT title, slide_deck, target_media_count
     FROM sales_os.se_content_slots
-    WHERE se_email = ${seEmail} AND slot_id = ${slotId}
+    WHERE se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId}
     LIMIT 1
   `;
   const slotRow = slotRows[0];
@@ -1063,11 +1346,22 @@ function pickPosterLayout(p: { slideIdx: number; totalSlides: number; isClosingF
 }
 
 /** Teks digambar AI; server hanya menempel logo resmi dan denah asli (slide DENAH). */
-async function composeSlideFromQueue(ctx: SlideContext, slideIdx: number, localFilePath: string): Promise<void> {
+async function composeSlideFromQueue(
+  ctx: SlideContext,
+  slideIdx: number,
+  localFilePath: string,
+  projectIdRaw: string = DEFAULT_PROJECT_ID
+): Promise<void> {
+  const projectId = normalizeProjectId(projectIdRaw);
+  const logoPath =
+    projectId === DEFAULT_PROJECT_ID
+      ? undefined
+      : resolveProjectLogoPath(await resolveProjectVisualContext(projectId).catch(() => null));
   const facts = DENAH_FACTS[ctx.unitType];
   const paths = denahPaths(ctx.unitType);
   await composeBrandedPosterSlide({
     imagePath: localFilePath,
+    logoPath,
     slideIndex: slideIdx,
     totalSlides: ctx.totalSlides,
     layout: ctx.layout,
@@ -1144,12 +1438,12 @@ async function planSlotImages(p: {
 }
 
 /** Tempel logo resmi & denah asli. Mengembalikan pesan masalah (kosong = beres). */
-async function finishPoster(imagePath: string, meta: RenderMeta): Promise<string> {
+async function finishPoster(imagePath: string, meta: RenderMeta, logoPath?: string): Promise<string> {
   const unit = meta.unitType || 95;
   const denah = meta.layout === 'denah' ? { ...denahPaths(unit), facts: DENAH_FACTS[unit] } : null;
   const payload = JSON.stringify({
     image_path: imagePath,
-    logo_path: BRAND_LOGO_PARK_PATH,
+    logo_path: logoPath || BRAND_LOGO_PARK_PATH,
     logo_position: meta.logoPosition || 'auto',
     logo_style: meta.logoStyle || 'auto',
     allow_sky_stretch: meta.allowSkyStretch ?? true,
@@ -1171,6 +1465,7 @@ async function finishPoster(imagePath: string, meta: RenderMeta): Promise<string
 
 export async function enqueueSlotMediaViaHermes(params: {
   seEmail: string;
+  projectId?: string;
   slotId: string;
   format: string;
   funnelStage?: string;
@@ -1197,20 +1492,27 @@ export async function enqueueSlotMediaViaHermes(params: {
   if (!SE_EMAILS.includes(params.seEmail.toLowerCase())) {
     return { ok: false, targetCount: 0, jobs: [], error: 'Generate konten hanya untuk akun Sales Executive.' };
   }
+  const projectId = normalizeProjectId(params.projectId);
+  const visualCtx =
+    projectId === DEFAULT_PROJECT_ID
+      ? null
+      : await resolveProjectVisualContext(projectId).catch(() => null);
+  const projectName = visualCtx?.brandKit.brandName || 'The Park Townhouse';
+  const projectCity = visualCtx?.brandKit.galleryAddress || 'Solo Baru, Sukoharjo';
   const fmtLower = params.format.toLowerCase();
   const isVideo = fmtLower.includes('reels') || fmtLower.includes('video');
   const isSinglePoster =
     !isVideo && (fmtLower.includes('single') || fmtLower.includes('poster') || fmtLower.includes('quote'));
 
   // Video = video jualan v4 (4 klip presenter/POV, 20-30 dtk);
-  // Non-video = Kalender Konten v2 AI Engine (Edukasi 5-6 slide full-bleed, Marketing Multi-POV 3-5 slide, & Single Poster + 4 variasi Special Campaign 3:4).
-  const storyboard = isVideo ? await planVideoForSlot(params) : null;
+  // Non-video = Kalender Konten v2 AI Engine (Edukasi 5-6 slide full-bleed, Marketing Multi-POV 3-5 slide, & Single Poster + 4 variasi Special Campaign 4:5 / 1080x1350).
+  const storyboard = isVideo ? await planVideoForSlot({ ...params, projectId }) : null;
 
   // Batalkan antrean lama yang masih PENDING untuk slot ini agar tidak dobel
   await sql`
     UPDATE sales_os.media_render_queue
     SET status = 'CANCELLED', finished_at = NOW()
-    WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId} AND status IN ('PENDING', 'LOCAL_PENDING')
+    WHERE se_email = ${params.seEmail} AND project_id = ${projectId} AND slot_id = ${params.slotId} AND status IN ('PENDING', 'LOCAL_PENDING')
   `.catch(() => {});
 
   const jobs: HermesJobEntry[] = [];
@@ -1228,14 +1530,16 @@ export async function enqueueSlotMediaViaHermes(params: {
     const dayNum = dayMatch ? Number(dayMatch[1]) : getWibClock().dayOfMonth;
     const sessNum = (dayMatch ? Math.min(3, Math.max(1, Number(dayMatch[2]))) : stageNorm === 'TOFU' ? 1 : stageNorm === 'MOFU' ? 2 : 3) as 1 | 2 | 3;
     const dateIso = formatWibDateForDay(dayNum);
-    const allPoints: LoveLetterPointRef[] = THE_PARK_99_POINTS.map((p) => ({
-      id: p.id,
-      category: p.category,
-      title: p.title,
-      copy: p.narrative,
-    }));
+    const allPoints: LoveLetterPointRef[] = visualCtx
+      ? visualCtx.loveLetterPoints
+      : THE_PARK_99_POINTS.map((p) => ({
+          id: p.id,
+          category: p.category,
+          title: p.title,
+          copy: p.narrative,
+        }));
     const calPlan = buildContentCalendarV2({
-      projectId: `the-park-sukoharjo:${params.seEmail.toLowerCase()}`,
+      projectId: `${projectId}:${params.seEmail.toLowerCase()}`,
       startDateIso: dateIso,
       days: 1,
       loveLetterPoints: allPoints,
@@ -1262,13 +1566,15 @@ export async function enqueueSlotMediaViaHermes(params: {
             }
           : {}),
     };
-    const kbFacts = CAMPAIGN_FACT_BANK.map(
-      (f) => `${f.label}: ${f.value}${f.heroCaption ? ` (${f.heroCaption})` : ''}`
-    );
+    const kbFacts = visualCtx
+      ? dynamicKnowledgeFacts(visualCtx)
+      : CAMPAIGN_FACT_BANK.map(
+          (f) => `${f.label}: ${f.value}${f.heroCaption ? ` (${f.heroCaption})` : ''}`
+        );
     const script = await generateArchetypeScriptWithAi({
       slot: effectiveSlot,
-      projectName: 'The Park Townhouse',
-      city: 'Solo Baru, Sukoharjo',
+      projectName,
+      city: projectCity,
       knowledgeFacts: kbFacts,
       timeoutMs: 90_000,
     });
@@ -1277,8 +1583,9 @@ export async function enqueueSlotMediaViaHermes(params: {
     v2Planned = buildArchetypeNanoBananaPrompts({
       slot: effectiveSlot,
       script,
-      projectName: 'The Park Townhouse',
-      city: 'Solo Baru, Sukoharjo',
+      projectName,
+      city: projectCity,
+      visualContext: visualCtx || undefined,
     });
   }
 
@@ -1292,13 +1599,16 @@ export async function enqueueSlotMediaViaHermes(params: {
       visualPrompt: '',
       isClosingPoster: img.meta.isMandatoryClosingCta || img.meta.layout === 'bofu_hero',
     }));
+    const defaultTags = visualCtx
+      ? [`#${projectName.replace(/[^A-Za-z0-9]/g, '')}`, '#Properti']
+      : ['#TheParkTownhouse', '#PropertiSolo'];
     await sql`
       UPDATE sales_os.se_content_slots
       SET slide_deck = ${sql.json(newDeck)},
           caption = ${v2Caption || params.brief},
-          hashtags = ${sql.json(v2Hashtags.length > 0 ? v2Hashtags : ['#TheParkTownhouse', '#PropertiSolo'])},
+          hashtags = ${sql.json(v2Hashtags.length > 0 ? v2Hashtags : defaultTags)},
           updated_at = NOW()
-      WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId}
+      WHERE se_email = ${params.seEmail} AND project_id = ${projectId} AND slot_id = ${params.slotId}
     `.catch(() => {});
   }
 
@@ -1332,13 +1642,14 @@ export async function enqueueSlotMediaViaHermes(params: {
       : null;
     await sql`
       INSERT INTO sales_os.media_render_queue (
-        se_email, slot_id, slide_index, media_type, aspect_ratio, prompt, priority, status, render_meta
+        se_email, project_id, slot_id, slide_index, media_type, aspect_ratio, prompt, priority, status, render_meta
       ) VALUES (
         ${params.seEmail},
+        ${projectId},
         ${params.slotId},
         ${i + 1},
         ${isVideo ? 'video' : 'image'},
-        ${isVideo ? '9:16' : '3:4'},
+        ${isVideo ? '9:16' : '4:5'},
         ${slidePrompt},
         ${priority},
         'PENDING',
@@ -1357,17 +1668,18 @@ export async function enqueueSlotMediaViaHermes(params: {
 }
 
 /** Video jualan v4 untuk slot Reels: persona & cluster dari slot; presenter/POV & hook dirotasi dari video sebelumnya. */
-async function planVideoForSlot(params: { seEmail: string; slotId: string; title: string; brief: string; funnelStage?: string }): Promise<SellingStoryboard> {
+async function planVideoForSlot(params: { seEmail: string; projectId?: string; slotId: string; title: string; brief: string; funnelStage?: string }): Promise<SellingStoryboard> {
+  const projectId = normalizeProjectId(params.projectId);
   const text = `${params.title} ${params.brief}`;
   const named = CLUSTER_NAMES.filter((c) => text.toLowerCase().includes(c.toLowerCase()));
   const personaRows = await sql`
     SELECT persona_code FROM sales_os.se_content_slots
-    WHERE se_email = ${params.seEmail} AND slot_id = ${params.slotId} LIMIT 1
+    WHERE se_email = ${params.seEmail} AND project_id = ${projectId} AND slot_id = ${params.slotId} LIMIT 1
   `.catch(() => [] as any[]);
   const recentRows = await sql`
     SELECT DISTINCT ON (slot_id) render_meta->'signature'->>'delivery' AS d, render_meta->'signature'->>'hook' AS h, id
     FROM sales_os.media_render_queue
-    WHERE se_email = ${params.seEmail} AND render_meta->>'videoFormat' LIKE 'SELL_%' AND created_at > NOW() - INTERVAL '14 days'
+    WHERE se_email = ${params.seEmail} AND project_id = ${projectId} AND render_meta->>'videoFormat' LIKE 'SELL_%' AND created_at > NOW() - INTERVAL '14 days'
     ORDER BY slot_id, id DESC
   `.catch(() => [] as any[]);
   recentRows.sort((a: any, b: any) => Number(a.id) - Number(b.id));
@@ -1446,8 +1758,8 @@ async function requestPosterImage(prompt: string): Promise<{ buffer?: Buffer; er
         body: JSON.stringify({
           model: ROUTER_IMAGE_MODEL,
           prompt,
-          aspect_ratio: '3:4',
-          size: '3:4',
+          aspect_ratio: '4:5',
+          size: '4:5',
           response_format: 'b64_json',
         }),
         signal: AbortSignal.timeout(120000),
@@ -1477,7 +1789,7 @@ async function requestPosterImage(prompt: string): Promise<{ buffer?: Buffer; er
         'HTTP-Referer': 'https://developerproperti.giivepro.com',
         'X-Title': 'Developer Sales OS',
       },
-      body: JSON.stringify({ model: freeModel, prompt, aspect_ratio: '3:4', response_format: 'b64_json' }),
+      body: JSON.stringify({ model: freeModel, prompt, aspect_ratio: '4:5', response_format: 'b64_json' }),
       signal: AbortSignal.timeout(90000),
     });
     if (!res.ok) {
@@ -1557,6 +1869,7 @@ async function verifyPosterText(buffer: Buffer, expected: string[]): Promise<{ o
 /** Render satu item antrean LOCAL_PENDING: generate, verifikasi teks, retry, tempel logo/denah, simpan. */
 async function renderLocalQueueItem(nextItem: Record<string, any>): Promise<void> {
   const seEmail = String(nextItem.se_email);
+  const projectId = normalizeProjectId(nextItem.project_id);
   const slotId = String(nextItem.slot_id);
   const slideIdx = Number(nextItem.slide_index || 1);
   const seScope = seEmail.toLowerCase().replace(/[^a-z0-9]/g, '_');
@@ -1566,7 +1879,7 @@ async function renderLocalQueueItem(nextItem: Record<string, any>): Promise<void
   const basePrompt = String(nextItem.prompt);
   console.log(`[poster-render] ${slotId} slide #${slideIdx} via ${ROUTER_KEY ? '9router' : 'OpenRouter'}...`);
   try {
-    const ctx = await loadSlideContext(seEmail, slotId, slideIdx);
+    const ctx = await loadSlideContext(seEmail, slotId, slideIdx, projectId);
     let best: { buffer: Buffer; problems: string[] } | null = null;
     let lastError = '';
     let prompt = basePrompt;
@@ -1590,7 +1903,7 @@ async function renderLocalQueueItem(nextItem: Record<string, any>): Promise<void
       `;
     } else {
       await fs.writeFile(localFilePath, best.buffer);
-      await composeSlideFromQueue(ctx, slideIdx, localFilePath);
+      await composeSlideFromQueue(ctx, slideIdx, localFilePath, projectId);
       const note = best.problems.length ? `Teks perlu dicek: ${best.problems.join(' | ').slice(0, 300)}` : null;
       await sql`
         UPDATE sales_os.media_render_queue
@@ -1607,13 +1920,15 @@ async function renderLocalQueueItem(nextItem: Record<string, any>): Promise<void
       WHERE id = ${nextItem.id}
     `;
   }
-  await syncSlotFromQueue(seEmail, slotId);
+  await syncSlotFromQueue(seEmail, slotId, projectId);
 }
 
 export async function getQueuePositionInfo(
   seEmail: string,
-  slotId: string
+  slotId: string,
+  projectIdRaw: string = DEFAULT_PROJECT_ID
 ): Promise<QueuePositionInfo> {
+  const projectId = normalizeProjectId(projectIdRaw);
   const now = Date.now();
   const cooldownSecondsLeft = Math.max(
     0,
@@ -1628,8 +1943,9 @@ export async function getQueuePositionInfo(
                COALESCE(s.scheduled_time, '') AS scheduled_time
         FROM sales_os.media_render_queue q
         LEFT JOIN sales_os.se_content_slots s
-          ON s.se_email = q.se_email AND s.slot_id = q.slot_id
+          ON s.se_email = q.se_email AND s.project_id = q.project_id AND s.slot_id = q.slot_id
         WHERE q.se_email = ${seEmail}
+          AND q.project_id = ${projectId}
           AND q.slot_id <> ${slotId}
           AND q.status = 'LOCAL_PENDING'
         LIMIT 1
@@ -1638,7 +1954,7 @@ export async function getQueuePositionInfo(
         SELECT COUNT(*)::int AS cnt
         FROM sales_os.media_render_queue
         WHERE status = 'LOCAL_PENDING'
-          AND NOT (se_email = ${seEmail} AND slot_id = ${slotId})
+          AND NOT (se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId})
       `;
       return {
         activeOtherSlotForUser: localOtherRows[0]
@@ -1661,8 +1977,9 @@ export async function getQueuePositionInfo(
              COALESCE(s.scheduled_time, '') AS scheduled_time
       FROM sales_os.media_render_queue q
       LEFT JOIN sales_os.se_content_slots s
-        ON s.se_email = q.se_email AND s.slot_id = q.slot_id
+        ON s.se_email = q.se_email AND s.project_id = q.project_id AND s.slot_id = q.slot_id
       WHERE q.se_email = ${seEmail}
+        AND q.project_id = ${projectId}
         AND q.slot_id <> ${slotId}
         AND q.status IN ('PENDING', 'PROCESSING')
       LIMIT 1
@@ -1680,6 +1997,7 @@ export async function getQueuePositionInfo(
       SELECT id, priority, created_at
       FROM sales_os.media_render_queue
       WHERE se_email = ${seEmail}
+        AND project_id = ${projectId}
         AND slot_id = ${slotId}
         AND status IN ('PENDING', 'PROCESSING')
       ORDER BY id ASC
@@ -1693,7 +2011,7 @@ export async function getQueuePositionInfo(
         SELECT COUNT(*)::int AS cnt
         FROM sales_os.media_render_queue
         WHERE status IN ('PENDING', 'PROCESSING')
-          AND NOT (se_email = ${seEmail} AND slot_id = ${slotId})
+          AND NOT (se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId})
           AND (
             status = 'PROCESSING'
             OR priority < ${me.priority}
@@ -1706,7 +2024,7 @@ export async function getQueuePositionInfo(
         SELECT COUNT(*)::int AS cnt
         FROM sales_os.media_render_queue
         WHERE status IN ('PENDING', 'PROCESSING')
-          AND NOT (se_email = ${seEmail} AND slot_id = ${slotId})
+          AND NOT (se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId})
       `;
       itemsAhead = Number(activeGlobalRows[0]?.cnt || 0);
     }
@@ -1730,11 +2048,16 @@ export async function getQueuePositionInfo(
   }
 }
 
-export async function syncSlotFromQueue(seEmail: string, slotId: string): Promise<void> {
+export async function syncSlotFromQueue(
+  seEmail: string,
+  slotId: string,
+  projectIdRaw: string = DEFAULT_PROJECT_ID
+): Promise<void> {
+  const projectId = normalizeProjectId(projectIdRaw);
   const qRows = await sql`
     SELECT slide_index, media_type, status, hermes_job_id, local_url, error, render_meta->>'layout' AS layout, render_meta
     FROM sales_os.media_render_queue
-    WHERE se_email = ${seEmail} AND slot_id = ${slotId} AND status <> 'CANCELLED'
+    WHERE se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId} AND status <> 'CANCELLED'
     ORDER BY slide_index ASC, id DESC
   `;
   if (qRows.length === 0) return;
@@ -1834,7 +2157,7 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
         media_error = ${firstErr},
         generated_at = ${nextStatus === 'READY' ? sql`NOW()` : null},
         updated_at = NOW()
-    WHERE se_email = ${seEmail} AND slot_id = ${slotId}
+    WHERE se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId}
   `;
 
   // WAJIB: Saat slot READY, otomatis simpan semua hasil generate ke Bank Konten (Google Drive + content_bank_items)
@@ -1843,7 +2166,7 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
       const slotInfoRows = await sql`
         SELECT funnel_stage, title, caption
         FROM sales_os.se_content_slots
-        WHERE se_email = ${seEmail} AND slot_id = ${slotId}
+        WHERE se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId}
         LIMIT 1
       `;
       const slotInfo = slotInfoRows[0] || {};
@@ -1871,10 +2194,14 @@ export async function syncSlotFromQueue(seEmail: string, slotId: string): Promis
         const ext = path.extname(fileName).toLowerCase();
         const mimeType = ext === '.mp4' ? 'video/mp4' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
 
+        const bankBrandName =
+          projectId === DEFAULT_PROJECT_ID
+            ? process.env.DEFAULT_PROJECT_NAME || 'The Park Townhouse'
+            : (await resolveProjectVisualContext(projectId).catch(() => null))?.brandKit.brandName || projectId;
         const up = await uploadGeneratedContentToBank(sql, {
           tenantId: process.env.DEFAULT_TENANT_ID || 'andara_rejo_makmur',
-          projectId: process.env.DEFAULT_PROJECT_ID || 'the-park-sukoharjo',
-          projectName: process.env.DEFAULT_PROJECT_NAME || 'The Park Townhouse',
+          projectId,
+          projectName: bankBrandName,
           calendarSlotId,
           fileName,
           mimeType,
@@ -1942,7 +2269,7 @@ async function retryOrFail(item: Record<string, any>, reason: string): Promise<v
     WHERE id = ${item.id}
   `;
   nextDispatchAllowedAtMs = Date.now() + 15_000 + Math.floor(Math.random() * 6000);
-  await syncSlotFromQueue(String(item.se_email), String(item.slot_id));
+  await syncSlotFromQueue(String(item.se_email), String(item.slot_id), String(item.project_id || DEFAULT_PROJECT_ID));
 }
 
 /**
@@ -1983,6 +2310,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
       const item = activeRows[0];
       const seEmail = String(item.se_email);
       const slotId = String(item.slot_id);
+      const projectId = normalizeProjectId(item.project_id);
       const jobId = String(item.hermes_job_id || '');
 
       if (!jobId) {
@@ -1991,7 +2319,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
           SET status = 'FAILED', error = 'Job ID Hermes kosong', finished_at = NOW()
           WHERE id = ${item.id}
         `;
-        await syncSlotFromQueue(seEmail, slotId);
+        await syncSlotFromQueue(seEmail, slotId, projectId);
         return;
       }
 
@@ -2039,9 +2367,16 @@ export async function pollActiveHermesJobs(): Promise<void> {
           if (dlRes.ok) {
             const buf = Buffer.from(await dlRes.arrayBuffer());
             await fs.writeFile(localFilePath, buf);
+            const projectLogoPath =
+              projectId === DEFAULT_PROJECT_ID
+                ? undefined
+                : resolveProjectLogoPath(
+                    await resolveProjectVisualContext(projectId).catch(() => null)
+                  );
             if (isV2Meta && rawMeta) {
               const logoRes = await applyOfficialLogoToArchetypeImage({
                 imagePath: localFilePath,
+                logoPath: projectLogoPath,
                 meta: {
                   layout: rawMeta.layout || 'cover_human',
                   logoPosition: rawMeta.logoPosition || 'top-right',
@@ -2061,7 +2396,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
               const check = await inspectPoster(buf, meta.expected, { refBuffer, sceneKind: meta.sceneKind });
               const blocking = blockingPosterIssues(check.problems, meta);
               note = check.problems.join(' | ').slice(0, 300);
-              const composeIssue = await finishPoster(localFilePath, meta);
+              const composeIssue = await finishPoster(localFilePath, meta, projectLogoPath);
               const issue = [...blocking, composeIssue].filter(Boolean).join(' | ');
               if (issue) {
                 console.warn(`[poster-render] ${slotId} slide #${item.slide_index}: ${issue}`);
@@ -2083,7 +2418,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
           const remainingSameSlot = await sql`
             SELECT COUNT(*)::int AS cnt
             FROM sales_os.media_render_queue
-            WHERE se_email = ${seEmail} AND slot_id = ${slotId} AND status = 'PENDING'
+            WHERE se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId} AND status = 'PENDING'
           `;
           if (Number(remainingSameSlot[0]?.cnt || 0) === 0) {
             // Slot selesai tuntas: wajib jeda minimal 1 menit sebelum lanjut ke slot/user berikutnya
@@ -2094,7 +2429,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
             // Slide berikutnya di slot yang sama: jeda aman 12-18 detik
             nextDispatchAllowedAtMs = Date.now() + 12000 + Math.floor(Math.random() * 6000);
           }
-          await syncSlotFromQueue(seEmail, slotId);
+          await syncSlotFromQueue(seEmail, slotId, projectId);
         } else if (job.status === 'failed') {
           const errMsg = job.error || 'Render gagal di Hermes VNC';
           if (/RATE_LIMITED|tidak biasa|unusual/i.test(errMsg)) {
@@ -2107,9 +2442,9 @@ export async function pollActiveHermesJobs(): Promise<void> {
             await sql`
               UPDATE sales_os.media_render_queue
               SET status = 'CANCELLED', error = ${errMsg}, finished_at = NOW()
-              WHERE se_email = ${seEmail} AND slot_id = ${slotId} AND status = 'PENDING'
+              WHERE se_email = ${seEmail} AND project_id = ${projectId} AND slot_id = ${slotId} AND status = 'PENDING'
             `;
-            await syncSlotFromQueue(seEmail, slotId);
+            await syncSlotFromQueue(seEmail, slotId, projectId);
             lastSlotFinishedAtMs = Date.now();
             nextDispatchAllowedAtMs = Date.now() + 10 * 60_000;
             return;
@@ -2164,7 +2499,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
         body: JSON.stringify({
           type: nextItem.media_type === 'video' ? 'video' : 'image',
           prompt: String(nextItem.prompt),
-          aspect: String(nextItem.aspect_ratio || '3:4'),
+          aspect: String(nextItem.aspect_ratio || '4:5'),
           count: 1,
           duration: '8',
           resolution: '720p',
@@ -2189,7 +2524,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
           WHERE id = ${nextItem.id}
         `;
         nextDispatchAllowedAtMs = Date.now() + 15000;
-        await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id));
+        await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id), String(nextItem.project_id || DEFAULT_PROJECT_ID));
         return;
       }
 
@@ -2200,7 +2535,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
           SET status = 'FAILED', error = 'Hermes tidak mengembalikan job_id', finished_at = NOW()
           WHERE id = ${nextItem.id}
         `;
-        await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id));
+        await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id), String(nextItem.project_id || DEFAULT_PROJECT_ID));
         return;
       }
 
@@ -2210,7 +2545,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
         WHERE id = ${nextItem.id}
       `;
       lastDispatchedSlot = { seEmail: String(nextItem.se_email), slotId: String(nextItem.slot_id) };
-      await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id));
+      await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id), String(nextItem.project_id || DEFAULT_PROJECT_ID));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menghubungi Hermes';
       await sql`
@@ -2219,7 +2554,7 @@ export async function pollActiveHermesJobs(): Promise<void> {
         WHERE id = ${nextItem.id}
       `;
       nextDispatchAllowedAtMs = Date.now() + 15000;
-      await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id));
+      await syncSlotFromQueue(String(nextItem.se_email), String(nextItem.slot_id), String(nextItem.project_id || DEFAULT_PROJECT_ID));
     }
   } catch {
     /* keep background dispatcher resilient */
@@ -2269,26 +2604,26 @@ export function startContentMediaScheduler(): void {
           const targetDateStr = formatWibDateForDay(targetDay);
           const existingRows = await sql`
             SELECT slot_id, report_date FROM sales_os.se_content_slots
-            WHERE se_email = ${seEmail} AND day_number = ${targetDay}
+            WHERE se_email = ${seEmail} AND project_id = ${DEFAULT_PROJECT_ID} AND day_number = ${targetDay}
           `;
           if (existingRows.length < 3) {
             const seName = seEmail.split('@')[0];
-            const aiSlots = await generateUniqueDaySlotsWithAi(seEmail, seName, targetDay);
+            const aiSlots = await generateUniqueDaySlotsWithAi(seEmail, seName, targetDay, DEFAULT_PROJECT_ID);
             for (const s of aiSlots) {
               const slotId = `slot-d${targetDay}-s${s.slotOrder}-sales_in_house`;
               await sql`
                 INSERT INTO sales_os.se_content_slots (
-                  se_email, slot_id, status, posted_url, day_number, slot_order,
+                  se_email, project_id, slot_id, status, posted_url, day_number, slot_order,
                   scheduled_time, funnel_stage, platform, format, title, brief,
                   visual_prompt, caption, hashtags, cta, duration_seconds,
                   persona_code, slide_deck, media_status, report_date, updated_at
                 ) VALUES (
-                  ${seEmail}, ${slotId}, 'SIAP', '', ${targetDay}, ${s.slotOrder},
+                  ${seEmail}, ${DEFAULT_PROJECT_ID}, ${slotId}, 'SIAP', '', ${targetDay}, ${s.slotOrder},
                   ${s.scheduledTime}, ${s.funnelStage}, ${s.platform}, ${s.format}, ${s.title}, ${s.brief},
                   ${s.visualPrompt}, ${s.caption}, ${sql.json(s.hashtags)}, ${s.cta}, ${s.durationSeconds},
                   ${s.personaCode || 'P1'}, ${sql.json(s.slideDeck || [])}, 'SCHEDULED', ${targetDateStr}::date, NOW()
                 )
-                ON CONFLICT (se_email, slot_id) DO UPDATE SET
+                ON CONFLICT (se_email, project_id, slot_id) DO UPDATE SET
                   report_date = ${targetDateStr}::date
               `;
             }
@@ -2297,6 +2632,7 @@ export function startContentMediaScheduler(): void {
               UPDATE sales_os.se_content_slots
               SET report_date = ${targetDateStr}::date
               WHERE se_email = ${seEmail}
+                AND project_id = ${DEFAULT_PROJECT_ID}
                 AND day_number = ${targetDay}
                 AND (report_date IS NULL OR report_date <> ${targetDateStr}::date)
             `.catch(() => {});
@@ -2305,7 +2641,7 @@ export function startContentMediaScheduler(): void {
       }
 
       const dueRows = await sql`
-        SELECT se_email, slot_id, slot_order, funnel_stage, format, title, brief, visual_prompt, duration_seconds, slide_deck
+        SELECT se_email, project_id, slot_id, slot_order, funnel_stage, format, title, brief, visual_prompt, duration_seconds, slide_deck
         FROM sales_os.se_content_slots
         WHERE day_number = ${dayOfMonth}
           AND media_status = 'SCHEDULED'
@@ -2315,8 +2651,10 @@ export function startContentMediaScheduler(): void {
       const rotated = dueRows.map((row, i) => ({ row, k: (i + dayOfMonth) % Math.max(1, dueRows.length) })).sort((a, b) => a.k - b.k).map((x) => x.row);
       for (const row of rotated) {
         if (!isSlotDueNowWib(Number(row.slot_order || 1), minutesOfDay)) continue;
+        const rowProjectId = normalizeProjectId(row.project_id);
         const enq = await enqueueSlotMediaViaHermes({
           seEmail: String(row.se_email),
+          projectId: rowProjectId,
           slotId: String(row.slot_id),
           format: String(row.format || 'Carousel Edukasi'),
           funnelStage: String(row.funnel_stage || 'TOFU'),
@@ -2335,7 +2673,7 @@ export function startContentMediaScheduler(): void {
               media_error = ${enq.error || null},
               report_date = ${dateStr}::date,
               updated_at = NOW()
-          WHERE se_email = ${row.se_email} AND slot_id = ${row.slot_id}
+          WHERE se_email = ${row.se_email} AND project_id = ${rowProjectId} AND slot_id = ${row.slot_id}
         `;
       }
     } catch (err) {

@@ -41,6 +41,7 @@ import {
   SocialConnectModal,
   type ConnectedSocialAccount,
 } from './content/SocialConnectModal';
+import { ProjectVisualKitModal } from './content/ProjectVisualKitModal';
 import type { SlotAnalyticsMiniBadge } from './content/ContentAnalyticsPanel';
 import {
   getQueryParam,
@@ -160,7 +161,7 @@ export function ContentCalendarViewer({
     if (
       saved &&
       Array.isArray(saved.slots) &&
-      saved.slots.length >= totalDaysInMonth * 3 &&
+      saved.slots.length > 0 &&
       !isStaleCalendarForProject(saved, projectId)
     ) {
       setCalendar(saved);
@@ -196,14 +197,16 @@ export function ContentCalendarViewer({
       if (isTheParkProject(projectId)) return;
       const state = states?.find((s) => s.stageKey === 'kalender_konten');
       const stored = (state?.payload as { calendar?: ContentCalendarPlan } | undefined)?.calendar;
+      const hasValidStored = Boolean(stored && !isStaleCalendarForProject(stored, projectId));
       const storedVideoCount = (stored?.slots || []).filter(
         (s) => s.format === 'Reels / Video Pendek' || s.format === 'Video Walkthrough / Room Tour'
       ).length;
-      if (stored && !isStaleCalendarForProject(stored, projectId) && storedVideoCount <= 5) {
+      if (hasValidStored && stored) {
         setCalendar(stored);
         savePersistedState(`devos_cal_plan_${projectId}`, stored);
-        return;
+        if (storedVideoCount <= 5) return;
       }
+      if (!canManageStage) return;
       const gen = await generateProjectIntelligenceStages(projectId, ['kalender_konten']);
       if (cancelled || !gen.ok || !gen.kalenderKonten?.calendar) return;
       const nextCal = gen.kalenderKonten.calendar as ContentCalendarPlan;
@@ -213,7 +216,7 @@ export function ContentCalendarViewer({
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [projectId, canManageStage]);
 
   const handleInitCalendar = () => {
     if (!canManageStage) {
@@ -267,10 +270,20 @@ export function ContentCalendarViewer({
     const savedDay = loadPersistedState<number>(`devos_cal_day_${userScope}`, defaultToday);
     return Math.max(1, Math.min(totalDaysInMonth, savedDay));
   });
+
+  useEffect(() => {
+    if (!calendar || !Array.isArray(calendar.slots) || calendar.slots.length === 0) return;
+    const availableDays = Array.from(new Set(calendar.slots.map((s) => s.dayNumber))).sort((a, b) => a - b);
+    if (availableDays.length > 0 && !availableDays.includes(selectedDay)) {
+      const nextDay = availableDays.find((d) => d >= wibCal.todayDate) ?? availableDays[0];
+      setSelectedDay(nextDay);
+    }
+  }, [calendar, selectedDay, wibCal.todayDate]);
   const [socialAccounts, setSocialAccounts] = useState<ConnectedSocialAccount[]>([]);
   const [slotAnalyticsMap, setSlotAnalyticsMap] = useState<Record<string, SlotAnalyticsMiniBadge>>({});
   const [maxSocialAccounts, setMaxSocialAccounts] = useState<number>(4);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
+  const [isKitModalOpen, setIsKitModalOpen] = useState(false);
   const [publishingSlotId, setPublishingSlotId] = useState<string | null>(null);
   const [publishModalSlot, setPublishModalSlot] = useState<ContentSlot | null>(null);
   const [selectedPublishPlatforms, setSelectedPublishPlatforms] = useState<string[]>([]);
@@ -355,7 +368,7 @@ export function ContentCalendarViewer({
   // Sinkronisasi progres & AI brief/media unik per akun SE dari PostgreSQL
   useEffect(() => {
     let active = true;
-    fetch('/api/se/content-slots', {
+    fetch(`/api/se/content-slots?projectId=${encodeURIComponent(projectId)}`, {
       headers: {
         'X-User-Email': userEmail,
         'X-User-Role': userRole,
@@ -409,7 +422,7 @@ export function ContentCalendarViewer({
     return () => {
       active = false;
     };
-  }, [userEmail, userRole]);
+  }, [userEmail, userRole, projectId]);
 
   // Generate/muat brief & prompt AI unik per akun SE untuk hari yang sedang dibuka
   useEffect(() => {
@@ -422,7 +435,7 @@ export function ContentCalendarViewer({
         'X-User-Email': userEmail,
         'X-User-Role': userRole,
       },
-      body: JSON.stringify({ dayNumber: selectedDay }),
+      body: JSON.stringify({ dayNumber: selectedDay, projectId }),
     })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
@@ -564,6 +577,7 @@ export function ContentCalendarViewer({
           headers,
           body: JSON.stringify({
             slotId,
+            projectId,
             status: 'SUDAH_POSTING',
             postedUrl: cleanUrl,
           }),
@@ -616,6 +630,7 @@ export function ContentCalendarViewer({
           headers,
           body: JSON.stringify({
             slotId: slot.id,
+            projectId,
             status: 'SUDAH_POSTING',
             postedUrl: nextUrl,
           }),
@@ -659,6 +674,7 @@ export function ContentCalendarViewer({
         },
         body: JSON.stringify({
           slotId: slot.id,
+          projectId,
           format: slot.format,
           title: slot.title,
           brief: slot.brief,
@@ -723,7 +739,7 @@ export function ContentCalendarViewer({
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
         },
-        body: JSON.stringify({ weekNumber }),
+        body: JSON.stringify({ weekNumber, projectId }),
       });
       const data = await res.json();
       if (res.ok && data.ok && Array.isArray(data.slots)) {
@@ -890,7 +906,7 @@ export function ContentCalendarViewer({
       // Jika permalink masih diproses Zernio di background, tarik sinkronisasi otomatis 8 detik kemudian
       if (!nextUrl) {
         window.setTimeout(() => {
-          void fetch(`/api/se/content-slots?day=${slot.dayNumber}`, {
+          void fetch(`/api/se/content-slots?day=${slot.dayNumber}&projectId=${encodeURIComponent(projectId)}`, {
             headers: { 'X-User-Email': userEmail, 'X-User-Role': userRole },
           })
             .then((r) => (r.ok ? r.json() : null))
@@ -1067,6 +1083,7 @@ export function ContentCalendarViewer({
           <ContentSlotOverviewPage
             slot={selectedDetailSlot}
             mediaMeta={slotMediaMap[selectedDetailSlot.id]}
+            projectId={projectId}
             userEmail={userEmail}
             userRole={userRole}
             socialAccounts={socialAccounts}
@@ -1092,6 +1109,14 @@ export function ContentCalendarViewer({
             projectId={projectId}
             projectName={projectName}
             onAccountsChanged={loadSocialAccounts}
+          />
+          <ProjectVisualKitModal
+            isOpen={isKitModalOpen}
+            onClose={() => setIsKitModalOpen(false)}
+            projectId={projectId}
+            projectName={projectName}
+            userEmail={userEmail}
+            userRole={userRole}
           />
           {renderPublishTargetModal()}
         </div>
@@ -1138,6 +1163,15 @@ export function ContentCalendarViewer({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsKitModalOpen(true)}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-extrabold bg-white border border-warmborder text-espresso hover:bg-sandstone flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs whitespace-nowrap"
+            >
+              <Sparkles className="size-3.5 text-terracotta shrink-0" />
+              <span>Aset &amp; Brand Proyek</span>
+            </button>
+
             <button
               type="button"
               onClick={() => setIsSocialModalOpen(true)}
@@ -2036,6 +2070,14 @@ export function ContentCalendarViewer({
           projectId={projectId}
           projectName={projectName}
           onAccountsChanged={loadSocialAccounts}
+        />
+        <ProjectVisualKitModal
+          isOpen={isKitModalOpen}
+          onClose={() => setIsKitModalOpen(false)}
+          projectId={projectId}
+          projectName={projectName}
+          userEmail={userEmail}
+          userRole={userRole}
         />
 
         {/* Modal Detail & Tempel Link */}

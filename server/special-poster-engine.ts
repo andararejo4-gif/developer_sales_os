@@ -29,6 +29,13 @@ import {
   type TypographyPresetId,
 } from './typography-director';
 import { buildLearnedTypographyDirective } from './typography-learning';
+import {
+  normalizeProjectId,
+  visualDnaToPromptFragment,
+  type ProjectBrandKit,
+  type ProjectSceneZone,
+  type ProjectVisualContext,
+} from './project-visual-kit';
 
 export type SpecialCampaignStyleId =
   | 'CAMPAIGN_3D_METRIC_COUPLE'
@@ -244,15 +251,140 @@ export function pickSpecialCampaignStyle(
   return ordered.find((s) => !excluded.has(s)) || ordered[0];
 }
 
+const PROJECT_TO_LEGACY_ZONE: Record<ProjectSceneZone, SpecialSceneZone> = {
+  FASAD_UTAMA: 'EXTERIOR_FACADE',
+  JALAN_CLUSTER: 'EXTERIOR_STREET',
+  INTERIOR_LIVING: 'INTERIOR_LIVING',
+  INTERIOR_KITCHEN_BEDROOM: 'INTERIOR_KITCHEN',
+  TAMAN_COURTYARD: 'INNER_COURTYARD',
+  GERBANG_FASILITAS: 'ONE_GATE_BOULEVARD',
+};
+
+const GENERIC_ZONE_COMPOSITION: Record<SpecialSceneZone, string> = {
+  EXTERIOR_FACADE:
+    'Smooth architectural showcase of the real project facade on the right-background with natural daylight and tasteful greenery, blending into a clean brand-colored atmospheric wash on the upper third and left side for crisp typography.',
+  EXTERIOR_STREET:
+    'Inviting eye-level street perspective of the real project row receding gracefully on the right-background, transitioning smoothly into a clean brand-colored atmospheric wash across the upper third and left side for crisp typography.',
+  INTERIOR_LIVING:
+    'Warm editorial interior showcase of the real living room filling the right-and-lower background, shaded with a subtle translucent brand-colored wash on the upper-left for effortless legibility.',
+  INTERIOR_KITCHEN:
+    'Sunlit editorial view of the real kitchen and dining space on the right-background, balanced with a soft brand-colored atmospheric wash across the upper-left zone so headline and focal numbers pop cleanly.',
+  INTERIOR_BEDROOM:
+    'Serene sunlit master bedroom showcase from the attached interior render on the right-background, paired with a smooth brand-colored gradient wash along the upper-left side for high-contrast typography.',
+  INNER_COURTYARD:
+    'Tranquil tropical courtyard showcase featuring the real garden and skylight glow on the right-background, melting smoothly into a brand-colored atmospheric wash on the upper-left for sharp typography.',
+  POOL_RESORT:
+    'Resort-style poolside showcase from the attached render filling the lower-right background, seamlessly blended into a brand-colored atmospheric gradient across the upper-left for commanding typography.',
+  ONE_GATE_BOULEVARD:
+    'Prestigious architectural entrance view of the real project gate and boulevard on the right-background, smoothly transitioning into a brand-colored atmospheric wash across the upper third and left for sharp typography.',
+};
+
+function buildNonParkSceneSpec(
+  zone: SpecialSceneZone,
+  brandKit: ProjectBrandKit,
+  archRef: string,
+  dnaFragment: string
+): SceneZoneSpec {
+  const brandName = brandKit.brandName || 'the project';
+  const fidelity = archRef
+    ? `REFERENCE-GUIDED ARCHITECTURE (${archRef}): MANDATORY preserve the exact authentic ${brandName} architecture from the attached reference photo${
+        dnaFragment ? ` (${dnaFragment})` : ''
+      }. Never invent different floors, roof form, wall colors, materials, or facilities beyond the reference photo.`
+    : `NO attached reference photo: render a clean, believable ${brandName} architectural scene consistent with the project's brand identity and never copy another project's architecture.`;
+  return {
+    zone,
+    label: SCENE_ZONE_CATALOG[zone].label,
+    refs: archRef ? [archRef] : [],
+    fidelity: () => fidelity,
+    composition: `${GENERIC_ZONE_COMPOSITION[zone]} Use brand primary ${brandKit.primaryHex} and accent ${brandKit.accentHex} for all graphic accents.`,
+    subjectPlacement: SCENE_ZONE_CATALOG[zone].subjectPlacement,
+    newspaperPhotoContext: SCENE_ZONE_CATALOG[zone].newspaperPhotoContext,
+  };
+}
+
+function selectBundleFromPool(
+  pool: CoherentCampaignBundle[],
+  points: CalendarSlotV2['sourceLoveLetterPoints'],
+  seed: string,
+  headlineHint: string
+): CoherentCampaignBundle {
+  const corpus = points.map((p) => `${p.category} ${p.title} ${p.copy}`).join(' ');
+  const scored = pool
+    .map((b) => ({
+      b,
+      score:
+        (headlineHint && b.match.test(headlineHint) ? 40 : 0) +
+        (b.match.test(corpus) ? 15 : 0) +
+        (stableHash(`${seed}:bundle:${b.id}`) % 11),
+    }))
+    .sort((a, b) => b.score - a.score);
+  return scored[0]?.b || pool[0];
+}
+
+export function applyBrandPalette(prompt: string, primaryHex: string, accentHex: string): string {
+  return prompt
+    .replace(/deep[- ]emerald/gi, `brand primary (${primaryHex})`)
+    .replace(/emerald-and-gold|emerald\s*&\s*gold|emerald-gold/gi, `brand ${primaryHex} & ${accentHex}`)
+    .replace(/#0A3D2C|#0B4634|#083627|#0B4A35/gi, primaryHex)
+    .replace(/#F2D28B|#D4AF5F|#D4AF37/gi, accentHex)
+    .replace(/\bemerald\b/gi, 'brand-primary')
+    .replace(/\bgold\b/gi, 'accent');
+}
+
 export function pickSpecialSceneZoneAndRef(params: {
   bundleId: string;
   styleId: SpecialCampaignStyleId;
   seed: string;
   forceSceneZone?: SpecialSceneZone;
   excludeZones?: SpecialSceneZone[];
+  visualContext?: ProjectVisualContext;
 }): { sceneZone: SpecialSceneZone; archRef: string; spec: SceneZoneSpec } {
-  const { bundleId, styleId, seed, forceSceneZone, excludeZones } = params;
+  const { bundleId, styleId, seed, forceSceneZone, excludeZones, visualContext } = params;
   const excluded = new Set(excludeZones || []);
+
+  if (visualContext && !visualContext.isDefaultThePark) {
+    const mappedZones = visualContext.availableZones
+      .map((pz) => ({ pz, lz: PROJECT_TO_LEGACY_ZONE[pz] }))
+      .filter((z): z is { pz: ProjectSceneZone; lz: SpecialSceneZone } => Boolean(z.lz));
+    const availableLegacyZones = mappedZones.map((z) => z.lz);
+    const stylePool =
+      styleId === 'CAMPAIGN_LUXURY_SPEC_PHONE'
+        ? availableLegacyZones.filter((z) => SPEC_PHONE_ALLOWED_ZONES.includes(z))
+        : availableLegacyZones;
+    const candidateZones = stylePool.length > 0 ? stylePool : availableLegacyZones;
+    const affinity = BUNDLE_ZONE_AFFINITY[bundleId] || ALL_SPECIAL_SCENE_ZONES;
+    const affinitySet = new Set(affinity);
+    const preferredZones = candidateZones.filter((z) => affinitySet.has(z));
+    const basePool = preferredZones.length > 0 ? preferredZones : candidateZones;
+    const nonExcluded = basePool.filter((z) => !excluded.has(z));
+    const finalPool = nonExcluded.length > 0 ? nonExcluded : basePool;
+
+    if (finalPool.length === 0) {
+      const fallbackZone = (forceSceneZone && SCENE_ZONE_CATALOG[forceSceneZone]
+        ? forceSceneZone
+        : (affinity[0] || 'EXTERIOR_FACADE')) as SpecialSceneZone;
+      return {
+        sceneZone: fallbackZone,
+        archRef: '',
+        spec: buildNonParkSceneSpec(fallbackZone, visualContext.brandKit, '', ''),
+      };
+    }
+
+    const forced = forceSceneZone && finalPool.includes(forceSceneZone) ? forceSceneZone : undefined;
+    const zone = forced || finalPool[stableHash(`${seed}:zone:${styleId}`) % finalPool.length];
+    const projectZone = mappedZones.find((z) => z.lz === zone)?.pz;
+    const assets = projectZone ? visualContext.assetsByZone[projectZone] || [] : [];
+    const asset = assets.length > 0
+      ? assets[stableHash(`${seed}:ref:${zone}`) % assets.length]
+      : undefined;
+    const archRef = asset?.fileName || '';
+    const dnaFragment = visualDnaToPromptFragment(asset?.extractedVisualDna || '');
+    return {
+      sceneZone: zone,
+      archRef,
+      spec: buildNonParkSceneSpec(zone, visualContext.brandKit, archRef, dnaFragment),
+    };
+  }
 
   let zone: SpecialSceneZone;
   if (forceSceneZone && SCENE_ZONE_CATALOG[forceSceneZone]) {
@@ -289,13 +421,27 @@ export interface SpecialPosterBuildResult {
   facts: { hero: CampaignFact; pills: CampaignFact[]; icons: CampaignFact[] };
 }
 
-const GRAND_LUXURY_FOOTER = (projectName: string) =>
-  `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design — never plain or thin): ` +
-  `LEFT HALF is a smooth sweeping curved warm-ivory panel edged with a gleaming champagne-gold upper border, featuring a clean emerald WhatsApp/headset icon beside "Hubungi Kami:", large bold dark-emerald "${OFFICIAL_CONTACT.whatsappNumber}", and neat "${OFFICIAL_CONTACT.whatsappName} • ${OFFICIAL_CONTACT.instagram}"; ` +
-  `RIGHT HALF is a rich deep-emerald (#0A3D2C) luxury bar with a crisp metallic gold top hairline featuring bold champagne-gold "${projectName.toUpperCase()}" and refined ivory "Exclusive Residential & Townhouse".`;
+const GRAND_LUXURY_FOOTER = (projectName: string, brandKit?: ProjectBrandKit | null) => {
+  if (!brandKit) {
+    return (
+      `GRAND LUXURY ARCHITECTURAL FOOTER (compact bottom 11-12% of 4:5 1080x1350 canvas, keep >=6% left/right safe inner padding so zero text clips on IG feed/grid, prestigious split curved design — never bloated or clipped): ` +
+      `LEFT HALF is a smooth sweeping curved warm-ivory panel edged with a gleaming champagne-gold upper border, featuring a clean emerald WhatsApp/headset icon beside "Hubungi Kami:", crisp bold dark-emerald "${OFFICIAL_CONTACT.whatsappNumber}", and neat "${OFFICIAL_CONTACT.whatsappName} • ${OFFICIAL_CONTACT.instagram}"; ` +
+      `RIGHT HALF is a rich deep-emerald (#0A3D2C) luxury bar with a crisp metallic gold top hairline featuring bold champagne-gold "${projectName.toUpperCase()}" and refined ivory "Exclusive Residential & Townhouse".`
+    );
+  }
+  const wa = brandKit.whatsappNumber || '';
+  const contactLine = [brandKit.whatsappName || brandKit.brandName, brandKit.instagramHandle]
+    .filter(Boolean)
+    .join(' • ');
+  return (
+    `GRAND LUXURY ARCHITECTURAL FOOTER (compact bottom 11-12% of 4:5 1080x1350 canvas, keep >=6% left/right safe inner padding so zero text clips on IG feed/grid, prestigious split curved design — never bloated or clipped): ` +
+    `LEFT HALF is a smooth sweeping curved warm-ivory panel edged with a ${brandKit.accentHex} upper border, featuring a clean ${brandKit.primaryHex} WhatsApp/headset icon beside "Hubungi Kami:", crisp bold ${brandKit.primaryHex} "${wa}", and neat "${contactLine}"; ` +
+    `RIGHT HALF is a rich ${brandKit.primaryHex} luxury bar with a crisp ${brandKit.accentHex} top hairline featuring bold ${brandKit.accentHex} "${projectName.toUpperCase()}" and refined ivory "${brandKit.tagline || 'Residential Property'}".`
+  );
+};
 
-const STRICT_TEXT_RULE =
-  `TEXT INTEGRITY: render ONLY the exact Indonesian strings in TEXT STRINGS with crisp magazine typography and zero typos. NO tiny filler subtitle beneath the main headline. ONLY use the official WhatsApp number ${OFFICIAL_CONTACT.whatsappNumber} from TEXT STRINGS (never invent other numbers or URLs). Keep the reserved top logo zone completely clean (no AI-drawn logo — official logo is composited later).`;
+const buildStrictTextRule = (whatsappNumber: string) =>
+  `TEXT INTEGRITY: render ONLY the exact Indonesian strings in TEXT STRINGS with crisp magazine typography and zero typos. NO tiny filler subtitle beneath the main headline. ONLY use the official WhatsApp number ${whatsappNumber} from TEXT STRINGS (never invent other numbers or URLs). Keep the reserved top logo zone completely clean (no AI-drawn logo — official logo is composited later).`;
 
 export function buildSpecialCampaignPosterPrompt(params: {
   slot: CalendarSlotV2;
@@ -311,18 +457,36 @@ export function buildSpecialCampaignPosterPrompt(params: {
   excludeZones?: SpecialSceneZone[];
   forceTypographyPreset?: TypographyPresetId;
   excludeTypographyPresets?: TypographyPresetId[];
+  visualContext?: ProjectVisualContext;
   sanitizer: (text: string) => string;
 }): SpecialPosterBuildResult {
   const { slot, styleId, projectName, city, sanitizer } = params;
   const seed = slot.slotId;
+  const visualContext = params.visualContext;
+  const nonPark = Boolean(visualContext && !visualContext.isDefaultThePark);
+  const brandKit = nonPark ? visualContext!.brandKit : null;
+  const primaryHex = brandKit?.primaryHex || '#0A3D2C';
+  const accentHex = brandKit?.accentHex || '#D4AF37';
+  const officialWa = brandKit ? brandKit.whatsappNumber || '' : OFFICIAL_CONTACT.whatsappNumber;
+  const officialName = brandKit ? brandKit.whatsappName || brandKit.brandName : OFFICIAL_CONTACT.whatsappName;
+  const officialIg = brandKit ? brandKit.instagramHandle || '' : OFFICIAL_CONTACT.instagram;
 
-  const bundle = selectCoherentCampaignBundle(slot.sourceLoveLetterPoints, seed, sanitizer(params.headline));
+  const bundle =
+    nonPark && visualContext!.dynamicBundles.length > 0
+      ? selectBundleFromPool(
+          visualContext!.dynamicBundles,
+          slot.sourceLoveLetterPoints,
+          seed,
+          sanitizer(params.headline)
+        )
+      : selectCoherentCampaignBundle(slot.sourceLoveLetterPoints, seed, sanitizer(params.headline));
   const { sceneZone, archRef, spec } = pickSpecialSceneZoneAndRef({
     bundleId: bundle.id,
     styleId,
     seed,
     forceSceneZone: params.forceSceneZone,
     excludeZones: params.excludeZones,
+    visualContext,
   });
 
   const preferredTypoByStyle: Record<SpecialCampaignStyleId, TypographyPresetId[]> = {
@@ -340,7 +504,9 @@ export function buildSpecialCampaignPosterPrompt(params: {
   const learnedCraft = buildLearnedTypographyDirective('SPECIAL_POSTER');
 
   const personaScene = COUPLE_OR_PERSONA_SCENES[stableHash(`${seed}:persona`) % COUPLE_OR_PERSONA_SCENES.length];
-  const lightingMood = EMERALD_LIGHTING_MOODS[stableHash(`${seed}:light`) % EMERALD_LIGHTING_MOODS.length];
+  const lightingMood = nonPark
+    ? `rich ${primaryHex} atmospheric wash with ${accentHex} accent glow and crisp sunlit daylight`
+    : EMERALD_LIGHTING_MOODS[stableHash(`${seed}:light`) % EMERALD_LIGHTING_MOODS.length];
 
   const headline = bundle.headline;
   const urgency = bundle.urgencyLine;
@@ -351,13 +517,17 @@ export function buildSpecialCampaignPosterPrompt(params: {
   const f2 = bundle.pills[1];
   const footerContactTexts = [
     'Hubungi Kami:',
-    OFFICIAL_CONTACT.whatsappNumber,
-    `${OFFICIAL_CONTACT.whatsappName} • ${OFFICIAL_CONTACT.instagram}`,
+    officialWa,
+    `${officialName}${officialIg ? ` • ${officialIg}` : ''}`,
     projectName.toUpperCase(),
-    'Exclusive Residential & Townhouse',
+    brandKit?.tagline || 'Exclusive Residential & Townhouse',
   ];
   const sceneFidelity = spec.fidelity(projectName, archRef);
-  const footerSpec = GRAND_LUXURY_FOOTER(projectName);
+  const footerSpec = GRAND_LUXURY_FOOTER(projectName, brandKit);
+  const strictRule = buildStrictTextRule(officialWa);
+  const paletteMood = brandKit
+    ? `rich ${brandKit.primaryHex} brand atmospheric wash with ${brandKit.accentHex} accents and luminous crisp typography`
+    : null;
   const facts = { hero: bundle.hero, pills: bundle.pills, icons: bundle.icons };
 
   if (styleId === 'CAMPAIGN_3D_METRIC_COUPLE') {
@@ -365,7 +535,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
     const metricTexts = [f1.label, f1.bigValue, f1.microUnit, f2.label, f2.bigValue, f2.microUnit].filter(Boolean);
     const texts = [headline, heroCaption, heroBig, ...metricTexts, urgency, cta, ...footerContactTexts];
     const prompt = [
-      `Smooth, ultra-clean vertical 3:4 luxury Indonesian real-estate advertising poster for ${projectName} (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
+      `Smooth, ultra-clean vertical 4:5 (1080x1350 IG compact) luxury Indonesian real-estate advertising poster for ${projectName} (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
       `VISUAL MOOD: ${lightingMood}.`,
       sceneFidelity,
       `COMPOSITION: ${spec.composition}`,
@@ -374,7 +544,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       `FOREGROUND SUBJECT (lower-right): ${personaScene}, ${spec.subjectPlacement}.`,
       footerSpec,
       learnedCraft,
-      STRICT_TEXT_RULE,
+      strictRule,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
 
@@ -384,7 +554,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       sceneZone,
       typographyPreset: typoPreset.id,
       archRef,
-      prompt,
+      prompt: nonPark ? applyBrandPalette(prompt, primaryHex, accentHex) : prompt,
       logoPosition: 'top-center',
       logoStyle: 'cardless_white',
       allowSkyStretch: false,
@@ -401,14 +571,14 @@ export function buildSpecialCampaignPosterPrompt(params: {
     const newsHeadline = bundle.newspaperHeadline;
     const texts = [masthead, dateLine, newsHeadline, urgency, ...footerContactTexts];
     const prompt = [
-      `Smooth editorial 3:4 real-estate campaign photograph for ${projectName} inspired by luxury newspaper cover ads (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
-      `VISUAL MOOD: ${SPECIAL_PALETTES[paletteId].mood}.`,
+      `Smooth editorial 4:5 (1080x1350 IG compact) real-estate campaign photograph for ${projectName} inspired by luxury newspaper cover ads (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
+      `VISUAL MOOD: ${paletteMood || SPECIAL_PALETTES[paletteId].mood}.`,
       'SCENE & FRAMING: Two hands in a fresh sage-emerald linen shirt hold a crisp unfolded white broadsheet newspaper toward the camera in a bright sunlit living room with creamy bokeh. Keep the top 15% clean bright cream wall space above the person reserved for the official logo (no hair overlapping top logo zone).',
       `NEWSPAPER FRONT PAGE: Authentic matte paper texture. Serif masthead "${masthead}" between thin emerald rules, date "${dateLine}", headline "${newsHeadline}" in ${typoPreset.headlineStyle} Add a crisp emerald-gold urgency ribbon tag "${urgency}" at the corner of the printed photo.`,
       `PRINTED PHOTO INSIDE NEWSPAPER: Lower half of the newspaper prints a vibrant photo of ${personaScene} ${spec.newspaperPhotoContext}. ${sceneFidelity}`,
       footerSpec,
       learnedCraft,
-      STRICT_TEXT_RULE,
+      strictRule,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
 
@@ -418,7 +588,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       sceneZone,
       typographyPreset: typoPreset.id,
       archRef,
-      prompt,
+      prompt: nonPark ? applyBrandPalette(prompt, primaryHex, accentHex) : prompt,
       logoPosition: 'top-center',
       logoStyle: 'cardless_emerald',
       allowSkyStretch: false,
@@ -432,7 +602,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
     const paletteId: SpecialPaletteId = 'EMERALD_GOLD_SIGNATURE';
     const texts = [headline, heroBig, heroCaption, f1.label, f1.bigValue, urgency, cta, ...footerContactTexts];
     const prompt = [
-      `Smooth, energetic 3:4 real-estate invitation poster for ${projectName} with 3D depth and wide-angle dynamic perspective (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
+      `Smooth, energetic 4:5 (1080x1350 IG compact) real-estate invitation poster for ${projectName} with 3D depth and wide-angle dynamic perspective (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
       `VISUAL MOOD: ${lightingMood} transitioning smoothly into the authentic scene below, crisp white & metallic gold typography.`,
       sceneFidelity,
       `HEADLINE: Clean empty top-left emerald zone reserved for the official logo. Headline "${headline}" rendered in ${typoPreset.headlineStyle}`,
@@ -440,7 +610,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       `3D FLOATING CARDS & URGENCY (3:1 number-to-label contrast): Two angled emerald-and-gold frosted glass cards floating beside her — left card features HUGE bold italic "${heroBig}" with small "${heroCaption}", right card features HUGE bold italic "${f1.bigValue}" with small "${f1.label}", plus glowing gold urgency pill "${urgency}" and luminous gold CTA "${cta.toUpperCase()} >".`,
       footerSpec,
       learnedCraft,
-      STRICT_TEXT_RULE,
+      strictRule,
       `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
     ].join(' ');
 
@@ -450,7 +620,7 @@ export function buildSpecialCampaignPosterPrompt(params: {
       sceneZone,
       typographyPreset: typoPreset.id,
       archRef,
-      prompt,
+      prompt: nonPark ? applyBrandPalette(prompt, primaryHex, accentHex) : prompt,
       logoPosition: 'top-left',
       logoStyle: 'cardless_white',
       allowSkyStretch: false,
@@ -466,14 +636,14 @@ export function buildSpecialCampaignPosterPrompt(params: {
   const iconLabels = bundle.icons.slice(0, 4).map((f) => f.iconLabel);
   const texts = [headline, heroBig, heroCaption, ...specRows, ...iconLabels, urgency, city, cta, ...footerContactTexts];
   const prompt = [
-    `Smooth architectural 3:4 real-estate showcase poster for ${projectName} combining crisp editorial info design with tactile 3D foreground props (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
-    `VISUAL MOOD: ${SPECIAL_PALETTES[paletteId].mood}, bright morning light transitioning smoothly into the authentic ${spec.label.toLowerCase()} showcase.`,
+    `Smooth architectural 4:5 (1080x1350 IG compact) real-estate showcase poster for ${projectName} combining crisp editorial info design with tactile 3D foreground props (POV: ${spec.label}, Typography: ${typoPreset.label}).`,
+    `VISUAL MOOD: ${paletteMood || SPECIAL_PALETTES[paletteId].mood}, bright morning light transitioning smoothly into the authentic ${spec.label.toLowerCase()} showcase.`,
     sceneFidelity,
     `TOP & HERO CARD: Clean empty top-left bright zone reserved for the official logo. Headline "${headline}" in deep-emerald 3D bold with light-gold edge (${typoPreset.headlineStyle}). Central frosted ivory-emerald glass card with gold border featuring: luminous badge "${heroBig}" ("${heroCaption}"), two angled white-framed Polaroid detail snapshots tucked at the upper corner (no text on photos), three scannable spec lines with 3:1 bold value contrast (${specRows.map((r) => `"${r}"`).join(', ')}), four minimalist gold line icons labeled ${iconLabels.map((l) => `"${l}"`).join(', ')}, and a crisp gold urgency strip "${urgency}".`,
     `LOWER SCENE & SMARTPHONE PROP: Crisp sunlit showcase of the authentic ${projectName} scene across the lower 42%. Overlapping the lower-right foreground, a realistic hand holds a sleek smartphone displaying a clean map pin for "${city}" with a floating emerald-gold CTA card reading "${cta.toUpperCase()} >".`,
     footerSpec,
     learnedCraft,
-    STRICT_TEXT_RULE,
+    strictRule,
     `TEXT STRINGS: ${texts.map((t) => `"${t}"`).join(', ')}.`,
   ].join(' ');
 
