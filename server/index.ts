@@ -10355,7 +10355,9 @@ const server = http.createServer(async (req, res) => {
       const [seUsers, dailyNotes, fieldLogs, leadsInRange, smAuditLogs, manualActivities, postingsInRange, leadUpdateLogs] = await Promise.all([
         restrictToSelfSe
           ? sql`
-              SELECT email, name, project_id, phone, role, staff_code, team_leader_email
+              SELECT email, name, project_id, phone, role,
+                     COALESCE(to_jsonb(app_users)->>'staff_code', '') AS staff_code,
+                     COALESCE(to_jsonb(app_users)->>'team_leader_email', '') AS team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND LOWER(email) = LOWER(${user.email})
@@ -10364,7 +10366,9 @@ const server = http.createServer(async (req, res) => {
             `
           : user.role === 'SM'
           ? sql`
-              SELECT email, name, project_id, phone, role, staff_code, team_leader_email
+              SELECT email, name, project_id, phone, role,
+                     COALESCE(to_jsonb(app_users)->>'staff_code', '') AS staff_code,
+                     COALESCE(to_jsonb(app_users)->>'team_leader_email', '') AS team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
@@ -10373,7 +10377,9 @@ const server = http.createServer(async (req, res) => {
               ORDER BY name ASC
             `
           : sql`
-              SELECT email, name, project_id, phone, role, staff_code, team_leader_email
+              SELECT email, name, project_id, phone, role,
+                     COALESCE(to_jsonb(app_users)->>'staff_code', '') AS staff_code,
+                     COALESCE(to_jsonb(app_users)->>'team_leader_email', '') AS team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
@@ -10421,15 +10427,17 @@ const server = http.createServer(async (req, res) => {
               SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
                      l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
                      l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
-                     u.role AS owner_role, u.name AS owner_name, u.staff_code AS owner_staff_code, u.team_leader_email,
-                     tl.name AS tl_name, tl.staff_code AS tl_staff_code,
+                     u.role AS owner_role, u.name AS owner_name,
+                     COALESCE(to_jsonb(u)->>'staff_code', '') AS owner_staff_code,
+                     COALESCE(to_jsonb(u)->>'team_leader_email', '') AS team_leader_email,
+                     tl.name AS tl_name, COALESCE(to_jsonb(tl)->>'staff_code', '') AS tl_staff_code,
                      CASE WHEN l.project_id = 'proj-the-park-01' THEN 'The Park Townhouse Sukoharjo'
                           ELSE COALESCE(pr.project_name, l.project_id) END AS project_name
               FROM sales_os.pipeline_leads l
               LEFT JOIN sales_os.app_users u
                 ON LOWER(u.email) = LOWER(l.owner_se_email) AND u.tenant_id = l.tenant_id
               LEFT JOIN sales_os.app_users tl
-                ON LOWER(tl.email) = LOWER(u.team_leader_email) AND tl.tenant_id = l.tenant_id
+                ON LOWER(tl.email) = LOWER(COALESCE(to_jsonb(u)->>'team_leader_email', '')) AND tl.tenant_id = l.tenant_id
               LEFT JOIN sales_os.projects_registry pr
                 ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
               WHERE l.tenant_id = ${user.tenantId}
@@ -10445,15 +10453,17 @@ const server = http.createServer(async (req, res) => {
               SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
                      l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
                      l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
-                     u.role AS owner_role, u.name AS owner_name, u.staff_code AS owner_staff_code, u.team_leader_email,
-                     tl.name AS tl_name, tl.staff_code AS tl_staff_code,
+                     u.role AS owner_role, u.name AS owner_name,
+                     COALESCE(to_jsonb(u)->>'staff_code', '') AS owner_staff_code,
+                     COALESCE(to_jsonb(u)->>'team_leader_email', '') AS team_leader_email,
+                     tl.name AS tl_name, COALESCE(to_jsonb(tl)->>'staff_code', '') AS tl_staff_code,
                      CASE WHEN l.project_id = 'proj-the-park-01' THEN 'The Park Townhouse Sukoharjo'
                           ELSE COALESCE(pr.project_name, l.project_id) END AS project_name
               FROM sales_os.pipeline_leads l
               LEFT JOIN sales_os.app_users u
                 ON LOWER(u.email) = LOWER(l.owner_se_email) AND u.tenant_id = l.tenant_id
               LEFT JOIN sales_os.app_users tl
-                ON LOWER(tl.email) = LOWER(u.team_leader_email) AND tl.tenant_id = l.tenant_id
+                ON LOWER(tl.email) = LOWER(COALESCE(to_jsonb(u)->>'team_leader_email', '')) AND tl.tenant_id = l.tenant_id
               LEFT JOIN sales_os.projects_registry pr
                 ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
               WHERE l.tenant_id = ${user.tenantId}
