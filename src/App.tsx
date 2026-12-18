@@ -1943,7 +1943,7 @@ export default function App() {
     );
   }
 
-  if (typeof window !== 'undefined' && window.location.pathname.startsWith('/bank')) {
+  if (typeof window !== 'undefined' && (window.location.pathname === '/bank' || window.location.pathname.startsWith('/bank/'))) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
         <BankDashboardPage />

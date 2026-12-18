@@ -4,6 +4,15 @@ Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di ata
 
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-384 | 2026-12-18 | Pulihkan Routing Bank Konten yang Tertangkap Rute Portal Bank
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai (deployed frontend ke `hades`)
+- Ubah: `src/App.tsx` (kecualikan `/bank-konten` dari guard `/bank`; `/bank` tetap ke `BankDashboardPage`)
+- Alasan/keputusan: `pathname.startsWith('/bank')` menangkap `/bank-konten` sehingga menu Bank Konten merender Portal Bank.
+- Verifikasi: `npm run build` dan `bun run typecheck` lolos; aset produksi `index-BNPt0xN5.js` terunggah dan hash sama dengan lokal; HTTPS `/`, `/bank-konten`, aset 200.
+- Berikutnya: verifikasi visual `/bank-konten` setelah login; migrasi bank `0062`-`0066` belum diterapkan sehingga `/bank` masih error `sales_os.bank_users`.
+- Catatan: deploy hanya frontend static; `dist-server.mjs` tidak diubah; backup web lama `/home/Hades01/backup-web-20261218-before-p384-bank-route`.
+
 ## P-383 | 2026-12-18 | Tampilan akses Portal Bank / BPR
 - Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (deployed ke `hades`)
