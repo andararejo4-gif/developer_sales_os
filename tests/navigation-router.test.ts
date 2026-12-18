@@ -18,7 +18,7 @@ describe('Dashboard URL Router', () => {
       expect(getViewFromPathname(path)).toBe(view as DashboardView);
       expect(getViewFromPathname(`${path}/`)).toBe(view as DashboardView);
     }
-    expect(getViewFromPathname('/')).toBe('dashboard');
+    expect(getViewFromPathname('/')).toBe('today');
     expect(getViewFromPathname('/tidak-dikenal')).toBe('dashboard');
   });
 

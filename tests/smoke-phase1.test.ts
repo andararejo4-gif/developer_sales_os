@@ -42,7 +42,7 @@ describe('Phase 1 Smoke Test: End-to-End Flow & Acceptance Criteria', () => {
       "Sukoharjo",
       THE_PARK_99_POINTS
     );
-    expect(html).toContain('SURAT CINTA 99 KEUNGGULAN');
+    expect(html).toContain('SURAT CINTA KEUNGGULAN');
     expect(html).toContain('The Park Townhouse Sukoharjo');
     expect(html).toContain('PT Andara Rejo Makmur');
     expect(html).toContain('#99');

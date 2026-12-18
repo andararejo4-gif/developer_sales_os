@@ -59,7 +59,14 @@ export function validateLoveLetter(points: LoveLetterPoint[]): ValidationResult 
   }
 
   // Acuan maksimal 99 poin; bila fakta tersedia lebih sedikit, tulis seadanya tanpa memaksakan 99.
-  const gapCount = 0;
+  const gapCount = Math.max(0, 99 - points.length);
+  if (gapCount > 0) {
+    gaps.push({
+      category: 'Kelengkapan Fakta',
+      missingCount: gapCount,
+      neededDataPrompt: `Butuh data tambahan: ${gapCount} poin keunggulan bersumber agar mencapai 99 poin.`,
+    });
+  }
 
   // Periksa per poin
   let passedCount = 0;

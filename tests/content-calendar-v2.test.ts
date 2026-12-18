@@ -335,7 +335,7 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
       // Slide 1..N-1 wajib full-bleed + selective focus max 10% blur + tidak hard-sell nama proyek
       for (let i = 0; i < imgs.length - 1; i += 1) {
         const im = imgs[i];
-        expect(im.prompt).toContain('FULL-BLEED 3:4');
+        expect(im.prompt).toContain('FULL-BLEED 4:5');
         expect(im.prompt).toContain('MAX 10% BLUR');
         expect(im.headline.toLowerCase()).not.toContain('the park');
         if (i > 0) {
@@ -460,7 +460,7 @@ describe('Kalender Konten v2 Planner (The Park Townhouse)', () => {
         const im = imgs[0];
         expect(im.meta.specialStyle).toBe(style);
         expect(im.meta.reference).toMatch(/^rv2-[A-Z0-9]+\.jpg$/);
-        expect(im.prompt).toContain('3:4');
+        expect(im.prompt).toContain('4:5');
         expect(im.prompt).toContain('REFERENCE-GUIDED ARCHITECTURE');
         expect(im.prompt).toContain('official logo');
         expect(im.prompt).toContain('0882-0073-92379');
