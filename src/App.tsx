@@ -916,6 +916,7 @@ export default function App() {
   };
 
   const canDeleteProject = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role);
+  const canAddProject = !['SE', 'TL'].includes(role);
 
   const handleDeleteProjectById = async (targetProjectId: string, targetProjectName?: string) => {
     const targetName = targetProjectName || projects.find((p) => p.id === targetProjectId)?.nama || targetProjectId;
@@ -2868,14 +2869,16 @@ export default function App() {
                         <Trash2 className="size-3" /> Hapus
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setShowNewProjectModal(true)}
-                      className="text-[10px] font-bold text-terracotta hover:underline flex items-center gap-0.5 cursor-pointer"
-                      title="Tambah Proyek Baru"
-                    >
-                      <Plus className="size-3" /> Tambah
-                    </button>
+                    {canAddProject && (
+                      <button
+                        type="button"
+                        onClick={() => setShowNewProjectModal(true)}
+                        className="text-[10px] font-bold text-terracotta hover:underline flex items-center gap-0.5 cursor-pointer"
+                        title="Tambah Proyek Baru"
+                      >
+                        <Plus className="size-3" /> Tambah
+                      </button>
+                    )}
                   </div>
                 </div>
                 <div className="relative">
@@ -3123,16 +3126,18 @@ export default function App() {
                   <ChevronDown className="size-4 text-warmmuted absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => setShowNewProjectModal(true)}
-                  className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-terracotta text-white hover:bg-terracotta/90 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer shrink-0"
-                  title="Tambah Proyek Baru"
-                >
-                  <Plus className="size-4 shrink-0" />
-                  <span className="hidden xl:inline">Tambah Proyek</span>
-                  <span className="hidden sm:inline xl:hidden">Proyek</span>
-                </button>
+                {canAddProject && (
+                  <button
+                    type="button"
+                    onClick={() => setShowNewProjectModal(true)}
+                    className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-terracotta text-white hover:bg-terracotta/90 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-sm cursor-pointer shrink-0"
+                    title="Tambah Proyek Baru"
+                  >
+                    <Plus className="size-4 shrink-0" />
+                    <span className="hidden xl:inline">Tambah Proyek</span>
+                    <span className="hidden sm:inline xl:hidden">Proyek</span>
+                  </button>
+                )}
               </div>
             ) : (
               <button

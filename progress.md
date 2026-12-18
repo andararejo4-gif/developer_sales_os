@@ -4,6 +4,15 @@ Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di ata
 
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-386 | 2026-12-18 | Sembunyikan Tombol Tambah Proyek untuk Role SE & TL
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai (lokal; belum deploy)
+- Ubah: `src/App.tsx` (tambah `canAddProject = !['SE','TL'].includes(role)`; sembunyikan tombol `+ Tambah` sidebar dan `+ Tambah Proyek` header)
+- Alasan/keputusan: role SE/TL tidak berwenang membuat proyek (server sudah menolak `POST /api/tenant/projects`), tombol hanya membingungkan.
+- Verifikasi: `bun run typecheck` lolos; `npm run build` lolos.
+- Berikutnya: verifikasi visual login SE/TL vs SM; deploy frontend setelah perintah user.
+- Catatan: hanya visibilitas UI; backend/DB tidak diubah.
+
 ## P-385 | 2026-12-18 | Lengkapi Detail Lead Laporan Harian SM & SE (Format Andara Sales OS)
 - Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (lokal & siap push; belum deploy server)
