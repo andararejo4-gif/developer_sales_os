@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-383 | 2026-12-18 | Tampilan akses Portal Bank / BPR
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (deployed ke `hades`)
+- Ubah: `src/components/bank/BankDashboardPage.tsx` (tampilan hijau-putih, formulir responsif berlabel, status pengiriman dan kesalahan)
+- Alasan/keputusan: Samakan akses bank dengan login dan registrasi tanpa mengubah dashboard setelah login.
+- Verifikasi: `npm run build` lulus; browser lokal 375/768/1365 px tanpa overflow, validasi dan error simulasi; `/bank` produksi tampil dan formulir terbuka.
+- Berikutnya: Uji pengajuan bank nyata dengan data yang disetujui.
+- Catatan: Backup file root web di `~/backup-bank-portal-20261218`; tidak membuat pengajuan bank nyata.
+
 ## P-377 | 2026-12-17 | [Sync IT-kantor P-370] Fase 5 Portal Pengguna & Bank: Tahap KPR Bank, Pengaturan Bank & Staf (Maks 3), Ringkasan Bank, & Overwrite Superadmin TI
 - Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
 - Status: selesai (ter-merge ke `main`; migrasi `0062`–`0066` siap dijalankan saat deploy)

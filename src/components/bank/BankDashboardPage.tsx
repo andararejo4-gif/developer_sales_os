@@ -70,6 +70,7 @@ export const BankDashboardPage: React.FC = () => {
 
   // Onboarding form state (saat belum login sebagai akun bank)
   const [showOnboard, setShowOnboard] = useState(false);
+  const [onboardBusy, setOnboardBusy] = useState(false);
   const [obCode, setObCode] = useState('');
   const [obName, setObName] = useState('');
   const [obType, setObType] = useState<'BANK_UMUM' | 'BANK_SYARIAH' | 'BPR'>('BANK_UMUM');
@@ -115,28 +116,36 @@ export const BankDashboardPage: React.FC = () => {
     e.preventDefault();
     setErrorMsg(null);
     setFeedback(null);
-    const res = await fetch('/api/banks/onboard', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        bankCode: obCode,
-        name: obName,
-        bankType: obType,
-        serviceAreas: obArea.split(',').map((s) => s.trim()).filter(Boolean),
-        officialContact: obContact,
-        licenseNumber: obLicense,
-        adminName: obAdminName,
-        adminEmail: obAdminEmail,
-        adminPassword: obAdminPass,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.ok) {
-      setErrorMsg(json.error || 'Pendaftaran bank gagal.');
-      return;
+    setOnboardBusy(true);
+    try {
+      const res = await fetch('/api/banks/onboard', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bankCode: obCode,
+          name: obName,
+          bankType: obType,
+          serviceAreas: obArea.split(',').map((s) => s.trim()).filter(Boolean),
+          officialContact: obContact,
+          licenseNumber: obLicense,
+          adminName: obAdminName,
+          adminEmail: obAdminEmail,
+          adminPassword: obAdminPass,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setErrorMsg(json.error || 'Pendaftaran bank gagal.');
+        return;
+      }
+      setFeedback('Pendaftaran bank terkirim (status PENDING). Menunggu verifikasi oleh Superadmin TI.');
+      setShowOnboard(false);
+      setObAdminPass('');
+    } catch {
+      setErrorMsg('Tidak dapat menghubungi server. Periksa koneksi dan coba lagi.');
+    } finally {
+      setOnboardBusy(false);
     }
-    setFeedback('Pendaftaran bank terkirim (status PENDING). Menunggu verifikasi oleh Superadmin TI.');
-    setShowOnboard(false);
   };
 
   const openDocument = async (signedToken: string) => {
@@ -204,124 +213,125 @@ export const BankDashboardPage: React.FC = () => {
   const selectedApp = filteredApps.find((a) => a.id === selectedAppId) || filteredApps[0] || null;
 
   if (!session) {
+    const inputClass = 'w-full min-h-[50px] rounded-[14px] border border-[#9bbcab] bg-white px-4 text-[15px] text-[#0b2a1f] focus:outline focus:outline-2 focus:outline-offset-2 focus:outline-[#0d5e43]';
+    const labelClass = 'block text-sm font-semibold text-[#17392b] mb-2';
     return (
-      <div className="min-h-screen bg-[#FAF7F2] text-espresso flex flex-col items-center justify-center px-4 py-10">
-        <div className="w-full max-w-lg bg-white border border-warmborder rounded-2xl p-6 shadow-sm space-y-4">
-          <div className="flex items-center gap-2.5">
-            <Landmark className="size-6 text-terracotta" />
-            <div>
-              <h1 className="text-lg font-extrabold text-espresso">Portal Dashboard Bank / BPR</h1>
-              <p className="text-xs text-warmmuted">
-                Masuk dengan akun <code>BANK_STAFF</code> atau <code>BANK_ADMIN</code>, atau daftarkan bank baru.
+      <main className="min-h-dvh bg-[linear-gradient(135deg,#c0e7d5_0%,#eef8f3_40%,#fff_100%)] px-4 py-8 text-[#0b2a1f] [color-scheme:light] sm:px-6 sm:py-12">
+        <div className="mx-auto max-w-5xl">
+          <a href="/login" className="inline-flex min-h-11 items-center gap-2 rounded-lg text-sm font-semibold text-[#0d5e43] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0d5e43]">
+            <span aria-hidden="true">←</span> Kembali ke login
+          </a>
+
+          <div className="mt-6 grid items-start gap-6 lg:grid-cols-[0.85fr_1.15fr] lg:gap-8">
+            <section className="rounded-[26px] border border-white bg-[#f3faf6] p-6 shadow-[0_16px_36px_-14px_rgba(9,64,46,0.1)] sm:p-8">
+              <div className="grid size-12 place-items-center rounded-2xl bg-[#dcefe5] text-[#0d5e43]">
+                <Landmark className="size-6" aria-hidden="true" />
+              </div>
+              <p className="mt-8 text-sm font-semibold text-[#0d5e43]">Developer Sales OS</p>
+              <h1 className="mt-2 text-3xl font-bold leading-tight tracking-tight text-[#0b2a1f] sm:text-4xl">Portal Bank / BPR</h1>
+              <p className="mt-4 max-w-md text-[15px] leading-7 text-[#34584a]">
+                Akses pengajuan dan dokumen KPR yang dibagikan kepada lembaga Anda.
               </p>
-            </div>
-          </div>
+              <div className="mt-8 rounded-2xl border border-[#d9e8e0] bg-[#edf6f1] p-4 text-sm leading-6 text-[#34584a]">
+                Sudah memiliki akun bank? Masuk melalui halaman login menggunakan akun yang telah diberikan.
+              </div>
+            </section>
 
-          {errorMsg && (
-            <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">{errorMsg}</div>
-          )}
-          {feedback && (
-            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800">{feedback}</div>
-          )}
+            <section className="rounded-[26px] border border-[#d4e6dd] bg-[#fbfefc] p-6 shadow-[0_24px_56px_-18px_rgba(9,64,46,0.14)] sm:p-8" aria-labelledby="bank-access-title">
+              <h2 id="bank-access-title" className="text-xl font-bold text-[#0b2a1f]">Akses untuk mitra bank</h2>
+              <p className="mt-2 text-sm leading-6 text-[#34584a]">Masuk dengan akun Anda atau daftarkan lembaga untuk diverifikasi.</p>
 
-          <div className="flex flex-wrap gap-2">
-            <a
-              href="/login"
-              className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-bold hover:opacity-90"
-            >
-              Masuk di Halaman Login
-            </a>
-            <button
-              type="button"
-              onClick={() => setShowOnboard((v) => !v)}
-              className="px-4 py-2.5 rounded-xl border border-warmborder text-xs font-bold text-espresso hover:bg-cream cursor-pointer"
-            >
-              {showOnboard ? 'Tutup Form Pendaftaran Bank' : 'Daftarkan Bank / BPR Baru'}
-            </button>
-          </div>
+              {errorMsg && (
+                <div role="alert" className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{errorMsg}</div>
+              )}
+              {feedback && (
+                <div role="status" className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-900">{feedback}</div>
+              )}
 
-          {showOnboard && (
-            <form onSubmit={handleOnboardSubmit} className="space-y-3 pt-3 border-t border-warmborder text-xs">
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  required
-                  value={obCode}
-                  onChange={(e) => setObCode(e.target.value)}
-                  placeholder="Kode Bank (mis. BANK_ABC)"
-                  className="px-3 py-2 rounded-xl border border-warmborder"
-                />
-                <select
-                  value={obType}
-                  onChange={(e) => setObType(e.target.value as any)}
-                  className="px-3 py-2 rounded-xl border border-warmborder bg-white"
+              <div className="mt-6 grid gap-3">
+                <a href="/login" className="inline-flex min-h-[50px] items-center justify-center rounded-[14px] bg-[#0e6246] px-5 text-sm font-semibold text-white hover:bg-[#094934] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0d5e43]">
+                  Masuk ke akun bank
+                </a>
+                <button
+                  type="button"
+                  aria-expanded={showOnboard}
+                  aria-controls="bank-onboarding"
+                  onClick={() => setShowOnboard((v) => !v)}
+                  className="min-h-[50px] cursor-pointer rounded-[14px] border border-[#9bbcab] bg-white px-5 text-sm font-semibold text-[#0d5e43] hover:bg-[#edf6f1] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0d5e43]"
                 >
-                  <option value="BANK_UMUM">Bank Umum</option>
-                  <option value="BANK_SYARIAH">Bank Syariah</option>
-                  <option value="BPR">BPR</option>
-                </select>
+                  {showOnboard ? 'Tutup formulir pendaftaran' : 'Daftarkan bank / BPR'}
+                </button>
               </div>
-              <input
-                required
-                value={obName}
-                onChange={(e) => setObName(e.target.value)}
-                placeholder="Nama Resmi Lembaga Bank / BPR"
-                className="w-full px-3 py-2 rounded-xl border border-warmborder"
-              />
-              <div className="grid grid-cols-2 gap-2.5">
-                <input
-                  value={obArea}
-                  onChange={(e) => setObArea(e.target.value)}
-                  placeholder="Wilayah Layanan (pisahkan koma)"
-                  className="px-3 py-2 rounded-xl border border-warmborder"
-                />
-                <input
-                  value={obLicense}
-                  onChange={(e) => setObLicense(e.target.value)}
-                  placeholder="No. Izin Usaha / OJK"
-                  className="px-3 py-2 rounded-xl border border-warmborder"
-                />
-              </div>
-              <input
-                value={obContact}
-                onChange={(e) => setObContact(e.target.value)}
-                placeholder="Kontak Resmi Bank (Email / Telp)"
-                className="w-full px-3 py-2 rounded-xl border border-warmborder"
-              />
-              <div className="grid grid-cols-3 gap-2">
-                <input
-                  required
-                  value={obAdminName}
-                  onChange={(e) => setObAdminName(e.target.value)}
-                  placeholder="Nama Bank Admin"
-                  className="px-3 py-2 rounded-xl border border-warmborder"
-                />
-                <input
-                  type="email"
-                  required
-                  value={obAdminEmail}
-                  onChange={(e) => setObAdminEmail(e.target.value)}
-                  placeholder="Email Bank Admin"
-                  className="px-3 py-2 rounded-xl border border-warmborder"
-                />
-                <input
-                  type="password"
-                  required
-                  value={obAdminPass}
-                  onChange={(e) => setObAdminPass(e.target.value)}
-                  placeholder="Kata Sandi"
-                  className="px-3 py-2 rounded-xl border border-warmborder"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 rounded-xl bg-terracotta text-white font-bold cursor-pointer"
-              >
-                Kirim Pengajuan Verifikasi Bank
-              </button>
-            </form>
-          )}
+
+              {showOnboard && (
+                <form id="bank-onboarding" onSubmit={handleOnboardSubmit} className="mt-7 space-y-6 border-t border-[#d4e6dd] pt-6">
+                  <div>
+                    <h3 className="text-lg font-bold text-[#0b2a1f]">Informasi lembaga</h3>
+                    <p className="mt-1 text-sm leading-6 text-[#34584a]">Isi data lembaga sesuai informasi resminya. Kolom bertanda * wajib diisi.</p>
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                      <div>
+                        <label htmlFor="bank-code" className={labelClass}>Kode bank *</label>
+                        <input id="bank-code" required value={obCode} onChange={(e) => setObCode(e.target.value)} placeholder="Contoh: BANK_ABC" className={inputClass} />
+                      </div>
+                      <div>
+                        <label htmlFor="bank-type" className={labelClass}>Jenis lembaga</label>
+                        <select id="bank-type" value={obType} onChange={(e) => setObType(e.target.value as 'BANK_UMUM' | 'BANK_SYARIAH' | 'BPR')} className={`${inputClass} cursor-pointer`}>
+                          <option value="BANK_UMUM">Bank Umum</option>
+                          <option value="BANK_SYARIAH">Bank Syariah</option>
+                          <option value="BPR">BPR</option>
+                        </select>
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="bank-name" className={labelClass}>Nama resmi lembaga *</label>
+                        <input id="bank-name" required value={obName} onChange={(e) => setObName(e.target.value)} className={inputClass} />
+                      </div>
+                      <div>
+                        <label htmlFor="bank-area" className={labelClass}>Wilayah layanan</label>
+                        <input id="bank-area" value={obArea} onChange={(e) => setObArea(e.target.value)} aria-describedby="bank-area-hint" className={inputClass} />
+                        <p id="bank-area-hint" className="mt-1.5 text-xs text-[#34584a]">Pisahkan wilayah dengan koma.</p>
+                      </div>
+                      <div>
+                        <label htmlFor="bank-license" className={labelClass}>Nomor izin usaha / OJK</label>
+                        <input id="bank-license" value={obLicense} onChange={(e) => setObLicense(e.target.value)} className={inputClass} />
+                      </div>
+                      <div className="sm:col-span-2">
+                        <label htmlFor="bank-contact" className={labelClass}>Kontak resmi lembaga</label>
+                        <input id="bank-contact" value={obContact} onChange={(e) => setObContact(e.target.value)} placeholder="Email atau nomor telepon" className={inputClass} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="border-t border-[#d4e6dd] pt-6">
+                    <h3 className="text-lg font-bold text-[#0b2a1f]">Akun admin bank</h3>
+                    <p className="mt-1 text-sm leading-6 text-[#34584a]">Akun ini digunakan oleh admin lembaga setelah pengajuan diverifikasi.</p>
+                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
+                      <div className="sm:col-span-2">
+                        <label htmlFor="bank-admin-name" className={labelClass}>Nama admin *</label>
+                        <input id="bank-admin-name" required autoComplete="name" value={obAdminName} onChange={(e) => setObAdminName(e.target.value)} className={inputClass} />
+                      </div>
+                      <div>
+                        <label htmlFor="bank-admin-email" className={labelClass}>Email admin *</label>
+                        <input id="bank-admin-email" type="email" required autoComplete="email" value={obAdminEmail} onChange={(e) => setObAdminEmail(e.target.value)} className={inputClass} />
+                      </div>
+                      <div>
+                        <label htmlFor="bank-admin-password" className={labelClass}>Kata sandi *</label>
+                        <input id="bank-admin-password" type="password" required autoComplete="new-password" value={obAdminPass} onChange={(e) => setObAdminPass(e.target.value)} className={inputClass} />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div>
+                    <button type="submit" disabled={onboardBusy} className="min-h-[50px] w-full cursor-pointer rounded-[14px] bg-[#0e6246] px-5 text-sm font-semibold text-white hover:bg-[#094934] disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#0d5e43]">
+                      {onboardBusy ? 'Mengirim pengajuan...' : 'Kirim pengajuan verifikasi'}
+                    </button>
+                    <p className="mt-3 text-sm leading-6 text-[#34584a]">Pengajuan akan menunggu verifikasi oleh Superadmin TI.</p>
+                  </div>
+                </form>
+              )}
+            </section>
+          </div>
         </div>
-      </div>
+      </main>
     );
   }
 
