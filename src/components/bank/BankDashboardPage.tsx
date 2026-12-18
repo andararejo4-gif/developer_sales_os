@@ -190,7 +190,7 @@ export const BankDashboardPage: React.FC = () => {
       setErrorMsg(json.error || 'Gagal menyimpan keputusan review.');
       return;
     }
-    setFeedback(`Keputusan review dokumen (${String(decision).replace(/_/g, ' ')}) berhasil disimpan.`);
+    setFeedback(`Keputusan review dokumen (${decision}) berhasil disimpan.`);
     await loadData();
   };
 
@@ -536,12 +536,12 @@ export const BankDashboardPage: React.FC = () => {
                       <div className="space-y-0.5">
                         <div className="font-bold text-espresso flex items-center gap-1.5">
                           <FileText className="size-3.5 text-terracotta" />
-                          <span>{(doc.doc_type || '').replace(/_/g, ' ')}</span>
+                          <span>{doc.doc_type}</span>
                           <span className="text-[11px] font-normal text-warmmuted">({doc.file_name})</span>
                         </div>
                         {doc.latest_review ? (
                           <div className="text-[11px] text-warmmuted">
-                            Keputusan terakhir: <strong>{(doc.latest_review.decision || '').replace(/_/g, ' ')}</strong>
+                            Keputusan terakhir: <strong>{doc.latest_review.decision}</strong>
                             {doc.latest_review.notes ? ` — "${doc.latest_review.notes}"` : ''}
                           </div>
                         ) : (

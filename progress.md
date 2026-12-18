@@ -4,6 +4,15 @@ Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di ata
 
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-387 | 2026-12-18 | Kembalikan Halaman Akses Portal Bank ke Versi Main (Commit Alexander cff5687)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai (lokal; belum deploy)
+- Ubah: `src/components/bank/BankDashboardPage.tsx` (diambil persis dari `cff5687`; membatalkan perubahan label underscore P-378 di file ini)
+- Alasan/keputusan: halaman login/akses bank dianggap salah; kode `main` (commit Alexander `cff5687`) dijadikan acuan, `main` tidak diubah.
+- Verifikasi: `bun run typecheck` lolos; `npm run build` lolos; `git diff cff5687 -- src/components/bank/BankDashboardPage.tsx` kosong.
+- Berikutnya: verifikasi visual `/bank` dan `/login`; deploy frontend setelah perintah user.
+- Catatan: perubahan P-378 pada file lain tetap dipertahankan.
+
 ## P-386 | 2026-12-18 | Sembunyikan Tombol Tambah Proyek untuk Role SE & TL
 - Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (lokal; belum deploy)
