@@ -3,6 +3,61 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-400 | 2026-12-18 | [Retr0desk · asli P-387] Kembalikan Halaman Akses Portal Bank ke Versi Main (Commit Alexander cff5687)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai (lokal; belum deploy)
+- Ubah: `src/components/bank/BankDashboardPage.tsx` (diambil persis dari `cff5687`; membatalkan perubahan label underscore P-378 di file ini)
+- Alasan/keputusan: halaman login/akses bank dianggap salah; kode `main` (commit Alexander `cff5687`) dijadikan acuan, `main` tidak diubah.
+- Verifikasi: `bun run typecheck` lolos; `npm run build` lolos; `git diff cff5687 -- src/components/bank/BankDashboardPage.tsx` kosong.
+- Berikutnya: verifikasi visual `/bank` dan `/login`; deploy frontend setelah perintah user.
+- Catatan: perubahan P-378 pada file lain tetap dipertahankan. Dipulihkan dari `progress.md` IT-kantor `9923c01` yang hilang saat sinkronisasi ke `main`.
+
+## P-399 | 2026-12-18 | [Retr0desk · asli P-386] Sembunyikan Tombol Tambah Proyek untuk Role SE & TL
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai (lokal; belum deploy)
+- Ubah: `src/App.tsx` (tambah `canAddProject = !['SE','TL'].includes(role)`; sembunyikan tombol `+ Tambah` sidebar dan `+ Tambah Proyek` header)
+- Alasan/keputusan: role SE/TL tidak berwenang membuat proyek (server sudah menolak `POST /api/tenant/projects`), tombol hanya membingungkan.
+- Verifikasi: `bun run typecheck` lolos; `npm run build` lolos.
+- Berikutnya: verifikasi visual login SE/TL vs SM; deploy frontend setelah perintah user.
+- Catatan: hanya visibilitas UI; backend/DB tidak diubah. Dipulihkan dari `progress.md` IT-kantor `9923c01` yang hilang saat sinkronisasi ke `main`.
+
+## P-398 | 2026-12-18 | [Retr0desk · asli P-385] Lengkapi Detail Lead Laporan Harian SM & SE (Format Andara Sales OS)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: sebagian (lokal & siap push; belum deploy server)
+- Ubah: `server/index.ts` (query lead + join pemilik/TL/proyek, posting `se_content_slots`, update audit), `src/lib/exporters/daily-report-exporter.ts` (tabel detail 22 kolom + posting + PDF), `src/components/SmDailyReportPanel.tsx`, `src/components/SeDailyReportDetailPanel.tsx`, `tests/daily-report-se-sm.test.ts`
+- Alasan/keputusan: laporan SM/SE hanya menampilkan nama lead ringkas; disamakan dengan kolom export Andara (Waktu, Peran, ID Staf, Nama Staf, TL, Jenis, Nama Prospek, No. Telepon, Alamat, Sumber Lead, Status Pipeline, Pemilik, Proyek, Unit, Cara Pembayaran, Catatan, Rencana Tindak Lanjut, Tgl Tindak Lanjut, Kanal/Link Posting, Update 1/2) serta lead milik SM sendiri.
+- Verifikasi: `bun run typecheck` lolos; `npm run build` lolos; 3 test target `tests/daily-report-se-sm.test.ts` pass; query join diuji read-only ke DB produksi & lokal.
+- Catatan: query laporan memakai `to_jsonb(app_users)->>'staff_code'` / `team_leader_email` agar kompatibel dengan DB lokal yang belum menjalankan migrasi `0058`.
+- Berikutnya: deploy `dist-server.mjs` + frontend setelah perintah user; uji export nyata di produksi.
+- Catatan: belum ada perubahan DB/migrasi; `laporan-harian-sm` tetap hanya SE dengan `supervisor_email` = SM login, lead SM sendiri masuk `ownLeads`. Dipulihkan dari `progress.md` IT-kantor `9923c01` yang hilang saat sinkronisasi ke `main`.
+
+## P-397 | 2026-12-18 | [Retr0desk · asli P-384] Pulihkan Routing Bank Konten yang Tertangkap Rute Portal Bank
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai (deployed frontend ke `hades`)
+- Ubah: `src/App.tsx` (kecualikan `/bank-konten` dari guard `/bank`; `/bank` tetap ke `BankDashboardPage`)
+- Alasan/keputusan: `pathname.startsWith('/bank')` menangkap `/bank-konten` sehingga menu Bank Konten merender Portal Bank.
+- Verifikasi: `npm run build` dan `bun run typecheck` lolos; aset produksi `index-BNPt0xN5.js` terunggah dan hash sama dengan lokal; HTTPS `/`, `/bank-konten`, aset 200.
+- Berikutnya: verifikasi visual `/bank-konten` setelah login; migrasi bank `0062`-`0066` belum diterapkan sehingga `/bank` masih error `sales_os.bank_users`.
+- Catatan: deploy hanya frontend static; `dist-server.mjs` tidak diubah; backup web lama `/home/Hades01/backup-web-20261218-before-p384-bank-route`. Dipulihkan dari `progress.md` IT-kantor `9923c01` yang hilang saat sinkronisasi ke `main`.
+
+## P-396 | 2026-12-18 | [Retr0desk · asli P-378] Rapikan Label: Hapus Garis Bawah pada Enum/Tipe/Status di Seluruh Tampilan
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai
+- Ubah: `PlatformFeatureFlagsCard`, `PlatformBankControlCard`, `BankDashboardPage`, `BookingPaymentSchedulePanel`, `CustomerPortalPage`, `FilesPaymentsPage`, `CustomerComplaintsPage`, `KsoAgreementAdminPanel`, `LandownerKsoPortalPage`, `CoupledModulesPanel`, `FieldOpsModal`, `SmFieldMonitoringView`, `ItKnowledgeAiPanel`, `RegistrationAndOnboardingWizard`, `PermissionMatrixPanel`, `CompanyAuditLogsModal`, `BankSubmissionWorkflowPage`, `SimplePipelinePage`, `PipelinePage` (ganti `_` jadi spasi pada teks enum/tipe/status yang dirender)
+- Alasan/keputusan: Label mentah `bank_dashboard`, `BANK_SYARIAH`, `SUPERADMIN_IT`, status/tahap enum lebih rapi dibaca; data/kunci API tidak diubah
+- Verifikasi: `rtk bun run typecheck` (lolos)
+- Berikutnya: -
+- Catatan: Hanya tampilan; `feature_key`/enum tetap dipakai apa adanya untuk request, filter, value select, dan key. Dipulihkan dari `progress.md` IT-kantor `9923c01` yang hilang saat sinkronisasi ke `main`.
+
+## P-395 | 2026-12-18 | [Retr0desk · asli P-379] Migrasi Lead & Akun Andara ke sales_os + Kompatibilitas Password Bcrypt Legacy
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai
+- Ubah: `server/auth.ts`, `tests/totp-auth-flow.test.ts`, `package.json`, `bun.lock`, `package-lock.json`; data `sales_os.app_users` (+13 akun), `sales_os.pipeline_leads` (+141 lead); deploy `dist-server.mjs` (backup `dist-server.mjs.bak-20261218-bcrypt-legacy`)
+- Alasan/keputusan: 141 lead unik baru (dari 217 legacy; 71 sudah ada di target, 5 duplikat internal digabung catatannya) di-append; 48 lead `ANDARA_MIGRATION` lama tetap di `proj-the-park-01`; lead baru memakai slug kanonik; unowned masuk Lead Pool; 13 akun baru memakai hash bcrypt legacy, 4 akun existing dilewati; fallback bcrypt + rehash scrypt saat login sukses
+- Verifikasi: `bun test tests/totp-auth-flow.test.ts` (7 pass), `bun run typecheck` (lolos), `bun test` (418 pass/4 fail preexisting tak terkait), `bun build` + `node --check`, health API 200 `dbConnected:true`; DB: 259 leads/189 migration/1 pool, 38 app_users/13 baru
+- Berikutnya: koreksi proyek akun ambigu bila perlu (`se3`/`se4`/`tl2` -> `green-gumulan-klaten`, `aweabece`/`eko`/`ilham`/`parti` -> `the-park-sukoharjo`); verifikasi login nyata dengan password legacy pengguna
+- Catatan: `unit_interest` diisi kode unit legacy, `unit_price_idr` dari `nilai_perkiraan`, `cluster_interest` kosong; backup DB `/home/Hades01/backups/sales_os_pre_lead_migration_20261218_111806.sql.gz`. Dipulihkan dari `progress.md` IT-kantor `9923c01` yang hilang saat sinkronisasi ke `main`.
+
 ## P-394 | 2026-12-18 | Merge ke main, migrasi 0062–0066/0068, dan deploy produksi hades
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (merge & push `main` `70395a9`; migrasi produksi; deploy web+API)
