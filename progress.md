@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-394 | 2026-12-18 | Merge ke main, migrasi 0062–0066/0068, dan deploy produksi hades
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (merge & push `main` `70395a9`; migrasi produksi; deploy web+API)
+- Ubah: `server/bank-portal.ts` (guard consent/status, validasi email/password, bank VERIFIED, view dokumen), `server/index.ts` (flag bank di endpoint dokumen/review/stage), `db/migrations/0068_cleanup_demo_bank_seed.sql` (hapus seed demo + RLS fail-closed), `tests/phase5-bank-governance.test.ts`, `tests/rls-bank-isolation.test.ts`, `src/lib/love-letter/validator.ts` + tes selaras 4:5/router today, merge `origin/IT-kantor` 7 commit.
+- Alasan/keputusan: sinkronkan Git dengan produksi tanpa data hilang; blocker keamanan bank/RLS diselesaikan sebelum deploy; seed demo dihapus lewat migrasi baru (file lama tidak diubah).
+- Verifikasi: `bun run typecheck` lulus; `bun test` 455 pass/0 fail; `bun run build`; `bun build server/index.ts` + `node --check`; `py_compile`; migrasi 0062–0066, 0068 di produksi OK; data inti tetap (tenants 1, projects 7, leads 266, spkb 1, vault 2, bank_applications 36, units 44, se_content_slots 129, media_render_queue 182); `/api/health` 200, `/login` 200, `/daftar/platinum` 200, `/bank` 200, bank API tanpa auth 401, asset `index-Cf7I8Bob.js` 200, `flow-api` active, PM2 online, `HERMES_MEDIA_PAUSED=true`.
+- Berikutnya: pantau CI/PM2; uji portal bank dengan akun bank terverifikasi setelah bank nyata onboard.
+- Catatan: backup `hades:~/backup-deploy-20261218-165829` (dist-server, poster-composer, web-dist.tgz) & dump `~/db-backup/sales_os-20261218-165829-pre0062.dump` (uji restore 90 tabel OK); 0068 menghapus 2 akun demo `bank.admin@bankdemo.example`/`bank.staff@bankdemo.example` (seed demo, app_users 38→36); `flow_engine.py` sudah memuat path `project-refs`; rollback bundle lama perlu restore DB karena PK `se_content_slots` berubah.
+
 ## P-393 | 2026-12-18 | Iklan video: edukasi dulu, referensi rv2 ketat, TTS satu model
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (kode terdeploy; uji gratis lulus; pilot berbayar baru belum dijalankan)
