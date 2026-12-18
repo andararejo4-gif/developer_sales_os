@@ -167,6 +167,7 @@ describe('output AI perencana iklan', () => {
     expect(expectedSceneRoles(1)).toEqual(['CTA']);
     expect(expectedSceneRoles(3)).toEqual(['EDU', 'REVEAL', 'CTA']);
     expect(brandTerms('The Park Townhouse')).toEqual(['the park townhouse', 'the park']);
+    expect(brandTerms('The Park Townhouse Sukoharjo')).toEqual(['the park townhouse sukoharjo', 'the park townhouse', 'the park']);
     expect(brandTerms('Rumah')).toEqual([]);
 
     const shots = [
