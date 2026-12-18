@@ -36,12 +36,14 @@ import { MASTER_HEAD, MASTER_TAIL } from './visual-bible';
 import { uploadGeneratedContentToBank } from './gdrive-client';
 import { HUMANIZER_COPYWRITER_RULES_ID, sanitizeHookText } from './hook-humanizer';
 import {
+  applyBrandPalette,
   buildSpecialCampaignPosterPrompt,
   pickSpecialCampaignStyle,
   type SpecialCampaignStyleId,
 } from './special-poster-engine';
 import { pickTypographyPreset } from './typography-director';
 import { buildLearnedTypographyDirective } from './typography-learning';
+import { visualDnaToPromptFragment, type ProjectVisualContext } from './project-visual-kit';
 import type { CalendarSlotV2, ContentArchetypeV2, EmotionToneV2 } from './content-calendar-v2';
 
 const execFileAsync = promisify(execFile);
@@ -181,13 +183,14 @@ function stableHash(str: string): number {
 }
 
 function archetypeLogoSafeZone(pos: LogoPosition): string {
+  const sideGuard = ' Keep left/right 7% and bottom 12% clean safe margins so all text stays intact inside Instagram 4:5 (1080x1350) carousel & profile grid.';
   if (pos === 'top-left') {
-    return 'LOGO SAFE ZONE (MANDATORY): keep the top-left corner (top 15% height, left 44% width) 100% uncluttered and FREE of any text, faces, or badges; start all headlines below top 16% of the frame or aligned right so the official logo never overlaps.';
+    return `LOGO SAFE ZONE (MANDATORY): keep the top-left corner (top 14% height, left 42% width) 100% uncluttered and FREE of any text, faces, or badges; start all headlines below top 15% of the frame or aligned right so the official logo never overlaps.${sideGuard}`;
   }
   if (pos === 'top-right') {
-    return 'LOGO SAFE ZONE (MANDATORY): keep the top-right corner (top 15% height, right 44% width) 100% uncluttered and FREE of any text, faces, or badges; keep the subject head cleanly below top 16% of the frame so the official logo never overlaps.';
+    return `LOGO SAFE ZONE (MANDATORY): keep the top-right corner (top 14% height, right 42% width) 100% uncluttered and FREE of any text, faces, or badges; keep the subject head cleanly below top 15% of the frame so the official logo never overlaps.${sideGuard}`;
   }
-  return 'LOGO SAFE ZONE (MANDATORY): keep the top-center strip (top 15% height, middle 48% width) 100% uncluttered clean sky/background with ZERO text or objects; place headlines cleanly below top 16% of the frame.';
+  return `LOGO SAFE ZONE (MANDATORY): keep the top-center strip (top 14% height, middle 46% width) 100% uncluttered clean sky/background with ZERO text or objects; place headlines cleanly below top 15% of the frame.${sideGuard}`;
 }
 
 function pickArchetypeLogo(params: {
@@ -284,7 +287,7 @@ function buildEduVariantDirective(params: {
     : `SCENE & ACTION: ${sceneAction}.`;
   const povLine = cameraPov ? `CAMERA POV: ${cameraPov}.` : 'CAMERA POV: natural candid 35mm editorial lifestyle framing.';
   const focusLine = hasHuman ? SELECTIVE_FOCUS_HUMAN_CLAUSE : 'Crisp full-bleed architectural/editorial daylight focus across the frame.';
-  const fullBleedBase = `FULL-BLEED 3:4 CINEMATIC EDITORIAL PHOTOGRAPHY (ZERO opaque PowerPoint boxes, ZERO 50:50 split cardboard panels; the real photograph fills 100% of the canvas edge-to-edge). COHESIVE COLOR GRADING ("${theme.label}"): ${theme.paletteDirective}.`;
+  const fullBleedBase = `FULL-BLEED 4:5 (1080x1350 IG compact portrait) CINEMATIC EDITORIAL PHOTOGRAPHY (ZERO opaque PowerPoint boxes, ZERO 50:50 split cardboard panels; the real photograph fills 100% of the canvas edge-to-edge). COHESIVE COLOR GRADING ("${theme.label}"): ${theme.paletteDirective}.`;
 
   // Always keep typography away from the reserved logo corner and never covering the subject's face
   switch (variant) {
@@ -844,7 +847,7 @@ ${eduIsolationRule}
 ATURAN CREATIVE DIRECTION & CONTINUITY (WAJIB):
 1. CHARACTER CONTINUITY: Jika carousel memakai karakter manusia, Slide 2..${Math.max(1, slot.totalSlides - 1)} WAJIB menampilkan ORANG YANG SAMA dari Slide 1, tetapi sedang melakukan AKSI NYATA YANG BERBEDA & 100% NYAMBUNG dengan teks slide tersebut! Contoh: jika teks bicara soal "jarak ke fasilitas umum", tampilkan wanita itu sedang cek peta rute di mobil/HP; jika soal "SHM pecah", tampilkan dia sedang memeriksa map sertifikat di meja terang.
 2. VARIASI POV KAMERA: Setiap slide WAJIB punya "cameraPov" yang berbeda (contoh: medium close-up, over-the-shoulder, three-quarter candid, wide environmental portrait, eye-level architectural).
-3. ATURAN ARSITEKTUR ("showsArchitecture"): Set "showsArchitecture": true HANYA jika slide tersebut menampilkan eksterior rumah / fasad / jalan cluster townhouse (agar sistem mengunci foto referensi asli The Park). Jika murni scene manusia di dalam mobil/meja/interior umum tanpa fasad rumah, set "showsArchitecture": false.
+3. ATURAN ARSITEKTUR ("showsArchitecture"): Set "showsArchitecture": true HANYA jika slide tersebut menampilkan eksterior rumah / fasad / jalan cluster townhouse (agar sistem mengunci foto referensi asli ${projectName}). Jika murni scene manusia di dalam mobil/meja/interior umum tanpa fasad rumah, set "showsArchitecture": false.
 4. TEKS SINGKAT & TAJAM:
    - Slide 1 (COVER_HOOK): hookTop MAKS 3-4 kata, hookHighlight MAKS 3 kata (punchline tajam), bodyCopy MAKS 12 kata.
    - Slide 2..N-1 (EDUCATION_POINT): 1 slide = 1 ide tajam, hookTop MAKS 5-6 kata, bodyCopy MAKS 14 kata.
@@ -852,7 +855,7 @@ ATURAN CREATIVE DIRECTION & CONTINUITY (WAJIB):
 5. KHUSUS SPLIT_THIS_OR_THAT (WAJIB 4 slide — EDUKASI DILEMA PEMBELI BERKELAS):
    - Slide 1-3 mengangkat DILEMA NYATA & LOGIS pembeli rumah (Slide 1 Lokasi vs Value Ruang, Slide 2 Desain & Sirkulasi Plafon 3,8M, Slide 3 Privasi One Gate / Finansial Cash Tempo & SHM Pecah).
    - WAJIB: hookTop = pertanyaan edukatif singkat (maks 6 kata), leftLabel & rightLabel MAKS 22 karakter (ringkas, sopan, elegan), bodyCopy = 1 kalimat insight edukasi properti (maks 12 kata).
-   - DILARANG KERAS menulis kata "Generic", "The Park:", "lo", "nemplok", atau mengejek kompetitor secara kasar!
+   - DILARANG KERAS menulis kata "Generic", "${projectName}:", "lo", "nemplok", atau mengejek kompetitor secara kasar!
    - Slide 4 WAJIB role="ARCHITECTURAL_CTA_CLOSING".
 6. Kembalikan HANYA JSON RINGKAS & VALID (tanpa newline mentah di dalam string, tanpa markdown):
 {
@@ -1025,8 +1028,35 @@ export function buildArchetypeNanoBananaPrompts(params: {
   usedCardStyles?: CardStyleId[];
   usedSpecialStyles?: SpecialCampaignStyleId[];
   forceSpecialStyle?: SpecialCampaignStyleId;
+  visualContext?: ProjectVisualContext;
 }): ArchetypePlannedImage[] {
   const { slot, script, projectName } = params;
+  const visualContext = params.visualContext;
+  const nonPark = Boolean(visualContext && !visualContext.isDefaultThePark);
+  const brandKit = nonPark ? visualContext!.brandKit : null;
+  const contactWa = brandKit?.whatsappNumber || '0882-0073-92379';
+  const contactName = brandKit?.whatsappName || 'Mr. Andara';
+  const contactIg = brandKit?.instagramHandle || '@theparktownhouse';
+  const footerContactText = `Hubungi Kami: ${contactWa} (${contactName}${contactIg ? ` • ${contactIg}` : ''}) | ${projectName.toUpperCase()} — Exclusive Residential & Townhouse`;
+  const nonParkAssetForPov = (povId: string, seed: string) => {
+    if (!nonPark || !visualContext) return undefined;
+    const zones = visualContext.availableZones;
+    if (zones.length === 0) return undefined;
+    const preferredZone = /INTERIOR/i.test(povId)
+      ? zones.find((z) => z === 'INTERIOR_LIVING' || z === 'INTERIOR_KITCHEN_BEDROOM') ||
+        zones.find((z) => z.startsWith('INTERIOR'))
+      : /GATE|BOULEVARD/i.test(povId)
+      ? zones.find((z) => z === 'GERBANG_FASILITAS')
+      : /STREET/i.test(povId)
+      ? zones.find((z) => z === 'JALAN_CLUSTER')
+      : zones.find((z) => z === 'FASAD_UTAMA');
+    const zone = preferredZone || zones[0];
+    const assets = visualContext.assetsByZone[zone] || [];
+    if (assets.length === 0) return undefined;
+    return assets[stableHash(`${seed}:projref:${zone}`) % assets.length];
+  };
+  const nonParkDna = (asset?: { extractedVisualDna?: string }) =>
+    asset ? visualDnaToPromptFragment(asset.extractedVisualDna || '') : '';
   const totalSlides = script.slides.length;
   const usedLogoCombos = new Set<string>();
   const usedRefKeys = new Set<string>(params.usedRefKeys || []);
@@ -1069,7 +1099,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
       })
     : [];
 
-  return script.slides.map((slide, idx) => {
+  const planned = script.slides.map((slide, idx) => {
     const isFinalCarouselSlide = totalSlides > 1 && idx === totalSlides - 1;
     const isBofuSingle = totalSlides === 1 && (slot.archetype === 'BOFU_OFFER_CLOSING' || slot.archetype === 'ARCHITECTURAL_LIFESTYLE');
     const isSplit = slot.archetype === 'SPLIT_THIS_OR_THAT' && !isFinalCarouselSlide;
@@ -1089,7 +1119,12 @@ export function buildArchetypeNanoBananaPrompts(params: {
         seed: `${slot.slotId}:closing-ref`,
       });
       if (rv2?.key) usedRefKeys.add(rv2.key);
-      const archRef = params.architectureRef || rv2?.file || pov.reference || DEFAULT_CLOSEUP_HERO_REF;
+      const closingProjAsset = nonPark
+        ? nonParkAssetForPov(closingPovId, `${slot.slotId}:closing-ref`)
+        : undefined;
+      const archRef = nonPark
+        ? params.architectureRef || closingProjAsset?.fileName || ''
+        : params.architectureRef || rv2?.file || pov.reference || DEFAULT_CLOSEUP_HERO_REF;
 
       // VARIASI KHUSUS SINGLE POSTER MARKETING / BOFU (~50% bergantian dengan Gaya Utama Cardless/Card Megah)
       // 4 gaya: 3D Hero Metric Couple, Editorial Newspaper, Dynamic Hand-Out Float, Luxury Spec + Phone (100% Reference-First rv2!)
@@ -1110,6 +1145,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
           ctaText: cta,
           pov,
           archRef,
+          visualContext: params.visualContext,
           sanitizer: (t) => enforceVerifiedClaimsOnly(t, corpus),
         });
 
@@ -1129,7 +1165,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
             specialStyle: sp.styleId,
             pov: sp.sceneZone,
             reference: sp.archRef,
-            refKey: sp.archRef.replace(/^rv2-|\.jpg$/gi, ''),
+            refKey: nonPark ? undefined : sp.archRef.replace(/^rv2-|\.jpg$/gi, ''),
             logoPosition: sp.logoPosition,
             logoStyle: sp.logoStyle,
             allowSkyStretch: sp.allowSkyStretch,
@@ -1206,15 +1242,17 @@ export function buildArchetypeNanoBananaPrompts(params: {
         ornamentDesc: 'subtle refined champagne-gold hairline accents',
         points: cardPoints,
         goldBar: { small: '', big: cta },
-        footerText: `Hubungi Kami: 0882-0073-92379 (Mr. Andara • @theparktownhouse) | ${projectName.toUpperCase()} — Exclusive Residential & Townhouse`,
+        footerText: footerContactText,
       });
 
       const prompt = [
         MASTER_HEAD,
         chosenCard.cardless
-          ? 'Format: grand cardless luxury Indonesian real estate closing poster (NO heavy card box, pure architectural magazine prestige, bold punchy headline with NO tiny filler subheadline), vertical 3:4.'
-          : 'Format: ultra-luxury Indonesian real estate closing poster with grand emerald-gold bespoke card (bold punchy headline with NO tiny filler subheadline), vertical 3:4.',
-        `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached close-up architect render of ${projectName}. Preserve exact 2-story Japandi townhouse geometry, angled roofline, tall windows, wooden cladding, warm glowing interior lights, and realistic architectural shadows. Frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas — NEVER tiny distant row, keep paving foreground compact).`,
+          ? 'Format: grand cardless luxury Indonesian real estate closing poster (NO heavy card box, pure architectural magazine prestige, bold punchy headline with NO tiny filler subheadline), vertical 4:5 (1080x1350 IG compact).'
+          : 'Format: ultra-luxury Indonesian real estate closing poster with grand emerald-gold bespoke card (bold punchy headline with NO tiny filler subheadline), vertical 4:5 (1080x1350 IG compact).',
+        nonPark
+          ? `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached reference render of ${projectName}${nonParkDna(closingProjAsset) ? ` (${nonParkDna(closingProjAsset)})` : ''}. Preserve exact floors, roof form, wall colors, materials, and proportions from the attached reference; frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas, keep paving foreground compact).`
+          : `STRICT ARCHITECTURAL PRESERVATION: elevated directly from the attached close-up architect render of ${projectName}. Preserve exact 2-story Japandi townhouse geometry, angled roofline, tall windows, wooden cladding, warm glowing interior lights, and realistic architectural shadows. Frame CLOSE and GRAND (2-3 hero units filling the middle 42% of the canvas — NEVER tiny distant row, keep paving foreground compact).`,
         ARCHITECTURE_LOCK,
         pov.camera,
         NO_PEOPLE_CLAUSE,
@@ -1222,7 +1260,9 @@ export function buildArchetypeNanoBananaPrompts(params: {
         lightingMood
           ? ''
           : 'RICH EMERALD-GOLD LUXURY MOOD: deep-emerald atmospheric top contrast melting smoothly into bright sunlit architecture with warm sun-cast shadows.',
-        `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design): LEFT HALF smooth curved warm-ivory panel with gold upper border & emerald WhatsApp icon reading "Hubungi Kami:", bold "0882-0073-92379", and "Mr. Andara • @theparktownhouse"; RIGHT HALF deep-emerald (#0A3D2C) bar with gold hairline reading "${projectName.toUpperCase()}" and "Exclusive Residential & Townhouse".`,
+        nonPark && brandKit
+          ? `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design): LEFT HALF smooth curved warm-ivory panel with ${brandKit.accentHex} upper border & ${brandKit.primaryHex} WhatsApp icon reading "Hubungi Kami:", bold "${contactWa}", and "${contactName}${contactIg ? ` • ${contactIg}` : ''}"; RIGHT HALF ${brandKit.primaryHex} bar with ${brandKit.accentHex} hairline reading "${projectName.toUpperCase()}" and "${brandKit.tagline || 'Residential Property'}".`
+          : `GRAND LUXURY ARCHITECTURAL FOOTER (bottom 10-12% of canvas, prestigious split curved design): LEFT HALF smooth curved warm-ivory panel with gold upper border & emerald WhatsApp icon reading "Hubungi Kami:", bold "0882-0073-92379", and "Mr. Andara • @theparktownhouse"; RIGHT HALF deep-emerald (#0A3D2C) bar with gold hairline reading "${projectName.toUpperCase()}" and "Exclusive Residential & Townhouse".`,
         archetypeLogoSafeZone(logo.logoPosition),
         NO_AI_LOGO_CLAUSE,
         NO_SLIDE_NUMBER_CLAUSE,
@@ -1298,7 +1338,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
       const isInteriorOrSpecial = mktPov.sceneKind === 'INTERIOR' || mktPov.sceneKind === 'CLUBHOUSE' || mktPov.sceneKind === 'GATE';
       const prompt = [
         MASTER_HEAD,
-        `FULL-BLEED 3:4 luxury Indonesian real estate marketing carousel slide for ${projectName} — Reference-First Multi-POV Architectural Showcase (${storyRhythm}, POV: ${mktPov.label}).`,
+        `FULL-BLEED 4:5 (1080x1350 IG compact) luxury Indonesian real estate marketing carousel slide for ${projectName} — Reference-First Multi-POV Architectural Showcase (${storyRhythm}, POV: ${mktPov.label}).`,
         `STRICT ARCHITECTURAL FIDELITY (REFERENCE-FIRST): elevate directly from the attached architect render (${mktRef}) WITHOUT altering building geometry, roof slope, window shapes, or layout. ${isInteriorOrSpecial ? mktPov.rowRule : `${ARCHITECTURE_LOCK} ${mktPov.rowRule}`}`,
         mktPov.camera,
         lightingMood ? lightingMood.directive : '',
@@ -1423,7 +1463,7 @@ export function buildArchetypeNanoBananaPrompts(params: {
           : round.defaultInsight;
 
       const prompt = [
-        'Educational Instagram "This OR That" vertical 3:4 split real-estate buyer guide carousel slide, ultra-crisp sunlit architectural editorial photography.',
+        'Educational Instagram "This OR That" vertical 4:5 (1080x1350) split real-estate buyer guide carousel slide, ultra-crisp sunlit architectural editorial photography.',
         `EXACT 50:50 VERTICAL SPLIT separated by a sleek thin metallic champagne-gold & white vertical line down the center. ${round.leftFidelity}`,
         round.rightContrast(right),
         archetypeLogoSafeZone(logo.logoPosition),
@@ -1470,12 +1510,14 @@ export function buildArchetypeNanoBananaPrompts(params: {
       prevLogoPos = logo.logoPosition;
 
       const prompt = [
-        `Refined, respectful Indonesian holiday greeting poster for ${slot.holiday.name}, vertical 3:4.`,
+        `Refined, respectful Indonesian holiday greeting poster for ${slot.holiday.name}, vertical 4:5 (1080x1350 IG compact).`,
         `Visual mood: ${slot.holiday.visualMood}.`,
         archetypeLogoSafeZone(logo.logoPosition),
         `Center-aligned elegant bold typography (starting cleanly below top 20%) reading "${slide.hookTop}".`,
         `Clean warm subtitle reading "${slide.bodyCopy}".`,
-        `Grand split curved luxury bottom footer bar (ivory left wing with gold border & WhatsApp icon reading "Hubungi Kami: 0882-0073-92379" / "Mr. Andara • @theparktownhouse", deep-emerald right wing with gold hairline reading "${projectName.toUpperCase()}").`,
+        nonPark && brandKit
+          ? `Grand split curved luxury bottom footer bar (ivory left wing with ${brandKit.accentHex} border & WhatsApp icon reading "Hubungi Kami: ${contactWa}" / "${contactName}${contactIg ? ` • ${contactIg}` : ''}", ${brandKit.primaryHex} right wing with gold hairline reading "${projectName.toUpperCase()}").`
+          : `Grand split curved luxury bottom footer bar (ivory left wing with gold border & WhatsApp icon reading "Hubungi Kami: 0882-0073-92379" / "Mr. Andara • @theparktownhouse", deep-emerald right wing with gold hairline reading "${projectName.toUpperCase()}").`,
         slot.holiday.allowHardSellOnSesi1
           ? 'Warm inviting tone.'
           : 'STRICT RULE: NO prices, NO discount tags, NO hard-selling CTA — pure dignified holiday greeting.',
@@ -1554,8 +1596,8 @@ export function buildArchetypeNanoBananaPrompts(params: {
     const prompt = isCover
       ? [
           archSlidePov
-            ? `FULL-BLEED 3:4 editorial Indonesian architectural lifestyle carousel cover for ${projectName}. ${ARCHITECTURE_LOCK} ${archSlidePov.camera}`
-            : 'FULL-BLEED 3:4 editorial Indonesian luxury lifestyle social media carousel cover, natural sunlit indoor magazine photography (ZERO boxed panels).',
+            ? `FULL-BLEED 4:5 (1080x1350 IG compact) editorial Indonesian architectural lifestyle carousel cover for ${projectName}. ${ARCHITECTURE_LOCK} ${archSlidePov.camera}`
+            : 'FULL-BLEED 4:5 (1080x1350 IG compact) editorial Indonesian luxury lifestyle social media carousel cover, natural sunlit indoor magazine photography (ZERO boxed panels).',
           `COHESIVE CAROUSEL VISUAL THEME ("${carouselTheme.label}"): ${carouselTheme.paletteDirective}.`,
           pickTypographyPreset({ seed: `${slot.slotId}:cover-typo` }).carouselCoverRule,
           buildLearnedTypographyDirective('CAROUSEL_COVER'),
@@ -1630,6 +1672,12 @@ export function buildArchetypeNanoBananaPrompts(params: {
       },
     };
   });
+  return nonPark && brandKit
+    ? planned.map((p) => ({
+        ...p,
+        prompt: applyBrandPalette(p.prompt, brandKit.primaryHex, brandKit.accentHex),
+      }))
+    : planned;
 }
 
 /**

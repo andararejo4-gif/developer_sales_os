@@ -2512,7 +2512,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                       WA: <strong className="text-espresso">{lead.phone_wa}</strong> ·{' '}
                       <strong className="text-terracotta">{lead.unit_interest}</strong>
                       <span className="hidden sm:inline">
-                        {' '}· Domisili: <strong className="text-espresso">{lead.domicile || '-'}</strong> · Sumber: {lead.source} ({lead.payment_scheme})
+                        {' '}· Domisili: <strong className="text-espresso">{lead.domicile || '-'}</strong> · Sumber: {lead.source} ({(lead.payment_scheme || '').replace(/_/g, ' ')})
                       </span>
                     </p>
                   </div>

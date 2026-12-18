@@ -370,7 +370,7 @@ export const ItKnowledgeAiPanel: React.FC<ItKnowledgeAiPanelProps> = ({
                     <FileText className="size-3.5 text-terracotta shrink-0" />
                     <span className="truncate">{d.filename}</span>
                     <span className="px-2 py-0.5 rounded bg-sandstone text-[10px] font-bold">
-                      {d.doc_type} · v{d.version}
+                      {(d.doc_type || '').replace(/_/g, ' ')} · v{d.version}
                     </span>
                   </div>
                   <div className="text-[11px] text-warmmuted mt-0.5">

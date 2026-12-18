@@ -54,6 +54,7 @@ interface HermesHealth {
 interface ContentSlotOverviewPageProps {
   slot: ContentSlot;
   mediaMeta?: SlotMediaMeta;
+  projectId?: string;
   userEmail: string;
   userRole: string;
   socialAccounts?: ConnectedSocialAccount[];
@@ -70,6 +71,7 @@ interface ContentSlotOverviewPageProps {
 export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = ({
   slot,
   mediaMeta,
+  projectId = 'the-park-sukoharjo',
   userEmail,
   userRole,
   socialAccounts = [],
@@ -142,7 +144,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
     const fetchStatus = async () => {
       try {
         const res = await fetch(
-          `/api/se/content-slots/status?slotId=${encodeURIComponent(slot.id)}`,
+          `/api/se/content-slots/status?slotId=${encodeURIComponent(slot.id)}&projectId=${encodeURIComponent(projectId)}`,
           {
             headers: {
               'X-User-Email': userEmail,
@@ -197,7 +199,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
       active = false;
       clearInterval(timer);
     };
-  }, [slot.id, userEmail, userRole, isGenerating]);
+  }, [slot.id, projectId, userEmail, userRole, isGenerating]);
 
   const handleStartGenerate = async () => {
     setIsEnqueuing(true);
@@ -212,6 +214,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
         },
         body: JSON.stringify({
           slotId: slot.id,
+          projectId,
           format: slot.format,
           funnelStage: slot.funnelStage,
           title: slot.title,
@@ -289,7 +292,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
           'X-User-Email': userEmail,
           'X-User-Role': userRole,
         },
-        body: JSON.stringify({ slotId: slot.id }),
+        body: JSON.stringify({ slotId: slot.id, projectId }),
       });
       const data = await res.json();
       if (res.ok && data.ok && data.generated) {
@@ -609,7 +612,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
                   {/* Main Branded Poster Slide Frame */}
                   {readyUrls.length > 0 ? (
                     <div className="relative">
-                      <div className="relative w-full aspect-[3/4] max-w-[440px] mx-auto rounded-2xl overflow-hidden bg-[#F7F5EF] shadow-lg border border-warmborder">
+                      <div className="relative w-full aspect-[4/5] max-w-[440px] mx-auto rounded-2xl overflow-hidden bg-[#F7F5EF] shadow-lg border border-warmborder">
                         <img
                           src={readyUrls[carouselIdx] || readyUrls[0]}
                           alt={`Poster Flow Slide ${carouselIdx + 1}`}
@@ -673,7 +676,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
                             key={idx}
                             type="button"
                             onClick={() => setCarouselIdx(idx)}
-                            className={`relative aspect-[3/4] rounded-xl overflow-hidden border-2 cursor-pointer ${
+                            className={`relative aspect-[4/5] rounded-xl overflow-hidden border-2 cursor-pointer ${
                               active ? 'border-terracotta ring-2 ring-terracotta/30' : 'border-warmborder'
                             }`}
                           >
@@ -685,7 +688,7 @@ export const ContentSlotOverviewPage: React.FC<ContentSlotOverviewPageProps> = (
                         ) : (
                           <div
                             key={idx}
-                            className={`aspect-[3/4] rounded-xl border border-dashed border-warmborder bg-sandstone/60 flex flex-col items-center justify-center text-[10px] font-bold text-warmmuted ${
+                            className={`aspect-[4/5] rounded-xl border border-dashed border-warmborder bg-sandstone/60 flex flex-col items-center justify-center text-[10px] font-bold text-warmmuted ${
                               isGenerating ? 'animate-pulse' : ''
                             }`}
                           >

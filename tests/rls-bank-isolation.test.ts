@@ -99,4 +99,36 @@ describe('Fase 4: RLS Isolasi Bank/BPR & Multi-Bank KPR (PostgreSQL)', () => {
 
     expect(rows.map((r) => String(r.id))).toEqual([appYId]);
   });
+
+  test('RLS fail-closed: tanpa setting role non-superuser tidak melihat baris apa pun', async () => {
+    const rows = await sql.begin(async (tx) => {
+      await tx.unsafe(`SET LOCAL ROLE ${TEST_ROLE}`);
+      return await tx`SELECT id FROM sales_os.kpr_applications WHERE tenant_id = ${TENANT_A}`;
+    });
+    expect(rows).toHaveLength(0);
+  });
+
+  test('Mode tenant eksplisit hanya melihat tenant yang diset dan tidak bocor lintas tenant', async () => {
+    const rows = await sql.begin(async (tx) => {
+      await tx.unsafe(`SET LOCAL ROLE ${TEST_ROLE}`);
+      await tx.unsafe(`SELECT set_config('app.current_tenant_id', $1, true)`, [TENANT_A]);
+      return await tx`SELECT id FROM sales_os.kpr_applications WHERE tenant_id = ${TENANT_A}`;
+    });
+    expect(new Set(rows.map((r) => String(r.id)))).toEqual(new Set([appXId, appYId, appUnconsentedId]));
+
+    const other = await sql.begin(async (tx) => {
+      await tx.unsafe(`SET LOCAL ROLE ${TEST_ROLE}`);
+      await tx.unsafe(`SELECT set_config('app.current_tenant_id', $1, true)`, ['rls_bank_tenant_other']);
+      return await tx`SELECT id FROM sales_os.kpr_applications WHERE tenant_id = ${TENANT_A}`;
+    });
+    expect(other).toHaveLength(0);
+  });
+
+  test('Seed bank demo dari 0065 sudah dibersihkan oleh 0068', async () => {
+    const rows = await sql`
+      SELECT bank_code FROM sales_os.banks
+      WHERE bank_code IN ('BANK_DEMO_SYARIAH', 'BPR_MITRA_JATENG')
+    `;
+    expect(rows).toHaveLength(0);
+  });
 });

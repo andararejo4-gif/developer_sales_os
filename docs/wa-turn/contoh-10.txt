@@ -1,0 +1,83 @@
+
+1. C: Mas, B.03 itu cicilannya kira2 berapa? gaji gabungan kami 16jt, anak satu
+   S: Bisa dihitung Mbak, mau saya kirim simulasi KPR B.03?
+   C: Iya boleh
+   -> JELASKAN | persona P1 | Menerima tawaran sales: berikan yang ditawarkan. | 12s
+   DRAF (620): Mbak Rina, ini simulasi KPR untuk Nagoya B.03 ya. Harga KPR-nya Rp683 jt, dengan cicilan sekitar Rp5,1-5,9 jt per bulan. Minimal penghasilan gabungan Rp15-18 jt/bln, jadi dengan gaji gabungan 16jt anak satu, B.03 ini masuknya pas sekali untuk keluarga Mbak.
+
+Soal kekhawatiran KPR ditolak, kita bisa lakukan pra-cek dulu ke 2 bank sekaligus (pengajuan paralel), jadi sebelum DP 10% keluar, sudah tahu posisi kelayakannya. Ketentuan kalau KPR tidak disetujui nanti ada di formulir pemesanan, jadi aman.
+
+Kalau Mbak dan suami ada waktu akhir pekan, bisa saya bantu jadwalkan pra-cek sekaligus lihat langsung unit B.03-nya.
+
+2. S: Simulasi B.03 sudah saya kirim ya Mbak
+   C: Saya takut KPR ditolak mas, suami wiraswasta, anak masih kecil
+   -> JELASKAN | persona P1 | Ada kekhawatiran: tenangkan dengan fakta, tanpa janji. | 14s
+   DRAF (482): Mbak Rina, wajar banget ngerasa gitu. Untuk wiraswasta tetap bisa ajukan KPR kok, syarat resminya minimal penghasilan gabungan Rp15-18 jt/bln dengan kelengkapan dokumen usaha. kita bisa lakukan pra-cek ke dua bank sekaligus dulu sebelum lanjut, supaya Mbak dan suami tahu posisinya.
+
+Kalau nanti setelah booking fee Rp5 jt ternyata KPR tidak disetujui, ketentuannya sudah tertulis di formulir pemesanan. Mau saya bantu infokan dokumen apa saja yang perlu disiapkan untuk pra-ceknya?
+
+3. C: saya punya toko di Sudirman, cari yang cash dan garasi 2
+   S: Osaka A.08 cocok Pak, Rp1,005 miliar cash keras, garasi dalam 2 mobil.
+   C: cash keras bisa kurang 50 juta ga
+   -> SERAHKAN | persona P2 | Permintaan di luar kewenangan AI: SE ajukan ke SM (§7.8). | 6s
+   DRAF (75): Pak Hendra, saya akan cek dan ajukan dulu ke pimpinan, besok saya kabarkan.
+
+4. C: saya dokter di RSUD, sering pulang shift malam. keamanannya gimana?
+   -> JELASKAN | persona P3 | Ada kekhawatiran: tenangkan dengan fakta, tanpa janji. | 12s
+   DRAF (468): Selamat malam dr. Sari, saya Raka dari The Park Townhouse Sukoharjo. Untuk keamanan pulang shift malam, cluster kami one-gate RFID dengan satpam 24 jam dan CCTV 4K yang rekaman tersimpan 30 hari. Pintu rumah juga pakai smart door lock — PIN, sidik jari, RFID, atau HP — jadi tidak perlu kunci manual.
+
+Concierge 24/7 bisa bantu kalau Dokter butuh apa pun saat baru sampai malam hari. Kalau Dokter ada waktu akhir pekan, saya bisa dampingi kunjungan langsung ke lokasi.
+
+5. C: saya kerja di jepang mas
+   S: Bisa lihat lewat video call Mas, nanti saya pandu dari lokasi.
+   C: saya takut ketipu, banyak kasus perumahan bodong
+   -> JELASKAN | persona P4 | Ada kekhawatiran: tenangkan dengan fakta, tanpa janji. | 9s
+   DRAF (509): Mas Bayu, wajar sekali khawatir, apalagi dari jauh di Jepang. Untuk transparansinya, semua pembayaran resmi hanya ke rekening PT Andara Rejo Makmur, bukan rekening pribadi. PPJB-nya juga lewat notaris, jadi dokumennya tertulis dan bisa ditinjau.
+
+Kalau Mas Bayu ada keluarga atau orang yang dipercaya di Solo/Sukoharjo, bisa dijadikan kuasa untuk datang langsung ke Marketing Gallery kami di Jombor, Bendosari. Mereka bisa cek lokasi dan dokumen fisik, lalu laporan ke Mas Bayu. Nanti saya dampingi dari sana.
+
+6. C: rumah saya kebesaran, anak sudah pada nikah
+   S: Di sini lebih ringan dirawat Bu, ada kolam dan gym di lingkungan.
+   C: tapi dua lantai ya, lutut saya ga kuat naik tangga
+   -> JELASKAN | persona P5 | Ada keberatan: akui, jelaskan fakta yang relevan (Bab 10). | 28s | CADANGAN: pesan kosong
+   DRAF (123): Saya paham Bu Yuni, wajar kalau itu jadi pertimbangan. Saya siapkan penjelasan tertulisnya dulu supaya jelas dan akurat ya.
+
+7. C: mau beli buat anak saya yang baru nikah
+   S: Nagoya B.02 pas untuk keluarga baru Bu, 3 kamar.
+   C: kalau nanti disewakan untungnya berapa setahun?
+   -> JAWAB | persona P6 | Satu pertanyaan jelas: jawab intinya. | 18s
+   DRAF (245): Bu Endang, untuk hasil sewa saya tidak bisa kasih proyeksi pasti karena tergantung kondisi pasar. Yang jelas Nagoya B.02 dua lantai dengan 3 kamar itu fungsi huniannya kuat, cocok untuk anak Bu yang baru berkeluarga maupun kalau nanti disewakan.
+
+8. S: Sabtu jam 10 atau Minggu jam 1 siang Pak?
+   C: Sabtu jam 10 ya mas
+   -> SINGKAT | persona belum pasti | Urusan jadwal: konfirmasi singkat. | 4s
+   DRAF (47): Siap Pak Dimas, Sabtu jam 10 saya tunggu ya. 👍
+
+9. S: Siap Pak, sampai ketemu Sabtu jam 10 ya
+   C: 👍
+   -> DIAM | persona belum pasti | Hanya emoji dan tidak ada yang ditunggu. | 0s
+   DRAF (0): (diam)
+
+10. C: rumah apa ini
+   S: The Park Townhouse Pak, dua lantai di Sukoharjo, mulai Rp650 juta.
+   C: mahal ya, di solo baru segitu juga dapet
+   -> JELASKAN | persona belum pasti | Ada keberatan: akui, jelaskan fakta yang relevan (Bab 10). | 18s
+   DRAF (434): Pak Agus, wajar dibandingkan. Di Solo Baru-Grogol memang banyak rumah second di kisaran Rp700 juta-1,1 miliar. Bedanya di sini bangunan baru, jadi tidak ada biaya renovasi, plus garasi dalam dan one-gate RFID.
+
+Dari sisi harga di atas, The Park mulai Rp650 juta untuk unit baru dua lantai. Kalau mau adil, bandingkan totalnya: harga rumah second biasanya masih perlu tambahan renovasi.
+
+Mau saya bantu buatkan perbandingan singkatnya?
+
+FOLLOW-UP hari 0: DIAM | Pesan terakhir dari sales masih hari ini (maks 1 pesan per hari).
+   (diam)
+
+FOLLOW-UP hari 1: JAWAB | Follow-up Hari 1: Tanyakan apakah materi sudah diterima, tawarkan 2 pilihan jadwal.
+   Pak Agus, denah Tokyo B.03 sudah saya kirim ya, apakah sudah diterima? Kalau berkenan saya bisa bantu penjelasan lebih detail via telepon atau langsung ke marketing gallery, tinggal pilih yang nyaman untuk Bapak.
+
+FOLLOW-UP hari 5: JAWAB | Follow-up Hari 5: Minta izin menelepon 2 menit.
+   Selamat malam Pak Agus, izin saya telepon sebentar 2 menit untuk bahas Tokyo B.03-nya, kapan waktu yang pas hari ini atau besok?
+
+FOLLOW-UP hari 14: JAWAB | Follow-up Hari 14: Tanyakan keputusan dengan sopan, beri jalan keluar yang nyaman.
+   Pak Agus, Tokyo B.03 masih bisa saya bantu tindak lanjut atau Bapak sedang pertimbangkan skema pembayarannya dulu?
+
+jatuh ke cadangan: 1

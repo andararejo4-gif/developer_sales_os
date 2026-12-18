@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, mock } from 'bun:test';
+import bcrypt from 'bcryptjs';
 import * as realDb from '../server/db';
 import { computeTotpCode, generateTotpSecret, hashRecoveryCode } from '../server/totp';
 
@@ -22,6 +23,9 @@ function fakeSql(strings: TemplateStringsArray, ...values: any[]): Promise<any[]
   } else if (q.includes('SET totp_last_used_step')) {
     if (u.totp_enabled && (u.totp_last_used_step === null || u.totp_last_used_step < values[0]))
       rows = hit(() => (u.totp_last_used_step = values[0]));
+  } else if (q.includes('SET password_hash = ?')) {
+    if (u.password_hash === values[2]) u.password_hash = values[0];
+    rows = [];
   } else if (q.includes('SET totp_secret = ?')) {
     if (!u.totp_enabled) rows = hit(() => (u.totp_secret = values[0]));
   } else if (q.includes('SET totp_enabled = TRUE')) {
@@ -83,6 +87,15 @@ describe('Alur login 2FA server', () => {
     expect((await auth.verifyMfaAndCreateSession(id, code)).ok).toBe(true);
     expect((await auth.verifyMfaAndCreateSession(await challenge(), code)).ok).toBe(false);
     expect(state.sessions).toBe(1);
+  });
+
+  it('hash bcrypt legacy diterima dan di-rehash ke scrypt saat login', async () => {
+    state.user.password_hash = bcrypt.hashSync(PASSWORD, 4);
+    const res = await auth.startLogin(state.user.email, PASSWORD);
+    expect(res.ok).toBe(true);
+    expect(state.user.password_hash).not.toMatch(/^\$2[abxy]\$/);
+    expect(auth.verifyPassword(PASSWORD, state.user.password_hash)).toBe(true);
+    expect((await auth.startLogin(state.user.email, 'salah')).ok).toBe(false);
   });
 
   it('kode bypass lama ditolak', async () => {

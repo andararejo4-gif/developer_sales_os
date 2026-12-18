@@ -11,6 +11,21 @@ import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import { sql } from './db';
 import {
+  ALL_PROJECT_SCENE_ZONES,
+  DEFAULT_PROJECT_ID,
+  addProjectReferenceAsset,
+  deleteProjectReferenceAsset,
+  extractVisualDnaFromImage,
+  getProjectBrandKit,
+  getProjectReferenceAssetById,
+  listProjectReferenceAssets,
+  normalizeProjectId,
+  resolveProjectFilePath,
+  updateProjectReferenceAssetDna,
+  upsertProjectBrandKit,
+  type ProjectSceneZone,
+} from './project-visual-kit';
+import {
   appendAuditLog,
   getAicLedgerForTenant,
   getAuditLogsForTenant,
@@ -105,6 +120,8 @@ export async function runProjectStagesGeneration(params: {
   actorEmail: string;
   stages?: string[];
   useAi?: boolean;
+  calendarStartDay?: number;
+  calendarEndDay?: number;
 }) {
   const { tenantId, projectId, actorEmail } = params;
   const useAi = params.useAi !== false;
@@ -285,6 +302,8 @@ export async function runProjectStagesGeneration(params: {
         units: unitRows as ProjectUnitRow[],
         pois,
         version: nextVer,
+        startDay: params.calendarStartDay,
+        endDay: params.calendarEndDay,
       });
       const calendar = useAi ? await enrichContentCalendarWithAi(baseCal, facts) : baseCal;
       const version = await saveStageJsonb('kalender_konten', { calendar });
@@ -2263,6 +2282,7 @@ const server = http.createServer(async (req, res) => {
       pathname.startsWith('/api/onboarding/') ||
       pathname.startsWith('/c/') ||
       pathname.startsWith('/api/se/media/') ||
+      /^\/api\/projects\/[^/]+\/(brand-kit\/logo|reference-assets\/[^/]+\/image|reference-assets\/file\/[^/]+|reference-assets\/legacy\/[^/]+)$/.test(pathname) ||
       pathname === '/api/se/social/callback' ||
       pathname === '/api/content-bank/oauth/callback' ||
       pathname.startsWith('/api/payments/checkout/') ||
@@ -2527,6 +2547,8 @@ const server = http.createServer(async (req, res) => {
         actorEmail: user.email,
         stages: requestedStages,
         useAi: body.useAi !== false,
+        calendarStartDay: Number.isFinite(Number(body.calendarStartDay)) ? Number(body.calendarStartDay) : undefined,
+        calendarEndDay: Number.isFinite(Number(body.calendarEndDay)) ? Number(body.calendarEndDay) : undefined,
       });
       if (!genRes.ok) {
         sendJson(res, 404, { ok: false, error: genRes.error });
@@ -5721,6 +5743,258 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // 11b. MULTI-PROJECT VISUAL KIT (BRAND KIT + LOGO KHUSUS PROYEK + FOTO REFERENSI POV)
+    {
+      const serveImageFile = (fileAbsPath: string, cacheControl = 'private, max-age=300') => {
+        if (!fileAbsPath || !fsSync.existsSync(fileAbsPath)) {
+          sendJson(res, 404, { ok: false, error: 'Berkas gambar tidak ditemukan.' });
+          return;
+        }
+        const ext = path.extname(fileAbsPath).toLowerCase();
+        const contentType =
+          ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : ext === '.gif' ? 'image/gif' : 'image/jpeg';
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Cache-Control': cacheControl,
+          'X-Content-Type-Options': 'nosniff',
+        });
+        fsSync.createReadStream(fileAbsPath).pipe(res);
+      };
+
+      const logoMatch = pathname.match(/^\/api\/projects\/([^/]+)\/brand-kit\/logo$/);
+      if (logoMatch && req.method === 'GET') {
+        const projectId = normalizeProjectId(decodeURIComponent(logoMatch[1]));
+        const brandKit = await getProjectBrandKit(projectId);
+        let logoAbs = brandKit.logoFilePath ? resolveProjectFilePath(brandKit.logoFilePath) : '';
+        if (!logoAbs || !fsSync.existsSync(logoAbs)) {
+          const fallback = path.resolve(process.cwd(), 'public', 'brand', 'logo-the-park.png');
+          if (projectId === DEFAULT_PROJECT_ID && fsSync.existsSync(fallback)) logoAbs = fallback;
+        }
+        serveImageFile(logoAbs, 'no-store');
+        return;
+      }
+
+      const brandKitMatch = pathname.match(/^\/api\/projects\/([^/]+)\/brand-kit$/);
+      if (brandKitMatch) {
+        const projectId = normalizeProjectId(decodeURIComponent(brandKitMatch[1]));
+        if (req.method === 'GET') {
+          const brandKit = await getProjectBrandKit(projectId);
+          sendJson(res, 200, {
+            ok: true,
+            projectId,
+            isDefaultThePark: projectId === DEFAULT_PROJECT_ID,
+            brandKit: {
+              ...brandKit,
+              logoUrl: brandKit.logoUrl || (brandKit.logoFilePath ? `/api/projects/${encodeURIComponent(projectId)}/brand-kit/logo` : ''),
+            },
+          });
+          return;
+        }
+        if (req.method === 'PUT') {
+          const body = await readJsonBody(req);
+          let logoUrl = body.logoUrl !== undefined ? String(body.logoUrl || '') : undefined;
+          let logoFilePath = body.logoFilePath !== undefined ? String(body.logoFilePath || '') : undefined;
+
+          const logoBase64Raw = String(body.logoBase64 || '').trim();
+          if (logoBase64Raw) {
+            const cleanB64 = logoBase64Raw.includes(',') ? logoBase64Raw.split(',')[1] : logoBase64Raw;
+            const logoBuffer = Buffer.from(cleanB64, 'base64');
+            if (logoBuffer.length === 0) {
+              sendJson(res, 400, { ok: false, error: 'Berkas logo kosong/tidak valid.' });
+              return;
+            }
+            if (logoBuffer.length > 5 * 1024 * 1024) {
+              sendJson(res, 400, { ok: false, error: 'Ukuran logo maksimal 5 MB.' });
+              return;
+            }
+            const origName = String(body.logoFilename || 'logo.png').toLowerCase();
+            let ext = path.extname(origName);
+            if (!['.png', '.jpg', '.jpeg', '.webp'].includes(ext)) {
+              ext = logoBuffer[0] === 0x89 ? '.png' : logoBuffer[0] === 0xff ? '.jpg' : '.png';
+            }
+            const logoDir = path.resolve(process.cwd(), 'public', 'brand', 'project-logos');
+            await fs.mkdir(logoDir, { recursive: true });
+            const prevBrandKit = await getProjectBrandKit(projectId);
+            const slug = projectId.replace(/[^a-z0-9_-]/g, '_');
+            const fileName = `proj_${slug}_logo_${Date.now()}${ext}`;
+            const absPath = path.join(logoDir, fileName);
+            await fs.writeFile(absPath, logoBuffer);
+            const relPath = path.relative(process.cwd(), absPath).replace(/\\/g, '/');
+            if (
+              prevBrandKit.logoFilePath &&
+              prevBrandKit.logoFilePath.replace(/\\/g, '/').startsWith('public/brand/project-logos/')
+            ) {
+              const prevAbs = resolveProjectFilePath(prevBrandKit.logoFilePath);
+              if (prevAbs && prevAbs !== absPath) await fs.unlink(prevAbs).catch(() => {});
+            }
+            logoFilePath = relPath;
+            logoUrl = `/api/projects/${encodeURIComponent(projectId)}/brand-kit/logo?v=${Date.now()}`;
+          }
+
+          const saved = await upsertProjectBrandKit(projectId, {
+            ...(body.brandName !== undefined ? { brandName: String(body.brandName || '') } : {}),
+            ...(body.tagline !== undefined ? { tagline: String(body.tagline || '') } : {}),
+            ...(logoUrl !== undefined ? { logoUrl } : {}),
+            ...(logoFilePath !== undefined ? { logoFilePath } : {}),
+            ...(body.primaryHex !== undefined ? { primaryHex: String(body.primaryHex || '') } : {}),
+            ...(body.accentHex !== undefined ? { accentHex: String(body.accentHex || '') } : {}),
+            ...(body.whatsappNumber !== undefined ? { whatsappNumber: String(body.whatsappNumber || '') } : {}),
+            ...(body.whatsappName !== undefined ? { whatsappName: String(body.whatsappName || '') } : {}),
+            ...(body.instagramHandle !== undefined ? { instagramHandle: String(body.instagramHandle || '') } : {}),
+            ...(body.galleryAddress !== undefined ? { galleryAddress: String(body.galleryAddress || '') } : {}),
+            ...(body.priceSegment !== undefined ? { priceSegment: String(body.priceSegment || 'PREMIUM') as any } : {}),
+          });
+          sendJson(res, 200, {
+            ok: true,
+            projectId,
+            brandKit: {
+              ...saved,
+              logoUrl: saved.logoUrl || (saved.logoFilePath ? `/api/projects/${encodeURIComponent(projectId)}/brand-kit/logo` : ''),
+            },
+          });
+          return;
+        }
+      }
+
+      const refFileMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets\/file\/([^/]+)$/);
+      if (refFileMatch && req.method === 'GET') {
+        const fileName = path.basename(decodeURIComponent(refFileMatch[2]));
+        if (!/^proj_[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(fileName)) {
+          sendJson(res, 400, { ok: false, error: 'Nama berkas referensi tidak valid.' });
+          return;
+        }
+        const abs = path.resolve(process.cwd(), 'public', 'brand', 'project-refs', fileName);
+        serveImageFile(abs, 'private, max-age=86400');
+        return;
+      }
+
+      const refLegacyMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets\/legacy\/([^/]+)$/);
+      if (refLegacyMatch && req.method === 'GET') {
+        const fileName = path.basename(decodeURIComponent(refLegacyMatch[2]));
+        if (!/^rv2-[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(fileName)) {
+          sendJson(res, 400, { ok: false, error: 'Nama berkas referensi tidak valid.' });
+          return;
+        }
+        const abs = path.resolve(process.cwd(), 'public', 'brand', 'ref-pack-v2', 'rv2', fileName);
+        serveImageFile(abs, 'private, max-age=86400');
+        return;
+      }
+
+      const refImageMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets\/([^/]+)\/image$/);
+      if (refImageMatch && req.method === 'GET') {
+        const projectId = normalizeProjectId(decodeURIComponent(refImageMatch[1]));
+        const assetId = decodeURIComponent(refImageMatch[2]);
+        const asset = await getProjectReferenceAssetById(projectId, assetId);
+        if (!asset) {
+          sendJson(res, 404, { ok: false, error: 'Aset referensi tidak ditemukan.' });
+          return;
+        }
+        serveImageFile(resolveProjectFilePath(asset.filePath), 'private, max-age=86400');
+        return;
+      }
+
+      const refMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets$/);
+      if (refMatch) {
+        const projectId = normalizeProjectId(decodeURIComponent(refMatch[1]));
+        if (req.method === 'GET') {
+          const assets = await listProjectReferenceAssets(projectId);
+          sendJson(res, 200, {
+            ok: true,
+            projectId,
+            isDefaultThePark: projectId === DEFAULT_PROJECT_ID,
+            assets,
+          });
+          return;
+        }
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req);
+          const sceneZone = String(body.sceneZone || '').trim().toUpperCase() as ProjectSceneZone;
+          if (!ALL_PROJECT_SCENE_ZONES.includes(sceneZone)) {
+            sendJson(res, 400, {
+              ok: false,
+              error: `sceneZone harus salah satu dari: ${ALL_PROJECT_SCENE_ZONES.join(', ')}.`,
+            });
+            return;
+          }
+          const contentBase64Raw = String(body.contentBase64 || '').trim();
+          if (!contentBase64Raw) {
+            sendJson(res, 400, { ok: false, error: 'contentBase64 wajib diisi.' });
+            return;
+          }
+          const cleanB64 = contentBase64Raw.includes(',') ? contentBase64Raw.split(',')[1] : contentBase64Raw;
+          const fileBuffer = Buffer.from(cleanB64, 'base64');
+          if (fileBuffer.length === 0) {
+            sendJson(res, 400, { ok: false, error: 'Berkas kosong/tidak valid.' });
+            return;
+          }
+          if (fileBuffer.length > 12 * 1024 * 1024) {
+            sendJson(res, 400, { ok: false, error: 'Ukuran foto referensi maksimal 12 MB.' });
+            return;
+          }
+          const origName = String(body.fileName || 'ref.jpg').toLowerCase();
+          let ext = path.extname(origName);
+          if (!['.jpg', '.jpeg', '.png', '.webp'].includes(ext)) {
+            ext = fileBuffer[0] === 0x89 ? '.png' : fileBuffer[0] === 0x52 ? '.webp' : '.jpg';
+          }
+          const refDir = path.resolve(process.cwd(), 'public', 'brand', 'project-refs');
+          await fs.mkdir(refDir, { recursive: true });
+          const slug = projectId.replace(/[^a-z0-9_-]/g, '_');
+          const fileName = `proj_${slug}_${sceneZone.toLowerCase()}_${Date.now()}${ext}`;
+          const absPath = path.join(refDir, fileName);
+          await fs.writeFile(absPath, fileBuffer);
+          const relPath = path.relative(process.cwd(), absPath).replace(/\\/g, '/');
+          const orientation = String(body.orientation || '').toLowerCase() === 'landscape' ? 'landscape' : 'portrait';
+          const visualDna = await extractVisualDnaFromImage(absPath);
+          const savedAsset = await addProjectReferenceAsset({
+            projectId,
+            sceneZone,
+            fileName,
+            filePath: relPath,
+            publicUrl: `/api/projects/${encodeURIComponent(projectId)}/reference-assets/file/${encodeURIComponent(fileName)}`,
+            extractedVisualDna: visualDna,
+            orientation,
+          });
+          sendJson(res, 201, { ok: true, projectId, asset: savedAsset });
+          return;
+        }
+      }
+
+      const refItemMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets\/([^/]+)$/);
+      if (refItemMatch) {
+        const projectId = normalizeProjectId(decodeURIComponent(refItemMatch[1]));
+        const assetId = decodeURIComponent(refItemMatch[2]);
+        if (req.method === 'PATCH') {
+          const body = await readJsonBody(req);
+          const updated = await updateProjectReferenceAssetDna(
+            projectId,
+            assetId,
+            String(body.extractedVisualDna || '')
+          );
+          if (!updated) {
+            sendJson(res, 404, { ok: false, error: 'Aset referensi tidak ditemukan.' });
+            return;
+          }
+          sendJson(res, 200, { ok: true, asset: updated });
+          return;
+        }
+        if (req.method === 'DELETE') {
+          const deleted = await deleteProjectReferenceAsset(projectId, assetId);
+          if (!deleted) {
+            sendJson(res, 404, { ok: false, error: 'Aset referensi tidak ditemukan.' });
+            return;
+          }
+          if (deleted.filePath) {
+            const abs = resolveProjectFilePath(deleted.filePath);
+            if (abs.replace(/\\/g, '/').includes('/public/brand/project-refs/')) {
+              await fs.unlink(abs).catch(() => {});
+            }
+          }
+          sendJson(res, 200, { ok: true, deletedId: assetId });
+          return;
+        }
+      }
+    }
+
     // 12. KALENDER KONTEN UNIK PER SE + HERMES MEDIA WORKER -> REAL POSTGRESQL sales_os
     if (pathname.startsWith('/api/se/media/') && req.method === 'GET') {
       const fileName = path.basename(pathname.replace('/api/se/media/', ''));
@@ -5758,51 +6032,54 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/se/content-slots' && req.method === 'GET') {
+      const projectId = normalizeProjectId(parsedUrl.searchParams.get('projectId'));
       const rows = await sql`
-        SELECT slot_id, status, posted_url, day_number, slot_order, scheduled_time,
+        SELECT slot_id, project_id, status, posted_url, day_number, slot_order, scheduled_time,
                funnel_stage, platform, format, title, brief, visual_prompt, caption,
                hashtags, cta, duration_seconds, persona_code, slide_deck,
                media_status, media_urls, media_error,
                target_media_count, hermes_job_ids, generated_at, updated_at
         FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email}
+        WHERE se_email = ${user.email} AND project_id = ${projectId}
       `;
-      sendJson(res, 200, { ok: true, slots: rows });
+      sendJson(res, 200, { ok: true, projectId, slots: rows });
       return;
     }
 
     if (pathname === '/api/se/content-slots/generate-week' && req.method === 'POST') {
       const body = await readJsonBody(req);
+      const projectId = normalizeProjectId(body.projectId);
       const weekNumber = Math.max(1, Math.min(5, Number(body.weekNumber || 1)));
-      const savedCount = await generateWeekSlotsForSe(user.email, user.name, weekNumber);
+      const savedCount = await generateWeekSlotsForSe(user.email, user.name, weekNumber, projectId);
       const rows = await sql`
-        SELECT slot_id, status, posted_url, day_number, slot_order, scheduled_time,
+        SELECT slot_id, project_id, status, posted_url, day_number, slot_order, scheduled_time,
                funnel_stage, platform, format, title, brief, visual_prompt, caption,
                hashtags, cta, duration_seconds, persona_code, slide_deck,
                media_status, media_urls, media_error,
                target_media_count, hermes_job_ids, generated_at, updated_at
         FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email}
+        WHERE se_email = ${user.email} AND project_id = ${projectId}
         ORDER BY day_number ASC, slot_order ASC
       `;
-      sendJson(res, 200, { ok: true, weekNumber, savedCount, slots: rows });
+      sendJson(res, 200, { ok: true, projectId, weekNumber, savedCount, slots: rows });
       return;
     }
 
     if (pathname === '/api/se/content-slots/status' && req.method === 'GET') {
       const slotId = parsedUrl.searchParams.get('slotId') || '';
+      const projectId = normalizeProjectId(parsedUrl.searchParams.get('projectId'));
       const { minutesOfDay } = getWibClock();
       const busyWindow = await getManualLock(minutesOfDay);
       const [rows, hermesHealth, queueCountRows, queueInfo] = await Promise.all([
         slotId
           ? sql`
-              SELECT slot_id, status, posted_url, day_number, slot_order, scheduled_time,
+              SELECT slot_id, project_id, status, posted_url, day_number, slot_order, scheduled_time,
                      funnel_stage, platform, format, title, brief, visual_prompt, caption,
                      hashtags, cta, duration_seconds, persona_code, slide_deck,
                      media_status, media_urls, media_error,
                      target_media_count, hermes_job_ids, generated_at, updated_at
               FROM sales_os.se_content_slots
-              WHERE se_email = ${user.email} AND slot_id = ${slotId}
+              WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
               LIMIT 1
             `
           : Promise.resolve([]),
@@ -5812,7 +6089,7 @@ const server = http.createServer(async (req, res) => {
           FROM sales_os.media_render_queue
           WHERE status IN ('PENDING', 'PROCESSING')
         `.catch(() => [{ cnt: 0 }]),
-        getQueuePositionInfo(user.email, slotId),
+        getQueuePositionInfo(user.email, slotId, projectId),
       ]);
 
       // Jika sudah auto-publish via Zernio tapi posted_url masih kosong/link profil, sinkronkan permalink spesifik
@@ -5850,7 +6127,7 @@ const server = http.createServer(async (req, res) => {
               await sql`
                 UPDATE sales_os.se_content_slots
                 SET posted_url = ${resolvedUrl}, updated_at = NOW()
-                WHERE se_email = ${user.email} AND slot_id = ${slotId}
+                WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
               `.catch(() => {});
             }
           }
@@ -5870,38 +6147,39 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/se/content-slots/init-day' && req.method === 'POST') {
       const body = await readJsonBody(req);
+      const projectId = normalizeProjectId(body.projectId);
       const { minutesOfDay, dayOfMonth, daysInMonth } = getWibClock();
       const dayNumber = Math.max(1, Math.min(daysInMonth, Number(body.dayNumber || dayOfMonth)));
       const targetDateStr = formatWibDateForDay(dayNumber);
 
       const existing = await sql`
         SELECT * FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email} AND day_number = ${dayNumber}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND day_number = ${dayNumber}
         ORDER BY slot_order ASC
       `;
 
       if (existing.length >= 3 && existing[0]?.visual_prompt) {
-        sendJson(res, 200, { ok: true, slots: existing, source: 'cache' });
+        sendJson(res, 200, { ok: true, projectId, slots: existing, source: 'cache' });
         return;
       }
 
-      const aiSlots = await generateUniqueDaySlotsWithAi(user.email, user.name, dayNumber);
+      const aiSlots = await generateUniqueDaySlotsWithAi(user.email, user.name, dayNumber, projectId);
       for (const s of aiSlots) {
         const slotId = `slot-d${dayNumber}-s${s.slotOrder}-sales_in_house`;
         await sql`
           INSERT INTO sales_os.se_content_slots (
-            se_email, slot_id, status, posted_url, day_number, slot_order,
+            se_email, project_id, slot_id, status, posted_url, day_number, slot_order,
             scheduled_time, funnel_stage, platform, format, title, brief,
             visual_prompt, caption, hashtags, cta, duration_seconds,
             persona_code, slide_deck, media_status, report_date, updated_at
           ) VALUES (
-            ${user.email}, ${slotId}, 'SIAP', '', ${dayNumber}, ${s.slotOrder},
+            ${user.email}, ${projectId}, ${slotId}, 'SIAP', '', ${dayNumber}, ${s.slotOrder},
             ${s.scheduledTime}, ${s.funnelStage}, ${s.platform}, ${s.format},
             ${s.title}, ${s.brief}, ${s.visualPrompt}, ${s.caption},
             ${sql.json(s.hashtags)}, ${s.cta}, ${s.durationSeconds},
             ${s.personaCode || 'P1'}, ${sql.json(s.slideDeck || [])}, 'SCHEDULED', ${targetDateStr}::date, NOW()
           )
-          ON CONFLICT (se_email, slot_id) DO UPDATE SET
+          ON CONFLICT (se_email, project_id, slot_id) DO UPDATE SET
             day_number = EXCLUDED.day_number,
             slot_order = EXCLUDED.slot_order,
             scheduled_time = EXCLUDED.scheduled_time,
@@ -5925,7 +6203,7 @@ const server = http.createServer(async (req, res) => {
       // Trigger hanya slot yang jamnya sudah jatuh tempo hari ini (jika dayNumber === dayOfMonth / tanggal hari ini)
       const savedRows = await sql`
         SELECT * FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email} AND day_number = ${dayNumber}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND day_number = ${dayNumber}
         ORDER BY slot_order ASC
       `;
 
@@ -5938,6 +6216,7 @@ const server = http.createServer(async (req, res) => {
           try {
             const enq = await enqueueSlotMediaViaHermes({
               seEmail: user.email,
+              projectId,
               slotId: String(dueSlot.slot_id),
               format: String(dueSlot.format),
               funnelStage: String(dueSlot.funnel_stage || 'TOFU'),
@@ -5954,7 +6233,7 @@ const server = http.createServer(async (req, res) => {
                   hermes_job_ids = ${sql.json(enq.jobs)},
                   media_error = ${enq.error || null},
                   updated_at = NOW()
-              WHERE se_email = ${user.email} AND slot_id = ${dueSlot.slot_id}
+              WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${dueSlot.slot_id}
             `;
           } catch {
             /* ignore */
@@ -5962,7 +6241,7 @@ const server = http.createServer(async (req, res) => {
         })();
       }
 
-      sendJson(res, 200, { ok: true, slots: savedRows, source: 'ai' });
+      sendJson(res, 200, { ok: true, projectId, slots: savedRows, source: 'ai' });
       return;
     }
 
@@ -5984,13 +6263,14 @@ const server = http.createServer(async (req, res) => {
 
       const body = await readJsonBody(req);
       const slotId = String(body.slotId || '');
+      const projectId = normalizeProjectId(body.projectId);
       if (!slotId) {
         sendJson(res, 400, { ok: false, error: 'slotId wajib diisi.' });
         return;
       }
 
       // Guard 1: 1 SE hanya boleh menjalankan 1 kalender konten dalam satu waktu (fokus selesai dulu)
-      const queueBefore = await getQueuePositionInfo(user.email, slotId);
+      const queueBefore = await getQueuePositionInfo(user.email, slotId, projectId);
       if (queueBefore.activeOtherSlotForUser) {
         const active = queueBefore.activeOtherSlotForUser;
         sendJson(res, 409, {
@@ -6007,7 +6287,7 @@ const server = http.createServer(async (req, res) => {
       const sameSlotActive = await sql`
         SELECT COUNT(*)::int AS cnt
         FROM sales_os.media_render_queue
-        WHERE se_email = ${user.email} AND slot_id = ${slotId} AND status IN ('PENDING', 'PROCESSING')
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId} AND status IN ('PENDING', 'PROCESSING')
       `;
       if (Number(sameSlotActive[0]?.cnt || 0) > 0) {
         sendJson(res, 409, {
@@ -6021,18 +6301,19 @@ const server = http.createServer(async (req, res) => {
 
       const existing = await sql`
         SELECT * FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email} AND slot_id = ${slotId}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
         LIMIT 1
       `;
       const row = existing[0];
       const format = String(body.format || row?.format || 'Carousel Edukasi');
-      const title = String(body.title || row?.title || 'Konten The Park Townhouse');
+      const title = String(body.title || row?.title || (projectId === DEFAULT_PROJECT_ID ? 'Konten The Park Townhouse' : 'Konten Proyek'));
       const brief = String(body.brief || row?.brief || '');
       const visualPrompt = String(body.visualPrompt || row?.visual_prompt || brief);
       const durationSeconds = Number(body.durationSeconds ?? row?.duration_seconds ?? 15);
 
       const enq = await enqueueSlotMediaViaHermes({
         seEmail: user.email,
+        projectId,
         slotId,
         format,
         funnelStage: String(body.funnelStage || row?.funnel_stage || 'TOFU'),
@@ -6047,17 +6328,17 @@ const server = http.createServer(async (req, res) => {
           : undefined,
       });
 
-      const queueAfter = await getQueuePositionInfo(user.email, slotId);
+      const queueAfter = await getQueuePositionInfo(user.email, slotId, projectId);
 
       const updated = await sql`
         INSERT INTO sales_os.se_content_slots (
-          se_email, slot_id, format, title, brief, visual_prompt, duration_seconds,
+          se_email, project_id, slot_id, format, title, brief, visual_prompt, duration_seconds,
           media_status, target_media_count, hermes_job_ids, media_urls, media_error, updated_at
         ) VALUES (
-          ${user.email}, ${slotId}, ${format}, ${title}, ${brief}, ${visualPrompt}, ${durationSeconds},
+          ${user.email}, ${projectId}, ${slotId}, ${format}, ${title}, ${brief}, ${visualPrompt}, ${durationSeconds},
           ${enq.ok ? 'GENERATING' : 'FAILED'}, ${enq.targetCount}, ${sql.json(enq.jobs)}, '[]'::jsonb, ${enq.error || null}, NOW()
         )
-        ON CONFLICT (se_email, slot_id) DO UPDATE SET
+        ON CONFLICT (se_email, project_id, slot_id) DO UPDATE SET
           format = EXCLUDED.format,
           title = EXCLUDED.title,
           brief = EXCLUDED.brief,
@@ -6074,6 +6355,7 @@ const server = http.createServer(async (req, res) => {
 
       sendJson(res, enq.ok ? 200 : 500, {
         ok: enq.ok,
+        projectId,
         slot: updated[0],
         queueInfo: queueAfter,
         queuedBehindOthers: queueAfter.itemsAhead > 0,
@@ -6085,18 +6367,19 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/se/content-slots/regenerate-brief' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const slotId = String(body.slotId || '');
+      const projectId = normalizeProjectId(body.projectId);
       if (!slotId) {
         sendJson(res, 400, { ok: false, error: 'slotId wajib diisi.' });
         return;
       }
       const existing = await sql`
         SELECT day_number, slot_order FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email} AND slot_id = ${slotId}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
         LIMIT 1
       `;
       const dayNum = Number(existing[0]?.day_number || 1);
       const slotOrder = Number(existing[0]?.slot_order || 1);
-      const aiSlots = await generateUniqueDaySlotsWithAi(user.email, user.name, dayNum);
+      const aiSlots = await generateUniqueDaySlotsWithAi(user.email, user.name, dayNum, projectId);
       const picked = aiSlots.find((s) => s.slotOrder === slotOrder) || aiSlots[0];
       const updated = await sql`
         UPDATE sales_os.se_content_slots
@@ -6108,7 +6391,7 @@ const server = http.createServer(async (req, res) => {
             cta = ${picked.cta},
             slide_deck = ${sql.json(picked.slideDeck || [])},
             updated_at = NOW()
-        WHERE se_email = ${user.email} AND slot_id = ${slotId}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
         RETURNING *
       `;
       sendJson(res, 200, { ok: true, slot: updated[0], generated: picked });
@@ -6118,6 +6401,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/se/content-slots' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const slotId = String(body.slotId || '');
+      const projectId = normalizeProjectId(body.projectId);
       const status = String(body.status || 'SUDAH_POSTING');
       const postedUrl = String(body.postedUrl || '');
       if (!slotId) {
@@ -6125,14 +6409,14 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       await sql`
-        INSERT INTO sales_os.se_content_slots (se_email, slot_id, status, posted_url, updated_at)
-        VALUES (${user.email}, ${slotId}, ${status}, ${postedUrl}, NOW())
-        ON CONFLICT (se_email, slot_id) DO UPDATE SET
+        INSERT INTO sales_os.se_content_slots (se_email, project_id, slot_id, status, posted_url, updated_at)
+        VALUES (${user.email}, ${projectId}, ${slotId}, ${status}, ${postedUrl}, NOW())
+        ON CONFLICT (se_email, project_id, slot_id) DO UPDATE SET
           status = EXCLUDED.status,
           posted_url = EXCLUDED.posted_url,
           updated_at = NOW()
       `;
-      sendJson(res, 200, { ok: true, slotId, status, postedUrl });
+      sendJson(res, 200, { ok: true, projectId, slotId, status, postedUrl });
       return;
     }
 
@@ -6378,6 +6662,7 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/se/content-slots/publish' && req.method === 'POST') {
       const body = await readJsonBody(req);
       const slotId = String(body.slotId || '');
+      const projectId = normalizeProjectId(body.projectId);
       if (!slotId) {
         sendJson(res, 400, { ok: false, error: 'slotId wajib diisi.' });
         return;
@@ -6385,7 +6670,7 @@ const server = http.createServer(async (req, res) => {
 
       const slotRows = await sql`
         SELECT * FROM sales_os.se_content_slots
-        WHERE se_email = ${user.email} AND slot_id = ${slotId}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
         LIMIT 1
       `;
       const row = slotRows[0];
@@ -6517,7 +6802,7 @@ const server = http.createServer(async (req, res) => {
         SET status = 'SUDAH_POSTING',
             posted_url = CASE WHEN ${finalPostUrl} <> '' THEN ${finalPostUrl} ELSE posted_url END,
             updated_at = NOW()
-        WHERE se_email = ${user.email} AND slot_id = ${slotId}
+        WHERE se_email = ${user.email} AND project_id = ${projectId} AND slot_id = ${slotId}
       `;
 
       sendJson(res, 200, {
@@ -10352,10 +10637,12 @@ const server = http.createServer(async (req, res) => {
         )
       `;
 
-      const [seUsers, dailyNotes, fieldLogs, leadsInRange, smAuditLogs, manualActivities] = await Promise.all([
+      const [seUsers, dailyNotes, fieldLogs, leadsInRange, smAuditLogs, manualActivities, postingsInRange, leadUpdateLogs] = await Promise.all([
         restrictToSelfSe
           ? sql`
-              SELECT email, name, project_id, phone
+              SELECT email, name, project_id, phone, role,
+                     COALESCE(to_jsonb(app_users)->>'staff_code', '') AS staff_code,
+                     COALESCE(to_jsonb(app_users)->>'team_leader_email', '') AS team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND LOWER(email) = LOWER(${user.email})
@@ -10364,7 +10651,9 @@ const server = http.createServer(async (req, res) => {
             `
           : user.role === 'SM'
           ? sql`
-              SELECT email, name, project_id, phone
+              SELECT email, name, project_id, phone, role,
+                     COALESCE(to_jsonb(app_users)->>'staff_code', '') AS staff_code,
+                     COALESCE(to_jsonb(app_users)->>'team_leader_email', '') AS team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
@@ -10373,7 +10662,9 @@ const server = http.createServer(async (req, res) => {
               ORDER BY name ASC
             `
           : sql`
-              SELECT email, name, project_id, phone
+              SELECT email, name, project_id, phone, role,
+                     COALESCE(to_jsonb(app_users)->>'staff_code', '') AS staff_code,
+                     COALESCE(to_jsonb(app_users)->>'team_leader_email', '') AS team_leader_email
               FROM sales_os.app_users
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
@@ -10418,27 +10709,55 @@ const server = http.createServer(async (req, res) => {
             `,
         restrictToSelfSe
           ? sql`
-              SELECT owner_se_email, full_name, unit_interest, source, stage, bant_total, booking_fee_paid, last_activity_at, created_at
-              FROM sales_os.pipeline_leads
-              WHERE tenant_id = ${user.tenantId}
-                AND LOWER(owner_se_email) = LOWER(${user.email})
-                AND COALESCE(validity_status, 'VALID') = 'VALID'
+              SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
+                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
+                     l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
+                     u.role AS owner_role, u.name AS owner_name,
+                     COALESCE(to_jsonb(u)->>'staff_code', '') AS owner_staff_code,
+                     COALESCE(to_jsonb(u)->>'team_leader_email', '') AS team_leader_email,
+                     tl.name AS tl_name, COALESCE(to_jsonb(tl)->>'staff_code', '') AS tl_staff_code,
+                     CASE WHEN l.project_id = 'proj-the-park-01' THEN 'The Park Townhouse Sukoharjo'
+                          ELSE COALESCE(pr.project_name, l.project_id) END AS project_name
+              FROM sales_os.pipeline_leads l
+              LEFT JOIN sales_os.app_users u
+                ON LOWER(u.email) = LOWER(l.owner_se_email) AND u.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.app_users tl
+                ON LOWER(tl.email) = LOWER(COALESCE(to_jsonb(u)->>'team_leader_email', '')) AND tl.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.projects_registry pr
+                ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
+              WHERE l.tenant_id = ${user.tenantId}
+                AND LOWER(l.owner_se_email) = LOWER(${user.email})
+                AND COALESCE(l.validity_status, 'VALID') = 'VALID'
                 AND (
-                  ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                 )
-              ORDER BY COALESCE(last_activity_at, created_at) DESC
+              ORDER BY COALESCE(l.last_activity_at, l.created_at) DESC
             `
           : sql`
-              SELECT owner_se_email, full_name, unit_interest, source, stage, bant_total, booking_fee_paid, last_activity_at, created_at
-              FROM sales_os.pipeline_leads
-              WHERE tenant_id = ${user.tenantId}
-                AND COALESCE(validity_status, 'VALID') = 'VALID'
+              SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
+                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
+                     l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
+                     u.role AS owner_role, u.name AS owner_name,
+                     COALESCE(to_jsonb(u)->>'staff_code', '') AS owner_staff_code,
+                     COALESCE(to_jsonb(u)->>'team_leader_email', '') AS team_leader_email,
+                     tl.name AS tl_name, COALESCE(to_jsonb(tl)->>'staff_code', '') AS tl_staff_code,
+                     CASE WHEN l.project_id = 'proj-the-park-01' THEN 'The Park Townhouse Sukoharjo'
+                          ELSE COALESCE(pr.project_name, l.project_id) END AS project_name
+              FROM sales_os.pipeline_leads l
+              LEFT JOIN sales_os.app_users u
+                ON LOWER(u.email) = LOWER(l.owner_se_email) AND u.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.app_users tl
+                ON LOWER(tl.email) = LOWER(COALESCE(to_jsonb(u)->>'team_leader_email', '')) AND tl.tenant_id = l.tenant_id
+              LEFT JOIN sales_os.projects_registry pr
+                ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
+              WHERE l.tenant_id = ${user.tenantId}
+                AND COALESCE(l.validity_status, 'VALID') = 'VALID'
                 AND (
-                  ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
+                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                 )
-              ORDER BY COALESCE(last_activity_at, created_at) DESC
+              ORDER BY COALESCE(l.last_activity_at, l.created_at) DESC
             `,
         restrictToSelfSe
           ? Promise.resolve([])
@@ -10470,7 +10789,98 @@ const server = http.createServer(async (req, res) => {
                 AND activity_date <= ${endDate}::date
               ORDER BY activity_date DESC, created_at DESC
             `,
+        restrictToSelfSe
+          ? sql`
+              SELECT se_email, report_date, platform, posted_url, title, updated_at
+              FROM sales_os.se_content_slots
+              WHERE LOWER(se_email) = LOWER(${user.email})
+                AND status = 'SUDAH_POSTING'
+                AND COALESCE(report_date, (updated_at AT TIME ZONE 'Asia/Jakarta')::date) >= ${startDate}::date
+                AND COALESCE(report_date, (updated_at AT TIME ZONE 'Asia/Jakarta')::date) <= ${endDate}::date
+                AND COALESCE(posted_url, '') <> ''
+              ORDER BY COALESCE(report_date, (updated_at AT TIME ZONE 'Asia/Jakarta')::date) ASC, updated_at ASC
+            `
+          : sql`
+              SELECT p.se_email, p.report_date, p.platform, p.posted_url, p.title, p.updated_at
+              FROM sales_os.se_content_slots p
+              WHERE p.status = 'SUDAH_POSTING'
+                AND COALESCE(p.report_date, (p.updated_at AT TIME ZONE 'Asia/Jakarta')::date) >= ${startDate}::date
+                AND COALESCE(p.report_date, (p.updated_at AT TIME ZONE 'Asia/Jakarta')::date) <= ${endDate}::date
+                AND COALESCE(p.posted_url, '') <> ''
+                AND EXISTS (
+                  SELECT 1 FROM sales_os.app_users u
+                  WHERE LOWER(u.email) = LOWER(p.se_email) AND u.tenant_id = ${user.tenantId}
+                )
+              ORDER BY COALESCE(p.report_date, (p.updated_at AT TIME ZONE 'Asia/Jakarta')::date) ASC, p.updated_at ASC
+            `,
+        restrictToSelfSe
+          ? Promise.resolve([])
+          : sql`
+              SELECT target_id, summary, created_at
+              FROM sales_os.activity_audit_logs
+              WHERE tenant_id = ${user.tenantId}
+                AND target_entity = 'LEAD'
+                AND action = 'UPDATE'
+                AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date
+                AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
+              ORDER BY created_at DESC
+              LIMIT 500
+            `,
       ]);
+
+      const updatesByLeadId = new Map<string, Array<{ summary: string; createdAt: string }>>();
+      for (const row of leadUpdateLogs as any[]) {
+        const key = String(row.target_id || '');
+        if (!key) continue;
+        const list = updatesByLeadId.get(key) || [];
+        if (list.length < 2) {
+          list.push({ summary: String(row.summary || ''), createdAt: String(row.created_at || '') });
+          updatesByLeadId.set(key, list);
+        }
+      }
+
+      const mapLeadDetail = (l: any) => {
+        const createdDate = l.created_at ? toWibDateStr(new Date(l.created_at)) : '';
+        const isNewInRange = Boolean(createdDate) && createdDate >= startDate && createdDate <= endDate;
+        const tlLabel = l.tl_name
+          ? `${String(l.tl_name)}${l.tl_staff_code ? ` (${String(l.tl_staff_code)})` : ''}`
+          : String(l.team_leader_email || '');
+        return {
+          id: String(l.id || ''),
+          fullName: String(l.full_name || '-'),
+          phone: String(l.phone_wa || ''),
+          address: String(l.domicile || ''),
+          unitInterest: String(l.unit_interest || '-'),
+          source: String(l.source || '-'),
+          stage: String(l.stage || '-'),
+          bantTotal: Number(l.bant_total || 0),
+          createdAt: String(l.created_at || ''),
+          updatedAt: String(l.updated_at || ''),
+          lastActivityAt: String(l.last_activity_at || ''),
+          activityKind: isNewInRange ? 'Prospek masuk' : 'Update Prospek',
+          activityAt: String(isNewInRange ? (l.created_at || '') : (l.last_activity_at || l.updated_at || l.created_at || '')),
+          ownerName: String(l.owner_name || l.owner_se_name || ''),
+          ownerEmail: String(l.owner_se_email || ''),
+          ownerRole: String(l.owner_role || 'SE'),
+          staffCode: String(l.owner_staff_code || ''),
+          teamLeader: tlLabel,
+          projectId: String(l.project_id || ''),
+          projectName: String(l.project_name || l.project_id || ''),
+          paymentScheme: String(l.payment_scheme || ''),
+          notes: String(l.sales_notes || ''),
+          nextAction: String(l.next_action || ''),
+          nextActionDate: l.next_action_date ? String(l.next_action_date).slice(0, 10) : '',
+          updates: updatesByLeadId.get(String(l.id || '')) || [],
+        };
+      };
+
+      const mapPostingDetail = (p: any) => ({
+        platform: String(p.platform || ''),
+        postedUrl: String(p.posted_url || ''),
+        title: String(p.title || ''),
+        reportDate: p.report_date ? String(p.report_date).slice(0, 10) : '',
+        updatedAt: String(p.updated_at || ''),
+      });
 
       const notesByEmail = new Map<string, any>();
       for (const n of dailyNotes) {
@@ -10549,6 +10959,9 @@ const server = http.createServer(async (req, res) => {
           seName: String(se.name || se.email),
           seEmail: email,
           projectId: String(se.project_id || ''),
+          role: String(se.role || 'SE'),
+          staffCode: String(se.staff_code || ''),
+          teamLeader: String(se.team_leader_email || ''),
           checkInAt: checkIn ? String(checkIn.created_at) : null,
           checkOutAt: checkOut ? String(checkOut.created_at) : null,
           gpsCount: gpsLogs.length,
@@ -10574,14 +10987,10 @@ const server = http.createServer(async (req, res) => {
               photoDataUrl: l.photo_data_url ? String(l.photo_data_url) : null,
               createdAt: String(l.created_at || ''),
             })),
-            leads: myLeads.map((l: any) => ({
-              fullName: String(l.full_name || '-'),
-              unitInterest: String(l.unit_interest || '-'),
-              source: String(l.source || '-'),
-              stage: String(l.stage || '-'),
-              bantTotal: Number(l.bant_total || 0),
-              createdAt: String(l.created_at || ''),
-            })),
+            leads: myLeads.map(mapLeadDetail),
+            postings: postingsInRange
+              .filter((p: any) => String(p.se_email || '').toLowerCase() === email)
+              .map(mapPostingDetail),
             dailyNotes: Array.isArray(note.daily_notes_rows) ? note.daily_notes_rows : [],
             manualActivities: manualActivities
               .filter((m: any) => String(m.user_email || '').toLowerCase() === email)
@@ -10632,6 +11041,12 @@ const server = http.createServer(async (req, res) => {
                 ownActivities: smAuditLogs,
                 ownFieldLogs: smOwnLogs,
                 manualActivities: smManualActivities,
+                ownLeads: leadsInRange
+                  .filter((l: any) => String(l.owner_se_email || '').toLowerCase() === user.email.toLowerCase())
+                  .map(mapLeadDetail),
+                ownPostings: postingsInRange
+                  .filter((p: any) => String(p.se_email || '').toLowerCase() === user.email.toLowerCase())
+                  .map(mapPostingDetail),
               },
             }),
         teamTotals,
@@ -12774,6 +13189,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/bank-portal/document' && req.method === 'GET') {
+      if (!(await isBankDashboardEnabled())) {
+        sendJson(res, 403, { ok: false, error: 'Dashboard Bank sedang dinonaktifkan oleh Superadmin TI.' });
+        return;
+      }
       const bankActor = await getBankActorContext(user.email);
       if (!bankActor) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak.' });
@@ -12802,6 +13221,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/bank-portal/review-document' && req.method === 'POST') {
+      if (!(await isBankDashboardEnabled())) {
+        sendJson(res, 403, { ok: false, error: 'Dashboard Bank sedang dinonaktifkan oleh Superadmin TI.' });
+        return;
+      }
       const bankActor = await getBankActorContext(user.email);
       if (!bankActor) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak.' });
@@ -12832,6 +13255,10 @@ const server = http.createServer(async (req, res) => {
 
     // FASE 5: TAHAP KPR BANK, PENGATURAN BANK, STAF (MAKS 3), & ADMIN PLATFORM
     if (pathname === '/api/bank-portal/applications/stage' && req.method === 'POST') {
+      if (!(await isBankDashboardEnabled())) {
+        sendJson(res, 403, { ok: false, error: 'Dashboard Bank sedang dinonaktifkan oleh Superadmin TI.' });
+        return;
+      }
       const bankActor = await getBankActorContext(user.email);
       if (!bankActor) {
         sendJson(res, 403, { ok: false, error: 'Hanya akun Bank/BPR yang boleh memperbarui tahap KPR.' });
@@ -16476,6 +16903,80 @@ async function ensureSeOpsTables(): Promise<void> {
   await sql`
     ALTER TABLE sales_os.media_render_queue
       ADD COLUMN IF NOT EXISTS render_meta JSONB
+  `;
+  // Migration 0067 mirror: isolasi kalender konten & aset per project_id
+  await sql`
+    ALTER TABLE sales_os.se_content_slots
+      ADD COLUMN IF NOT EXISTS project_id TEXT NOT NULL DEFAULT 'the-park-sukoharjo'
+  `;
+  await sql`
+    ALTER TABLE sales_os.media_render_queue
+      ADD COLUMN IF NOT EXISTS project_id TEXT NOT NULL DEFAULT 'the-park-sukoharjo'
+  `;
+  await sql`
+    DO $$
+    DECLARE
+      pk_name TEXT;
+      pk_def TEXT;
+    BEGIN
+      SELECT conname, pg_get_constraintdef(oid)
+        INTO pk_name, pk_def
+        FROM pg_constraint
+       WHERE conrelid = 'sales_os.se_content_slots'::regclass
+         AND contype = 'p'
+       LIMIT 1;
+      IF pk_name IS NOT NULL AND pk_def NOT LIKE '%project_id%' THEN
+        EXECUTE format('ALTER TABLE sales_os.se_content_slots DROP CONSTRAINT %I', pk_name);
+        ALTER TABLE sales_os.se_content_slots
+          ADD CONSTRAINT se_content_slots_pkey PRIMARY KEY (se_email, project_id, slot_id);
+      ELSIF pk_name IS NULL THEN
+        ALTER TABLE sales_os.se_content_slots
+          ADD CONSTRAINT se_content_slots_pkey PRIMARY KEY (se_email, project_id, slot_id);
+      END IF;
+    END $$;
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_se_content_slots_project_day
+      ON sales_os.se_content_slots (se_email, project_id, day_number, slot_order)
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_media_render_queue_project
+      ON sales_os.media_render_queue (se_email, project_id, slot_id, status)
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.project_reference_assets (
+      id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+      project_id TEXT NOT NULL,
+      scene_zone TEXT NOT NULL,
+      file_name TEXT NOT NULL,
+      file_path TEXT NOT NULL,
+      public_url TEXT NOT NULL,
+      extracted_visual_dna TEXT NOT NULL DEFAULT '',
+      orientation TEXT NOT NULL DEFAULT 'portrait',
+      is_active BOOLEAN NOT NULL DEFAULT TRUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_project_reference_assets_project_zone
+      ON sales_os.project_reference_assets (project_id, scene_zone, is_active, created_at DESC)
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.project_brand_kits (
+      project_id TEXT PRIMARY KEY,
+      brand_name TEXT NOT NULL,
+      tagline TEXT NOT NULL DEFAULT '',
+      logo_url TEXT NOT NULL DEFAULT '',
+      logo_file_path TEXT NOT NULL DEFAULT '',
+      primary_hex TEXT NOT NULL DEFAULT '#0B3B2E',
+      accent_hex TEXT NOT NULL DEFAULT '#D4AF37',
+      whatsapp_number TEXT NOT NULL DEFAULT '',
+      whatsapp_name TEXT NOT NULL DEFAULT '',
+      instagram_handle TEXT NOT NULL DEFAULT '',
+      gallery_address TEXT NOT NULL DEFAULT '',
+      price_segment TEXT NOT NULL DEFAULT 'PREMIUM',
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.wa_conversation_turns (

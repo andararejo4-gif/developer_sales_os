@@ -160,14 +160,14 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto", allow_s
     pos = logo_position if logo_position in ("top-left", "top-center", "top-right") else _pick_auto_position(base)
     is_corner = pos in ("top-left", "top-right")
 
-    pad_x = int(W * (0.026 if is_corner else 0.030))
+    pad_x = int(W * (0.024 if is_corner else 0.028))
     pad_y = int(H * (0.011 if is_corner else 0.010))
-    lw = int(W * (0.195 if is_corner else 0.235))
+    lw = int(W * (0.185 if is_corner else 0.220))
     lh = int(lw * raw_logo.height / raw_logo.width)
     pw, ph = lw + pad_x * 2, lh + pad_y * 2
 
-    margin_x = int(W * 0.050)
-    margin_top = int(H * (0.020 if is_corner else 0.014))
+    margin_x = int(W * 0.055)
+    margin_top = int(H * (0.022 if is_corner else 0.016))
     if pos == "top-left":
         x0, bx0, bx1 = margin_x, 0.03, 0.45
     elif pos == "top-right":
@@ -199,11 +199,11 @@ def place_logo(base, logo_path, logo_position="auto", logo_style="auto", allow_s
 
     if style in ("cardless_emerald", "cardless_white"):
         use_logo = tint_logo_emerald(raw_logo) if style == "cardless_emerald" else raw_logo
-        clw = int(W * (0.295 if is_corner else 0.320))
+        clw = int(W * (0.265 if is_corner else 0.295))
         clh = int(clw * use_logo.height / use_logo.width)
         ly = int(H * (0.024 if is_corner else 0.018))
-        min_h = int(H * 0.095)
-        max_h = max(min_h, int(H * 0.125)) if not allow_sky_stretch else max(min_h, headroom(base, bx0, bx1) - ly - int(H * 0.010))
+        min_h = int(H * 0.088)
+        max_h = max(min_h, int(H * 0.115)) if not allow_sky_stretch else max(min_h, headroom(base, bx0, bx1) - ly - int(H * 0.010))
         if clh > max_h:
             clh = max_h
             clw = max(1, int(clh * use_logo.width / use_logo.height))
@@ -329,8 +329,8 @@ def draw_denah_panel(base, cfg, s):
     paths = [cfg.get("denah_lt1"), cfg.get("denah_lt2")]
     labels = ["LANTAI 1", "LANTAI 2"]
     notes = [cfg.get("denah_lt1_text") or "", cfg.get("denah_lt2_text") or ""]
-    top = y_start + int(H * 0.055)
-    avail_h = H - top - 170 * s
+    top = y_start + int(H * 0.050)
+    avail_h = H - top - 140 * s
     card_w = (W * 0.90 - 18 * s) / 2
     d = ImageDraw.Draw(base)
     lf, nf = font(SANS_BOLD, 24 * s), font(SANS, 21 * s)
@@ -362,8 +362,32 @@ def draw_denah_panel(base, cfg, s):
         d.text(((W - text_w(d, title, tf)) / 2, top + card_h + 20 * s), title, font=tf, fill=GOLD_LIGHT)
 
 
+def normalize_to_ig_4x5(img, target_w=1080, target_h=1350):
+    """Paksa ukuran kanvas tepat 4:5 (1080x1350 px) agar 100% pas di IG Carousel & Poster tanpa auto-crop."""
+    w, h = img.size
+    if w == target_w and h == target_h:
+        return img
+    target_ratio = target_w / target_h
+    cur_ratio = w / max(1, h)
+    if abs(cur_ratio - target_ratio) <= 0.015:
+        return img.resize((target_w, target_h), Image.Resampling.LANCZOS)
+    if cur_ratio < target_ratio:
+        # Gambar terlalu tinggi (mis. 3:4): crop vertikal halus dengan bias menjaga footer bawah & logo atas
+        new_h = int(round(w / target_ratio))
+        excess = max(0, h - new_h)
+        top = int(excess * 0.42)
+        cropped = img.crop((0, top, w, min(h, top + new_h)))
+    else:
+        # Gambar terlalu lebar (mis. 1:1): crop kiri-kanan simetris
+        new_w = int(round(h * target_ratio))
+        left = max(0, (w - new_w) // 2)
+        cropped = img.crop((left, 0, min(w, left + new_w), h))
+    return cropped.resize((target_w, target_h), Image.Resampling.LANCZOS)
+
+
 def compose(cfg):
-    base = Image.open(cfg["image_path"]).convert("RGBA")
+    raw = Image.open(cfg["image_path"]).convert("RGBA")
+    base = normalize_to_ig_4x5(raw, 1080, 1350)
     s = base.size[0] / 1080.0
     if cfg.get("layout") == "denah":
         draw_denah_panel(base, cfg, s)

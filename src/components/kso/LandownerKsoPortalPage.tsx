@@ -1309,7 +1309,7 @@ export const LandownerKsoPortalPage: React.FC<{
                         <tr key={s.id}>
                           <td className="py-2.5 px-3 font-bold text-espresso">{s.unit_code}</td>
                           <td className="py-2.5 px-3 text-espresso">
-                            {MILESTONE_LABELS[s.payment_milestone] || s.payment_milestone}
+                            {MILESTONE_LABELS[s.payment_milestone] || (s.payment_milestone || '').replace(/_/g, ' ')}
                           </td>
                           <td className="py-2.5 px-3 text-right text-espresso tabular-nums">
                             {formatIdr(s.gross_inflow)}
@@ -1355,7 +1355,7 @@ export const LandownerKsoPortalPage: React.FC<{
                         )}
                         <div>
                           <p className="text-sm font-bold text-espresso">
-                            {m.milestone_code} · {m.title}
+                            {(m.milestone_code || '').replace(/_/g, ' ')} · {m.title}
                           </p>
                           <p className="text-sm text-warmmuted mt-0.5">
                             Target: {formatDateId(m.target_date)} · Selesai: {formatDateId(m.completed_date)}
@@ -1363,7 +1363,7 @@ export const LandownerKsoPortalPage: React.FC<{
                         </div>
                       </div>
                       <span className="px-3 py-1 rounded-lg bg-white border border-warmborder text-sm font-bold text-espresso self-start sm:self-center">
-                        {LEGAL_STATUS_LABELS[m.status] || m.status}
+                        {LEGAL_STATUS_LABELS[m.status] || (m.status || '').replace(/_/g, ' ')}
                       </span>
                     </div>
                   ))}

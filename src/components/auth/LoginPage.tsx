@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   KeyRound,
+  Loader2,
   Lock,
   LogIn,
   Mail,
@@ -125,220 +126,358 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   };
 
   return (
-    <div className="min-h-dvh bg-white text-espresso grid grid-cols-1 lg:grid-cols-2">
-      {/* PANEL KIRI: Latar putih bersih dengan logo & form login */}
-      <div className="flex flex-col justify-between p-6 sm:p-10 lg:p-14 bg-white">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="size-8 rounded-lg bg-[#0B3D2E] text-[#C6F432] font-extrabold text-xs grid place-items-center">
-              DS
-            </span>
-            <span className="text-sm font-extrabold tracking-tight text-espresso">
-              Developer Sales OS
-            </span>
-          </div>
-          <a
-            href="/"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-warmmuted hover:text-espresso"
-          >
-            <ArrowLeft className="size-3.5" />
-            <span>Beranda</span>
-          </a>
-        </div>
+    <div className="auth-clay-root min-h-dvh text-[#0b2a1f] flex flex-col">
+      {/* Top Bar */}
+      <header className="w-full max-w-[1060px] mx-auto px-4 sm:px-8 pt-5 sm:pt-7 flex items-center justify-between gap-3">
+        <a href="/" className="flex items-center gap-3 min-w-0">
+          <span className="auth-clay-green size-10 rounded-[13px] grid place-items-center text-[13px] font-semibold tracking-wide shrink-0">
+            DS
+          </span>
+          <span className="text-[15px] font-semibold tracking-[-0.015em] text-[#092a1e] truncate">
+            Developer Sales OS
+          </span>
+        </a>
+        <a
+          href="/"
+          className="auth-clay-ghost inline-flex min-h-[44px] items-center gap-2 px-4 text-[13px] font-medium text-[#183b2c] shrink-0"
+        >
+          <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+          <span>Beranda</span>
+        </a>
+      </header>
 
-        <div className="w-full max-w-sm mx-auto my-auto py-8 space-y-6">
-          <div>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-espresso tracking-tight">
-              Selamat Datang Kembali
-            </h1>
-            <p className="text-xs text-warmmuted mt-1.5">
-              {tab === 'staff'
-                ? 'Silakan masukkan detail akun tim developer, bank, atau IT Anda.'
-                : 'Masukkan nomor telepon / WhatsApp yang terdaftar pada dokumen pemesanan.'}
-            </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-gray-100 border border-gray-200">
-            <button
-              type="button"
-              onClick={() => {
-                setTab('staff');
-                setErrorMsg(null);
-              }}
-              className={`py-2 px-3 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors ${
-                tab === 'staff' ? 'bg-white text-espresso shadow-2xs' : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Building2 className="size-3.5" />
-              <span>Tim / Bank</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setTab('customer');
-                setErrorMsg(null);
-              }}
-              className={`py-2 px-3 rounded-lg text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 transition-colors ${
-                tab === 'customer' ? 'bg-white text-espresso shadow-2xs' : 'text-warmmuted hover:text-espresso'
-              }`}
-            >
-              <Phone className="size-3.5" />
-              <span>Pembeli</span>
-            </button>
-          </div>
-
-          {errorMsg && (
-            <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-800 flex items-start gap-2">
-              <AlertCircle className="size-4 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
+      {/* Main Content di atas kanvas gradasi mulus 40% hijau -> 60% putih */}
+      <main className="flex-1 w-full max-w-[1060px] mx-auto px-4 sm:px-8 py-6 sm:py-10 flex items-center">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_440px] items-center gap-7 lg:gap-12 xl:gap-16">
+          {/* Kolom Editorial Kiri (tanpa foto, menyatu dengan gradasi 40% hijau) */}
+          <section className="max-w-[520px] mx-auto lg:mx-0 w-full space-y-5">
+            <div className="space-y-3 text-center lg:text-left">
+              <h2 className="text-[clamp(1.5rem,2.7vw,2.35rem)] font-semibold leading-[1.16] tracking-[-0.025em] text-[#08281d]">
+                Kelola penjualan properti lebih terukur.
+              </h2>
+              <p className="text-[14px] sm:text-[15px] leading-relaxed text-[#355649] max-w-[44ch] mx-auto lg:mx-0">
+                Satu ruang kerja terintegrasi untuk developer, calon pembeli, dan mitra perbankan KPR.
+              </p>
             </div>
-          )}
 
-          {tab === 'staff' && !mfaChallenge && (
-            <form onSubmit={handleStaffSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1.5">Alamat Email</label>
-                <div className="relative">
-                  <Mail className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="nama@perusahaan.co.id"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:border-espresso"
-                  />
-                </div>
+            <div className="hidden md:block auth-clay-editorial rounded-[22px] p-5 sm:p-6">
+              <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4 text-[13px] text-[#17392b]">
+                <li className="flex items-start gap-3.5">
+                  <span className="auth-clay-icon size-10 rounded-[12px] grid place-items-center shrink-0">
+                    <ShieldCheck className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="font-semibold text-[#0b2a1f]">Isolasi Data Per Tenant</div>
+                    <p className="text-[12px] leading-relaxed text-[#446356] mt-0.5">
+                      Setiap proyek dan dokumen pembeli terpisah serta terenkripsi.
+                    </p>
+                  </div>
+                </li>
+                <li className="flex items-start gap-3.5">
+                  <span className="auth-clay-icon size-10 rounded-[12px] grid place-items-center shrink-0">
+                    <Building2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <div className="font-semibold text-[#0b2a1f]">Satu Alur Prospek hingga Akad</div>
+                    <p className="text-[12px] leading-relaxed text-[#446356] mt-0.5">
+                      Sinkron antara tim sales, portal pembeli, dan verifikasi KPR bank.
+                    </p>
+                  </div>
+                </li>
+              </ul>
+            </div>
+          </section>
+
+          {/* Kartu Form Login Utama (bergradasi halus putih -> mint-putih) */}
+          <section className="w-full max-w-[460px] md:max-w-[520px] lg:max-w-none mx-auto auth-clay-surface rounded-[26px] p-5 sm:p-7 lg:p-8">
+            <div className="mb-6">
+              <h1 className="text-[clamp(1.375rem,2vw,1.7rem)] font-semibold leading-tight tracking-[-0.02em] text-[#08281d]">
+                Selamat Datang Kembali
+              </h1>
+              <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#476357] mt-1.5">
+                {tab === 'staff'
+                  ? 'Masuk dengan akun tim developer, mitra bank, atau admin IT.'
+                  : 'Masukkan nomor telepon atau WhatsApp yang terdaftar pada pemesanan.'}
+              </p>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Jenis akun"
+              className="auth-clay-soft grid grid-cols-2 gap-1.5 p-1.5 rounded-[16px] mb-6"
+            >
+              <button
+                type="button"
+                role="tab"
+                id="login-tab-staff"
+                aria-selected={tab === 'staff'}
+                aria-controls="login-panel-staff"
+                onClick={() => {
+                  setTab('staff');
+                  setErrorMsg(null);
+                }}
+                className={`min-h-[44px] px-3 rounded-[12px] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                  tab === 'staff'
+                    ? 'auth-clay-tab-active'
+                    : 'text-[#486357] hover:text-[#0b4a36]'
+                }`}
+              >
+                <Building2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Tim / Bank</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="login-tab-customer"
+                aria-selected={tab === 'customer'}
+                aria-controls="login-panel-customer"
+                onClick={() => {
+                  setTab('customer');
+                  setErrorMsg(null);
+                }}
+                className={`min-h-[44px] px-3 rounded-[12px] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                  tab === 'customer'
+                    ? 'auth-clay-tab-active'
+                    : 'text-[#486357] hover:text-[#0b4a36]'
+                }`}
+              >
+                <Phone className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Pembeli</span>
+              </button>
+            </div>
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="rounded-[14px] border border-[#f0c7c7] bg-[#fdf3f3] px-4 py-3 mb-5 text-[13px] font-medium text-[#8a2626] flex items-start gap-2.5"
+              >
+                <AlertCircle className="size-4 shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                <span className="leading-snug">{errorMsg}</span>
               </div>
+            )}
 
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1.5">Kata Sandi</label>
-                <div className="relative">
-                  <Lock className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type={showPassword ? 'text' : 'password'}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan kata sandi"
-                    className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:border-espresso"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((v) => !v)}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-warmmuted hover:text-espresso cursor-pointer"
+            {tab === 'staff' && !mfaChallenge && (
+              <form
+                id="login-panel-staff"
+                role="tabpanel"
+                aria-labelledby="login-tab-staff"
+                onSubmit={handleStaffSubmit}
+                className="space-y-4"
+              >
+                <div>
+                  <label
+                    htmlFor="login-email"
+                    className="block text-[13px] font-medium text-[#17392b] mb-1.5"
                   >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
+                    Alamat email
+                  </label>
+                  <div className="relative">
+                    <Mail
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      inputMode="email"
+                      enterKeyHint="next"
+                      value={email}
+                      onChange={(e) => setEmail(e.target.value)}
+                      placeholder="nama@perusahaan.co.id"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px]"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#111814] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
-              >
-                <LogIn className="size-4" />
-                <span>{busy ? 'Memproses...' : 'Masuk'}</span>
-              </button>
-
-              <div className="pt-2 text-center text-xs text-warmmuted space-y-1.5">
                 <div>
-                  Belum punya akun developer?{' '}
-                  <a href="/daftar/platinum" className="font-bold text-[#0B3D2E] hover:underline">
-                    Daftar Developer
-                  </a>
+                  <label
+                    htmlFor="login-password"
+                    className="block text-[13px] font-medium text-[#17392b] mb-1.5"
+                  >
+                    Kata sandi
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-password"
+                      type={showPassword ? 'text' : 'password'}
+                      required
+                      autoComplete="current-password"
+                      enterKeyHint="go"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="Masukkan kata sandi"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-12 text-[15px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 size-11 grid place-items-center rounded-[12px] text-[#476357] hover:text-[#0b4a36] hover:bg-[#eef6f2] transition-colors"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="auth-clay-btn w-full min-h-[50px] mt-1 text-[15px] font-medium inline-flex items-center justify-center gap-2"
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <LogIn className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{busy ? 'Memproses...' : 'Masuk ke Workspace'}</span>
+                </button>
+
+                <div className="pt-5 border-t border-[#e1ece6] text-center text-[13px] text-[#476357] space-y-1.5">
+                  <div>
+                    Belum punya akun developer?{' '}
+                    <a
+                      href="/daftar/platinum"
+                      className="inline-block py-1 font-semibold text-[#0d5e43] underline-offset-2 hover:underline"
+                    >
+                      Daftar Developer
+                    </a>
+                  </div>
+                  <div>
+                    <a
+                      href="/bank"
+                      className="inline-block py-1 font-medium text-[#476357] hover:text-[#0b4a36] underline-offset-2 hover:underline"
+                    >
+                      Akses Portal Bank / BPR
+                    </a>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            {tab === 'staff' && mfaChallenge && (
+              <form onSubmit={handleMfaSubmit} className="space-y-4">
+                <div className="auth-clay-soft rounded-[14px] p-4 text-[13px] leading-relaxed text-[#17392b] flex items-start gap-2.5">
+                  <ShieldCheck className="size-4 shrink-0 mt-0.5 text-[#0d5e43]" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Masukkan kode 6 digit Authenticator (2FA) untuk akun Anda.</span>
                 </div>
                 <div>
-                  <a href="/bank" className="font-semibold text-warmmuted hover:text-espresso hover:underline">
-                    Portal Bank / BPR &rarr;
-                  </a>
+                  <label
+                    htmlFor="login-otp"
+                    className="block text-[13px] font-medium text-[#17392b] mb-1.5"
+                  >
+                    Kode 2FA
+                  </label>
+                  <div className="relative">
+                    <KeyRound
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-otp"
+                      type="text"
+                      required
+                      autoComplete="one-time-code"
+                      inputMode="numeric"
+                      enterKeyHint="go"
+                      value={otpCode}
+                      onChange={(e) => setOtpCode(e.target.value)}
+                      placeholder="123456"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px] tracking-[0.2em] font-mono"
+                    />
+                  </div>
                 </div>
-              </div>
-            </form>
-          )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="auth-clay-btn w-full min-h-[50px] text-[15px] font-medium inline-flex items-center justify-center gap-2"
+                >
+                  {busy && <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                  <span>{busy ? 'Memverifikasi...' : 'Verifikasi & Masuk'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMfaChallenge(null);
+                    setErrorMsg(null);
+                  }}
+                  className="auth-clay-ghost w-full min-h-[44px] text-[13px] font-medium text-[#17392b] inline-flex items-center justify-center gap-2"
+                >
+                  <ArrowLeft className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  <span>Kembali ke login</span>
+                </button>
+              </form>
+            )}
 
-          {tab === 'staff' && mfaChallenge && (
-            <form onSubmit={handleMfaSubmit} className="space-y-4">
-              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2">
-                <ShieldCheck className="size-4 shrink-0 mt-0.5" />
-                <span>Masukkan kode 6 digit Authenticator (2FA) untuk akun Anda.</span>
-              </div>
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1.5">Kode 2FA</label>
-                <div className="relative">
-                  <KeyRound className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
-                    required
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="123456"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-300 text-sm tracking-widest font-mono"
-                  />
-                </div>
-              </div>
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#111814] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+            {tab === 'customer' && (
+              <form
+                id="login-panel-customer"
+                role="tabpanel"
+                aria-labelledby="login-tab-customer"
+                onSubmit={handleCustomerSubmit}
+                className="space-y-4"
               >
-                {busy ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
-              </button>
-            </form>
-          )}
-
-          {tab === 'customer' && (
-            <form onSubmit={handleCustomerSubmit} className="space-y-4">
-              <div>
-                <label className="block text-xs font-bold text-espresso mb-1.5">Nomor Telepon / WA</label>
-                <div className="relative">
-                  <Phone className="size-4 text-warmmuted absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="tel"
-                    required
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    placeholder="085712006320 atau +6285712006320"
-                    className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-gray-300 text-sm bg-white focus:outline-none focus:border-espresso"
-                  />
+                <div>
+                  <label
+                    htmlFor="login-phone"
+                    className="block text-[13px] font-medium text-[#17392b] mb-1.5"
+                  >
+                    Nomor telepon / WhatsApp
+                  </label>
+                  <div className="relative">
+                    <Phone
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="login-phone"
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      inputMode="tel"
+                      enterKeyHint="go"
+                      value={phone}
+                      onChange={(e) => setPhone(e.target.value)}
+                      placeholder="085712006320 atau +6285712006320"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px]"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={busy}
-                className="w-full py-2.5 rounded-xl bg-[#111814] text-white text-sm font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer inline-flex items-center justify-center gap-2"
-              >
-                <LogIn className="size-4" />
-                <span>{busy ? 'Mencari Pesanan...' : 'Masuk Portal Pembeli'}</span>
-              </button>
-            </form>
-          )}
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="auth-clay-btn w-full min-h-[50px] text-[15px] font-medium inline-flex items-center justify-center gap-2"
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <LogIn className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{busy ? 'Mencari Pesanan...' : 'Masuk Portal Pembeli'}</span>
+                </button>
+              </form>
+            )}
+          </section>
         </div>
+      </main>
 
-        <div className="text-[11px] text-warmmuted text-center lg:text-left">
-          &copy; {new Date().getFullYear()} Developer Sales OS &middot; Multi-Tenant Property Platform
-        </div>
-      </div>
-
-      {/* PANEL KANAN: Foto arsitektur rumah penuh tanpa gambar orang */}
-      <div className="hidden lg:block relative min-h-dvh overflow-hidden bg-[#0B3D2E]">
-        <img
-          src="/brand/login-house-hero.jpg"
-          alt="Hunian Modern Developer Sales OS"
-          className="absolute inset-0 w-full h-full object-cover"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
-        <div className="relative z-10 h-full flex flex-col justify-end p-12 text-white max-w-xl">
-          <h2 className="text-3xl font-extrabold leading-tight tracking-tight">
-            Kelola penjualan properti lebih terukur.
-          </h2>
-          <p className="text-sm text-white/85 mt-2 leading-relaxed">
-            Satu ekosistem terintegrasi untuk developer, calon pembeli, dan mitra perbankan KPR.
-          </p>
-        </div>
-      </div>
+      <footer className="w-full max-w-[1060px] mx-auto px-4 sm:px-8 pb-6 text-[12px] text-[#527063] text-center lg:text-left">
+        &copy; {new Date().getFullYear()} Developer Sales OS &middot; Multi-Tenant Property Platform
+      </footer>
     </div>
   );
 };

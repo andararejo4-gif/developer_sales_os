@@ -1,0 +1,11 @@
+## hermes | dicari 2026-12-12
+- P-255 (main): Kunci global `flow-api` (`FLOW_PAUSED=true`, `FLOW_ALLOW_PUBLIC=false`), `HERMES_MEDIA_PAUSED=true`, fix `reference_count`, polish poster QC 10/10 — selesai (live di `hades`).
+- P-213: Panel Live Monitor Cloudphone di Hermes (`hades:/opt/hermes-dashboard/cloudphone.py` + `cloudphone.js`, live di `https://hermes.giivepro.com/#/cloudphone`) — selesai.
+- P-210: Perbaikan HTTP 500 workflow & riwayat `video-clipper-agy` di Hermes Control Center (`agents.py`) — selesai.
+- P-141: Registrasi 7 Agent AI Developer Sales OS ke Hermes Control Center — selesai.
+
+## cloudphone | dicari 2026-12-12
+- P-307: Konfirmasi uji Mobile Proxy 4G >3 hari aman tanpa pelanggaran (like, comment, follow) + audit live Hermes & Cloudphone `hades` — selesai.
+- P-213: Uji Mobile Proxy 4G HP fisik (Redmi Note 10S `gost` -> USB `adb forward` -> `ssh -R 10800` -> `proxy-bridge.py` -> `redroid-internal-net` -> `proxy-01` `sing-box` TUN `rmnet_data0` kill-switch -> `phone-01` Headless-Lite `540x960 @10fps`), panel Hermes Cloudphone, playbook `ig_playbook.py` (`uiautomator2` ~14-17 dtk); `phone-01` & `proxy-01` di-stop aman — selesai (siap cek *trust* akun `ur_loverinnn` 10-11+ Des & lanjut playbook/scale).
+- P-202: Blueprint Arsitektur v2.0 100 Cloudphone + Stateless Video Clipper (`docs/cloudphone/arsitektur-server-100-cloudphone-contabo.md`, Contabo VPS 8 vs VPS 12) — selesai.
+- P-201: Audit Cloudphone `hades` (`phone-01..05` Redroid 11) & uji live otomasi IG `phone-01` — selesai.

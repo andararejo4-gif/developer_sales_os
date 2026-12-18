@@ -451,7 +451,7 @@ export const BankSubmissionWorkflowPage: React.FC<BankSubmissionWorkflowPageProp
                   ) : (
                     leads.map((l) => (
                       <option key={l.id} value={l.id}>
-                        {l.full_name} ({l.payment_scheme || 'KPR'}) · {l.unit_interest || '-'}
+                          {l.full_name} ({(l.payment_scheme || 'KPR').replace(/_/g, ' ')}) · {l.unit_interest || '-'}
                       </option>
                     ))
                   )}

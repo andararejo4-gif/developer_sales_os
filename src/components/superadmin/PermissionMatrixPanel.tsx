@@ -430,7 +430,7 @@ export const PermissionMatrixPanel: React.FC = () => {
                     ROLE_BADGE_STYLE[selectedUser.role] || 'bg-sandstone text-espresso border-warmborder'
                   }`}
                 >
-                  {selectedUser.role}
+                  {(selectedUser.role || '').replace(/_/g, ' ')}
                 </span>
               )}
             </div>

@@ -49,11 +49,11 @@ interface MilestoneRow {
 }
 
 const CANONICAL_OPTIONS = [
-  { value: 'pra_booking', label: 'pra_booking (Internal Only)' },
-  { value: 'booking', label: 'booking (Terbit Dokumen)' },
-  { value: 'proses_dp_kpr', label: 'proses_dp_kpr (DP / KPR)' },
-  { value: 'akad_lunas', label: 'akad_lunas (Akad / Lunas)' },
-  { value: 'batal', label: 'batal (Ditutup)' },
+  { value: 'pra_booking', label: 'Pra Booking (Internal Only)' },
+  { value: 'booking', label: 'Booking (Terbit Dokumen)' },
+  { value: 'proses_dp_kpr', label: 'Proses DP / KPR' },
+  { value: 'akad_lunas', label: 'Akad / Lunas' },
+  { value: 'batal', label: 'Batal (Ditutup)' },
 ];
 
 const STATUS_BADGE: Record<string, string> = {
@@ -249,8 +249,8 @@ export const BookingPaymentSchedulePanel: React.FC<{
             {milestones.map((m, idx) => (
               <div key={m.tenant_stage} className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-warmborder bg-cream/40">
                 <div className="min-w-0">
-                  <div className="text-xs font-bold text-espresso truncate">{m.stage_label || m.tenant_stage}</div>
-                  <div className="text-[10px] text-warmmuted font-mono">{m.tenant_stage}</div>
+                  <div className="text-xs font-bold text-espresso truncate">{m.stage_label || m.tenant_stage.replace(/_/g, ' ')}</div>
+                  <div className="text-[10px] text-warmmuted font-mono">{m.tenant_stage.replace(/_/g, ' ')}</div>
                 </div>
                 <select
                   value={m.canonical_milestone}
@@ -279,7 +279,7 @@ export const BookingPaymentSchedulePanel: React.FC<{
         </div>
       ) : bookings.length === 0 ? (
         <div className="bg-white border border-warmborder rounded-2xl p-8 text-center text-xs text-warmmuted">
-          Belum ada dokumen pemesanan yang terbit (<code>booking_document_issued</code>) pada proyek ini.
+          Belum ada dokumen pemesanan yang terbit pada proyek ini.
         </div>
       ) : (
         <div className="space-y-4">
@@ -293,7 +293,7 @@ export const BookingPaymentSchedulePanel: React.FC<{
                       {b.document_number}
                     </span>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-terracotta/10 text-terracotta">
-                      {b.payment_method}
+                      {(b.payment_method || '').replace(/_/g, ' ')}
                     </span>
                     {b.status === 'CANCELLED' && (
                       <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-100 text-rose-800">
