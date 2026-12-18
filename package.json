@@ -19,6 +19,7 @@
     "@fontsource/plus-jakarta-sans": "^5.3.0",
     "@types/qrcode": "^1.5.6",
     "@whiskeysockets/baileys": "^7.0.0-rc14",
+    "bcryptjs": "^3.0.3",
     "docx": "^9.16.0",
     "gsap": "^3.15.1",
     "leaflet": "^1.9.4",

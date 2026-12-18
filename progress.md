@@ -1,10 +1,11 @@
 # Progress Handover Log
 
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
+
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
 ## P-383 | 2026-12-18 | Tampilan akses Portal Bank / BPR
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (deployed ke `hades`)
 - Ubah: `src/components/bank/BankDashboardPage.tsx` (tampilan hijau-putih, formulir responsif berlabel, status pengiriman dan kesalahan)
 - Alasan/keputusan: Samakan akses bank dengan login dan registrasi tanpa mengubah dashboard setelah login.
@@ -12,8 +13,26 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Uji pengajuan bank nyata dengan data yang disetujui.
 - Catatan: Backup file root web di `~/backup-bank-portal-20261218`; tidak membuat pengajuan bank nyata.
 
+## P-379 | 2026-12-18 | Migrasi Lead & Akun Andara ke sales_os + Kompatibilitas Password Bcrypt Legacy
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai
+- Ubah: `server/auth.ts`, `tests/totp-auth-flow.test.ts`, `package.json`, `bun.lock`, `package-lock.json`; data `sales_os.app_users` (+13 akun), `sales_os.pipeline_leads` (+141 lead); deploy `dist-server.mjs` (backup `dist-server.mjs.bak-20261218-bcrypt-legacy`)
+- Alasan/keputusan: 141 lead unik baru (dari 217 legacy; 71 sudah ada di target, 5 duplikat internal digabung catatannya) di-append; 48 lead `ANDARA_MIGRATION` lama tetap di `proj-the-park-01`; lead baru memakai slug kanonik; unowned masuk Lead Pool; 13 akun baru memakai hash bcrypt legacy, 4 akun existing dilewati; fallback bcrypt + rehash scrypt saat login sukses
+- Verifikasi: `bun test tests/totp-auth-flow.test.ts` (7 pass), `bun run typecheck` (lolos), `bun test` (418 pass/4 fail preexisting tak terkait), `bun build` + `node --check`, health API 200 `dbConnected:true`; DB: 259 leads/189 migration/1 pool, 38 app_users/13 baru
+- Berikutnya: koreksi proyek akun ambigu bila perlu (`se3`/`se4`/`tl2` -> `green-gumulan-klaten`, `aweabece`/`eko`/`ilham`/`parti` -> `the-park-sukoharjo`); verifikasi login nyata dengan password legacy pengguna
+- Catatan: `unit_interest` diisi kode unit legacy, `unit_price_idr` dari `nilai_perkiraan`, `cluster_interest` kosong; backup DB `/home/Hades01/backups/sales_os_pre_lead_migration_20261218_111806.sql.gz`
+
+## P-378 | 2026-12-18 | Rapikan Label: Hapus Garis Bawah pada Enum/Tipe/Status di Seluruh Tampilan
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
+- Status: selesai
+- Ubah: `PlatformFeatureFlagsCard`, `PlatformBankControlCard`, `BankDashboardPage`, `BookingPaymentSchedulePanel`, `CustomerPortalPage`, `FilesPaymentsPage`, `CustomerComplaintsPage`, `KsoAgreementAdminPanel`, `LandownerKsoPortalPage`, `CoupledModulesPanel`, `FieldOpsModal`, `SmFieldMonitoringView`, `ItKnowledgeAiPanel`, `RegistrationAndOnboardingWizard`, `PermissionMatrixPanel`, `CompanyAuditLogsModal`, `BankSubmissionWorkflowPage`, `SimplePipelinePage`, `PipelinePage` (ganti `_` jadi spasi pada teks enum/tipe/status yang dirender)
+- Alasan/keputusan: Label mentah `bank_dashboard`, `BANK_SYARIAH`, `SUPERADMIN_IT`, status/tahap enum lebih rapi dibaca; data/kunci API tidak diubah
+- Verifikasi: `rtk bun run typecheck` (lolos)
+- Berikutnya: -
+- Catatan: Hanya tampilan; `feature_key`/enum tetap dipakai apa adanya untuk request, filter, value select, dan key
+
 ## P-377 | 2026-12-17 | [Sync IT-kantor P-370] Fase 5 Portal Pengguna & Bank: Tahap KPR Bank, Pengaturan Bank & Staf (Maks 3), Ringkasan Bank, & Overwrite Superadmin TI
-- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Oleh: Retr0desk(Cerberus/IT-Kantor) — disinkronkan oleh Alexander (Hades/Main)
 - Status: selesai (ter-merge ke `main`; migrasi `0062`–`0066` siap dijalankan saat deploy)
 - Ubah: `db/migrations/0066_bank_stages_and_platform_admin.sql`, `server/bank-portal.ts`, `server/index.ts`, `src/components/bank/BankSettingsAndSummaryPanel.tsx`, `src/components/bank/BankDashboardPage.tsx`, `src/components/superadmin/PlatformBankControlCard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `tests/phase5-bank-governance.test.ts`
 - Alasan/keputusan: Menyelesaikan pelacakan tahap KPR hanya oleh akun bank (fallback `"Tahap KPR"`), pengaturan bank (`is_accepting_submissions`, wilayah, tahap KPR), kelola `BANK_STAFF` maks 3 per bank, blokir tenant, ringkasan bank, verifikasi bank & metrik agregat tanpa dokumen pribadi di `SUPERADMIN_TI` + tombol Overwrite Sementara.
@@ -21,7 +40,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-376 | 2026-12-17 | [Sync IT-kantor P-369] Fase 4 Direktori Bank Global & Dashboard Bank (`/bank`), Multi-Bank KPR, Signed URL 30 Hari, & Fix Tombol Masuk `/login`
-- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Oleh: Retr0desk(Cerberus/IT-Kantor) — disinkronkan oleh Alexander (Hades/Main)
 - Status: selesai (ter-merge ke `main`)
 - Ubah: `db/migrations/0065_bank_directory_and_kpr_review.sql`, `server/bank-portal.ts`, `server/index.ts`, `server/auth.ts`, `src/data.ts`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/bank/BankDashboardPage.tsx`, `src/components/bank/MultiBankDirectoryPanel.tsx`, `src/components/BankSubmissionWorkflowPage.tsx`, `src/components/portal/CustomerPortalPage.tsx`, `src/components/v3/RailNavV3.tsx`, `src/App.tsx`, `tests/rls-bank-isolation.test.ts`
 - Alasan/keputusan: Membangun Direktori Bank/BPR global terverifikasi, role `BANK_STAFF` & `BANK_ADMIN`, pengajuan paralel multi-bank, persetujuan berbagi dokumen KPR oleh pembeli, signed URL 30 hari ber-watermark, review 2 lapis, & perbaikan tombol `Masuk` ke `/login`.
@@ -29,7 +48,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-375 | 2026-12-17 | [Sync IT-kantor P-368] Fase 3 Portal Pengguna: Timeline Progres, Salinan PDF Server, Rekening Resmi, Bukti Transfer, & Pengingat In-App
-- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Oleh: Retr0desk(Cerberus/IT-Kantor) — disinkronkan oleh Alexander (Hades/Main)
 - Status: selesai (ter-merge ke `main`)
 - Ubah: `db/migrations/0064_customer_branding_and_reminders.sql`, `server/customer-portal.ts`, `server/index.ts`, `src/components/portal/CustomerPortalPage.tsx`, `src/components/v3/PublicHomepageV3.tsx`, `tests/customer-portal-phase3.test.ts`
 - Alasan/keputusan: Mengganti `LoginModal` ke `/login`, menambah `tenant_branding` & `reminders` in-app, generator PDF 1.4 read-only di server, upload bukti transfer pembeli, serta petunjuk rekening resmi per tenant.
@@ -37,7 +56,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-374 | 2026-12-17 | [Sync IT-kantor P-367] Fase 2 Portal Pengguna & Bank: Akun Global Pelanggan (Nomor HP), Halaman Login Penuh, Persetujuan Tautan, Enkripsi PII & RLS Ketat
-- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Oleh: Retr0desk(Cerberus/IT-Kantor) — disinkronkan oleh Alexander (Hades/Main)
 - Status: selesai (ter-merge ke `main`)
 - Ubah: `db/migrations/0063_customer_accounts_links_and_rls.sql`, `server/customer-portal.ts`, `server/booking-lifecycle.ts`, `server/index.ts`, `src/components/auth/LoginPage.tsx`, `src/components/portal/CustomerPortalPage.tsx`, `src/App.tsx`, `tests/rls-customer-isolation.test.ts`
 - Alasan/keputusan: Akun global pelanggan berbasis nomor HP E.164, halaman login penuh (`/login` & `/portal/login`), layar persetujuan tautan (`customer_links`), enkripsi NIK & alamat, serta RLS ketat lintas pelanggan & tenant.
@@ -45,7 +64,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-373 | 2026-12-17 | [Sync IT-kantor P-366] Fase 1 Portal Pengguna & Bank: Event `booking_document_issued`, Jadwal Pembayaran, Role `KEUANGAN`, & Feature Flags
-- Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
+- Oleh: Retr0desk(Cerberus/IT-Kantor) — disinkronkan oleh Alexander (Hades/Main)
 - Status: selesai (ter-merge ke `main`)
 - Ubah: `db/migrations/0062_booking_lifecycle_and_payment_schedule.sql`, `server/booking-lifecycle.ts`, `server/index.ts`, `server/auth.ts`, `src/data.ts`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/billing/BookingPaymentSchedulePanel.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/superadmin/PlatformFeatureFlagsCard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `tests/booking-lifecycle.test.ts`
 - Alasan/keputusan: Event `booking_document_issued`, `payment_schedules`, pemetaan milestone kanonik, role `KEUANGAN`, serta `platform_feature_flags` (`customer_portal`, `bank_dashboard`).
@@ -131,7 +150,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-365 | 2026-12-17 | Pilih Penempatan SE Lewat Peta Interaktif + Deteksi Lokasi Sekitar Otomatis (`/api/poi/nearby`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (`GET /api/poi/nearby`), `src/components/PlaybookViewer.tsx`, `src/App.tsx`
 - Alasan/keputusan: Mengganti input manual area/tujuan penempatan SE di Playbook dengan peta Leaflet interaktif untuk SM: klik titik di peta (atau tombol `Pusatkan ke Proyek` / `Pindai Sekitar Titik`) otomatis memanggil `/api/poi/nearby` (Geoapify + cache DB), mengisi nama area, dan memilihkan daftar lokasi sekitar sebagai chip toggle untuk SOP Harian SE.
@@ -139,7 +158,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-364 | 2026-12-17 | Perjelas SOP Harian (Tujuan Lapangan) & Pengaturan Penempatan Lokasi SE oleh SM
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PlaybookViewer.tsx`, `src/App.tsx`, `server/project-intelligence.ts`
 - Alasan/keputusan: SOP Harian sebelumnya hanya 3 langkah singkat (SE) / 1 langkah (role lain) dan tidak merinci lokasi tujuan. Kini SM/TL/Admin/Direksi dapat mengatur area penempatan & daftar titik tujuan wajib SE (default proyek atau per-SE, dengan tombol isi cepat dari `rute_harian`) yang tersimpan di `sales_os.project_stage_outputs` (`playbook.sePlacement`), dan SOP Harian (6 langkah SE, 3–4 langkah role lain) otomatis menampilkan lokasi tujuan tersebut.
@@ -147,7 +166,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-363 | 2026-12-17 | Perbaiki SOP Harian Playbook Kosong (Normalisasi `sopSteps` Server -> `dailySop` Client)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/playbook/playbook-generator.ts` (`importProjectPlaybooks`), `server/project-intelligence.ts` (`buildDynamicPlaybook`)
 - Alasan/keputusan: `server/project-intelligence.ts` menyimpan `sopSteps` di `sales_os.project_stage_outputs` sedangkan `PlaybookViewer.tsx` membaca `dailySop`, sehingga saat data server di-import oleh `importProjectPlaybooks()`, `dailySop` menjadi `undefined` dan tab `SOP Harian` kosong di semua 5 role. Kini `importProjectPlaybooks()` memetakan `sopSteps` -> `dailySop` (plus fallback array kosong) dan `buildDynamicPlaybook()` ikut mengisi `dailySop`.
@@ -155,7 +174,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-362 | 2026-12-17 | Ringkas Sidebar & Menu Mobile: Gabungkan Surat Cinta, Riset Pasar, Target, Kalender, & Rute ke Menu Playbook
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx`, `src/components/mobile/MobileMoreSheet.tsx`
 - Alasan/keputusan: Menghapus item sidebar terpisah (`Riset Pasar`, `Target Penjualan`, `Kalender Konten`, `Surat Cinta Keunggulan`, `Rute Harian`) dari menu SE & Materi/Pengaturan (desktop + mobile `MobileMoreSheet`) karena keenam modul sudah tersedia dalam tab switcher di atas halaman `Playbook`, serta memindahkan tab `Playbook` ke urutan paling awal. Rute URL langsung, `JalurProyek`, dan menu eksternal `Keunggulan Unit` tetap berjalan normal.
@@ -163,7 +182,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-361 | 2026-12-17 | Batasi Auto Lead KPR Hanya untuk Tahap BOOKING / DP_KPR_PROCESS & Sesuai Project ID Asli
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (`GET /api/kpr/applications`)
 - Alasan/keputusan: Sebelumnya semua lead baru (`NEW`) yang `payment_scheme` default-nya `KPR` otomatis masuk ke `bank_applications` sebagai `Auto Lead KPR` (`Analis: Belum ditentukan`) dan menempel ke `projectIdParam` yang sedang dibuka. Kini `LEAD_AUTO` hanya menarik lead pada tahap `DP_KPR_PROCESS` atau `BOOKING` + `KPR`, difilter per `project_id`, dan disimpan memakai `lead.project_id` aslinya.
@@ -200,7 +219,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-357 | 2026-12-16 | Auto-Release Lead ke Lead Pool & Distribusi Round-Robin H-1 Saat SE Dinonaktifkan/Resign
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts`, `server/index.ts`, `src/components/OrgUserManagementPage.tsx`
 - Alasan/keputusan: Saat akun `SE` dinonaktifkan (`is_active = false`) atau dihapus, sesi login dicabut dan seluruh lead aktifnya (`stage NOT IN ('PPJB_AKAD', 'CLOSED_LOST')`) otomatis masuk ke **Lead Pool** (`is_in_pool = TRUE`), sedangkan lead yang sudah memasuki **H-1 janji follow-up** (`next_action_date <= CURRENT_DATE + 1 hari`) langsung didistribusikan merata (**round-robin**) ke `SE` aktif pada tenant/proyek tersebut; sweep H-1 juga berjalan berkala saat `GET /api/pipeline/leads`.
@@ -208,7 +227,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: deploy `dist/` & `dist-server.mjs` (server API) bila siap rilis produksi, lalu lanjutkan script migrasi penuh DB `andara` -> `sales_os` bila diminta.
 
 ## P-356 | 2026-12-16 | Auto-Switch Tab Mitra/Referral Saat Input & Muat Proyek di ReferralProgramPage
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx`
 - Alasan/keputusan: Lead `SALES_PARTNER` pada proyek non-The Park (Tegalyoso, Jomboran, Green Gumulan) sebenarnya tersimpan di `sales_os.referral_leads`, namun tidak tampil karena `activePartnerTab` default ke `'REFERRAL_PARTNER'`. Kini tab otomatis beralih ke `effectivePartnerRole` setelah simpan dan ke tab yang berisi data saat memuat proyek.
@@ -240,7 +259,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: brainstorming & perencanaan arsitektur baru Kalender Konten (mix emosional/edukasi/interaktif/marketing + 1 video/minggu, bersumber dari 99 Surat Cinta The Park Townhouse).
 
 ## P-353 | 2026-12-16 | Sinkronkan Perubahan Desktop ke Tampilan Mobile & Android App
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/settings/ProductSettingsPage.tsx`, `src/App.tsx`
 - Alasan/keputusan: Terapkan revisi desktop ke mobile & Capacitor Android (`server.url`): format `Superadmin TI` & role tanpa `_` di header/sheet mobile, ganti bottom nav `SUPERADMIN_IT` & `SUPERADMIN` dari menu proyek ke menu platform (`Hierarki`, `Buat Akun`, `Multi-Tenant`), perbarui item `MobileMoreSheet` (hapus `30 Unit The Park` & `99 nilai jual`, pindah `Permission Fitur` & `Knowledge AI` ke `IT`, tambah `Laporan Kinerja` untuk `SM`), tampilkan kartu `Audit Log 100%` yang benar di mobile, dan rapikan kolom harga `ProductSettingsPage` di mobile.
@@ -270,7 +289,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: isi env `GOOGLE_DRIVE_CLIENT_ID`, `GOOGLE_DRIVE_CLIENT_SECRET`, & `DRIVE_TOKEN_ENCRYPTION_KEY` di `hades:/home/Hades01/developer-sales-os-api/.env` setelah selesai setup OAuth Google Cloud Console, lalu restart `pm2 developer-sales-os-api --update-env`.
 
 ## P-350 | 2026-12-15 | Server-First Project & Unit State dengan Offline Cache Per Tenant + Auto-Sync
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/projects/projects-data.ts`, `src/App.tsx`
 - Alasan/keputusan: Jangan ambil `projects`/`units`/`activeProjectId` dari `localStorage` global saat startup ketika sudah login; simpan cache offline terisolasi per `tenantId` (`devos_offline_*_v1_<tenantId>`) yang hanya dipakai saat fetch DB gagal/offline, dan sinkronkan otomatis ke `/api/units/sync` saat koneksi kembali.
@@ -278,7 +297,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-349 | 2026-12-15 | Tampilkan Semua Skema Harga di Produk & Harga + Perbaiki Reset Proyek ke The Park
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/settings/ProductSettingsPage.tsx`, `src/lib/db/remote-state.ts`, `src/lib/projects/projects-data.ts`
 - Alasan/keputusan: Tampilkan `Cash Keras`, `Cash 6 Bln`, `Cash 12 Bln`, `Cash 24 Bln` di tabel `Produk & Harga`; kecualikan `devos_active_project_id_v1` dari `hydrateAllRemoteState` agar `JSON.stringify` / nilai global DB tidak menimpa proyek terpilih menjadi `the-park-sukoharjo`, serta bersihkan kutip ganda di `loadSavedProjectId`.
@@ -286,7 +305,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-348 | 2026-12-15 | Tambah Akun SUPERADMIN_IT Baru di Database Produksi
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: Database `sales_os` (`sales_os.app_users` di `contabo-vps`)
 - Alasan/keputusan: Buat akun `SUPERADMIN_IT` (`rentaroukazuki@gmail.com`) dengan hash `scrypt` sesuai `server/auth.ts` (`is_active = TRUE`).
@@ -294,7 +313,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-347 | 2026-12-15 | Ganti Tampilan SUPERADMIN_IT menjadi Superadmin TI & Hilangkan Underscore pada Semua Nama Role
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/ux/labels.ts`, `src/App.tsx`, `src/components/ProfilePage.tsx`, `src/components/operations/R2OperationsWorkbench.tsx`, `src/components/OrgUserManagementPage.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`
 - Alasan/keputusan: Tambah helper `formatRoleDisplay` agar `SUPERADMIN_IT` tampil sebagai `Superadmin TI` dan seluruh kode role bergaris bawah (`DIGITAL_MARKETING`, `SALES_PARTNER`, `REFERRAL_PARTNER`, dll.) tampil tanpa `_` di sidebar, header, profil, filter user, dan hierarki.
@@ -302,7 +321,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-346 | 2026-12-15 | Beri Label Kolom & Hilangkan Kode Fxx di Panel Operasional Terpadu
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/operations/R2OperationsWorkbench.tsx`, `src/components/operations/CoupledModulesPanel.tsx`, `src/components/operations/M02StrategyPanel.tsx`, `src/components/operations/R2ContentSalesKitPanel.tsx`, `src/components/operations/R2CrmFieldPanel.tsx`, `src/components/operations/R3AdsCoachingPanel.tsx`, `src/components/operations/R3CreativeOpsPanel.tsx`, `src/components/operations/R4AutomationPanel.tsx`, `src/components/operations/Final15FeaturesPanel.tsx`
 - Alasan/keputusan: Tambahkan label nama di setiap kolom input/select serta hilangkan awalan kode `F08`–`F96` dan `INT-I12` dari tampilan UI tanpa mengubah key API internal.
@@ -310,7 +329,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-345 | 2026-12-15 | Hapus R2OperationsWorkbench dari Dashboard SUPERADMIN_IT
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (hapus render `<R2OperationsWorkbench />` dari blok `role === 'SUPERADMIN_IT'`; tetap dipertahankan untuk role `IT` developer, `ADMIN`, `SM`, `SE`)
 - Alasan/keputusan: Top-up AIC & 6 Rantai Modul Terhubung bersifat operasional per proyek/tenant, tidak relevan di `SUPERADMIN_IT` internal platform.
@@ -318,7 +337,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-344 | 2026-12-15 | Hapus Kolom Tabel di Audit Log 100% IT Developer
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (hapus kolom `Tabel` beserta mapping `tabel: 'sales_os'` pada tabel `Audit Log 100%` di dashboard `IT`)
 - Alasan/keputusan: Permintaan user menghilangkan kolom `TABEL` yang hanya menampilkan nilai statis `sales_os`; isolasi tenant sudah terkunci di backend (`WHERE tenant_id = ${user.tenantId}` pada `/api/dashboard/summary` & `/api/company/audit-logs`).
@@ -326,7 +345,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-343 | 2026-12-15 | Hapus Knowledge AI Terpusat dari Superadmin IT & Pisahkan Daftar User Per Tenant
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/App.tsx`, `src/components/OrgUserManagementPage.tsx` (hapus `ItKnowledgeAiPanel` & menu Knowledge AI Terpusat dari `SUPERADMIN_IT`; ubah subtitle & kelompokkan daftar user per tenant pada `OrgUserManagementPage` untuk platform superadmin)
 - Alasan/keputusan: Superadmin IT mengelola level platform lintas tenant, bukan materi brosur proyek tertentu, dan daftar user lintas tenant perlu dipisahkan per developer/tenant.
@@ -334,7 +353,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-342 | 2026-12-15 | Pisahkan Personel Perusahaan di Luar Proyek, Pilih Tenant di Buat Akun, & Pindah Permission Fitur ke IT Developer
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (pisahkan `DIREKSI`/`ADMIN`/`IT`/`DIGITAL_MARKETING` ke section `Manajemen & Tim Inti Perusahaan` langsung di bawah Developer, di luar list proyek; hapus `Permission Fitur` dari Superadmin IT), `src/App.tsx` (pindah `PermissionMatrixPanel` + menu `Permission Fitur Pengguna` ke `role === 'IT'` per developer, hapus menu `Permission Fitur` dari `SUPERADMIN_IT`), `src/components/OrgUserManagementPage.tsx` (tambah dropdown `Developer / Tenant Tujuan` semua tenant, filter proyek per tenant terpilih, filter & badge tenant di tabel user)
 - Alasan/keputusan: pisahkan wewenang Superadmin IT platform vs IT per developer, tampilkan manajemen perusahaan di level developer, dan dukung pembuatan akun lintas semua tenant
@@ -342,7 +361,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-341 | 2026-12-15 | Hilangkan Mode Sederhana & Tautan Proyek "The Park" pada Superadmin / Superadmin IT
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/ux/nav-config.ts` (hapus `'SUPERADMIN'` & `'SUPERADMIN_IT'` dari `SIMPLE_LAYOUT_ROLES` agar selalu memakai Mode Lanjutan tanpa tombol `Kembali ke Tampilan Sederhana`), `src/App.tsx` (kirim `projectName="Platform Developer Sales OS"` ke `R2OperationsWorkbench` milik `SUPERADMIN_IT` agar tidak tertaut ke `The Park Townhouse Sukoharjo`)
 - Alasan/keputusan: `SUPERADMIN_IT` & `SUPERADMIN` mengelola platform Developer Sales OS lintas developer, berbeda dengan IT per developer
@@ -350,7 +369,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-340 | 2026-12-15 | Kecualikan Akun AI Team Leader (Autonomous) dari Daftar Absen Tim Hari Ini
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (`/api/today-tasks`: tambah filter `isAiBotAccount` pada `teamMembersForSummary` agar akun AI Team Leader / Autonomous tidak masuk `teamAttendanceList`)
 - Alasan/keputusan: akun AI bukan personel lapangan sehingga tidak perlu dihitung dalam daftar & rasio absensi tim
@@ -358,7 +377,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-339 | 2026-12-15 | Pisahkan Halaman Laporan Mandiri & Urutkan Tab Absen & Tim (Absen Dulu, lalu Tim & Kinerja)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (render `?tab=laporan` sebagai halaman mandiri tanpa tab switcher Absen/Tim di atasnya; pada halaman Absen & Tim tampilkan hanya 2 tab dengan urutan `Absen & GPS Saya` lebih dulu lalu `Tim & Kinerja SE`), `src/lib/ux/nav-config.ts` (`teamSm` default ke `tab: 'absen'`)
 - Alasan/keputusan: pisahkan halaman Laporan agar tidak tergabung dengan tab Absen & Tim, dan dahulukan tab Absen sebelum Tim & Kinerja SE
@@ -366,7 +385,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-338 | 2026-12-15 | Fix Bug Role SUPERADMIN_IT Nyangkut/Berubah ke DIREKSI akibat Sisa Impersonator Backup
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (bersihkan `devos_impersonator_backup` jika sesi aktif adalah `SUPERADMIN_IT`/`SUPERADMIN` dan hanya kirim header `X-Impersonate-*` di `syncMe` bila `isImpersonating()` bernilai true), `server/auth.ts` (abaikan header `X-Impersonate-*` bila `impEmail === row.email` agar tidak jatuh ke fallback role `DIREKSI`)
 - Alasan/keputusan: sisa `devos_impersonator_backup` di `localStorage` membuat `syncMe` mengirim `X-Impersonate-Email` milik `SUPERADMIN_IT` sendiri sehingga server fallback mengembalikan `role: 'DIREKSI'`
@@ -374,7 +393,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-337 | 2026-12-15 | Bedakan Halaman Laporan (/kinerja-se?tab=laporan) dengan Laporan Kinerja Tim & SM
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (tambah tab & tampilan khusus `activeTab === 'laporan'` di `activeView === 'kinerja_se'` berisi ringkasan KPI Tim & SM + `<SmDailyReportPanel />`, terpisah dari `Tim & Kinerja SE` dan `Absen & GPS Saya`)
 - Alasan/keputusan: menu `Laporan` (`/kinerja-se?tab=laporan`) sebelumnya menampilkan halaman yang sama persis dengan `Absen & Tim`
@@ -382,7 +401,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-336 | 2026-12-15 | Tambah Rekam Suara & Salin Laporan WA (Call Report) di Pipeline Mode Sederhana
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/simple/SimplePipelinePage.tsx` (tambah `Rekam Suara ke Catatan` via `SpeechRecognition` `id-ID` pada modal Edit Lead, perbesar textarea `Catatan Sales` ke `rows={4}` `min-h-[112px]`, dan tambah tombol `Salin Laporan WA` di modal Detail & modal Edit Lead)
 - Alasan/keputusan: samakan fitur rekam suara & salin laporan call report di halaman Pipeline Tim Mode Sederhana dengan Mode Lanjutan
@@ -390,7 +409,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-335 | 2026-12-15 | Tambah Tab "Absen & GPS Saya" di Halaman "Absen & Tim" (/kinerja-se) untuk SM/Admin
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (tambah tab switcher `Tim & Kinerja SE` | `Absen & GPS Saya` + tombol `Absen Sekarang` pada `activeView === 'kinerja_se'`, merender `<FieldOpsModal variant="page" initialTab="absen" />` saat tab `absen` aktif)
 - Alasan/keputusan: menu `Absen & Tim` milik SM sebelumnya hanya menampilkan pantauan tim SE tanpa fitur absen pribadi SM
@@ -398,7 +417,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-334 | 2026-12-15 | Ganti Label "Surat Cinta 99 Keunggulan" Menjadi "Surat Cinta Keunggulan" & Hitungan Poin Dinamis
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/LoveLetterViewerModal.tsx`, `src/components/JalurProyek.tsx`, `src/App.tsx`, `src/lib/ux/nav-config.ts`, `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/CommandPalette.tsx`, `src/components/DireksiMultiProjectView.tsx`, `src/components/Hero.tsx`, `src/components/KnowledgeBaseViewer.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/lib/love-letter/docx-exporter.ts`, `src/lib/love-letter/html-exporter.ts`, `src/lib/love-letter/validator.ts`
 - Alasan/keputusan: hapus janji angka 99 di UI, export Word/HTML, dan validator; tampilkan jumlah poin aktual (`points.length`) seadanya tanpa memaksakan 99 jika fakta proyek lebih sedikit
@@ -406,7 +425,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-333 | 2026-12-15 | Fix Crash "Cannot read properties of undefined (reading 'map')" di PlaybookViewer
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PlaybookViewer.tsx` (tambah guard `Array.isArray(...)` pada `dailySop`, `bantCriteria`, `qualificationQuestions`, `kpiMetrics` serta optional chaining `reverseFunnelTargets`)
 - Alasan/keputusan: cegah white-screen / error boundary saat membuka `/playbook?tab=sop` bila payload playbook hasil DB/AI memiliki properti array yang belum terisi
@@ -414,7 +433,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-332 | 2026-12-15 | Fix Tombol Simpan Dokumen Stuck "Mengunggah..." di Jalur Proyek
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/JalurProyek.tsx` (`handleSaveProjectDocs`: hapus `setIsSavingDocs(true)` yang memblokir tombol dengan `await generateProjectIntelligenceStages(projectId)`; langsung tutup modal setelah upload dokumen selesai dan jalankan `generateProjectIntelligenceStages` di background)
 - Alasan/keputusan: setelah file terunggah, UI sebelumnya menahan `isSavingDocs=true` ("Mengunggah...") selama AI generate 5 tahap di server
@@ -422,7 +441,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-331 | 2026-12-15 | Tambah Adapter Geoapify Places v2 di Lookup POI
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/poi-lookup.ts` (tambah `fetchNearbyPoisFromGeoapify` via `api.geoapify.com/v2/places` dengan `GEOAPIFY_API_KEY` + simpan ke `sales_os.poi_cache`, fallback otomatis ke Photon & Overpass)
 - Alasan/keputusan: pakai Geoapify Free tier (3.000 credit/hari tanpa kartu kredit) karena Google Cloud Billing menolak kartu debit (`OR_BACR2_59`)
@@ -430,7 +449,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: isi `GEOAPIFY_API_KEY` di `.env` VPS setelah user membuat API key di `myprojects.geoapify.com`
 
 ## P-330 | 2026-12-15 | Tambah Adapter Google Places API (New) + Cache DB PostgreSQL di Lookup POI
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/poi-lookup.ts` (tambah `sales_os.poi_cache` persisten TTL 30 hari, adapter `fetchNearbyPoisFromGoogle` via `places.googleapis.com/v1/places:searchNearby` dengan `FieldMask` Pro agar hemat di kuota gratis 5.000/bln, fallback ke Photon & Overpass jika key kosong/error)
 - Alasan/keputusan: data POI fasilitas sekitar proyek lebih akurat untuk Indonesia tanpa terblokir Overpass dan hanya hit API 1x per koordinat proyek
@@ -438,7 +457,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: pastikan `Places API (New)` & billing Google Cloud sudah aktif karena tes langsung ke API key saat ini mengembalikan `403 PERMISSION_DENIED`
 
 ## P-329 | 2026-12-15 | Fix Error Postgres "could not determine data type of parameter (2)" saat Simpan Dokumen Vault
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (`PATCH /api/vault/documents`: ganti `CASE WHEN ${nextStatus} IS NOT NULL THEN ${user.name} ELSE reviewed_by END` menjadi `COALESCE(${nextStatus ? user.name : null}::text, reviewed_by)`)
 - Alasan/keputusan: parameter `$2` (`${nextStatus}`) pada ekspresi `IS NOT NULL` tanpa cast membuat PostgreSQL gagal menentukan tipe data parameter saat update dokumen vault
@@ -446,7 +465,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-328 | 2026-12-15 | Prioritaskan Photon API (Bebas Blokir Overpass VPS) & Hilangkan Hardcode Peta GPS Sukoharjo
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/poi-lookup.ts` (prioritaskan `photon.komoot.io` 0.15s sebelum fallback `OVERPASS_MIRRORS` timeout singkat 4s karena `maps.mail.ru`/`overpass-api.de` timeout & `kumi` HTTP 500 dari VPS), `src/components/field/GpsLiveRadarMap.tsx` & `src/components/FieldOpsModal.tsx` (kirim & sinkronkan `projectCenter` proyek aktif, hapus label pin hardcode `"The Park (Proyek)"`, filter `osm_poi.json` <= 25 km dari pusat proyek aktif)
 - Alasan/keputusan: atasi lookup POI lambat/terblokir Overpass di VPS dan peta radar GPS yang selalu mengarah ke Sukoharjo untuk semua proyek
@@ -454,7 +473,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-327 | 2026-12-15 | Izinkan Role SM / SALES_MANAGER Mengubah Aturan Komisi & Mitra Eksternal
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (izinkan `SM` & `SALES_MANAGER` pada `PUT /api/partner-config`), `src/components/CommissionSettingsModal.tsx` & `src/components/simple/SimpleCommissionCrudPage.tsx` (buka akses edit & simpan aturan komisi/mitra untuk `SM` / `SALES_MANAGER`)
 - Alasan/keputusan: SM juga dapat mengubah aturan komisi cara pembayaran maupun tarif Mitra/Referral tanpa terkunci "Khusus Superadmin Platform / IT"
@@ -462,7 +481,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-326 | 2026-12-15 | Pisahkan Card Khusus Mitra (1,5%) & Referral (1%) dari Pagu Internal 3,5% di Pengaturan Komisi
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/simple/SimpleCommissionCrudPage.tsx` (skema internal cukup SE/TL/SM dalam pagu 3,5% + info sisa porsi SE saat Mitra closing; tambah card khusus `Komisi Mitra (Sales Partner) & Referral (%)` 1,5% & 1%), `src/components/CommissionSettingsModal.tsx` & `src/lib/foundations/partner-scheme-config.ts` (default `salesPartner` 1,5% & `referralPartner` 1%)
 - Alasan/keputusan: cegah tabrakan angka Mitra 1,5% dengan pagu internal 3,5% (`4% / 3,5%`) saat disimpan di Mode Sederhana, serta selaraskan default Referral 1%
@@ -470,7 +489,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-325 | 2026-12-14 | Render Form Edit & Isi Manual Inline di Dalam Kartu Lead
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PipelinePage.tsx` (ekstrak form ke `renderLeadFormSection()`, render inline di dalam kartu lead saat `editingLeadId === lead.id`, hapus `window.scrollTo({ top: 0 })` di `openEditLead` ganti ke `scrollIntoView({ block: 'nearest' })`)
 - Alasan/keputusan: saat klik `Edit` atau `Isi manual` pada lead di tengah/bawah daftar, form langsung muncul di kartu lead tersebut tanpa scroll ke atas halaman; input lead baru tetap di atas
@@ -478,7 +497,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-324 | 2026-12-14 | Gabungkan Rekam Suara & Salin Laporan WA ke Form Edit Lead dan Hapus Panel Call Report Duplikat
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PipelinePage.tsx` (hapus `<LeadCallReportPanel />` duplikat, tambah tombol `Rekam Suara ke Catatan` ke `formNotes`, perluas textarea catatan `rows={4}` `min-h-[112px]`, tambah tombol `Salin Laporan WA` di action bar form Edit & Lengkapi Data Lead)
 - Alasan/keputusan: hindari duplikasi dan ketidaksinkronan antara Call Report dan `Catatan Kebutuhan, Anggaran & Konteks Prospek *` yang dibaca AI
@@ -486,7 +505,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-323 | 2026-12-14 | Tambah Kolom Domisili Lead & Status Lead Valid + Bintang Merah `*` di Call Report
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `src/components/pipeline/LeadCallReportPanel.tsx` (tambahkan input *Domisili Lead* & indikator *Status Kelengkapan Lead Valid* di dalam form Call Report dengan tanda bintang merah `*` & border merah bila belum lengkap), `server/index.ts` (`PATCH /api/pipeline/leads/call-report` ikut menyinkronkan `domicile` ke `sales_os.pipeline_leads`).
 - Alasan/keputusan: sebelumnya banner peringatan menyebut `Domisili Lead, Kelengkapan Lead Valid`, namun kedua kolom tersebut belum terlihat di dalam form Call Report sehingga membingungkan user.
@@ -494,7 +513,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-322 | 2026-12-14 | Perbesar Tinggi Kolom Deskripsi Call Report di Desktop (+50%)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `src/components/pipeline/LeadCallReportPanel.tsx` (ubah `<textarea>` *Deskripsi & Hasil Awal Lead* dari `rows={2}` menjadi `rows={4}` dengan `min-h-[84px] md:min-h-[126px] resize-y`).
 - Alasan/keputusan: di layar desktop kolom deskripsi 2 baris terlalu sempit untuk membaca riwayat & hasil awal prospek.
@@ -502,7 +521,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-321 | 2026-12-14 | Fix Kontras Dark Theme Bubble Chat WA & Textarea Draf di `PipelinePage`
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `src/components/PipelinePage.tsx` (ubah teks bubble customer dari `text-[#111B21]` -> `text-espresso`, header `text-emerald-700`, border `border-warmborder`, serta kunci `backgroundColor: 'transparent'` & `color: '#111B21'` pada `<textarea>` draf di dalam bubble hijau `#DCF8C6`).
 - Alasan/keputusan: di dark theme, `.bg-white` diubah menjadi `#1c1a17` dan `textarea` diubah menjadi latar gelap sementara `text-[#111B21]` tetap hitam sehingga teks pesan customer tidak terbaca.
@@ -510,7 +529,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-320 | 2026-12-14 | Fix Call Report Reset Setelah Simpan (JSONB Native Object & String Fallback)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `server/index.ts` (simpan `call_report` sebagai `(${jsonText}::text)::jsonb` native object di `PATCH /api/pipeline/leads/call-report`, kembalikan `call_report` objek langsung di respons `lead`, dan parse `l.call_report` pada `GET /api/pipeline/leads`), `src/components/pipeline/LeadCallReportPanel.tsx` (`parseCallReportObject` untuk decode string JSON bila ada, serta sinkron `onSaved` menjaga `call_report` tetap terisi).
 - Alasan/keputusan: sebelumnya `postgres.js` menyimpan `call_report` sebagai string JSON ter-encode sehingga `typeof lead.call_report === 'object'` bernilai `false` dan `useEffect` mengosongkan kembali kolom Call Report setelah klik Simpan.
@@ -518,7 +537,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: refresh browser pada `/pipeline` — data Call Report yang sudah tersimpan di DB (`Takadakeluarga`, dll.) akan langsung muncul dan tidak reset lagi saat disimpan.
 
 ## P-319 | 2026-12-14 | Fix Crash `Cannot read properties of undefined (reading 'trim')` saat Generate Surat Cinta
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/project-intelligence.ts` (`mapDbUnitsToOnboardingUnits` mengembalikan field `unit`, `tipe`, `lt`, `lb`, `keras`, `tempo24`, `kpr`, `status` sesuai interface `OnboardingExtractedUnit`, bukan `unitCode`/`unitType`), `server/love-letter-generator.ts` (aman terhadap `null`/`undefined` pada `.trim()`).
 - Alasan/keputusan: `mapDbUnitsToOnboardingUnits` mengembalikan `unitCode` sehingga `u.unit.trim()` di `buildGroundedLoveLetterPoints` throw `Cannot read properties of undefined (reading 'trim')` untuk setiap proyek yang memiliki unit di DB.
@@ -526,7 +545,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-318 | 2026-12-14 | Fix Timeout Overpass `maps.mail.ru` (9s -> 15s) & Error State Regenerate Surat Cinta
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/poi-lookup.ts` (naikkan timeout `maps.mail.ru` dari `9s` menjadi `15s` karena query area Klaten membutuhkan ±9.8s, hapus `overpass-api.de` yang diblokir permanen, dan perpanjang `CACHE_TTL_MS` jadi 6 jam), `src/components/LoveLetterViewerModal.tsx` (tampilkan `regenError` & indikator loading jika regenerasi gagal).
 - Alasan/keputusan: timeout 9s memutus request Overpass `maps.mail.ru` tepat sebelum selesai (±9.8s), menyebabkan `generate-stages` lambat/gagal dan `Surat Cinta` terus mengulang *Menyusun...* setiap dibuka.
@@ -566,7 +585,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: review hasil visual 2 slide di `Downloads\`; bila siap produksi, jalankan migrasi `0059`/`0060` + deploy frontend `IT-kantor` dan aktifkan `FLOW_PAUSED=false` / `HERMES_MEDIA_PAUSED=false`.
 
 ## P-314 | 2026-12-14 | Fix Payload JSONB String `pipeline-stages` yang Menyebabkan Surat Cinta & Stage Tampil Kosong
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `server/index.ts` (parse `row.payload` JSON string pada `GET /api/tenant/projects/pipeline-stages` agar tidak dikembalikan `{}`), `src/lib/projects/project-stages.ts` (parse `raw.payload` JSON string di `normalizeState`), `src/components/LoveLetterViewerModal.tsx` (arahkan tombol *Generate 99 Keunggulan Proyek Ini* ke `handleRegenerateFromDocs()` untuk proyek non-Park).
 - Alasan/keputusan: `postgres.js` menyimpan `payload` JSONB sebagai JSON string ter-encode sehingga `typeof row.payload === 'object'` bernilai `false` dan API mengembalikan `payload: {}` meskipun 33 KB data `surat_cinta_99` sudah tersimpan di DB.
@@ -574,7 +593,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: refresh browser pada `/surat-cinta` untuk melihat 99 poin yang sudah tersimpan di DB.
 
 ## P-313 | 2026-12-14 | Fix Kontras Dark Theme (`bg-[#FBF9F5]`), Hardcode The Park di Playbook/Rute/Kalender, & Jalur Proyek
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `src/components/PlaybookViewer.tsx`, `src/components/DailyRouteViewer.tsx`, `src/components/JalurProyek.tsx`, `src/components/MarketResearchViewer.tsx`, `src/components/CrmPipelineView.tsx`, `src/components/SuperadminPanel.tsx` (ganti `bg-[#FBF9F5]` -> `bg-sandstone` agar terbaca di dark mode), `src/components/PlaybookViewer.tsx` (ganti skrip & skenario latihan hardcoded The Park/Jombor/RS Indriati menjadi dinamis mengikuti `projectName`), `src/components/DailyRouteViewer.tsx` (hapus fallback `generateDailyRoutePlan` The Park untuk proyek non-Park & bersihkan `localStorage` basi), `src/components/ContentCalendarViewer.tsx` (cek seluruh slot di `isStaleCalendarForProject`), `src/components/JalurProyek.tsx` (auto-hidrasi 8 tahap jika `states` kosong agar tidak tampil *Belum ada jalur proyek*).
 - Alasan/keputusan: di mode gelap latar `bg-[#FBF9F5]` membuat teks terang tidak terbaca, serta template The Park sempat muncul sekilas atau di tab skrip/rute proyek lain.
@@ -582,7 +601,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: verifikasi di browser pada proyek Puri Alam Gayamprit setelah deploy.
 
 ## P-312 | 2026-12-14 | Fix Overpass Mirror Banned & Cache Basi Surat Cinta (Puri Alam Gayamprit / Multi-Proyek)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (sedang push & deploy ke `contabo-vps`)
 - Ubah: `server/poi-lookup.ts` (gunakan fallback mirror Overpass `maps.mail.ru/osm/tools/overpass/api/interpreter` & `overpass.kumi.systems` karena `overpass-api.de` memblokir IP server, serta hanya cache hasil non-kosong), `src/components/LoveLetterViewerModal.tsx` (cek `isStaleParkTemplate` di seluruh poin & bersihkan `localStorage` basi agar landmark Solo Baru/RSUD Ir. Soekarno tidak tampil).
 - Alasan/keputusan: `overpass-api.de` mengembalikan ban permanen sehingga POI riil (seperti RSUP dr. Soeradji Tirtonegoro Klaten) kosong dan UI masih menampilkan cache `localStorage` template lama.
@@ -590,7 +609,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: uji ulang generate Surat Cinta & Riset Pasar pada Puri Alam Gayamprit setelah deploy.
 
 ## P-311 | 2026-12-14 | Gabungkan Auto DB + Input Manual pada Item Canvassing & Posting Pribadi (Laporan Harian SE)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (terverifikasi lokal, belum di-push/deploy)
 - Ubah: `server/index.ts` (item #4 Canvassing menggabungkan `autoCanvassingContacts`/`autoCanvassingBrochures`/`autoCanvassingLeads` dari `se_custom_routes`, `se_field_logs`, `daily_manual_activities`, & `pipeline_leads` + input manual `se_daily_notes`; item #5 Posting Pribadi menggabungkan `se_content_slots` berstatus `SUDAH_POSTING` & `daily_manual_activities` + input manual `se_daily_notes`), `src/App.tsx` (label `AUTO + INPUT DB` pada item #4 & #5 di tabel Laporan Harian SE).
 - Alasan/keputusan: agar realisasi Canvassing dan Posting Pribadi otomatis terhitung dari aktivitas nyata di database sekaligus tetap bisa ditambah/koreksi manual lewat tombol `-` / `+`.
@@ -598,7 +617,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` bila siap.
 
 ## P-310 | 2026-12-14 | Call Report Per Lead (Rekam Suara, Ringkas AI, Penanda Kolom Kosong, & Salin WA)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (terverifikasi lokal, belum di-push/deploy)
 - Ubah: `db/migrations/0060_lead_call_reports.sql` (kolom `call_report JSONB` di `sales_os.pipeline_leads`), `server/ai-engine.ts` (`summarizeCallReportWithAi` + fallback deterministik), `server/index.ts` (`POST /api/pipeline/leads/call-report/ai-summarize` & `PATCH /api/pipeline/leads/call-report`), `src/components/pipeline/LeadCallReportPanel.tsx` (panel Call Report per lead dengan konteks *Perkenalan/WhatsApp/Survei Lapangan*, rekam suara Web Speech `id-ID` + input teks, ringkas AI ke kolom identitas/waktu respons/hasil/status/skema bayar/kendala/tindak lanjut, badge penanda & bintang merah kolom penting kosong, tombol simpan DB, & salin format WA), `src/components/PipelinePage.tsx`.
 - Alasan/keputusan: memudahkan evaluasi kualitas lead & kecepatan respons SE di lapangan dengan alur praktis cerita alami -> rangkuman AI -> salin ke WA.
@@ -606,7 +625,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` untuk uji coba lapangan bila siap.
 
 ## P-309 | 2026-12-12 | Fix Kontras Dark Theme Badge `-200` (`TOFU`/`MOFU`/`BOFU`) di Kalender Konten
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (terverifikasi lokal, belum di-push/deploy)
 - Ubah: `src/index.css` (tambahkan override `html.dark` untuk kelas `bg-*-200` seperti `bg-amber-200`, `bg-emerald-200`, `bg-orange-200`, dll. serta `.text-orange-950`/`.text-yellow-950`), `src/components/ContentCalendarViewer.tsx` (tambahkan border tipis pada badge `TOFU`/`MOFU`/`BOFU`).
 - Alasan/keputusan: sebelumnya `text-amber-950`/`text-emerald-950` diubah jadi terang di `html.dark`, tetapi background `bg-amber-200/70` & `bg-emerald-200/70` tetap terang sehingga teks pill tidak terbaca di mode gelap.
@@ -614,7 +633,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: push ke `IT-kantor` dan deploy ke `contabo-vps` bila diminta.
 
 ## P-308 | 2026-12-12 | Pilihan Cara Bayar Auto-Debit 3 Bulan vs Sekali Bayar di UI Billing & Checkout
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (terverifikasi lokal, siap disambungkan tim ke API Midtrans Subscriptions)
 - Ubah: `src/components/billing/TransactionsInvoicesPage.tsx` (tambah pilihan *Bayar Manual per 3 Bulan (Midtrans Snap)* vs *Auto-Debit Otomatis per 3 Bulan (Midtrans Recurring — Kartu Kredit / GoPay)* di modal konfirmasi paket, beserta pengiriman `billingCycleMode` & `autoDebitChannel` ke `POST /api/billing/subscribe-plan`), `src/components/PaymentCheckoutPage.tsx` (tambah info skema langganan per 3 bulan & auto-debit Midtrans pada invoice `PLAN_SUBSCRIPTION`).
 - Alasan/keputusan: memastikan antarmuka cara bayar sudah siap mendukung skema auto-debit per 3 bulan sebelum tim menyambungkan API Midtrans Subscriptions (`/v1/subscriptions`).
@@ -622,7 +641,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: tim menyambungkan backend API Midtrans Subscriptions / Tokenization (`credit_card` & `gopay`), atau deploy frontend ke `contabo-vps` bila diminta.
 
 ## P-307 | 2026-12-12 | Tombol & Halaman Khusus Batalkan Langganan SaaS Developer
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `db/migrations/0059_subscription_cancellations.sql` (tabel `sales_os.subscription_cancellations` & kolom `auto_renew`, `cancel_requested_at`, `cancel_reason_code`, `cancel_reason_note` di `sales_os.tenants`), `server/index.ts` (`POST /api/billing/cancel-subscription` + metadata `autoRenew`/`cancelRequestedAt` di `GET /api/billing/summary`), `src/lib/navigation/router.ts` (rute `cancel_subscription` -> `/batalkan-langganan`), `src/components/billing/CancelSubscriptionPage.tsx` (halaman khusus pilihan alasan, input teks keterangan, tombol batal, & modal konfirmasi ulang), `src/components/billing/TransactionsInvoicesPage.tsx` (section & tombol *Batalkan Langganan* di paling bawah tab *Pembayaran Paket & Fitur Layanan* setelah tabel invoice), `src/App.tsx`.
 - Alasan/keputusan: sebelumnya belum ada alur pembatalan langganan mandiri untuk developer; perpanjangan otomatis dihentikan tanpa memutus akses sebelum masa aktif berakhir (`plan_expires_at`).
@@ -630,7 +649,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: push ke `IT-kantor` bila diperlukan.
 
 ## P-306 | 2026-12-12 | Sinkronisasi `IT-kantor` + Perbaikan Flow & UI Tampilan Sederhana (SE, TL, SM, DM), Full CRUD, & Integrasi Unit Produk Pipeline (`5754631`..`35b9d1d`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (live di `hades` & push `origin/main`; Tampilan Lengkap/Mode Lanjutan tidak diubah)
 - Ubah:
   - Sinkronisasi repo: merge fast-forward `origin/IT-kantor` (`2f1d111`, 45 commit s.d. `P-305`) ke `main` tanpa konflik.
@@ -644,7 +663,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: uji lapangan akun demo & 1-2 pengguna per role (target Brief 25 Des 2026).
 
 ## P-305 | 2026-12-11 | Sinkronisasi Otomatis CRM/Pipeline <-> Status Unit & Pop-up Portal Landowner (Tanpa PII)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/kso.ts` (`syncPipelineLeadToUnitStatus` & `getKsoProjectSiteplan` mengembalikan `buyerStage`, `activeLeadsCount`, `activeLeadsPreview`, dan `pipelineSummary` tanpa PII), `server/index.ts` (panggil `syncPipelineLeadToUnitStatus` di `POST`/`PATCH /api/pipeline/leads`), `src/components/kso/KsoAgreementAdminPanel.tsx` (auto-pilih lead Pipeline saat unit dipilih di form termin), `src/components/kso/LandownerKsoPortalPage.tsx` (tampilkan tahap CRM/Pipeline & daftar prospek aktif kavling tanpa no. HP/email).
 - Alasan/keputusan: perubahan tahap lead di Pipeline (`BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`/`CLOSED_WON`) otomatis mengubah status unit & tampil real-time di Portal Pemilik Lahan tanpa membuka data pribadi.
@@ -652,7 +671,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-304 | 2026-12-11 | Hubungkan Catat Termin KSO (SM/Admin) ke Lead Pipeline
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/kso.ts` (`getKsoProjectSiteplan` mengembalikan `leadOptions` untuk non-Landowner, & `recordKsoSettlement` menerima `leadId`/`buyerName` lalu menyinkronkan `unit_interest` & `stage` di `sales_os.pipeline_leads`), `server/index.ts` (teruskan `leadId` & `buyerName` pada `POST /api/v2/kso/settlements`), `src/components/kso/KsoAgreementAdminPanel.tsx` (dropdown *Pilih pembeli atau lead dari Pipeline* pada form *2. Catat Termin Bagi Hasil*).
 - Alasan/keputusan: saat SM/Admin mencatat mutasi KSO, nama pembeli/lead dari Pipeline langsung terhubung ke kavling dan tampil di pop-up Portal Pemilik Lahan (tanpa PII).
@@ -660,7 +679,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-303 | 2026-12-11 | Pop-up Interaktif Detail Kavling (Desktop & Mobile) di Portal Landowner
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (`handleSelectUnit` selalu membuka modal pop-up detail kavling baik di desktop maupun mobile, dilengkapi indeks `Kavling X dari Y` serta tombol navigasi *Kavling Sebelumnya* / *Kavling Berikutnya*).
 - Alasan/keputusan: sebelumnya di layar desktop pop-up tidak muncul saat kavling diklik (hanya memperbarui panel kanan), sehingga kurang interaktif.
@@ -668,7 +687,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-302 | 2026-12-11 | Fix Kontras Mode Gelap Banner & Tabel `SalesTargetViewer`
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/SalesTargetViewer.tsx` (ganti latar body `bg-[#FBF9F5]` -> `bg-sandstone`, banner otoritas `bg-amber-50/80`/`bg-stone-100` -> `bg-white border-terracotta/40`, dan header/sel tabel `bg-amber-50/*` -> `bg-sandstone/*` agar teks `text-espresso` & `text-warmmuted` terbaca jelas di dark theme).
 - Alasan/keputusan: di mode gelap, latar statis krem/amber terang membuat teks terang di dalam banner *Wewenang Pengaturan Skenario: Sales Manager (SM)* tidak terlihat.
@@ -676,7 +695,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-301 | 2026-12-11 | Fix Playbook/Kalender/Rute/Kompetitor `the-park-sukoharjo` & Tambah Fitur Atur Jatah Kavling KSO
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy bersama `P-300` ke `contabo-vps`)
 - Ubah: `src/components/ContentCalendarViewer.tsx`, `src/components/PlaybookViewer.tsx`, `src/components/DailyRouteViewer.tsx` (cek ID `the-park-sukoharjo` || `proj-the-park-01` agar proyek *The Park* tidak dianggap stale/kosong), `src/components/MarketResearchViewer.tsx` (tab *Kompetitor* menampilkan seluruh kompetitor meski filter radius di tab *Fasilitas Publik* aktif), `server/kso.ts` (`upsertKsoUnitAllocation`), `server/index.ts` (`POST /api/v2/kso/unit-allocations` + audit log), `src/components/kso/KsoAgreementAdminPanel.tsx` (bagian *4. Atur Jatah Kavling Pemilik Lahan (Jatah Anda)* untuk SM/Admin/Direksi).
 - Alasan/keputusan: proyek *The Park* memakai ID `the-park-sukoharjo` (bukan `proj-the-park-01`), sehingga sebelumnya terhapus oleh guard stale dan role `SE` tidak bisa generate ulang; tab *Kompetitor* juga ikut terfilter oleh radius tab sebelah; dan SM/Admin kini bisa menandai unit *Jatah Anda* di portal KSO.
@@ -684,7 +703,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-300 | 2026-12-11 | Tampilkan Nama Pembeli / Lead (Tanpa No. HP / PII) saat Unit Diklik di Portal Landowner
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/kso.ts` (`getKsoProjectSiteplan` ikut membaca `applicant_name` dari `bank_applications` & `full_name`/`owner_se_name` dari `pipeline_leads` untuk unit yang sudah `Dipesan`/`Terjual`, tanpa mengembalikan `phone_wa`, email, atau alamat), `src/components/kso/LandownerKsoPortalPage.tsx` (tampilkan *Nama Pembeli / Lead* & *Sales Penanggung Jawab* pada panel Detail Kavling saat unit non-tersedia diklik).
 - Alasan/keputusan: pemilik lahan perlu mengetahui nama lead/pembeli pada kavling yang dipesan/terjual tanpa membuka nomor HP maupun data pribadi lainnya.
@@ -692,7 +711,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-299 | 2026-12-11 | Hapus Teks `Hitungan: 15% bersih (...)` & `Rumus:` di Portal Landowner
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (hapus baris `Hitungan: {unitFormula}` di kartu *Bagian Anda* pada panel Detail Kavling, hapus `· Rumus: {formulaSummary}` pada footer cetak, serta bersihkan variabel `formulaSummary` & `unitFormula`).
 - Alasan/keputusan: sesuai permintaan user untuk menghilangkan keterangan rumus/hitungan persentase dari dashboard Landowner.
@@ -700,7 +719,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-298 | 2026-12-11 | Hapus Flash Dummy `INITIAL_HIERARCHY_DATA` Saat Refresh `ItCommandCenterDashboard`
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (inisialisasi `hierarchyData` ke `[]` + `loadingHierarchy = true`, tampilkan indikator muat DB alih-alih merender dummy *PT Graha Mandiri Propertindo* / *The Park* saat fetch berjalan).
 - Alasan/keputusan: sebelumnya `useState(INITIAL_HIERARCHY_DATA)` membuat data dummy muncul sekilas setiap kali halaman di-refresh sebelum API `/api/superadmin/hierarchy` selesai.
@@ -708,7 +727,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-297 | 2026-12-11 | Auto-Sinkronkan Role Sesi dari `/api/auth/me` Saat Refresh / Fokus Tab
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/App.tsx` (tambah `useEffect` memanggil `GET /api/auth/me` saat mount/fokus tab untuk menyinkronkan `role`, `name`, `tenantId`, & `projectId` ke `authSession` dan `localStorage`).
 - Alasan/keputusan: sebelumnya `localStorage` menyimpan `role` lama (`SALES_PARTNER`) hingga user logout manual, sehingga akun yang baru diubah menjadi `DIREKSI` di DB tetap membuka Dashboard Sales Partner.
@@ -716,7 +735,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-296 | 2026-12-11 | Fix Kontras Kartu Terpilih Modal `Override Paket Langganan Developer`
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (ganti latar kartu terpilih dari `bg-purple-50/70` ke token adaptif tema `bg-sandstone border-purple-500 ring-2 ring-purple-500/40`).
 - Alasan/keputusan: pada mode gelap, `bg-purple-50/70` tetap terang sementara `text-espresso`/`text-warmmuted` berwarna terang sehingga teks di kartu terpilih tidak terbaca.
@@ -724,7 +743,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-295 | 2026-12-11 | Fix `SUPERADMIN_IT` Berubah Jadi `SE` Saat Edit/Hapus User (`X-Impersonate-Tenant`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (hapus header `X-Impersonate-Tenant` pada `PATCH`/`DELETE /api/org/users`, kirim `tenantId` lewat body/query), `server/auth.ts` (`deleteTenantUser` mendukung `tenantIdOverride` untuk `SUPERADMIN`/`SUPERADMIN_IT`), `server/index.ts` (teruskan query `tenantId` ke `deleteTenantUser`).
 - Alasan/keputusan: di `server/auth.ts`, mengirim `X-Impersonate-Tenant` tanpa `X-Impersonate-Email` membuat auth meng-impersonate user pertama di tenant tersebut (`Raka Pratama` · `SE`), sehingga ditolak dengan *Tidak memiliki akses mengubah data user.*.
@@ -732,7 +751,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-294 | 2026-12-11 | Hapus Badge `Bagi Hasil Bersih` & `Alokasi Lahan` di Header Portal Landowner
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (hapus badge `{schemeLabel}` dan `Alokasi Lahan ...` di header Portal KSO serta konstanta `SCHEME_LABELS` yang tidak terpakai).
 - Alasan/keputusan: sesuai permintaan user agar header Portal Pemilik Lahan lebih ringkas hanya menampilkan badge `Read-Only Portal KSO`.
@@ -740,7 +759,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-293 | 2026-12-11 | Hapus Teks `Rumus: 15% bersih (...)` pada Kartu `Bagian Anda` Portal Landowner
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/kso/LandownerKsoPortalPage.tsx` (hapus teks `Rumus: {formulaSummary}.` pada state kosong kartu *Bagian Anda*, menyisakan `Belum ada penjualan.`).
 - Alasan/keputusan: sesuai permintaan user agar kartu *Bagian Anda* lebih bersih tanpa keterangan rumus tersebut.
@@ -748,7 +767,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-292 | 2026-12-11 | Persist Edit & Hapus User `ItCommandCenterDashboard` ke Backend (`PATCH`/`DELETE /api/org/users`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/superadmin/ItCommandCenterDashboard.tsx` (`handleSaveUser` & `handleDeleteUser` kini memanggil `PATCH`/`DELETE /api/org/users` dengan header `Authorization` + `X-Impersonate-Tenant`), `server/auth.ts` (`updateTenantUser` menerima `tenantId` opsional untuk `SUPERADMIN`/`SUPERADMIN_IT`), `server/index.ts` (teruskan `body.tenantId` ke `updateTenantUser`).
 - Alasan/keputusan: sebelumnya *Edit Akun* & *Hapus Akun* di panel *Hierarki Tenant & Support* hanya mengubah state React di memori browser tanpa memanggil API, sehingga kembali ke role lama (`SALES_PARTNER`) saat refresh.
@@ -756,7 +775,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-291 | 2026-12-11 | Bersihkan Hash `#section` Saat Navigasi & Jangan Paksa `dashboard` di Rute Non-Dashboard
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/lib/navigation/router.ts` (`navigateToView` menghapus `url.hash` saat berpindah ke view selain `dashboard`/`today`), `src/App.tsx` (efek `window.location.hash` saat mount hanya memaksa `setActiveView('dashboard')` jika pathname berada di `dashboard`/`today`).
 - Alasan/keputusan: sebelumnya `#eskalasi-persetujuan` terbawa ke `/program-referral#eskalasi-persetujuan` dan membuat efek hash mount menarik halaman kembali ke `Dashboard DIREKSI` meski URL `/program-referral`.
@@ -764,7 +783,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-290 | 2026-12-11 | Samakan Menu `Mitra & Program Referral` di Sidebar Mode Lanjutan `DIREKSI`
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/App.tsx` (tambahkan tombol `Mitra & Program Referral` -> `openView('referral')` di blok `{role === 'DIREKSI' && (...)}` pada `renderSidebarNav()`).
 - Alasan/keputusan: pada mode sederhana (`SimpleSidebarNav`) role `DIREKSI` memiliki menu `Mitra`, sedangkan pada mode lanjutan (`renderSidebarNav()`) menu tersebut terlewat.
@@ -772,7 +791,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-289 | 2026-12-11 | Hapus Duplikasi Menu `KSO Pemilik Lahan` di Sidebar `DIREKSI`
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/App.tsx` (hapus tombol `KSO Pemilik Lahan` duplikat di blok `{role === 'DIREKSI' && (...)}` pada `renderSidebarNav()`).
 - Alasan/keputusan: di blok sidebar `DIREKSI`, `KSO Pemilik Lahan` muncul dua kali (sebelum dan sesudah `Jalur Proyek (8 Tahap)`).
@@ -780,7 +799,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-288 | 2026-12-11 | Siteplan & Simulator KPR Dinamis di `KnowledgeBaseViewer` (Hapus Hardcode 35 Unit / Nagoya-Osaka-Tokyo)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/KnowledgeBaseViewer.tsx` (perbaiki fetch `/api/units?projectId=...` membaca `json.data` dengan header `Authorization: Bearer`, serta render *Siteplan & Denah Tipe Unit* dan dropdown *Pilih Tipe Unit* Simulator KPR secara dinamis dari unit proyek aktif di DB).
 - Alasan/keputusan: `/api/units` mengembalikan `json.data` (bukan `json.units`) dan memerlukan token Bearer, sedangkan kartu 3 cluster (*Nagoya/Osaka/Tokyo*) di tab `Siteplan & KPR` sebelumnya masih JSX statis sehingga muncul pada *Green Gumulan* dan proyek lainnya.
@@ -788,7 +807,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-287 | 2026-12-11 | Batalkan Mutasi KSO & Kembalikan Status Unit dengan Modal Konfirmasi (SM/Admin)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/kso.ts` (`revertKsoSettlement` menghapus mutasi dan menghitung ulang status `project_units` menjadi `AVAILABLE`/`BOOKING`/`SOLD`), `server/index.ts` (`DELETE /api/v2/kso/settlements/:id` + audit log), `src/components/kso/KsoAgreementAdminPanel.tsx` (daftar *Riwayat Mutasi Bagi Hasil*, tombol *Balikkan Status*, & modal konfirmasi sebelum eksekusi), DB produksi (`DELETE 4` mutasi test + `UPDATE 2` unit `Nagoya A.08` & `Nagoya A.09` kembali ke `AVAILABLE`).
 - Alasan/keputusan: memudahkan SM/Admin/Direksi membatalkan salah input termin KSO dan mengembalikan status kavling secara aman dengan konfirmasi eksplisit.
@@ -796,7 +815,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-286 | 2026-12-11 | Sinkronkan Status Unit (`BOOKING`/`SOLD`) saat Catat Termin KSO & Auto-Refresh Portal Landowner
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `server/kso.ts` (`recordKsoSettlement` otomatis memperbarui `sales_os.project_units.status` menjadi `SOLD` untuk `KPR_DISBURSEMENT`/`PAID` atau `BOOKING` untuk `BOOKING`/`DP`/`CASH_TERMIN` tanpa menurunkan status `SOLD`), `src/components/kso/LandownerKsoPortalPage.tsx` (tambah listener `focus`/`visibilitychange` untuk auto-refresh summary, siteplan, settlements, & milestones saat berpindah tab).
 - Alasan/keputusan: sebelumnya `recordKsoSettlement` hanya menulis ke `kso_settlements` tanpa memperbarui status kavling di `project_units`, sehingga kartu *Unit Terjual / Dipesan*, *Total Penjualan*, *Bagian Anda*, dan *Peta Kavling* di Portal Pemilik Lahan tetap `0` / `Tersedia`.
@@ -804,7 +823,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-285 | 2026-12-11 | Notifikasi Inline & Floating Toast pada Catat Mutasi & Progres Legalitas KSO
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/kso/KsoAgreementAdminPanel.tsx` (tambahkan `settlementNotice` & `milestoneNotice` inline di bawah tombol submit masing-masing form, `catch` error handling, state loading `Menyimpan...`, serta floating toast sukses/error fixed di `bottom-20 sm:bottom-6` agar selalu terlihat di mobile).
 - Alasan/keputusan: sebelumnya `toast` hanya muncul di bagian paling atas halaman sehingga tidak terlihat saat user mengisi form **2. Catat Termin Bagi Hasil** di layar mobile, dan error jaringan tidak tertangkap.
@@ -812,7 +831,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-284 | 2026-12-11 | Format Pemisah Ribuan Titik (`50.000.000`) pada Input Nominal Dana Masuk KSO
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/kso/KsoAgreementAdminPanel.tsx` (ubah input `Dana masuk bruto` dari `type="number"` menjadi `type="text"` `inputMode="numeric"` berformat `Intl.NumberFormat('id-ID')` + prefix `Rp`, sambil tetap menyimpan angka numerik ke state `settlementGross`).
 - Alasan/keputusan: angka `50000000` sulit dibaca sekilas; pemisah ribuan titik (`50.000.000`) mencegah salah ketik nol.
@@ -820,7 +839,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-283 | 2026-12-11 | Tampilkan `KSO Pemilik Lahan` di Menu Lainnya Mobile (`MobileMoreSheet.tsx`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-deploy ke `contabo-vps`)
 - Ubah: `src/components/mobile/MobileMoreSheet.tsx` (tambahkan `onOpenKso` & item menu `KSO Pemilik Lahan` di `defaultProjectMenuItems` serta untuk role `DIREKSI`, `SUPERADMIN`, `SUPERADMIN_IT`), `src/App.tsx` (kirim handler `onOpenKso: () => openView('kso')` ke `MobileMoreSheet`).
 - Alasan/keputusan: pada tampilan mobile (`Menu Lainnya` drawer), `MobileMoreSheet` memiliki daftar menu terpisah dari `SimpleSidebarNav` dan sebelumnya belum memuat menu `KSO Pemilik Lahan`.
@@ -828,7 +847,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-282 | 2026-12-11 | Tampilkan Menu `KSO Pemilik Lahan` di SimpleSidebarNav (`nav-config.ts`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (siap deploy `contabo-vps`)
 - Ubah: `src/lib/ux/nav-config.ts` (tambahkan `ITEM.kso` berlabel `KSO Pemilik Lahan` ke bagian `more` untuk role `SM`/`SALES_MANAGER`, `ADMIN`/`IT`, `DIREKSI`, dan `SUPERADMIN`/`SUPERADMIN_IT`).
 - Alasan/keputusan: `ITEM.kso` sebelumnya hanya terdefinisi di kamus `ITEM` tetapi belum dimasukkan ke `getUxNavForRole()` sehingga pengguna mode sederhana tidak melihat menu `KSO Pemilik Lahan` di sidebar.
@@ -836,7 +855,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: deploy `P-280` + `P-281` + `P-282` ke `contabo-vps`.
 
 ## P-281 | 2026-12-11 | Pertahankan Proyek Pilihan Terakhir saat Refresh (Fix `loadSavedProjectId`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (siap deploy `contabo-vps`)
 - Ubah: `src/lib/projects/projects-data.ts` (`loadSavedProjectId` langsung mengembalikan ID proyek tersimpan di `localStorage` tanpa memfilternya terhadap daftar proyek statis `loadAllProjects()`), `tests/projects-data.test.ts` (tambah uji persistensi ID proyek DB non-seed seperti `green-gumulan`).
 - Alasan/keputusan: sebelumnya `loadSavedProjectId()` menolak ID proyek dari PostgreSQL yang tidak ada di `COMPANY_PROJECTS` statis, sehingga setiap refresh halaman langsung jatuh balik ke `the-park-sukoharjo` dan menimpa pilihan terakhir user.
@@ -844,7 +863,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: deploy `P-280` + `P-281` ke `contabo-vps`.
 
 ## P-281 | 2026-12-11 | Pertahankan Proyek Pilihan Terakhir saat Refresh (Fix `loadSavedProjectId`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (siap deploy `contabo-vps`)
 - Ubah: `src/lib/projects/projects-data.ts` (`loadSavedProjectId` langsung mengembalikan ID proyek tersimpan di `localStorage` tanpa memfilternya terhadap daftar proyek statis `loadAllProjects()`), `tests/projects-data.test.ts` (tambah uji persistensi ID proyek DB non-seed seperti `green-gumulan`).
 - Alasan/keputusan: sebelumnya `loadSavedProjectId()` menolak ID proyek dari PostgreSQL yang tidak ada di `COMPANY_PROJECTS` statis, sehingga setiap refresh halaman langsung jatuh balik ke `the-park-sukoharjo` dan menimpa pilihan terakhir user.
@@ -852,7 +871,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: deploy `P-280` + `P-281` ke `contabo-vps`.
 
 ## P-280 | 2026-12-11 | Hapus Hardcode *The Park* di Kalender Konten, Playbook 5 Peran, Rute Harian, KB, & Pipeline
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (siap deploy `contabo-vps`)
 - Ubah: `server/project-intelligence.ts` (`buildDynamicContentCalendar`, `buildDynamicDailyRoutes`, `buildDynamicPlaybookByRole`), `server/index.ts` (`POST /api/tenant/projects/generate-stages` kini men-generate & menyimpan seluruh 5 tahap ke `project_stage_outputs`), `src/lib/projects/project-stages.ts`, `src/components/JalurProyek.tsx`, `src/components/ContentCalendarViewer.tsx`, `src/components/DailyRouteViewer.tsx`, `src/components/PlaybookViewer.tsx`, `src/components/KnowledgeBaseViewer.tsx`, `src/components/PipelinePage.tsx`, `tests/project-intelligence.test.ts`.
 - Alasan/keputusan: proyek non-The Park (seperti *Green Gumulan*, *Jomboran*) sebelumnya jatuh ke template *The Park / Solo Baru / RS Indriati / Nagoya-Osaka-Tokyo* di tahap 5–7, Knowledge Base, dan draft WA Pipeline. Kini seluruhnya di-generate dari DB proyek, unit, koordinat cluster, dan POI OSM, serta viewer otomatis men-generate ulang bila cache lama masih berisi template *The Park*.
@@ -860,7 +879,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: konfirmasi deploy `P-280` (backend + frontend) ke `contabo-vps`.
 
 ## P-279 | 2026-12-10 | Fix HTTP 500 `generate-stages` (Nama Kolom SQL `project_type`, `cluster`, `price_cash`) & Hapus Fallback Template Palsu Surat Cinta
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & siap deploy `contabo-vps`)
 - Ubah: `server/index.ts` (perbaiki query `POST /api/tenant/projects/generate-stages` dari `p.segment`/`cluster_name`/`price_cash_keras` menjadi kolom DB nyata `p.project_type AS segment`, `cluster AS cluster_name`, `price_cash AS price_cash_keras`, `COALESCE(NULLIF(p.location_label, ''), p.city)`, & `JSON.parse(JSON.stringify(...))` sebelum `sql.json`), `src/components/LoveLetterViewerModal.tsx` (hapus fallback `initProjectLoveLetter` yang mengkloning template *The Park* untuk proyek non-The Park saat data server belum tersedia).
 - Alasan/keputusan: query `p.segment` di `projects_registry` memicu `column p.segment does not exist` (HTTP 500 di Nginx access log), sehingga `Simpan Dokumen` di *Jomboran* dan *Green Gumulan* gagal menyimpan `surat_cinta_99` & `riset_pasar` lalu menampilkan fallback template *The Park* (`Pakuwon Mall Jomboran`).
@@ -868,7 +887,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: uji `Simpan Dokumen` / `/surat-cinta` di *Griya Andara Jomboran* & *Green Gumulan* setelah deploy.
 
 ## P-278 | 2026-12-10 | Tampilkan Keterangan Batas Maksimal 15 MB & Format Berkas pada Modal Dokumen Proyek
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
 - Ubah: `src/components/JalurProyek.tsx` (tambahkan label `Maks. ukuran berkas 15 MB` di header modal *Dokumen & Parameter Proyek*, serta `PDF/PNG/JPG/WEBP (Maks. 15 MB)` pada Brosur dan `XLSX/CSV/PDF (Maks. 15 MB)` pada Pricelist sesuai `PROJECT_DOC_MAX_BYTES` server).
 - Alasan/keputusan: memudahkan user mengetahui batas ukuran maksimal file sebelum mengunggah dokumen proyek.
@@ -876,7 +895,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-277 | 2026-12-10 | Fix Double-Encode JSONB `cluster_coords` di `PATCH /api/tenant/projects/cluster-coords` & DB Produksi
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`)
 - Ubah: `server/index.ts` (`PATCH /api/tenant/projects/cluster-coords` gunakan `sql.json(...)` alih-alih `${JSON.stringify(...)}::jsonb` agar tidak double-encoded menjadi JSONB string, plus parse defensif di `generate-stages`), `src/App.tsx` (`mapDbProject` parse defensif bila `cluster_coords` berupa string JSON), & DB produksi `contabo-vps` (`UPDATE 2` mengubah `cluster_coords` JSONB string menjadi array valid).
 - Alasan/keputusan: sebelumnya `PATCH /api/tenant/projects/cluster-coords` menyimpan `cluster_coords` sebagai JSONB string (`jtype = string`), sehingga `Array.isArray(p.cluster_coords)` bernilai `false` dan UI jatuh kembali ke koordinat default lama (`-6.974500, 110.363500`) padahal `-7.722472, 110.616583` sudah tersimpan di DB.
@@ -884,7 +903,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: hard-refresh browser, cek koordinat *Green Gumulan* (`-7.722472, 110.616583`) lalu klik `Simpan Dokumen` untuk memperbarui Riset Pasar & Surat Cinta 99 dengan koordinat baru tersebut.
 
 ## P-276 | 2026-12-10 | Pindahkan Data Bisnis 8 Tahap & Checklist Playbook dari `localStorage` ke Server-Only
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
 - Ubah: `src/lib/projects/project-stages.ts` (ganti cache `localStorage` menjadi `inMemoryStageCache` per sesi agar output 8 tahap selalu bersumber dari `/api/tenant/projects/pipeline-stages`), `src/components/JalurProyek.tsx`, `src/components/LoveLetterViewerModal.tsx`, `src/components/MarketResearchViewer.tsx`, `src/components/SalesTargetViewer.tsx` (hapus simpan/muat `localStorage` untuk data bisnis `devos_jalur_stages_*`, `devos_loveletter_points_*`, `devos_claim_ledger_*`, `devos_market_research_*`, `devos_target_units/price/se_*`), & `src/components/PlaybookDailyChecklist.tsx` (simpan checklist harian ke PostgreSQL `/api/state` `app_state_kv`).
 - Alasan/keputusan: mencegah kebocoran/kemunculan kembali data lama dari `localStorage` lintas proyek maupun lintas perangkat; `localStorage` disisakan untuk sesi login, preferensi tab/filter UI, dan antrean offline lapangan.
@@ -892,7 +911,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: hard-refresh browser untuk menggunakan bundle server-only baru.
 
 ## P-275 | 2026-12-10 | Auto-Refresh Cache Stale The Park (`RSUD Ir. Soekarno` / `Solo Baru`) di Surat Cinta & Riset Pasar
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
 - Ubah: `src/components/LoveLetterViewerModal.tsx` (deteksi klaim stale template *The Park* seperti `RSUD Ir. Soekarno`, `RS Indriati`, `RS Dr. Oen`, `Pakuwon Mall`, `Jalur Lingkar Selatan` & otomatis panggil `generateProjectIntelligenceStages` saat server belum menyimpan data bersih), `src/components/MarketResearchViewer.tsx` (deteksi kompetitor stale `Solo Baru Emerald` / `Baki Harmoni` & otomatis generate ulang dari server).
 - Alasan/keputusan: proyek non-The Park seperti *Green Gumulan* masih menampilkan klaim Sukoharjo dari cache `localStorage` lama sebelum user klik `Regenerate`.
@@ -900,7 +919,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: hard-refresh browser di `/surat-cinta` dan `/riset-pasar` pada *Green Gumulan*.
 
 ## P-274 | 2026-12-10 | Fix Crash `(p(...) || []).forEach is not a function` di `/surat-cinta` (`LoveLetterViewerModal`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
 - Ubah: `src/lib/love-letter/love-letter-engine.ts` (`getLoveLetterPoints` pastikan `Array.isArray(loaded)` sebelum dikembalikan), `src/components/LoveLetterViewerModal.tsx` (guard `Array.isArray` sebelum `.forEach` & samakan key `devos_loveletter_points_*`), `src/lib/projects/project-stages.ts` (samakan key cache Surat Cinta ke `devos_loveletter_points_*`).
 - Alasan/keputusan: `localStorage` lama berisi non-array membuat `defaultPoints.forEach` crash saat membuka `/surat-cinta`.
@@ -908,7 +927,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: klik `Bersihkan Cache Lokal & Muat Ulang` atau hard-refresh browser di `/surat-cinta`.
 
 ## P-273 | 2026-12-10 | Auto-Generate Surat Cinta 99 & Riset Pasar dari Dokumen Proyek & Koordinat GPS
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`)
 - Ubah: `server/project-intelligence.ts` + `tests/project-intelligence.test.ts` (baru: ekstraksi teks brosur/pricelist via `doc-extractor.py`, lookup POI OpenStreetMap dari titik koordinat GPS proyek, generator `buildDynamicMarketResearchReport` dinamis per segmen/kota/unit tanpa hardcoded Sukoharjo, & `buildClaimLedgerFromPoints`), `server/index.ts` (endpoint `POST /api/tenant/projects/generate-stages` yang menyimpan `surat_cinta_99` & `riset_pasar` ke `sales_os.project_stage_outputs`), `src/lib/projects/project-stages.ts` (`generateProjectIntelligenceStages`), `src/components/JalurProyek.tsx` (otomatis panggil generator saat `Simpan Dokumen` & `Regen`), `src/components/MarketResearchViewer.tsx` (hapus hardcoded `Sukoharjo & Solo Raya` & sambungkan tombol `Regenerate` ke server), `src/components/LoveLetterViewerModal.tsx` (fix race condition muat data server & tambah tombol `Regenerate Dokumen & GPS`).
 - Alasan/keputusan: sebelumnya `Simpan Dokumen` tidak men-generate Surat Cinta & Riset Pasar, sedangkan `MarketResearchViewer` memakai template statis The Park Sukoharjo dan `LoveLetterViewerModal` hanya melakukan replace string di client.
@@ -916,7 +935,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: hard-refresh browser, lalu klik `Simpan Dokumen` di *Green Gumulan* dan cek `Surat Cinta 99` + `Riset Pasar`.
 
 ## P-272 | 2026-12-10 | Fix Proyek DB Tertimpa 3 Proyek Default Saat Simpan Dokumen / Status (`App.tsx` & `JalurProyek.tsx`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy frontend ke `contabo-vps`)
 - Ubah: `src/App.tsx` (`onProjectUpdated` pada `JalurProyek` & tombol `Sold Out` kini memperbarui item proyek yang cocok secara in-place di state `projects` dari PostgreSQL alih-alih menimpa seluruh array dengan hasil `loadAllProjects()` / `COMPANY_PROJECTS`), `src/components/JalurProyek.tsx` (pastikan `handleSaveDocuments` & `onCoordinatesUpdated` meneruskan objek proyek aktif dengan dokumen dan koordinat terbaru ke `onProjectUpdated`).
 - Alasan/keputusan: sebelumnya `loadAllProjects()` di `projects-data.ts` jatuh ke 3 proyek statis (`The Park`, `Andara Village`, `Griya Andara Asri`) ketika `devos_projects` di `localStorage` kosong; saat klik `Simpan Dokumen` di proyek DB seperti `Green Gumulan`, `setProjects(updatedProjects)` mengganti 6+ proyek DB menjadi 3 proyek statis tersebut dan memindahkan proyek aktif ke `The Park`.
@@ -924,7 +943,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: hard-refresh browser, lalu uji ulang ubah titik koordinat & `Simpan Dokumen` pada `Green Gumulan`.
 
 ## P-271 | 2026-12-10 | Merge Pembaruan `origin/main` (`ff3ae28`..`a01a8e9`) ke `IT-kantor` & Deploy Gabungan ke Contabo
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (ter-push ke `origin/IT-kantor` & ter-deploy ke `contabo-vps`; `main` tidak disentuh)
 - Ubah: merge `origin/main` (`3489af8`, `8c77ddc`, `ff3ae28`, `a01a8e9`) ke `IT-kantor` (`efd0767`, 0 konflik kode), selesaikan konflik `progress.md`, & deploy gabungan lengkap (`dist/` -> `/var/www/developer-sales-os`, `dist-server.mjs` + `server/poster-composer.py` -> `/home/Hades01/developer-sales-os-api/`, backup `.pre-p271-20261210`) ke `contabo-vps`.
 - Alasan/keputusan: memulihkan fitur `IT-kantor` (`P-255..P-270`, termasuk tombol edit titik koordinat `P-270` & Jalur Proyek server-backed) sekaligus menyertakan pembaruan `Hades (Main)` tanpa menyentuh `main`, WA Baileys, maupun layanan Hermes.
@@ -932,7 +951,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: hard-refresh browser & uji ulang Green Gumulan di `/jalur-proyek` (tombol Edit koordinat + Simpan Dokumen).
 
 ## P-270 | 2026-12-10 | Tambah Tombol Edit di Setiap Baris Titik Koordinat GPS Multi-Cluster (`JalurProyek`)
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/projects/ManageClusterCoordsModal.tsx` (tambah prop `initialEditCoord` & `useEffect` agar modal langsung masuk mode edit titik saat dibuka dari tombol edit baris), `src/components/JalurProyek.tsx` (tambah tombol `Edit` ikon `Pencil` di sebelah `Salin` & `Buka Peta` pada daftar `Titik Koordinat GPS Multi-Cluster`).
 - Alasan/keputusan: memudahkan user mengedit koordinat langsung dari baris titik di modal "Dokumen & Parameter Proyek" tanpa harus mencari ulang di dalam popup kelola.
@@ -940,15 +959,15 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-269 | 2026-12-10 | Merge `origin/main` (`0099daf`) ke `IT-kantor` Lokal + Standarisasi Penamaan `- Oleh:` + Deploy Backend ke Contabo
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (terdeploy ke Contabo; `main` tidak disentuh; belum push `origin/IT-kantor`)
-- Ubah: `progress.md` (selesaikan konflik merge `P-255`, simpan entri `P-255 (main)` sebagai `Hades (Main)` & entri `IT-kantor` `P-255..P-268` sebagai `Saya (cerberus/IT-kantor)`), `AGENTS.md` (standar `- Oleh: Saya (cerberus/IT-kantor) | Hades (Main)`), merge `origin/main` -> `IT-kantor` (`d22eeb7`: 13 file `server/*` & `tests/*` media/poster/video/AI dari `Hades (Main)`), fast-forward `main` lokal ke `0099daf`, & deploy ke `contabo-vps` (`/home/Hades01/developer-sales-os-api/dist-server.mjs` + `server/poster-composer.py`, backup `.pre-p269-20261210`).
+- Ubah: `progress.md` (selesaikan konflik merge `P-255`, simpan entri `P-255 (main)` sebagai `Hades (Main)` & entri `IT-kantor` `P-255..P-268` sebagai `Retr0desk(Cerberus/IT-Kantor)`), `AGENTS.md` (standar `- Oleh: Retr0desk(Cerberus/IT-Kantor) | Hades (Main)`), merge `origin/main` -> `IT-kantor` (`d22eeb7`: 13 file `server/*` & `tests/*` media/poster/video/AI dari `Hades (Main)`), fast-forward `main` lokal ke `0099daf`, & deploy ke `contabo-vps` (`/home/Hades01/developer-sales-os-api/dist-server.mjs` + `server/poster-composer.py`, backup `.pre-p269-20261210`).
 - Alasan/keputusan: menyelaraskan pembaruan media/poster/AI dari `Hades (Main)` dengan pekerjaan `IT-kantor` (`P-267`/`P-268`) dan men-deploy ke server produksi tanpa menyentuh `main` maupun layanan Hermes/WA Baileys.
 - Verifikasi: `rtk bun run typecheck` (exit 0), `rtk bun test tests/poster-variety.test.ts tests/selling-video.test.ts tests/project-stages.test.ts tests/project-assets.test.ts` (37 pass, 0 fail), `python -m py_compile server/poster-composer.py` (exit 0); di Contabo: `bun build` 559 modules (`9.14 MB`) + `node --check` ok, `pm2 restart developer-sales-os-api` (`id 4`, `pid 42837`, `online`, `↺ 19`), `/api/health` `{"ok":true,"dbConnected":true}`, `NGINX_ROOT:200`, `NGINX_API:200`.
 - Berikutnya: `git push origin IT-kantor` bila disetujui user.
 
 ## P-268 | 2026-12-10 | Deploy Produksi P-267 ke Contabo via Akun cerberus
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (deploy produksi); UAT browser per role belum
 - Ubah: server produksi Contabo `vmi3815704` -> bundle `~/developer-sales-os-api/dist-server.mjs` (sha256 `ce45b7d5...`) + frontend `/var/www/developer-sales-os` (index `assets/index-Clip4z0y.js`, `sw.js`, `workbox-5910460b.js`, `assets/`); migrasi `0056_project_documents`, `0057_project_stage_outputs` diterapkan ke DB `sales_os@127.0.0.1:5433`
 - Alasan/keputusan: user minta deploy pakai akun `cerberus` tanpa menyentuh Hermes/WA Baileys; hanya PM2 `developer-sales-os-api` (id 4) yang direstart, service Hermes tidak disentuh
@@ -993,7 +1012,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: konfirmasi user untuk backup DB & jalankan migrasi `0051` + `0053` di `hades` (Bagian A); SM/Admin dapat langsung set skema Net 15% / Lahan 30% / Tempo 80% di menu Pengaturan KSO.
 
 ## P-267 | 2026-12-10 | Jalur Proyek Tahap 2-8 Server-Backed + Gate Role SM/ADMIN/DIREKSI
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0057_project_stage_outputs.sql` (baru: tabel output 8 tahap, status/version/payload JSONB, unique per tenant/proyek/tahap), `server/project-stages.ts` + `tests/project-stages.test.ts` (baru: validasi key/status/payload 5 MB, role write), `src/lib/projects/project-stages.ts` (baru: fetch/save/cache/role), `server/index.ts` (`GET/PUT /api/tenant/projects/pipeline-stages`, audit, gate docs/coords ke `canWriteProjectStage`), `src/components/JalurProyek.tsx` (overlay status server, tombol Selesai manual, regen bumpVersion), `LoveLetterViewerModal`, `MarketResearchViewer`, `SalesTargetViewer`, `ContentCalendarViewer` (simpan/hydrate payload, gate role, error sinkron jujur), `PlaybookViewer` + `playbook-generator.ts` (export/import map 5 peran), `DailyRouteViewer` (gate edit rute + status server), `ProjectWebsitePreview` + `App.tsx` (config website server, consent + POST `/api/public/leads`, prop `userRole`)
 - Alasan/keputusan: user pilih Opsi B (semua tahap persisten lintas device) dan hanya role SM/ADMIN/DIREKSI yang boleh mengisi/mengubah tahap; SE tetap read-only untuk tahap proyek
@@ -1002,7 +1021,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: write tahap ditolak server (403) untuk role lain; data lama tanpa baris server tetap pakai cache lokal sampai disimpan ulang; lead website butuh slug proyek yang cocok di `projects_registry`
 
 ## P-266 | 2026-12-10 | Fix Jalur Proyek: Upload Dokumen Server, Z-Index Modal, Edit Titik Cluster
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0056_project_documents.sql` (baru: tabel `sales_os.project_documents` + unique/index), `server/project-assets.ts` (baru: validasi tipe/ukuran berkas, normalisasi koordinat), `server/index.ts` (boot `ensureProjectDocumentTable`; `GET/POST /api/tenant/projects/documents`, `GET .../download`, `PATCH /api/tenant/projects/cluster-coords`; simpan berkas di `storage/<tenant>/<project>/project-docs/`, audit), `src/components/JalurProyek.tsx` (unggah berkas asli base64 max 15 MB, ambil metadata dokumen server, unduh blob asli, simpan nama dari hasil server), `src/components/projects/ManageClusterCoordsModal.tsx` (`z-[70]`, mode edit titik + `Pencil`, sinkron PATCH ke server, fix mutasi primary saat hapus), `src/App.tsx` (`mapDbProject` pakai `localById` untuk semua tenant; `cluster_coords` server hanya bila tidak kosong, pertahankan `id`/`keterangan`), `tests/project-assets.test.ts` (baru: 6 tes helper)
 - Alasan/keputusan: user memilih simpan berkas asli di server (bukan hanya nama) + perbaikan hanya di modal Tahap 1; koordinat harus bisa diedit dan persisten lintas device
@@ -1011,7 +1030,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: berkas disimpan dengan nama tetap `brosur.<ext>`/`pricelist.<ext>` (nama asli di DB); role UI lama tetap `DEVELOPER_OWNER/DIREKSI/SALES_MANAGER/SM`; endpoint server mengizinkan ADMIN/IT/SM/DIREKSI; migrasi 0056 wajib jalan di DB produksi saat deploy (boot juga membuat tabel)
 
 ## P-265 | 2026-12-09 | Revisi SPKB: Tanpa Approval, Tanggal Cash Keras, Auto-Muncul di Vault
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + backfill lokal); UAT browser belum
 - Ubah: `server/index.ts` (`/api/spkb/documents/approve` terbit langsung dari status apa pun kecuali ISSUED; gate MENUNGGU + cek approver dihapus; saat terbit, upsert baris `vault_documents` doc_type SPKB status TERVERIFIKASI; boot `ensureSeOpsTables` backfill SPKB ISSUED yang belum punya baris Vault + kolom vault 0052), `src/components/spkb/SpkbDocumentModal.tsx` (tombol "Terbitkan SPKB" untuk status non-ISSUED; alur Ajukan/Setujui/Tolak dihapus; jatuh tempo cash keras kini tanggal konkret dari DP atau tanggal tanda tangan + 1 bulan), `src/components/SecureDocumentVaultPage.tsx` (pesan preview untuk baris SPKB otomatis)
 - Alasan/keputusan: user menegaskan SPKB tidak perlu persetujuan Sales In-House (SE menentukan); SPKB terbit harus langsung terlihat di Dokumen Vault; dokumen menampilkan tanggal pelunasan jelas
@@ -1020,7 +1039,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: endpoint `/submit` dan `/reject` lama dibiarkan (tidak dipakai UI); baris Vault SPKB tanpa file (preview mengarahkan ke menu Pipeline → SPKB); fallback tanggal cash keras = tanggal tanda tangan + 1 bulan bila DP belum diisi
 
 ## P-264 | 2026-12-09 | SPKB: Approval Sales In-House, Auto-Syarat Vault, Lampiran Pembayaran
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0055_spkb_approval_and_payment_marks.sql` (baru: kolom approval `sales_in_house_email/submitted_*/approved_*/rejected_at/reject_reason` + index pending; tabel `spkb_payment_marks`), `server/index.ts` (`/submit`+`/approve` ganti `/issue`+`/reject`; `GET/POST /api/spkb/documents/payments` — saran otomatis dari `payment_invoices` PAID + override manual; `summarizeVaultForLead` & `/api/vault/eligibility` menambah `SPKB` bila `spkb_documents.status='ISSUED'` cocok unit; boot ALTER + tabel marks), `src/lib/spkb/spkb-types.ts` (status `MENUNGGU_PERSETUJUAN`; `buildSpkbAttachmentHtml` cetak lampiran saja + kolom status), `src/components/spkb/SpkbDocumentModal.tsx` (tombol Ajukan/Setujui/Tolak, gate cetak ISSUED/CANCELLED, panel Lampiran Pembayaran)
 - Alasan/keputusan: SPKB final harus disetujui SE pemilik lead sebelum nomor terbit; SPKB terbit otomatis memenuhi syarat dokumen di Cek Syarat Garansi; lampiran pembayaran boleh diperbarui dari invoice PAID dan dikoreksi manual tanpa mengubah SPKB utama
@@ -1029,7 +1048,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: approval memakai `owner_se_email` lead (override IT/SUPERADMIN/SUPERADMIN_IT); nomor tetap diberikan saat approve, ditolak kembal ke DRAFT tanpa membuang nomor; lampiran AUTO memakai kumulatif nominal invoice PAID, begitu disimpan manual menjadi MANUAL
 
 ## P-263 | 2026-12-09 | SPKB: Lampiran Skema Pembayaran Cash Keras
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode); UAT browser belum
 - Ubah: `src/lib/spkb/spkb-types.ts` (tambah halaman lampiran "SKEMA PEMBAYARAN CASH KERAS": Tanda Jadi + DP + Pelunasan, jatuh tempo `cashKerasDueDate` atau "maks 1 bulan kalender setelah DP dikonfirmasi", harga unit total + catatan sisa DP; render `${schedulePage}${cashKerasPage}`; CASH_TEMPO tetap lampiran jadwal angsuran; KPR/LAINNYA tanpa lampiran)
 - Alasan/keputusan: permintaan user — cash keras & cash tempo punya lampiran sesuai metode; cash keras jatuh tempo maksimal 1 bulan dari pembayaran DP; KPR tanpa lampiran karena pembayaran lewat bank pihak ketiga
@@ -1038,7 +1057,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: layout lampiran cash keras mengikuti gaya lampiran angsuran yang ada (kop, tabel, tanda tangan), bukan salinan persis "SKEMA PEMBAYARAN KAVLING" pada PDF contoh
 
 ## P-262 | 2026-12-09 | Fase 4: Tiket Keluhan Terikat Unit & Kelayakan After-Sales
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0054_after_sales_unit_eligibility.sql` (baru: `complaint_tickets.unit_id/eligibility_id/claim_type/closed_at/closed_by/resolution_note`; tabel `after_sales_eligibility`; index; backfill unit exact-match; 4 FK), `server/index.ts` (audit `COMPLAINT`/`AFTER_SALES_ELIGIBILITY`; filter unit di `summarizeVaultForLead` + `GET /api/vault/documents`; `GET/POST /api/after-sales/eligibility`; rewrite `GET/POST/PATCH/DELETE /api/complaints` — wajib lead+unit, gating kelayakan, klaim GARANSI ditolak bila HABIS, tutup tiket wajib catatan, filter project/unit/lead + scoping peran; boot schema; kartu `complaints-sla` di `/api/today-tasks`), `src/components/CustomerComplaintsPage.tsx` (rewrite: unit searchable, panel kelayakan+verifikasi Admin/SM, detail tiket + dokumen Vault, tutup tiket, filter, badge legacy), `src/components/SecureDocumentVaultPage.tsx` (tombol Buat/Lihat Tiket per konsumen + prop `onOpenTickets`; konsumen manual dinonaktifkan), `src/lib/navigation/router.ts` (`removeQueryParam`), `src/App.tsx` (wiring `onNavigate` + `onOpenTickets` lewat query `leadId/unit/buat`)
 - Alasan/keputusan: tiket harus terikat konsumen+unit agar riwayat garansi per unit; kelayakan diverifikasi manual Admin/SM (akad, bayar ke developer, serah terima) — otomasi bukti transfer ditunda; invoice PAID hanya sinyal
@@ -1047,7 +1066,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: klaim GARANSI tanpa tanggal garansi tetap boleh dengan status "Belum diketahui" (tidak dikarang); backfill unit hanya exact match, lead tidak ditebak dari nama; params query dibersihkan setelah dipakai agar tidak menempel
 
 ## P-261 | 2026-12-09 | Fase 3: Invoice Unit Tanpa Midtrans — Rekening Resmi, Bukti Transfer, Konfirmasi Manual
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0053_unit_invoice_bank_transfer.sql` (baru: `checkout_url` nullable; kolom `lead_id`, `payment_method`, `bank_account_id`, `bank_snapshot`, `payment_proof_*`, `confirmed_*`, `reject_reason`; index lead; backfill metode lama), `server/index.ts` (POST `/api/payments/invoices` tipe BOOKING_FEE kini insert invoice `BANK_TRANSFER` memakai rekening aktif `company_bank_accounts` proyek — tanpa Midtrans, `checkout_url NULL`; baru `GET/POST /api/payments/proof` (JPG/PNG/WebP/PDF ≤5 MB) dan `POST /api/payments/confirm` (SM/Admin/Direksi/IT; CONFIRM wajib bukti → PAID + unit booked; REJECT simpan alasan); dummy-settle & check-status menolak invoice unit; daftar invoice + billing summary tidak lagi mengirim base64 bukti, cukup `has_payment_proof`), `src/components/billing/TransactionsInvoicesPage.tsx` (form kirim `leadId`; baru `UnitPaymentPanel` di detail invoice: rekening tujuan, unggah/ganti bukti, preview gambar/PDF, Konfirmasi Lunas/Tolak; aksi tabel unit jadi "Bukti & Konfirmasi", link Midtrans hanya untuk invoice legacy)
 - Alasan/keputusan: pembayaran unit bukan transaksi SaaS; uang masuk ke rekening perusahaan sehingga PAID hanya lahir dari konfirmasi manusia setelah bukti ada; Midtrans tetap dipakai paket/AIC
@@ -1056,7 +1075,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: invoice lama (dummy/Midtrans) tetap legacy dan tombol settle-nya dihapus dari UI unit; tidak ada auto-paid. Rekening dipilih otomatis: proyek → `all` → primary
 
 ## P-260 | 2026-12-08 | Dokumen Vault Fase 2: Rename, Kamera→PDF, Tautan Keluhan & Garansi
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (kode + migrasi lokal); UAT browser belum
 - Ubah: `db/migrations/0052_vault_consumer_link.sql` (baru: `vault_documents.consumer_ref/payment_method/warranty_expires_at`, index consumer; `complaint_tickets.lead_id/vault_doc_types/warranty_status/warranty_expires_at` dengan guard `to_regclass`), `server/index.ts` (`GET /api/vault/eligibility` — syarat SPKB/PPJB/AJB/BAST + status garansi; allowlist tipe dokumen Vault (KTP, KK, NPWP, SPKB, PPJB, AJB, BAST, GARANSI, LAINNYA, …); POST/PATCH terima `paymentMethod`/`warrantyExpiresAt` + `consumer_ref` stabil (`LEAD:<uuid>` / `MANUAL:<nama>`); complaints POST/PATCH tautkan `leadId` dan simpan snapshot vault dihitung server; kolom baru di boot CREATE TABLE), baru `src/lib/vault/imageToPdf.ts` (JPEG→PDF 1 halaman tanpa dependensi), `src/components/SecureDocumentVaultPage.tsx` (judul “Dokumen Vault”, tipe dokumen baru, metode bayar, tombol kamera→PDF per baris, tombol “Cek Syarat Garansi” per konsumen), `src/components/CustomerComplaintsPage.tsx` (pilih lead dari Vault + panel verifikasi + badge garansi jujur), rename label di `App.tsx`, `MobileMoreSheet.tsx`, `RoleNotificationCenter.tsx`, `src/lib/ux/labels.ts`
 - Alasan/keputusan: Vault dipakai semua skema bayar, bukan hanya KPR; ID konsumen stabil agar dokumen tetap terikat saat lead berubah; garansi hanya dilaporkan bila ada tanggal dari dokumen (BAST/GARANSI), selain itu “Belum diketahui” — tidak dikarang; kamera→PDF dibuat sendiri (tanpa library) agar unggahan dari HP tetap PDF resmi
@@ -1065,7 +1084,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: pipeline/SPKB tidak diubah. `file_data_url` menyimpan base64 PDF (batas 5 MB per dokumen). Backend lokal perlu restart sebelum uji UI
 
 ## P-259 | 2026-12-08 | SPKB: Nomor Otomatis, Harga Wajib dari Master, Metode Bayar Lengkap, Terbit dari Booking
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (inti SPKB selesai & terverifikasi; Dokumen Vault, after-sales, invoice non-Midtrans belum)
 - Ubah: `db/migrations/0051_spkb_issue_workflow.sql` (baru: kolom `status/issued_seq/issued_at/issued_by/cancelled_at/cancel_reason/payment_method/tenor_months/units_snapshot/price_snapshot_idr`; unique index nomor hanya untuk `status='ISSUED'`; tabel `spkb_number_counters`), `server/index.ts` (`GET /api/spkb/units` master unit; `POST /api/spkb/documents` kini draft — tolak harga beda master, tanpa nomor; baru `POST /api/spkb/documents/issue` — nomor atomik `SPKB/(proyek-cluster-unit)/XII/2026/001`, snapshot unit+harga, tolak ubah setelah terbit; baru `POST /api/spkb/documents/cancel`; helper `normalizeSpkbPayment`/`spkbUnitCode`/`buildSpkbNumber`; audit pakai `summary`/`details` sesuai signature `recordAuditLog`), `src/lib/spkb/spkb-types.ts` (payload baru: metode `CASH_KERAS|CASH_TEMPO|KPR|LAINNYA`, tenor bebas, `bookingFeeIncludedInDp`, `units[]`, `installments[]`, `dpPaidAt`, `cashKerasDueDate`; `addCalendarMonth` clamp akhir bulan; `buildInstallmentSchedule` pembulatan tepat; format rupiah; template cetak: tabel multi-unit, klausul Cash Keras 1 bulan kalender, lampiran jadwal, watermark DRAFT, klausul bukti bayar diperlunak), baru `src/components/spkb/IdrInput.tsx`, `src/components/spkb/SpkbDocumentModal.tsx` (pilih unit dari master, harga read-only, tombol Simpan Draft / Terbitkan SPKB / Batalkan, status badge)
 - Alasan/keputusan: nomor lama dirakit di frontend (`SPKB-TPT-xxxx/bulan/tanggal`) sehingga tidak unik & bisa dobel; harga diketik bebas; SPKB hanya bisa dicetak dari 3 metode. Nomor sekarang hanya lahir saat terbit (draft tidak menghabiskan nomor), urutan global per tenant lewat upsert counter, snapshot unit/harga disimpan agar master berubah tidak mengubah surat lama
@@ -1074,7 +1093,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: **aturan sudah dikonfirmasi user (2026-12-08)** — urutan nomor global per tenant (tidak reset per proyek/bulan), bulan Romawi dari tanggal terbit, booking fee **bagian dari DP**. Nilai form DP bisa diisi persen atau nominal (yang terakhir diubah jadi acuan), `dpAmountIdr` = total kewajiban DP, `dpRemainingAmountIdr` = DP - booking fee, `remainingAmountIdr` = harga - total DP; backend menolak booking fee > DP atau DP > harga. Pipeline 10 tahap tidak diubah; SPKB terbit tidak memindahkan tahap. Belum deploy, backend lokal perlu restart agar endpoint baru aktif
 
 ## P-258 | 2026-12-08 | UX Sederhana Fase 0-2: Beranda "Hari Ini", Nav ≤6 Menu, Persetujuan, Produk & Berkas Bertab
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (typecheck/build selesai, belum UAT browser, belum deploy)
 - Ubah: `server/index.ts` (baru `GET /api/today-tasks` — agregasi tugas per peran, cache 60 detik, cakupan SE=lead sendiri, TL/SM=lead tim via `supervisor_email`, ADMIN/DIREKSI=semua; baru `GET /api/approvals` — daftar `server_approvals` PENDING/APPROVED_1 untuk role approver; baru `GET/PUT /api/ux-progress` — mode `simple|advanced` + progres wizard 5 langkah di `app_state_kv` (`project_id='__global__'`, key `ux_prefs`, insert pakai `sql.json` agar tidak double-encode)), `src/lib/navigation/router.ts` (view baru `today`, `approvals`, `guide`, `product`, `files`, `settings`; path `/hari-ini`, `/persetujuan`, `/panduan`, `/produk-harga`, `/berkas-pembayaran`, `/pengaturan`; pathname `/` → `today`), baru `src/lib/ux/nav-config.ts` (menu per peran + Lainnya + `SIMPLE_LAYOUT_ROLES`), baru `src/lib/ux/labels.ts` (kamus istilah awam, 15 glossary, label jenis persetujuan), baru `src/lib/ux/preferences.ts` (muat/simpan preferensi + 5 langkah setup), baru `src/components/shell/SimpleSidebarNav.tsx`, `src/components/home/TodayPage.tsx` + `TaskCard.tsx`, `src/components/approvals/ApprovalsInboxPage.tsx`, `src/components/onboarding/GuidePage.tsx` + `SetupChecklist.tsx`, `src/components/settings/ProductSettingsPage.tsx` (tab Daftar Unit / Harga & Skema / Komisi & Mitra), `src/components/settings/UxSettingsPage.tsx`, `src/components/files/FilesPaymentsPage.tsx` (tab Booking / Berkas / Pengajuan Bank / Tagihan), `src/App.tsx` (state `uxPrefs` + `activeTab`, sidebar beralih ke `SimpleSidebarNav` saat mode sederhana, 6 blok view baru, dashboard lama tetap dipakai di Mode Lanjutan dan untuk peran non-internal, header menampilkan jabatan awam), `src/components/mobile/MobileBottomNav.tsx` (prop `simpleMode` → tab SE `Hari Ini / Lead / Unit / Lainnya`); lanjutan 7 peran lain masuk mode sederhana: `src/lib/ux/nav-config.ts` (case DIGITAL_MARKETING/SALES_PARTNER/REFERRAL_PARTNER/LANDOWNER/CLIPPER/SUPERADMIN/SUPERADMIN_IT + SALES_MANAGER alias SM; item `portal*`, `campaign`, `brosur`, `keunggulan`, `tenant`), `server/index.ts` (`/api/today-tasks` cabang per peran: marketing lead 7 hari/kampanye AKTIF/konten UNDER_REVIEW; mitra lead `referral_leads` + pencairan `partner_withdrawals` by `partner_email`/`user_email`; clipper konten & `clipper_view_logs` menunggu verifikasi; pemilik lahan settlement `kso_settlements` (join `kso_agreements.landowner_email`) + milestone 30 hari; superadmin persetujuan/proyek `projects_registry`/pengguna aktif), `src/components/shell/SimpleSidebarNav.tsx` (prop opsional `onOpenSuperAdmin`), `src/components/mobile/MobileBottomNav.tsx` (`SIMPLE_NAV_BY_ROLE`), `src/components/home/TodayPage.tsx` (CTA kosong → portal untuk peran tanpa menu lead)
 - Alasan/keputusan: sidebar lama 15-25 entri berisi istilah internal (Vault, KSO, AIC, Radar SLA), beberapa entri hanya anchor ke dashboard raksasa yang sama, ada duplikasi menu; pengguna awam butuh beranda tugas + maksimal 6 menu. Mode Lanjutan tetap menyimpan semua menu lama agar tidak ada fitur yang hilang; peran mitra/landowner/kreator/Superadmin ikut disederhanakan dengan menu portal masing-masing, bukan dihapus. Unit & komisi digabung satu halaman bertab, booking/berkas/bank/tagihan satu halaman bertab; komponen lama (`SecureDocumentVaultPage`, `BankSubmissionWorkflowPage`, `TransactionsInvoicesPage`, `CommissionSettingsModal`) dipakai ulang di dalam tab, bukan ditulis ulang
@@ -1083,7 +1102,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: teks penolakan persetujuan diwajibkan di klien, `POST /api/approvals/reject` belum menyimpan `reason`; wizard setup hanya menyimpan centang di `app_state_kv`, belum ada seeding data demo; cara balik ke mode sederhana dari Mode Lanjutan = tombol `Kembali ke Tampilan Sederhana` di bawah sidebar lama (semua peran) atau buka `/pengaturan`; tugas mitra/clipper/landowner memakai tabel yang masih kosong di DB lokal sehingga kartu tampil 0
 
 ## P-257 | 2026-12-08 | Skema Komisi Mitra: Edit SM/Admin, Persetujuan untuk SE; Sinkron Unit ke Feed Publik
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (belum diuji UI, belum deploy)
 - Ubah: `server/index.ts` (`PUT /api/partner-config`: SM/Admin/Direksi simpan langsung, SE buat `server_approvals` tipe `PARTNER_SCHEME` → 202 `pendingApproval`, role lain 403; `GET` ikut kirim `pending`; `POST /api/approvals/approve` menerapkan config ke `partner_scheme_configs`; baru `POST /api/approvals/reject`; baru `POST /api/units/sync` upsert `project_units` role SM/Admin/IT), `server/security-ops.ts` (union `approvalType` + `PARTNER_SCHEME`), `server/tenant-guard.ts` (`resolveTenantByProjectSlug` fallback ke `project_id`), `src/components/ReferralProgramPage.tsx` (panel `Menunggu persetujuan` + Setujui/Tolak, tombol SE jadi `Ajukan Persetujuan`, toast pending), `src/App.tsx` (tombol `Sinkronkan Unit` di Inventori Unit + handler `/api/units/sync`), `src/components/PublicProjectSitePage.tsx` (hapus fallback keras Sukoharjo: judul `Proyek Properti`, alamat generik, baris harga dihitung dari unit feed; card `Simulasi Angsuran KPR` → `Simulasi Skema Pembayaran` + pilihan Cash Keras / Cash Tempo 12 / Cash Tempo 24 / KPR, DP & tenor hanya tampil untuk KPR), `server/index.ts` (`GET /api/public/site/:slug` tambah `priceCash6/12/24` dari `app_state_kv` key `devos_units_<projectId>`, fallback multiplier cash), `src/components/CommissionSettingsModal.tsx` (section baru `Komisi Mitra Eksternal (%)`: Sales Partner & Referral, baca/tulis ke `/api/partner-config` — satu sumber dengan panel Referral, merge config lama agar field lain tidak hilang; section `Alokasi Pool Pembagian Internal` + box validasi 100% dihapus karena duplikat/berpotensi tabrakan dengan tarif per cara bayar — field share tetap dikirim apa adanya ke server)
 - Alasan/keputusan: `PUT /api/partner-config` sebelumnya tanpa cek role sehingga SE bisa ubah komisi sendiri; unit proyek baru (sadewa) hanya ada di localStorage → `project_units` 0 baris, feed publik kosong; link referral memakai `project_id` sedangkan resolver hanya mencocokkan `slug` sehingga 404 "Feed sedang sinkronisasi"; rate SP/Referral selalu kembali 1,75/0,5 karena `${JSON.stringify(cfg)}::jsonb` menyimpan **jsonb string** (double-encode) → GET string di-spread jadi peta karakter `{"0":"{",...}` dan tiap simpan menulis ulang sampah; diperbaiki: insert pakai `sql.json(cfg)`, GET lepas filter `tenant_id` (PK `project_id`), `normalizeSchemeConfig` pulihkan data lama, frontend abaikan config rusak; baris DB lokal sudah dibersihkan (referral 1%, SP 1,5%)
@@ -1092,7 +1111,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: status unit disinkronkan ke nilai kanonik (`available/hold/booked/sold`), `price_kpr` pakai `hargaCash24` bila ada; pengajuan SE kedaluwarsa 168 jam
 
 ## P-256 | 2026-12-08 | Halaman Publik Proyek: Badge Terjual Merah, Simulasi Angsuran, Brosur WA 0882-0073-92379, Reservasi Ganti Jadwal Live
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PublicProjectSitePage.tsx` (badge status: tersedia hijau / terjual rose / booking amber / hold; card terjual berlatar rose; judul `Simulasi Angsuran KPR`; tombol `Minta Brosur via WhatsApp` ke `wa.me/62882007392379` dengan teks "minta brosur dikirim ke Klaten"; section `#live` diganti form `Pesan Reservasi Unit` + `intent: 'RESERVASI'`), `server/index.ts` (POST `/api/public/leads`: `intent` RESERVASI → `stage=BOOKING` + `sales_notes`; owner = `supervisor_se_email` SP pemilik `k` via `smart_links.created_by`, fallback seRef/round-robin)
 - Alasan/keputusan: pemilik link `k=ARI-8CDF-SP` → `ari@andararejomakmur.co.id` → supervisor `nefa@`; brosur tidak dikirim otomatis, cukup tautan WA (pilihan user)
@@ -1101,7 +1120,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: `/api/public/live` & tabel appointments tidak diubah; belum dideploy.
 
 ## P-255 | 2026-12-08 | KSO Pemilik Lahan: Kode Kavling Dropdown, Multi-Landowner per Proyek, Buat Akun + Password oleh SM
-- Oleh: Saya (cerberus/IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/kso/KsoAgreementAdminPanel.tsx` (dropdown kavling dari `/api/v2/kso/projects/:id/siteplan`; input password akun; select kontrak/landowner di form Catat Termin), `server/kso.ts` (`upsertKsoAgreement` buat akun `LANDOWNER` otomatis + `hashPassword`, tolak email berrole lain, return `{ agreement, accountCreated }`), `server/index.ts` (POST agreements terima `password`, error jadi 400, respons `accountCreated`)
 - Alasan/keputusan: 1 proyek bisa punya >1 pemilik lahan; SM tidak wajib buat akun lewat menu Kelola User lebih dulu, password diisi saat menautkan kontrak
@@ -1121,7 +1140,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: saat siap menyalakan generate produksi, ubah `FLOW_PAUSED=false` di `/opt/flow-service/.env` dan `HERMES_MEDIA_PAUSED=false` di `/home/Hades01/developer-sales-os-api/.env`; tim `IT-kantor` sebaiknya pull `main` agar tidak menimpa lagi.
 
 ## P-254 | 2026-12-07 | Pisah 2 Tab Transaksi & Invoice (Pembayaran Lead & Booking vs Paket & Fitur Layanan) + Akses Sidebar SM
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (tambahkan menu sidebar `Transaksi & Invoice` pada role `SM`), `src/components/billing/TransactionsInvoicesPage.tsx` (tambahkan tab switcher gaya Dashboard SM: Tab 1 `Pembayaran Lead & Booking` dengan form catat/buat invoice Booking Fee, DP, Termin, atau Pelunasan KPR dari data lead pipeline `/api/pipeline/leads` -> `POST /api/payments/invoices`, aksi `Cek Midtrans`, `Tandai Lunas`, & daftar invoice lead; Tab 2 `Pembayaran Paket & Fitur Layanan` untuk paket Gold/Platinum/Diamond, top-up AIC, NPWP, kuota, branding, & daftar invoice layanan).
 - Alasan/keputusan: Role `SM` dan `ADMIN` membutuhkan pemisahan jelas antara transaksi pembayaran pembeli/lead unit proyek dengan tagihan perpanjangan paket & fitur SaaS developer dalam 1 halaman ber-tab.
@@ -1129,7 +1148,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: UAT manual di browser: tab Lead & Booking (buat invoice, Tandai Lunas) sebagai SM & ADMIN.
 
 ## P-253 | 2026-12-07 | Isolasi Audit Log per Tenant & Suntik Header Impersonation di `fetch-interceptor.ts`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/auth/fetch-interceptor.ts` (otomatis kirim header `X-Impersonate-Tenant` & `X-Impersonate-Email` untuk seluruh request `/api/` saat `isImpersonating()` aktif), `server/index.ts` (filter `GET /api/company/audit-logs` agar menyingkirkan aktor yang terdaftar di tenant lain), & DB `contabo-vps` (pindahkan 1 entri `taufika@gmail.com` ke `tenant_id = 'andara_rejo'`).
 - Alasan/keputusan: Sebelumnya request dari komponen di luar `App.tsx` (mis. `PipelinePage`) tidak mengirim header impersonation saat Mode Bantuan IT aktif, sehingga audit log `taufika@gmail.com` tercatat ke `andara_rejo_makmur`.
@@ -1137,7 +1156,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-252 | 2026-12-07 | Selaraskan Angka Stok Unit & Harga dengan Jumlah Unit Real dari DB (`unit_count` & `units.length`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (prioritaskan `p.unit_count` dari `sales_os.project_units` pada `mapDbProject` dibanding `p.total_units` total kavling siteplan, serta gunakan `units.length || activeProject.totalUnit` di sidebar `Stok Unit & Harga`, kartu cepat SM, dan header/subjudul halaman `Daftar Inventori`).
 - Alasan/keputusan: Proyek seperti `Puri Alam Gayamprit` (22 kavling siteplan vs 4 unit pricelist) dan `Griya Andara Jomboran` (37 kavling siteplan vs 1 unit pricelist) sebelumnya menampilkan `22` / `37` dari kolom `total_units`, tidak cocok dengan daftar unit riil (`4` / `1`).
@@ -1145,7 +1164,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-251 | 2026-12-07 | Seed Akun `LANDOWNER` (`landowner@andararejomakmur.co.id`) & Hapus Seluruh Info Pembeli/Lead dari Portal KSO
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (tambahkan `LANDOWNER` ke `ROLE_DEFAULT_PASSWORDS` agar otomatis ter-seed saat startup), `server/kso.ts` (seed perjanjian KSO awal `the-park-sukoharjo` untuk `landowner@andararejomakmur.co.id`; hapus seluruh info pembeli/`buyerMasked` dan data lead dari `getKsoProjectSummary` & `getKsoProjectSiteplan`; ganti dengan breakdown status unit `tersedia`/`hold`/`booking`/`terjual`), & `src/components/kso/LandownerKsoPortalPage.tsx` (hapus kolom pembeli & metrik lead, ganti tab 4 menjadi `Progres Penjualan Unit` tanpa data pembeli/lead).
 - Alasan/keputusan: Masukan tim SM agar pemilik lahan bisa memantau progres penjualan unit & hak KSO secara transparan tanpa mengekspos info pembeli maupun lead.
@@ -1153,7 +1172,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-251 | 2026-12-07 | Seed Akun `LANDOWNER` (`landowner@andararejomakmur.co.id`) & Hapus Seluruh Info Pembeli/Lead dari Portal KSO
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (tambahkan `LANDOWNER` ke `ROLE_DEFAULT_PASSWORDS` agar otomatis ter-seed saat startup), `server/kso.ts` (seed perjanjian KSO awal `the-park-sukoharjo` untuk `landowner@andararejomakmur.co.id`; hapus seluruh info pembeli/`buyerMasked` dan data lead dari `getKsoProjectSummary` & `getKsoProjectSiteplan`; ganti dengan breakdown status unit `tersedia`/`hold`/`booking`/`terjual`), & `src/components/kso/LandownerKsoPortalPage.tsx` (hapus kolom pembeli & metrik lead, ganti tab 4 menjadi `Progres Penjualan Unit` tanpa data pembeli/lead).
 - Alasan/keputusan: Masukan tim SM agar pemilik lahan bisa memantau progres penjualan unit & hak KSO secara transparan tanpa mengekspos info pembeli maupun lead.
@@ -1161,7 +1180,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-250 | 2026-12-07 | Muat Unit Proyek dari PostgreSQL (`/api/units`) & Persistensi Proyek Aktif di Semua Role
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/projects/projects-data.ts` (batasi fallback `INITIAL_UNITS` hanya untuk `the-park-sukoharjo` / `proj-the-park-01`; proyek lain kembalikan `[]` alih-alih mewarisi 30 unit The Park), & `src/App.tsx` (muat unit real per `activeProjectId` dari `GET /api/units?projectId=...` beserta header impersonation; simpan `projectId` pilihan ke `authSession` & `devos_selected_project_id` pada `handleSelectProject` agar pindah ke Kalender Konten/halaman lain tidak kembali ke The Park; ubah teks hardcode `Buka 30 Unit Proyek` menjadi dinamis `{units.length || activeProject.totalUnit}`).
 - Alasan/keputusan: Sebelumnya `getUnitsForProject` selalu fallback ke `INITIAL_UNITS` (Nagoya/Osaka/Tokyo 30 unit) dan `authSession.projectId` tidak ikut diperbarui saat berganti proyek, sehingga proyek Klaten menampilkan unit The Park dan kembali ke The Park saat berpindah halaman.
@@ -1169,7 +1188,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-249 | 2026-12-07 | Modul M20: Akun Pemilik Lahan KSO (`LANDOWNER`) & Portal Transparansi Read-Only
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `db/migrations/0050_landowner_kso_portal.sql` (tabel `kso_agreements`, `kso_unit_allocations`, `kso_settlements`, `kso_legal_milestones`), `src/data.ts` & `server/auth.ts` (role `LANDOWNER`), `server/kso.ts` & `server/index.ts` (middleware RBAC read-only tolak mutasi `HTTP 403`, masking PII pembeli `B*** S***`, & endpoint `/api/v2/kso/*`), `src/components/kso/LandownerKsoPortalPage.tsx` (4 kartu KPI, peta kavling interaktif, 4 tab detail, & cetak PDF laporan bulanan), `src/components/kso/KsoAgreementAdminPanel.tsx` (kelola kontrak, termin bagi hasil, & legalitas KSO), `src/components/OrgUserManagementPage.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/lib/navigation/router.ts`, & `src/App.tsx`.
 - Alasan/keputusan: Memenuhi masukan tim SM (PRD Modul M20 `F125–F132`) agar pemilik lahan KSO punya akun tersendiri (Read-Only) yang terisolasi per perjanjian KSO dengan privasi PII pembeli terjaga.
@@ -1177,7 +1196,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-249 | 2026-12-07 | Modul M20: Akun Pemilik Lahan KSO (`LANDOWNER`) & Portal Transparansi Read-Only
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `db/migrations/0050_landowner_kso_portal.sql` (tabel `kso_agreements`, `kso_unit_allocations`, `kso_settlements`, `kso_legal_milestones`), `src/data.ts` & `server/auth.ts` (role `LANDOWNER`), `server/kso.ts` & `server/index.ts` (middleware RBAC read-only tolak mutasi `HTTP 403`, masking PII pembeli `B*** S***`, & endpoint `/api/v2/kso/*`), `src/components/kso/LandownerKsoPortalPage.tsx` (4 kartu KPI, peta kavling interaktif, 4 tab detail, & cetak PDF laporan bulanan), `src/components/kso/KsoAgreementAdminPanel.tsx` (kelola kontrak, termin bagi hasil, & legalitas KSO), `src/components/OrgUserManagementPage.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/lib/navigation/router.ts`, & `src/App.tsx`.
 - Alasan/keputusan: Memenuhi masukan tim SM (PRD Modul M20 `F125–F132`) agar pemilik lahan KSO punya akun tersendiri (Read-Only) yang terisolasi per perjanjian KSO dengan privasi PII pembeli terjaga.
@@ -1185,7 +1204,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-248 | 2026-12-07 | Penyederhanaan Alur Kerja & Navigasi Sidebar SM/User (`workflow_simplification_plan`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (kelompokkan menu sekunder internal ke dropdown collapsible `Materi & Pengaturan`; hapus duplikat `Alur KPR Bank` pada SM & sembunyikan `Control Tower` dari SM/SE/Admin; sederhanakan label harian seperti `Stok Unit & Harga`, `Berkas KPR Pembeli`, `Pantau Proses KPR Bank`, `Komplain & Garansi Unit`, `Materi, Brosur & Simulasi`; tambahkan strip **3 Langkah Aksi Prioritas SM** + switcher tab `Ringkasan & Kerja Hari Ini` vs `Alat Operasional Lanjutan` untuk `R2OperationsWorkbench`), & `src/components/mobile/MobileMoreSheet.tsx` (samakan label & hapus `Control Tower` dari menu non-Direksi).
 - Alasan/keputusan: Mengurangi kebisingan ~22 menu datar agar SM & tim operasional langsung tahu urutan kerja harian tanpa mengubah fitur yang ada.
@@ -1193,7 +1212,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/LoveLetterViewerModal.tsx` (terima prop `userRole`; sembunyikan tab `Buku Besar Klaim / Claim Ledger` & kolom `Verifikasi Legal` serta paksa `viewMode = 'narrative'` bila `userRole` bukan `SM` atau `ADMIN`), & `src/App.tsx` (teruskan `userRole={role}` ke `<LoveLetterViewerModal />`).
 - Alasan/keputusan: Verifikasi legal klaim Surat Cinta hanya boleh diakses oleh `SM` dan `ADMIN`, bukan oleh mitra eksternal (`SALES_PARTNER`/`REFERRAL_PARTNER`) atau role lainnya.
@@ -1201,7 +1220,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-247 | 2026-12-07 | Batasi Tab `Claim Ledger` & `Verifikasi Legal` Surat Cinta Hanya untuk `SM` & `ADMIN`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/LoveLetterViewerModal.tsx` (terima prop `userRole`; sembunyikan tab `Buku Besar Klaim / Claim Ledger` & kolom `Verifikasi Legal` serta paksa `viewMode = 'narrative'` bila `userRole` bukan `SM` atau `ADMIN`), & `src/App.tsx` (teruskan `userRole={role}` ke `<LoveLetterViewerModal />`).
 - Alasan/keputusan: Verifikasi legal klaim Surat Cinta hanya boleh diakses oleh `SM` dan `ADMIN`, bukan oleh mitra eksternal (`SALES_PARTNER`/`REFERRAL_PARTNER`) atau role lainnya.
@@ -1209,7 +1228,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend `dist/` (`P-247`) ke `contabo-vps` bila disetujui.
 
 ## P-246 | 2026-12-07 | Izinkan `GET /api/tenant/projects` & `GET /api/projects/pricelist` untuk Mitra + Perbaiki `handleSelectProject`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/partner-access.ts` (tambahkan `GET /api/tenant/projects` dan `GET /api/projects/pricelist` ke `PARTNER_COMMON_ROUTES`), & `src/App.tsx` (`handleSelectProject` mencari proyek di state `projects` terlebih dulu sebelum fallback `getProjectById`).
 - Alasan/keputusan: Sebelumnya `isPartnerRequestAllowed` menolak `/api/tenant/projects` dengan `403`, sehingga `projects` di akun `SALES_PARTNER`/`REFERRAL_PARTNER` hanya berisi 3 proyek lokal dan `Pilih Proyek` untuk proyek baru (mis. `Griya Andara Prambanan`) fallback kembali ke `The Park Townhouse Sukoharjo`.
@@ -1217,7 +1236,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-245 | 2026-12-07 | Perbaiki `Pilih Proyek` Mitra Tanpa Reload & Tampilkan Daftar Developer Full-Width
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (set `mergedProjects` & `nextProjectId` langsung dari `/api/tenant/projects` tanpa terblokir/tertimpa `hydrateAllRemoteState` serta teruskan prop `onSelectProject` ke `ReferralProgramPage`), & `src/components/ReferralProgramPage.tsx` (ubah layout `Daftar Developer & Link Referral per Proyek` menjadi `space-y-4` full-width seperti IT Internal, dan panggil `onSelectProject` langsung saat masih di tenant yang sama).
 - Alasan/keputusan: Sebelumnya `hydrateAllRemoteState()` menimpa `devos_selected_project_id` setelah reload sehingga `Pilih Proyek` kembali ke `The Park Townhouse Sukoharjo`, dan grid 2-kolom membuat daftar proyek terasa sempit.
@@ -1225,7 +1244,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/OnboardingRegistrationPage.tsx` (hapus otomatis draft `localStorage` `ONBOARDING_DRAFT_KEY` bila masih berisi sample lama `PT Andara Rejo Makmur` / `The Park Townhouse Sukoharjo` tanpa `onboardingSessionId` & `ownerEmail`, serta tambah tombol `Reset` draft di panel kiri).
 - Alasan/keputusan: Browser yang pernah membuka `/daftar` sebelumnya menyimpan draft default lama di `localStorage`, sehingga kolom terlihat sudah terisi alih-alih placeholder kosong.
@@ -1233,7 +1252,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend `dist/` (`P-244`) ke `contabo-vps` bila disetujui.
 
 ## P-244 | 2026-12-07 | Bersihkan Draft Sample Lama (`PT Andara Rejo Makmur`) di Halaman Daftar Developer
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/OnboardingRegistrationPage.tsx` (hapus otomatis draft `localStorage` `ONBOARDING_DRAFT_KEY` bila masih berisi sample lama `PT Andara Rejo Makmur` / `The Park Townhouse Sukoharjo` tanpa `onboardingSessionId` & `ownerEmail`, serta tambah tombol `Reset` draft di panel kiri).
 - Alasan/keputusan: Browser yang pernah membuka `/daftar` sebelumnya menyimpan draft default lama di `localStorage`, sehingga kolom terlihat sudah terisi alih-alih placeholder kosong.
@@ -1241,7 +1260,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend `dist/` (`P-244`) ke `contabo-vps` bila disetujui.
 
 ## P-243 | 2026-12-07 | Impor 5 Proyek Klaten dari PDF Golden Deals ke Tenant `andara_rejo_makmur` & Perbaiki Kolom `/api/projects/pricelist`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: Database PostgreSQL `contabo-vps` (`sales_os.projects_registry` +5 proyek Klaten: `green-gumulan-klaten`, `puri-alam-gayamprit-klaten`, `griya-andara-tegalyoso-klaten`, `griya-andara-jomboran-klaten`, `griya-andara-prambanan-klaten`; `sales_os.project_units` +14 unit pricelist untuk `andara_rejo_makmur`), & `server/index.ts` (selaraskan kolom `GET /api/projects/pricelist` dengan skema DB nyata: `location_label`, `project_type`, `total_units`, `unit_type`, `lt_sqm`, `lb_sqm`, `price_cash`).
 - Alasan/keputusan: Memasukkan seluruh proyek & pricelist resmi dari brosur PDF *November Golden Deals - Andara Property Klaten* ke developer `andara_rejo_makmur` dan memastikan endpoint pricelist tidak error kolom SQL.
@@ -1249,7 +1268,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-242 | 2026-12-07 | Bersihkan Sisa Backup Impersonation Saat Login Normal & Perketat `isImpersonating()`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (panggil `clearImpersonatorBackup()` di `handleEnterDashboard`), & `src/lib/auth/dummy-accounts.ts` (`isImpersonating()` hanya aktif bila sesi saat ini bukan `SUPERADMIN`/`SUPERADMIN_IT` dan memiliki penanda `(Bantuan IT)`).
 - Alasan/keputusan: Sisa `devos_impersonator_backup_v1` di `localStorage` dari sesi Bantuan IT sebelumnya membuat login normal (`direksi@andararejomakmur.co.id`) terus menampilkan banner "Mode Bantuan IT Aktif".
@@ -1257,7 +1276,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-241 | 2026-12-07 | Guard `Kembali ke IT Superadmin` & `filteredHierarchy` dari Error `reading 'name'`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (guard `USERS_BY_ROLE[role] || USERS_BY_ROLE.SE` serta validasi `backupSession.role` + reset `realSummary` & `activeSection` pada `handleExitImpersonation`), & `src/components/superadmin/ItCommandCenterDashboard.tsx` (null-safe `(p?.name || '')` & `(u?.name || '')` pada `filteredHierarchy`).
 - Alasan/keputusan: Mencegah crash `Cannot read properties of undefined (reading 'name')` saat IT Internal keluar dari Mode Bantuan IT kembali ke Dashboard IT Superadmin.
@@ -1265,7 +1284,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-240 | 2026-12-07 | Perbaiki Crash `Element type is invalid` Saat Back ke `JalurProyek` & Empty-State Surat Cinta
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/JalurProyek.tsx` (re-hydrate `icon` dari `PIPELINE_STAGES` via `STAGE_ICON_BY_KEY` saat memuat `stages` dari `localStorage` & saat render agar `stage.icon` yang ter-serialisasi menjadi `{}` tidak memicu error `Element type is invalid ... got: object`), & `src/components/LoveLetterViewerModal.tsx` (inisialisasi ulang 99 poin bila array tersimpan kosong `[]`).
 - Alasan/keputusan: `JSON.stringify` di `localStorage` mengubah komponen ikon `lucide-react` pada `devos_jalur_stages_*` menjadi `{}` sehingga saat pengguna membuka Surat Cinta lalu menekan Back ke `/jalur-proyek`, `JalurProyek` crash di `AppErrorBoundary`.
@@ -1273,7 +1292,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-239 | 2026-12-07 | Sinkronkan Daftar Proyek Dropdown dengan Database & Tombol Hapus di Setiap Kartu Proyek
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (gabungkan `/api/tenant/projects` DB dengan metadata lokal `loadAllProjects()` untuk `andara_rejo_makmur` agar proyek seperti `the park townhouse` tampil di dropdown; map `project_type` DB; perluas `handleDeleteProjectById` dengan header impersonation & pembaruan `realSummary.portfolioProjects`; tambah tombol `Hapus` di setiap kartu proyek pada `Target & Aktual Hasil Per Proyek`).
 - Alasan/keputusan: Sebelumnya dropdown `PROYEK AKTIF` hanya memakai 3 proyek hardcoded `localStorage` (`loadAllProjects()`), sedangkan Dashboard Direksi memakai 4 proyek dari DB `sales_os.projects_registry`.
@@ -1281,7 +1300,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend + backend (`P-238` + `P-239`) ke `contabo-vps` bila disetujui.
 
 ## P-239 | 2026-12-07 | Sinkronkan Daftar Proyek Dropdown dengan Database & Tombol Hapus di Setiap Kartu Proyek
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (gabungkan `/api/tenant/projects` DB dengan metadata lokal `loadAllProjects()` untuk `andara_rejo_makmur` agar proyek seperti `the park townhouse` tampil di dropdown; map `project_type` DB; perluas `handleDeleteProjectById` dengan header impersonation & pembaruan `realSummary.portfolioProjects`; tambah tombol `Hapus` di setiap kartu proyek pada `Target & Aktual Hasil Per Proyek`).
 - Alasan/keputusan: Sebelumnya dropdown `PROYEK AKTIF` hanya memakai 3 proyek hardcoded `localStorage` (`loadAllProjects()`), sedangkan Dashboard Direksi memakai 4 proyek dari DB `sales_os.projects_registry`.
@@ -1289,7 +1308,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend + backend (`P-238` + `P-239`) ke `contabo-vps` bila disetujui.
 
 ## P-238 | 2026-12-07 | Pricelist Proyek untuk Role `SALES_PARTNER` & `REFERRAL_PARTNER`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (endpoint `GET /api/projects/pricelist` per `projectId`/`tenantId`), `src/components/PartnerPricelistPage.tsx` (halaman pricelist unit, ringkasan ketersediaan, filter/cari, salin ringkasan WA, cetak PDF, & dokumen ekstraksi pricelist), `src/lib/navigation/router.ts` (rute `pricelist`), `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/ReferralProgramPage.tsx`, & `src/App.tsx` (menu & view `Pricelist Proyek` untuk `SALES_PARTNER` & `REFERRAL_PARTNER`).
 - Alasan/keputusan: Mitra eksternal (`Sales Partner` & `Referral Partner`) sebelumnya hanya mendapat menu Brosur dan 99 Keunggulan saat memilih proyek; kini bisa melihat & membagikan pricelist resmi proyek yang aktif/dipilih.
@@ -1297,7 +1316,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-238 | 2026-12-07 | Pricelist Proyek untuk Role `SALES_PARTNER` & `REFERRAL_PARTNER`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (endpoint `GET /api/projects/pricelist` per `projectId`/`tenantId`), `src/components/PartnerPricelistPage.tsx` (halaman pricelist unit, ringkasan ketersediaan, filter/cari, salin ringkasan WA, cetak PDF, & dokumen ekstraksi pricelist), `src/lib/navigation/router.ts` (rute `pricelist`), `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/ReferralProgramPage.tsx`, & `src/App.tsx` (menu & view `Pricelist Proyek` untuk `SALES_PARTNER` & `REFERRAL_PARTNER`).
 - Alasan/keputusan: Mitra eksternal (`Sales Partner` & `Referral Partner`) sebelumnya hanya mendapat menu Brosur dan 99 Keunggulan saat memilih proyek; kini bisa melihat & membagikan pricelist resmi proyek yang aktif/dipilih.
@@ -1305,7 +1324,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-237 | 2026-12-07 | Teruskan Konteks `tenantId` & Impersonation Target pada Mode Bantuan IT (`SUPERADMIN_IT`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (`authenticateRequest` meng-override konteks `tenantId`, `role`, & `email` bila token `SUPERADMIN`/`SUPERADMIN_IT` mengirim header `X-Impersonate-Tenant` / `X-Impersonate-Email`), `src/components/superadmin/ItCommandCenterDashboard.tsx` (kirim `tenantId` `dev.id` pada `handleImpersonate` & `onImpersonateUser`), & `src/App.tsx` (simpan `tenantId` ke `supportSession` dan kirim header `X-Impersonate-Tenant` / `X-Impersonate-Email` saat Mode Bantuan IT aktif).
 - Alasan/keputusan: Sebelumnya saat IT Superadmin mengklik `Bantu Akun` pada tenant baru (`andara_rejo`), backend tetap membaca `tenant_id` milik Superadmin (`andara_rejo_makmur`) sehingga proyek *The Park Townhouse* ikut tampil.
@@ -1313,7 +1332,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (tabel `sales_os.spkb_settings` & `sales_os.spkb_documents` + endpoint `GET/PUT /api/spkb/settings` & `GET/POST /api/spkb/documents` terisolasi per tenant), `src/lib/spkb/spkb-types.ts` (tipe, default multi-tenant, & `buildSpkbPrintHtml` 3 halaman persis template PDF SPKB), `src/components/spkb/SpkbTemplateSettingsModal.tsx` (pengaturan logo PT/proyek, kop surat, rekening escrow, notaris oleh Admin/Direksi/SM/IT), `src/components/spkb/SpkbDocumentModal.tsx` (form lengkapi data, pratinjau 3 halaman, simpan & cetak PDF), `src/components/PipelinePage.tsx` (tombol `SPKB` untuk tahap `BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`, disembunyikan untuk `SALES_PARTNER`), & `src/components/billing/TransactionsInvoicesPage.tsx` (tombol `Kop & Logo SPKB`).
 - Alasan/keputusan: Pembeli yang sudah booking menerima SPKB resmi dengan kop surat & logo masing-masing developer, sementara penerbitan dibatasi untuk tim internal (SE, SM, Admin, Direksi).
@@ -1321,7 +1340,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-236 | 2026-12-07 | Fitur Template SPKB Multi-Tenant (Kop & Logo per Developer + Form & Cetak PDF 3 Halaman)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (tabel `sales_os.spkb_settings` & `sales_os.spkb_documents` + endpoint `GET/PUT /api/spkb/settings` & `GET/POST /api/spkb/documents` terisolasi per tenant), `src/lib/spkb/spkb-types.ts` (tipe, default multi-tenant, & `buildSpkbPrintHtml` 3 halaman persis template PDF SPKB), `src/components/spkb/SpkbTemplateSettingsModal.tsx` (pengaturan logo PT/proyek, kop surat, rekening escrow, notaris oleh Admin/Direksi/SM/IT), `src/components/spkb/SpkbDocumentModal.tsx` (form lengkapi data, pratinjau 3 halaman, simpan & cetak PDF), `src/components/PipelinePage.tsx` (tombol `SPKB` untuk tahap `BOOKING`/`DP_KPR_PROCESS`/`PPJB_AKAD`, disembunyikan untuk `SALES_PARTNER`), & `src/components/billing/TransactionsInvoicesPage.tsx` (tombol `Kop & Logo SPKB`).
 - Alasan/keputusan: Pembeli yang sudah booking menerima SPKB resmi dengan kop surat & logo masing-masing developer, sementara penerbitan dibatasi untuk tim internal (SE, SM, Admin, Direksi).
@@ -1329,7 +1348,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-235 | 2026-12-07 | Isolasi Penuh State Proyek & Unit Tenant Baru (Hapus Kebocoran Data Dummy/Tenant Lain)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (ketika `authSession.tenantId !== 'andara_rejo_makmur'` atau `/api/tenant/projects` mengembalikan `0` proyek, kosongkan `projects` & `units` menjadi `[]` serta pakai fallback `Belum Ada Proyek` alih-alih `INITIAL_PROJECTS` / `loadAllProjects()` / `loadUnitsForProject()` dari `localStorage`; cegah `direksiPortfolioProjects` membaca unit dummy `localStorage` untuk tenant baru; reset state `projects`, `units`, & `realSummary` saat `onImpersonateUser`).
 - Alasan/keputusan: Sebelumnya tenant baru (`andara_rejo`) yang belum punya proyek tetap mewarisi 4 proyek dummy `The Park Townhouse` dan angka omzet/unit dari `localStorage` di Dashboard Direksi.
@@ -1337,7 +1356,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-234 | 2026-12-07 | Sinkronkan Tenant Baru di `registerUserAccount` & `GET /api/superadmin/hierarchy`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (`registerUserAccount` kini juga menyisipkan baris ke `sales_os.tenants`), & `server/index.ts` (`GET /api/superadmin/hierarchy` menggabungkan `tenant_id` dari `app_users` yang belum tercatat di `tenants` agar akun seperti `andara_rejo` / `taufika@gmail.com` tetap tampil di Hierarki Tenant & Support).
 - Alasan/keputusan: Sebelumnya akun developer dari jalur lama hanya tersimpan di `app_users` tanpa entri `tenants`, sehingga tidak muncul di panel IT Internal (`SUPERADMIN_IT`).
@@ -1345,7 +1364,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-233 | 2026-12-07 | Arahkan Tab `Daftar Developer` ke Alur Resmi Pilih Paket & Pembayaran (`/daftar/:plan`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/LoginModal.tsx` (hapus form pendaftaran cepat yang langsung membuat akun via `registerWithServer`, ganti tab `Daftar Developer` menjadi pilihan paket `Gold`/`Platinum`/`Diamond` yang mengarahkan ke `/daftar/:plan` di `OnboardingRegistrationPage` agar akun developer hanya aktif setelah pemilihan paket, setup proyek, & pembayaran lunas).
 - Alasan/keputusan: Mencegah pembuatan akun developer baru tanpa melewati pemilihan paket dan pembayaran paket.
@@ -1353,7 +1372,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-233 | 2026-12-07 | Arahkan Tab `Daftar Developer` ke Alur Resmi Pilih Paket & Pembayaran (`/daftar/:plan`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/LoginModal.tsx` (hapus form pendaftaran cepat yang langsung membuat akun via `registerWithServer`, ganti tab `Daftar Developer` menjadi pilihan paket `Gold`/`Platinum`/`Diamond` yang mengarahkan ke `/daftar/:plan` di `OnboardingRegistrationPage` agar akun developer hanya aktif setelah pemilihan paket, setup proyek, & pembayaran lunas).
 - Alasan/keputusan: Mencegah pembuatan akun developer baru tanpa melewati pemilihan paket dan pembayaran paket.
@@ -1361,7 +1380,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-232 | 2026-12-07 | Kode Referral Unik per Akun & List Proyek Tanpa Dropdown untuk Mitra + Sinkron Brosur/99 Keunggulan
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (ganti `partnerSlug` statis `DIMAS-SP`/`ANITA-RP` menjadi `buildPartnerReferralCode` unik per email/akun; hapus fallback `totalLinkClicks` ke semua akun; ubah **Daftar Developer & Proyek Tersedia** dari dropdown menjadi list proyek per developer dengan tombol `Salin Link`, `WA`, hitungan klik per proyek, & `Pilih Proyek` yang menyimpan `saveSelectedProjectId` + `saveAuthSession`), & `src/App.tsx` (sinkronkan `activeProjectId` & `activeDeveloperName` dengan proyek/developer yang dipilih agar **Brosur & Materi Promo** dan **99 Keunggulan Unit** ikut berubah).
 - Alasan/keputusan: Menghilangkan bug 11 klik tersambung ke semua akun Sales Partner, membuat link referral terpisah per proyek tanpa dropdown, dan memastikan Brosur + 99 Keunggulan mengikuti proyek & developer pilihan mitra.
@@ -1369,7 +1388,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-231 | 2026-12-07 | Tambah Menu `Buat Akun & Daftar Mitra` di Sidebar `SUPERADMIN_IT` & Buka Akses Folder Download APK
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (tambahkan tombol menu `Buat Akun & Daftar Mitra` di sidebar `SUPERADMIN_IT` yang membuka `org_users` / `OrgUserManagementPage`), & server `contabo-vps` (`chmod 755 /var/www/developer-sales-os/download` + `chmod 644 .../DeveloperSalesOS.apk` agar Nginx mengirim APK `application/octet-stream`, bukan fallback `.html`).
 - Alasan/keputusan: User login sebagai `SUPERADMIN_IT` (`Arya Wicaksana`), sedangkan `P-229` baru memasangnya di role `IT`; sekaligus memperbaiki download APK Android yang sempat mengunduh `index.html`.
@@ -1377,7 +1396,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-230 | 2026-12-07 | Pisahkan Pendaftaran `Sales Partner` & `Referral Partner` dari Pendaftaran Developer Baru
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (tambah `registerPartnerAccount` dengan validasi opsional `seTeamCode` `SE-XXXXXX`), `server/index.ts` (endpoint publik `POST /api/auth/register-partner`), `src/lib/auth/dummy-accounts.ts` (tambah `registerPartnerWithServer`), & `src/components/LoginModal.tsx` (pisahkan tab/form `Daftar Mitra` khusus `SALES_PARTNER` 1,75% & `REFERRAL_PARTNER` 0,5% dari tab/form `Daftar Developer`).
 - Alasan/keputusan: Pendaftaran Sales Partner dan Referral tidak lagi bercampur di form pendaftaran developer baru.
@@ -1385,7 +1404,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-230 | 2026-12-07 | Pisahkan Pendaftaran `Sales Partner` & `Referral Partner` dari Pendaftaran Developer Baru
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (tambah `registerPartnerAccount` dengan validasi opsional `seTeamCode` `SE-XXXXXX`), `server/index.ts` (endpoint publik `POST /api/auth/register-partner`), `src/lib/auth/dummy-accounts.ts` (tambah `registerPartnerWithServer`), & `src/components/LoginModal.tsx` (pisahkan tab/form `Daftar Mitra` khusus `SALES_PARTNER` 1,75% & `REFERRAL_PARTNER` 0,5% dari tab/form `Daftar Developer`).
 - Alasan/keputusan: Pendaftaran Sales Partner dan Referral tidak lagi bercampur di form pendaftaran developer baru.
@@ -1393,7 +1412,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `origin/IT-kantor`; deploy frontend + backend ke `contabo-vps` bila disetujui.
 
 ## P-229 | 2026-12-07 | Panel Buat Akun & Daftar `SALES_PARTNER` / `REFERRAL_PARTNER` di Portal IT Internal
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (ganti panel `#manage-users` milik role `IT` dari state lokal dummy ke `<OrgUserManagementPage />` yang tersambung DB asli `/api/org/users`, perbarui label sidebar & bersihkan state/import lama), & `src/components/OrgUserManagementPage.tsx` (tambahkan tombol cepat `+ Sales Partner` & `+ Referral` beserta ringkasan jumlah akun `Sales Partner` & `Referral` di KPI card serta filter cepat per role).
 - Alasan/keputusan: Memungkinkan IT internal langsung membuat, melihat daftar, dan mengelola akun `Sales Partner` & `Referral Partner` (serta role internal lain) secara real-time ke PostgreSQL.
@@ -1401,7 +1420,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-228 | 2026-12-05 | Pisahkan Tombol `Lead Pool` dari Barisan Tab Filter di Pipeline
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PipelinePage.tsx` (keluarkan `Lead Pool` dari barisan tab filter horizontal dan tampilkan sebagai tombol terpisah yang menonjol di baris toolbar pencarian sebelah indikator jumlah prospek, disembunyikan untuk `SALES_PARTNER`).
 - Alasan/keputusan: Agar `Lead Pool` langsung terlihat tanpa perlu scroll di barisan filter pipeline.
@@ -1409,7 +1428,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-227 | 2026-12-05 | Selalu Tampilkan Panel Follow-Up WA di `SE` untuk Lead dari Mitra Tanpa Analisis AI
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/PipelinePage.tsx` (ubah guard grid kartu lead dari `(analysis || isAiWorking)` menjadi `(analysis || isAiWorking || !isSalesPartner)` + tampilkan ringkasan fallback di kolom kiri jika `analysis` masih kosong, sehingga `SE` tetap melihat panel Pratinjau & Kirim WA untuk lead dari `Referral`/`Sales Partner`, sementara `SALES_PARTNER` tetap tidak melihat WA Baileys).
 - Alasan/keputusan: Sebelumnya lead yang masuk lewat `/api/referrals` tanpa baris `lead_ai_analyses` tidak memunculkan tombol Follow Up WA di portal `SE`.
@@ -1417,7 +1436,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Deploy frontend ke `contabo-vps` bila disetujui.
 
 ## P-226 | 2026-12-04 | Fitur Lepas & Alihkan Relasi `SE` ↔ `SM` dalam Satu Tenant
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (perkaya `getOrCreateTeamCode` dengan `seMembers`, `otherSms`, `availableSms` per tenant, dan tambah `unlinkOrReassignSeFromSm`), `server/index.ts` (tambah endpoint `POST /api/org/unlink-sm` + audit log), & `src/components/OrgTeamCodeCard.tsx` (tombol `Lepas dari SM` + dropdown `Pindah ke SM lain` untuk `SE`, serta daftar `SE` tim lengkap dengan `Alihkan ke SM...` & `Lepas SE` untuk `SM` beserta dialog peringatan konfirmasi).
 - Alasan/keputusan: Memungkinkan `SE` dan `SM` dalam satu tenant memutus, mengganti, atau mengalihkan pembinaan antar-`SM`.
@@ -1425,7 +1444,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/partner-access.ts` (izinkan `POST /api/partners/unlink-se`), `server/index.ts` (tambah `POST /api/partners/unlink-se`: jika diputus mitra, lead lama tetap ditangani SE lama; jika diputus `SE`, lead aktif dibawa kembali oleh mitra ke `owner_se_email` & `supervisor_se_email = NULL`; serta `assign-se`/`link-se-code` hanya menautkan `referral_leads` yang belum punya pembina), & `src/components/ReferralProgramPage.tsx` (tombol `Lepas SE` di portal mitra & `Lepas Mitra` di portal `SE` lengkap dengan dialog peringatan konfirmasi).
 - Alasan/keputusan: Memberikan kendali dua arah untuk memutus tautan mitra dengan aturan kepemilikan lead sesuai pihak pemutus.
@@ -1433,7 +1452,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-225 | 2026-12-04 | Fitur Lepas / Putus Relasi `SE` ↔ `SP`/`Referral` dari Kedua Sisi dengan Peringatan
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/partner-access.ts` (izinkan `POST /api/partners/unlink-se`), `server/index.ts` (tambah `POST /api/partners/unlink-se`: jika diputus mitra, lead lama tetap ditangani SE lama; jika diputus `SE`, lead aktif dibawa kembali oleh mitra ke `owner_se_email` & `supervisor_se_email = NULL`; serta `assign-se`/`link-se-code` hanya menautkan `referral_leads` yang belum punya pembina), & `src/components/ReferralProgramPage.tsx` (tombol `Lepas SE` di portal mitra & `Lepas Mitra` di portal `SE` lengkap dengan dialog peringatan konfirmasi).
 - Alasan/keputusan: Memberikan kendali dua arah untuk memutus tautan mitra dengan aturan kepemilikan lead sesuai pihak pemutus.
@@ -1441,7 +1460,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-224 | 2026-12-04 | Kunci Kuota User, Paket UI Per-Tenant & Automasi WA untuk Paket Gold
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (panggil `checkTenantUserQuota` pada `POST /api/org/users` dengan respons `403`, serta guard `resolveEffectiveTenantPlan` pada `/api/wa/connect`, `/api/wa/ingest-inbound`, `/api/wa/send-message` agar paket `gold` terkunci dengan `403`), & `src/App.tsx` (ubah `effectivePlanCode` agar mengambil `planCode` aktual dari `GET /api/billing/summary` per `tenantId`, bukan hardcode `dev-001`).
 - Alasan/keputusan: Memastikan pengubahan paket tenant ke `gold`/`platinum`/`diamond` benar-benar mengunci kuota user, AI Activity Guide, dan automasi WA secara end-to-end.
@@ -1449,7 +1468,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Siap di-push ke `IT-kantor` bila diminta.
 
 ## P-223 | 2026-12-04 | Sinkronkan Lead Pipeline Milik `SALES_PARTNER` ke Tabel Dashboard Sales Mitra
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (`GET /api/referrals` untuk `SALES_PARTNER` ikut menggabungkan lead dari `sales_os.pipeline_leads` milik `owner_se_email = user.email` yang belum tercatat di `referral_leads`, lengkap dengan `pipeline_stage`, `bant_total`, dan `grade`), & `src/components/ReferralProgramPage.tsx` (tampilkan `BANT` & `Pipeline` stage di tabel dashboard, serta nonaktifkan masking PII untuk `SALES_PARTNER` agar bisa memantau leadnya sendiri).
 - Alasan/keputusan: Sebelumnya lead `SALES_PARTNER` yang sudah ada di `/pipeline` tidak muncul di tabel Dashboard Sales Mitra.
@@ -1457,7 +1476,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-222 | 2026-12-04 | Sembunyikan Switcher `Proyek Aktif` & `+ Tambah Proyek` untuk `SP`, `Referral`, dan `Clipper`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (sembunyikan switcher `Proyek Aktif` + `+ Tambah` di sidebar serta dropdown proyek + `+ Tambah Proyek` di topbar untuk `SALES_PARTNER`, `REFERRAL_PARTNER`, dan `CLIPPER` karena fitur tersebut khusus internal per tenant).
 - Alasan/keputusan: Mitra eksternal memilih developer/proyek lewat panel **Daftar Developer & Proyek Tersedia**, bukan switcher/pembuat proyek internal tenant.
@@ -1465,7 +1484,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-221 | 2026-12-04 | Ubah Daftar Developer & Proyek `SP`/`Referral` Menjadi List Horizontal dengan Dropdown Proyek
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (ubah grid kartu **Daftar Developer & Proyek Tersedia** menjadi list horizontal scrollable dan ganti daftar chip proyek menjadi dropdown `<select>` proyek agar mudah dipilih per developer).
 - Alasan/keputusan: Tampilan lebih ringkas saat jumlah developer & proyek bertambah banyak.
@@ -1473,7 +1492,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-220 | 2026-12-04 | Daftar Developer / Tenant & Proyek Tersedia untuk `SP` & `Referral`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/partner-access.ts` (izinkan `GET /api/partners/marketplace-tenants` & `POST /api/partners/switch-tenant`), `server/index.ts` (endpoint daftar tenant/developer aktif beserta proyek & `SE`-nya, serta endpoint pindah tenant aktif untuk `SP`/`Referral`), & `src/components/ReferralProgramPage.tsx` (tampilkan panel **Daftar Developer & Proyek Tersedia** dengan tombol `Jualkan Developer Ini` pada portal `SP` & `Referral`).
 - Alasan/keputusan: Memungkinkan `Sales Partner` dan `Referral Partner` melihat serta memilih developer/proyek lain untuk dipasarkan.
@@ -1481,7 +1500,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-219 | 2026-12-04 | Sesuaikan Modal `Kustomisasi Skema` Mengikuti Tab Aktif (`Referral Partner` vs `Sales Partner`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (tampilkan Skema Referral Partner saat tab `Referral Partner` aktif dan Skema Sales Partner saat tab `Sales Partner` aktif, termasuk untuk `SE`).
 - Alasan/keputusan: Sebelumnya `Skema 2: Sales Partner` disembunyikan untuk `SE` dan `Skema 1: Referral Partner` selalu tampil di tab mana pun.
@@ -1489,7 +1508,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-218 | 2026-12-04 | Tampilkan Daftar SE per Tenant & Seluruh SP/Referral yang Bisa Dipilih `SE`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` (`GET /api/partners/roster` kini mengembalikan `tenantId`, daftar seluruh `SP`/`Referral` di tenant beserta status pembina saat ini, dan daftar `SE` aktif lengkap dengan `team_code` & `tenant_id`), & `src/components/ReferralProgramPage.tsx` (tampilkan badge `Tenant`, panel **Daftar SE di Tenant**, filter `Semua SP & Referral` vs `Mitra Saya`, serta tombol `Pilih & Tautkan` pada setiap kartu mitra agar `SE` bisa memilih mitra binaannya).
 - Alasan/keputusan: Memudahkan `SE` melihat seluruh `SE`, `SP`, dan `Referral` di tenant aktif serta memilih/menautkan mitra ke pengawasannya.
@@ -1497,7 +1516,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-217 | 2026-12-04 | Pemetaan Multi-SE Dinamis via Kode SE (`SE-XXXXXX`) untuk SP & Referral Baru
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (batasi auto-link default hanya untuk akun demo seed agar SP/Referral baru tidak otomatis masuk ke SE Raka, serta dukung `supervisorSeEmail` saat `createTenantUser`), `server/partner-access.ts` (izinkan `POST /api/partners/link-se-code`), `server/index.ts` (kembalikan `seTeamCode` pada `GET /api/partners/roster`, tambah `POST /api/partners/link-se-code`, dan batasi `GET /api/referrals` milik `SE` hanya ke `supervisor_se_email` miliknya), & `src/components/ReferralProgramPage.tsx` (tampilkan `Kode SE Anda` pada portal `SE` dan input `Tautkan SE` pada portal `SP`/`Referral`).
 - Alasan/keputusan: Mendukung banyak `SE` berbeda sehingga setiap `SP`/`Referral` baru terhubung ke `SE` pembinanya masing-masing via kode tim `SE`.
@@ -1505,7 +1524,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-216 | 2026-12-04 | Sembunyikan Tombol `Tarik Saldo` untuk `SE` / Role Internal
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/creator/PartnerWalletSection.tsx` (sembunyikan tombol `Tarik Saldo` ketika `canApprove` bernilai `true` agar hanya mitra eksternal yang bisa mengajukan penarikan saldo, bukan `SE`/internal).
 - Alasan/keputusan: `SE` tidak menarik saldo mitra melainkan hanya memantau/memvalidasi pencairan.
@@ -1513,7 +1532,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-215 | 2026-12-04 | Jembatan Sistem `SE` ↔ `SP` ↔ `Referral` (Hirarki Pembina, Auto-Sync, Anti-Konflik 30 Hari & SLA)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/auth.ts` (tambah `supervisor_se_email` di `app_users` + auto-tautkan mitra eksternal ke `SE` default), `server/partner-access.ts` (izinkan `GET /api/partners/roster`), `server/index.ts` (tambah `GET /api/partners/roster` & `POST /api/partners/assign-se`, perluas `GET`/`PATCH /api/pipeline/leads` agar `SE` bisa melihat & mengupdate lead mitra binaannya, auto-sync stage Pipeline ke `referral_leads` + `SIAP_CAIR` + `lead_response_minutes` / `sla_breach`, validasi anti-konflik WA 30 hari, serta scope `GET`/`POST /api/referrals` per mitra & `SE` pembina), & `src/components/ReferralProgramPage.tsx` (tampilkan badge `SE Pembina` di portal mitra & panel daftar mitra binaan di portal `SE`/manajer).
 - Alasan/keputusan: Menjembatani alur pengawasan `SE` atas `SALES_PARTNER` dan `REFERRAL_PARTNER` secara end-to-end tanpa isolasi data.
@@ -1521,7 +1540,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-214 | 2026-12-04 | Sembunyikan `+ Input Lead Mitra` pada Portal `SE` di Program Referral
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (sembunyikan tombol `+ Input Lead Mitra` ketika `userRole === 'SE'` karena `SE` membawahi/mengawasi `SALES_PARTNER` dan `REFERRAL_PARTNER`).
 - Alasan/keputusan: `SE` tidak menginput lead mitra, melainkan menerima/mengawasi prospek dari `SP` & `Referral`.
@@ -1529,7 +1548,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-213 | 2026-12-04 | Satukan Form Input Lead `SALES_PARTNER` di Dashboard & Opsionalkan Kode Konten
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (lengkapi form `+ Input Lead Mitra` untuk `SALES_PARTNER` dengan Domisili, Sumber Lead, Kode Konten/Iklan opsional, Skema Pembayaran, Skor BANT 0–3, Catatan Kebutuhan, dan simpan ke `/api/pipeline/leads` + `/api/referrals`), & `src/components/PipelinePage.tsx` (sembunyikan tombol `+ Input Lead Baru` untuk `SALES_PARTNER` agar `/pipeline` khusus follow-up, serta kosongkan default `Kode Konten / Iklan` menjadi opsional).
 - Alasan/keputusan: Menghilangkan duplikasi input lead antara Dashboard Sales Mitra dan Pipeline Lead, sekaligus memastikan kode konten bisa dikosongkan.
@@ -1537,7 +1556,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-212 | 2026-12-04 | Set Default Fee Referral `0,5%` & Sales Partner `1,75%`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/foundations/partner-scheme-config.ts` (`referralPartner.defaultAmount: 0.5`, `salesPartner.commissionPercent: 1.75`), & `src/components/ReferralProgramPage.tsx` (ubah `step` input persentase ke `0.25` dan keterangan default `0,5%`).
 - Alasan/keputusan: Menyesuaikan besaran komisi mitra sesuai kebijakan terbaru (0,5% Referral & 1,75% Sales Partner).
@@ -1545,7 +1564,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-211 | 2026-12-04 | Samakan Menu Mobile (`MobileBottomNav` & `MobileMoreSheet`) Mitra Eksternal dengan Desktop
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/mobile/MobileMoreSheet.tsx` (kosongkan `projectMenuItems` untuk `SALES_PARTNER`, `REFERRAL_PARTNER`, & `CLIPPER` agar modul internal seperti Control Tower, Vault KPR, Playbook, Target Penjualan tidak tampil; tambah `Pipeline Lead` di `roleQuickActions` `SALES_PARTNER`), `src/components/mobile/MobileBottomNav.tsx` (tambah navigasi khusus `SALES_PARTNER_NAV_ITEMS` & `PARTNER_NAV_ITEMS` sesuai sidebar desktop), & `src/App.tsx` (hubungkan tab `kb` & `surat_cinta` pada `handleMobileTabSelect` & `MobileBottomNav`).
 - Alasan/keputusan: Sebelumnya menu mobile mitra eksternal menampilkan seluruh modul internal proyek yang seharusnya tersembunyi seperti di desktop.
@@ -1553,7 +1572,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-210 | 2026-12-03 | Sembunyikan Fitur WA Baileys pada Portal `SALES_PARTNER`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (ubah label sidebar `SALES_PARTNER` dari `Pipeline & WA AI` menjadi `Pipeline Lead`), & `src/components/PipelinePage.tsx` (ketika `role === 'SALES_PARTNER'`, sembunyikan tombol `Hubungkan WA (QR)`, `Diskonek WA`, `Proses Pesan WA`, panel `Integrasi WhatsApp Khusus SE (Baileys Engine)`, panel pratinjau chat WA di kartu lead, tombol `Atur Jadwal Follow-Up AI`, serta lewati fetch `/api/wa/status`).
 - Alasan/keputusan: Sales Partner eksternal hanya mengelola pipeline lead miliknya dan tidak memakai WhatsApp Baileys internal.
@@ -1561,7 +1580,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-209 | 2026-12-03 | Deteksi Views Otomatis dari URL Video Konten Clipper (Tanpa Input Manual)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` & `server/partner-access.ts` (`POST/PATCH /api/clipper-views` otomatis mengambil jumlah views dari metadata publik URL video YouTube/Shorts/TikTok/Instagram Reels dan menghitung Rp 3.000/1.000 views; jika platform membatasi akses publik, status `PERLU_VERIFIKASI_ADMIN`), & `src/components/creator/ClipperPortalPage.tsx` (hapus input manual `Jumlah Views`, ganti dengan **URL Video Konten** + tombol **Cek Ulang**).
 - Alasan/keputusan: Mencegah input jumlah views manual oleh Clipper; views dibaca langsung dari kontennya.
@@ -1569,7 +1588,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Restart backend lokal agar endpoint baru & auto-fetch views aktif.
 
 ## P-208 | 2026-12-03 | Daftar Link Clipper, Saldo & Penarikan Dana Mitra (3rb/1000 Views & 3rb/Visit)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/index.ts` & `server/partner-access.ts` (tabel & endpoint `/api/partner-withdrawals` dan `/api/clipper-views` dengan tarif Rp 3.000/1.000 views), `src/components/creator/PartnerWalletSection.tsx` (baru — komponen Saldo Tersedia, pengajuan Tarik Saldo, & riwayat transfer), `src/components/creator/ClipperPortalPage.tsx` (tampilkan daftar seluruh link pelacakan + form lapor views + wallet), & `src/components/ReferralProgramPage.tsx` (panel saldo Rp 3.000/lead visit + komisi 2% siap cair + penarikan dana).
 - Alasan/keputusan: Memberikan transparansi daftar link Clipper dan fitur saldo/penarikan uang untuk seluruh mitra (`CLIPPER`, `REFERRAL_PARTNER`, `SALES_PARTNER`).
@@ -1577,7 +1596,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Restart backend lokal bila ingin langsung menguji endpoint baru `/api/partner-withdrawals` & `/api/clipper-views`.
 
 ## P-207 | 2026-12-03 | Tambah Role & Portal Login `CLIPPER` (`Afiliator Clipper`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/data.ts` (tambah `CLIPPER` ke `RoleKey` & `USERS_BY_ROLE`), `server/partner-access.ts` (tambah `CLIPPER` ke `ExternalPartnerRole` & izinkan `/api/creators`), `server/auth.ts` & `src/components/OrgUserManagementPage.tsx` (dukung pembuatan/kelola user `CLIPPER`), `src/components/creator/ClipperPortalPage.tsx` (baru — generator kode `AC-xxxx`, smart link tracking, klik, & plafon bulanan), `src/App.tsx` & `src/components/mobile/MobileMoreSheet.tsx` (routing & sidebar `Portal Clipper`).
 - Alasan/keputusan: Memberikan akun login khusus bagi Afiliator Clipper agar bisa mengambil smart tracking link dan memantau klik/insentifnya mandiri.
@@ -1585,7 +1604,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push ke `IT-kantor` selesai.
 
 ## P-213 | 2026-12-08 | Uji Mobile Proxy 4G HP Fisik (USB Redmi Note 10S → `sing-box` Kill-Switch `phone-01`) + Panel Live Monitor Cloudphone di Hermes + Playbook `uiautomator2`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (panel live di `https://hermes.giivepro.com/#/cloudphone`; `phone-01` & `proxy-01` sudah di-stop aman berurutan, HP fisik dibersihkan total)
 - Ubah:
   - HP fisik Redmi Note 10S (`B69DTCMJAYJJWOHM`, layar rusak): uji binary `/data/local/tmp/gost` (3.3.3 ARM64) + DNS XL `112.215.203.246`, tunnel USB `adb forward` + `ssh -R 10800` auto-reconnect ke `hades` (tanpa install APK); selesai tes dibersihkan (`gost NONE`, `/data/local/tmp/gost*` dihapus, `wifi=1`, `data=0`).
@@ -1597,7 +1616,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: 2–3 hari lagi (10–11 Des 2026) nyalakan tunnel mobile proxy dulu lalu `start phone-01` untuk cek apakah akun `ur_loverinnn` lolos *trust* tanpa checkpoint/action block; lanjutkan integrasi playbook `search_and_like`/comment/upload & scale ke 2 HP paralel.
 
 ## P-212 | 2026-12-07 | Upgrade AI Clipper Edit Video ke v6 (Whisper Word-Sync + AGY Director + Remotion Motion Graphics + B-Roll `rv2`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (live di `hades:/opt/video-clipper-agy/`; uji render `1LJ6sD-L_IMG_0527_job-20261207-132729.mp4` lolos QC visual)
 - Ubah: `hades:/opt/video-clipper-agy/` (backup v5 `*.bak-v5-20261207`):
   - Pasang `.venv` (`faster-whisper 1.2.1`) + `transcribe_whisper.py` (word-level Indonesian timestamps CPU `int8`).
@@ -1609,7 +1628,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: review hasil oleh user & tuning preset/animasi bila perlu.
 
 ## P-211 | 2026-12-07 | Fix error `Connection reset by peer` / timeout `gdrive_watcher.py` di `video-clipper-agy` (`hades`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (`video-clipper-watcher.service` active running, 0 error)
 - Ubah: `hades:/opt/video-clipper-agy/gdrive_watcher.py` (backup `gdrive_watcher.py.bak-20261207`; paksa IPv4 `AF_INET` pada `socket.getaddrinfo` dengan fallback, tambah `_urlopen_retry` 3x + `Connection: close`, ganti `urlretrieve` tanpa timeout menjadi `_download_file` atomic `.part` dengan timeout 120s). Repo lokal hanya `progress.md`.
 - Alasan/keputusan: `getaddrinfo("www.googleapis.com", 443)` mengembalikan IPv6 dulu, sementara jalur IPv6 Contabo ke Google tidak stabil (timeout / `Errno 104 Connection reset by peer`); via IPv4 respons 0,24s stabil.
@@ -1617,7 +1636,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: tunggu task lanjutan user terkait AI Clipper Edit Video.
 
 ## P-210 | 2026-12-06 | Perbaikan HTTP 500 workflow & riwayat `video-clipper-agy` di Hermes Control Center (`hades`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (`hermes-dashboard.service` active; `https://hermes.giivepro.com/` 200 OK)
 - Ubah: `hades:/opt/hermes-dashboard/agents.py` (backup `agents.py.bak-20261206`; perbaiki `_edges()` dukung tuple 2/3 elemen, `agy_video_workflow()` ubah edges 3-tuple + state `ok`/`error`/`idle` + ikon/kind valid + status `video-clipper-watcher` + `banner`/`last_run`, `history("video-clipper-agy")` kembalikan `process`/`state`/ISO UTC sesuai `pages/agents.js`). Repo lokal hanya `progress.md`.
 - Alasan/keputusan: `GET /api/agents/video-clipper-agy/workflow` gagal HTTP 500 karena `_edges()` unpack 3 nilai sedangkan `agy_video_workflow()` mengirim tuple 2 elemen (`ValueError`), plus ketidaksesuaian skema node/riwayat dengan frontend.
@@ -1625,7 +1644,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-209 | 2026-12-07 | Art Direction v2 Foto Kalender (66 `rv2` + Putih-Cerah Megah + Logo Adaptif), Flow Image Fix, & Deploy Gabungan
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (live di `77.216.192.122`; `FLOW_USE_REFERENCE=true` aktif; `HERMES_MEDIA_PAUSED=true` tetap aktif sesuai aturan)
 - Ubah:
   - Server `hades` `/opt/flow-service/`: `flow_chrome.sh` (pin project `ac76e6ca-a6eb-4b34-9654-a71d87ed42c0`), `flow_engine.py` (backup `.bak-p209-20261206`: `ensure_project` ke `ac76e6ca`, `select_aspect_dropdown` dropdown `Rasio aspek` + guard `ASPECT_NOT_SELECTED`, filter tab `Gambar` + double-snapshot `known` + wajib `pending_tiles()==0`, `clear_references()` sebelum `set_image_mode()`).
@@ -1636,7 +1655,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: izin user untuk `HERMES_MEDIA_PAUSED=false` saat siap menyalakan generate di UI; opsional setup 2–3 instance Flow di VNC (`acc1` foto, `acc2` video, `acc3` backup); commit & push perubahan lokal (tanpa WIP ERP `server/index.ts`).
 
 ## P-208 | 2026-12-05 | Default AI model ke `andararejomakmurjosjis` (hapus `cbai/*`), hardening Contabo (`n8n` & `/var/www`), & update SSH `hades`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (live di Contabo `77.216.192.122`, PM2 `developer-sales-os-api` online)
 - Ubah: `server/ai-engine.ts`, `server/wa-turn-engine.ts`, `server/wa-nurture.ts`, `server/content-media-worker.ts`, `server/poster-engine.ts` (hapus fallback hardcoded `cbai/glm-5.2` & `cbai/glm-5.3-flash`, arahkan default ke `AI_ROUTER_MODEL || 'andararejomakmurjosjis'`); Contabo `/home/Hades01/n8n/docker-compose.yml` (backup `.bak-20261205`, bind `127.0.0.1:5678:5678`, update `N8N_HOST`/`WEBHOOK_URL` dari IP lama ke `127.0.0.1`), `/var/www/developer-sales-os` (`chown -R Hades01:www-data`, `chmod 755`); lokal `~/.ssh/config` (`Host hades -> 77.216.192.122`).
 - Alasan/keputusan: audit live Contabo menemukan log error `cbai/glm-5.2` & `cbai/glm-5.3-flash` HTTP 503 di WA AI, Docker `n8n` bypass UFW terbuka ke publik `:5678`, izin `/var/www/developer-sales-os` `777`, dan alias SSH `hades` masih menunjuk server lama (`103.127.97.94`). Port `8000` tetap aktif karena dipakai Nginx `andara-api`.
@@ -1644,7 +1663,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: commit & push perubahan lokal (tanpa WIP ERP `server/index.ts`); lanjut uji 1 video penuh v6 & pilot 2 HP Headless-Lite + proxy.
 
 ## P-207 | 2026-12-04 | Penyesuaian gaya bicara host video jualan (aliran v4, PRESENTER & POV) + deploy hades
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (kode, tes, deploy `hades` & QC Klip 1 selesai; pilot 4-klip penuh tertahan limit Flow `acc1`)
 - Ubah: `server/video-director/selling.ts` (kembalikan `DIALOGUE:` tunggal mengalir `0,2–5,6s` tanpa pecah `then`/tag `TONE`, hapus `AVOID monotone` & `ctaGesture`, kembalikan `natural confident body language`, tambah `syllables()` 23–34 suku kata + 10–14 kata, `WORDS_PER_SEC=2.6`, diksi `"pemanas air"`/`"keamanan"` & lengkapkan `"meter"`, berlaku `PRESENTER` & `POV`), `server/video-composer.ts` (`highpass=95` + EQ clarity `3 kHz +2dB` + `acompressor` tanpa makeup + `loudnorm LRA=7` + fade awal `0,06s` + `trimStart` hening pembuka `>0,35s`; `detectSpeech` pada klip mentah sebelum kompresi), `tests/selling-video.test.ts`.
 - Alasan/keputusan: audit v4 (`129–132`) vs v5 (`133–136`) menunjukkan v5 lambat (klip 3 cuma 8 kata/15 suku kata -> `3,21 syl/s`), jeda mati `1,4s` akibat `then` + `ctaGesture`, dan intonasi aneh akibat `expressive`/`higher pitch`/`AVOID monotone`. User setuju aliran natural-lantang-cepat ala v4 untuk `PRESENTER` + `POV`.
@@ -1653,7 +1672,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: Klip 2–3 gagal di Flow `acc1` karena banner `"Kami mendapati aktivitas yang tidak biasa"` (kredit gagal di-refund otomatis oleh Flow); proses trigger dihentikan & job `139–140` di-`CANCELLED`. `HERMES_MEDIA_PAUSED=true` tetap aktif di `hades`.
 
 ## P-206 | 2026-12-04 | Sinkron branch IT-kantor ke main + deploy hades
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: merge `origin/IT-kantor` (30 commit Retr0desk: partner/SP/Referral/Clipper, wallet, proyek dinamis) ke `feat/video-v4-fakta-resmi`, fast-forward `main` = 46ef889, push. Konflik hanya `progress.md` (dipakai versi kita, keputusan user; ID P-194..P-222 di IT-kantor tumpang tindih dengan milik kita).
 - Server: pg_dump `~/db-backup/sales_os-pre-p205-20261204-1350.dump`; migrasi 0048 (avatar_url) + 0049 (deleted_at/by); bundle dari 46ef889 (WIP ERP `server/index.ts` TIDAK ikut), backup `dist-server.mjs.pre-p205-*`; frontend backup `~/www-backup-pre-p205-20261204-1352.tgz`.
@@ -1662,7 +1681,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: HERMES_MEDIA_PAUSED tetap true.
 
 ## P-205 | 2026-12-04 | Video jualan: nada ajakan naik + bank hook baru, kalimat selalu beda
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (pilot jadi 14:04, `Downloads/video_v5_promo_nada_naik.mp4`, 32,7 dtk)
 - Ubah: `server/video-director/selling.ts` (10 hook: HARGA, TEBAK, LOKASI, BALIK_NAMA, PROMO, BOOKING, CLUBHOUSE, KELUARGA, AMAN, BAYAR; banyak varian per ketukan dipilih menghindari kalimat 30 hari terakhir; narasi per frasa + arahan nada `DELIVERY:` (fact/tease/cta/wow/close) + gestur ajakan; clubhouse Nagoya sah untuk semua cluster), `server/content-media-worker.ts` (`recentLines` dari render_meta.vo 30 hari), `tests/selling-video.test.ts` (41 tes).
 - Alasan/keputusan: user: "Yuk, lihat" pilot P-203 datar; minta hook lebih menjual soft selling dari data resmi; kalimat harus selalu beda; langsung 1 video penuh.
@@ -1673,7 +1692,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: push + deploy fix `0036a42` (commit lokal, menunggu izin user); server masih bundle 46ef889 (bug rakit ulang masih ada di live).
 
 ## P-204 | 2026-12-04 | Knowledge Base & kuis SE pakai fakta resmi
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (lokal, belum deploy/commit)
 - Ubah: `src/lib/kb/the-park-facts.ts` (tulis ulang: pricelist Des berlaku s.d. 31-12, brosur, keterangan unit, 99 Keunggulan), `src/lib/kb/qa-engine.ts` (rute kata kunci -> fakta, fakta kedaluwarsa disaring, SHM/PBG/stasiun/mal = "belum ada"), `src/lib/kb/quiz-engine.ts` (10 soal baru), `tests/knowledge-base.test.ts`.
 - Alasan/keputusan: data lama salah (Diamond/Gold/Emerald, harga 580-830 jt, jarak OSM, plafon 3,8, SHM, listrik 2200, bank BTN). User: yang ambigu jangan disebut. AI WA tidak terdampak (pakai `PLAYBOOK_UNIT_CATALOG`).
@@ -1682,7 +1701,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: backup versi lama di `docs/backup/*.2026-12-04.ts.bak`.
 
 ## P-203 | 2026-12-04 | Video Jualan v4: Presenter / POV, Fakta Resmi, 20–30 dtk (lokal, belum deploy)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (kode lokal + tes; belum deploy, belum pilot berbayar)
 - Ubah: `server/video-director/selling.ts` (baru: kerangka 4 klip HOOK->bukti luar->interior->lokasi/legal+ajakan, rotasi PRESENTER/POV, hook HARGA/LOKASI/LEGAL/BAYAR, angka dari `PLAYBOOK_UNIT_CATALOG` + jarak KB, angka diucapkan sebagai kata, pemeriksa jualan), `server/video-composer.ts` (klip 7 dtk, dissolve 0,35, kapsul fakta di layar, subtitle bergiliran, outro resmi dipotong 2,6–5,1 dtk), `server/content-media-worker.ts` (slot Reels pakai planner v4, kirim `model` video ke Hermes), `tests/selling-video.test.ts`.
 - Alasan/keputusan: analisis user 4 Des — v3 "no selling" (larangan angka/harga, 12 kata/klip, wajah dilarang, outro 31%). User ACC: presenter AI wajah penuh, harga di layar & suara, fakta lokasi dari KB, rotasi presenter/POV.
@@ -1701,7 +1720,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: nama model wajib persis teks menu (`Veo 3.1 - Lite`, bukan `Veo 3.1 Lite`; salah nama = diam-diam tetap model lama). `the-park-facts.ts` tipe/harga (Diamond 75/90, Osaka Gold 60/72, Tokyo Emerald) BERTENTANGAN dengan pricelist Desember — v4 hanya pakai pricelist. Planner soft-selling lama (`director.ts planVideo`) tidak dipakai worker lagi; hapus setelah pilot v4 disetujui.
 
 ## P-203 | 2026-12-04 | Migrasi Penuh `hades` (`103.127.97.94`) → Contabo Cloud VPS 12 (`77.216.192.122`) + Cutover DNS Cloudflare
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (live di `77.216.192.122`, semua layanan & 9 A-record DNS `*.giivepro.com` aktif, `hades` lama dipertahankan sebagai fallback rollback dengan writer dimatikan)
 - Ubah: tidak ada file kode repo diubah; provisioning penuh Contabo Cloud VPS 12 (`vmi3815704`, Ubuntu 24.04.5 LTS, 12 vCPU AMD EPYC `0% steal`, 47 GiB RAM, 387 GB SSD, 4 GB swap, `binder_linux`, UFW aktif) dan migrasi 100% stack `hades`:
   - PostgreSQL 17 port `5433` (4 DB: `sales_os` 99 MB, `andara` 16 MB, `andara_erp` 9,2 MB, `postgres` 7,6 MB via delta `pg_dumpall` final), `postgrest` (`:3001`), `pgweb` (`:8081`).
@@ -1714,7 +1733,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: Detail akses server baru disimpan khusus lokal di `PROJECT.md` (di-set `git update-index --skip-worktree` agar tidak ikut ter-commit ke Git).
 
 ## P-202 | 2026-12-04 | Blueprint Arsitektur v2.0: 100 Cloudphone + Stateless Video Clipper (Hermes + 9Router + Contabo VPS 8 vs VPS 12)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `docs/cloudphone/arsitektur-server-100-cloudphone-contabo.md` & `Downloads\Blueprint_Arsitektur_100_Cloudphone_VPS8_vs_VPS12_Abiyyu.pdf` (blueprint v2.0 dirancang oleh Abiyyu Abdiffatir Al Majid: topologi 2-node Hermes + 9Router di `hades` ↔ Contabo Worker EU via Tailscale, penghematan & isolasi server `developer_sales_os`, Stateless Google Drive Media Pipeline + *on-the-fly hash variation* memangkas disk ke ~135–165 GB, jadwal 100 akun/hari Rolling Queue 2 HP + *Adaptive Rest* maks 1×/minggu saat traffic padat, perbandingan komprehensif Contabo Cloud VPS 8 `$18,65/bln` `300 GB SSD` vs Cloud VPS 12 `$33,30/bln` `400 GB SSD` No Setup Fee, 9 pilar optimasi ultra-ringan, BEP & roadmap).
 - Alasan/keputusan: User memilih orkestrator Hermes + AI 9Router (bukan n8n), Stateless GDrive Pipeline agar disk sangat ringan, 100 akun/hari + Adaptive Rest (maks 1×/minggu saat traffic padat), perbandingan final Contabo Cloud VPS 8 (`$18,65`, pemenang 100 akun) vs Cloud VPS 12 (`$33,30`, ekspansi 150–200 akun) Region EU (`$0` tambahan, No Setup Fee) bayar bulanan, dan kredit perancang Abiyyu Abdiffatir Al Majid.
@@ -1722,7 +1741,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Uji template *Headless-Lite* (`540x960 @10fps`) + sidecar proxy `sing-box` + `uiautomator2` di `hades` sebelum provisioning Contabo.
 
 ## P-201 | 2026-12-04 | Audit Arsitektur Cloudphone `hades` & Uji Live Otomasi Instagram (`phone-01`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (uji coba live di `hades`, tanpa perubahan kode repo)
 - Ubah: tidak ada file repo diubah; aktivasi live kontainer `phone-01` (`redroid/redroid:11.0.0_houdini`, `Samsung SM-A546E`) di `hades` via `/opt/redroid/phones.sh start phone-01` (`127.0.0.1:5551`).
 - Temuan arsitektur: `hades` (4 vCPU / 7.8 GB RAM / 58 GB disk, tanpa GPU) menampung 5 Redroid (`phone-01..05`, limit 1.8 GB/2 vCPU, APK IG+TikTok terinstal, data ~4.15 GB) + `rustdesk-server` baru + stack produksi (PM2, Postgres, Flow, n8n). Kapasitas aman 1 phone aktif bergantian; celah utama: tanpa proxy residential per device (1 IP VPS), UFW inactive (port 3000/3050/5678/8000/21115-21119 terbuka `0.0.0.0`), dan 2 image Redroid tak terpakai (~6 GB).
@@ -1731,7 +1750,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: `phone-01` masih dalam keadaan menyala (`Up`) di `hades`; matikan dengan `sudo /opt/redroid/phones.sh stop phone-01` jika tidak dipakai.
 
 ## P-200 | 2026-12-03 | Video v3.1: Tanpa Musik BGM (Suara Manusia + Suasana Saja) & Outro Resmi `outro-the-park.mp4`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` (`dist-server.mjs.pre-p200` backup, PM2 online), `HERMES_MEDIA_PAUSED=true` tetap aktif
 - Ubah:
   - Aset baru `public/brand/outro-the-park.mp4` (4.1 MB, `9.97s`, video outro resmi The Park Townhouse Sukoharjo + kontak Marketing Gallery, WA Mr. Andara `0882-0073-92379`, FB/IG/TikTok) disalin ke repo lokal & `hades:/home/Hades01/developer-sales-os-api/public/brand/outro-the-park.mp4`.
@@ -1742,7 +1761,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Review user atas `video_v3_tanpa_musik_outro_resmi.mp4`; commit & push perubahan video (tanpa WIP ERP); buka `HERMES_MEDIA_PAUSED=false` hanya atas izin user.
 
 ## P-199 | 2026-12-03 | Laporan Harian IT 3 Des (Video v3 + Agents Clipper + Analisis Server & 5 Cloudphone)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `Downloads\Laporan_Harian_Divisi_IT_3_Desember_2026_ABIYYU.pdf` (23 hlm, gaya IT-LH-02; sumber HTML di scratchpad, render Edge headless). Rangkum P-193..P-198 + P-194 clipper.
 - Temuan server (read-only, tanpa ubah): 5 redroid `phone-01..05` (`redroid/redroid:11.0.0_houdini`, privileged, 1800m/2 CPU, ADB 127.0.0.1:5551-5555, profil merek palsu, data `/opt/redroid/devices/*/data`, `/opt/redroid/phones.sh` start|stop|install|status, APK IG+TikTok) semua Exited(137) sejak 2 Des 09:12; hades 4 vCPU/7,8 GB -> aman 1 ponsel, 2 batas, 5 mustahil. Port 3000/3050/5678/8000 listen 0.0.0.0 (cek firewall). Image `11.0.0-latest`/`_ndk` tak terpakai 3,6 GB.
@@ -1750,7 +1769,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: keputusan manajemen kebijakan buzzer + opsi kapasitas; fakta clipper dari DB; R5 QC.
 
 ## P-198 | 2026-12-03 | Video v3: Katalog Render Arsitek Wajib per Klip, Interior Siang, Suara Terkunci, Penutup Undangan
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (live di hades 12:40 WIB, backup `dist-server.mjs.pre-p198-1240`, health 200, media tetap PAUSED; pilot 1 READY)
 - Ubah: `server/video-director/ref-catalog.ts` (baru, 66 render bertag cluster/frame/cahaya/potret/tipe/komposisi), `director.ts` (`resolveReferences` per video: cluster->frame->cahaya->tipe->potret, tanpa ulang, waktu maju; `lightFromReference`; FRAME = komposisi render; `NARRATOR_VOICE`; `SOFT_INVITE` cek klip akhir + fallback VO), `formats.ts` (interior hanya siang, 20+ format alur diubah, semua klip akhir undangan lembut), `tests/video-director.test.ts`, `docs/poster-engine/ref-v2/{manifest.json,tag-sheet/}`, `plan-video-v3-konsistensi.md`; backsound baru tanpa drum (ACC user): `public/brand/bgm/{mellow_touching_moments,haru_bittersweet,hangat_heartwarming,tenang_meditation_02}.mp3`, `BGM_TRACKS` warm/haru/fresh/tenang, `bgmMoodFor(shots, seed)` siang hangat|tenang, senja mellow|haru.
 - Alasan/keputusan user: tetap suara Omni (dikunci wanita hangat), interior siang, klip 3 boleh undangan lembut. Temuan: render eksterior SEMUA senja/golden/blue (tidak ada siang) -> cerita pagi diubah jadi siang-dalam -> sore-luar.
@@ -1762,7 +1781,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: aset lama `ref-*.jpg` tak dipakai director lagi; lagu lama ber-drum (luxury_warm_01 dkk.) masih di disk, tak dipakai. Jangan `pkill -f` pola yang ada di perintah ssh sendiri (membunuh sesi).
 
 ## P-197 | 2026-12-03 | Video v2.1: Hook via Narasi, Subtitle Saja (Poppins), Dissolve+Fadeblack, Backsound Sistem + Ducking
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (DEPLOYED 2026-12-03 11:09 & 11:25 WIB, `HERMES_MEDIA_PAUSED=true` tetap; pilot sistem 1 video OK dengan 2 temuan)
 - Ubah: `server/video-composer.ts` (ditulis ulang: grading 1080x1920 per klip, loudnorm per klip -16, `xfade` fade 0.7/fadeblack 0.9 + `acrossfade`, subtitle Poppins SemiBold disinkron `silencedetect` pita suara, tanpa teks hook & logo atas, outro 1080 + kartu akhir Poppins Medium putih, BGM `stream_loop` + `sidechaincompress` kunci pita suara+agate, naik di outro, `loudnorm -14` + `alimiter`), `server/video-director/{director,formats,bible,cinematography}.ts` (narasi klip 1 = hook konkret di 44 format, hookText dihapus, maks 12 kata, AUDIO "NO music", `transitionBetween`, `bgmMoodFor`), `server/content-media-worker.ts` (meta transition/bgmMood, narrations, kredit CC BY ke caption), `scripts/video_director_pilot.ts`, `tests/video-director.test.ts`, aset baru `public/brand/fonts/Poppins-{SemiBold,Medium}.ttf` + `OFL-Poppins.txt`, `public/brand/bgm/{luxury_warm_01,chill_tour_01,corporate_clean_01}.mp3` (Incompetech CC BY dari `/opt/video-clipper-agy`).
 - Alasan/keputusan: user tolak teks hook & font; setuju dissolve + fadeblack dari contoh (fadeblack = luar<->dalam atau lompatan waktu >=2); Omni hanya narator+suasana, musik oleh sistem.
@@ -1775,7 +1794,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: klip pilot lama masih membawa piano Omni → di uji ini musik bertumpuk; bersih baru terbukti di klip baru. Worker hanya menambah BGM bila meta punya `bgmMood` (klip lama tidak). Jumlah format = 44 (bukan 45 seperti laporan P-196).
 
 ## P-196 | 2026-12-03 | Video v2: Cahaya Megah, Alur 3 Babak, Funnel+Hook, Kartu Akhir (di atas jalur Bahan+Ref Arsitek P-195)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: sebagian (kode lokal selesai & teruji; BELUM deploy, BELUM pilot kredit — menunggu izin user)
 - Ubah: `server/video-director/cinematography.ts` (LIGHTS dari kosakata tuning visual-bible, `VIDEO_GRADE`, `scale` per frame, `LIGHT_ORDER`), `formats.ts` (hookType/hookText 45 format, +9 BOFU, 22 format diperbaiki), `director.ts` (prompt CAMERA dulu, pemeriksa alur: frame/ref unik, waktu maju, ≥2 skala; pickFormat wajib funnel; rotasi hook; VO writer per peran klip & funnel; `endCardFor`), `video-composer.ts` (grading vibrance/kontras/unsharp + upscale 1080x1920, logo kecil sejak dtk 0, teks hook 0-3 dtk, subtitle 46px di zona aman 70%, kartu akhir per funnel), `content-media-worker.ts` (meta hook/funnel/cluster, recentHookTypes, brief Reels MOFU/BOFU soft selling), `scripts/video_director_pilot.ts`, `tests/video-director.test.ts`, `docs/poster-engine/plan-video-v2-megah.md`.
 - Alasan/keputusan: pilot GOLDEN_KE_BLUE klip 1 & 3 kembar (frame+ref sama), golden hour pucat; audit: 29/35 format lama melanggar aturan alur; video kalender hanya slot MOFU/BOFU tapi BOFU cuma 1 format; brief BOFU minta angka di video. Jalur Bahan + `ARCHITECT_REFERENCES` + lock arsitektur TIDAK diubah (keputusan user).
@@ -1784,7 +1803,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: lock P-195 berisi "Animate only camera, light and atmosphere" → aksi orang/pintu bisa diabaikan Omni; ukur di pilot. Grading tidak bisa mengganti langit pucat; itu tugas prompt LIGHT baru.
 
 ## P-195 | 2026-12-03 | Master Reference Pack Arsitek Asli (16 Aset Drive -> Flow), Reference Matrix, Subtitle Tanpa Background, Outro Opsi A (Seamless Blur + Audio Fade), & Uji Render Penuh
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` (`dist-server.mjs.pre-p195` backup, PM2 online), `HERMES_MEDIA_PAUSED=true` tetap aktif
 - Ubah:
   - **Master Reference Pack (16 aset arsitek asli):** Unduh dari Google Drive `11jYy2OCgx6hdNKJ3uyr1L_DU4YNw1IzD` ke `hades:/home/Hades01/developer-sales-os-api/public/brand/ref-pack/` & unggah ke project Flow `ac76e6ca` (Nagoya: `ref-nagoya-{gold,plat,diamond,row,gate,clubhouse}.jpg`; Osaka/Tokyo: `ref-osaka-{unit,gate}.jpg`, `ref-tokyo-{unit,gate}.jpg`, `ref-osaka-tokyo-boulevard.jpg`; Interior: `ref-int-{living,kitchen,dining,bedroom,garden}.jpg`).
@@ -1800,7 +1819,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: `server/index.ts` lokal masih memiliki WIP ERP milik orang lain -> jangan di-commit/deploy bersama perubahan video.
 
 ## P-194 | 2026-12-02 | AI Video Director v5 (Hermes + Native AGY CLI + FFmpeg + GDrive Watcher + Panel AGY Usage) — [BELUM TERCATAT DI LAPORAN HARIAN, CATAT 3 DESEMBER 2026]
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` (`video-clipper-watcher.service` + `hermes-dashboard.service` active) · **Belum tercatat di laporan harian (akan dicatat 2026-12-03)**
 - Ubah (timeline 19:56–22:46 WIB):
   - **20:00–20:39 WIB:** Analisa `heygen-com/hyperframes`, kompatibilitas `hades`, & prototipe FFmpeg v1–v3 (`IMG_0529_edited_reels_v3.mp4`: Portrait 9:16, header Emerald-Gold, subtitle 5–10% bawah, BGM ducking `normalize=0`, outro putih animasi logo The Park Townhouse).
@@ -1813,7 +1832,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: Semua perubahan ini berada di server `hades` (`/opt/video-clipper-agy`, `/opt/hermes-dashboard`, `~/.hermes/skills/video-clipper-agy`), tidak menyentuh kode/DB `developer_sales_os`.
 
 ## P-193 | 2026-12-02 | AI Video Director: 35 Format Soft Selling, Storyboard, Prompt Flow Terkunci Arsitektur
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (deploy + pilot 1 video OK); generate konten otomatis tetap OFF (`HERMES_MEDIA_PAUSED=true`)
 - Ubah: `server/video-director/{bible,cinematography,formats,director}.ts` (35 format soft selling, kunci arsitektur, 1 gerak kamera/klip, resep cahaya, rotasi 7 hari, narasi dipoles+proofread, referensi fasad hanya shot eksterior), `server/content-media-worker.ts`, `server/video-composer.ts`, `tests/video-director.test.ts`, `scripts/video_director_{eval,pilot}.ts`, skill `flow-video-director`. Server Flow `/opt/flow-service/flow_engine.py` (backup `.bak-p193*`): mode Bahan + referensi, deteksi video baru via kunci thumbnail (grid tervirtualisasi), validasi MP4 decode (blob DOM rusak -> Unduh 720p). Chrome Flow dipindah ke project `ac76e6ca` (punya ref-fasad-*).
 - Alasan/keputusan: video soft selling, variasi >=30, sinematografi profesional, narasi suara Omni, 18-30 dtk.
@@ -1822,7 +1841,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: jika Chrome Flow restart, pastikan buka project `ac76e6ca` (selain itu REFERENCE_MISSING). Audio narasi Omni belum dicek telinga. WIP `server/index.ts`+`server/erp-sync.ts` milik orang lain, jangan di-commit.
 
 ## P-192 | 2026-12-02 | Opsi 2 Unit Sepintas, Persona di Rekomendasi, & Ruang Bernapas Teks WA
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` & push `main`
 - Ubah: `server/unit-recommender.ts` (persona: P1/P6 nilai terbaik per m², P5 Nagoya, lainnya ruang terbesar; `twoUnits` bila budget cukup 2 unit, disebut sepintas), `server/wa-turn-engine.ts` (`formatForWa`: butir daftar per baris, baris kosong sekitar daftar, paragraf maks 2 kalimat, pertanyaan penutup terpisah; aturan OPSI 2 UNIT; ketersediaan unit per pricelist), `server/wa-nurture.ts` (format saat kirim), tes, eval +1 skenario (1,5 M).
 - Alasan/keputusan: user 2026-12-02 — budget cukup 2 unit boleh disarankan sepintas, utama tetap unit terbaik sesuai budget & persona; teks wajib ada jarak/enter.
@@ -1830,7 +1849,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-191 | 2026-12-02 | Rekomendasi Unit Cerdas, Jurus Negosiasi→Closing, & Skor Chat (Kesiapan Beli) Terpisah dari Skor Lead
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` & push `main` (backup `sales_os-pre-p191-*`)
 - Ubah: `server/unit-recommender.ts` (baru: pemilih unit deterministik dari pricelist berdasar budget/skema/cluster/kamar; 1 utama + 1 alternatif + alasan; budget lega -> unit terbaik tanpa saran 2 unit; budget kurang -> unit terdekat + DP KPR 30%), `server/chat-score.ts` (baru: Skor Chat 0-100 = BANT chat 60 + sinyal beli 25 + keterlibatan 10 + tahap 5 - pengurang; pita Dingin/Hangat/Panas/Siap closing), `server/wa-turn-engine.ts` (intent `MINTA_REKOMENDASI` + deteksi kode; blok REKOMENDASI SISTEM; jurus negosiasi di `MOVE_GOAL`; NILAI RESMI selisih cash vs tempo; tolak unit di luar rekomendasi, saran 2 unit, posisi/blok karangan, klaim popularitas; cadangan rekomendasi & keberatan berbasis nilai), `server/ai-engine.ts` (`chat_score`), `server/wa-baileys.ts` (BANT lead = maks(analisis, chat); simpan `chat_score`/`chat_score_detail`), `server/index.ts` (migrasi kolom), `src/components/PipelinePage.tsx` (badge "Skor Lead" + "Skor Chat · pita" dengan rincian), tes `tests/wa-recommend-score.test.ts`, eval +10 skenario, `docs/wa-turn/plan-rekomendasi-skor.md`.
 - Alasan/keputusan: chat nyata Abi (budget 4 M cash minta rekomendasi) dijawab "saya cek dulu" & skor 45/BANT 1. Keputusan user: 1 utama + 1 alternatif; dua skor berdampingan; budget besar -> unit terbaik saja.
@@ -1839,7 +1858,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: penilai LLM tidak diberi pricelist sehingga skor "aman" menghukum fakta resmi (DP 30%, harga KPR).
 
 ## P-190 | 2026-12-02 | Price List per Cluster, Tanya Cluster Bila Ambigu, & Lampiran PDF Pricelist Desember
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` & push `main`
 - Ubah: `server/wa-turn-engine.ts` (`pricelistPlanFor`: cluster disebut -> price list cluster itu saja; ambigu -> 3 cluster + kelebihan (`clusterPitch`) lalu tanya pilihan; minta semua/ngotot setelah ditawari -> pesan marketing + `attachment`; cadangan deterministik `pricelistFallback`/`clusterPriceLines`; tolak klaim KT tipe 95 & CT12/CT24 tanpa diminta), `server/wa-baileys.ts` (`WA_ATTACHMENTS` + kirim dokumen PDF setelah teks, riwayat dicatat "[Lampiran: ...]"), `server/index.ts` (`attachmentKey` di `/api/wa/send-message`, kolom `lead_ai_analyses.reply_attachment`), `server/ai-engine.ts`, `src/components/PipelinePage.tsx` (chip lampiran + Lepas/Sertakan lagi), `public/brand/pricelist-desember-2026.pdf`, knowledge (KT per tipe), `tests/wa-pricelist.test.ts`, `scripts/wa_turn_eval_sales.ts` (+5 skenario price list).
 - Alasan/keputusan: instruksi user 2026-12-02 (price list spesifik cluster; ambigu tanya cluster dulu; lengkap = follow-up marketing + lampiran PDF).
@@ -1847,7 +1866,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: jumlah kamar tipe 95 perlu konfirmasi user; ganti PDF & katalog saat pricelist Januari.
 
 ## P-189 | 2026-12-02 | "Otak Sales" Balasan AI WA, Aturan Salam, Panel Gali Info, & Pricelist Desember 2026
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` & push `main` (lihat Verifikasi)
 - Ubah: `server/wa-turn-engine.ts` (intent `MINTA_DAFTAR` -> daftar lengkap; pembaca baca `known`/`buyingSignals`; `planNextMove` kode memilih 1 langkah maju: gali info/ajak survei/trial close/tangani keberatan/nego->SM; `applyGreeting`+`shouldGreet` salam "Selamat pagi/siang/sore/malam <sapaan>" hanya pesan pertama/diam >=6 jam, tanpa "Halo", tanpa memanggil nama; `priceListText` dari pricelist; tolak frasa klise/periode harga lama/"mas"; `parseLooseJson`; bug `m²` dibaca miliar), `src/lib/kb/playbook-v1-2-knowledge.ts` (katalog 30 unit Pricelist Desember 2026 + `PAYMENT_TERMS`, `PRICELIST_PERIOD`, `ENTRY_PRICE_LABEL`; KPR DP 30%, cash DP 40% sisa 1 bulan, BPHTB/PPJB/AJB gratis, belum PPN), `server/ai-engine.ts` (`strategy_note`, lead WA: `unclear_parts` = info belum diketahui + pertanyaan), `server/wa-baileys.ts` + `server/index.ts` (kolom `lead_ai_analyses.strategy_note`, isi domisili/skema dari chat), `server/wa-nurture.ts` (salam saat kirim, tanpa "Halo"), `server/units-quotes.ts` (seed upsert harga; quote CT pakai harga CT & DP 40%, KPR DP 30%), konten/poster (`content-media-worker.ts`, `poster-engine.ts`, `visual-bible.ts`), UI (`PipelinePage.tsx` panel kuning "gali lewat chat" + baris Strategi, `KnowledgeBaseViewer`, `BuyerPackModal`, `PublicProjectSitePage`, `PlaybookViewer`, `TaskInboxTab`), `scripts/wa_turn_eval_sales.ts`, `docs/wa-turn/plan-sales-brain.md`, `docs/wa-turn/eval-2026-12-02.md`, tes.
 - Alasan/keputusan: rencana user 2026-12-02 (konsultatif-tegas, catatan strategi di bawah draf, lead WA tetap belum KPI sampai lengkap) + pricelist Desember resmi dari user (`Pricelist The Park Townhouse Desember 2026.pdf`).
@@ -1856,7 +1875,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: penilai LLM tidak diberi pricelist; data lead lama masih memakai label unit lama.
 
 ## P-188 | 2026-12-02 | Merge Branch `IT-kantor` ke `main` + Perbaikan Agar Aman di Server
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: merge `origin/IT-kantor` (P-184..P-187), `server/index.ts` (migrasi `projects_registry.project_type`/`total_units`, `ON CONFLICT (tenant_id, project_id)` agar tidak bisa menimpa proyek tenant lain, slug tetap unik dari `generateUniqueSlug`), `progress.md` (nomor branch dinomori ulang P-184..P-187, duplikat P-181 dibuang).
 - Alasan/keputusan: Kode branch memakai kolom yang belum ada di DB server & `ON CONFLICT (project_id)` tanpa constraint yang cocok -> Tambah Proyek & Hierarki Tenant akan 500.
@@ -1897,7 +1916,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-183 | 2026-12-02 | Perbaikan Kualitas Balasan AI WA, Tahap Pipeline Otomatis, Follow-Up Baca Chat, & Tombol Konfirmasi Survei
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades` (deploy bersama P-188) & push `main`
 - Ubah: `server/wa-turn-engine.ts` (glm-5.2 dulu; unit = kode terakhir yang disebut customer via `unitCodesIn`; JADWAL: jam dari customer, AI tanya jam / "cek dulu"; tolak klaim "sudah konfirmasi/terdaftar/estimasi jam", "dana diterima/unit aman", dokumen di luar KTP/NPWP; cadangan pakai `reading.ask`; persona cukup 1 bukti; 3 percobaan/25s), `server/ai-engine.ts` (hapus disclaimer STOP, rantai analisis glm-5.2→glm-5.3-flash→combo, timeout 25s, `reply_intent`), `server/wa-baileys.ts` (`detectLeadAttributesFromMessage` tanpa nilai bawaan Nagoya B.02/KPR & tanpa "Tokyo A.01" palsu; `nextPipelineStage` maju-saja; persona simpan rekomendasi analisis bila masih LAINNYA), `server/wa-nurture.ts` (bug `getTurns(leadId)` → follow-up kini membaca chat; sapaan `buildNaturalSalutation`; `trustedUnit`; `createSurveyConfirmJob` SURVEI_TERSEDIA/SURVEI_PENUH PAUSED), `server/index.ts` (`POST /api/nurture/jobs/survey-confirm`), `src/components/pipeline/FollowupScheduleTab.tsx` (tombol Jadwal Tersedia / Tidak Tersedia), `src/lib/kb/playbook-v1-2-knowledge.ts` (cash keras pelunasan maks 1 bulan; berkas awal KTP/NPWP), `tests/wa-stage-unit.test.ts` (baru), `tests/audit-findings-remediation.test.ts` (tanpa STOP), `scripts/wa_turn_replay_prod.ts`.
 - Alasan/keputusan: Audit DB prod: draf mengarang tindakan, pasif "saya cek dulu", unit tergantikan A.01, turn-engine timeout → draf brosur, follow-up 100% `fallback-error`/buta chat, tahap & persona tidak bergerak. User: STOP dihapus total, sapaan tetap "Bapak/Ibu", lead tidak disaring (nomor khusus), survei tetap "cek dulu" + tombol follow-up ketersediaan.
@@ -1906,7 +1925,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Catatan: data lead lama masih berisi unit tebakan ("Tokyo A.01", "Nagoya B.02") & tahap salah (lead Jae nefa = VISITED); engine mengabaikannya, tapi DB tidak dibersihkan.
 
 ## P-182 | 2026-12-01 | Optimasi Pipeline AI Closing, Percepatan Follow-Up Batch 1-Call (H0–H14), & Fix Tombol Atur Jadwal Follow-Up
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, live di `hades`, & push `main`
 - Ubah: `server/wa-turn-engine.ts` (`INTENT_MODE.TRANSAKSI -> 'JAWAB'` + panduan closing aktif Booking Fee Rp5 Juta ke rekening resmi PT Andara Rejo Makmur, prioritaskan `cbai/glm-5.3-flash` dengan timeout 15s, audit fakta kondisional & maks 1 retry), `server/wa-baileys.ts` (`BURST_WAIT_MS` 6000ms -> 3500ms), `server/wa-nurture.ts` (tambah `CLOSING_STEP_ANGLES` untuk tahap `VISITED`/`HOT_NEGOTIATION`/`BOOKING` + `generateAllNurtureDraftsBatchWithAi` 1-call JSON untuk semua 5 step H0–H14 dengan timeout 18s), `src/components/PipelinePage.tsx` & `src/components/pipeline/FollowupScheduleTab.tsx` (tombol `Atur Jadwal Follow-Up AI →` bersihkan hash URL, pindah tab `FOLLOWUP`, auto-scroll mulus ke `#jadwal-followup-ai`, & pastikan lead target selalu terpilih).
 - Alasan/keputusan: Balasan AI saat closing sebelumnya pasif (`SERAHKAN`), generate follow-up memakan 50–75 detik karena 5 call LLM serial tanpa timeout, analisis WA memakan 40–90 detik karena rantai LLM bertumpuk, dan tombol Atur Jadwal Follow-Up tidak men-scroll ke panel target.
@@ -1914,7 +1933,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-181 | 2026-12-01 | Perbaikan Pipeline Generate Video (`flow_engine.py` Direct DOM MP4 Fetch + `ffmpeg` Linux) & Uji 1 Klip Pilot
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, teruji lokal (`pilot_1.mp4` 4.44 MB), prod tetap dijeda (`HERMES_MEDIA_PAUSED=true`)
 - Ubah: `/opt/flow-service/flow_engine.py` di `hades` (tambah `fetch_video_from_dom()` untuk langsung `fetch` `<video src>` dari halaman `/edit/` + perbaiki selector tombol `Unduh`/`Download` berbahasa Indonesia), instal `ffmpeg 6.1.1` di `hades`, `server/video-composer.ts` (fallback `FFMPEG_BIN` ke `'ffmpeg'` di Linux), `server/content-media-worker.ts` (matikan auto-retry saat gagal ekstraksi pasca-render agar kredit Flow tidak terbakar 2x), & `scripts/video_pilot.ts`.
 - Alasan/keputusan: Sebelumnya 100% job video gagal (`Video rendered but MP4 download/cache extraction failed`) dan `ffmpeg` tidak ada di Linux.
@@ -1922,7 +1941,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Aktifkan `HERMES_MEDIA_PAUSED=false` saat user siap menyalakan auto-generate di produksi.
 
 ## P-180 | 2026-12-01 | Flow Carousel Flat 5 Lembar (4 Carousel + 1 Poster) dengan POV Unik, Interior Furnitur, & Card/Logo Adaptif
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai, teruji 5 gambar pilot lokal, live di `hades`, & push `main`
 - Ubah: `server/pov-library.ts` (8 POV unik termasuk `DIAGONAL_STREET`, `INTERIOR_LIVING_TRAPEZOID`, `FRONTAL_3UNIT_BRIGHT`, `FRONTAL_2UNIT_HERO`, `TELE_RHYTHM_ROW`, `ARCHITECTURE_LOCK`, `ROW_CONTINUITY_RULE`, & `shouldIncludePeople`), `server/card-library.ts` (5 gaya adaptif: cardless `EDITORIAL_OPEN`/`HERO_METRIC_OPEN`, ringan `FLOATING_PILLS`, & card `SIDE_GLASS_STACK`/`BOTTOM_EMERALD_CARD`), `server/poster-engine.ts` (hapus kunci layout frontal di `EXACT_HOUSES`, tambah `pov`/`cardStyle` di `CardSignature`), `server/poster-planner.ts` (`CAROUSEL_SLIDES = 5`: 4 carousel + 1 poster penutup, 5 POV wajib beda per carousel), `server/poster-composer.py` (adaptive logo: transparan langsung pada langit bersih/terang vs plakat emerald-emas pada latar gelap/ramai), `server/content-media-worker.ts` (sinkron `CAROUSEL_SLIDES = 5`), `tests/poster-variety.test.ts`, & `scripts/poster_pov_pilot.ts`.
 - Alasan/keputusan: Mengatasi slide carousel yang sebelumnya 100% identik (POV frontal & card sama), menyelaraskan carousel flat 5 lembar, dan memverifikasi pilot 5 gambar berurutan 1-per-1 ke `docs/poster-engine/pov-pilot/`.
@@ -1930,7 +1949,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Jika ingin atap frontal 100% single-pitch tanpa gable pada slide frontal, upload `ref-fasad-potret.jpg` & `ref-fasad-baris.jpg` ke project Flow aktif lalu aktifkan `FLOW_USE_REFERENCE=true`.
 
 ## P-179 | 2026-12-01 | Pool 5 API Key Zernio (2 Koneksi/Key = 10 Slot Global + Auto-Failover)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai & live di `hades`
 - Ubah: `server/zernio-client.ts` (`getZernioKeys()` dukung `ZERNIO_API_KEY` + `ZERNIO_API_KEY_2..20` + `ZERNIO_API_KEYS`), `server/index.ts` (`GET /api/se/social/connect` hitung pemakaian slot per key secara **global** di `sales_os.se_social_accounts` bukan per-email saja, pilih otomatis key berikutnya bila key sebelumnya mencapai 2 koneksi, dan fallback otomatis ke key berikutnya jika Zernio menolak karena kuota/limit), serta tambah `ZERNIO_API_KEY_3..5` ke `.env` lokal & `hades`.
 - Alasan/keputusan: Sebelumnya `getZernioKeys()` hanya membaca 2 key dan `usedOnKey` dihitung per-SE sehingga SE berbeda menumpuk di key 1 dan gagal saat key 1 penuh 2 koneksi.
@@ -1938,7 +1957,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-178 | 2026-12-01 | Fix Baileys QR Muter Terus (`fetchLatestWaWebVersion` + Stop Infinite `Connection Failure` Loop)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai & live di `hades`
 - Ubah: `server/wa-baileys.ts` (pakai `fetchLatestWaWebVersion()` + `Browsers.ubuntu('Chrome')` alih-alih `fetchLatestBaileysVersion()` yang mengembalikan versi usang `1043857760`; tutup `existing.socket` saat `forceFresh`; tambah guard `instances.get(normalizedEmail) !== instance` di event handler; batasi `reconnectAttempts < 3` dan hentikan loop pada status `401/403/405`).
 - Alasan/keputusan: WhatsApp menolak koneksi versi `1043857760` dengan `Error: Connection Failure` yang memicu loop reconnect `CONNECTING` tanpa henti sehingga QR tidak muncul.
@@ -1946,7 +1965,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-177 | 2026-12-01 | Perbaikan 10 Poin Brief Sales Partner: Referral Link, Tracking Klik, UI Mitra/SE, & Preview Dokumen Vault
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai & live di `hades`
 - Ubah: `server/partner-access.ts` (tambah `PATCH /api/referrals` & `GET /api/smart-links`), `server/index.ts` (redirect `/c/:code` & default `smart_links` ke `https://theparktownhouse.com/`, tambah `file_data_url` + `mime_type` di `sales_os.vault_documents`), `db/migrations/0047_vault_file_preview.sql`, `src/components/ReferralProgramPage.tsx` (perbesar tipografi beranda, sembunyikan metrik/badge `0`, hanya tampilkan tab `Referral Partner` & `Sales Partner`, sembunyikan `Kustomisasi Skema` untuk mitra & sembunyikan skema `Sales Partner` untuk `SE`, dukungan `SE` punya referral, auto-tracking `/c/` + tampilkan jumlah klik tercatat & sembunyikan kotak URL mentah), `src/components/SecureDocumentVaultPage.tsx` (baca `FileReader` base64 + modal preview gambar/PDF/unduh via tombol `Lihat`).
 - Alasan/keputusan: Menjawab seluruh 10 poin brief Sales Partner agar alur mitra eksternal, tracking klik ke `theparktownhouse.com`, skema SE, dan preview dokumen vault berjalan end-to-end.
@@ -1954,7 +1973,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-176 | 2026-12-01 | Hilangkan Hardcode Jumlah "3 SE" pada Dashboard & Sidebar SM
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (ganti teks hardcoded `Pantau Kinerja 3 SE`, `Pantau 3 SE`, `3 Orang Aktif`, `Pantau Kinerja 3 SE Binaan`, `Buka Halaman Pantau Kinerja 3 SE`, dan `seTeamState.length` di header `/kinerja-se` menjadi dinamis mengikuti `(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length)`).
 - Alasan/keputusan: Jumlah SE binaan SM sekarang dinamis (isolasi per SM & undang/gabung kode tim), sehingga angka `3` yang hardcoded tidak sesuai dengan jumlah SE aktual di tim SM tersebut.
@@ -1962,7 +1981,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-175 | 2026-12-01 | Perbaiki Tombol & Sinkronisasi Status `OrgTeamCodeCard` (SE <-> SM)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/OrgTeamCodeCard.tsx` (kirim `credentials: 'include'` pada `/api/org/team-code`, `/api/org/join-sm`, `/api/org/invite-se`; hapus guard `if (!session?.token) return` yang membungkam request saat sesi memakai cookie; aktifkan tombol submit agar memberi feedback validasi saat kosong; sinkronkan ulang status saat window focus).
 - Alasan/keputusan: Di DB VPS `nefa@andararejomakmur.co.id` sudah terhubung ke `agung.baskoro53@gmail.com`, namun tab SE tidak memuat ulang status saat fokus kembali, `credentials: 'include'` belum disertakan, dan tombol tampak mati saat input kosong/token tidak terbaca.
@@ -1970,7 +1989,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-174 | 2026-12-01 | Aturan Komisi Desimal & Tarif per Cara Pembayaran Multi-Tenant
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `db/migrations/0046_commission_rules_per_payment.sql` (`sales_os.commission_rules` + seed PT Andara: Cash Keras SE 2,5%, Cicilan 12 Tahap SE 2%, Cicilan 24 Tahap SE 2%, KPR SE 2%), `server/index.ts` (`GET/PUT /api/commission-rules` per `tenant_id` & `project_id`), `src/lib/crm/types.ts` & `src/lib/crm/crm-store.ts` (`PaymentCommissionRule`), `src/components/CommissionSettingsModal.tsx` (`DecimalPercentInput` mendukung koma/desimal + daftar tarif komisi per cara pembayaran yang bisa ditambah/edit/hapus per developer), `src/App.tsx` (kirim `projectId` & `projectName`).
 - Alasan/keputusan: Aturan komisi sebelumnya hanya angka bulat di localStorage tanpa tarif berbeda per skema pembayaran dan belum tersimpan per tenant di PostgreSQL.
@@ -1978,7 +1997,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-173 | 2026-12-01 | Buka Akses Input Referral/Lead untuk `SALES_PARTNER` & `REFERRAL_PARTNER`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/partner-access.ts` (tambah `GET /api/referrals`, `POST /api/referrals`, `GET /api/partner-config`, `POST /api/smart-links` ke `PARTNER_COMMON_ROUTES`) & `tests/totp-2fa-guardrails.test.ts` (tambah assertion whitelist referral/partner-config dan blokir `PUT`/`DELETE`).
 - Alasan/keputusan: `SALES_PARTNER` & `REFERRAL_PARTNER` sebelumnya ditolak `403 Akses ditolak untuk akun mitra eksternal` saat submit form di `ReferralProgramPage` karena `/api/referrals` belum masuk whitelist `partner-access.ts`.
@@ -1986,7 +2005,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-172 | 2026-12-01 | Format Pemisah Titik Ribuan Input Nominal Rupiah (`ReferralProgramPage`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (tambah helper `formatNominalId`/`parseNominalId` untuk input `Fee Tetap per Akad (Rp)`, `Ambang Auto-Approve Payout (Rp)`, dan `Nominal Reward (Rp)` agar tampil dengan pemisah titik ribuan `id-ID` seperti `5.000.000`).
 - Alasan/keputusan: Memudahkan pembacaan nominal Rupiah jutaan pada modal Kustomisasi Skema Kemitraan dan form edit reward referral.
@@ -1994,7 +2013,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-171 | 2026-12-01 | Perbaiki Responsivitas Mobile Dashboard Sales Partner (`ReferralProgramPage`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/ReferralProgramPage.tsx` (header & tombol aksi `flex-1 sm:flex-initial`, tab navigator horizontal scroll `overflow-x-auto no-scrollbar` + `whitespace-nowrap`, Landing Link bar responsif, serta kartu mobile `md:hidden` untuk daftar referral & komisi tanpa mengubah tampilan desktop `hidden md:block`).
 - Alasan/keputusan: Tab 4 item dan tabel 5 kolom di Dashboard Sales Partner sebelumnya meluber/terpotong di layar HP sempit.
@@ -2002,7 +2021,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-170 | 2026-12-01 | Pastikan Beranda Publik & Rute Publik Tetap Light Mode Default (Dark Mode Khusus Dashboard)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `index.html` & `src/App.tsx` (hanya terapkan kelas `html.dark` bila sedang di dashboard terautentikasi `viewMode === 'dashboard' && authSession` dan bukan rute publik `/daftar`, `/checkout`, `/p/`).
 - Alasan/keputusan: Mencegah `html.dark` ikut menggelapkan `PublicHomepageV3` (beranda publik) saat user logout atau membuka halaman publik.
@@ -2010,7 +2029,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-169 | 2026-12-01 | Kode Unik Tim SM & SE + Fitur Join SM / Invite SE Antar-Akun
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `db/migrations/0045_sm_se_invite_codes.sql` (kolom `team_code` + unique index + backfill `SM-XXXXXX`/`SE-XXXXXX`), `server/auth.ts` (`generateTeamCode`, `getOrCreateTeamCode`, `linkSmSeByCode`, `createTenantUser` auto-generate `team_code`), `server/index.ts` (`GET /api/org/team-code`, `POST /api/org/join-sm`, `POST /api/org/invite-se` + audit log), & `src/components/OrgTeamCodeCard.tsx` (baru, tampil di Dashboard SE & `/kinerja-se` SM).
 - Alasan/keputusan: Memungkinkan SM mengundang SE yang sudah punya akun lewat kode unik SE, dan SE bergabung ke SM lewat kode unik SM dalam satu tenant.
@@ -2018,7 +2037,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-168 | 2026-12-01 | Isolasi Hierarki Sales Manager (SM) -> Sales Executive (SE) per Akun SM
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `db/migrations/0044_sm_se_hierarchy_isolation.sql` (kolom `supervisor_email` + index di `sales_os.app_users` & backfill `raka@andararejomakmur.co.id` ke `sm@andararejomakmur.co.id`), `server/auth.ts` (`listTenantUsers` & `createTenantUser` set/filter `supervisor_email` untuk `SM`), `server/index.ts` (scope `/api/dashboard/summary`, `/api/sm/daily-report`, `/api/se/field-logs`, `/api/se/live-location`, `/api/org/users` per `supervisor_email` bila `user.role === 'SM'`), & `src/App.tsx` (tidak fallback ke dummy `seTeamState` saat `realSummary.seTeamPerformance` kosong).
 - Alasan/keputusan: Mencegah SM baru (mis. `agung.baskoro53@gmail.com`) melihat SE milik SM lain dalam satu tenant.
@@ -2026,7 +2045,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user.
 
 ## P-167 | 2026-12-01 | Gunakan Nama & Email Akun Login Asli (`authSession`) di Semua Akun (Tanpa Hardcoded `USERS_BY_ROLE`)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (override `user.name` & `user.email` dari `authSession` via `useMemo` di atas `USERS_BY_ROLE[role]` serta ganti `user.name.split(' ')[0]` di popup Developer Assistant AI menjadi `displayName.split(' ')[0]`).
 - Alasan/keputusan: Mencegah nama/email dummy role (`Ferry`, dll.) muncul di sapaan, header, breadcrumb, maupun prop komponen anak untuk semua akun yang dibuat manual.
@@ -2034,7 +2053,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-166 | 2026-12-01 | Hubungkan Modal `+ Tambah Akun Personel` (IT) & `Tambah SE` (SM) ke `POST /api/org/users` PostgreSQL
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/it/AddDeveloperUserModal.tsx` & `src/components/AddSeModal.tsx` (kirim `POST /api/org/users` ke backend agar akun baru tersimpan di `sales_os.app_users` sebelum sync cache lokal), `server/auth.ts` (`createTenantUser` izinkan role `IT`), & `server/index.ts` (`GET /api/org/users` izinkan role `IT`).
 - Alasan/keputusan: Sebelumnya kedua modal hanya menulis ke `localStorage`, sehingga akun baru tidak pernah masuk ke `sales_os.app_users` dan selalu gagal saat login di `/api/auth/login`.
@@ -2042,7 +2061,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: Push & deploy jika diminta user, lalu buat ulang/daftarkan akun `agung.baskoro53@gmail.com` agar masuk ke DB server.
 
 ## P-165 | 2026-11-30 | Fix Kontras Banner Radar Lapangan Live Tim SE di Dark Mode
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/FieldOpsModal.tsx` (ubah `from-espresso` -> `from-[#1c1917]` pada banner `Radar Lapangan Live Tim SE` dan `text-espresso` -> `text-[#1c1917]` pada tombol `Buka Peta Radar Live SE` agar tidak berubah jadi putih di Dark Mode).
 - Alasan/keputusan: Token `--color-espresso` berubah menjadi `#f5f2eb` di `html.dark`, menyebabkan gradien kiri banner dan teks tombol kuning menjadi putih-di-atas-putih/kuning.
@@ -2050,7 +2069,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-164 | 2026-11-30 | Logo Resmi Developer Sales OS, Notifikasi Tunggal Gradien Ala Spotify + Geocoder Jalan Real-Time (APK v1.3.0)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai & live di `hades`
 - Ubah: `android/app/src/main/res/mipmap-*` + `splash.png` (ikon aplikasi & splash resmi Developer Sales OS), `android/app/src/main/res/drawable/ic_stat_devos.xml` + `notif_gradient_bg.xml` + `notif_logo_color.png`, `android/app/src/main/res/layout/notif_live_tracking_*.xml` (layout custom `RemoteViews` gradien biru-teal `#0A2E52â†’#0E6B8Aâ†’#0D9488`), `LiveTrackingNotificationPlugin.java` (`NOTIFICATION_ID = 28351` menimpa notifikasi `BackgroundGeolocationService` agar hanya tampil **1 notifikasi** + `android.location.Geocoder` untuk nama jalan asli real-time + koordinat tanpa jarak proyek), `android/app/build.gradle` (`versionCode 4`, `versionName "1.3.0"`), `src/lib/field-ops/native-geolocation.ts`, `src/components/FieldOpsModal.tsx`, `src/components/mobile/PwaInstallBanner.tsx`, `server/index.ts` (`ANDROID_APP_LATEST` v1.3.0), & `tests/se-live-tracking.test.ts`.
 - Alasan/keputusan: Mengganti ikon putih polos dan 2 notifikasi flat menjadi 1 notifikasi gradien menarik dengan logo resmi, nama jalan asli dari Geocoder native, dan koordinat real-time.
@@ -2058,7 +2077,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-163 | 2026-11-30 | Notifikasi Live Tracking VPN-style, Auto-Checkpoint 5m/30m, & Jalur Strava Multi-SE Warna Berbeda (v1.2.0)
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai & live di `hades`
 - Ubah: `android/app/src/main/java/com/andararejomakmur/devsalesos/LiveTrackingNotificationPlugin.java` + `MainActivity.java` (notifikasi persisten ala VPN dengan `POST_NOTIFICATIONS`, koordinat + nama jalan live), `android/app/build.gradle` (`versionCode 3`, `versionName "1.2.0"`), `src/lib/field-ops/native-geolocation.ts`, `server/index.ts` (auto-checkpoint `STATIONARY_5M` saat diam >= 5 menit & `PERIODIC_30M` tiap 30 menit pasca absen tanpa mengotori counter canvassing manual; `GET /api/se/route-history` dukung `ALL` dengan `STRAVA_SE_PALETTE` berbeda per SE; `ANDROID_APP_LATEST` v1.2.0), `src/components/field/GpsLiveRadarMap.tsx` & `src/components/FieldOpsModal.tsx` (tampilan multi-jalur Strava berwarna berbeda per SE + legenda + update notifikasi live).
 - Alasan/keputusan: Memastikan notifikasi live tracking tampil informatif seperti VPN di HP SE, pencatatan otomatis hanya mencatat diam 5 menit & interval 30 menit pasca absen, serta jalur banyak SE tetap terbaca jelas dengan warna berbeda.
@@ -2066,7 +2085,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-162 | 2026-11-30 | Fix Kontras Kartu Kalender Konten (TOFU/MOFU/BOFU) di Dark Mode
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/index.css` (tambah override `html.dark` untuk background papan `#F3ECE0` dan kartu pastel `#FFF8E7`/`#FFF9E8`/`#FDF6EA`, `#EEF8F0`/`#EEF8F1`/`#EAF8EE`, `#FFF0E8`/`#FFF1EB`, `#F4F1FD` di `ContentCalendarViewer.tsx`).
 - Alasan/keputusan: Kartu kalender konten sebelumnya memakai warna hex pastel terang yang tidak ikut gelap di `html.dark`, sehingga teks `text-espresso` (`#f5f2eb`) menjadi tidak terbaca.
@@ -2082,7 +2101,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-160 | 2026-11-30 | Fix `devos_theme` Tertimpa `JSON.stringify` oleh `hydrateRemoteState` Saat Reload Berulang
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/lib/db/remote-state.ts` (kecualikan `devos_theme` dari hidrasi & backfill DB `/api/state`), `index.html` & `src/App.tsx` (terima juga nilai ter-quote `'"dark"'` jika terlanjur tersimpan di `localStorage`).
 - Alasan/keputusan: `hydrateRemoteState` sebelumnya mem-backfill `devos_theme` ke DB lalu menimpanya dengan `JSON.stringify("dark")` -> `'"dark"'`, sehingga cek `=== 'dark'` pada reload berikutnya gagal dan tema kembali terang.
@@ -2090,7 +2109,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-159 | 2026-11-30 | Tambah Modal Konfirmasi Persetujuan Sebelum Perpanjang/Beli Paket & Top-up AIC
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/components/billing/TransactionsInvoicesPage.tsx` (state `pendingConfirm` + modal persetujuan menampilkan rincian tenant, kuota AIC, subtotal, PPN 11%, total tagihan, tombol `Batal` & `Ya, Lanjutkan` sebelum `handleSubscribePlan`/`handleTopupAic` dieksekusi).
 - Alasan/keputusan: Mencegah kesalahan tekan yang langsung memperpanjang paket atau menerbitkan invoice otomatis.
@@ -2098,7 +2117,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-158 | 2026-11-30 | Fix Persistensi Dark Theme Saat Refresh di `App.tsx` + Deploy VPS
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `src/App.tsx` (inisialisasi `isDarkTheme` langsung dari `localStorage.getItem('devos_theme')`, tambah `useEffect` sinkronisasi `html.dark` + `localStorage`, dan terapkan kelas + storage secara sinkron di `toggleTheme` sebelum `startViewTransition`).
 - Alasan/keputusan: Mencegah tema gelap ter-reset kembali ke terang setiap kali halaman di-refresh.
@@ -2106,7 +2125,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-157 | 2026-11-30 | Gabungkan Fitur SaaS/Billing/Creators `fab5768` ke `main` + Guard `.replace()` + Migrasi `0041`â€“`0042`
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `db/migrations/0041_saas_billing_tax_expiry.sql`, `db/migrations/0042_saas_whitelabel_trial_and_creators.sql`, `server/creator-advanced-engine.ts`, `server/tenant-guard.ts` (`PLAN_QUOTA_LIMITS`, `checkTenantUserQuota`, `checkTenantProjectQuota`), `server/payment-gateway.ts` (`subtotal_idr`/`tax_ppn_idr`/PPN 11% + `plan_expires_at`), `server/index.ts` (`/api/billing/topup-aic`, `/api/billing/tax-profile`, `/api/tenant/projects` POST/branding, `/api/onboarding/activate-trial`, `/api/superadmin/billing`, `/api/superadmin/tenants/status`, `/api/creators/f107|f118|f123|f104`), `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx` (Free Trial 14 Hari), `src/components/creator/CreatorDeskTab.tsx`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/App.tsx`, `src/components/mobile/SeMobileViews.tsx` (guard `.replace()` pada nilai `undefined`).
 - Alasan/keputusan: Menyatukan seluruh pembenaran lokal ke acuan `main` tanpa menimpa APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans `main`, maupun integrasi Hermes di VPS.
@@ -2114,7 +2133,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Berikutnya: -
 
 ## P-156 | 2026-11-30 | Terapkan Pool DB (max 40 / PgBouncer) & Receipt 1 Halaman A4 ke `main` + Deploy VPS
-- Oleh: Saya (IT-kantor)
+- Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai
 - Ubah: `server/db.ts` (`DB_POOL_MAX` default `40` & `DB_PGBOUNCER=true`), `src/index.css` (`@media print` 1 halaman A4 `html, body` & `#printable-invoice-sheet`), `src/components/billing/TransactionsInvoicesPage.tsx` (`InvoiceDetailModal` gaya Receipt/Invoice bersih 1 halaman, header `Developer Sales OS`, penerbit dinamis `PT Andara Rejo Makmur` vs `companyName` tenant untuk `BOOKING_FEE`).
 - Alasan/keputusan: Menerapkan pembenaran lokal ke acuan `main` tanpa mengubah fitur `main` (APK, code-splitting, `/checkout/:invoiceNo`, `/daftar/:plan`, Midtrans, & integrasi Hermes).
