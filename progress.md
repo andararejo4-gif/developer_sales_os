@@ -3,6 +3,96 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-393 | 2026-12-18 | Iklan video: edukasi dulu, referensi rv2 ketat, TTS satu model
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (kode terdeploy; uji gratis lulus; pilot berbayar baru belum dijalankan)
+- Ubah: `server/ad-ref-metadata.ts` (baru: metadata jujur 66 rv2, zona, blok fidelitas arsitektur), `server/ad-reference-resolver.ts` (resolver ketat shot+cahaya+cluster+tipe, menu shot), `server/ad-prompt-planner.ts` (sceneRole EDU/REVEAL/PROOF/CTA, educationPoint, continuity global, guard brand/hard-sell/cahaya/CTA), `server/video_ad_voice.py` (satu model per job, cache berprofil `meta.json`, loudness, tanpa fallback model), `server/video_ad_production.py` (model TTS dikunci, prompt fidelitas+continuity, lampiran kedua `gen-*` frame sebelumnya, lembar kontak QA), `server/video_flow.py` (referensi `gen-*`, reuse cocokkan referensi), `server/video_ad_routes.py` (`/qa`), `server/hermes_settings_video.js`, tes.
+- Alasan/keputusan: user minta edukasi dulu → cahaya solusi → marketing di akhir, satu alur jalan kaki, arsitektur sesuai 66 referensi, TTS konsisten; jalur kalender/Flow lama tidak disentuh.
+- Verifikasi: bun test planner/resolver/knowledge 18 lulus + tsc bersih; 45 tes Python lulus di server `/tmp/video-ad-verify`; planner live 2× 10 adegan lulus (7 EDU + REVEAL + PROOF + CTA, rv2 sesuai shot/cahaya); bundle `video-ad-planner.mjs` md5 `69401fbf…`; Hermes + 9 unit flow/flow-video active; `.env` sha256 = backup `07f34cb2…`, `HERMES_MEDIA_PAUSED=true`; route produksi tanpa auth 401.
+- Berikutnya: minta izin user untuk pilot berbayar baru (flip sementara `HERMES_MEDIA_PAUSED=false` lalu pulihkan), tinjau lembar kontak QA vs referensi.
+- Catatan: backup `/home/Hades01/backup-video-ad-20261218-1645`; cache narasi lama tanpa `meta.json` tidak dipakai ulang; `DETAIL` tidak tersedia di katalog jujur, `AERIAL` hanya Osaka/Tokyo.
+
+## P-392 | 2026-12-18 | Persiapan deploy sinkronisasi dan keamanan laporan
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: terblokir (belum merge atau deploy)
+- Ubah: `src/lib/exporters/daily-report-exporter.ts`, `tests/daily-report-se-sm.test.ts` (escape catatan update pada ekspor PDF).
+- Alasan/keputusan: cegah injeksi HTML laporan; jangan menimpa bundle produksi atau migrasi DB tanpa memastikan keamanan dan izin.
+- Verifikasi: `bun run typecheck` lulus; `bun test tests/daily-report-se-sm.test.ts tests/totp-auth-flow.test.ts tests/phase5-bank-governance.test.ts` 14 lulus.
+- Berikutnya: perbaiki otorisasi bank dan RLS, uji staging dengan role non-superuser; siapkan backup dan migrasi tanpa seed demo sebelum deploy.
+- Catatan: user menyetujui migrasi setelah validasi; produksi memakai superuser BYPASSRLS, tabel 0062–0066 belum ada, guard consent/status belum memadai. DDL kalender lokal mengubah PK dan dapat merusak rollback bundle lama. Migrasi belum dijalankan.
+
+## P-391 | 2026-12-18 | Sinkronisasi lokal penyesuaian IT-kantor
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (perubahan cabang diterapkan lokal; verifikasi DB bank terblokir)
+- Ubah: auth bcrypt, routing bank, laporan harian, label dan izin proyek dari `origin/IT-kantor` `9923c01`; perubahan lokal dipertahankan.
+- Alasan/keputusan: satukan perubahan tanpa reset, deploy, atau menimpa tampilan login dan registrasi lokal.
+- Verifikasi: `bun run typecheck` lulus; tes auth, laporan, governance 13 lulus; browser lokal `/bank`, `/bank-konten` tanpa sesi, `/login` diperiksa. Tes routing gagal pada ekspektasi `/`; tes RLS gagal karena tabel bank lokal belum ada.
+- Berikutnya: uji Bank Konten dengan sesi login dan RLS setelah skema tersedia; tinjau keamanan bank, password draft, dan isolasi tenant Bank Konten.
+- Catatan: patch cadangan tracked `.backup/sync-local-20261218/worktree-before.patch`; riwayat Git belum di-merge.
+
+## P-390 | 2026-12-18 | Referensi arsitektur rv2, gerak drama pelan, dan planner iklan lembut
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (kode terdeploy; pilot 60 dtk 10 adegan selesai; `HERMES_MEDIA_PAUSED=true` dipulihkan)
+- Ubah: `server/ad-reference-resolver.ts` (pemilih 66 render rv2), `server/ad-prompt-planner.ts` (field shotType/light/motion/durationSec + referenceKey/File, prompt pain point lembut tanpa musik), `server/video_flow.py` (klik mouse nyata CDP + scrollIntoView, lampiran/clear/upload referensi rv2, deteksi selesai ID+EN, chip user bukan output, reuse output Flow tersimpan, unduh fullres), `server/video_ad_production.py` (pakai ulang output Flow per prompt sebelum submit berbayar, referensi per adegan), `server/video_ad_voice.py` (retry 429/503, fallback `gemini-3.8-flash-lite-tts` saat kuota harian habis, cache narasi), `server/video_ad_composer.py` (gerak foto pelan + hold berbobot durasi), `server/hermes_settings_video.js`, tes terkait.
+- Alasan/keputusan: Hasil iklan harus mengikuti 66 render arsitektur rv2 seperti jalur kalender konten, tetapi jalur video tetap terpisah dan kalender/Flow lama tidak disentuh; tone pain point→solusi lembut, hanya TTS Aoede, gerak foto pelan seperti drama.
+- Verifikasi: 37 tes Python lulus di server; `bun test` planner/resolver 10 lulus + typecheck lulus; planner live 10 adegan 60 dtk; pilot job `d13b5eae7a3e42528424ca48ab45a280` completed 10/10 `original`, `ad.mp4` 1080×1920 30fps h264+aac 60.000 dtk 13,2 MB, `ad.srt` 10 cue; review contact sheet: arsitektur konsisten, subtitle putih terbaca, tanpa musik; `.env` sha256 = backup, `HERMES_MEDIA_PAUSED=true`; Hermes + seluruh unit flow/flow-video active.
+- Berikutnya: tinjau video bersama user lewat UI Hermes (`/api/video-ad/production/d13b5eae7a3e42528424ca48ab45a280/video`); pertimbangkan kuota/billing Gemini TTS agar tidak bergantung fallback.
+- Catatan: Biaya pilot 11 render Flow (1 uji + 10 pilot; 1 duplikat sebelum fitur reuse). Backup server `/home/Hades01/backup-video-ad-20261218-1506` (termasuk `developer-sales-os-api.env.pilot-backup`).
+
+## P-389 | 2026-12-18 | Integrasi draf iklan video Hermes
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (pilot 60 detik terblokir pengaman media)
+- Ubah: `server/video_ad_production.py`, `server/video_ad_routes.py`, `server/hermes_settings_video.js`, planner, tes terkait, Hermes `app.py`.
+- Alasan/keputusan: Job terisolasi dengan konfirmasi kredit, status, Aoede dan SRT; perencana 9Router diberi batas keluaran 8192 token agar storyboard tidak terpotong.
+- Verifikasi: tes terarah, status Hermes, serta uji live 9Router storyboard 10 adegan; hasil terperinci pada laporan sesi.
+- Berikutnya: lampirkan referensi cluster, ambil gambar asli Flow, uji pilot 60 detik setelah jeda media diizinkan, lalu tinjau video.
+- Catatan: `HERMES_MEDIA_PAUSED=true` dipertahankan. Output Flow saat ini hanya preview, tanpa lampiran referensi; bukan hasil siap publikasi.
+
+## P-388 | 2026-12-18 | Pondasi iklan kronologis dan subtitle minimalis
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (kode lokal; belum terintegrasi atau deploy)
+- Ubah: `server/ad-prompt-planner.ts`, `server/video_ad_composer.py`, `server/video_flow.py`, tes terkait.
+- Alasan/keputusan: Storyboard 60 detik portrait; composer terpisah memakai WAV dan SRT per adegan, subtitle bawah tanpa bayangan, outline, atau kotak.
+- Verifikasi: tes planner/knowledge, composer, dan Flow terisolasi; contoh render diuji secara visual.
+- Berikutnya: integrasi API/UI Hermes yang aman, sumber visual asli per cluster, Flow 9:16 otomatis, dan uji video 60 detik lengkap.
+- Catatan: Prompt tidak menjamin kronologi atau kesesuaian arsitektur; planner/komposer belum tersambung otomatis ke Flow atau Gemini.
+
+## P-387 | 2026-12-18 | Pilot iklan Nagoya 9:16 dan audit referensi
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (pilot manual; belum otomatis)
+- Ubah: setelan Flow video 9:16; pilot `~/nagoya-reel-1218/nagoya-pilot.mp4` dan `reel.srt` di server.
+- Alasan/keputusan: Dua foto detail Flow, render Nagoya dan interior dari katalog, narasi Aoede; fasad tidak direka ulang.
+- Verifikasi: Flow melaporkan dua foto selesai; Gemini menghasilkan empat WAV; ffprobe MP4 H.264/AAC 720×1280, 22,52 detik.
+- Berikutnya: unduh gambar asli Flow, otomatisasi dan QC arsitektur per cluster; validasi interior terhadap unit terkait.
+- Catatan: 9router gagal respons tidak selesai; naskah ditulis manual. Foto Flow masih preview 288×512; subtitle per adegan; target 90–99% belum terukur. Carousel memilih cluster ALL.
+
+## P-386 | 2026-12-18 | Gemini TTS utama video iklan
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (aktif di Hermes)
+- Ubah: `server/video_ad_voice.py`, Hermes `app.py`, `static/js/pages/settings.js`, `.env`
+- Alasan/keputusan: Gemini 3.8 Flash TTS dengan Aoede; kunci tersimpan hanya di env server; WAV sebagai keluaran utama.
+- Verifikasi: `py_compile`, `node --check`, Hermes aktif; TTS live menghasilkan WAV PCM 24 kHz mono dan SRT.
+- Berikutnya: review kualitas audio; alignment subtitle per kata; rakit video iklan end-to-end.
+- Catatan: SRT saat ini satu cue per narasi; belum word-aligned.
+
+## P-385 | 2026-12-18 | Iklan properti Flow video dan narasi
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian
+- Ubah: `server/ad-property-knowledge*.ts`, `server/hermes_video_property.py`, `server/video_flow.py`, `server/video_ad_voice.py`, tes terkait; Hermes API dan Pengaturan.
+- Alasan/keputusan: Brief The Park memakai knowledge proyek dan topik Surat Cinta; Flow video terisolasi memerlukan konfirmasi kredit; narasi dan SRT dari Edge TTS.
+- Verifikasi: planner/knowledge 9 tes dan Flow 10 tes lulus; Hermes membuat rencana, MP3/SRT, satu gambar dan batch dua gambar berizin; kedua preview batch terunduh via API.
+- Berikutnya: Uji arahan 9:16 pada batch baru; bangun unduhan asli otomatis job baru dan penyusunan video otomatis.
+- Catatan: Knowledge terpusat kosong, fallback 37 fakta; viewer Surat Cinta 99 poin, stage DB versi 4 berisi 83 poin. Batch uji lanskap; prompt berikutnya meminta 9:16 tetapi belum diuji.
+
+## P-384 | 2026-12-18 | Jalur Flow video iklan terisolasi
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian
+- Ubah: `server/ad-prompt-planner.ts`, `server/ad-prompt-cli.ts`, `tests/ad-prompt-planner.test.ts`; Hermes `video_accounts.py`, `video_ad_planner.py`, `app.py`, `static/js/pages/settings.js`; layanan `flow-video-*` dan proxy `/vnc-video/`.
+- Alasan/keputusan: Profil, display, CDP, dan VNC video dipisah dari Flow lama; prompt iklan disiapkan lewat 9router.
+- Verifikasi: tes planner 4 lulus; `py_compile`, cek JS dan `nginx -t` lulus; VNC/API tanpa autentikasi ditolak; 9router menghasilkan 1 adegan dan 1 referensi karakter setelah timeout dinaikkan.
+- Berikutnya: Login akun Flow video di Hermes, uji panel kanan, bangun dan verifikasi otomasi generate foto dan suara.
+- Catatan: Belum ada otomasi panel kanan maupun suara; jangan klaim alur generate selesai. Flow lama tidak di-restart.
+
 ## P-383 | 2026-12-18 | Tampilan akses Portal Bank / BPR
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (deployed ke `hades`)
@@ -11,6 +101,51 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `npm run build` lulus; browser lokal 375/768/1365 px tanpa overflow, validasi dan error simulasi; `/bank` produksi tampil dan formulir terbuka.
 - Berikutnya: Uji pengajuan bank nyata dengan data yang disetujui.
 - Catatan: Backup file root web di `~/backup-bank-portal-20261218`; tidak membuat pengajuan bank nyata.
+
+## P-382 | 2026-12-17 | Standardisasi Ukuran Carousel & Poster IG ke 4:5 (1080x1350 px) + Safe Zone Logo & Footer
+- Oleh: Alexander
+- Status: selesai (deployed ke `hades`)
+- Ubah: `server/poster-composer.py` (tambah `normalize_to_ig_4x5` wajib tepat `1080x1350 px` sebelum tempel denah & logo + sesuaikan margin/skala logo compact untuk 4:5), `server/content-media-worker.ts` (semua non-video `aspect_ratio: '4:5'`), `server/poster-archetype-ai.ts` (direktif `4:5 (1080x1350 IG compact)` + safe zone logo atas 14%, kiri-kanan 7%, bawah 12%), `server/special-poster-engine.ts` (direktif `4:5` + `GRAND_LUXURY_FOOTER` compact bawah 11-12% dengan padding kiri-kanan >=6%), `src/components/content/ContentSlotOverviewPage.tsx` (preview & thumbnail `aspect-[4/5]`)
+- Alasan/keputusan: Rasio lama `3:4` (`1080x1440`) terpotong atas-bawah ~6,25% oleh auto-crop Carousel IG; `4:5` (`1080x1350`) langsung pas 100% di IG Carousel, Feed, & Poster tanpa memotong logo maupun footer.
+- Verifikasi: `python -m py_compile server/poster-composer.py`, `bun test tests/multi-project-visual-kit.test.ts` (7 pass), `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts --outfile dist-server.mjs --target node`, deploy ke `hades` + `python3 -m py_compile` remote + `pm2 restart developer-sales-os-api`, `/api/health` 200, `/login` 200, `/daftar/platinum` 200, `assets/index-XMVoFBuN.js` 200, 0 error PM2 pasca-deploy, scheduler terverifikasi khusus `raka@andararejomakmur.co.id` (`HERMES_MEDIA_PAUSED=true`).
+- Berikutnya: Generate 1 slot carousel & 1 poster baru untuk inspeksi visual hasil `1080x1350` di IG/dashboard.
+- Catatan: Backup di hades: `/home/Hades01/developer-sales-os-api/server/poster-composer.py.bak-20261217-4x5`.
+
+## P-381 | 2026-12-17 | Fix Kalender Konten Proyek Non-The Park (Rentang 18-31 Des, Max 1 Video/Minggu)
+- Oleh: Alexander
+- Status: selesai (deployed ke `hades`)
+- Ubah: `server/project-intelligence.ts` (tambah `startDay`/`endDay` pada `buildDynamicContentCalendar` + jatah 1 video per blok 7 hari), `server/index.ts` (teruskan `calendarStartDay`/`calendarEndDay` di `runProjectStagesGeneration`), `src/components/ContentCalendarViewer.tsx` (terima kalender parsial `slots.length > 0`, tampilkan `stored` dari DB tanpa mengosongkan layar atau memicu 403 di akun SE/DM, auto-select `selectedDay` ke tanggal aktif pertama yang tersedia)
+- Alasan/keputusan: 5 proyek non-The Park sebelumnya kosong di UI karena data lama DB (14-16 Des) berisi 35 video sehingga ditolak filter `storedVideoCount <= 5` lalu auto-regenerate gagal 403; di-regenerate ulang khusus rentang 18-31 Des (42 slot = 40 foto/carousel + 2 video, 1 video/minggu); `the-park-sukoharjo` tidak disentuh.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`), `bun build server/index.ts --outfile dist-server.mjs --target node`, deploy web + API + `pm2 restart developer-sales-os-api`, `/api/health` 200; DB `hades` terverifikasi 5 proyek non-The Park (`total_slots=42`, `min_day=18`, `max_day=31`, `video_slots=2`), `the-park-sukoharjo` tetap utuh.
+- Berikutnya: Menunggu persetujuan plan standardisasi ukuran Carousel & Poster IG (`4:5` / `1080x1350`).
+- Catatan: Backup di hades: `/home/Hades01/developer-sales-os-api/dist-server.mjs.bak-20261217-cal1831`, `~/backup-stage-outputs-20261217-cal1831.sql`.
+
+## P-380 | 2026-12-17 | Redesign Login & Register Gradasi Mulus 40% Hijau : 60% Putih (Antislop UI & Mobile Layout)
+- Oleh: Alexander
+- Status: selesai (deployed ke `hades`)
+- Ubah: `src/index.css` (kanvas background gradasi diagonal mulus 40% hijau sage-emerald -> 60% putih tanpa split patah, kartu utama `.auth-clay-surface` bergradasi putih-mint halus `rounded-[26px]`, kartu editorial `.auth-clay-editorial`, aksen `.auth-clay-green`, focus-visible & `prefers-reduced-motion`), `src/components/auth/LoginPage.tsx` (hapus foto & blok hijau full-height, ganti layout editorial terpusat + kartu form mengambang di atas gradasi 40:60, reflow 3-state mobile/tablet/desktop, toggle password `44px`), `src/components/OnboardingRegistrationPage.tsx` (hapus rail hijau full-height, ganti 2 kartu mengambang terpusat dengan kartu paket bergradasi emerald, hapus em dash R-02 & ikon `Sparkles` R-04, rapikan panah tombol R-08 & `overflow-x-auto` Step 4)
+- Alasan/keputusan: Revisi dari screenshot user agar tidak berupa blok hijau full yang memotong layar, foto dihilangkan, serta background dan kartu keduanya memakai gradasi halus 40% hijau : 60% putih.
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build` sukses, 2334 modul), deploy ke `/var/www/developer-sales-os` di `hades`; live check `/login` 200, `/daftar/platinum` 200, `assets/index-BtMqjqur.js` 200, `assets/index-CFezOMiC.css` 200.
+- Berikutnya: Cek tampilan langsung di browser (hard refresh `Ctrl+Shift+R`).
+- Catatan: Backup sebelum deploy di hades: `~/backup-web-dist-20261217-2045-auth-4060.tgz`.
+
+## P-379 | 2026-12-17 | Tampilan Login & Register Claymorphism Hijau-Putih (Antislop UI & Mobile Layout)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (deployed ke `hades`)
+- Ubah: `src/index.css` (kelas `.auth-clay-*`), `src/components/auth/LoginPage.tsx` (redesign claymorphism, aksen hijau gradient ~20%, split desktop + kartu hijau ringkas mobile, aksesibilitas label/aria/44px tap target), `src/components/OnboardingRegistrationPage.tsx` (restyle 5 langkah ke tema clay hijau-putih; logika/handler tidak berubah)
+- Alasan/keputusan: Permintaan user: login claymorphism hijau & putih, komposisi hijau gradient ~20%, pendekatan antislop-ui + antislop-layoutmobile; hindari `bg-white/*` agar aman dari override `html.dark`; `LoginModal` tidak dipakai di routing sehingga dilewati.
+- Verifikasi: `npx tsc --noEmit` (bersih), `npm run build` (sukses), deploy aset `dist/assets` + `index.html`/`sw.js`/manifest ke `/var/www/developer-sales-os`; di hades `https://developerproperti.giivepro.com/login` 200 dan `assets/index-Dm9i2v2w.js` 200.
+- Berikutnya: Cek visual langsung di browser (mobile & desktop) bila perlu penyesuaian kontras/ukuran.
+- Catatan: Backup web sebelum deploy `~/backup-web-dist-20261217-202349-auth-clay.tgz` di hades. Upload full `dist` (222 MB karena `public/generated-media`) terlalu lambat/macet; cukup kirim `dist/assets` + file root.
+
+## P-378 | 2026-12-17 | Multi-Project Kalender Konten: Brand Kit + Form Logo Khusus Proyek + Foto Referensi POV & DNA Visual
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (deployed ke `hades`)
+- Ubah: `db/migrations/0067_multi_project_content_calendar.sql`, `server/project-visual-kit.ts`, `server/index.ts`, `server/content-media-worker.ts`, `server/special-poster-engine.ts`, `server/poster-archetype-ai.ts`, `server/verified-campaign-facts.ts`, `src/components/content/ProjectVisualKitModal.tsx`, `src/components/ContentCalendarViewer.tsx`, `src/components/content/ContentSlotOverviewPage.tsx`, `tests/multi-project-visual-kit.test.ts`
+- Alasan/keputusan: Isolasi kalender/antrean per `project_id`; logo, brand kit, foto referensi & DNA arsitektur disimpan per proyek (upload logo PNG maks 5 MB ke `public/brand/project-logos`, foto ke `public/brand/project-refs`); engine poster memakai `ProjectVisualContext` + dynamic fact bank; default The Park tetap 100% backward-compatible; `flow_engine.py` ditambah path `public/brand/project-refs` agar referensi proyek bisa diunggah ke Flow.
+- Verifikasi: `bun test tests/content-calendar-v2.test.ts tests/multi-project-visual-kit.test.ts` (23 pass), `npm run build`, `bun build server/index.ts --outfile dist-server.mjs --target node`; di `hades`: migrasi 0067 OK, PK `(se_email, project_id, slot_id)`, `/api/health` OK, `/api/projects/the-park-sukoharjo/brand-kit/logo` 200, brand-kit tanpa auth 401, `flow-api.service` active, log API bersih.
+- Berikutnya: Uji UI unggah logo/foto referensi di proyek non-Park lalu generate 1 slot untuk validasi end-to-end; belum menerapkan migrasi `0062`–`0066`.
+- Catatan: Backup rollback hades `20261217-200441`: DB `~/db-backup/sales_os-20261217-200441-multiproject.dump`, backend `dist-server.mjs.bak-20261217-200441-multiproject`, web `~/backup-web-dist-20261217-200441-multiproject.tgz`, flow `flow_engine.py.bak-20261217-200441-multiproject`; backup lokal branch `backup/pre-multiproject-20261217` & `.backup/pre-multiproject-20261217/`.
 
 ## P-377 | 2026-12-17 | [Sync IT-kantor P-370] Fase 5 Portal Pengguna & Bank: Tahap KPR Bank, Pengaturan Bank & Staf (Maks 3), Ringkasan Bank, & Overwrite Superadmin TI
 - Oleh: Saya (cerberus/IT-kantor) — disinkronkan oleh Alexander (Hades/Main)
