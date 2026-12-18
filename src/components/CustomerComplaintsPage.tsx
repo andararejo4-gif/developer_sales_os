@@ -868,7 +868,7 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
                 <div className="flex flex-wrap items-center gap-1.5">
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-olive/10 text-olive">Layak after-sales</span>
                   <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-white text-espresso border border-warmborder">
-                    {eligibility.payment_method || '-'}
+                            {(eligibility.payment_method || '-').replace(/_/g, ' ')}
                   </span>
                   <span className="text-[10px] text-warmmuted">
                     {eligibility.akad_verified ? 'akad ✓ ' : ''}

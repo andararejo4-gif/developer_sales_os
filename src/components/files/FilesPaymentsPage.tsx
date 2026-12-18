@@ -155,7 +155,7 @@ export function FilesPaymentsPage({
                   <tr key={row.id} className="hover:bg-sandstone/40">
                     <td className="px-4 py-2.5 font-bold text-espresso">{row.full_name}</td>
                     <td className="px-4 py-2.5 text-warmmuted">{row.unit_interest}</td>
-                    <td className="px-4 py-2.5 text-warmmuted">{row.payment_scheme}</td>
+                    <td className="px-4 py-2.5 text-warmmuted">{(row.payment_scheme || '').replace(/_/g, ' ')}</td>
                     <td className="px-4 py-2.5">
                       <span className="text-[10px] font-bold px-2 py-0.5 rounded border bg-amber-50 text-amber-700 border-amber-200">
                         {BOOKING_STAGE_LABEL[row.stage] || row.stage}

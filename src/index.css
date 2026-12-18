@@ -824,3 +824,158 @@ html.dark .leaflet-popup-tip {
     display: none !important;
   }
 }
+
+/* ============================================================================
+   Auth System (Login & Register) — Seamless 40% Emerald → 60% White Gradient
+   ============================================================================ */
+.auth-clay-root {
+  color-scheme: light;
+  color: #0b2a1f;
+  background:
+    radial-gradient(960px 680px at 0% 0%, rgba(14, 112, 80, 0.28) 0%, rgba(28, 146, 106, 0.14) 36%, rgba(255, 255, 255, 0) 70%),
+    radial-gradient(680px 520px at 14% 92%, rgba(20, 132, 95, 0.14) 0%, rgba(255, 255, 255, 0) 64%),
+    linear-gradient(135deg, #c0e7d5 0%, #dbf2e7 22%, #eef8f3 40%, #fafdfb 64%, #ffffff 100%);
+}
+
+.auth-clay-surface {
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.97) 0%, rgba(248, 253, 250, 0.98) 62%, rgba(238, 248, 243, 0.95) 100%);
+  border: 1px solid #d4e6dd;
+  box-shadow:
+    0 24px 56px -18px rgba(9, 64, 46, 0.14),
+    0 6px 18px -6px rgba(9, 64, 46, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.auth-clay-editorial {
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.8) 0%, rgba(241, 250, 245, 0.64) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    0 16px 36px -14px rgba(9, 64, 46, 0.1),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.auth-clay-soft {
+  background: linear-gradient(180deg, #f2f8f5 0%, #e9f3ee 100%);
+  border: 1px solid #d9e8e0;
+}
+
+.auth-clay-input {
+  background: #ffffff;
+  border: 1px solid #cce0d6;
+  border-radius: 14px;
+  color: #0b2a1f;
+  box-shadow: 0 1px 2px rgba(9, 64, 46, 0.04);
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease;
+}
+
+.auth-clay-input::placeholder {
+  color: #748c81;
+}
+
+.auth-clay-input:hover:not(:disabled):not(:focus) {
+  border-color: #97bda9;
+}
+
+.auth-clay-input:focus {
+  outline: none;
+  border-color: #0e6549;
+  box-shadow:
+    0 0 0 3px rgba(14, 101, 73, 0.16),
+    0 1px 2px rgba(9, 64, 46, 0.05);
+}
+
+.auth-clay-btn {
+  border-radius: 14px;
+  background: linear-gradient(140deg, #16835f 0%, #0e6246 56%, #094934 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 12px 24px -8px rgba(10, 82, 58, 0.38),
+    inset 0 1px 0 rgba(255, 255, 255, 0.24);
+  transition: transform 0.12s ease, box-shadow 0.16s ease, filter 0.16s ease;
+}
+
+.auth-clay-btn:hover:not(:disabled) {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+  box-shadow:
+    0 16px 28px -8px rgba(10, 82, 58, 0.44),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.auth-clay-btn:active:not(:disabled) {
+  transform: translateY(0);
+  filter: brightness(0.97);
+  box-shadow: 0 4px 10px -2px rgba(10, 82, 58, 0.3);
+}
+
+.auth-clay-btn:disabled {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.auth-clay-ghost {
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid #cfe2d8;
+  box-shadow: 0 2px 8px rgba(9, 64, 46, 0.05);
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.auth-clay-ghost:hover:not(:disabled) {
+  background: #ffffff;
+  border-color: #9ec0af;
+}
+
+.auth-clay-ghost:active:not(:disabled) {
+  transform: translateY(1px);
+  background: #edf6f1;
+}
+
+.auth-clay-ghost:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.auth-clay-green {
+  background:
+    radial-gradient(320px 220px at 8% 0%, rgba(167, 243, 208, 0.2) 0%, rgba(167, 243, 208, 0) 68%),
+    linear-gradient(145deg, #0b4f3a 0%, #127153 54%, #1c8c67 100%);
+  color: #ffffff;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 16px 34px -12px rgba(9, 64, 46, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.auth-clay-tab-active {
+  background: #ffffff;
+  color: #0b4a36;
+  border: 1px solid #d3e4db;
+  box-shadow: 0 2px 8px rgba(9, 64, 46, 0.08);
+}
+
+.auth-clay-icon {
+  background: linear-gradient(145deg, #e2f4eb 0%, #cdeadd 100%);
+  border: 1px solid #b8dfcd;
+  color: #0d5a41;
+}
+
+.auth-clay-root :where(a[href], button:not(:disabled), select, label[for]) {
+  cursor: pointer;
+}
+
+.auth-clay-root :where(a[href], button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #0e6549;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-clay-root *,
+  .auth-clay-root *::before,
+  .auth-clay-root *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

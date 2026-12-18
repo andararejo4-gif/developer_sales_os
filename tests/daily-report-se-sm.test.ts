@@ -2,8 +2,84 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from '../server/db';
+import { exportSmDailyReportPdf } from '../src/lib/exporters/daily-report-exporter';
 
 describe('Daily Report SE/SM, Manual Activity, Photo & Coordinate Suite', () => {
+  test('PDF displays lead updates as text rather than executable markup', () => {
+    let html = '';
+    const originalWindow = Object.getOwnPropertyDescriptor(globalThis, 'window');
+    Object.defineProperty(globalThis, 'window', {
+      configurable: true,
+      value: {
+        open: () => ({
+          document: {
+            open: () => {},
+            write: (value: string) => { html = value; },
+            close: () => {},
+          },
+        }),
+      },
+    });
+
+    try {
+      exportSmDailyReportPdf({
+        projectName: 'Proyek',
+        smName: 'Manager',
+        smEmail: 'manager@example.com',
+        dateLabel: '1 Desember 2026',
+        smActivities: [],
+        teamTotals: {
+          totalSe: 1,
+          checkedInCount: 0,
+          totalGpsLogs: 0,
+          totalCalls: 0,
+          totalCanvassing: 0,
+          totalContentPosted: 0,
+          totalLeadsToday: 1,
+          totalBookingsToday: 0,
+        },
+        seReports: [{
+          seName: 'Sales',
+          seEmail: 'sales@example.com',
+          checkInAt: null,
+          checkOutAt: null,
+          gpsCount: 0,
+          latestLocation: '',
+          callCount: 0,
+          canvassingContacts: 0,
+          contentPosted: 0,
+          leadsToday: 1,
+          bookingsCount: 0,
+          hambatanBantuan: '',
+          details: {
+            fieldLogs: [],
+            dailyNotes: [],
+            manualActivities: [],
+            leads: [{
+              fullName: 'Prospek',
+              unitInterest: '-',
+              source: '-',
+              stage: '-',
+              bantTotal: 0,
+              createdAt: '2026-12-01T00:00:00Z',
+              updates: [
+                { createdAt: '2026-12-01T00:00:00Z', summary: '<img src=x onerror=alert(1)> & "catatan"' },
+                { createdAt: '2026-12-01T01:00:00Z', summary: 'Update berikutnya' },
+              ],
+            }],
+          },
+        }],
+      });
+
+      expect(html).toContain('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;catatan&quot;');
+      expect(html).not.toContain('<img src=x onerror=alert(1)>');
+      expect(html).toMatch(/&quot;catatan&quot;<br\/>\[[^\]]+\] Update berikutnya/);
+    } finally {
+      if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
+      else Reflect.deleteProperty(globalThis, 'window');
+    }
+  });
+
   test('Database supports daily_manual_activities table with Lainnya custom category', async () => {
     const id = crypto.randomUUID();
     const tenantId = `uat-manual-${Date.now()}`;
@@ -45,5 +121,42 @@ describe('Daily Report SE/SM, Manual Activity, Photo & Coordinate Suite', () => 
     expect(expSrc).toContain('l.photoDataUrl');
     expect(expSrc).toContain('Koordinat:');
     expect(expSrc).toContain('Catatan Aktivitas Harian Kantor / Non-Lead');
+  });
+
+  test('Daily report lead detail includes complete Andara-style columns', () => {
+    const expSrc = readFileSync(join(process.cwd(), 'src', 'lib', 'exporters', 'daily-report-exporter.ts'), 'utf8');
+    for (const header of [
+      'Waktu (WIB)',
+      'Peran',
+      'ID Staf',
+      'Nama Staf',
+      'Nama Prospek',
+      'No. Telepon',
+      'Alamat',
+      'Sumber Lead',
+      'Status Pipeline',
+      'Pemilik',
+      'Proyek',
+      'Unit',
+      'Cara Pembayaran',
+      'Catatan',
+      'Rencana Tindak Lanjut',
+      'Tgl Tindak Lanjut',
+      'Kanal Posting',
+      'Link Posting',
+      'Update 1',
+      'Update 2',
+    ]) {
+      expect(expSrc).toContain(header);
+    }
+    const serverSrc = readFileSync(join(process.cwd(), 'server', 'index.ts'), 'utf8');
+    expect(serverSrc).toContain('l.phone_wa');
+    expect(serverSrc).toContain('l.domicile');
+    expect(serverSrc).toContain('l.payment_scheme');
+    expect(serverSrc).toContain('l.sales_notes');
+    expect(serverSrc).toContain('l.next_action');
+    expect(serverSrc).toContain('l.next_action_date');
+    expect(serverSrc).toContain('ownLeads');
+    expect(serverSrc).toContain('se_content_slots');
   });
 });

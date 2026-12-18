@@ -436,13 +436,27 @@ export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ pr
               ) : (
                 <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
                   {leads.map((ld, idx) => (
-                    <li key={idx} className="bg-white rounded-lg border border-warmborder/60 p-2">
+                    <li key={ld.id || idx} className="bg-white rounded-lg border border-warmborder/60 p-2">
                       <div className="font-bold text-espresso">
                         {ld.fullName} <span className="text-olive">({ld.stage})</span>
                       </div>
                       <div className="text-[11px] text-warmmuted">
                         {ld.unitInterest} · {ld.source} · BANT {ld.bantTotal}
                       </div>
+                      <div className="text-[11px] text-warmmuted">
+                        {ld.phone || '-'} · {ld.address || '-'} · {ld.paymentScheme || '-'}
+                      </div>
+                      <div className="text-[11px] text-warmmuted">
+                        {ld.ownerName || ld.ownerEmail || '-'} · {ld.projectName || ld.projectId || '-'}
+                      </div>
+                      {ld.notes && (
+                        <div className="text-[11px] text-warmmuted whitespace-pre-line">Catatan: {ld.notes}</div>
+                      )}
+                      {(ld.nextAction || ld.nextActionDate) && (
+                        <div className="text-[11px] text-warmmuted">
+                          RTL: {ld.nextAction || '-'} {ld.nextActionDate ? `(${ld.nextActionDate})` : ''}
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>

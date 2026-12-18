@@ -458,7 +458,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
                       <span className="font-normal text-warmmuted">({a.landowner_email})</span>
                     </p>
                     <p className="text-xs text-warmmuted mt-0.5">
-                      Bagi Hasil: <strong className="text-terracotta">{a.share_percentage}%</strong> ({a.scheme_type})
+                      Bagi Hasil: <strong className="text-terracotta">{a.share_percentage}%</strong> ({(a.scheme_type || '').replace(/_/g, ' ')})
                       {landPct > 0 ? ` · Lahan ${landPct}% (${landM} bln)` : ''} · Cair Tempo {tempoPct}%
                     </p>
                   </div>
@@ -937,7 +937,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-bold text-espresso">{s.unit_code}</span>
                     <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-white border border-warmborder text-espresso">
-                      {s.payment_milestone}
+                      {(s.payment_milestone || '').replace(/_/g, ' ')}
                     </span>
                     <span
                       className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
@@ -988,7 +988,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
                 </h4>
                 <p className="text-xs text-warmmuted leading-relaxed">
                   Anda yakin ingin membatalkan mutasi{' '}
-                  <strong className="text-espresso">{confirmRevertRow.unit_code}</strong> ({confirmRevertRow.payment_milestone}) senilai{' '}
+                  <strong className="text-espresso">{confirmRevertRow.unit_code}</strong> ({(confirmRevertRow.payment_milestone || '').replace(/_/g, ' ')}) senilai{' '}
                   <strong className="text-espresso tabular-nums">
                     Rp {new Intl.NumberFormat('id-ID').format(Number(confirmRevertRow.gross_inflow || 0))}
                   </strong>

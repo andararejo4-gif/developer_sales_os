@@ -1,5 +1,6 @@
 import crypto from 'node:crypto';
 import type http from 'node:http';
+import bcrypt from 'bcryptjs';
 import { sql } from './db';
 import { USERS_BY_ROLE, type RoleKey } from '../src/data';
 import { isExternalPartnerRole, type ExternalPartnerRole } from './partner-access';
@@ -93,7 +94,18 @@ export function hashPassword(password: string): string {
   return `${salt}:${derived}`;
 }
 
+export function isBcryptHash(storedHash: string): boolean {
+  return /^\$2[abxy]\$\d{2}\$/.test(storedHash);
+}
+
 export function verifyPassword(password: string, storedHash: string): boolean {
+  if (isBcryptHash(storedHash)) {
+    try {
+      return bcrypt.compareSync(password, storedHash);
+    } catch {
+      return false;
+    }
+  }
   const [salt, keyHex] = storedHash.split(':');
   if (!salt || !keyHex) return false;
   const derived = crypto.scryptSync(password, salt, 64);
@@ -276,8 +288,16 @@ export async function startLogin(
   `;
 
   const user = rows[0];
-  if (!user || !user.is_active || !verifyPassword(password, String(user.password_hash))) {
+  const storedHash = String(user?.password_hash || '');
+  if (!user || !user.is_active || !verifyPassword(password, storedHash)) {
     return { ok: false, error: 'Email atau kata sandi salah, atau akun dinonaktifkan.' };
+  }
+  if (isBcryptHash(storedHash)) {
+    await sql`
+      UPDATE sales_os.app_users
+      SET password_hash = ${hashPassword(password)}, updated_at = NOW()
+      WHERE id = ${user.id}::uuid AND password_hash = ${storedHash}
+    `;
   }
 
   const authedUser: AuthenticatedUser = {

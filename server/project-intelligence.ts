@@ -629,6 +629,8 @@ export function buildDynamicContentCalendar(input: {
   units: ProjectUnitRow[];
   pois: RealPoiItem[];
   version?: number;
+  startDay?: number;
+  endDay?: number;
 }): ContentCalendarPlan {
   const version = Math.max(1, Number(input.version || 1));
   const loc = input.city.trim() || 'Area Proyek';
@@ -747,10 +749,12 @@ export function buildDynamicContentCalendar(input: {
       .replace(/^Video\s+(?:POV|walkthrough|pendek)\s+/i, 'Visual editorial ')
       .replace(/^Reels\s+dinamis\s+/i, 'Visual editorial ');
 
-  for (let day = 1; day <= 30; day++) {
-    const weekIdx = Math.floor((day - 1) / 7);
-    const weekStart = weekIdx * 7 + 1;
-    const weekLen = Math.min(7, 30 - weekStart + 1);
+  const startDay = Math.max(1, Math.min(31, Number(input.startDay || 1)));
+  const endDay = Math.max(startDay, Math.min(31, Number(input.endDay || 30)));
+  for (let day = startDay; day <= endDay; day++) {
+    const weekIdx = Math.floor((day - startDay) / 7);
+    const weekStart = startDay + weekIdx * 7;
+    const weekLen = Math.min(7, endDay - weekStart + 1);
     const videoDayInWeek = weekStart + ((projectSeed + weekIdx * 3) % weekLen);
     const videoOrderInWeek: 1 | 2 | 3 = ((projectSeed + weekIdx) % 2 === 0 ? 2 : 3) as 1 | 2 | 3;
 

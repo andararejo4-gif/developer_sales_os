@@ -83,6 +83,8 @@ export async function setTenantBankFavorite(
   `;
 }
 
+class BankAccountConflict extends Error {}
+
 export async function onboardBankApplication(params: {
   bankCode: string;
   name: string;
@@ -100,39 +102,59 @@ export async function onboardBankApplication(params: {
   if (!code || !params.name.trim() || !email || !params.adminPassword) {
     return { ok: false, error: 'Kode bank, nama bank, email admin, dan kata sandi wajib diisi.' };
   }
-
-  const bankRows = await sql`
-    INSERT INTO sales_os.banks (
-      bank_code, name, bank_type, service_areas, kpr_products, official_contact, license_number, verification_status
-    ) VALUES (
-      ${code}, ${params.name.trim()}, ${params.bankType},
-      ${sql.json(params.serviceAreas.length ? params.serviceAreas : ['Nasional'])},
-      ${sql.json(params.kprProducts.length ? params.kprProducts : ['KPR Komersial'])},
-      ${params.officialContact.trim()}, ${params.licenseNumber.trim()}, 'PENDING'
-    )
-    ON CONFLICT (bank_code) DO NOTHING
-    RETURNING *
-  `;
-  if (!bankRows[0]) {
-    return { ok: false, error: 'Kode bank sudah terdaftar.' };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, error: 'Format email admin bank tidak valid.' };
+  }
+  if (params.adminPassword.length < 8) {
+    return { ok: false, error: 'Kata sandi admin bank minimal 8 karakter.' };
   }
 
-  const bankId = String(bankRows[0].id);
-  const pwHash = hashPassword(params.adminPassword);
+  try {
+    return await sql.begin(async (tx) => {
+      await tx`LOCK TABLE sales_os.app_users, sales_os.bank_users IN SHARE ROW EXCLUSIVE MODE`;
+      const existing = await tx`
+        SELECT 1 FROM sales_os.app_users WHERE LOWER(email) = ${email}
+        UNION ALL
+        SELECT 1 FROM sales_os.bank_users WHERE LOWER(user_email) = ${email}
+        LIMIT 1
+      `;
+      if (existing[0]) throw new BankAccountConflict('Email tersebut sudah terdaftar.');
 
-  await sql`
-    INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
-    VALUES (${email}, ${params.adminName.trim() || params.name.trim()}, 'BANK_ADMIN', 'platform_banks', 'global', ${pwHash}, TRUE)
-    ON CONFLICT (email) DO NOTHING
-  `;
+      const bankRows = await tx`
+        INSERT INTO sales_os.banks (
+          bank_code, name, bank_type, service_areas, kpr_products, official_contact, license_number, verification_status
+        ) VALUES (
+          ${code}, ${params.name.trim()}, ${params.bankType},
+          ${tx.json(params.serviceAreas.length ? params.serviceAreas : ['Nasional'])},
+          ${tx.json(params.kprProducts.length ? params.kprProducts : ['KPR Komersial'])},
+          ${params.officialContact.trim()}, ${params.licenseNumber.trim()}, 'PENDING'
+        )
+        ON CONFLICT (bank_code) DO NOTHING
+        RETURNING *
+      `;
+      if (!bankRows[0]) throw new BankAccountConflict('Kode bank sudah terdaftar.');
 
-  await sql`
-    INSERT INTO sales_os.bank_users (bank_id, user_email, role, is_active)
-    VALUES (${bankId}::uuid, ${email}, 'BANK_ADMIN', TRUE)
-    ON CONFLICT (user_email) DO NOTHING
-  `;
+      const users = await tx`
+        INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
+        VALUES (${email}, ${params.adminName.trim() || params.name.trim()}, 'BANK_ADMIN', 'platform_banks', 'global', ${hashPassword(params.adminPassword)}, TRUE)
+        ON CONFLICT (email) DO NOTHING
+        RETURNING email
+      `;
+      if (!users[0]) throw new BankAccountConflict('Email tersebut sudah terdaftar.');
 
-  return { ok: true, bank: bankRows[0] };
+      const bankUsers = await tx`
+        INSERT INTO sales_os.bank_users (bank_id, user_email, role, is_active)
+        VALUES (${bankRows[0].id}::uuid, ${email}, 'BANK_ADMIN', TRUE)
+        ON CONFLICT (user_email) DO NOTHING
+        RETURNING id
+      `;
+      if (!bankUsers[0]) throw new BankAccountConflict('Email tersebut sudah terdaftar pada akun bank.');
+      return { ok: true, bank: bankRows[0] };
+    });
+  } catch (error) {
+    if (error instanceof BankAccountConflict) return { ok: false, error: error.message };
+    throw error;
+  }
 }
 
 export async function verifyBankByPlatformAdmin(params: {
@@ -306,52 +328,74 @@ export async function consentKprBankApplication(params: {
   applicationId: string;
   approve: boolean;
 }): Promise<{ ok: boolean; application?: any; error?: string }> {
-  const rows = await sql`
-    SELECT ka.*
-    FROM sales_os.kpr_applications ka
-    JOIN sales_os.customer_links cl
-      ON cl.booking_id = ka.booking_id
-     AND cl.customer_id = ${params.customerId}::uuid
-     AND cl.consent_at IS NOT NULL
-     AND cl.revoked_at IS NULL
-    WHERE ka.id = ${params.applicationId}::uuid
-    LIMIT 1
-  `;
-  if (!rows[0]) {
-    return { ok: false, error: 'Pengajuan KPR tidak ditemukan untuk akun Anda.' };
-  }
+  return await sql.begin(async (tx) => {
+    const rows = await tx`
+      SELECT ka.*, b.status AS booking_status
+      FROM sales_os.kpr_applications ka
+      JOIN sales_os.customer_links cl
+        ON cl.booking_id = ka.booking_id
+       AND cl.customer_id = ${params.customerId}::uuid
+       AND cl.consent_at IS NOT NULL
+       AND cl.revoked_at IS NULL
+       AND cl.disputed_wrong_owner_at IS NULL
+      JOIN sales_os.bookings b ON b.id = ka.booking_id
+      WHERE ka.id = ${params.applicationId}::uuid
+      LIMIT 1
+      FOR UPDATE OF ka
+    `;
+    const app = rows[0];
+    if (!app) {
+      return { ok: false, error: 'Pengajuan KPR tidak ditemukan untuk akun Anda.' };
+    }
+    if (app.booking_status === 'CANCELLED') {
+      return { ok: false, error: 'Pesanan sudah dibatalkan.' };
+    }
+    if (app.status !== 'MENUNGGU_PERSETUJUAN_PEMBELI' || app.customer_consent_at) {
+      return { ok: false, error: 'Pengajuan KPR tidak dalam status menunggu persetujuan pembeli.' };
+    }
 
-  if (params.approve) {
-    const updated = await sql`
+    if (params.approve) {
+      const updated = await tx`
+        UPDATE sales_os.kpr_applications
+        SET customer_consent_at = NOW(),
+            status = 'DIAJUKAN',
+            updated_at = NOW()
+        WHERE id = ${params.applicationId}::uuid
+          AND status = 'MENUNGGU_PERSETUJUAN_PEMBELI'
+          AND customer_consent_at IS NULL
+        RETURNING *
+      `;
+      if (!updated[0]) {
+        return { ok: false, error: 'Pengajuan KPR tidak dalam status menunggu persetujuan pembeli.' };
+      }
+      await tx`
+        UPDATE sales_os.kpr_document_shares
+        SET consent_at = NOW(),
+            expires_at = (NOW() + INTERVAL '30 days'),
+            revoked_at = NULL
+        WHERE kpr_application_id = ${params.applicationId}::uuid
+      `;
+      return { ok: true, application: updated[0] };
+    }
+
+    const updated = await tx`
       UPDATE sales_os.kpr_applications
-      SET customer_consent_at = NOW(),
-          status = CASE WHEN status = 'MENUNGGU_PERSETUJUAN_PEMBELI' THEN 'DIAJUKAN' ELSE status END,
-          updated_at = NOW()
+      SET status = 'DITUTUP', updated_at = NOW()
       WHERE id = ${params.applicationId}::uuid
+        AND status = 'MENUNGGU_PERSETUJUAN_PEMBELI'
+        AND customer_consent_at IS NULL
       RETURNING *
     `;
-    await sql`
+    if (!updated[0]) {
+      return { ok: false, error: 'Pengajuan KPR tidak dalam status menunggu persetujuan pembeli.' };
+    }
+    await tx`
       UPDATE sales_os.kpr_document_shares
-      SET consent_at = NOW(),
-          expires_at = (NOW() + INTERVAL '30 days'),
-          revoked_at = NULL
+      SET revoked_at = NOW()
       WHERE kpr_application_id = ${params.applicationId}::uuid
     `;
     return { ok: true, application: updated[0] };
-  }
-
-  const updated = await sql`
-    UPDATE sales_os.kpr_applications
-    SET status = 'DITUTUP', updated_at = NOW()
-    WHERE id = ${params.applicationId}::uuid
-    RETURNING *
-  `;
-  await sql`
-    UPDATE sales_os.kpr_document_shares
-    SET revoked_at = NOW()
-    WHERE kpr_application_id = ${params.applicationId}::uuid
-  `;
-  return { ok: true, application: updated[0] };
+  });
 }
 
 export async function getBankActorContext(
@@ -361,8 +405,13 @@ export async function getBankActorContext(
     SELECT bu.bank_id, bu.role, b.name AS bank_name
     FROM sales_os.bank_users bu
     JOIN sales_os.banks b ON b.id = bu.bank_id
+    JOIN sales_os.app_users au
+      ON LOWER(au.email) = LOWER(bu.user_email)
+     AND au.is_active = TRUE
+     AND au.role IN ('BANK_ADMIN', 'BANK_STAFF')
     WHERE LOWER(bu.user_email) = LOWER(${userEmail})
       AND bu.is_active = TRUE
+      AND b.verification_status = 'VERIFIED'
     LIMIT 1
   `;
   if (!rows[0]) return null;
@@ -473,9 +522,14 @@ export async function viewBankSignedDocument(params: {
     FROM sales_os.kpr_document_shares s
     JOIN sales_os.vault_documents vd ON vd.id = s.vault_document_id
     JOIN sales_os.kpr_applications ka ON ka.id = s.kpr_application_id
+    JOIN sales_os.banks bank ON bank.id = ka.bank_id
     JOIN sales_os.bookings b ON b.id = ka.booking_id
     WHERE s.signed_token = ${params.signedToken}
       AND s.bank_id = ${params.bankId}::uuid
+      AND bank.id = s.bank_id
+      AND bank.verification_status = 'VERIFIED'
+      AND ka.customer_consent_at IS NOT NULL
+      AND ka.status NOT IN ('DITUTUP', 'DITOLAK')
       AND s.consent_at IS NOT NULL
       AND s.revoked_at IS NULL
       AND s.expires_at > NOW()
@@ -523,22 +577,60 @@ export async function reviewBankDocumentShare(params: {
   actorEmail: string;
   actorRole: string;
 }): Promise<{ ok: boolean; error?: string; review?: any }> {
-  const shareRows = await sql`
+  if (!['DITERIMA', 'DITOLAK', 'MINTA_REVISI'].includes(params.decision)) {
+    return { ok: false, error: 'Keputusan review tidak valid.' };
+  }
+  const result = await sql.begin(async (tx) => {
+  const shareRows = await tx`
     SELECT s.*, ka.booking_id, ka.applicant_name
     FROM sales_os.kpr_document_shares s
     JOIN sales_os.kpr_applications ka ON ka.id = s.kpr_application_id
-    WHERE s.id = ${params.shareId}::uuid AND s.bank_id = ${params.bankId}::uuid
+    JOIN sales_os.banks bank ON bank.id = ka.bank_id
+    JOIN sales_os.bookings booking ON booking.id = ka.booking_id
+    JOIN sales_os.vault_documents vd ON vd.id = s.vault_document_id
+    WHERE s.id = ${params.shareId}::uuid
+      AND s.bank_id = ${params.bankId}::uuid
+      AND ka.bank_id = ${params.bankId}::uuid
+      AND s.tenant_id = ka.tenant_id
+      AND bank.verification_status = 'VERIFIED'
+      AND ka.customer_consent_at IS NOT NULL
+      AND ka.status NOT IN ('DITUTUP', 'DITOLAK')
+      AND booking.status <> 'CANCELLED'
+      AND s.consent_at IS NOT NULL
+      AND s.revoked_at IS NULL
+      AND s.expires_at > NOW()
+      AND (vd.expires_at IS NULL OR vd.expires_at >= CURRENT_DATE)
     LIMIT 1
+    FOR UPDATE OF bank, ka, booking, s, vd
   `;
   const share = shareRows[0];
   if (!share) {
+    return { ok: false, error: 'Dokumen pengajuan tidak ditemukan untuk bank ini.' };
+  }
+  const eligible = await tx`
+    SELECT 1
+    FROM sales_os.kpr_document_shares s
+    JOIN sales_os.kpr_applications ka ON ka.id = s.kpr_application_id
+    JOIN sales_os.banks bank ON bank.id = ka.bank_id
+    JOIN sales_os.bookings booking ON booking.id = ka.booking_id
+    JOIN sales_os.vault_documents vd ON vd.id = s.vault_document_id
+    WHERE s.id = ${params.shareId}::uuid
+      AND s.bank_id = ${params.bankId}::uuid AND ka.bank_id = ${params.bankId}::uuid
+      AND s.tenant_id = ka.tenant_id
+      AND bank.verification_status = 'VERIFIED'
+      AND ka.customer_consent_at IS NOT NULL AND ka.status NOT IN ('DITUTUP', 'DITOLAK')
+      AND booking.status <> 'CANCELLED'
+      AND s.consent_at IS NOT NULL AND s.revoked_at IS NULL AND s.expires_at > clock_timestamp()
+      AND (vd.expires_at IS NULL OR vd.expires_at >= CURRENT_DATE)
+  `;
+  if (!eligible[0]) {
     return { ok: false, error: 'Dokumen pengajuan tidak ditemukan untuk bank ini.' };
   }
   if (params.decision !== 'DITERIMA' && !params.notes.trim()) {
     return { ok: false, error: 'Catatan wajib diisi saat menolak atau meminta revisi dokumen.' };
   }
 
-  const revRows = await sql`
+  const revRows = await tx`
     INSERT INTO sales_os.kpr_document_reviews (
       share_id, kpr_application_id, bank_id, bank_user_email, decision, notes
     ) VALUES (
@@ -549,13 +641,37 @@ export async function reviewBankDocumentShare(params: {
   `;
 
   if (params.decision === 'MINTA_REVISI' || params.decision === 'DITOLAK') {
-    await sql`
+    await tx`
       UPDATE sales_os.kpr_applications
       SET status = CASE WHEN ${params.decision} = 'MINTA_REVISI' THEN 'PERLU_REVISI' ELSE status END,
           updated_at = NOW()
       WHERE id = ${share.kpr_application_id}::uuid
     `;
-    // Kirim notifikasi in-app ke pembeli bila ada customer_links aktif
+  } else {
+    await tx`
+      UPDATE sales_os.kpr_applications
+      SET status = CASE WHEN status = 'DIAJUKAN' THEN 'DALAM_REVIEW_BANK' ELSE status END,
+          updated_at = NOW()
+      WHERE id = ${share.kpr_application_id}::uuid
+    `;
+  }
+
+  await tx`
+    INSERT INTO sales_os.bank_access_audit_logs (
+      bank_id, tenant_id, kpr_application_id, vault_document_id, actor_email, actor_role, action, details
+    ) VALUES (
+      ${params.bankId}::uuid, ${share.tenant_id}, ${share.kpr_application_id}::uuid, ${share.vault_document_id}::uuid,
+      ${params.actorEmail}, ${params.actorRole}, ${`BANK_DOC_${params.decision}`},
+      ${tx.json({ docType: share.doc_type, notes: params.notes.trim() })}
+    )
+  `;
+
+  return { ok: true, review: revRows[0], share };
+  });
+
+  if (!result.ok || !result.share) return result;
+  const share = result.share;
+  if (params.decision === 'MINTA_REVISI' || params.decision === 'DITOLAK') {
     const linkRows = await sql`
       SELECT customer_id FROM sales_os.customer_links
       WHERE booking_id = ${share.booking_id}::uuid AND consent_at IS NOT NULL AND revoked_at IS NULL
@@ -574,26 +690,8 @@ export async function reviewBankDocumentShare(params: {
         ON CONFLICT (booking_id, schedule_id, reminder_type) DO NOTHING
       `.catch(() => {});
     }
-  } else {
-    await sql`
-      UPDATE sales_os.kpr_applications
-      SET status = CASE WHEN status = 'DIAJUKAN' THEN 'DALAM_REVIEW_BANK' ELSE status END,
-          updated_at = NOW()
-      WHERE id = ${share.kpr_application_id}::uuid
-    `;
   }
-
-  await sql`
-    INSERT INTO sales_os.bank_access_audit_logs (
-      bank_id, tenant_id, kpr_application_id, vault_document_id, actor_email, actor_role, action, details
-    ) VALUES (
-      ${params.bankId}::uuid, ${share.tenant_id}, ${share.kpr_application_id}::uuid, ${share.vault_document_id}::uuid,
-      ${params.actorEmail}, ${params.actorRole}, ${`BANK_DOC_${params.decision}`},
-      ${sql.json({ docType: share.doc_type, notes: params.notes.trim() })}
-    )
-  `;
-
-  return { ok: true, review: revRows[0] };
+  return { ok: true, review: result.review };
 }
 
 export const DEFAULT_BANK_STAGES = [
@@ -620,8 +718,28 @@ export async function updateBankApplicationStage(params: {
   if (!stage) {
     return { ok: false, error: 'Nama tahap KPR wajib diisi.' };
   }
+  const allowedStatuses = ['DALAM_REVIEW_BANK', 'PERLU_REVISI', 'DISETUJUI', 'DITOLAK', 'DITUTUP'];
+  if (params.status && !allowedStatuses.includes(params.status)) {
+    return { ok: false, error: 'Status pengajuan bank tidak valid.' };
+  }
 
-  const rows = await sql`
+  const app = await sql.begin(async (tx) => {
+    const eligible = await tx`
+      SELECT ka.id
+      FROM sales_os.kpr_applications ka
+      JOIN sales_os.banks bank ON bank.id = ka.bank_id
+      JOIN sales_os.bookings booking ON booking.id = ka.booking_id
+      WHERE ka.id = ${params.applicationId}::uuid
+        AND ka.bank_id = ${params.bankId}::uuid
+        AND ka.customer_consent_at IS NOT NULL
+        AND ka.status NOT IN ('DITUTUP', 'DITOLAK')
+        AND bank.verification_status = 'VERIFIED'
+        AND booking.status <> 'CANCELLED'
+      FOR UPDATE OF bank, ka, booking
+    `;
+    if (!eligible[0]) return null;
+
+    const rows = await tx`
     UPDATE sales_os.kpr_applications
     SET bank_stage = ${stage},
         bank_stage_updated_by = ${params.actorEmail},
@@ -634,30 +752,43 @@ export async function updateBankApplicationStage(params: {
         updated_at = NOW()
     WHERE id = ${params.applicationId}::uuid
       AND bank_id = ${params.bankId}::uuid
+      AND customer_consent_at IS NOT NULL
+      AND status NOT IN ('DITUTUP', 'DITOLAK')
+      AND EXISTS (
+        SELECT 1 FROM sales_os.banks b
+        WHERE b.id = bank_id AND b.verification_status = 'VERIFIED'
+      )
+      AND EXISTS (
+        SELECT 1 FROM sales_os.bookings b
+        WHERE b.id = booking_id AND b.status <> 'CANCELLED'
+      )
     RETURNING *
   `;
-  const app = rows[0];
+    const updated = rows[0];
+    if (!updated) return null;
+
+    if (params.status === 'DITOLAK' || params.status === 'DITUTUP') {
+      await tx`
+        UPDATE sales_os.kpr_document_shares
+        SET revoked_at = NOW()
+        WHERE kpr_application_id = ${updated.id}::uuid
+      `;
+    }
+
+    await tx`
+      INSERT INTO sales_os.bank_access_audit_logs (
+        bank_id, tenant_id, kpr_application_id, actor_email, actor_role, action, details
+      ) VALUES (
+        ${params.bankId}::uuid, ${updated.tenant_id}, ${updated.id}::uuid,
+        ${params.actorEmail}, ${params.actorRole}, 'BANK_STAGE_UPDATED',
+        ${tx.json({ bankStage: stage, status: updated.status })}
+      )
+    `;
+    return updated;
+  });
   if (!app) {
     return { ok: false, error: 'Pengajuan tidak ditemukan untuk bank ini.' };
   }
-
-  if (params.status === 'DITOLAK' || params.status === 'DITUTUP') {
-    await sql`
-      UPDATE sales_os.kpr_document_shares
-      SET revoked_at = NOW()
-      WHERE kpr_application_id = ${app.id}::uuid
-    `;
-  }
-
-  await sql`
-    INSERT INTO sales_os.bank_access_audit_logs (
-      bank_id, tenant_id, kpr_application_id, actor_email, actor_role, action, details
-    ) VALUES (
-      ${params.bankId}::uuid, ${app.tenant_id}, ${app.id}::uuid,
-      ${params.actorEmail}, ${params.actorRole}, 'BANK_STAGE_UPDATED',
-      ${sql.json({ bankStage: stage, status: app.status })}
-    )
-  `;
 
   // Kirim notifikasi in-app ke pembeli bila terhubung
   const linkRows = await sql`
@@ -783,35 +914,53 @@ export async function addBankStaff(params: {
   if (!cleanEmail || !params.name.trim() || !params.password) {
     return { ok: false, error: 'Nama, email, dan kata sandi staf bank wajib diisi.' };
   }
-
-  const countRows = await sql`
-    SELECT COUNT(*)::int AS cnt FROM sales_os.bank_users
-    WHERE bank_id = ${params.bankId}::uuid AND role = 'BANK_STAFF' AND is_active = TRUE
-  `;
-  if (Number(countRows[0]?.cnt || 0) >= MAX_BANK_STAFF_PER_BANK) {
-    return {
-      ok: false,
-      error: `Batas maksimal ${MAX_BANK_STAFF_PER_BANK} akun BANK_STAFF aktif per bank telah tercapai.`,
-    };
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: 'Format email staf bank tidak valid.' };
+  }
+  if (params.password.length < 8) {
+    return { ok: false, error: 'Kata sandi staf bank minimal 8 karakter.' };
   }
 
-  const pwHash = hashPassword(params.password);
-  await sql`
-    INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
-    VALUES (${cleanEmail}, ${params.name.trim()}, 'BANK_STAFF', 'platform_banks', 'global', ${pwHash}, TRUE)
-    ON CONFLICT (email) DO NOTHING
-  `;
+  try {
+    return await sql.begin(async (tx) => {
+      await tx`LOCK TABLE sales_os.app_users, sales_os.bank_users IN SHARE ROW EXCLUSIVE MODE`;
+      await tx`SELECT id FROM sales_os.banks WHERE id = ${params.bankId}::uuid FOR UPDATE`;
+      const countRows = await tx`
+        SELECT COUNT(*)::int AS cnt FROM sales_os.bank_users
+        WHERE bank_id = ${params.bankId}::uuid AND role = 'BANK_STAFF' AND is_active = TRUE
+      `;
+      if (Number(countRows[0]?.cnt || 0) >= MAX_BANK_STAFF_PER_BANK) {
+        throw new BankAccountConflict(`Batas maksimal ${MAX_BANK_STAFF_PER_BANK} akun BANK_STAFF aktif per bank telah tercapai.`);
+      }
+      const existing = await tx`
+        SELECT 1 FROM sales_os.app_users WHERE LOWER(email) = ${cleanEmail}
+        UNION ALL
+        SELECT 1 FROM sales_os.bank_users WHERE LOWER(user_email) = ${cleanEmail}
+        LIMIT 1
+      `;
+      if (existing[0]) throw new BankAccountConflict('Email tersebut sudah terdaftar.');
 
-  const rows = await sql`
-    INSERT INTO sales_os.bank_users (bank_id, user_email, role, is_active)
-    VALUES (${params.bankId}::uuid, ${cleanEmail}, 'BANK_STAFF', TRUE)
-    ON CONFLICT (user_email) DO NOTHING
-    RETURNING *
-  `;
-  if (!rows[0]) {
-    return { ok: false, error: 'Email tersebut sudah terdaftar pada akun bank.' };
+      const users = await tx`
+        INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
+        VALUES (${cleanEmail}, ${params.name.trim()}, 'BANK_STAFF', 'platform_banks', 'global', ${hashPassword(params.password)}, TRUE)
+        ON CONFLICT (email) DO NOTHING
+        RETURNING email
+      `;
+      if (!users[0]) throw new BankAccountConflict('Email tersebut sudah terdaftar.');
+
+      const rows = await tx`
+        INSERT INTO sales_os.bank_users (bank_id, user_email, role, is_active)
+        VALUES (${params.bankId}::uuid, ${cleanEmail}, 'BANK_STAFF', TRUE)
+        ON CONFLICT (user_email) DO NOTHING
+        RETURNING *
+      `;
+      if (!rows[0]) throw new BankAccountConflict('Email tersebut sudah terdaftar pada akun bank.');
+      return { ok: true, staff: rows[0] };
+    });
+  } catch (error) {
+    if (error instanceof BankAccountConflict) return { ok: false, error: error.message };
+    throw error;
   }
-  return { ok: true, staff: rows[0] };
 }
 
 export async function blockTenantByBank(params: {

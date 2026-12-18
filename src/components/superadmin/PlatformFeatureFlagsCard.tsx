@@ -78,7 +78,7 @@ export const PlatformFeatureFlagsCard: React.FC = () => {
             className="flex items-center justify-between gap-3 p-3 rounded-xl border border-warmborder bg-sandstone/20"
           >
             <div className="min-w-0">
-              <div className="text-xs font-bold text-espresso font-mono">{f.feature_key}</div>
+              <div className="text-xs font-bold text-espresso font-mono">{f.feature_key.replace(/_/g, ' ')}</div>
               <div className="text-[11px] text-warmmuted">{f.description}</div>
             </div>
             <button

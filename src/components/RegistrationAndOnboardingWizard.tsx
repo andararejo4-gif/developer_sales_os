@@ -396,7 +396,7 @@ export const RegistrationAndOnboardingWizard: React.FC<RegistrationProps> = ({
                 </div>
                 <div className="flex justify-between pb-2 border-b border-warmborder">
                   <span className="text-warmmuted">Struktur Hierarki:</span>
-                  <strong className="text-terracotta font-mono uppercase">{effectiveFeatures.hierarchy_type}</strong>
+                          <strong className="text-terracotta font-mono uppercase">{(effectiveFeatures.hierarchy_type || '').replace(/_/g, ' ')}</strong>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-warmborder">
                   <span className="text-warmmuted">Target Rutinitas per SE:</span>
@@ -404,11 +404,11 @@ export const RegistrationAndOnboardingWizard: React.FC<RegistrationProps> = ({
                 </div>
                 <div className="flex justify-between pb-2 border-b border-warmborder">
                   <span className="text-warmmuted">Mode Supervisi TL:</span>
-                  <strong className="text-espresso">{effectiveFeatures.tl_mode}</strong>
+                          <strong className="text-espresso">{(effectiveFeatures.tl_mode || '').replace(/_/g, ' ')}</strong>
                 </div>
                 <div className="flex justify-between pb-2 border-b border-warmborder">
                   <span className="text-warmmuted">Rekomendasi Paket:</span>
-                  <span className="px-2 py-0.5 rounded bg-amber-100 text-terracotta font-bold uppercase">{effectiveFeatures.recommended_plan}</span>
+                          <span className="px-2 py-0.5 rounded bg-amber-100 text-terracotta font-bold uppercase">{(effectiveFeatures.recommended_plan || '').replace(/_/g, ' ')}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-warmmuted">Status Akun Awal:</span>
