@@ -5,11 +5,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-426 | 2026-12-19 | Sorotan card mode gelap
 - Oleh: Alexander (lokal)
-- Status: sebagian, deploy berlangsung
+- Status: selesai deploy
 - Ubah: `src/index.css`, override bayangan untuk card dan section dalam tema SE/forest.
 - Alasan/keputusan: ganti garis putih kuat dengan sorotan hijau transparan pada mode gelap, mode terang tetap.
-- Verifikasi: build lulus; computed style Edge untuk kedua jenis card pada mode terang dan gelap sesuai; diff bersih.
-- Berikutnya: push dan deploy; tinjau Pipeline dengan akun nyata. Backup lokal `backups/dark-card-20261219/`, backup server `~/backup-dark-card-20261219-1445/web-dist.tgz`.
+- Verifikasi: build lulus; computed style Edge sesuai; HTML hash cocok, aset dan SW HTTP 200, API sehat.
+- Berikutnya: tinjau Pipeline dengan akun nyata. Backup lokal `backups/dark-card-20261219/`, backup server `~/backup-dark-card-20261219-1445/web-dist.tgz`. Commit `a170c4b`.
 
 ## P-425 | 2026-12-19 | Rilis loading dan pengingat
 - Oleh: Alexander (lokal)
