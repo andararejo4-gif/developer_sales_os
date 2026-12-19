@@ -1416,3 +1416,38 @@ html.dark .text-\[\#0B4A36\] {
 .dsos-num-attention { color: #d97706; font-variant-numeric: tabular-nums; }
 html.dark .dsos-num-urgent { color: #fb7185; }
 html.dark .dsos-num-attention { color: #fbbf24; }
+
+/* Notification portals need their own palette because they render outside the app shell. */
+.notification-surface {
+  --color-espresso: #143321;
+  --color-warmmuted: #50695a;
+  --color-warmborder: #d3e2d6;
+  --color-sandstone: #eff6f0;
+}
+.notification-card { box-shadow: 0 3px 10px rgba(14, 41, 26, 0.05); }
+.notification-surface .notification-card[data-tone="rose"] { background: #fff1f2; border-color: #fecdd3; }
+.notification-surface .notification-card[data-tone="amber"] { background: #fffaeb; border-color: #f4dba1; }
+.notification-surface .notification-card[data-tone="emerald"] { background: #effaf2; border-color: #b9dfc2; }
+html.dark .notification-surface {
+  --color-espresso: #eef7f0;
+  --color-warmmuted: #b6cbbd;
+  --color-warmborder: #345441;
+  --color-sandstone: #1b3023;
+  color: #eef7f0;
+}
+html.dark .notification-surface .notification-card { background: #1d3427 !important; border-color: #3d5d49 !important; color: #eef7f0 !important; }
+html.dark .notification-surface .notification-card[data-tone="rose"] { background: #43242b !important; border-color: #92515c !important; color: #ffe4e7 !important; }
+html.dark .notification-surface .notification-card[data-tone="amber"] { background: #3c321b !important; border-color: #8c7136 !important; color: #fff2cf !important; }
+html.dark .notification-surface .notification-card[data-tone="emerald"] { background: #1c3929 !important; border-color: #497857 !important; color: #e4fae9 !important; }
+html.dark .notification-surface .notification-badge { background: #345044 !important; color: #eef7f0 !important; border-color: #60816d !important; }
+html.dark .notification-surface [data-tone="rose"] .notification-badge,
+html.dark .notification-surface[data-tone="rose"] .notification-badge { background: #703441 !important; color: #ffe7eb !important; border-color: #b66a79 !important; }
+html.dark .notification-surface [data-tone="amber"] .notification-badge,
+html.dark .notification-surface[data-tone="amber"] .notification-badge { background: #66501e !important; color: #fff1c5 !important; border-color: #aa873e !important; }
+html.dark .notification-detail .notification-detail-header,
+html.dark .notification-detail .notification-detail-tile { background: #21382b !important; border-color: #456653 !important; }
+html.dark .notification-detail [class*="text-slate-"] { color: #e4f2e8 !important; }
+html.dark .notification-detail [class*="text-rose-"],
+html.dark .notification-detail [class*="text-amber-"] { color: #f4e1c1 !important; }
+html.dark .se-urgency-body .text-rose-900,
+html.dark .se-urgency-body .text-rose-700 { color: #ffe0e5 !important; }

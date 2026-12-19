@@ -17,6 +17,7 @@ export interface RoleNotifAction {
 
 export interface RoleNotificationItem {
   id: string;
+  urgentCount?: number;
   title: string;
   badge: string;
   tone: 'rose' | 'amber' | 'espresso' | 'emerald';
@@ -142,6 +143,7 @@ export function buildRoleGreetingAndNotifications(
     if (slaAlerts.length > 0) {
       notifications.push({
         id: 'sm-sla-alerts',
+        urgentCount: slaAlerts.length,
         title: `${slaAlerts.length} Lead Butuh Perhatian SLA`,
         badge: 'Radar SLA',
         tone: 'rose',
@@ -207,6 +209,7 @@ export function buildRoleGreetingAndNotifications(
     if (slaAlerts.length > 0) {
       notifications.push({
         id: 'tl-sla-radar',
+        urgentCount: slaAlerts.length,
         title: `${slaAlerts.length} Prospek Warning SLA / Pool`,
         badge: 'SLA <=5 Menit',
         tone: 'rose',
@@ -244,6 +247,7 @@ export function buildRoleGreetingAndNotifications(
     if (vaultPending > 0) {
       notifications.push({
         id: 'admin-vault-review',
+        urgentCount: vaultPending,
         title: `${vaultPending} Dokumen Vault Perlu Verifikasi`,
         badge: 'Dokumen Vault',
         tone: 'rose',
@@ -294,6 +298,7 @@ export function buildRoleGreetingAndNotifications(
     if (pendingEscalations.length > 0) {
       notifications.push({
         id: 'direksi-escalations',
+        urgentCount: pendingEscalations.length,
         title: `${pendingEscalations.length} Eskalasi Menunggu Persetujuan`,
         badge: 'Keputusan Direksi',
         tone: 'rose',
@@ -492,7 +497,7 @@ export function RoleNotificationBell({
             onClick={() => setOpen(false)}
           >
             <div
-              className="w-full max-w-md bg-white rounded-3xl border border-warmborder shadow-2xl overflow-hidden animate-in slide-in-from-right-4 fade-in duration-150 max-h-[88vh] flex flex-col"
+              className="notification-surface w-full max-w-md bg-white rounded-3xl border border-warmborder shadow-2xl overflow-hidden animate-in slide-in-from-right-4 fade-in duration-150 max-h-[88vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="p-4 sm:p-5 bg-sandstone/60 border-b border-warmborder flex items-center justify-between gap-3">
@@ -512,7 +517,7 @@ export function RoleNotificationBell({
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="size-8 rounded-lg bg-white border border-warmborder text-espresso grid place-items-center cursor-pointer hover:bg-sandstone"
+                  className="size-11 rounded-lg bg-white border border-warmborder text-espresso grid place-items-center cursor-pointer hover:bg-sandstone"
                   aria-label="Tutup Notifikasi"
                 >
                   <X className="size-4" />
@@ -533,12 +538,13 @@ export function RoleNotificationBell({
                       key={item.id}
                       type="button"
                       onClick={() => setSelectedItem(item)}
-                      className="w-full text-left p-3.5 rounded-2xl border border-warmborder bg-white hover:bg-sandstone/40 transition-colors flex items-start justify-between gap-3 cursor-pointer"
+                      data-tone={item.tone}
+                      className="notification-card w-full text-left p-3.5 rounded-2xl border border-warmborder bg-white hover:bg-sandstone/40 transition-colors flex items-start justify-between gap-3 cursor-pointer"
                     >
                       <div className="min-w-0 space-y-1">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span
-                            className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${toneBadgeClass(
+                            className={`notification-badge text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${toneBadgeClass(
                               item.tone
                             )}`}
                           >
@@ -570,13 +576,14 @@ export function RoleNotificationBell({
             onClick={() => setSelectedItem(null)}
           >
             <div
-              className="w-full max-w-md bg-white rounded-3xl border border-warmborder shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-150"
+              data-tone={selectedItem.tone}
+              className="notification-surface notification-detail w-full max-w-md bg-white rounded-3xl border border-warmborder shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-150 max-h-[90dvh] overflow-y-auto"
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="p-5 bg-sandstone/60 border-b border-warmborder flex items-start justify-between gap-3">
+              <div className="notification-detail-header p-5 bg-sandstone/60 border-b border-warmborder flex items-start justify-between gap-3">
                 <div>
                   <span
-                    className={`inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border mb-1.5 ${toneBadgeClass(
+                    className={`notification-badge inline-block text-[10px] font-extrabold px-2.5 py-0.5 rounded-full border mb-1.5 ${toneBadgeClass(
                       selectedItem.tone
                     )}`}
                   >
@@ -589,7 +596,7 @@ export function RoleNotificationBell({
                 <button
                   type="button"
                   onClick={() => setSelectedItem(null)}
-                  className="size-8 rounded-lg bg-white border border-warmborder text-espresso grid place-items-center cursor-pointer"
+                  className="size-11 rounded-lg bg-white border border-warmborder text-espresso grid place-items-center cursor-pointer shrink-0"
                   aria-label="Tutup Detail"
                 >
                   <X className="size-4" />

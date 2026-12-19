@@ -14,6 +14,7 @@ import App from './App'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { PwaInstallBanner } from './components/mobile/PwaInstallBanner'
 import { registerSW } from 'virtual:pwa-register'
+import { LoadingHandoff, PageFallback } from './components/ui/WorkspaceLoading'
 
 installAuthFetchInterceptor()
 registerSW({ immediate: true })
@@ -51,19 +52,11 @@ if (typeof Node !== 'undefined') {
   }
 }
 
-const PageFallback = (
-  <div className="min-h-screen bg-sandstone flex items-center justify-center p-6">
-    <div className="flex items-center gap-3 text-xs font-semibold text-espresso">
-      <span className="size-4 rounded-full border-2 border-terracotta border-t-transparent animate-spin" />
-      <span>Memuat Developer Sales OS...</span>
-    </div>
-  </div>
-)
-
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
+    <LoadingHandoff />
     <AppErrorBoundary>
-      <Suspense fallback={PageFallback}>
+      <Suspense fallback={<PageFallback full />}>
         <App />
       </Suspense>
       <PwaInstallBanner />

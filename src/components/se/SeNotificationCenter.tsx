@@ -365,7 +365,6 @@ interface SeNotificationBellProps {
   externalOpen?: boolean;
   onExternalOpenChange?: (open: boolean) => void;
   onNavigateTarget: (target: SeNotifTarget) => void;
-  onH5ReminderTriggered?: (item: SeNotificationItem) => void;
   variant?: 'default' | 'glass-dark';
 }
 
@@ -375,7 +374,6 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
   externalOpen,
   onExternalOpenChange,
   onNavigateTarget,
-  onH5ReminderTriggered,
   variant = 'default',
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -387,7 +385,6 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
     onExternalOpenChange?.(next);
   };
   const [selectedNotif, setSelectedNotif] = useState<SeNotificationItem | null>(null);
-  const [triggeredH5Ids, setTriggeredH5Ids] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     const timer = setInterval(() => setNowMs(Date.now()), 30_000);
@@ -398,16 +395,6 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
     () => buildSeRealtimeNotifications(quickStatus, nowMs, extra),
     [quickStatus, nowMs, extra]
   );
-
-  useEffect(() => {
-    if (!onH5ReminderTriggered) return;
-    const wibDate = new Date(nowMs + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
-    const h5Item = notifications.find((n) => n.isH5Trigger && !triggeredH5Ids[`${wibDate}:${n.id}`]);
-    if (h5Item) {
-      setTriggeredH5Ids((prev) => ({ ...prev, [`${wibDate}:${h5Item.id}`]: true }));
-      onH5ReminderTriggered(h5Item);
-    }
-  }, [notifications, nowMs, triggeredH5Ids, onH5ReminderTriggered]);
 
   const urgentCount = notifications.filter((n) => n.tone === 'rose' || n.isH5Trigger).length;
   const totalCount = notifications.length;
@@ -493,7 +480,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
               className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] md:bg-slate-900/20"
               onClick={() => setIsOpen(false)}
             />
-            <div className="relative z-10 w-full md:w-[410px] bg-white dark:bg-[#15251C] rounded-t-3xl md:rounded-3xl border border-slate-200 dark:border-[#86EFAC]/16 shadow-2xl overflow-hidden animate-in slide-in-from-bottom md:fade-in duration-150">
+            <div className="notification-surface relative z-10 w-full md:w-[410px] bg-white dark:bg-[#15251C] rounded-t-3xl md:rounded-3xl border border-slate-200 dark:border-[#86EFAC]/16 shadow-2xl overflow-hidden animate-in slide-in-from-bottom md:fade-in duration-150">
               <div className="md:hidden pt-2.5 pb-1">
                 <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-[#86EFAC]/25 mx-auto" />
               </div>
@@ -514,7 +501,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="size-9 rounded-xl bg-slate-100 dark:bg-[#1D3528] hover:bg-slate-200 dark:hover:bg-[#244132] text-slate-600 dark:text-[#EEF7F0] grid place-items-center cursor-pointer transition-colors"
+                  className="size-11 rounded-xl bg-slate-100 dark:bg-[#1D3528] hover:bg-slate-200 dark:hover:bg-[#244132] text-slate-600 dark:text-[#EEF7F0] grid place-items-center cursor-pointer transition-colors"
                   aria-label="Tutup Notifikasi"
                 >
                   <X className="size-4" />
@@ -541,7 +528,8 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                           setIsOpen(false);
                           setSelectedNotif(item);
                         }}
-                        className={`w-full min-h-[60px] p-3 rounded-2xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-all active:scale-[0.99] ${listCardSurface(
+                        data-tone={item.tone}
+                        className={`notification-card w-full min-h-[68px] p-3 rounded-2xl border text-left flex items-center justify-between gap-3 cursor-pointer transition-all active:scale-[0.99] ${listCardSurface(
                           item.tone
                         )}`}
                       >
@@ -556,14 +544,14 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`px-2 py-0.5 rounded-md text-[9px] font-extrabold uppercase tracking-wider border ${badgeTone(
+                                className={`notification-badge px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase tracking-wider border ${badgeTone(
                                   item.tone
                                 )}`}
                               >
                                 {item.badge}
                               </span>
                             </div>
-                            <p className="text-xs font-extrabold truncate mt-1">
+                            <p className="text-xs font-extrabold leading-snug line-clamp-2 mt-1">
                               {item.title}
                             </p>
                           </div>
@@ -591,11 +579,12 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
               onClick={() => setSelectedNotif(null)}
             >
               <div
-                className={`w-full max-w-md bg-white rounded-3xl border ${theme.cardBorder} shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-150`}
+                data-tone={selectedNotif.tone}
+                className={`notification-surface notification-detail w-full max-w-md bg-white rounded-3xl border ${theme.cardBorder} shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-150`}
                 onClick={(e) => e.stopPropagation()}
               >
                 {/* Urgency-Tinted Header Card Surface (Tanpa Garis Tepi Atas) */}
-                <div className={`p-5 ${theme.headerBg} flex items-start justify-between gap-3`}>
+                <div className={`notification-detail-header p-5 ${theme.headerBg} flex items-start justify-between gap-3`}>
                   <div className="flex items-start gap-3.5 min-w-0">
                     <div
                       className={`size-11 rounded-2xl border grid place-items-center shrink-0 ${iconBoxTone(
@@ -606,7 +595,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                     </div>
                     <div className="min-w-0">
                       <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${badgeTone(
+                        className={`notification-badge inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${badgeTone(
                           selectedNotif.tone
                         )}`}
                       >
@@ -621,7 +610,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                   <button
                     type="button"
                     onClick={() => setSelectedNotif(null)}
-                    className="size-9 rounded-xl bg-white/80 hover:bg-white border border-slate-200/80 text-slate-600 grid place-items-center shrink-0 cursor-pointer transition-colors"
+                    className="size-11 rounded-xl bg-white/80 hover:bg-white border border-slate-200/80 text-slate-600 grid place-items-center shrink-0 cursor-pointer transition-colors"
                     aria-label="Tutup Detail Notifikasi"
                   >
                     <X className="size-4" />
@@ -643,7 +632,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                       {selectedNotif.details.map((d, idx) => (
                         <div
                           key={idx}
-                          className={`p-3 rounded-2xl border flex flex-col justify-between gap-1 ${theme.statTile}`}
+                          className={`notification-detail-tile p-3 rounded-2xl border flex flex-col justify-between gap-1 ${theme.statTile}`}
                         >
                           <span className={`text-[10px] font-bold uppercase tracking-wider ${theme.statLabel}`}>
                             {d.label}
@@ -657,7 +646,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                   )}
 
                   {/* Numbered Actionable Recommendations */}
-                  <div className={`p-4 rounded-2xl border space-y-2.5 ${theme.recBox}`}>
+                  <div className={`notification-detail-tile p-4 rounded-2xl border space-y-2.5 ${theme.recBox}`}>
                     <p className={`text-[10px] font-extrabold uppercase tracking-wider flex items-center gap-1.5 ${theme.recTitle}`}>
                       <Sparkles className="size-3.5" />
                       Langkah yang Perlu Dilakukan

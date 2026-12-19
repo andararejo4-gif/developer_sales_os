@@ -17,7 +17,8 @@ import {
 import type { DashboardView } from '../../lib/navigation/router';
 import { plainRole } from '../../lib/ux/labels';
 import { formatLeadDisplayLabel } from '../../lib/pipeline/lead-label';
-import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
+import { PageEmptyState, PageErrorState } from '../ui/PageStateView';
+import { usePageLoading } from '../ui/WorkspaceLoading';
 import { TaskCard, type TaskTone } from './TaskCard';
 
 interface TodayTask {
@@ -138,6 +139,7 @@ export function TodayPage({
   const [summary, setSummary] = useState<SimpleSummary | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  usePageLoading(loading, 'Memuat tugas hari ini…', !!error);
   const [previewPhoto, setPreviewPhoto] = useState<{ name: string; url: string; time: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -178,7 +180,7 @@ export function TodayPage({
   const isSm = normalizedRole === 'SM' || normalizedRole === 'SALES_MANAGER';
 
   if (loading && !summary && tasks.length === 0) {
-    return <PageLoadingState message="Memuat beranda dan tugas hari ini..." />;
+    return <div className="page-placeholder" aria-hidden="true" />;
   }
 
   if (error && !summary && tasks.length === 0) {

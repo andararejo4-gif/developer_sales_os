@@ -1,0 +1,107 @@
+/* Anonymous layout while the previous document is no longer available. */
+.workspace-placeholder {
+  --canvas: #f4f9f5;
+  --block: #e2eee6;
+  --bar: #fff;
+  position: fixed;
+  inset: 0;
+  background:
+    linear-gradient(var(--bar) 0 0) top / 100% 72px no-repeat,
+    linear-gradient(var(--block) 0 0) left / min(20vw, 260px) 100% no-repeat,
+    var(--canvas);
+}
+.workspace-placeholder::after {
+  content: "";
+  position: absolute;
+  inset: 112px 6vw auto calc(min(20vw, 260px) + 6vw);
+  height: 26vh;
+  border-radius: 24px;
+  background: linear-gradient(90deg, var(--block) 36%, var(--canvas) 36% 39%, var(--bar) 39%);
+  box-shadow: 0 30vh var(--bar), 0 60vh var(--block);
+}
+@media (max-width: 767px) {
+  .workspace-placeholder { background: linear-gradient(var(--block) 20%, var(--canvas) 48%); }
+  .workspace-placeholder::after { inset: 90px 16px auto; background: var(--bar); }
+}
+.dark .workspace-placeholder { --canvas: #0b1510; --block: #203c2c; --bar: #15251c; }
+.page-placeholder {
+  height: 9rem;
+  border-radius: 1rem;
+  background: linear-gradient(var(--color-warmborder) 26%, transparent 26% 37%, var(--color-warmborder) 37% 63%, transparent 63% 74%, var(--color-warmborder) 74%);
+  opacity: .38;
+}
+
+/* A single veil preserves the page silhouette. Glass elevates only the drawing. */
+#workspace-loader {
+  --house-front: #f7fff9;
+  --house-side: #bfe7ce;
+  --house-mint: #78dca1;
+  --house-light: #ffda86;
+  --glass: rgb(249 255 251 / .94);
+  --rim: rgb(255 255 255 / .9);
+  position: fixed;
+  inset: 0;
+  z-index: 2147483646;
+  place-items: center;
+  color: #10482f;
+  background: rgb(13 43 28 / .1);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  font: 700 .875rem/1.5 "Plus Jakarta Sans", system-ui, sans-serif;
+  text-align: center;
+  transition: opacity .16s ease;
+}
+#workspace-loader:not([hidden]) { display: grid; }
+.dark #workspace-loader {
+  --house-front: #143423;
+  --house-side: #24593b;
+  --house-mint: #309660;
+  --glass: rgb(16 40 29 / .96);
+  --rim: rgb(164 249 202 / .28);
+  color: #c0f6d6;
+  background: rgb(0 10 5 / .1);
+}
+.build-glass {
+  display: grid;
+  justify-items: center;
+  gap: .7rem;
+  width: min(15rem, 88vw);
+  max-height: 90dvh;
+  overflow: auto;
+  padding: 1.1rem 1rem 1.4rem;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  border-radius: 28px;
+  box-shadow: inset 0 2px 2px var(--rim), inset 0 -4px 10px rgb(23 95 55 / .07), 0 16px 48px rgb(5 40 20 / .16);
+}
+.build-glass button {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 12px;
+  background: #12613a;
+  color: white;
+  font: inherit;
+  cursor: pointer;
+}
+.build-line { stroke-dasharray: 1; animation: foundation 220ms ease-out both; }
+.build-walls, .build-roof, .build-windows, .build-check {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  animation: build-rise 320ms ease-out 180ms both;
+}
+.build-roof { animation: build-roof 280ms ease-out 450ms both; }
+.build-windows { animation-delay: 680ms; animation-duration: 220ms; }
+.build-check { display: none; }
+#workspace-loader[data-done] .build-check { display: block; animation: build-rise .15s ease-out both; }
+#workspace-loader[data-done] svg > :not(.build-check) { animation: none; }
+#workspace-loader[data-fade] { opacity: 0; pointer-events: none; }
+@keyframes foundation { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+@keyframes build-rise { from { opacity: 0; transform: translateY(5px) scaleY(.65); } }
+@keyframes build-roof { from { opacity: 0; transform: translateY(-10px); } }
+@media (max-width: 767px) {
+  #workspace-loader { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #workspace-loader, #workspace-loader * { animation: none !important; transition: none !important; }
+}

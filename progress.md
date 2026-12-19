@@ -3,6 +3,46 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-425 | 2026-12-19 | Rilis loading dan pengingat
+- Oleh: Alexander (lokal)
+- Status: sebagian
+- Ubah: frontend loading, notifikasi dan pengingat dari P-421–P-424.
+- Alasan/keputusan: rilis frontend saja dan pertahankan aset lama serta perubahan video lokal.
+- Verifikasi: `bun test tests` 466 lulus. Pengujian lengkap `bun test` menemukan salinan tes di backup.
+- Berikutnya: push, backup server, deploy dan verifikasi produksi.
+
+## P-424 | 2026-12-19 | Animasi loading rumah selesai
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `index.html`, `src/loading.css`, `src/components/ui/WorkspaceLoading.tsx`.
+- Alasan/keputusan: rumah selesai dalam 900 ms sebelum tanda siap, tanpa menunda kesalahan atau reduced motion. Blur desktop 2px, mobile tanpa blur layar penuh.
+- Verifikasi: build lulus, 7 tes notifikasi lulus, simulasi DOM loading cepat, gagal dan permintaan bertumpuk lulus, diff bersih.
+- Berikutnya: tinjau animasi pada perangkat nyata. Backup `backups/loading-smooth-20261219/`. Belum deploy.
+
+## P-423 | 2026-12-19 | Frekuensi pop-up tugas dan sapaan
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `src/App.tsx`, `src/components/ReminderPopups.tsx`, `RoleNotificationCenter.tsx`, `se/SeGuidedTour.tsx`, `se/SeNotificationCenter.tsx`, `tests/notification-reminders.test.ts`.
+- Alasan/keputusan: satu pop-up saat login, kembali setelah 30 menit tidak aktif, tugas prioritas baru atau tunda jatuh tempo. Riwayat per browser, akun, tenant, peran dan proyek. X menutup tanpa menunda.
+- Verifikasi: build dan 7 tes pengingat lulus. Simulasi React StrictMode lulus untuk refresh saat terbuka, login ulang, idle, SLA, tunda, pindah proyek, H-5 dan TL.
+- Berikutnya: uji sesi nyata SE/TL sebelum deploy. Backup `backups/loading-20261219-140232/before-popups/`.
+
+## P-422 | 2026-12-19 | Loading halaman dengan SVG rumah
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `index.html`, `src/loading.css`, `src/main.tsx`, `src/App.tsx`, `ui/WorkspaceLoading.tsx`, `ui/PageStateView.tsx`, beranda, pipeline dan analitik.
+- Alasan/keputusan: lapisan 10% dan blur 3px setelah 250 ms, kerangka anonim saat refresh penuh, polling tetap senyap.
+- Verifikasi: build lulus, simulasi DOM cepat, tumpang tindih, lambat dan gagal lulus. Pratinjau statis Edge 390px gelap dan 960px terang diperiksa.
+- Berikutnya: uji dengan akun lokal. Backup `backups/loading-20261219-140232/`. Belum deploy.
+
+## P-421 | 2026-12-19 | Kontras dark mode notifikasi dan pop-up
+- Oleh: Alexander (lokal)
+- Status: sebagian (lokal; belum review visual browser)
+- Ubah: `src/components/se/SeNotificationCenter.tsx`, `src/components/se/SeGuidedTour.tsx`, `src/components/RoleNotificationCenter.tsx`, `src/index.css`; backup `backups/notif-dark-20261219-134919/`.
+- Alasan/keputusan: Palet mandiri untuk portal, kartu berwarna menurut urgensi, judul dua baris dan tombol tutup 44px; fungsi dipertahankan.
+- Verifikasi: `rtk bun run build` lulus; tes notifikasi 3 lulus; Vite CSS 200; kontras warna kartu utama dark 11,33–11,49:1, badge netral 8,08:1; `git diff --check` bersih.
+- Berikutnya: tinjau visual dan interaksi pop-up SE/TL mode terang/gelap pada mobile serta desktop sebelum deploy.
+
 ## P-420 | 2026-12-19 | Rilis pemulihan notifikasi SE dan role lain
 - Oleh: Alexander (lokal)
 - Status: selesai deploy; alur autentikasi SE/TL masih perlu tinjauan visual langsung

@@ -15,6 +15,7 @@
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <title>Developer Sales OS</title>
+    <link rel="stylesheet" href="/src/loading.css" />
     <script>
       (function () {
         try {
@@ -29,8 +30,61 @@
     </script>
   </head>
   <body class="bg-sandstone text-espresso font-sans antialiased" translate="no">
-    <div id="root"></div>
+    <div id="root"><div class="workspace-placeholder" aria-hidden="true"></div></div>
+    <!-- Stays mounted through the handoff from HTML to React. No cached account data. -->
+    <div id="workspace-loader" hidden data-boot>
+      <div class="build-glass">
+        <svg viewBox="0 0 128 98" width="116" height="89" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <ellipse cx="64" cy="85" rx="51" ry="5" fill="currentColor" opacity=".09" stroke="none" />
+          <path class="build-line" pathLength="1" d="M10 82H118" />
+          <g class="build-walls">
+            <path d="M25 82V48L51 22 77 48V82Z" fill="var(--house-front)" />
+            <path d="M77 82V48H105V82Z" fill="var(--house-side)" />
+          </g>
+          <g class="build-roof">
+            <path d="M51 17H85L112 46H78Z" fill="var(--house-mint)" />
+            <path d="M17 51 51 17 84 51" stroke-width="5" />
+          </g>
+          <g class="build-windows">
+            <path d="M41 82V58H60V82" fill="var(--house-side)" />
+            <path d="M85 57H97V69H85Z" fill="var(--house-light)" />
+            <path d="M91 57V69M55 70V71" />
+            <circle cx="51" cy="42" r="5" fill="var(--house-light)" />
+            <path d="M17 82V70" />
+            <path d="M17 55C12 55 8 64 8 69A9 9 0 0 0 26 69C26 64 22 55 17 55Z" fill="var(--house-mint)" />
+          </g>
+          <g class="build-check">
+            <circle cx="102" cy="73" r="16" fill="#137446" stroke="var(--house-front)" />
+            <path d="m95 73 5 5 9-10" stroke="white" stroke-width="3.5" />
+          </g>
+        </svg>
+        <span role="status" aria-live="polite" id="workspace-message">Menyiapkan halaman…</span>
+        <button type="button" hidden>Coba lagi</button>
+      </div>
+    </div>
+    <script>
+      (function () {
+        var loader = document.getElementById('workspace-loader');
+        var retry = loader.querySelector('button');
+        retry.onclick = function () { location.reload(); };
+        setTimeout(function () {
+          if (loader.hasAttribute('data-boot')) {
+            loader.dataset.shownAt = String(performance.now());
+            loader.hidden = false;
+          }
+        }, 250);
+        setTimeout(function () {
+          if (loader.hasAttribute('data-boot')) document.getElementById('workspace-message').textContent = 'Halaman masih dimuat…';
+        }, 5000);
+        setTimeout(function () {
+          if (!loader.hasAttribute('data-boot')) return;
+          document.getElementById('workspace-message').textContent = 'Halaman belum terbuka. Periksa koneksi Anda.';
+          retry.hidden = false;
+        }, 15000);
+      })();
+    </script>
     <noscript>
+      <style>.workspace-placeholder { display: none; }</style>
       <main style="max-width:760px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.6;">
         <h1>Developer Sales OS</h1>
         <p>Platform SaaS operasional penjualan, CRM prospek, katalog unit, laporan tim, dan Bank Konten media berbasis Google Drive untuk perusahaan pengembang properti.</p>

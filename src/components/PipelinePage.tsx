@@ -6,6 +6,8 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePageLoading } from './ui/WorkspaceLoading';
+import { PageErrorState } from './ui/PageStateView';
 import {
   Users,
   Plus,
@@ -232,6 +234,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [leads, setLeads] = useState<PipelineLeadRecord[]>([]);
   const [waStatus, setWaStatus] = useState<WaStatusData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  usePageLoading(loading, 'Memuat data prospek…', loadFailed);
   const [submitting, setSubmitting] = useState(false);
   const [sendingLeadId, setSendingLeadId] = useState<string | null>(null);
   const [reanalyzingLeadId, setReanalyzingLeadId] = useState<string | null>(null);
@@ -776,21 +780,23 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   }, []);
 
   const fetchPipelineAndWa = useCallback(async (isInitial = false) => {
+    if (isInitial) setLoading(true);
     try {
       const [leadsRes, waRes] = await Promise.all([
         fetch('/api/pipeline/leads', { headers: apiHeaders }),
-        isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }),
+        isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }).catch(() => null),
       ]);
-      if (leadsRes.ok) {
-        const lJson = await leadsRes.json();
-        applyIncomingLeadsWithSkeletonCheck(lJson.leads || [], isInitial);
-      }
+      if (!leadsRes.ok) throw new Error('Gagal memuat prospek');
+      const lJson = await leadsRes.json();
+      if (!Array.isArray(lJson.leads)) throw new Error('Data prospek tidak tersedia');
+      applyIncomingLeadsWithSkeletonCheck(lJson.leads, isInitial);
+      setLoadFailed(false);
       if (waRes && waRes.ok) {
-        const wJson = await waRes.json();
-        setWaStatus(wJson.data || null);
+        const wJson = await waRes.json().catch(() => null);
+        if (wJson) setWaStatus(wJson.data || null);
       }
     } catch {
-      /* ignore transient fetch error */
+      if (isInitial) setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -2356,9 +2362,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           />
         </div>
       ) : loading ? (
-        <div className="bg-white border border-warmborder rounded-2xl p-8 text-center text-xs text-warmmuted">
-          Memuat data pipeline real dari database sales_os...
-        </div>
+        <div className="page-placeholder" aria-hidden="true" />
+      ) : loadFailed ? (
+        <PageErrorState message="Daftar prospek belum bisa dimuat." onRetry={() => void fetchPipelineAndWa(true)} />
       ) : filteredLeads.length === 0 ? (
         <div className="bg-white border border-warmborder rounded-2xl p-8 text-center space-y-3">
           <p className="text-sm font-extrabold text-espresso">

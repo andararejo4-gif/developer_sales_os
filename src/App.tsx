@@ -1,4 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AfterPageLoad, beginPageLoad, PageFallback } from './components/ui/WorkspaceLoading';
 import { hydrateAllRemoteState } from './lib/db/remote-state';
 import { loadSeTeamList } from './lib/auth/se-management';
 import type { ItAdminSection } from './components/superadmin/ItCommandCenterDashboard';
@@ -43,13 +44,10 @@ import {
   SeMobileActionCard,
   SeMobileScorecardList,
 } from './components/mobile/SeMobileViews';
-import {
-  SeGuidedTourModal,
-} from './components/se/SeGuidedTour';
+import { ReminderPopups } from './components/ReminderPopups';
 import {
   SeNotificationBell,
   buildSeRealtimeNotifications,
-  type SeNotificationItem,
   type SeNotifTarget,
 } from './components/se/SeNotificationCenter';
 import {
@@ -1003,7 +1001,7 @@ export default function App() {
     Record<string, { create: boolean; read: boolean; update: boolean; delete: boolean }>
   >({});
   const [realSummary, setRealSummary] = useState<any | null>(null);
-  const notificationScope = `${authSession?.loggedInAt || ''}:${user.email}:${role}:${activeProjectId}`;
+  const notificationScope = `${authSession?.loggedInAt || ''}:${authSession?.tenantId || ''}:${user.email}:${role}:${activeProjectId}`;
   const notificationScopeRef = useRef(notificationScope);
   notificationScopeRef.current = notificationScope;
 
@@ -1079,7 +1077,7 @@ export default function App() {
           if (updateReportItems && Array.isArray(json.data.dailyReportItems)) {
             setItems(json.data.dailyReportItems);
           }
-          return;
+          return true;
         }
       }
       if (scope === notificationScopeRef.current) setNotificationDataError(true);
@@ -1114,6 +1112,7 @@ export default function App() {
       }
       if (sumRes.ok) {
         const sJson = await sumRes.json();
+        if (scope !== notificationScopeRef.current) return;
         if (sJson.ok) {
           setSummaryDataError(false);
           setRealSummary(sJson);
@@ -1131,6 +1130,7 @@ export default function App() {
               }))
             );
           }
+          return true;
         } else {
           setSummaryDataError(true);
         }
@@ -1149,12 +1149,28 @@ export default function App() {
     setSummaryDataError(false);
   }, [notificationScope]);
 
-  useEffect(() => {
-    if (authSession) {
-      if (role === 'SE') fetchSeRealDashboard();
-      fetchRealPermissionsAndSummary();
-    }
-  }, [authSession, user.email, role, activeView, activeProjectId]);
+  const lastWorkspace = useRef({ session: '', project: '' });
+  useLayoutEffect(() => {
+    if (!authSession || viewMode !== 'dashboard') return;
+    const session = [authSession.loggedInAt, user.email, role, authSession.tenantId].join(':');
+    const previous = lastWorkspace.current;
+    const message = previous.session !== session ? 'Menyiapkan ruang kerja…'
+      : previous.project !== activeProjectId ? 'Memuat data proyek…'
+      : activeView === 'dashboard' ? 'Menyiapkan dashboard…' : '';
+    lastWorkspace.current = { session, project: activeProjectId };
+    const finish = message ? beginPageLoad(message) : undefined;
+    const summary = fetchRealPermissionsAndSummary();
+    const primary = role === 'SE' ? fetchSeRealDashboard() : summary;
+    void primary.then(ok => finish?.(!!ok));
+    return () => finish?.(false);
+  }, [authSession, user.email, role, activeView, activeProjectId, viewMode]);
+
+  const refreshWorkspace = async (report = false) => {
+    const finish = beginPageLoad(report ? 'Menyinkronkan laporan…' : 'Memperbarui data…');
+    const ok = await (role === 'SE' ? fetchSeRealDashboard(report) : fetchRealPermissionsAndSummary());
+    finish(!!ok);
+    if (report && ok) setToast('Scorecard dan laporan harian sudah diperbarui.');
+  };
 
   useEffect(() => {
     if (!authSession) return;
@@ -1476,33 +1492,7 @@ export default function App() {
   const [isAuditLogsModalOpen, setIsAuditLogsModalOpen] = useState(false);
   const [isDireksiGlossaryOpen, setIsDireksiGlossaryOpen] = useState(false);
   const [pipelineTargetFilter, setPipelineTargetFilter] = useState<string | undefined>(undefined);
-  const [activeH5Reminder, setActiveH5Reminder] = useState<SeNotificationItem | null>(null);
   const [isNotifPanelOpen, setIsNotifPanelOpen] = useState(false);
-  const [showAssistantGreeting, setShowAssistantGreeting] = useState<boolean>(() => {
-    const sess = loadAuthSession();
-    if (!sess) return false;
-    return !sessionStorage.getItem(`devos_assistant_greeted_${sess.loggedInAt}`);
-  });
-  const [tourSnoozedUntilMs, setTourSnoozedUntilMs] = useState<number>(() =>
-    loadPersistedState<number>(`devos_se_tour_snooze_${user.email}`, 0)
-  );
-
-  useEffect(() => {
-    const delay = tourSnoozedUntilMs - Date.now();
-    if (delay <= 0) return;
-    const timer = window.setTimeout(() => setTourSnoozedUntilMs(0), delay);
-    return () => window.clearTimeout(timer);
-  }, [tourSnoozedUntilMs]);
-
-  useEffect(() => {
-    setTourSnoozedUntilMs(loadPersistedState<number>(`devos_se_tour_snooze_${user.email}`, 0));
-  }, [user.email]);
-
-  const handleSnoozeTour = () => {
-    const until = Date.now() + 30 * 60 * 1000;
-    setTourSnoozedUntilMs(until);
-    savePersistedState(`devos_se_tour_snooze_${user.email}`, until);
-  };
 
   const handleOpenUrgentPipeline = () => {
     setPipelineTargetFilter('PERLU_DITANGANI');
@@ -1522,7 +1512,6 @@ export default function App() {
   };
 
   const handleSeNotifNavigate = (target: SeNotifTarget) => {
-    setActiveH5Reminder(null);
     if (target === 'export') {
       setIsExportReportModalOpen(true);
       return;
@@ -1949,7 +1938,6 @@ export default function App() {
     setAuthSession(null);
     setIsMobileMoreOpen(false);
     setIsNotifPanelOpen(false);
-    setShowAssistantGreeting(false);
     setActiveView('dashboard');
     navigateToView('dashboard');
     setViewMode('homepage');
@@ -1997,7 +1985,7 @@ export default function App() {
       window.location.pathname === '/terms-and-conditions' ||
       window.location.pathname === '/syarat-ketentuan';
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#0B1120]" />}>
+      <Suspense fallback={<PageFallback full />}>
         <PrivacyPolicyPage mode={isTermsRoute ? 'terms' : 'privacy'} />
       </Suspense>
     );
@@ -2021,7 +2009,7 @@ export default function App() {
 
   if (typeof window !== 'undefined' && (window.location.pathname === '/portal' || window.location.pathname === '/portal/login')) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+      <Suspense fallback={<PageFallback full />}>
         <CustomerPortalPage />
       </Suspense>
     );
@@ -2029,7 +2017,7 @@ export default function App() {
 
   if (typeof window !== 'undefined' && (window.location.pathname === '/bank' || window.location.pathname.startsWith('/bank/'))) {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+      <Suspense fallback={<PageFallback full />}>
         <BankDashboardPage />
       </Suspense>
     );
@@ -2037,7 +2025,7 @@ export default function App() {
 
   if (typeof window !== 'undefined' && window.location.pathname === '/login') {
     return (
-      <Suspense fallback={<div className="min-h-screen bg-[#FAF7F2]" />}>
+      <Suspense fallback={<PageFallback full message="Menyiapkan halaman masuk…" />}>
         <LoginPage
           onSuccessStaffLogin={(chosenRole) => {
             if (chosenRole === 'BANK_STAFF' || chosenRole === 'BANK_ADMIN') {
@@ -2048,7 +2036,6 @@ export default function App() {
             if (!session) return;
             clearImpersonatorBackup();
             setAuthSession(session);
-            setShowAssistantGreeting(!sessionStorage.getItem(`devos_assistant_greeted_${session.loggedInAt}`));
             setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
             setViewMode('dashboard');
             window.history.replaceState({}, '', '/');
@@ -2070,7 +2057,6 @@ export default function App() {
         setRole((session.role || 'SE') as RoleKey);
       }
       setViewMode('dashboard');
-      setShowAssistantGreeting(true);
     };
 
     return <PublicHomepageV3 onEnterDashboard={handleEnterDashboard} />;
@@ -3272,7 +3258,6 @@ export default function App() {
                   externalOpen={isNotifPanelOpen}
                   onExternalOpenChange={setIsNotifPanelOpen}
                   onNavigateTarget={handleSeNotifNavigate}
-                  onH5ReminderTriggered={activeH5Reminder ? undefined : (item) => setActiveH5Reminder(item)}
                 />
               </div>
             ) : (
@@ -3417,6 +3402,7 @@ export default function App() {
         )}
 
         <div id="dashboard-main" className="relative z-10 max-w-6xl mx-auto px-4 pt-2 md:px-6 lg:px-8 md:pt-6 lg:pt-8 space-y-5 md:space-y-6">
+          <Suspense fallback={<PageFallback />}>
           {['surat_cinta', 'riset', 'target', 'kalender', 'playbook', 'rute'].includes(activeView) && (
             <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-warmborder rounded-2xl px-4 py-2.5 shadow-2xs">
               <button
@@ -4553,10 +4539,7 @@ export default function App() {
                           </span>
                           <button
                             type="button"
-                            onClick={async () => {
-                              await fetchSeRealDashboard();
-                              setToast('Data Scorecard & Laporan Harian disinkronkan dari database!');
-                            }}
+                            onClick={() => void refreshWorkspace(true)}
                             className="min-h-[38px] px-3.5 rounded-full bg-[#EBF4EE] text-[#143321] border border-[#D4E4D8] text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-[#DCFCE7] cursor-pointer shrink-0"
                           >
                             <RefreshCw className="size-3.5" aria-hidden="true" />
@@ -4575,10 +4558,7 @@ export default function App() {
                     evalStatus={evalStatus}
                     onUpdateItem={updateItem}
                     renderCustomRealisasi={renderActivityCounterControls}
-                    onSyncDb={async () => {
-                      await fetchSeRealDashboard();
-                      setToast('Data Laporan Harian disinkronkan dari database!');
-                    }}
+                    onSyncDb={() => refreshWorkspace(true)}
                     extraSections={<PlaybookDailyChecklist userEmail={user.email} />}
                   />
                 </div>
@@ -6482,6 +6462,7 @@ export default function App() {
             />
             </div>
           )}
+          </Suspense>
         </div>
       </main>
 
@@ -6720,13 +6701,24 @@ export default function App() {
       )}
 
       {/* Developer Assistant Welcome & Notification Onboarding (Clean Light Surface, Tanpa Warna Coklat) */}
-      {showAssistantGreeting && authSession && (
+      <AfterPageLoad>
+      {authSession && !isNotifPanelOpen && (role === 'SE' ? seRealData?.quickStatus : realSummary) && (
+        <ReminderPopups
+          key={notificationScope}
+          account={JSON.stringify([authSession.tenantId, authSession.email, role])}
+          login={authSession.loggedInAt}
+          project={activeProjectId}
+          view={activeView}
+          quickStatus={role === 'SE' ? seRealData.quickStatus : undefined}
+          roleItems={role === 'SE' ? undefined : buildRoleGreetingAndNotifications(
+            role, realSummary, escalations, Boolean(authSession.totpEnabled)
+          ).notifications}
+          onNavigate={handleSeNotifNavigate}
+        >
+        {(dismiss) => (
         <div
           className="fixed inset-0 z-[88] bg-slate-900/45 backdrop-blur-[3px] flex items-center justify-center p-4"
-          onClick={() => {
-            sessionStorage.setItem(`devos_assistant_greeted_${authSession.loggedInAt}`, '1');
-            setShowAssistantGreeting(false);
-          }}
+          onClick={dismiss}
         >
           <div
             className="w-full max-w-md bg-white rounded-3xl border border-emerald-200 shadow-2xl overflow-hidden animate-in zoom-in-95 fade-in duration-150"
@@ -6754,10 +6746,7 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  sessionStorage.setItem(`devos_assistant_greeted_${authSession.loggedInAt}`, '1');
-                  setShowAssistantGreeting(false);
-                }}
+                onClick={dismiss}
                 className="size-9 rounded-xl bg-white/80 hover:bg-white border border-emerald-200/80 text-slate-600 grid place-items-center shrink-0 cursor-pointer transition-colors"
                 aria-label="Tutup sapaan asisten"
               >
@@ -6837,8 +6826,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => {
-                    sessionStorage.setItem(`devos_assistant_greeted_${authSession.loggedInAt}`, '1');
-                    setShowAssistantGreeting(false);
+                    dismiss();
                     setIsNotifPanelOpen(true);
                   }}
                   className="flex-1 min-h-[46px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-sm transition-colors"
@@ -6847,10 +6835,7 @@ export default function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    sessionStorage.setItem(`devos_assistant_greeted_${authSession.loggedInAt}`, '1');
-                    setShowAssistantGreeting(false);
-                  }}
+                  onClick={dismiss}
                   className="min-h-[46px] px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold cursor-pointer transition-colors"
                 >
                   Nanti
@@ -6859,29 +6844,18 @@ export default function App() {
             </div>
           </div>
         </div>
+        )}
+        </ReminderPopups>
       )}
 
       {(role === 'SE' ? notificationDataError : summaryDataError) && (
         <div role="status" className="fixed bottom-24 right-4 z-[70] max-w-sm rounded-xl border border-amber-300 bg-white p-3 text-sm text-slate-900 shadow-lg">
           <p>Data pengingat belum dapat diperbarui. Periksa koneksi lalu coba lagi.</p>
-          <button type="button" className="mt-2 font-bold text-emerald-800 underline" onClick={() => role === 'SE' ? void fetchSeRealDashboard(false) : void fetchRealPermissionsAndSummary()}>Muat ulang</button>
+          <button type="button" className="mt-2 font-bold text-emerald-800 underline" onClick={() => void refreshWorkspace()}>Coba lagi</button>
         </div>
       )}
-      {/* Guided Tour & Pengingat Prioritas Wajib SE (Desktop & Mobile) */}
-      {role === 'SE' && !showAssistantGreeting && (
-        <SeGuidedTourModal
-          activeView={activeView}
-          quickStatus={seRealData?.quickStatus}
-          snoozedUntilMs={tourSnoozedUntilMs}
-          h5Reminder={activeH5Reminder}
-          onDismissH5={() => setActiveH5Reminder(null)}
-          onNavigateH5={handleSeNotifNavigate}
-          onSnooze={handleSnoozeTour}
-          onGoToFieldOps={() => openView('lapangan')}
-          onGoToUrgentPipeline={handleOpenUrgentPipeline}
-        />
-      )}
 
+      </AfterPageLoad>
       {/* Wizard Impor & Migrasi Data Excel (SM, Admin, Keuangan, IT) */}
       {excelMigrationPreset && (
         <Suspense fallback={null}>

@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { useCallback, useEffect, useState } from 'react';
+import { usePageLoading } from '../ui/WorkspaceLoading';
 import {
   BarChart3,
   RefreshCw,
@@ -20,7 +21,6 @@ import {
   Layers,
   ShieldAlert,
   Sparkles,
-  Loader2,
   Lock,
 } from 'lucide-react';
 import type { ContentTrack } from '../../lib/content-calendar/types';
@@ -242,6 +242,8 @@ export function ContentAnalyticsPanel({
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  usePageLoading(!isDemoMode && (loading || refreshing),
+    refreshing ? 'Memperbarui analitik Zernio…' : 'Memuat analitik konten…', !!error);
   const [data, setData] = useState<AnalyticsApiResponse | null>(null);
 
   useEffect(() => {
@@ -405,16 +407,14 @@ export function ContentAnalyticsPanel({
 
       {/* Loading / Error State */}
       {loading && !data && (
-        <div className="bg-white rounded-2xl border border-warmborder p-10 flex flex-col items-center justify-center gap-2 text-warmmuted">
-          <Loader2 className="size-6 animate-spin text-espresso" />
-          <p className="text-xs font-semibold">Mengambil data analitik lintas platform dari Zernio...</p>
-        </div>
+        <div className="page-placeholder" aria-hidden="true" />
       )}
 
       {error && (
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center gap-3 text-rose-900 text-xs">
           <AlertTriangle className="size-4 shrink-0" />
-          <span>{error}</span>
+          <span className="flex-1">{error}</span>
+          <button type="button" className="min-h-11 font-bold underline" onClick={() => void loadAnalytics(!!data)}>Coba lagi</button>
         </div>
       )}
 

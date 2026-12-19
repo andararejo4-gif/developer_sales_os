@@ -239,7 +239,7 @@ export const SeDailyRoadmapStrip: React.FC<SeDailyRoadmapStripProps> = ({
 interface SeGuidedTourModalProps {
   activeView: string;
   quickStatus?: SeQuickStatusData;
-  snoozedUntilMs: number;
+  reminderId: string;
   h5Reminder?: {
     title: string;
     badge: string;
@@ -248,7 +248,7 @@ interface SeGuidedTourModalProps {
     ctaLabel: string;
     target: 'lapangan' | 'pipeline' | 'kalender' | 'rute' | 'export' | 'profile';
   } | null;
-  onDismissH5?: () => void;
+  onDismiss: () => void;
   onNavigateH5?: (target: 'lapangan' | 'pipeline' | 'kalender' | 'rute' | 'export' | 'profile') => void;
   onSnooze: () => void;
   onGoToFieldOps: () => void;
@@ -258,9 +258,9 @@ interface SeGuidedTourModalProps {
 export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   activeView,
   quickStatus,
-  snoozedUntilMs,
+  reminderId,
   h5Reminder,
-  onDismissH5,
+  onDismiss,
   onNavigateH5,
   onSnooze,
   onGoToFieldOps,
@@ -280,12 +280,12 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
                 <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
                   Pengingat {h5Reminder.badge}
                 </span>
-                <h3 className="text-sm font-extrabold truncate">{h5Reminder.title}</h3>
+                <h3 className="text-sm font-extrabold leading-snug">{h5Reminder.title}</h3>
               </div>
             </div>
             <button
               type="button"
-              onClick={onDismissH5}
+              onClick={onDismiss}
               aria-label="Tutup pengingat"
               className="size-11 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer shrink-0"
             >
@@ -320,7 +320,7 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
               </button>
               <button
                 type="button"
-                onClick={onDismissH5}
+                onClick={onDismiss}
                 className="min-h-[44px] px-3 py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-bold cursor-pointer"
               >
                 Tutup
@@ -333,13 +333,12 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   }
 
   if (!quickStatus) return null;
-  if (Date.now() < snoozedUntilMs) return null;
 
   const needsAttendance = !quickStatus.checkedIn;
   const urgentCount = Number(quickStatus.urgentLeadsCount ?? 0);
 
   // Prioritas 1 (Pagi): Belum Absen & Aktivasi GPS (ringkas & scannable)
-  if (needsAttendance && activeView !== 'lapangan') {
+  if (reminderId === 'must-checkin' && needsAttendance && activeView !== 'lapangan') {
     return (
       <div className="se-urgency-overlay fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4">
         <div role="dialog" aria-modal="true" aria-label="Pengingat check-in absensi" className="se-urgency-card se-urgency-green bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
@@ -357,8 +356,8 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
             </div>
             <button
               type="button"
-              onClick={onSnooze}
-              aria-label="Tutup sementara"
+              onClick={onDismiss}
+              aria-label="Tutup pengingat"
               className="size-11 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer"
             >
               <X className="size-4" />
@@ -404,7 +403,7 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   }
 
   // Prioritas 2 (CRITICAL URGENT): Lead / WA Belum Ditangani
-  if (urgentCount > 0 && activeView !== 'pipeline') {
+  if (reminderId === 'urgent-leads' && urgentCount > 0 && activeView !== 'pipeline') {
     const previews = quickStatus.urgentLeadPreviews || [];
     return (
       <div className="se-urgency-overlay fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4">
@@ -425,8 +424,8 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
             </div>
             <button
               type="button"
-              onClick={onSnooze}
-              aria-label="Tutup sementara"
+              onClick={onDismiss}
+              aria-label="Tutup pengingat"
               className="size-11 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer"
             >
               <X className="size-4" />

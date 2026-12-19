@@ -1,25 +1,13 @@
 import React from 'react';
 import { AlertCircle, Inbox, RefreshCw } from 'lucide-react';
+import { PageFallback } from './WorkspaceLoading';
 
 interface LoadingStateProps {
   message: string;
 }
 
 export const PageLoadingState: React.FC<LoadingStateProps> = ({ message }) => (
-  <div
-    role="status"
-    aria-live="polite"
-    className="rounded-2xl border-2 border-warmborder bg-white p-6 space-y-4"
-  >
-    <div className="flex items-center gap-3">
-      <RefreshCw className="size-5 text-terracotta animate-spin shrink-0" aria-hidden="true" />
-      <p className="text-base font-bold text-espresso">{message}</p>
-    </div>
-    <div className="space-y-3" aria-hidden="true">
-      <div className="h-14 rounded-xl bg-sandstone animate-pulse" />
-      <div className="h-14 rounded-xl bg-sandstone animate-pulse" />
-    </div>
-  </div>
+  <PageFallback message={message} />
 );
 
 interface EmptyStateProps {

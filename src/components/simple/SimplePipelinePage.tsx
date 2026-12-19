@@ -21,7 +21,8 @@ import {
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { formatLeadDisplayLabel } from '../../lib/pipeline/lead-label';
 import type { UnitProperty } from '../../data';
-import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
+import { PageEmptyState, PageErrorState } from '../ui/PageStateView';
+import { usePageLoading } from '../ui/WorkspaceLoading';
 import { CustomDropdown } from '../ui/CustomDropdown';
 import { SimpleLeadWizardModal } from './SimpleLeadWizardModal';
 
@@ -278,6 +279,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     normalizedRole
   );
 
+  usePageLoading(loading, 'Memuat data prospek…', !!error);
   const loadLeads = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -678,7 +680,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
       {error && <PageErrorState message={error} onRetry={() => void loadLeads()} />}
 
       {loading && leads.length === 0 ? (
-        <PageLoadingState message="Memuat daftar prospek Pipeline..." />
+        <div className="page-placeholder" aria-hidden="true" />
       ) : filteredLeads.length === 0 ? (
         <PageEmptyState
           title="Belum ada lead yang cocok"
