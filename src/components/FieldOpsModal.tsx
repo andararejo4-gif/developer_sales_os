@@ -1090,14 +1090,14 @@ export function FieldOpsModal({
       : 'fixed inset-0 z-50 overflow-y-auto bg-[#0E291A]/65 backdrop-blur-sm flex justify-center p-3 md:p-6 animate-in fade-in duration-200';
   const cardClass =
     variant === 'page'
-      ? 'bg-[#F3F8F5] rounded-[28px] border border-[#143321]/10 w-full flex flex-col overflow-hidden shadow-[0_14px_34px_-22px_rgba(14,41,26,0.22)]'
-      : 'bg-[#F3F8F5] rounded-[28px] shadow-[0_24px_60px_-24px_rgba(14,41,26,0.45)] border border-[#143321]/12 w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden';
+      ? 'bg-[#F3F8F5] dark:bg-[#0F1D16] rounded-[28px] border border-[#143321]/10 dark:border-[#86EFAC]/14 w-full flex flex-col overflow-hidden shadow-[0_14px_34px_-22px_rgba(14,41,26,0.22)] dark:shadow-[0_14px_34px_-18px_rgba(0,0,0,0.5)]'
+      : 'bg-[#F3F8F5] dark:bg-[#0F1D16] rounded-[28px] shadow-[0_24px_60px_-24px_rgba(14,41,26,0.45)] dark:shadow-[0_24px_60px_-24px_rgba(0,0,0,0.65)] border border-[#143321]/12 dark:border-[#86EFAC]/16 w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden';
 
   return (
     <div className={outerClass}>
       <div className={cardClass}>
         {/* Header */}
-        <div className="px-4 py-4 sm:px-6 bg-white/90 border-b border-[#143321]/10 flex items-start sm:items-center justify-between gap-3">
+        <div className="px-4 py-4 sm:px-6 bg-white/90 dark:bg-[#15251C] border-b border-[#143321]/10 dark:border-[#86EFAC]/14 flex items-start sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
             <div className="size-10 rounded-2xl bg-[#143321] text-[#C6F3D5] grid place-items-center font-extrabold shadow-[0_6px_14px_-6px_rgba(14,41,26,0.5)] shrink-0">
               <Navigation className="size-5" aria-hidden="true" />
@@ -1145,8 +1145,8 @@ export function FieldOpsModal({
         </div>
 
         {/* Navigation Tabs (Glass Pill Bar, rapi tanpa badge sempit di mobile) */}
-        <div className="px-3 sm:px-6 py-2.5 bg-white/80 backdrop-blur-md border-b border-[#143321]/10">
-          <div className={`grid gap-1 rounded-full bg-[#EBF4EE] p-1 border border-[#D4E4D8] ${hideAiGuide ? 'grid-cols-3' : 'grid-cols-4'}`}>
+        <div className="px-3 sm:px-6 py-2.5 bg-white/80 dark:bg-[#13221A]/88 backdrop-blur-md border-b border-[#143321]/10 dark:border-[#86EFAC]/12">
+          <div className={`grid gap-1 rounded-full bg-[#EBF4EE] dark:bg-[#0F1E16] p-1 border border-[#D4E4D8] dark:border-[#86EFAC]/16 ${hideAiGuide ? 'grid-cols-3' : 'grid-cols-4'}`}>
             {[
               { id: 'absen', label: 'Absensi', desktopLabel: 'Absensi Harian', icon: UserCheck },
               { id: 'gps', label: 'GPS & Foto', desktopLabel: 'Tracking GPS & Foto', icon: MapPin },
@@ -1164,8 +1164,8 @@ export function FieldOpsModal({
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
                   className={`min-h-[42px] px-2 sm:px-3.5 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'bg-[#143321] text-white shadow-xs'
-                      : 'text-[#143321] hover:bg-white/75'
+                      ? 'bg-[#143321] dark:bg-[#1F8A48] text-white shadow-xs'
+                      : 'text-[#143321] dark:text-[#CBE0D1] hover:bg-white/75 dark:hover:bg-white/10'
                   }`}
                 >
                   <Icon className="size-3.5 shrink-0" aria-hidden="true" />

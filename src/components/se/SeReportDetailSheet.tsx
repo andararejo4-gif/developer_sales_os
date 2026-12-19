@@ -93,16 +93,16 @@ export const SeReportDetailSheet: React.FC<SeReportDetailSheetProps> = ({
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full h-[86dvh] md:h-auto md:max-h-[85vh] md:max-w-2xl rounded-t-[30px] md:rounded-[28px] bg-[#F5FAF6] border border-[#143321]/10 shadow-[0_-18px_50px_rgba(14,41,26,0.28)] flex flex-col overflow-hidden"
+        className="w-full h-[86dvh] md:h-auto md:max-h-[85vh] md:max-w-2xl rounded-t-[30px] md:rounded-[28px] bg-[#F5FAF6] dark:bg-[#0F1E16] border border-[#143321]/10 dark:border-[#86EFAC]/18 shadow-[0_-18px_50px_rgba(14,41,26,0.28)] dark:shadow-[0_-18px_50px_rgba(0,0,0,0.55)] flex flex-col overflow-hidden"
       >
-        <div className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-[#143321]/20 md:hidden shrink-0" aria-hidden="true" />
+        <div className="mx-auto mt-2.5 h-1.5 w-12 rounded-full bg-[#143321]/20 dark:bg-[#86EFAC]/30 md:hidden shrink-0" aria-hidden="true" />
 
-        <header className="px-5 py-3.5 border-b border-[#143321]/10 bg-white flex items-center justify-between gap-3 shrink-0">
+        <header className="px-5 py-3.5 border-b border-[#143321]/10 dark:border-[#86EFAC]/14 bg-white dark:bg-[#15251C] flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
-            <h3 className="se-display text-base font-extrabold text-[#0E291A] truncate">
+            <h3 className="se-display text-base font-extrabold text-[#0E291A] dark:text-[#EEF7F0] truncate">
               Detail Laporan Harian
             </h3>
-            <p className="text-xs text-[#4F6B59] tabular-nums">
+            <p className="text-xs text-[#4F6B59] dark:text-[#9BB6A4] tabular-nums">
               {doneCount} terisi · {pendingCount} belum tercapai
             </p>
           </div>
@@ -110,20 +110,22 @@ export const SeReportDetailSheet: React.FC<SeReportDetailSheetProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Tutup detail laporan harian"
-            className="size-10 rounded-full bg-[#EBF4EE] text-[#143321] hover:bg-[#DCFCE7] grid place-items-center shrink-0 cursor-pointer transition active:scale-95"
+            className="size-10 rounded-full bg-[#EBF4EE] dark:bg-[#1C3326] text-[#143321] dark:text-[#EEF7F0] hover:bg-[#DCFCE7] dark:hover:bg-[#234130] grid place-items-center shrink-0 cursor-pointer transition active:scale-95"
           >
             <X className="size-5" aria-hidden="true" />
           </button>
         </header>
 
         {/* Sub-switcher + Filter */}
-        <div className="px-4 pt-3 pb-2.5 bg-white border-b border-[#143321]/8 space-y-2.5 shrink-0">
-          <div className="grid grid-cols-2 gap-1 rounded-full bg-[#EBF4EE] p-1">
+        <div className="px-4 pt-3 pb-2.5 bg-white dark:bg-[#15251C] border-b border-[#143321]/8 dark:border-[#86EFAC]/12 space-y-2.5 shrink-0">
+          <div className="grid grid-cols-2 gap-1 rounded-full bg-[#EBF4EE] dark:bg-[#0F1E16] p-1">
             <button
               type="button"
               onClick={() => setDetailView('items')}
               className={`min-h-[38px] rounded-full text-xs font-extrabold transition cursor-pointer ${
-                detailView === 'items' ? 'bg-[#143321] text-white' : 'text-[#143321]'
+                detailView === 'items'
+                  ? 'bg-[#143321] dark:bg-[#1F8A48] text-white'
+                  : 'text-[#143321] dark:text-[#CBE0D1]'
               }`}
             >
               Item Harian ({dailyItems.length})
@@ -132,7 +134,9 @@ export const SeReportDetailSheet: React.FC<SeReportDetailSheetProps> = ({
               type="button"
               onClick={() => setDetailView('checklist')}
               className={`min-h-[38px] rounded-full text-xs font-extrabold transition cursor-pointer ${
-                detailView === 'checklist' ? 'bg-[#143321] text-white' : 'text-[#143321]'
+                detailView === 'checklist'
+                  ? 'bg-[#143321] dark:bg-[#1F8A48] text-white'
+                  : 'text-[#143321] dark:text-[#CBE0D1]'
               }`}
             >
               Checklist Playbook
@@ -158,8 +162,8 @@ export const SeReportDetailSheet: React.FC<SeReportDetailSheetProps> = ({
                         ? 'bg-[#DC2626] text-white'
                         : f.id === 'done'
                         ? 'bg-[#15803D] text-white'
-                        : 'bg-[#143321] text-white'
-                      : 'bg-[#F5FAF6] text-[#143321] border border-[#D4E4D8]'
+                        : 'bg-[#143321] dark:bg-[#1F8A48] text-white'
+                      : 'bg-[#F5FAF6] dark:bg-[#192C21] text-[#143321] dark:text-[#CBE0D1] border border-[#D4E4D8] dark:border-[#86EFAC]/16'
                   }`}
                 >
                   {f.label}
@@ -342,12 +346,12 @@ export const SeReportDetailSheet: React.FC<SeReportDetailSheetProps> = ({
           )}
         </div>
 
-        <footer className="px-4 py-3 border-t border-[#143321]/10 bg-white pb-[calc(0.75rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2.5 shrink-0">
+        <footer className="px-4 py-3 border-t border-[#143321]/10 dark:border-[#86EFAC]/14 bg-white dark:bg-[#15251C] pb-[calc(0.75rem+env(safe-area-inset-bottom))] grid grid-cols-2 gap-2.5 shrink-0">
           <button
             type="button"
             disabled={syncing}
             onClick={() => void handleSync()}
-            className="min-h-[44px] rounded-full bg-[#EBF4EE] text-[#143321] border border-[#D4E4D8] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
+            className="min-h-[44px] rounded-full bg-[#EBF4EE] dark:bg-[#1C3326] text-[#143321] dark:text-[#EEF7F0] border border-[#D4E4D8] dark:border-[#86EFAC]/18 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <RefreshCw className={`size-3.5 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
             <span>{syncing ? 'Menyinkron...' : 'Sinkronkan DB'}</span>
@@ -355,7 +359,7 @@ export const SeReportDetailSheet: React.FC<SeReportDetailSheetProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] rounded-full bg-[#143321] text-white text-xs font-extrabold cursor-pointer hover:bg-[#15803D] transition"
+            className="min-h-[44px] rounded-full bg-[#143321] dark:bg-[#1F8A48] text-white text-xs font-extrabold cursor-pointer hover:bg-[#15803D] dark:hover:bg-[#229B51] transition"
           >
             Selesai
           </button>

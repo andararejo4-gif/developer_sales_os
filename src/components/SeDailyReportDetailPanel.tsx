@@ -304,7 +304,7 @@ export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ pr
             type="button"
             disabled={!myReport}
             onClick={() => handleExport('pdf')}
-            className="h-9 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="h-9 px-3 rounded-lg bg-[#143321] hover:bg-[#1C472F] dark:bg-[#1C3829] dark:hover:bg-[#234734] dark:border dark:border-[#86EFAC]/25 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <Download className="size-3.5" /> Export PDF Detail
           </button>
@@ -312,7 +312,7 @@ export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ pr
             type="button"
             disabled={!myReport}
             onClick={() => handleExport('excel')}
-            className="h-9 px-3 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
+            className="h-9 px-3 rounded-lg bg-[#15803D] hover:bg-[#16A34A] dark:bg-[#1F8A48] dark:hover:bg-[#229B51] text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <FileSpreadsheet className="size-3.5" /> Export Excel Detail
           </button>

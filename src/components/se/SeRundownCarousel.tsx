@@ -93,9 +93,9 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
         tone: 'neutral' as const,
         label: 'Terjadwal',
         progressPct: 0,
-        cardCls: 'bg-[#F5FAF6] border-[#D4E4D8] text-[#0E291A]',
-        pillCls: 'bg-[#EBF4EE] text-[#143321]',
-        barCls: 'bg-[#15803D]',
+        cardCls: 'bg-[#F5FAF6] dark:bg-[#15251C] border-[#D4E4D8] dark:border-[#86EFAC]/16 text-[#0E291A] dark:text-[#EEF7F0]',
+        pillCls: 'bg-[#EBF4EE] dark:bg-[#1D3528] text-[#143321] dark:text-[#CBE0D1]',
+        barCls: 'bg-[#15803D] dark:bg-[#22C55E]',
       };
     }
     if (nowMin >= p.endMin) {
@@ -103,8 +103,8 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
         tone: 'done' as const,
         label: 'Selesai',
         progressPct: 100,
-        cardCls: 'bg-[#F5FAF6] border-[#D4E4D8] text-[#4F6B59]',
-        pillCls: 'bg-[#EBF4EE] text-[#4F6B59]',
+        cardCls: 'bg-[#F5FAF6] dark:bg-[#122018] border-[#D4E4D8] dark:border-[#86EFAC]/12 text-[#4F6B59] dark:text-[#9BB6A4]',
+        pillCls: 'bg-[#EBF4EE] dark:bg-[#1B2F23] text-[#4F6B59] dark:text-[#9BB6A4]',
         barCls: 'bg-[#15803D]/50',
       };
     }
@@ -114,9 +114,9 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
         tone: 'upcoming' as const,
         label: `Mulai ${waitMin >= 60 ? `${Math.floor(waitMin / 60)}j ${waitMin % 60}m` : `${waitMin} mnt`} lagi`,
         progressPct: 0,
-        cardCls: 'bg-white border-[#D4E4D8] text-[#0E291A]',
-        pillCls: 'bg-[#EBF4EE] text-[#143321]',
-        barCls: 'bg-[#15803D]',
+        cardCls: 'bg-white dark:bg-[#15251C] border-[#D4E4D8] dark:border-[#86EFAC]/16 text-[#0E291A] dark:text-[#EEF7F0]',
+        pillCls: 'bg-[#EBF4EE] dark:bg-[#1D3528] text-[#143321] dark:text-[#CBE0D1]',
+        barCls: 'bg-[#15803D] dark:bg-[#22C55E]',
       };
     }
     const minsLeft = Math.max(0, p.endMin - nowMin);
@@ -128,7 +128,7 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
         tone: 'critical' as const,
         label: `Segera pindah · ${minsLeft} mnt`,
         progressPct,
-        cardCls: 'bg-red-50 border-red-400 text-[#7F1D1D]',
+        cardCls: 'bg-red-50 dark:bg-rose-950/40 border-red-400 dark:border-rose-500/45 text-[#7F1D1D] dark:text-rose-200',
         pillCls: 'bg-[#DC2626] text-white',
         barCls: 'bg-[#DC2626]',
       };
@@ -138,7 +138,7 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
         tone: 'warning' as const,
         label: `Hampir selesai · ${minsLeft} mnt`,
         progressPct,
-        cardCls: 'bg-amber-50 border-amber-400 text-[#78350F]',
+        cardCls: 'bg-amber-50 dark:bg-amber-950/35 border-amber-400 dark:border-amber-500/45 text-[#78350F] dark:text-amber-200',
         pillCls: 'bg-[#B45309] text-white',
         barCls: 'bg-[#F59E0B]',
       };
@@ -147,7 +147,7 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
       tone: 'active' as const,
       label: `Aktif · ${minsLeft} mnt tersisa`,
       progressPct,
-      cardCls: 'bg-[#ECFDF3] border-[#86EFAC] text-[#0E291A]',
+      cardCls: 'bg-[#ECFDF3] dark:bg-[#163423] border-[#86EFAC] dark:border-[#86EFAC]/38 text-[#0E291A] dark:text-[#ECFDF3]',
       pillCls: 'bg-[#15803D] text-white',
       barCls: 'bg-[#16A34A]',
     };
@@ -181,7 +181,7 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
             type="button"
             aria-label="Jadwal sebelumnya"
             onClick={() => goTo(clampedIdx - 1, true)}
-            className="size-8 rounded-full bg-white border border-[#D4E4D8] text-[#143321] grid place-items-center hover:bg-[#DCFCE7] cursor-pointer"
+            className="size-8 rounded-full bg-white dark:bg-[#192C21] border border-[#D4E4D8] dark:border-[#86EFAC]/18 text-[#143321] dark:text-[#EEF7F0] grid place-items-center hover:bg-[#DCFCE7] dark:hover:bg-[#234130] cursor-pointer"
           >
             <ChevronLeft className="size-4" aria-hidden="true" />
           </button>
@@ -189,7 +189,7 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
             type="button"
             aria-label="Jadwal berikutnya"
             onClick={() => goTo(clampedIdx + 1, true)}
-            className="size-8 rounded-full bg-white border border-[#D4E4D8] text-[#143321] grid place-items-center hover:bg-[#DCFCE7] cursor-pointer"
+            className="size-8 rounded-full bg-white dark:bg-[#192C21] border border-[#D4E4D8] dark:border-[#86EFAC]/18 text-[#143321] dark:text-[#EEF7F0] grid place-items-center hover:bg-[#DCFCE7] dark:hover:bg-[#234130] cursor-pointer"
           >
             <ChevronRight className="size-4" aria-hidden="true" />
           </button>
@@ -231,7 +231,7 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
                     ) : null}
                   </div>
 
-                  <div className="h-1.5 rounded-full bg-black/8 overflow-hidden">
+                  <div className="h-1.5 rounded-full bg-black/8 dark:bg-white/12 overflow-hidden">
                     <div
                       className={`h-full rounded-full transition-all duration-500 ${st.barCls}`}
                       style={{ width: `${st.progressPct}%` }}
@@ -257,10 +257,10 @@ export const SeRundownCarousel: React.FC<SeRundownCarouselProps> = ({ schedule }
               onClick={() => goTo(idx, true)}
               className={`h-2 rounded-full transition-all cursor-pointer ${
                 active
-                  ? 'w-6 bg-[#143321]'
+                  ? 'w-6 bg-[#143321] dark:bg-[#86EFAC]'
                   : isNow
                   ? 'w-2 bg-[#16A34A]'
-                  : 'w-2 bg-[#C8DBD0] hover:bg-[#86EFAC]'
+                  : 'w-2 bg-[#C8DBD0] dark:bg-[#2E4D3B] hover:bg-[#86EFAC]'
               }`}
             />
           );

@@ -492,20 +492,20 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
               className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] md:bg-slate-900/20"
               onClick={() => setIsOpen(false)}
             />
-            <div className="relative z-10 w-full md:w-[410px] bg-white rounded-t-3xl md:rounded-3xl border border-slate-200 shadow-2xl overflow-hidden animate-in slide-in-from-bottom md:fade-in duration-150">
+            <div className="relative z-10 w-full md:w-[410px] bg-white dark:bg-[#15251C] rounded-t-3xl md:rounded-3xl border border-slate-200 dark:border-[#86EFAC]/16 shadow-2xl overflow-hidden animate-in slide-in-from-bottom md:fade-in duration-150">
               <div className="md:hidden pt-2.5 pb-1">
-                <div className="w-10 h-1 rounded-full bg-slate-200 mx-auto" />
+                <div className="w-10 h-1 rounded-full bg-slate-200 dark:bg-[#86EFAC]/25 mx-auto" />
               </div>
-              <div className="px-4 py-3.5 border-b border-slate-100 bg-white flex items-center justify-between gap-2">
+              <div className="px-4 py-3.5 border-b border-slate-100 dark:border-[#86EFAC]/12 bg-white dark:bg-[#15251C] flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2.5">
                   <div className="size-9 rounded-xl bg-emerald-50 border border-emerald-200/80 text-emerald-600 grid place-items-center">
                     <Bell className="size-4" />
                   </div>
                   <div>
-                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                    <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-900 dark:text-[#EEF7F0]">
                       Tugas &amp; Pengingat ({totalCount})
                     </h3>
-                    <p className="text-[10px] font-medium text-slate-500">
+                    <p className="text-[10px] font-medium text-slate-500 dark:text-[#9BB6A4]">
                       Warna kartu mengikuti tingkat urgensi tugas
                     </p>
                   </div>
@@ -513,7 +513,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="size-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 grid place-items-center cursor-pointer transition-colors"
+                  className="size-9 rounded-xl bg-slate-100 dark:bg-[#1D3528] hover:bg-slate-200 dark:hover:bg-[#244132] text-slate-600 dark:text-[#EEF7F0] grid place-items-center cursor-pointer transition-colors"
                   aria-label="Tutup Notifikasi"
                 >
                   <X className="size-4" />

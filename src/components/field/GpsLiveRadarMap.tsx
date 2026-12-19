@@ -862,13 +862,13 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       )}
 
       {/* Peta Leaflet */}
-      <div className="relative isolate z-0 overflow-hidden bg-[#EBF4EE]">
+      <div className="relative isolate z-0 overflow-hidden bg-[#EBF4EE] dark:bg-[#0F1E16]">
         <div ref={mapContainerRef} className="w-full h-[310px] sm:h-[380px] z-0" />
         {liveGps && (
           <button
             type="button"
             onClick={handleCenterToMe}
-            className="absolute bottom-3 right-3 z-[450] min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-white/92 backdrop-blur-md border border-[#143321]/14 shadow-[0_8px_20px_rgba(14,41,26,0.18)] text-xs font-extrabold text-[#143321] hover:bg-white cursor-pointer"
+            className="absolute bottom-3 right-3 z-[450] min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-white/92 dark:bg-[#15251C]/92 backdrop-blur-md border border-[#143321]/14 dark:border-[#86EFAC]/22 shadow-[0_8px_20px_rgba(14,41,26,0.18)] dark:shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-xs font-extrabold text-[#143321] dark:text-[#EEF7F0] hover:bg-white dark:hover:bg-[#1D3528] cursor-pointer"
           >
             <Crosshair className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
             <span>Pusatkan</span>
@@ -877,7 +877,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       </div>
 
       {/* Info Jalan & Dekat Apa */}
-      <div className="p-4 space-y-3 bg-[#F5FAF6] border-t border-[#D4E4D8]">
+      <div className="p-4 space-y-3 bg-[#F5FAF6] dark:bg-[#0F1E16] border-t border-[#D4E4D8] dark:border-[#86EFAC]/16">
         {liveGps ? (
           <div className="space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-416 | 2026-12-19 | Penyelarasan penuh Mode Malam (Botanical Forest Night) lintas komponen & portal + deploy FE+BE `hades`
+- Oleh: Alexander (lokal)
+- Status: selesai & live di `https://developerproperti.giivepro.com`
+- Ubah: `src/index.css` (ubah override `html.dark` global dari coklat tua lama `#121110`/`#1c1a17`/`#161412` ke hijau hutan malam `#0b1510`/`#15251c`/`#0f1e16`; persempit selector `bg-white/` agar chip glass transparan `/8..60` tidak tertimpa jadi kotak solid; petakan hex mint/pastel & teks gelap `#0E291A`/`#143321`/`#4F6B59` ke kontras tinggi aman sambil menjaga teks gelap pada pill mint `#C6F3D5`; harmonisasi tombol aktif sidebar `aside button.bg-amber-50` & tombol `bg-terracotta`/`bg-espresso`; filter redup lembut `.leaflet-tile-pane` malam), `src/components/ui/CustomDropdown.tsx` (aturan `dark:` eksplisit untuk trigger, popover desktop, & bottom-sheet portal), `src/App.tsx` (teks tab non-aktif `Dashboard` & tab `SM` kontras tinggi di dark mode + pastikan teks `Detail` mint tetap `#0A1A11`), `src/components/SeDailyReportDetailPanel.tsx` (`Export PDF Detail` & `Export Excel Detail` kontras tajam di dark mode), `src/components/se/SeReportDetailSheet.tsx`, `src/components/se/SeRundownCarousel.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/components/FieldOpsModal.tsx`, `src/components/field/GpsLiveRadarMap.tsx`, dan `src/components/MarketResearchViewer.tsx`.
+- Alasan/keputusan: Mengatasi seluruh kasus teks gelap di latar gelap (dropdown proyek, tab non-aktif `Dashboard`), chip glass yang tertimpa coklat solid (`Export`), permukaan coklat tua yang tidak seragam dengan tema Botanical Forest, serta merilis merge `fb8f76e` (IT kantor) + perbaikan dark mode sekaligus ke `main` & produksi `hades`.
+- Verifikasi: `rtk bun run build` lulus 3.95s (0 error); `rtk bun test` 459 pass / 0 fail (77 file, 13.348 expect); backup `hades:/home/Hades01/backup-deploy-20261219-130811` (`web-dist.tgz`, `dist-server.mjs`, `doc-extractor.py`); PM2 `developer-sales-os-api` online (`dbConnected:true`, `aiConfigured:true`); deploy `index-T4njJVXs.js` & `index-B_86p1L8.css`.
+- Berikutnya: hard-refresh browser produksi untuk memeriksa Mode Malam, Impor Excel, Hapus Unit, & KSO.
+
 ## P-415 | 2026-12-19 | Sinkronisasi `origin/IT-kantor` (`7d0ad13`) ke `main` + polish `CustomDropdown` & dark mode modal
 - Oleh: Alexander (lokal)
 - Status: selesai lokal (sudah merge & commit di `main`; belum push/deploy)

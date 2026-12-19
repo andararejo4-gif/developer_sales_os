@@ -4001,8 +4001,8 @@ export default function App() {
                         onClick={() => setSeDashboardTab(t.id)}
                         className={`min-h-[42px] md:min-h-[38px] px-3 rounded-full text-xs sm:text-[13px] font-extrabold whitespace-nowrap transition cursor-pointer flex items-center justify-center gap-1.5 ${
                           active
-                            ? 'bg-white text-[#0E291A] shadow-[0_4px_12px_rgba(14,41,26,0.14)] md:bg-[#143321] md:text-white'
-                            : 'text-white hover:bg-white/14 md:text-[#143321] md:hover:bg-white/65'
+                            ? 'bg-white text-[#0E291A] shadow-[0_4px_12px_rgba(14,41,26,0.14)] md:bg-[#143321] md:text-white dark:bg-[#1F8A48] dark:text-[#F0FDF4]'
+                            : 'text-white hover:bg-white/14 md:text-[#143321] md:hover:bg-white/65 dark:text-[#CBE0D1] dark:hover:bg-white/10'
                         }`}
                       >
                         <span>{t.label}</span>
@@ -4405,7 +4405,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setIsSeReportDetailOpen(true)}
-                        className="min-h-[46px] px-4 rounded-full bg-[#C6F3D5] hover:bg-white text-[#0E291A] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
+                        className="min-h-[46px] px-4 rounded-full bg-[#C6F3D5] hover:bg-white text-[#0E291A] dark:text-[#0A1A11] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                       >
                         <span>Detail</span>
                         <span className="px-1.5 py-0.5 rounded-full bg-[#143321] text-white text-[10px] font-black tabular-nums">
@@ -4696,8 +4696,8 @@ export default function App() {
                     onClick={() => setSmDashboardTab('overview')}
                     className={`min-h-[42px] px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
                       smDashboardTab === 'overview'
-                        ? 'bg-[#143321] text-white shadow-xs'
-                        : 'text-[#143321] md:text-[#2D4F3B] hover:bg-white/60'
+                        ? 'bg-[#143321] text-white shadow-xs dark:bg-[#1F8A48] dark:text-[#F0FDF4]'
+                        : 'text-[#143321] md:text-[#2D4F3B] hover:bg-white/60 dark:text-[#CBE0D1] dark:hover:bg-white/10'
                     }`}
                   >
                     Ringkasan &amp; Kerja Hari Ini
@@ -4707,8 +4707,8 @@ export default function App() {
                     onClick={() => setSmDashboardTab('operations')}
                     className={`min-h-[42px] px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
                       smDashboardTab === 'operations'
-                        ? 'bg-[#143321] text-white shadow-xs'
-                        : 'text-[#143321] md:text-[#2D4F3B] hover:bg-white/60'
+                        ? 'bg-[#143321] text-white shadow-xs dark:bg-[#1F8A48] dark:text-[#F0FDF4]'
+                        : 'text-[#143321] md:text-[#2D4F3B] hover:bg-white/60 dark:text-[#CBE0D1] dark:hover:bg-white/10'
                     }`}
                   >
                     Alat Operasional Lanjutan

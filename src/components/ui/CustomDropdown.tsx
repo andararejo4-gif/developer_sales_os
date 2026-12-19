@@ -150,13 +150,13 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
                 } ${
                   selected
                     ? mobileSheet
-                      ? 'bg-[#ECFDF3] border-[#16A34A]/45 text-[#0E291A]'
-                      : 'bg-[#ECFDF3] text-[#0E291A]'
+                      ? 'bg-[#ECFDF3] dark:bg-[#1E442F] border-[#16A34A]/45 text-[#0E291A] dark:text-[#ECFDF3]'
+                      : 'bg-[#ECFDF3] dark:bg-[#1E442F] text-[#0E291A] dark:text-[#ECFDF3]'
                     : highlighted
-                    ? 'bg-[#F5FAF6] text-[#0E291A]'
+                    ? 'bg-[#F5FAF6] dark:bg-[#1B3325] text-[#0E291A] dark:text-[#EEF7F0]'
                     : mobileSheet
-                    ? 'bg-white border-[#143321]/10 text-[#0E291A] active:bg-[#F5FAF6]'
-                    : 'text-[#2D4F3B] hover:bg-[#F5FAF6] hover:text-[#0E291A]'
+                    ? 'bg-white dark:bg-[#15251C] border-[#143321]/10 dark:border-[#86EFAC]/15 text-[#0E291A] dark:text-[#EEF7F0] active:bg-[#F5FAF6] dark:active:bg-[#1B3325]'
+                    : 'text-[#2D4F3B] dark:text-[#CBE0D1] hover:bg-[#F5FAF6] dark:hover:bg-[#1B3325] hover:text-[#0E291A] dark:hover:text-[#EEF7F0]'
                 }`}
               >
                 <span className="min-w-0 flex-1">
@@ -193,19 +193,19 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
         aria-controls={open ? listId : undefined}
         aria-label={ariaLabel || label || placeholder}
         onClick={() => setOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-2 border border-[#143321]/14 bg-white text-left text-xs font-bold text-[#0E291A] shadow-[0_2px_8px_rgba(14,41,26,0.04)] transition hover:border-[#15803D]/55 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer ${
-          open ? 'border-[#15803D] ring-2 ring-[#15803D]/20' : ''
+        className={`w-full flex items-center justify-between gap-2 border border-[#143321]/14 dark:border-[#86EFAC]/18 bg-white dark:bg-[#0F1E16] text-left text-xs font-bold text-[#0E291A] dark:text-[#EEF7F0] shadow-[0_2px_8px_rgba(14,41,26,0.04)] transition hover:border-[#15803D]/55 dark:hover:border-[#86EFAC]/45 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] dark:focus-visible:ring-[#86EFAC] disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer ${
+          open ? 'border-[#15803D] ring-2 ring-[#15803D]/20 dark:border-[#86EFAC] dark:ring-[#86EFAC]/20' : ''
         } ${variantClass} ${triggerClassName}`}
       >
         <span className="flex min-w-0 items-center gap-2">
-          {icon ? <span className="shrink-0 text-[#15803D]">{icon}</span> : null}
-          <span className={`truncate ${selectedOption ? 'text-[#0E291A]' : 'text-[#4F6B59] font-semibold'}`}>
+          {icon ? <span className="shrink-0 text-[#15803D] dark:text-[#86EFAC]">{icon}</span> : null}
+          <span className={`truncate ${selectedOption ? 'text-[#0E291A] dark:text-[#EEF7F0]' : 'text-[#4F6B59] dark:text-[#9BB6A4] font-semibold'}`}>
             {selectedOption ? selectedOption.label : placeholder}
           </span>
         </span>
         <ChevronDown
-          className={`size-4 shrink-0 text-[#3B5E49] transition-transform duration-200 ${
-            open ? 'rotate-180 text-[#15803D]' : ''
+          className={`size-4 shrink-0 text-[#3B5E49] dark:text-[#9BB6A4] transition-transform duration-200 ${
+            open ? 'rotate-180 text-[#15803D] dark:text-[#86EFAC]' : ''
           }`}
           aria-hidden="true"
         />
@@ -214,7 +214,7 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
       {/* Desktop / Tablet Popover */}
       {open && !isMobile ? (
         <div
-          className="absolute left-0 right-0 min-w-[210px] z-[70] mt-1.5 overflow-hidden rounded-2xl border border-[#143321]/12 bg-white p-1.5 shadow-[0_18px_42px_rgba(14,41,26,0.18)]"
+          className="absolute left-0 right-0 min-w-[210px] z-[70] mt-1.5 overflow-hidden rounded-2xl border border-[#143321]/12 dark:border-[#86EFAC]/18 bg-white dark:bg-[#15251C] p-1.5 shadow-[0_18px_42px_rgba(14,41,26,0.18)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.48)]"
         >
           {renderOptionsList(false)}
         </div>
@@ -227,23 +227,23 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
               role="dialog"
               aria-modal="true"
               aria-label={ariaLabel || label || placeholder}
-              className="fixed inset-0 z-[95] flex items-end bg-[#0E291A]/48"
+              className="fixed inset-0 z-[95] flex items-end bg-[#0E291A]/48 dark:bg-black/65"
               onClick={() => setOpen(false)}
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-full rounded-t-[28px] bg-[#F5FAF6] px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-18px_44px_rgba(14,41,26,0.25)] border-t border-[#143321]/10"
+                className="w-full rounded-t-[28px] bg-[#F5FAF6] dark:bg-[#102418] px-4 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-18px_44px_rgba(14,41,26,0.25)] dark:shadow-[0_-18px_44px_rgba(0,0,0,0.5)] border-t border-[#143321]/10 dark:border-[#86EFAC]/18"
               >
-                <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[#143321]/20" aria-hidden="true" />
+                <div className="mx-auto mb-3 h-1.5 w-11 rounded-full bg-[#143321]/20 dark:bg-[#86EFAC]/30" aria-hidden="true" />
                 <div className="mb-3 flex items-center justify-between gap-2 px-1">
-                  <p className="text-sm font-extrabold text-[#0E291A] truncate">
+                  <p className="text-sm font-extrabold text-[#0E291A] dark:text-[#EEF7F0] truncate">
                     {label || ariaLabel || placeholder}
                   </p>
                   <button
                     type="button"
                     onClick={() => setOpen(false)}
                     aria-label="Tutup pilihan"
-                    className="size-9 rounded-full bg-white border border-[#143321]/10 text-[#143321] grid place-items-center shrink-0 cursor-pointer"
+                    className="size-9 rounded-full bg-white dark:bg-[#192C21] border border-[#143321]/10 dark:border-[#86EFAC]/16 text-[#143321] dark:text-[#EEF7F0] grid place-items-center shrink-0 cursor-pointer"
                   >
                     <X className="size-4" aria-hidden="true" />
                   </button>
