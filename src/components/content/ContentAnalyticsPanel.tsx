@@ -45,6 +45,7 @@ interface NormalizedPost {
   platform: string;
   accountUsername: string;
   publishedAt: string;
+  lastUpdated: string | null;
   platformPostUrl: string;
   thumbnailUrl: string;
   title: string;
@@ -81,6 +82,7 @@ interface BreakdownItem {
   avgOutlier: number;
   avgSharesPerReachPct: number;
   avgSavesPerReachPct: number;
+  avgEngagementRate?: number;
   totalShares: number;
   totalSaves: number;
 }
@@ -198,6 +200,18 @@ function fmtNum(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}K`;
   return String(Math.round(n));
+}
+
+function latestMetricUpdate(posts: NormalizedPost[]): string | null {
+  const timestamps = posts
+    .map((post) => post.lastUpdated)
+    .filter((value): value is string => Boolean(value))
+    .map((value) => Date.parse(value))
+    .filter(Number.isFinite);
+  if (!timestamps.length) return null;
+  return new Date(Math.max(...timestamps)).toLocaleString('id-ID', {
+    day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta',
+  });
 }
 
 function tierBadgeClass(tier: NormalizedPost['tier']): string {
@@ -382,8 +396,8 @@ export function ContentAnalyticsPanel({
           ))}
           {data?.syncedAt && (
             <span className="ml-auto text-[11px] text-warmmuted">
-              Update: {new Date(data.syncedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB
-              {data.fromCache ? ' (cache)' : ' (live)'}
+              Diambil {new Date(data.syncedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jakarta' })} WIB · {data.fromCache ? 'cache' : 'sinkron'}
+              {data.posts.length > 0 && latestMetricUpdate(data.posts) ? ` · metrik terakhir ${latestMetricUpdate(data.posts)} WIB` : ''}
             </span>
           )}
         </div>
@@ -401,6 +415,13 @@ export function ContentAnalyticsPanel({
         <div className="bg-rose-50 border border-rose-200 rounded-2xl p-4 flex items-center gap-3 text-rose-900 text-xs">
           <AlertTriangle className="size-4 shrink-0" />
           <span>{error}</span>
+        </div>
+      )}
+
+      {data && !data.hasAnalyticsAccess && (
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-3 flex items-start gap-2 text-amber-950 text-xs">
+          <AlertTriangle className="size-4 shrink-0 mt-0.5" />
+          <span>Insight metrik tidak berhasil diambil dari Zernio. Angka 0 atau kosong belum tentu berarti tidak ada interaksi. Coba Sync Zernio lagi.</span>
         </div>
       )}
 
@@ -430,7 +451,7 @@ export function ContentAnalyticsPanel({
       {data && data.connectedAccounts.length > 0 && (
         <>
           {/* KPI Cards */}
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3">
             <div className="bg-white rounded-2xl border border-warmborder p-4">
               <div className="flex items-center justify-between text-xs text-warmmuted font-semibold">
                 <span>Total Views &amp; Reach</span>
@@ -442,6 +463,24 @@ export function ContentAnalyticsPanel({
               <p className="text-[11px] text-warmmuted mt-0.5">
                 Reach: {fmtNum(data.overview.totalReach)} · {data.overview.totalPosts} post ({data.overview.calendarLinkedPosts} dari kalender)
               </p>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-warmborder p-4">
+              <div className="flex items-center justify-between text-xs text-warmmuted font-semibold">
+                <span>Total Like</span>
+                <TrendingUp className="size-4 text-terracotta" />
+              </div>
+              <p className="text-xl font-extrabold text-espresso mt-1.5">{fmtNum(data.overview.totalLikes)}</p>
+              <p className="text-[11px] text-warmmuted mt-0.5">Dari {data.overview.totalPosts} post</p>
+            </div>
+
+            <div className="bg-white rounded-2xl border border-warmborder p-4">
+              <div className="flex items-center justify-between text-xs text-warmmuted font-semibold">
+                <span>Total Komentar</span>
+                <Layers className="size-4 text-sky-700" />
+              </div>
+              <p className="text-xl font-extrabold text-espresso mt-1.5">{fmtNum(data.overview.totalComments)}</p>
+              <p className="text-[11px] text-warmmuted mt-0.5">Like + komentar: {fmtNum(data.overview.totalLikes + data.overview.totalComments)}</p>
             </div>
 
             <div className="bg-white rounded-2xl border border-warmborder p-4">

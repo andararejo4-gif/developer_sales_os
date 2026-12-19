@@ -328,7 +328,7 @@ async function fetchProfileBundleWithCache(params: {
       fromDate: fromDateYmd,
       toDate: toDateYmd,
       limit: 100,
-    }).catch(() => ({ posts: [] as ZernioAnalyticsPost[], hasAnalyticsAccess: true })),
+    }).catch(() => ({ posts: [] as ZernioAnalyticsPost[], hasAnalyticsAccess: false })),
     fetchZernioFollowerStats({
       keyIndex: params.keyIndex,
       profileId: params.profileId,
