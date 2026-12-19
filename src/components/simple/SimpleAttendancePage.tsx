@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Camera, CheckCircle2, Clock, Pencil, RefreshCw, Trash2 } from 'lucide-react';
+import { Camera, CheckCircle2, Clock, Navigation, Pencil, RefreshCw, Trash2 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { PageErrorState, PageLoadingState } from '../ui/PageStateView';
 
@@ -9,6 +9,7 @@ interface SimpleAttendancePageProps {
   userName: string;
   userEmail: string;
   onGoHome: () => void;
+  onOpenRoute?: () => void;
 }
 
 export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
@@ -17,6 +18,7 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
   userName,
   userEmail,
   onGoHome,
+  onOpenRoute,
 }) => {
   const [now, setNow] = useState<Date>(() => new Date());
   const [photoDataUrl, setPhotoDataUrl] = useState<string>('');
@@ -148,56 +150,79 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
   }
 
   if (savedAt && !isEditingExisting) {
+    const savedTime = new Date(savedAt).toLocaleTimeString('id-ID', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
     return (
-      <div className="max-w-lg mx-auto space-y-5 pb-8">
-        <div className="bg-white border-2 border-lime-700/40 rounded-2xl p-6 text-center space-y-4">
-          <div className="mx-auto size-16 rounded-2xl bg-lime-100 text-olive grid place-items-center">
-            <CheckCircle2 className="size-9" aria-hidden="true" />
+      <div className="max-w-lg mx-auto space-y-4 pb-8">
+        <section className="se-m3-hero rounded-[28px] p-5 text-white shadow-[0_16px_36px_rgba(14,41,26,0.2)] space-y-4">
+          <div className="flex items-center gap-3.5">
+            <div className="size-13 rounded-2xl bg-[#C6F3D5] text-[#0E291A] grid place-items-center shrink-0">
+              <CheckCircle2 className="size-7" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#86EFAC]">
+                Absen Tercatat
+              </p>
+              <h1 className="se-display text-xl font-extrabold text-white truncate">
+                Sudah Absen {savedTime} WIB
+              </h1>
+              <p className="text-xs text-white/80 truncate">{projectName}</p>
+            </div>
           </div>
-          <div className="space-y-1">
-            <h1 className="text-2xl font-extrabold text-espresso">Absen Hari Ini Tercatat</h1>
-            <p className="text-base text-warmmuted">
-              Pukul{' '}
-              <strong className="text-espresso">
-                {new Date(savedAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', hour12: false })} WIB
-              </strong>{' '}
-              untuk {projectName}.
-            </p>
-          </div>
+
           {photoDataUrl && (
             <img
               src={photoDataUrl}
               alt="Foto absen hari ini"
-              className="w-full max-w-xs mx-auto aspect-square object-cover rounded-2xl border-2 border-warmborder"
+              className="w-full aspect-[4/3] object-cover rounded-2xl border border-white/20"
             />
           )}
-          {error && <PageErrorState message={error} />}
-          <div className="space-y-2.5 pt-2">
+        </section>
+
+        {error && <PageErrorState message={error} />}
+
+        <div className="se-clay-card rounded-[24px] p-4 space-y-2.5">
+          {onOpenRoute ? (
             <button
               type="button"
-              onClick={onGoHome}
-              className="w-full min-h-[54px] px-6 rounded-2xl bg-terracotta text-white text-lg font-extrabold hover:opacity-95"
+              onClick={onOpenRoute}
+              className="w-full min-h-[50px] px-5 rounded-full bg-[#143321] hover:bg-[#15803D] text-white text-sm font-extrabold inline-flex items-center justify-center gap-2 transition active:scale-[0.98] cursor-pointer"
             >
-              Lanjut ke Beranda
+              <Navigation className="size-4 text-[#C6F3D5]" aria-hidden="true" />
+              <span>Buka Rute Harian</span>
             </button>
-            <div className="grid grid-cols-2 gap-2.5">
-              <button
-                type="button"
-                onClick={() => setIsEditingExisting(true)}
-                className="min-h-[48px] px-4 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-sandstone"
-              >
-                <Pencil className="size-4" aria-hidden="true" />
-                <span>Edit Foto</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmDelete(true)}
-                className="min-h-[48px] px-4 rounded-xl border-2 border-rose-300 bg-rose-50 text-rose-800 text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-rose-100"
-              >
-                <Trash2 className="size-4" aria-hidden="true" />
-                <span>Hapus Absen</span>
-              </button>
-            </div>
+          ) : null}
+          <button
+            type="button"
+            onClick={onGoHome}
+            className={`w-full min-h-[48px] px-5 rounded-full text-sm font-extrabold transition active:scale-[0.98] cursor-pointer ${
+              onOpenRoute
+                ? 'bg-[#EBF4EE] text-[#143321] border border-[#D4E4D8]'
+                : 'bg-[#143321] text-white'
+            }`}
+          >
+            Kembali ke Beranda
+          </button>
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setIsEditingExisting(true)}
+              className="min-h-[44px] px-4 rounded-full border border-[#D4E4D8] bg-white text-[#143321] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-[#F5FAF6] cursor-pointer"
+            >
+              <Pencil className="size-3.5" aria-hidden="true" />
+              <span>Edit Foto</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setConfirmDelete(true)}
+              className="min-h-[44px] px-4 rounded-full border border-red-200 bg-red-50 text-[#B91C1C] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-red-100 cursor-pointer"
+            >
+              <Trash2 className="size-3.5" aria-hidden="true" />
+              <span>Hapus Absen</span>
+            </button>
           </div>
         </div>
 
@@ -239,38 +264,43 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
   }
 
   return (
-    <div className="max-w-lg mx-auto space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-2">
-        <p className="text-sm font-bold text-terracotta">
-          {isEditingExisting ? 'Edit Foto Absen Hari Ini' : 'Langkah 1 Harian'}
-        </p>
-        <h1 className="text-2xl font-extrabold text-espresso">Absen Masuk</h1>
-        <p className="text-base text-warmmuted">
-          Upload foto kehadiran Anda. Jadwal absen tepat waktu pukul <strong>08.00 - 08.10 WIB</strong>.
-        </p>
-      </header>
-
-      <section className="bg-white border-2 border-warmborder rounded-2xl p-5 flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <Clock className="size-6 text-terracotta shrink-0" aria-hidden="true" />
-          <div>
-            <p className="text-sm font-bold text-warmmuted">Waktu Sekarang</p>
-            <p className="text-2xl font-extrabold text-espresso tabular-nums">{timeText} WIB</p>
+    <div className="max-w-lg mx-auto space-y-4 pb-8">
+      {/* 1 Hero Waktu + Status Glass */}
+      <section className="se-m3-hero rounded-[28px] p-5 text-white shadow-[0_16px_36px_rgba(14,41,26,0.2)] space-y-4">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#86EFAC]">
+              {isEditingExisting ? 'Edit Foto Absen' : 'Langkah 1 Harian'}
+            </p>
+            <h1 className="se-display text-2xl font-extrabold text-white mt-0.5">
+              Absen Masuk
+            </h1>
+            <p className="text-xs text-white/80 truncate mt-0.5">{projectName}</p>
           </div>
+          <span
+            className={`shrink-0 px-3 py-1 rounded-full text-[11px] font-extrabold ${
+              isInWindow ? 'bg-[#C6F3D5] text-[#0E291A]' : 'bg-[#FDE68A] text-[#78350F]'
+            }`}
+          >
+            {isInWindow ? 'Tepat Waktu' : 'Di Luar 08.00-08.10'}
+          </span>
         </div>
-        <span
-          className={`px-3.5 py-1.5 rounded-xl text-sm font-extrabold ${
-            isInWindow ? 'bg-lime-100 text-olive' : 'bg-amber-100 text-terracotta'
-          }`}
-        >
-          {isInWindow ? 'Jam Tepat Waktu' : 'Di Luar 08.00-08.10'}
-        </span>
+
+        <div className="se-glass-chip rounded-2xl px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <Clock className="size-5 text-[#C6F3D5] shrink-0" aria-hidden="true" />
+            <span className="text-xs font-semibold text-white/85">Waktu Sekarang</span>
+          </div>
+          <span className="se-display text-xl font-extrabold text-white tabular-nums">
+            {timeText} WIB
+          </span>
+        </div>
       </section>
 
       {error && <PageErrorState title="Absen belum terkirim" message={error} />}
 
-      <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
-        <label htmlFor="simple-attendance-photo" className="block text-base font-extrabold text-espresso">
+      <section className="se-clay-card rounded-[24px] p-4 sm:p-5 space-y-4">
+        <label htmlFor="simple-attendance-photo" className="block text-sm font-extrabold text-espresso">
           Foto Kehadiran (Wajib)
         </label>
         <input
@@ -288,14 +318,14 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
             <img
               src={photoDataUrl}
               alt="Pratinjau foto absen"
-              className="w-full aspect-square object-cover rounded-2xl border-2 border-warmborder"
+              className="w-full aspect-[4/3] object-cover rounded-2xl border border-[#D4E4D8]"
             />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="w-full min-h-[48px] px-4 rounded-xl border-2 border-warmborder bg-white text-espresso text-base font-bold inline-flex items-center justify-center gap-2 hover:bg-sandstone"
+              className="w-full min-h-[44px] px-4 rounded-full border border-[#D4E4D8] bg-[#F5FAF6] text-[#143321] text-xs font-extrabold inline-flex items-center justify-center gap-2 hover:bg-[#DCFCE7] cursor-pointer"
             >
-              <RefreshCw className="size-5" aria-hidden="true" />
+              <RefreshCw className="size-4" aria-hidden="true" />
               <span>Ganti Foto</span>
             </button>
           </div>
@@ -303,11 +333,13 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="w-full min-h-[140px] rounded-2xl border-2 border-dashed border-terracotta bg-amber-50/50 text-terracotta flex flex-col items-center justify-center gap-2 p-5 hover:bg-amber-50"
+            className="w-full min-h-[170px] rounded-2xl border-2 border-dashed border-[#15803D]/55 bg-[#F0FDF4] text-[#143321] flex flex-col items-center justify-center gap-2.5 p-5 hover:bg-[#DCFCE7]/70 transition cursor-pointer"
           >
-            <Camera className="size-9" aria-hidden="true" />
-            <span className="text-lg font-extrabold">Ambil / Pilih Foto Absen</span>
-            <span className="text-sm text-warmmuted">Ketuk kotak ini untuk membuka kamera HP</span>
+            <span className="size-14 rounded-full bg-[#DCFCE7] text-[#15803D] grid place-items-center">
+              <Camera className="size-7" aria-hidden="true" />
+            </span>
+            <span className="text-sm font-extrabold">Ambil / Pilih Foto Absen</span>
+            <span className="text-xs text-[#4F6B59]">Ketuk untuk membuka kamera HP</span>
           </button>
         )}
 
@@ -316,7 +348,7 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
             <button
               type="button"
               onClick={() => setIsEditingExisting(false)}
-              className="min-h-[56px] px-5 rounded-2xl border-2 border-warmborder bg-white text-espresso text-base font-bold"
+              className="min-h-[50px] px-5 rounded-full border border-[#D4E4D8] bg-white text-[#143321] text-sm font-bold cursor-pointer"
             >
               Batal
             </button>
@@ -325,7 +357,7 @@ export const SimpleAttendancePage: React.FC<SimpleAttendancePageProps> = ({
             type="button"
             disabled={submitting || !photoDataUrl}
             onClick={() => void handleSubmit()}
-            className="flex-1 min-h-[56px] px-6 rounded-2xl bg-terracotta text-white text-lg font-extrabold disabled:opacity-50 hover:opacity-95"
+            className="flex-1 min-h-[50px] px-6 rounded-full bg-[#143321] hover:bg-[#15803D] text-white text-sm font-extrabold disabled:opacity-45 cursor-pointer transition active:scale-[0.98]"
           >
             {submitting
               ? 'Menyimpan...'

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CheckSquare, Plus, Square, Trash2 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 export interface PlaybookChecklistItem {
   id: string;
@@ -152,15 +153,19 @@ export const PlaybookDailyChecklist: React.FC<{ userEmail?: string }> = ({ userE
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              <select
+              <CustomDropdown
+                ariaLabel={`Status ${item.title}`}
                 value={item.status}
-                onChange={(e) => updateItem(item.id, { status: e.target.value as PlaybookChecklistItem['status'] })}
-                className="h-8 px-2 rounded-lg border border-warmborder bg-white text-[11px] font-bold text-espresso"
-              >
-                <option value="TERLAKSANA">Terlaksana</option>
-                <option value="BELUM">Belum</option>
-                <option value="IZIN">Izin</option>
-              </select>
+                onChange={(val) => updateItem(item.id, { status: val as PlaybookChecklistItem['status'] })}
+                variant="compact"
+                className="w-32"
+                triggerClassName="min-h-[34px] text-[11px]"
+                options={[
+                  { value: 'TERLAKSANA', label: 'Terlaksana' },
+                  { value: 'BELUM', label: 'Belum' },
+                  { value: 'IZIN', label: 'Izin' },
+                ]}
+              />
               <input
                 type="text"
                 value={item.note}
@@ -183,14 +188,18 @@ export const PlaybookDailyChecklist: React.FC<{ userEmail?: string }> = ({ userE
       </div>
 
       <form onSubmit={handleAddCustom} className="pt-2 border-t border-warmborder flex flex-wrap items-center gap-2 text-xs">
-        <select
+        <CustomDropdown
+          ariaLabel="Jenis kegiatan tambahan"
           value={newType}
-          onChange={(e) => setNewType(e.target.value as 'Tambahan' | 'Izin')}
-          className="h-8 px-2.5 rounded-lg border border-warmborder bg-sandstone/40 font-bold text-espresso"
-        >
-          <option value="Tambahan">Kegiatan Lain</option>
-          <option value="Izin">Izin Resmi</option>
-        </select>
+          onChange={(val) => setNewType(val as 'Tambahan' | 'Izin')}
+          variant="compact"
+          className="w-36"
+          triggerClassName="min-h-[34px] text-[11px] bg-[#F5FAF6]"
+          options={[
+            { value: 'Tambahan', label: 'Kegiatan Lain' },
+            { value: 'Izin', label: 'Izin Resmi' },
+          ]}
+        />
         <input
           type="text"
           value={newTitle}

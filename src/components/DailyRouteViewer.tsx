@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react';
 import {
   MapPin,
-  Clock,
+  ChevronDown,
   Printer,
   X,
   Navigation,
@@ -15,9 +15,13 @@ import {
   Edit3,
   RotateCcw,
   Camera,
+  CloudRain,
   LocateFixed,
   AlertTriangle,
+  Sun,
 } from 'lucide-react';
+import { CustomDropdown } from './ui/CustomDropdown';
+import { SeRundownCarousel } from './se/SeRundownCarousel';
 import { generateDailyRoutePlan } from '../lib/playbook/route-generator';
 import {
   getQueryParam,
@@ -155,6 +159,7 @@ export function DailyRouteViewer({
   const [wpFlyers, setWpFlyers] = useState(15);
   const [wpLeads, setWpLeads] = useState(3);
   const [validatingOrder, setValidatingOrder] = useState<number | null>(null);
+  const [expandedWpOrder, setExpandedWpOrder] = useState<number | null>(null);
   const [skipFormOrder, setSkipFormOrder] = useState<number | null>(null);
   const [skipReasonInput, setSkipReasonInput] = useState('');
   const [toast, setToast] = useState<string | null>(null);
@@ -420,135 +425,144 @@ export function DailyRouteViewer({
   return (
     <div className={outerClass}>
       <div className={cardClass}>
-        {/* Header */}
-        <div className="px-4 py-4 sm:px-6 sm:py-5 bg-sandstone/60 border-b border-warmborder flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 shrink-0">
-          <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="size-10 sm:size-11 rounded-2xl bg-terracotta text-white flex items-center justify-center shadow-sm shrink-0">
-              <Navigation className="size-5 sm:size-6" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-base sm:text-xl font-extrabold text-espresso tracking-tight leading-snug">
-                  Rute Harian &amp; Kanvasing SE
-                </h2>
-                <span className="px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-terracotta/10 text-terracotta border border-terracotta/20 shrink-0">
-                  {selectedDay}
-                </span>
+        {/* Hero Rute Kompak (menggabungkan Judul + Metrik + Progress + Cetak) */}
+        <div className="se-m3-hero px-4 py-4 sm:px-6 sm:py-5 text-white space-y-4 shrink-0">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="size-11 rounded-2xl bg-[#C6F3D5] text-[#0E291A] flex items-center justify-center shadow-sm shrink-0">
+                <Navigation className="size-5" aria-hidden="true" />
               </div>
-              <p className="text-xs text-warmmuted mt-0.5 leading-relaxed">
-                {projectName} · Titik Awal: {route.startPoint.name}
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <h2 className="se-display text-base sm:text-xl font-extrabold text-white tracking-tight leading-snug truncate">
+                    Rute Harian SE
+                  </h2>
+                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-white/18 text-[#C6F3D5] shrink-0">
+                    {selectedDay}
+                  </span>
+                </div>
+                <p className="text-xs text-white/80 mt-0.5 truncate">
+                  {projectName} · Awal: {route.startPoint.name}
+                </p>
+              </div>
             </div>
-            {variant === 'modal' && onClose && (
+
+            <div className="flex items-center gap-2 shrink-0">
               <button
-                onClick={onClose}
-                aria-label="Tutup Rute Harian"
-                className="sm:hidden size-10 rounded-xl hover:bg-sandstone text-warmmuted hover:text-espresso flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                type="button"
+                onClick={() => window.print()}
+                aria-label="Cetak Lembar Rute"
+                className="min-h-[40px] px-3 rounded-full se-glass-chip text-white hover:bg-white/24 text-xs font-bold flex items-center gap-1.5 transition cursor-pointer whitespace-nowrap"
               >
-                <X className="size-5" />
+                <Printer className="size-4 shrink-0" aria-hidden="true" />
+                <span className="hidden sm:inline">Cetak</span>
               </button>
-            )}
+              {variant === 'modal' && onClose && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  aria-label="Tutup Rute Harian"
+                  className="size-10 rounded-full se-glass-chip text-white hover:bg-white/24 flex items-center justify-center transition cursor-pointer"
+                >
+                  <X className="size-5" aria-hidden="true" />
+                </button>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={() => window.print()}
-              className="min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-semibold bg-terracotta text-white hover:bg-terracotta/90 flex items-center gap-1.5 transition-colors cursor-pointer shadow-sm whitespace-nowrap"
-            >
-              <Printer className="size-3.5 shrink-0" />
-              <span>Cetak Lembar Rute</span>
-            </button>
+          <div className="se-glass-chip rounded-2xl p-3 grid grid-cols-3 gap-2 text-center">
+            <div>
+              <p className="se-display text-lg font-extrabold text-white tabular-nums leading-none">
+                {visitedCount}/{waypoints.length}
+              </p>
+              <p className="text-[10px] font-semibold text-[#DCFCE7] mt-1">Titik Selesai</p>
+            </div>
+            <div className="border-x border-white/18">
+              <p className="se-display text-lg font-extrabold text-white tabular-nums leading-none">
+                {route.estimatedHours}j
+              </p>
+              <p className="text-[10px] font-semibold text-[#DCFCE7] mt-1">Estimasi</p>
+            </div>
+            <div>
+              <p className="se-display text-lg font-extrabold text-[#C6F3D5] tabular-nums leading-none">
+                {totalLeadTarget}
+              </p>
+              <p className="text-[10px] font-semibold text-[#DCFCE7] mt-1">Target Lead</p>
+            </div>
+          </div>
 
-            {variant === 'modal' && onClose && (
-              <button
-                onClick={onClose}
-                aria-label="Tutup Rute Harian"
-                className="hidden sm:flex size-9 rounded-xl hover:bg-sandstone text-warmmuted hover:text-espresso items-center justify-center transition-colors cursor-pointer ml-1"
-              >
-                <X className="size-5" />
-              </button>
-            )}
+          <div className="h-1.5 rounded-full bg-white/18 overflow-hidden">
+            <div
+              className="h-full rounded-full bg-[#86EFAC] transition-all duration-300"
+              style={{
+                width: `${waypoints.length > 0 ? Math.max(visitedCount > 0 ? 8 : 0, Math.round((visitedCount / waypoints.length) * 100)) : 0}%`,
+              }}
+            />
           </div>
         </div>
 
-        {/* Day Selector Bar */}
-        <div className="px-4 sm:px-6 py-3 bg-white border-b border-warmborder flex flex-col sm:flex-row sm:items-center justify-between gap-2 shrink-0">
-          <span className="text-xs font-bold text-warmmuted shrink-0">Pilih Hari Kanvasing:</span>
-          <div className="flex gap-1.5 overflow-x-auto no-scrollbar snap-x">
-            {days.map((day) => (
-              <button
-                key={day}
-                onClick={() => setSelectedDay(day)}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                  selectedDay === day
-                    ? 'bg-espresso text-white shadow-sm'
-                    : 'bg-sandstone text-warmmuted hover:text-espresso'
-                }`}
-              >
-                {day}
-              </button>
-            ))}
+        {/* Bar Pilih Hari (grid 6 pill pendek tanpa geser di mobile) + Cuaca & SE */}
+        <div className="px-4 sm:px-6 py-3 bg-white border-b border-[#D4E4D8] space-y-2.5 shrink-0">
+          <div className="grid grid-cols-6 gap-1.5">
+            {days.map((day) => {
+              const active = selectedDay === day;
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  onClick={() => setSelectedDay(day)}
+                  className={`min-h-[40px] px-1 rounded-full text-xs font-extrabold transition cursor-pointer ${
+                    active
+                      ? 'bg-[#143321] text-white shadow-xs'
+                      : 'bg-[#F5FAF6] text-[#143321] border border-[#D4E4D8] hover:bg-[#DCFCE7]'
+                  }`}
+                >
+                  <span className="sm:hidden">{day.slice(0, 3)}</span>
+                  <span className="hidden sm:inline">{day}</span>
+                </button>
+              );
+            })}
           </div>
-        </div>
 
-        {/* F62: Kontrol Cuaca Buruk & SE Pengganti (Rain, absence & route replanning) */}
-        <div className="px-4 sm:px-6 py-2.5 bg-white border-b border-warmborder flex flex-wrap items-center justify-between gap-2.5 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 items-center">
             <button
               type="button"
               onClick={toggleRainMode}
-              className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 border ${
+              className={`min-h-[42px] px-3.5 rounded-full text-xs font-extrabold transition cursor-pointer inline-flex items-center justify-center gap-2 border ${
                 isRainMode
-                  ? 'bg-blue-600 text-white border-blue-700 shadow-2xs'
-                  : 'bg-sandstone/60 text-espresso hover:bg-warmborder border-warmborder'
+                  ? 'bg-[#2563EB] text-white border-[#1D4ED8]'
+                  : 'bg-[#F5FAF6] text-[#143321] border-[#D4E4D8] hover:bg-[#DCFCE7]'
               }`}
             >
-              <span>{isRainMode ? '🌧️ Mode Hujan Aktif (Indoor)' : '🌦️ Replan Hujan (Indoor · F62)'}</span>
+              {isRainMode ? <CloudRain className="size-4 shrink-0" aria-hidden="true" /> : <Sun className="size-4 shrink-0 text-[#B45309]" aria-hidden="true" />}
+              <span>{isRainMode ? 'Mode Hujan Aktif (Indoor)' : 'Replan Cuaca Hujan'}</span>
             </button>
 
-            <div className="flex items-center gap-1.5 text-xs">
-              <span className="text-warmmuted text-[11px] font-bold">SE Bertugas:</span>
-              <select
-                aria-label="Pilih SE yang bertugas"
-                value={substituteSe || ''}
-                onChange={(e) => handleSetSubstitute(e.target.value ? e.target.value : null)}
-                className="h-8 px-2 rounded-lg border border-warmborder bg-sandstone/30 text-xs font-bold text-espresso cursor-pointer focus:outline-none"
-              >
-                <option value="">SE Utama (Default)</option>
-                {dbSeNames.map((name) => (
-                  <option key={name} value={name}>{name}</option>
-                ))}
-              </select>
-            </div>
+            <CustomDropdown
+              variant="pill"
+              ariaLabel="Pilih SE yang bertugas"
+              value={substituteSe || ''}
+              onChange={(val) => handleSetSubstitute(val ? val : null)}
+              placeholder="SE Utama (Default)"
+              options={[
+                { value: '', label: 'SE Utama (Default)' },
+                ...dbSeNames.map((name) => ({ value: name, label: name })),
+              ]}
+            />
           </div>
 
           {isRainMode && (
-            <span className="text-[11px] font-bold text-blue-700 bg-blue-50 px-2.5 py-1 rounded-lg border border-blue-200">
-              SOP §11.2: Rute dialihkan ke lokasi beratap / indoor mall untuk keselamatan sales &amp; brosur.
-            </span>
-          )}
-        </div>
-
-        {/* Route Summary Metrics Banner */}
-        <div className="px-4 sm:px-6 py-3 bg-sandstone/30 border-b border-warmborder grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-4 text-left sm:text-center shrink-0">
-          <div className="flex sm:block items-center justify-between">
-            <span className="text-[10px] font-bold text-warmmuted uppercase">Total Titik Kunjungan</span>
-            <p className="text-sm font-extrabold text-espresso">
-              {waypoints.length} Titik ({visitedCount} Selesai)
+            <p className="text-[11px] font-bold text-[#1E40AF] bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
+              SOP §11.2: Rute dialihkan ke lokasi beratap / indoor agar aman.
             </p>
-          </div>
-          <div className="flex sm:block items-center justify-between">
-            <span className="text-[10px] font-bold text-warmmuted uppercase">Estimasi Waktu Lapangan</span>
-            <p className="text-sm font-extrabold text-espresso">{route.estimatedHours} Jam</p>
-          </div>
-          <div className="flex sm:block items-center justify-between">
-            <span className="text-[10px] font-bold text-warmmuted uppercase">Target Lead Baru</span>
-            <p className="text-sm font-extrabold text-terracotta">{totalLeadTarget} Kontak Prospek</p>
-          </div>
+          )}
         </div>
 
         {/* Body Content */}
         <div className="p-4 sm:p-6 overflow-y-auto flex-1 bg-sandstone space-y-5">
+          {/* Rundown Jam Auto-Slide Carousel (hijau >15m, kuning 5-15m, merah <5m) */}
+          <SeRundownCarousel schedule={route.hourlySchedule} />
+
           {/* Waypoints Flow + Manual Input Controls */}
           <div className="space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -602,16 +616,18 @@ export function DailyRouteViewer({
                   </div>
                   <div>
                     <label className="block font-bold text-espresso mb-1">Kategori Area</label>
-                    <select
+                    <CustomDropdown
+                      ariaLabel="Kategori Area"
                       value={wpCategory}
-                      onChange={(e) => setWpCategory(e.target.value as DailyRouteWaypoint['category'])}
-                      className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder bg-white"
-                    >
-                      <option value="Perkantoran & RS">Perkantoran &amp; RS</option>
-                      <option value="Perbankan & Finansial">Perbankan &amp; Finansial</option>
-                      <option value="Pasar & Sentra Niaga">Pasar &amp; Sentra Niaga</option>
-                      <option value="Perumahan Sekitar">Perumahan Sekitar</option>
-                    </select>
+                      onChange={(val) => setWpCategory(val as DailyRouteWaypoint['category'])}
+                      triggerClassName="min-h-[44px]"
+                      options={[
+                        { value: 'Perkantoran & RS', label: 'Perkantoran & RS' },
+                        { value: 'Perbankan & Finansial', label: 'Perbankan & Finansial' },
+                        { value: 'Pasar & Sentra Niaga', label: 'Pasar & Sentra Niaga' },
+                        { value: 'Perumahan Sekitar', label: 'Perumahan Sekitar' },
+                      ]}
+                    />
                   </div>
                 </div>
                 <div className="text-xs">
@@ -686,213 +702,242 @@ export function DailyRouteViewer({
               </form>
             )}
 
-            <div className="space-y-3">
-              {effectiveWaypoints.map((wp) => (
+            <div className="space-y-2.5">
+              {effectiveWaypoints.map((wp) => {
+                const isExpanded =
+                  expandedWpOrder === wp.order ||
+                  skipFormOrder === wp.order ||
+                  Boolean(wp.validationStatus === 'PERLU_DILENGKAPI');
+                const isValidated = wp.validationStatus === 'TERVALIDASI';
+                const isNoGps = wp.validationStatus === 'TANPA_GPS';
+                return (
                 <div
                   key={`${wp.order}-${wp.name}`}
-                  className={`p-4 rounded-2xl bg-white border shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
-                    wp.visited ? 'border-olive/50 bg-lime-50/20' : 'border-warmborder'
+                  className={`p-3.5 rounded-2xl bg-white border shadow-[0_6px_16px_rgba(14,41,26,0.05)] space-y-2.5 ${
+                    isValidated
+                      ? 'border-[#86EFAC] bg-[#F0FDF4]/60'
+                      : isNoGps
+                      ? 'border-amber-300 bg-amber-50/40'
+                      : wp.validationStatus === 'PERLU_DILENGKAPI'
+                      ? 'border-red-300 bg-red-50/40'
+                      : 'border-[#D4E4D8]'
                   }`}
                 >
-                  <div className="flex items-start gap-3 min-w-0">
-                    <div
-                      className={`size-9 rounded-xl flex items-center justify-center font-black text-xs shrink-0 shadow-sm ${
-                        wp.visited ? 'bg-olive text-white' : 'bg-terracotta text-white'
+                  {/* Baris 1: Badge # + Nama Lokasi + Status / Estimasi */}
+                  <div className="flex items-start justify-between gap-2.5">
+                    <div className="flex items-start gap-2.5 min-w-0">
+                      <div
+                        className={`size-8 rounded-xl flex items-center justify-center font-black text-xs shrink-0 ${
+                          isValidated
+                            ? 'bg-[#16A34A] text-white'
+                            : 'bg-[#143321] text-[#C6F3D5]'
+                        }`}
+                      >
+                        {wp.order}
+                      </div>
+                      <div className="min-w-0">
+                        <h4 className="text-xs sm:text-sm font-extrabold text-espresso leading-snug line-clamp-2">
+                          {wp.name}
+                        </h4>
+                        {/* Baris 2: Strip Metrik Inline 1 Baris */}
+                        <p className="text-[11px] font-medium text-warmmuted mt-0.5 tabular-nums truncate">
+                          {wp.canvassingDurationMinutes}m · {wp.flyersTarget} flyer · {wp.leadTarget} lead
+                          {wp.estimatedDriveMinutes ? ` · ±${wp.estimatedDriveMinutes} mnt` : ''}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`shrink-0 px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                        isValidated
+                          ? 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]'
+                          : isNoGps
+                          ? 'bg-amber-100 text-[#B45309] border border-amber-300'
+                          : wp.validationStatus === 'PERLU_DILENGKAPI'
+                          ? 'bg-red-100 text-[#B91C1C] border border-red-200'
+                          : 'bg-[#EBF4EE] text-[#143321]'
                       }`}
                     >
-                      {wp.order}
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sandstone text-warmmuted whitespace-nowrap shrink-0">
-                          {wp.category}
-                        </span>
-                        {wp.isCustom && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-terracotta border border-amber-200 whitespace-nowrap shrink-0">
-                            Rute Mandiri SE
-                          </span>
-                        )}
-                        <span className="text-xs font-bold text-olive whitespace-nowrap shrink-0">
-                          ± {wp.estimatedDriveMinutes} mnt
-                        </span>
-                      </div>
-                      <h4 className="text-sm font-extrabold text-espresso mt-1 break-words">
-                        {wp.name}
-                      </h4>
-                      <p className="text-xs text-warmmuted mt-0.5 break-words">
-                        {wp.canvassingObjective}
-                      </p>
-                    </div>
+                      {isValidated
+                        ? 'Valid'
+                        : isNoGps
+                        ? 'Tanpa GPS'
+                        : wp.validationStatus === 'PERLU_DILENGKAPI'
+                        ? 'Lengkapi'
+                        : wp.category.split(' ')[0]}
+                    </span>
                   </div>
 
-                  <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 shrink-0">
-                    <div className="grid grid-cols-3 gap-2 text-xs bg-amber-50/50 p-2.5 rounded-xl border border-amber-100">
-                      <div>
-                        <span className="text-[10px] text-warmmuted block">Durasi</span>
-                        <strong className="text-espresso">{wp.canvassingDurationMinutes}m</strong>
-                      </div>
-                      <div className="border-l border-amber-200 pl-2">
-                        <span className="text-[10px] text-warmmuted block">Flyer</span>
-                        <strong className="text-espresso">{wp.flyersTarget}</strong>
-                      </div>
-                      <div className="border-l border-amber-200 pl-2">
-                        <span className="text-[10px] text-warmmuted block">Target</span>
-                        <strong className="text-terracotta">{wp.leadTarget} Lead</strong>
-                      </div>
-                    </div>
-
-                    <div className="flex flex-col items-end gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <label className="min-h-[40px] px-3 py-1.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso border border-warmborder text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                          <Camera className="size-3.5 text-terracotta" />
-                          <span>{wp.photoProofUrl ? 'Foto ✓' : 'Bukti Foto'}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            capture="environment"
-                            onChange={(e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              const reader = new FileReader();
-                              reader.onload = () => {
-                                if (typeof reader.result === 'string') {
-                                  const next = waypoints.map((w) =>
-                                    w.order === wp.order ? { ...w, photoProofUrl: reader.result as string } : w
-                                  );
-                                  persistWaypoints(next);
-                                  showToast(`Bukti foto titik #${wp.order} terlampir.`);
-                                }
-                              };
-                              reader.readAsDataURL(file);
-                            }}
-                            className="hidden"
-                          />
-                        </label>
-
-                        <button
-                          type="button"
-                          disabled={validatingOrder === wp.order}
-                          onClick={() => {
-                            if (!navigator.geolocation) {
-                              showToast('Browser tidak mendukung GPS. Gunakan tombol Tidak Input GPS.');
-                              return;
+                  {/* Baris 3: 1 Baris Aksi Utama Sejajar (Foto | GPS | Detail) */}
+                  <div className="flex items-center gap-2">
+                    <label className="min-h-[40px] flex-1 px-3 rounded-full bg-[#F5FAF6] hover:bg-[#DCFCE7] text-[#143321] border border-[#D4E4D8] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition">
+                      <Camera className="size-3.5 text-[#15803D] shrink-0" aria-hidden="true" />
+                      <span className="truncate">{wp.photoProofUrl ? 'Foto ✓' : 'Foto'}</span>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        capture="environment"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === 'string') {
+                              const next = waypoints.map((w) =>
+                                w.order === wp.order ? { ...w, photoProofUrl: reader.result as string } : w
+                              );
+                              persistWaypoints(next);
+                              showToast(`Bukti foto titik #${wp.order} terlampir.`);
                             }
-                            setValidatingOrder(wp.order);
-                            navigator.geolocation.getCurrentPosition(
-                              async (pos) => {
-                                const lat = pos.coords.latitude;
-                                const lng = pos.coords.longitude;
-                                const hasTarget = wp.targetLat != null && wp.targetLng != null;
-                                const refLat = hasTarget ? Number(wp.targetLat) : -7.6145;
-                                const refLng = hasTarget ? Number(wp.targetLng) : 110.8182;
-                                const distM = distanceMeters(lat, lng, refLat, refLng);
-                                const radiusLimitM = hasTarget ? 500 : 15000;
-                                const locMatched = distM <= radiusLimitM;
-                                const hasPhoto = Boolean(wp.photoProofUrl);
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                        className="hidden"
+                      />
+                    </label>
 
-                                const nextStatus: CustomWaypoint['validationStatus'] =
-                                  locMatched && hasPhoto ? 'TERVALIDASI' : 'PERLU_DILENGKAPI';
-                                const msg = !hasPhoto
-                                  ? `Lokasi GPS terekam (${lat.toFixed(5)}, ${lng.toFixed(5)}), namun bukti foto wajib diunggah.`
-                                  : !locMatched
-                                  ? `Lokasi belum sesuai target (jarak ${(distM / 1000).toFixed(2)} km) — perlu dilengkapi.`
-                                  : `Lokasi & bukti foto tervalidasi (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+                    <button
+                      type="button"
+                      disabled={validatingOrder === wp.order}
+                      onClick={() => {
+                        if (!navigator.geolocation) {
+                          showToast('Browser tidak mendukung GPS. Gunakan tombol Tidak Input GPS.');
+                          return;
+                        }
+                        setValidatingOrder(wp.order);
+                        navigator.geolocation.getCurrentPosition(
+                          async (pos) => {
+                            const lat = pos.coords.latitude;
+                            const lng = pos.coords.longitude;
+                            const hasTarget = wp.targetLat != null && wp.targetLng != null;
+                            const refLat = hasTarget ? Number(wp.targetLat) : -7.6145;
+                            const refLng = hasTarget ? Number(wp.targetLng) : 110.8182;
+                            const distM = distanceMeters(lat, lng, refLat, refLng);
+                            const radiusLimitM = hasTarget ? 500 : 15000;
+                            const locMatched = distM <= radiusLimitM;
+                            const hasPhoto = Boolean(wp.photoProofUrl);
 
-                                const next = waypoints.map((w) =>
-                                  w.order === wp.order
-                                    ? {
-                                        ...w,
-                                        visited: locMatched && hasPhoto,
-                                        validatedLat: lat,
-                                        validatedLng: lng,
-                                        validationDistanceM: distM,
-                                        validationStatus: nextStatus,
-                                        validationMessage: msg,
-                                      }
-                                    : w
-                                );
-                                persistWaypoints(next);
-                                try {
-                                  await fetch('/api/se/field-logs', {
-                                    method: 'POST',
-                                    headers: {
-                                      'Content-Type': 'application/json',
-                                      'X-User-Email': userEmail,
-                                      'X-User-Role': userRole,
-                                    },
-                                    body: JSON.stringify({
-                                      logType: 'GPS',
-                                      title: `Validasi Rute: ${wp.name}`,
-                                      locationLabel: wp.name,
-                                      lat,
-                                      lng,
-                                      photoDataUrl: wp.photoProofUrl || null,
-                                      notes: msg,
-                                    }),
-                                  });
-                                } catch {
-                                  /* ignore */
-                                }
-                                setValidatingOrder(null);
-                                showToast(msg);
-                              },
-                              () => {
-                                setValidatingOrder(null);
-                                showToast('Gagal melacak GPS. Pastikan izin lokasi aktif atau isi Tidak Input GPS.');
-                              },
-                              { enableHighAccuracy: true, timeout: 10000 }
+                            const nextStatus: CustomWaypoint['validationStatus'] =
+                              locMatched && hasPhoto ? 'TERVALIDASI' : 'PERLU_DILENGKAPI';
+                            const msg = !hasPhoto
+                              ? `Lokasi GPS terekam (${lat.toFixed(5)}, ${lng.toFixed(5)}), namun bukti foto wajib diunggah.`
+                              : !locMatched
+                              ? `Lokasi belum sesuai target (jarak ${(distM / 1000).toFixed(2)} km) — perlu dilengkapi.`
+                              : `Lokasi & bukti foto tervalidasi (${lat.toFixed(5)}, ${lng.toFixed(5)})`;
+
+                            const next = waypoints.map((w) =>
+                              w.order === wp.order
+                                ? {
+                                    ...w,
+                                    visited: locMatched && hasPhoto,
+                                    validatedLat: lat,
+                                    validatedLng: lng,
+                                    validationDistanceM: distM,
+                                    validationStatus: nextStatus,
+                                    validationMessage: msg,
+                                  }
+                                : w
                             );
-                          }}
-                          className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-extrabold flex items-center gap-1.5 cursor-pointer ${
-                            wp.validationStatus === 'TERVALIDASI'
-                              ? 'bg-emerald-600 text-white'
-                              : 'bg-terracotta hover:bg-terracotta/90 text-white'
-                          }`}
-                        >
-                          <LocateFixed className="size-3.5" />
-                          <span>
-                            {validatingOrder === wp.order
-                              ? 'Melacak...'
-                              : wp.validationStatus === 'TERVALIDASI'
-                              ? 'Tervalidasi ✓'
-                              : 'Validasi Lokasi'}
-                          </span>
-                        </button>
+                            persistWaypoints(next);
+                            try {
+                              await fetch('/api/se/field-logs', {
+                                method: 'POST',
+                                headers: {
+                                  'Content-Type': 'application/json',
+                                  'X-User-Email': userEmail,
+                                  'X-User-Role': userRole,
+                                },
+                                body: JSON.stringify({
+                                  logType: 'GPS',
+                                  title: `Validasi Rute: ${wp.name}`,
+                                  locationLabel: wp.name,
+                                  lat,
+                                  lng,
+                                  photoDataUrl: wp.photoProofUrl || null,
+                                  notes: msg,
+                                }),
+                              });
+                            } catch {
+                              /* ignore */
+                            }
+                            setValidatingOrder(null);
+                            showToast(msg);
+                          },
+                          () => {
+                            setValidatingOrder(null);
+                            showToast('Gagal melacak GPS. Pastikan izin lokasi aktif atau isi Tidak Input GPS.');
+                          },
+                          { enableHighAccuracy: true, timeout: 10000 }
+                        );
+                      }}
+                      className={`min-h-[40px] flex-1 px-3 rounded-full text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition ${
+                        isValidated
+                          ? 'bg-[#16A34A] text-white'
+                          : 'bg-[#143321] hover:bg-[#15803D] text-white'
+                      }`}
+                    >
+                      <LocateFixed className="size-3.5 shrink-0" aria-hidden="true" />
+                      <span className="truncate">
+                        {validatingOrder === wp.order
+                          ? 'Melacak...'
+                          : isValidated
+                          ? 'Valid ✓'
+                          : 'Validasi GPS'}
+                      </span>
+                    </button>
 
+                    <button
+                      type="button"
+                      aria-expanded={isExpanded}
+                      aria-label={isExpanded ? 'Tutup detail titik' : 'Buka detail titik'}
+                      onClick={() => setExpandedWpOrder(isExpanded ? null : wp.order)}
+                      className="min-h-[40px] min-w-[40px] rounded-full bg-[#EBF4EE] hover:bg-[#DCFCE7] text-[#143321] grid place-items-center shrink-0 cursor-pointer transition"
+                    >
+                      <ChevronDown
+                        className={`size-4 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+
+                  {/* Detail Expandable (Deskripsi, Tidak Input GPS, Edit/Hapus, Preview Foto & Status) */}
+                  {isExpanded && (
+                    <div className="pt-2.5 border-t border-[#143321]/8 space-y-2.5 text-xs">
+                      <p className="text-warmmuted leading-relaxed">{wp.canvassingObjective}</p>
+
+                      <div className="flex flex-wrap items-center gap-2">
                         <button
                           type="button"
                           onClick={() => {
                             setSkipFormOrder(skipFormOrder === wp.order ? null : wp.order);
                             setSkipReasonInput(wp.gpsSkipReason || '');
                           }}
-                          className="min-h-[40px] px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold cursor-pointer"
+                          className="min-h-[36px] px-3 rounded-full bg-amber-50 hover:bg-amber-100 text-[#92400E] border border-amber-300 text-[11px] font-bold cursor-pointer"
                         >
                           Tidak Input GPS
                         </button>
-
                         {canManageStage && (
                           <>
                             <button
                               type="button"
                               onClick={() => handleEditWaypoint(wp)}
-                              aria-label="Edit Titik"
-                              className="min-h-[40px] min-w-[40px] rounded-xl bg-sandstone hover:bg-warmborder text-espresso grid place-items-center cursor-pointer"
+                              className="min-h-[36px] px-3 rounded-full bg-[#EBF4EE] text-[#143321] text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <Edit3 className="size-4" />
+                              <Edit3 className="size-3.5" aria-hidden="true" />
+                              <span>Edit</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteWaypoint(wp.order)}
-                              aria-label="Hapus Titik"
-                              className="min-h-[40px] min-w-[40px] rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 grid place-items-center cursor-pointer"
+                              className="min-h-[36px] px-3 rounded-full bg-red-50 text-[#B91C1C] border border-red-200 text-[11px] font-bold inline-flex items-center gap-1 cursor-pointer"
                             >
-                              <Trash2 className="size-4" />
+                              <Trash2 className="size-3.5" aria-hidden="true" />
+                              <span>Hapus</span>
                             </button>
                           </>
                         )}
                       </div>
 
-                      {/* Status Validasi / Preview Foto / Form Alasan Tidak Input GPS */}
                       {(wp.validationStatus || wp.photoProofUrl || skipFormOrder === wp.order) && (
                         <div className="w-full space-y-2 text-xs">
                           {wp.validationStatus === 'PERLU_DILENGKAPI' && (
@@ -954,44 +999,18 @@ export function DailyRouteViewer({
                         </div>
                       )}
                     </div>
-                  </div>
+                  )}
                 </div>
-              ))}
+                );
+              })}
             </div>
           </div>
 
           {toast && (
-            <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-espresso text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">
+            <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-[#143321] text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-lg">
               {toast}
             </div>
           )}
-
-          {/* Hourly Timeline */}
-          <div className="bg-white p-5 rounded-3xl border border-warmborder shadow-sm space-y-4">
-            <h3 className="text-sm font-extrabold text-espresso flex items-center gap-2">
-              <Clock className="size-4 text-terracotta" />
-              Jadwal Rundown Aktivitas Per Jam (08:00 - 17:30 WIB)
-            </h3>
-
-            <div className="space-y-2.5">
-              {route.hourlySchedule.map((item, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-start gap-3 p-3 rounded-xl bg-sandstone/30 border border-warmborder/60 text-xs"
-                >
-                  <span className="font-mono font-bold text-terracotta shrink-0 w-28">
-                    {item.timeRange}
-                  </span>
-                  <div className="flex-1">
-                    <p className="font-extrabold text-espresso">{item.activity}</p>
-                    <p className="text-warmmuted text-[11px] mt-0.5">
-                      Lokasi: {item.location} &middot; <span className="italic">{item.notes}</span>
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
         </div>
       </div>
     </div>

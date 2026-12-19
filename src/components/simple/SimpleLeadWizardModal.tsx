@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, Plus, X } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import type { UnitProperty } from '../../data';
+import { CustomDropdown } from '../ui/CustomDropdown';
 
 interface SimpleLeadWizardModalProps {
   isOpen: boolean;
@@ -252,22 +253,23 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
         {step === 2 && (
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="wizard-lead-unit" className="block text-base font-bold text-espresso">
+              <label className="block text-base font-bold text-espresso">
                 Pilih Unit Diminati (Harga Otomatis)
               </label>
-              <select
-                id="wizard-lead-unit"
+              <CustomDropdown
+                ariaLabel="Pilih Unit Diminati"
                 value={selectedUnitId}
-                onChange={(e) => setSelectedUnitId(e.target.value)}
-                className="w-full min-h-[50px] px-4 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
-              >
-                <option value="">Belum memilih unit spesifik</option>
-                {units.map((u) => (
-                  <option key={u.id} value={u.id}>
-                    {u.cluster} {u.namaUnit} ({u.tipeUnit} · LT {u.luasTanah}/LB {u.luasBangunan}) · {formatRupiahShort(resolveUnitPrice(u, paymentScheme))} [{u.status}]
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedUnitId(val)}
+                triggerClassName="min-h-[50px] text-sm"
+                options={[
+                  { value: '', label: 'Belum memilih unit spesifik' },
+                  ...units.map((u) => ({
+                    value: u.id,
+                    label: `${u.cluster} ${u.namaUnit} (${u.tipeUnit})`,
+                    sublabel: `LT ${u.luasTanah}/LB ${u.luasBangunan} · ${formatRupiahShort(resolveUnitPrice(u, paymentScheme))} · ${u.status}`,
+                  })),
+                ]}
+              />
               {selectedUnit && (
                 <div className="rounded-xl bg-amber-50 border border-terracotta/40 px-4 py-3 text-sm space-y-0.5">
                   <p className="font-extrabold text-espresso">

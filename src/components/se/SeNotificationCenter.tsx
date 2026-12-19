@@ -366,6 +366,7 @@ interface SeNotificationBellProps {
   onExternalOpenChange?: (open: boolean) => void;
   onNavigateTarget: (target: SeNotifTarget) => void;
   onH5ReminderTriggered?: (item: SeNotificationItem) => void;
+  variant?: 'default' | 'glass-dark';
 }
 
 export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
@@ -375,6 +376,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
   onExternalOpenChange,
   onNavigateTarget,
   onH5ReminderTriggered,
+  variant = 'default',
 }) => {
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [internalOpen, setInternalOpen] = useState(false);
@@ -704,16 +706,29 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         aria-label="Notifikasi Tugas Wajib SE"
-        className="relative size-10 rounded-xl bg-sandstone hover:bg-warmborder border border-warmborder text-espresso flex items-center justify-center gap-1.5 cursor-pointer transition-colors shrink-0"
+        className={`relative flex items-center justify-center cursor-pointer transition active:scale-95 shrink-0 focus:outline-none focus-visible:ring-2 ${
+          variant === 'glass-dark'
+            ? 'h-11 w-11 rounded-2xl se-glass-chip text-white hover:bg-white/22 focus-visible:ring-white'
+            : 'size-10 rounded-xl bg-sandstone hover:bg-warmborder border border-warmborder text-espresso focus-visible:ring-terracotta'
+        }`}
       >
-        <Bell className={`size-4 ${urgentCount > 0 ? 'text-rose-600' : 'text-espresso'}`} />
+        <Bell
+          className={`size-[19px] ${
+            variant === 'glass-dark'
+              ? 'text-white'
+              : urgentCount > 0
+              ? 'text-rose-600'
+              : 'text-espresso'
+          }`}
+          aria-hidden="true"
+        />
         {totalCount > 0 && (
           <span
-            className={`min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-black tabular-nums grid place-items-center text-white ${
-              urgentCount > 0 ? 'bg-rose-600 animate-pulse' : 'bg-terracotta'
-            }`}
+            className={`absolute -top-1 -right-1 min-w-[19px] h-[19px] px-1 rounded-full text-[10px] font-black tabular-nums grid place-items-center text-white ${
+              variant === 'glass-dark' ? 'ring-2 ring-[#15803D]' : ''
+            } ${urgentCount > 0 ? 'bg-[#DC2626]' : 'bg-[#15803D]'}`}
           >
-            {totalCount}
+            {totalCount > 9 ? '9+' : totalCount}
           </span>
         )}
       </button>

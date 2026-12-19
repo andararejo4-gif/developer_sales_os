@@ -1,5 +1,6 @@
 import React from 'react';
 import { Building2 } from 'lucide-react';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 export interface ProjectOption {
   id: string;
@@ -35,19 +36,21 @@ export const ProjectSwitcher: React.FC<ProjectSwitcherProps> = ({
 
   return (
     <div className="relative inline-block text-left">
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
         <span className="text-[10px] font-bold uppercase tracking-wider text-warmmuted hidden sm:inline">Proyek:</span>
-        <select
+        <CustomDropdown
+          ariaLabel="Pilih Proyek"
+          variant="compact"
           value={currentProjectId}
-          onChange={e => onSelectProject(e.target.value)}
-          className="h-8 pl-2 pr-6 rounded-lg bg-sandstone hover:bg-white border border-warmborder text-xs font-bold text-espresso cursor-pointer focus:border-terracotta focus:outline-none transition-colors"
-        >
-          {projects.map(p => (
-            <option key={p.id} value={p.id}>
-              {p.name} ({p.total_units} Unit)
-            </option>
-          ))}
-        </select>
+          onChange={onSelectProject}
+          className="w-52"
+          icon={<Building2 className="size-3.5" aria-hidden="true" />}
+          options={projects.map((p) => ({
+            value: p.id,
+            label: p.name,
+            sublabel: `${p.total_units} Unit`,
+          }))}
+        />
       </div>
     </div>
   );

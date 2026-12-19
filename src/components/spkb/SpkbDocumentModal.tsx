@@ -13,6 +13,7 @@ import {
   Search,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { CustomDropdown } from '../ui/CustomDropdown';
 import {
   addCalendarMonth,
   buildDefaultSpkbSettings,
@@ -815,11 +816,13 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                       <label className="font-bold text-espresso block mb-1">Nomor KTP (NIK)</label>
                       <input
                         type="text"
+                        inputMode="numeric"
+                        maxLength={16}
                         disabled={locked}
                         value={doc.buyerNik}
-                        onChange={(e) => commit({ buyerNik: e.target.value })}
+                        onChange={(e) => commit({ buyerNik: e.target.value.replace(/\D/g, '').slice(0, 16) })}
                         placeholder="16 digit NIK"
-                        className="w-full h-9 px-3 rounded-xl border border-warmborder font-mono disabled:bg-sandstone/60"
+                        className="w-full min-h-[44px] sm:min-h-[36px] h-11 sm:h-9 px-3 rounded-xl border border-warmborder font-mono disabled:bg-sandstone/60"
                       />
                     </div>
                     <div className="sm:col-span-2">
@@ -956,18 +959,18 @@ export const SpkbDocumentModal: React.FC<SpkbDocumentModalProps> = ({
                     </div>
                     <div>
                       <label className="font-bold text-espresso block mb-1">Metode Pembayaran</label>
-                      <select
+                      <CustomDropdown
+                        ariaLabel="Metode Pembayaran"
                         disabled={locked}
                         value={doc.paymentMethod}
-                        onChange={(e) => changePaymentMethod(e.target.value as SpkbPaymentMethod)}
-                        className="w-full h-9 px-3 rounded-xl border border-warmborder bg-white font-semibold disabled:bg-sandstone/60"
-                      >
-                        {SPKB_PAYMENT_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => changePaymentMethod(val as SpkbPaymentMethod)}
+                        variant="compact"
+                        triggerClassName="min-h-[38px]"
+                        options={SPKB_PAYMENT_OPTIONS.map((opt) => ({
+                          value: opt.value,
+                          label: opt.label,
+                        }))}
+                      />
                       <p className="mt-1 text-[10px] text-warmmuted">
                         {SPKB_PAYMENT_OPTIONS.find((o) => o.value === doc.paymentMethod)?.hint}
                       </p>

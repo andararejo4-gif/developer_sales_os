@@ -14,6 +14,7 @@ import {
   TrendingUp,
   FolderOpen,
 } from 'lucide-react';
+import { SeNavIcon } from '../se/SeMenuIcons';
 
 export type MobileNavTab =
   | 'dashboard'
@@ -211,6 +212,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   simpleMode = false,
   onSelectTab,
 }) => {
+  const seRoleTheme = role === 'SE';
   const navItems = simpleMode
     ? SIMPLE_NAV_BY_ROLE[role || ''] || SE_SIMPLE_NAV_ITEMS
     : role === 'SUPERADMIN_IT'
@@ -235,15 +237,52 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   return (
     <nav
       aria-label="Navigasi Bawah Mobile"
-      className="fixed inset-x-0 bottom-0 z-30 md:hidden bg-white border-t-2 border-warmborder pb-[env(safe-area-inset-bottom)]"
+      className={`fixed inset-x-0 bottom-0 z-30 md:hidden border-t pb-[calc(0.45rem+env(safe-area-inset-bottom))] ${
+        seRoleTheme
+          ? 'se-glass-bar pt-1.5 shadow-[0_-10px_28px_rgba(14,41,26,0.10)]'
+          : 'bg-white border-warmborder'
+      }`}
     >
-      <div className={`grid ${gridColsClass} min-h-[64px] max-w-lg mx-auto px-1`}>
+      <div className={`grid ${gridColsClass} ${seRoleTheme ? 'min-h-[58px]' : 'min-h-[64px]'} max-w-lg mx-auto px-1.5`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =
             item.id === 'lainnya'
               ? isMoreOpen || isOtherViewActive
               : !isMoreOpen && !isOtherViewActive && activeTab === item.id;
+
+          if (seRoleTheme) {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                aria-current={isActive && item.id !== 'lainnya' ? 'page' : undefined}
+                aria-expanded={item.id === 'lainnya' ? isMoreOpen : undefined}
+                aria-controls={item.id === 'lainnya' ? 'mobile-more-sheet' : undefined}
+                className="group flex flex-col items-center justify-center gap-1 min-h-[52px] min-w-[48px] px-0.5 rounded-2xl transition active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+              >
+                <span
+                  className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
+                    isActive
+                      ? 'bg-[#C6F3D5] text-[#0E291A] dark:bg-[#225438] dark:text-[#ECFDF3]'
+                      : 'text-[#355943] group-active:bg-[#143321]/10 dark:text-[#A8C4B2]'
+                  }`}
+                >
+                  <SeNavIcon tab={item.id} active={isActive} className="size-[21px] shrink-0" />
+                </span>
+                <span
+                  className={`text-[11px] leading-none tracking-tight truncate max-w-full ${
+                    isActive
+                      ? 'font-extrabold text-[#0E291A] dark:text-[#ECFDF3]'
+                      : 'font-semibold text-[#3B5E49] dark:text-[#9CB4A3]'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          }
 
           return (
             <button
@@ -254,7 +293,9 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               aria-expanded={item.id === 'lainnya' ? isMoreOpen : undefined}
               aria-controls={item.id === 'lainnya' ? 'mobile-more-sheet' : undefined}
               className={`relative flex flex-col items-center justify-center gap-1 min-h-[56px] min-w-[48px] px-1 transition-colors cursor-pointer active:bg-sandstone/70 ${
-                isActive ? 'text-terracotta font-extrabold' : 'text-espresso/75 font-semibold hover:text-espresso'
+                isActive
+                  ? 'text-terracotta font-extrabold'
+                  : 'text-espresso/75 font-semibold hover:text-espresso'
               }`}
             >
               {/* Indikator aktif berbasis bentuk (garis atas 3px) */}

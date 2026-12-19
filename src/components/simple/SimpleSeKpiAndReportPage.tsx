@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
+import { CustomDropdown } from '../ui/CustomDropdown';
 
 interface SimpleSeKpiAndReportPageProps {
   projectId: string;
@@ -319,16 +320,13 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                       {isEditing ? (
                         <div className="space-y-3 bg-sandstone/50 p-3.5 rounded-xl border border-warmborder">
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                            <select
-                              aria-label="Ubah kanal posting"
+                            <CustomDropdown
+                              ariaLabel="Ubah kanal posting"
                               value={editChannel}
-                              onChange={(e) => setEditChannel(e.target.value)}
-                              className="min-h-[46px] px-3 rounded-xl border-2 border-warmborder bg-white text-sm font-bold text-espresso"
-                            >
-                              {CHANNELS.map((c) => (
-                                <option key={c} value={c}>{c}</option>
-                              ))}
-                            </select>
+                              onChange={(val) => setEditChannel(val)}
+                              triggerClassName="min-h-[46px] text-sm"
+                              options={CHANNELS.map((c) => ({ value: c, label: c }))}
+                            />
                             <input
                               aria-label="Ubah link posting"
                               type="url"

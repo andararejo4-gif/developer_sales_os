@@ -33,6 +33,7 @@ import {
   Check,
 } from 'lucide-react';
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
+import { CustomDropdown } from './ui/CustomDropdown';
 import { TaskInboxTab } from './pipeline/TaskInboxTab';
 import { BuyerPackModal } from './pipeline/BuyerPackModal';
 import { SpkbDocumentModal, type SpkbLeadInput } from './spkb/SpkbDocumentModal';
@@ -259,7 +260,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [spkbTargetLead, setSpkbTargetLead] = useState<SpkbLeadInput | null>(null);
 
   useEffect(() => {
-    if (initialFilter) {
+    if (!initialFilter) return;
+    if (initialFilter === 'new') {
+      setActiveFilter('ALL');
+      setIsLeadFormOpen(true);
+    } else {
       setActiveFilter(initialFilter);
     }
   }, [initialFilter]);
@@ -1417,16 +1422,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           {/* Dropdown Sumber Lead + Pilihan Lainnya */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-espresso">Sumber Lead</label>
-            <select
+            <CustomDropdown
+              ariaLabel="Sumber Lead"
               value={formSourceSelect}
-              onChange={(e) => setFormSourceSelect(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
-            >
-              {LEAD_SOURCES.map((s) => (
-                <option key={s} value={s}>{s}</option>
-              ))}
-              <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-            </select>
+              onChange={setFormSourceSelect}
+              options={[
+                ...LEAD_SOURCES.map((s) => ({ value: s, label: s })),
+                { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+              ]}
+            />
             {formSourceSelect === 'LAINNYA' && (
               <input
                 required
@@ -1451,18 +1455,18 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           {/* Dropdown Unit & Cluster Minat + Pilihan Lainnya */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-espresso">Unit &amp; Cluster Minat</label>
-            <select
+            <CustomDropdown
+              ariaLabel="Unit & Cluster Minat"
               value={formUnitSelect}
-              onChange={(e) => setFormUnitSelect(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
-            >
-              {PLAYBOOK_UNIT_CATALOG.map((u) => (
-                <option key={u.label} value={u.label}>
-                  {u.label} — Rp{(u.priceCashIdr / 1000000).toFixed(0)} Jt
-                </option>
-              ))}
-              <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-            </select>
+              onChange={setFormUnitSelect}
+              options={[
+                ...PLAYBOOK_UNIT_CATALOG.map((u) => ({
+                  value: u.label,
+                  label: `${u.label} - Rp${(u.priceCashIdr / 1000000).toFixed(0)} Jt`,
+                })),
+                { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+              ]}
+            />
             {formUnitSelect === 'LAINNYA' && (
               <input
                 required
@@ -1477,16 +1481,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           {/* Dropdown Skema Pembayaran + Pilihan Lainnya */}
           <div className="space-y-1.5">
             <label className="block text-xs font-bold text-espresso">Skema Pembayaran</label>
-            <select
+            <CustomDropdown
+              ariaLabel="Skema Pembayaran"
               value={formPaymentSelect}
-              onChange={(e) => setFormPaymentSelect(e.target.value)}
-              className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs bg-white"
-            >
-              {PAYMENT_SCHEMES.map((p) => (
-                <option key={p.code} value={p.code}>{p.label}</option>
-              ))}
-              <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-            </select>
+              onChange={setFormPaymentSelect}
+              options={[
+                ...PAYMENT_SCHEMES.map((p) => ({ value: p.code, label: p.label })),
+                { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+              ]}
+            />
             {formPaymentSelect === 'LAINNYA' && (
               <input
                 required
@@ -1514,17 +1517,19 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             {/* B - Budget */}
             <div className="space-y-1.5">
               <label className="block font-bold text-espresso">B — Budget (0–3)</label>
-              <select
+              <CustomDropdown
+                ariaLabel="B - Budget (0-3)"
                 value={formBantBSelect}
-                onChange={(e) => setFormBantBSelect(e.target.value)}
-                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-              >
-                <option value="0">0: Belum tahu / &lt; Rp500 jt</option>
-                <option value="1">1: Rp500–649 jt / Gaji &lt; Rp15 jt</option>
-                <option value="2">2: Sesuai unit, DP belum siap penuh</option>
-                <option value="3">3: Dana/DP siap, gaji memenuhi KPR</option>
-                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-              </select>
+                onChange={setFormBantBSelect}
+                triggerClassName="min-h-[42px]"
+                options={[
+                  { value: '0', label: '0: Belum tahu / < Rp500 jt' },
+                  { value: '1', label: '1: Rp500-649 jt / Gaji < Rp15 jt' },
+                  { value: '2', label: '2: Sesuai unit, DP belum siap penuh' },
+                  { value: '3', label: '3: Dana/DP siap, gaji memenuhi KPR' },
+                  { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+                ]}
+              />
               {formBantBSelect === 'LAINNYA' && (
                 <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
                   <input
@@ -1536,15 +1541,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-warmmuted">Skor Budget (0–3):</span>
-                    <select
-                      value={formBantBCustomScore}
-                      onChange={(e) => setFormBantBCustomScore(Number(e.target.value))}
-                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                    >
-                      {[0, 1, 2, 3].map((n) => (
-                        <option key={n} value={n}>{n} Poin</option>
-                      ))}
-                    </select>
+                    <CustomDropdown
+                      ariaLabel="Skor Budget (0-3)"
+                      value={String(formBantBCustomScore)}
+                      onChange={(val) => setFormBantBCustomScore(Number(val))}
+                      variant="compact"
+                      className="w-28"
+                      triggerClassName="min-h-[32px] text-xs"
+                      options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: `${n} Poin` }))}
+                    />
                   </div>
                 </div>
               )}
@@ -1553,17 +1558,19 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             {/* A - Authority */}
             <div className="space-y-1.5">
               <label className="block font-bold text-espresso">A — Authority (0–3)</label>
-              <select
+              <CustomDropdown
+                ariaLabel="A - Authority (0-3)"
                 value={formBantASelect}
-                onChange={(e) => setFormBantASelect(e.target.value)}
-                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-              >
-                <option value="0">0: Tidak diketahui</option>
-                <option value="1">1: Pencari info (anak/kerabat)</option>
-                <option value="2">2: Pengambil keputusan, pasangan belum ikut</option>
-                <option value="3">3: Suami-istri/orang tua terlibat penuh</option>
-                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-              </select>
+                onChange={setFormBantASelect}
+                triggerClassName="min-h-[42px]"
+                options={[
+                  { value: '0', label: '0: Tidak diketahui' },
+                  { value: '1', label: '1: Pencari info (anak/kerabat)' },
+                  { value: '2', label: '2: Pengambil keputusan, pasangan belum ikut' },
+                  { value: '3', label: '3: Suami-istri/orang tua terlibat penuh' },
+                  { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+                ]}
+              />
               {formBantASelect === 'LAINNYA' && (
                 <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
                   <input
@@ -1575,15 +1582,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-warmmuted">Skor Authority (0–3):</span>
-                    <select
-                      value={formBantACustomScore}
-                      onChange={(e) => setFormBantACustomScore(Number(e.target.value))}
-                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                    >
-                      {[0, 1, 2, 3].map((n) => (
-                        <option key={n} value={n}>{n} Poin</option>
-                      ))}
-                    </select>
+                    <CustomDropdown
+                      ariaLabel="Skor Authority (0-3)"
+                      value={String(formBantACustomScore)}
+                      onChange={(val) => setFormBantACustomScore(Number(val))}
+                      variant="compact"
+                      className="w-28"
+                      triggerClassName="min-h-[32px] text-xs"
+                      options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: `${n} Poin` }))}
+                    />
                   </div>
                 </div>
               )}
@@ -1592,17 +1599,19 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             {/* N - Need */}
             <div className="space-y-1.5">
               <label className="block font-bold text-espresso">N — Need (0–3)</label>
-              <select
+              <CustomDropdown
+                ariaLabel="N - Need (0-3)"
                 value={formBantNSelect}
-                onChange={(e) => setFormBantNSelect(e.target.value)}
-                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-              >
-                <option value="0">0: Belum jelas</option>
-                <option value="1">1: Baru lihat-lihat</option>
-                <option value="2">2: Kebutuhan kamar/lokasi jelas</option>
-                <option value="3">3: Spesifik &amp; cocok nomor unit tertentu</option>
-                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-              </select>
+                onChange={setFormBantNSelect}
+                triggerClassName="min-h-[42px]"
+                options={[
+                  { value: '0', label: '0: Belum jelas' },
+                  { value: '1', label: '1: Baru lihat-lihat' },
+                  { value: '2', label: '2: Kebutuhan kamar/lokasi jelas' },
+                  { value: '3', label: '3: Spesifik & cocok nomor unit tertentu' },
+                  { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+                ]}
+              />
               {formBantNSelect === 'LAINNYA' && (
                 <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
                   <input
@@ -1614,15 +1623,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-warmmuted">Skor Need (0–3):</span>
-                    <select
-                      value={formBantNCustomScore}
-                      onChange={(e) => setFormBantNCustomScore(Number(e.target.value))}
-                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                    >
-                      {[0, 1, 2, 3].map((n) => (
-                        <option key={n} value={n}>{n} Poin</option>
-                      ))}
-                    </select>
+                    <CustomDropdown
+                      ariaLabel="Skor Need (0-3)"
+                      value={String(formBantNCustomScore)}
+                      onChange={(val) => setFormBantNCustomScore(Number(val))}
+                      variant="compact"
+                      className="w-28"
+                      triggerClassName="min-h-[32px] text-xs"
+                      options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: `${n} Poin` }))}
+                    />
                   </div>
                 </div>
               )}
@@ -1631,17 +1640,19 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             {/* T - Timeline */}
             <div className="space-y-1.5">
               <label className="block font-bold text-espresso">T — Timeline (0–3)</label>
-              <select
+              <CustomDropdown
+                ariaLabel="T - Timeline (0-3)"
                 value={formBantTSelect}
-                onChange={(e) => setFormBantTSelect(e.target.value)}
-                className="w-full min-h-[42px] px-2.5 rounded-xl border border-warmborder bg-white"
-              >
-                <option value="0">0: &gt; 12 bulan / tidak tahu</option>
-                <option value="1">1: 6–12 bulan</option>
-                <option value="2">2: 1–6 bulan</option>
-                <option value="3">3: &le; 30 hari / ada pemicu mendesak</option>
-                <option value="LAINNYA">Lainnya (Isi Sendiri...)</option>
-              </select>
+                onChange={setFormBantTSelect}
+                triggerClassName="min-h-[42px]"
+                options={[
+                  { value: '0', label: '0: > 12 bulan / tidak tahu' },
+                  { value: '1', label: '1: 6-12 bulan' },
+                  { value: '2', label: '2: 1-6 bulan' },
+                  { value: '3', label: '3: <= 30 hari / ada pemicu mendesak' },
+                  { value: 'LAINNYA', label: 'Lainnya (Isi Sendiri...)' },
+                ]}
+              />
               {formBantTSelect === 'LAINNYA' && (
                 <div className="p-2.5 rounded-xl bg-white border border-terracotta space-y-1.5">
                   <input
@@ -1653,15 +1664,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                   />
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] text-warmmuted">Skor Timeline (0–3):</span>
-                    <select
-                      value={formBantTCustomScore}
-                      onChange={(e) => setFormBantTCustomScore(Number(e.target.value))}
-                      className="h-7 px-2 rounded border border-warmborder text-xs font-bold"
-                    >
-                      {[0, 1, 2, 3].map((n) => (
-                        <option key={n} value={n}>{n} Poin</option>
-                      ))}
-                    </select>
+                    <CustomDropdown
+                      ariaLabel="Skor Timeline (0-3)"
+                      value={String(formBantTCustomScore)}
+                      onChange={(val) => setFormBantTCustomScore(Number(val))}
+                      variant="compact"
+                      className="w-28"
+                      triggerClassName="min-h-[32px] text-xs"
+                      options={[0, 1, 2, 3].map((n) => ({ value: String(n), label: `${n} Poin` }))}
+                    />
                   </div>
                 </div>
               )}
@@ -2208,18 +2219,20 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           {isManagerOrAdmin && (
             <div className="flex items-center gap-1.5 shrink-0">
               <span className="text-[11px] font-bold text-warmmuted">Filter SE:</span>
-              <select
+              <CustomDropdown
+                ariaLabel="Filter Tim SE"
                 value={selectedSeEmail}
-                onChange={(e) => setSelectedSeEmail(e.target.value)}
-                className="min-h-[44px] px-3 rounded-xl border border-warmborder bg-sandstone text-espresso text-xs font-bold focus:border-terracotta focus:outline-none cursor-pointer"
-              >
-                <option value="ALL">Semua Tim SE ({leads.length})</option>
-                {availableSeList.map((se) => (
-                  <option key={se.email} value={se.email}>
-                    {se.name} ({leads.filter((l) => l.owner_se_email === se.email).length})
-                  </option>
-                ))}
-              </select>
+                onChange={setSelectedSeEmail}
+                className="min-w-[200px]"
+                triggerClassName="bg-[#F5FAF6]"
+                options={[
+                  { value: 'ALL', label: `Semua Tim SE (${leads.length})` },
+                  ...availableSeList.map((se) => ({
+                    value: se.email,
+                    label: `${se.name} (${leads.filter((l) => l.owner_se_email === se.email).length})`,
+                  })),
+                ]}
+              />
             </div>
           )}
           <div className="flex items-center gap-2.5 shrink-0 flex-wrap">
@@ -3426,17 +3439,16 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               <label className="block text-xs font-bold text-espresso mb-1.5">
                 Pilih Sales Executive Penerima:
               </label>
-              <select
+              <CustomDropdown
+                ariaLabel="Pilih Sales Executive Penerima"
                 value={reassignSelectedEmail}
-                onChange={(e) => setReassignSelectedEmail(e.target.value)}
-                className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder bg-sandstone text-espresso text-xs font-bold focus:border-terracotta focus:outline-none cursor-pointer"
-              >
-                {availableSeList.map((se) => (
-                  <option key={se.email} value={se.email}>
-                    {se.name} ({se.email})
-                  </option>
-                ))}
-              </select>
+                onChange={setReassignSelectedEmail}
+                triggerClassName="bg-[#F5FAF6]"
+                options={availableSeList.map((se) => ({
+                  value: se.email,
+                  label: `${se.name} (${se.email})`,
+                }))}
+              />
             </div>
 
             <div className="flex items-center justify-end gap-2 pt-2">

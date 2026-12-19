@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import { imageFileToPdf } from '../lib/vault/imageToPdf';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 export interface VaultDocument {
   id: string;
@@ -656,22 +657,20 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                 <label className="font-bold text-espresso block mb-1">
                   Pilih Nama Lead (Dari Pipeline)
                 </label>
-                <select
+                <CustomDropdown
+                  ariaLabel="Pilih Nama Lead dari Pipeline"
                   value={selectedLeadId}
-                  onChange={(e) => handleSelectLead(e.target.value)}
-                  className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-semibold"
-                  required
-                >
-                  {leads.length === 0 ? (
-                    <option value="">Belum ada lead di pipeline</option>
-                  ) : (
-                    leads.map((l) => (
-                      <option key={l.id} value={l.id}>
-                        {l.full_name} {l.unit_interest ? `· ${l.unit_interest}` : ''}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={handleSelectLead}
+                  triggerClassName="bg-[#F5FAF6]"
+                  options={
+                    leads.length === 0
+                      ? [{ value: '', label: 'Belum ada lead di pipeline', disabled: true }]
+                      : leads.map((l) => ({
+                          value: l.id,
+                          label: `${l.full_name}${l.unit_interest ? ` · ${l.unit_interest}` : ''}`,
+                        }))
+                  }
+                />
               </div>
             ) : (
               <div>
@@ -722,21 +721,20 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                 className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-center bg-sandstone/60 p-3 rounded-xl border border-warmborder text-xs"
               >
                 <div className="sm:col-span-3">
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Tipe Dokumen"
                     value={row.docType}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       handleDraftChange(idx, {
-                        docType: e.target.value as VaultDocument['docType'],
+                        docType: val as VaultDocument['docType'],
                       })
                     }
-                    className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold"
-                  >
-                    {DOC_TYPE_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
-                      </option>
-                    ))}
-                  </select>
+                    variant="compact"
+                    options={DOC_TYPE_OPTIONS.map((opt) => ({
+                      value: opt.value,
+                      label: opt.label,
+                    }))}
+                  />
                 </div>
                 <div className="sm:col-span-5">
                   <input
@@ -792,17 +790,16 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="font-bold text-espresso block mb-1">Metode Pembayaran Konsumen</label>
-              <select
+              <CustomDropdown
+                ariaLabel="Metode Pembayaran Konsumen"
                 value={paymentMethod}
-                onChange={(e) => setPaymentMethod(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-semibold"
-              >
-                {PAYMENT_METHOD_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+                onChange={setPaymentMethod}
+                triggerClassName="bg-[#F5FAF6]"
+                options={PAYMENT_METHOD_OPTIONS.map((opt) => ({
+                  value: opt.value,
+                  label: opt.label,
+                }))}
+              />
             </div>
             <div>
               <label className="font-bold text-espresso block mb-1">
@@ -886,29 +883,36 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
           <div className="flex items-center gap-1.5 text-xs text-warmmuted font-medium">
             <Filter className="size-3.5" /> Filter:
           </div>
-          <select
+          <CustomDropdown
+            ariaLabel="Filter Tipe Berkas"
             value={filterType}
-            onChange={(e) => setFilterType(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso"
-          >
-            <option value="ALL">Semua Tipe Berkas</option>
-            {DOC_TYPE_OPTIONS.map((opt) => (
-              <option key={opt.value} value={opt.value}>
-                {opt.label}
-              </option>
-            ))}
-          </select>
+            onChange={setFilterType}
+            variant="compact"
+            className="min-w-[165px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Tipe Berkas' },
+              ...DOC_TYPE_OPTIONS.map((opt) => ({
+                value: opt.value,
+                label: opt.label,
+              })),
+            ]}
+          />
 
-          <select
+          <CustomDropdown
+            ariaLabel="Filter Status Berkas"
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="TERVERIFIKASI">Terverifikasi</option>
-            <option value="PERLU_REVIEW">Perlu Review</option>
-            <option value="DITOLAK">Ditolak</option>
-          </select>
+            onChange={setFilterStatus}
+            variant="compact"
+            className="min-w-[148px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Status' },
+              { value: 'TERVERIFIKASI', label: 'Terverifikasi' },
+              { value: 'PERLU_REVIEW', label: 'Perlu Review' },
+              { value: 'DITOLAK', label: 'Ditolak' },
+            ]}
+          />
         </div>
       </div>
 
@@ -1163,17 +1167,16 @@ export const SecureDocumentVaultPage: React.FC<SecureDocumentVaultPageProps> = (
                     <div className="px-4 pb-4 pt-2 bg-sandstone/40 border-t border-warmborder grid grid-cols-1 sm:grid-cols-12 gap-2 items-end text-xs">
                       <div className="sm:col-span-3">
                         <label className="font-bold text-espresso block mb-1">Tipe Dokumen</label>
-                        <select
+                        <CustomDropdown
+                          ariaLabel="Edit Tipe Dokumen"
                           value={editDocType}
-                          onChange={(e) => setEditDocType(e.target.value)}
-                          className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold"
-                        >
-                          {DOC_TYPE_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
-                        </select>
+                          onChange={setEditDocType}
+                          variant="compact"
+                          options={DOC_TYPE_OPTIONS.map((opt) => ({
+                            value: opt.value,
+                            label: opt.label,
+                          }))}
+                        />
                       </div>
                       <div className="sm:col-span-3">
                         <label className="font-bold text-espresso block mb-1">Nama Debitur</label>

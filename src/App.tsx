@@ -42,7 +42,6 @@ import type { ScenarioType } from './lib/sales-target/types';
 import {
   SeMobileActionCard,
   SeMobileScorecardList,
-  SeMobileDailyReportList,
 } from './components/mobile/SeMobileViews';
 import {
   SeGuidedTourModal,
@@ -93,6 +92,8 @@ import {
   type UxPrefs,
 } from './lib/ux/preferences';
 import { SimpleSidebarNav } from './components/shell/SimpleSidebarNav';
+import { CustomDropdown } from './components/ui/CustomDropdown';
+import { SeReportDetailSheet } from './components/se/SeReportDetailSheet';
 import {
   getProjectById,
   loadSavedProjectId,
@@ -195,12 +196,10 @@ import {
   PERIODS,
   USERS_BY_ROLE,
   evalStatus,
-  type Category,
   type PeriodKey,
   type ReportItem,
   type RoleKey,
   type SePerformance,
-  type Status,
   type UnitProperty,
 } from './data';
 
@@ -225,19 +224,6 @@ const EMPTY_SE_ITEMS: ReportItem[] = DEFAULT_ITEMS.map((item) => ({
 
 function loadItems(): ReportItem[] {
   return structuredClone(EMPTY_SE_ITEMS);
-}
-
-const BADGES: Record<Status, { cls: string; text: string }> = {
-  hit: { cls: 'bg-lime-100 text-olive', text: 'HIT' },
-  near: { cls: 'bg-amber-50 text-terracotta', text: 'PROSES' },
-  note: { cls: 'bg-sandstone text-espresso', text: 'TERISI' },
-  low: { cls: 'bg-rose-50 text-rose-700', text: 'KURANG' },
-  empty: { cls: 'bg-rose-50 text-rose-700', text: 'KURANG' },
-};
-
-function StatusBadge({ status }: { status: Status }) {
-  const b = BADGES[status];
-  return <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${b.cls}`}>{b.text}</span>;
 }
 
 export default function App() {
@@ -969,13 +955,12 @@ export default function App() {
 
   // SE States (tersimpan di localStorage agar tidak hilang saat reload)
   const [items, setItems] = useState<ReportItem[]>(loadItems);
-  const [filter, setFilter] = useState<'all' | Category>(() =>
-    loadPersistedState<'all' | Category>('devos_se_filter', 'all')
-  );
   const [period, setPeriod] = useState<PeriodKey>(() => {
     const saved = loadPersistedState<PeriodKey>('devos_se_period', 'harian');
     return saved in PERIODS ? saved : 'harian';
   });
+  const [seDashboardTab, setSeDashboardTab] = useState<'dashboard' | 'laporan'>('dashboard');
+  const [isSeReportDetailOpen, setIsSeReportDetailOpen] = useState<boolean>(false);
 
   // SM States (CRUD Units & SE monitoring)
   const [units, setUnits] = useState<UnitProperty[]>([]);
@@ -1038,6 +1023,16 @@ export default function App() {
     setActiveView('dashboard');
     setActiveSection(sectionId);
     setIsMobileMoreOpen(false);
+    if (role === 'SE') {
+      if (sectionId === 'laporan-harian') {
+        setSeDashboardTab('laporan');
+        setIsSeReportDetailOpen(true);
+      } else if (sectionId === 'scorecard-bulanan') {
+        setSeDashboardTab('laporan');
+      } else {
+        setSeDashboardTab('dashboard');
+      }
+    }
     navigateToView('dashboard');
     if (typeof window !== 'undefined') {
       const hashPart = sectionId && sectionId !== 'top' ? `#${sectionId}` : '';
@@ -1149,9 +1144,8 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    savePersistedState('devos_se_filter', filter);
     savePersistedState('devos_se_period', period);
-  }, [filter, period]);
+  }, [period]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -1306,8 +1300,8 @@ export default function App() {
       }
       return r;
     });
-    return filter === 'all' ? mapped : mapped.filter((r) => r.cat === filter);
-  }, [items, filter, seTargetAllocation]);
+    return mapped;
+  }, [items, seTargetAllocation]);
   const hits = items.filter((r) => r.targetNum !== null && evalStatus(r) === 'hit').length;
 
   const adjustDailyCounters = async (updates: Record<string, number>) => {
@@ -2807,20 +2801,24 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen md:h-[100dvh] md:overflow-hidden md:flex bg-sandstone text-espresso font-sans antialiased min-h-0">
-      {/* Sidebar Desktop (Fixed 100dvh, Top/Bottom pinned, Nav scrollable) */}
+    <div className={`min-h-screen md:h-[100dvh] md:overflow-hidden md:flex bg-sandstone text-espresso font-sans antialiased min-h-0 ${role === 'SE' ? 'se-role-theme' : ''}`}>
+      {/* Sidebar Desktop (Fixed 100dvh, Top/Bottom pinned, Nav scrollable; SE uses 88px M3 Rail on tablet) */}
       <aside
         aria-label="Sidebar Navigasi Dasbor"
-        className="hidden md:flex md:w-64 md:shrink-0 md:flex-col h-[100dvh] bg-white border-r border-warmborder z-30 min-h-0"
+        className={`hidden md:flex md:shrink-0 md:flex-col h-[100dvh] bg-white border-r border-warmborder z-30 min-h-0 ${
+          role === 'SE' ? 'md:w-[88px] lg:w-[268px]' : 'md:w-64'
+        }`}
       >
         {/* Top Fixed Section */}
-        <div className="shrink-0 px-5 pt-5 pb-3 border-b border-warmborder/60 min-h-0">
+        <div className={`shrink-0 pt-5 pb-3 border-b border-warmborder/60 min-h-0 ${role === 'SE' ? 'px-2.5 lg:px-5' : 'px-5'}`}>
           {/* Logo & OS Header */}
-          <div className="flex items-center gap-3 pb-3 border-b border-warmborder">
-            <div className="size-9 rounded-xl bg-terracotta text-white grid place-items-center font-extrabold text-sm shadow-sm shrink-0">
+          <div className={`flex items-center pb-3 border-b border-warmborder ${role === 'SE' ? 'justify-center lg:justify-start lg:gap-3' : 'gap-3'}`}>
+            <div className={`size-10 lg:size-9 rounded-2xl lg:rounded-xl grid place-items-center font-extrabold text-sm shadow-sm shrink-0 ${
+              role === 'SE' ? 'bg-[#143321] text-[#86EFAC]' : 'bg-terracotta text-white'
+            }`}>
               OS
             </div>
-            <div className="min-w-0">
+            <div className={`min-w-0 ${role === 'SE' ? 'hidden lg:block' : ''}`}>
               <p className="font-extrabold text-sm tracking-tight text-espresso truncate">Developer Sales OS</p>
               <p className="text-[10px] text-warmmuted truncate">Multi-Tenant Ecosystem</p>
             </div>
@@ -2828,7 +2826,7 @@ export default function App() {
 
           {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
           {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
-          <div className="mt-3">
+          <div className={`mt-3 ${role === 'SE' ? 'hidden lg:block' : ''}`}>
             {!isPlatformSuperadmin ? (
               <>
                 <div className="flex items-center justify-between mb-1">
@@ -2881,6 +2879,20 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                {role === 'SE' ? (
+                  <CustomDropdown
+                    ariaLabel="Pilih Proyek Aktif di Sidebar"
+                    value={activeProjectId}
+                    onChange={(val) => handleSelectProject(val)}
+                    variant="compact"
+                    icon={<Building2 className="size-3.5" aria-hidden="true" />}
+                    options={projects.map((proj) => ({
+                      value: proj.id,
+                      label: proj.nama,
+                      sublabel: `${proj.tipe}${proj.status === 'sold_out' ? ' · SOLD OUT' : ''}`,
+                    }))}
+                  />
+                ) : (
                 <div className="relative">
                   <select
                     aria-label="Pilih Proyek Aktif di Sidebar"
@@ -2897,6 +2909,7 @@ export default function App() {
                   <Building2 className="size-3.5 text-terracotta absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <ChevronDown className="size-3.5 text-warmmuted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                )}
               </>
             ) : (
               <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-2xs">
@@ -2920,11 +2933,13 @@ export default function App() {
           {/* Quick Action Button */}
           {role === 'SE' && (
             <button
-              onClick={() => openView('pipeline')}
-              className="mt-3 w-full h-9 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center justify-center gap-2 hover:bg-espresso/90 cursor-pointer shadow-sm"
+              onClick={() => openView('pipeline', 'new')}
+              aria-label="Input Lead Baru"
+              title="Input Lead & Pipeline"
+              className="mt-3 w-full h-11 lg:h-10 rounded-full se-clay-cta text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.98]"
             >
-              <Plus className="size-3.5 text-amber-400" />
-              <span>Input Lead &amp; Pipeline</span>
+              <Plus className="size-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
+              <span className="hidden lg:inline">Input Lead Baru</span>
             </button>
           )}
 
@@ -2976,7 +2991,9 @@ export default function App() {
         <div
           data-lenis-prevent
           tabIndex={0}
-          className="flex-1 min-h-0 overflow-y-auto no-scrollbar px-4 py-3 space-y-1 focus:outline-none overscroll-contain"
+          className={`flex-1 min-h-0 overflow-y-auto no-scrollbar py-3 space-y-1 focus:outline-none overscroll-contain ${
+            role === 'SE' ? 'px-2 lg:px-3.5' : 'px-4'
+          }`}
         >
           {simpleLayoutActive ? (
             <SimpleSidebarNav
@@ -2993,15 +3010,17 @@ export default function App() {
         </div>
 
         {/* User Badge Footer (Fixed shrink-0) */}
-        <div className="shrink-0 p-4 border-t border-warmborder bg-white min-h-0">
-          <div className="rounded-2xl bg-sandstone p-3 border border-warmborder">
+        <div className={`shrink-0 border-t border-warmborder min-h-0 ${role === 'SE' ? 'p-2.5 lg:p-4 bg-transparent' : 'p-4 bg-white'}`}>
+          <div className={`rounded-2xl border ${role === 'SE' ? 'se-clay-tile p-2 lg:p-3' : 'bg-sandstone p-3 border-warmborder'}`}>
             <button
               type="button"
               onClick={() => openView('profile')}
-              className="w-full text-left flex items-center gap-2.5 rounded-xl p-1 -m-1 hover:bg-white/70 transition-colors cursor-pointer"
+              className={`w-full text-left flex items-center rounded-xl p-1 -m-1 hover:bg-white/60 transition-colors cursor-pointer ${
+                role === 'SE' ? 'justify-center lg:justify-start lg:gap-2.5' : 'gap-2.5'
+              }`}
               title="Buka Pengaturan Profil & 2FA TOTP"
             >
-              <div className="size-8 rounded-lg bg-espresso text-white grid place-items-center text-xs font-bold shrink-0 overflow-hidden">
+              <div className="size-9 lg:size-8 rounded-full lg:rounded-lg bg-[#143321] text-[#86EFAC] grid place-items-center text-xs font-bold shrink-0 overflow-hidden">
                 {(authSession as (AuthSession & { avatarUrl?: string }) | null)?.avatarUrl ? (
                   <img
                     src={(authSession as AuthSession & { avatarUrl?: string }).avatarUrl}
@@ -3012,12 +3031,12 @@ export default function App() {
                   displayAvatarText
                 )}
               </div>
-              <div className="min-w-0 flex-1">
+              <div className={`min-w-0 flex-1 ${role === 'SE' ? 'hidden lg:block' : ''}`}>
                 <p className="text-xs font-bold text-espresso truncate">{displayName}</p>
                 <p className="text-[10px] text-warmmuted truncate">{user.roleLabel} · Profil &amp; 2FA</p>
               </div>
             </button>
-            <div className="mt-2 pt-2 border-t border-warmborder flex items-center justify-between text-[10px] text-warmmuted">
+            <div className={`mt-2 pt-2 border-t border-warmborder items-center justify-between text-[10px] text-warmmuted ${role === 'SE' ? 'hidden lg:flex' : 'flex'}`}>
               <span className="font-semibold text-terracotta">{formatRoleDisplay(user.role)}</span>
               <span className="truncate max-w-[120px] font-semibold text-espresso">
                 {isPlatformSuperadmin ? 'Developer Sales OS' : activeProject.nama}
@@ -3026,7 +3045,10 @@ export default function App() {
             <button
               type="button"
               onClick={handleLogout}
-              className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer border ${
+              aria-label={isImpersonating() ? 'Kembali ke IT Superadmin' : 'Keluar'}
+              className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors cursor-pointer border ${
+                role === 'SE' ? 'hidden lg:flex' : 'flex'
+              } ${
                 isImpersonating()
                   ? 'bg-amber-400 hover:bg-amber-300 text-espresso border-amber-500 font-black shadow-xs'
                   : 'bg-white hover:bg-rose-50 text-espresso hover:text-rose-700 border-warmborder hover:border-rose-200'
@@ -3051,8 +3073,17 @@ export default function App() {
       {/* Main Content Area (Separately scrollable in desktop) */}
       <main
         id="dashboard-scroll-container"
-        className="flex-1 min-w-0 md:h-[100dvh] md:overflow-y-auto pb-[calc(5.5rem+env(safe-area-inset-bottom))] md:pb-12 min-h-0 focus:outline-none"
+        className={`relative flex-1 min-w-0 md:h-[100dvh] md:overflow-y-auto pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-12 min-h-0 focus:outline-none ${
+          role === 'SE' ? 'se-console-canvas' : ''
+        }`}
       >
+        {/* Silky Emerald Top Wash for SE Mobile (< md), feathering smoothly into canvas */}
+        {role === 'SE' && (
+          <div
+            aria-hidden="true"
+            className="se-mobile-header-wash pointer-events-none absolute inset-x-0 top-0 h-[250px] md:hidden"
+          />
+        )}
         {/* Sticky Impersonation Banner untuk Bantuan IT */}
         {isImpersonating() && (
           <div className="bg-espresso text-white px-4 py-2.5 border-b-2 border-amber-400 flex items-center justify-between z-30 sticky top-0 shadow-md">
@@ -3075,7 +3106,7 @@ export default function App() {
         )}
 
         {/* Header Desktop */}
-        <header className="hidden md:flex items-center justify-between gap-3 px-4 lg:px-8 py-3.5 lg:py-5 bg-white border-b border-warmborder sticky top-0 z-20">
+        <header className="se-dashboard-desktop-header hidden md:flex items-center justify-between gap-3 px-4 lg:px-8 py-3.5 lg:py-5 bg-white border-b border-warmborder sticky top-0 z-20">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-lg lg:text-xl font-extrabold text-espresso tracking-tight truncate">Developer Sales OS</h1>
@@ -3109,6 +3140,21 @@ export default function App() {
             {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin), disembunyikan untuk SP/Referral/Clipper */}
             {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (!isPlatformSuperadmin ? (
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                {role === 'SE' ? (
+                  <CustomDropdown
+                    ariaLabel="Pilih Proyek Aktif"
+                    value={activeProjectId}
+                    onChange={(val) => handleSelectProject(val)}
+                    variant="pill"
+                    className="w-[175px] sm:w-[215px]"
+                    icon={<Building2 className="size-4" aria-hidden="true" />}
+                    options={projects.map((proj) => ({
+                      value: proj.id,
+                      label: proj.nama,
+                      sublabel: `${proj.tipe}${proj.status === 'sold_out' ? ' · SOLD OUT' : ''}`,
+                    }))}
+                  />
+                ) : (
                 <div className="relative">
                   <select
                     aria-label="Pilih Proyek Aktif"
@@ -3125,6 +3171,7 @@ export default function App() {
                   <Building2 className="size-4 text-terracotta absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <ChevronDown className="size-4 text-warmmuted absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                )}
 
                 {canAddProject && (
                   <button
@@ -3194,7 +3241,75 @@ export default function App() {
           </div>
         </header>
 
-        {/* Mobile Header (Ringkas, navigasi utama di Bottom Bar) */}
+        {/* Mobile Header (Ringkas, navigasi utama di Bottom Bar; Nexa emerald personal header untuk SE) */}
+        {role === 'SE' ? (
+          <header className="relative z-10 md:hidden px-4 pt-5 pb-3 text-white flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => openView('profile')}
+                aria-label="Profil dan pengaturan akun"
+                className="size-12 rounded-2xl se-glass-chip text-white text-sm font-extrabold tracking-tight flex items-center justify-center shrink-0 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.14)] ring-2 ring-white/30 active:scale-95 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                {(authSession as (AuthSession & { avatarUrl?: string }) | null)?.avatarUrl ? (
+                  <img
+                    src={(authSession as AuthSession & { avatarUrl?: string }).avatarUrl}
+                    alt={displayName}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  displayAvatarText
+                )}
+              </button>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-[#DCFCE7] leading-none truncate uppercase tracking-wider">
+                  Sales Executive
+                </p>
+                <p className="se-display text-[17px] font-extrabold leading-tight tracking-tight text-white truncate mt-0.5">
+                  {activeView === 'pipeline'
+                    ? 'Pipeline Lead'
+                    : activeView === 'lapangan'
+                    ? 'Absen & GPS'
+                    : activeView === 'kinerja_se'
+                    ? 'KPI & Laporan'
+                    : activeView === 'bank_konten' || activeView === 'kalender'
+                    ? 'Bank Konten'
+                    : activeView === 'rute'
+                    ? 'Rute Harian'
+                    : activeView === 'kb'
+                    ? 'Brosur & Simulasi'
+                    : activeView === 'pricelist'
+                    ? 'Pricelist'
+                    : activeView === 'profile'
+                    ? 'Profil & 2FA'
+                    : activeProject.nama}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={(e) => toggleTheme(e)}
+                aria-label={isDarkTheme ? 'Aktifkan Light Theme' : 'Aktifkan Dark Theme'}
+                title={isDarkTheme ? 'Beralih ke Light Theme' : 'Beralih ke Dark Theme'}
+                className="size-11 rounded-2xl se-glass-chip text-white flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+              >
+                {isDarkTheme ? <Sun className="size-[19px] text-[#C6F3D5]" aria-hidden="true" /> : <Moon className="size-[19px] text-white" aria-hidden="true" />}
+              </button>
+              <SeNotificationBell
+                variant="glass-dark"
+                quickStatus={seRealData?.quickStatus}
+                extra={{
+                  leadsTodayValidCount: seRealData?.metrics?.leadsTodayValidCount,
+                  needsCompletionLeadsCount: seRealData?.metrics?.needsCompletionLeadsCount,
+                  waConnectionStatus: seRealData?.metrics?.waConnectionStatus,
+                  totpEnabled: Boolean(authSession?.totpEnabled),
+                }}
+                onNavigateTarget={handleSeNotifNavigate}
+              />
+            </div>
+          </header>
+        ) : (
         <header className="md:hidden px-4 py-3 bg-white border-b border-warmborder sticky top-0 z-20 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="size-8 rounded-xl bg-terracotta text-white grid place-items-center font-extrabold text-xs shrink-0">
@@ -3219,28 +3334,15 @@ export default function App() {
             >
               {isDarkTheme ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4 text-espresso" />}
             </button>
-            {role === 'SE' ? (
-              <SeNotificationBell
-                quickStatus={seRealData?.quickStatus}
-                extra={{
-                  leadsTodayValidCount: seRealData?.metrics?.leadsTodayValidCount,
-                  needsCompletionLeadsCount: seRealData?.metrics?.needsCompletionLeadsCount,
-                  waConnectionStatus: seRealData?.metrics?.waConnectionStatus,
-                  totpEnabled: Boolean(authSession?.totpEnabled),
-                }}
-                onNavigateTarget={handleSeNotifNavigate}
-              />
-            ) : (
-              <RoleNotificationBell
-                role={role}
-                summary={realSummary}
-                escalations={escalations}
-                totpEnabled={Boolean(authSession?.totpEnabled)}
-                externalOpen={isNotifPanelOpen}
-                onExternalOpenChange={setIsNotifPanelOpen}
-                onNavigateAction={handleRoleNotifNavigate}
-              />
-            )}
+            <RoleNotificationBell
+              role={role}
+              summary={realSummary}
+              escalations={escalations}
+              totpEnabled={Boolean(authSession?.totpEnabled)}
+              externalOpen={isNotifPanelOpen}
+              onExternalOpenChange={setIsNotifPanelOpen}
+              onNavigateAction={handleRoleNotifNavigate}
+            />
             <button
               type="button"
               onClick={() => openView('profile')}
@@ -3250,8 +3352,9 @@ export default function App() {
             </button>
           </div>
         </header>
+        )}
 
-        <div id="dashboard-main" className="max-w-6xl mx-auto px-4 pt-4 md:px-8 md:pt-8 space-y-6">
+        <div id="dashboard-main" className="relative z-10 max-w-6xl mx-auto px-4 pt-2 md:px-6 lg:px-8 md:pt-6 lg:pt-8 space-y-5 md:space-y-6">
           {['surat_cinta', 'riset', 'target', 'kalender', 'playbook', 'rute'].includes(activeView) && (
             <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-warmborder rounded-2xl px-4 py-2.5 shadow-2xs">
               <button
@@ -3315,6 +3418,30 @@ export default function App() {
               setupDone={countDoneSteps(uxPrefs.setup)}
               setupTotal={SETUP_STEPS.length}
               onNavigate={(view, tab) => openView(view, tab)}
+              onQuickAddLead={() => openView('pipeline', 'new')}
+              onOpenMore={() => setIsMobileMoreOpen(true)}
+              seKpi={
+                role === 'SE'
+                  ? {
+                      scorecardTotal: realScorecardTotal,
+                      scorecardCategory: realScorecardCategory,
+                      qualifiedProspectsCount: seRealData?.metrics?.qualifiedProspectsCount,
+                      hotProspectsCount: seRealData?.metrics?.hotProspectsCount,
+                      warmProspectsCount: seRealData?.metrics?.warmProspectsCount,
+                      totalWaInteractions: seRealData?.metrics?.totalWaInteractions,
+                      waSlaCompliancePercent: seRealData?.metrics?.waSlaCompliancePercent,
+                      waConnectionStatus: seRealData?.metrics?.waConnectionStatus,
+                      netSalesRevenueIdr: seRealData?.metrics?.netSalesRevenueIdr,
+                      activePipelineValueIdr: seRealData?.metrics?.activePipelineValueIdr,
+                      monthlyTargetRevenueIdr: seRealData?.metrics?.monthlyTargetRevenueIdr,
+                      totalValidLeadsCount: seRealData?.metrics?.totalValidLeadsCount,
+                      visitsCount: seRealData?.metrics?.visitsCount,
+                      bookingsCount: seRealData?.metrics?.bookingsCount,
+                      netSalesCount: seRealData?.metrics?.netSalesCount,
+                      needsCompletionLeadsCount: seRealData?.metrics?.needsCompletionLeadsCount,
+                    }
+                  : undefined
+              }
             />
           )}
 
@@ -3539,6 +3666,7 @@ export default function App() {
                 userName={user.name}
                 userEmail={user.email}
                 onGoHome={() => openView('today')}
+                onOpenRoute={() => openView('rute')}
               />
             ) : (
               <FieldOpsModal
@@ -3755,418 +3883,644 @@ export default function App() {
           )}
 
           {/* ========================================================================= */}
-          {/* ROLE 1: SALES EXECUTIVE (SE) DASHBOARD */}
+          {/* ROLE 1: SALES EXECUTIVE (SE) DASHBOARD (Dipecah jadi 3 Tab Terfokus) */}
           {/* ========================================================================= */}
-          {activeView === 'dashboard' && role === 'SE' && (
-            <>
-              {/* Tindakan Hari Ini (Mobile Priority Card) */}
-              <SeMobileActionCard
-                hits={hits}
-                totalItems={items.filter((r) => r.targetNum !== null).length}
-                onJumpToReport={() => {
-                  openDashboardSection('laporan-harian');
-                }}
-                onExportReport={() => setIsExportReportModalOpen(true)}
-              />
+          {activeView === 'dashboard' && role === 'SE' && (() => {
+            const totalTargetItems = items.filter((r) => r.targetNum !== null).length;
+            const targetRevIdr = seRealData?.metrics?.monthlyTargetRevenueIdr || 1700000000;
+            const netSalesIdr = seRealData?.metrics?.netSalesRevenueIdr ?? 0;
+            const revPct = Math.min(100, Math.round((netSalesIdr / targetRevIdr) * 100));
+            const leadPct = Math.min(100, Math.round(((activePeriodData.leadsCount || 0) / Math.max(1, activePeriodData.leadsTarget || 1)) * 100));
+            const waOk = seRealData?.metrics?.waConnectionStatus === 'CONNECTED';
+            const hotCnt = seRealData?.metrics?.hotProspectsCount ?? 0;
+            const incompleteCnt = seRealData?.metrics?.needsCompletionLeadsCount ?? 0;
+            const leadTone = leadPct >= 100 ? 'success' : leadPct >= 40 ? 'warning' : 'critical';
+            const revTone = revPct >= 80 ? 'success' : revPct >= 30 ? 'warning' : 'critical';
+            const gaugeStroke = p.score >= 80 ? '#86EFAC' : p.score >= 40 ? '#FBBF24' : '#FCA5A5';
 
-              {/* Top Split KPI Card & Monthly Revenue */}
-              <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-5">
-                <div className="lg:col-span-4 bg-espresso text-white rounded-2xl p-4 sm:p-6 flex flex-col justify-between shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
-                      {p.label}
-                    </span>
-                    <div className="inline-flex rounded-lg bg-white/10 p-0.5">
-                      {(['harian', 'minggu', 'bulan'] as PeriodKey[]).map((pr) => (
-                        <button
-                          key={pr}
-                          onClick={() => setPeriod(pr)}
-                          className={`min-h-[36px] md:min-h-0 px-3 py-1.5 md:px-2.5 md:py-1 text-xs rounded-md transition-all cursor-pointer ${
-                            period === pr
-                              ? 'bg-terracotta text-white font-semibold shadow-sm'
-                              : 'text-white/70 font-medium hover:text-white'
-                          }`}
-                        >
-                          {pr.charAt(0).toUpperCase() + pr.slice(1)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
+            const seUrgencyAlerts: Array<{ id: string; tone: 'critical' | 'warning'; title: string; desc: string; cta: string; onClick: () => void }> = [];
+            if (!waOk) {
+              seUrgencyAlerts.push({
+                id: 'wa-off',
+                tone: 'critical',
+                title: 'WhatsApp belum terhubung',
+                desc: 'Pesan calon pembeli belum masuk otomatis ke Pipeline.',
+                cta: 'Buka Pipeline',
+                onClick: () => openView('pipeline'),
+              });
+            }
+            if (hits < totalTargetItems) {
+              const hr = new Date().getHours();
+              seUrgencyAlerts.push({
+                id: 'report-left',
+                tone: hr >= 17 ? 'critical' : 'warning',
+                title: `${totalTargetItems - hits} target laporan harian belum hit`,
+                desc: 'Lengkapi aktivitas sebelum batas kirim pukul 18.00 WIB.',
+                cta: 'Isi Laporan',
+                onClick: () => setSeDashboardTab('laporan'),
+              });
+            }
+            if (incompleteCnt > 0) {
+              seUrgencyAlerts.push({
+                id: 'incomplete',
+                tone: 'warning',
+                title: `${incompleteCnt} lead perlu dilengkapi`,
+                desc: 'Lengkapi data kontak/unit agar skoring AI akurat.',
+                cta: 'Lengkapi',
+                onClick: () => openView('pipeline'),
+              });
+            }
 
-                  <div className="my-4 sm:my-5 flex items-center gap-4 sm:gap-5">
-                    <div className="relative size-22 sm:size-28 shrink-0 grid place-items-center">
-                      <svg viewBox="0 0 120 120" className="size-22 sm:size-28 -rotate-90">
-                        <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="10" />
-                        <circle
-                          cx="60"
-                          cy="60"
-                          r="50"
-                          fill="none"
-                          stroke="#D97706"
-                          strokeWidth="10"
-                          strokeLinecap="round"
-                          strokeDasharray="314.16"
-                          strokeDashoffset={p.dash}
-                          className="transition-all duration-500"
-                        />
-                      </svg>
-                      <div className="absolute text-center">
-                        <p className="text-2xl font-extrabold tabular-nums leading-none">{p.score}</p>
-                        <p className="text-[11px] text-white/60 mt-1">/ {p.maxScore}</p>
-                      </div>
-                    </div>
-                    <div>
-                      <p className="text-base font-bold text-white">{p.tier}</p>
-                      <p className="text-xs text-white/70 mt-1 tabular-nums">{p.meta}</p>
-                      <span className="inline-block mt-2 text-[10px] bg-white/15 px-2 py-0.5 rounded text-amber-300">
-                        Aturan Balas ≤ 5 Menit
-                      </span>
-                    </div>
-                  </div>
+            const pillTone = (tone: 'success' | 'warning' | 'critical' | 'neutral') =>
+              tone === 'success'
+                ? 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]'
+                : tone === 'warning'
+                ? 'bg-amber-100 text-[#B45309] border border-amber-300'
+                : tone === 'critical'
+                ? 'bg-red-100 text-[#B91C1C] border border-red-200'
+                : 'bg-[#EBF4EE] text-[#143321] border border-[#D4E4D8]';
 
-                  <p className="text-xs text-white/60 pt-3 border-t border-white/10">
-                    Scorecard Bulanan Real: <strong className="text-white">{realScorecardTotal} Poin ({realScorecardCategory})</strong>
+            const firstName = (user.name || 'Sales').trim().split(/\s+/)[0];
+            const remainingItems = Math.max(0, totalTargetItems - hits);
+            const currentHour = new Date().getHours();
+            const scorecardTone = realScorecardTotal >= 80 ? 'success' : realScorecardTotal >= 40 ? 'warning' : 'critical';
+            const scStroke = realScorecardTotal >= 80 ? '#86EFAC' : realScorecardTotal >= 40 ? '#FBBF24' : '#FCA5A5';
+            const scRadius = 40;
+            const scCirc = 2 * Math.PI * scRadius;
+            const scOffset = scCirc * (1 - Math.min(100, Math.max(0, realScorecardTotal)) / 100);
+            const deadlineTone =
+              remainingItems === 0 ? 'success' : currentHour >= 17 ? 'critical' : currentHour >= 15 ? 'warning' : 'neutral';
+            const complaintItem = items.find((r) => r.id === 13);
+
+            return (
+            <div className="space-y-4 sm:space-y-5">
+              {/* Sapaan putih di BAWAH header (HANYA muncul di Tab Dashboard!) */}
+              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+                <div className="px-0.5">
+                  <h2 className="se-display text-2xl sm:text-[26px] font-extrabold tracking-tight leading-tight text-white md:text-[#0E291A] dark:md:text-[#EDF5EE]">
+                    {seDashboardTab === 'dashboard' ? `Halo, ${firstName}` : 'Laporan Harian'}
+                  </h2>
+                  <p className="text-xs sm:text-sm font-medium text-[#DCFCE7] md:text-[#4F6B59] dark:md:text-[#9CB4A3] mt-0.5">
+                    {seDashboardTab === 'dashboard'
+                      ? 'Semangat kejar target dan jaga SLA balas hari ini.'
+                      : 'Ringkasan scorecard bulanan & catatan keluhan hari ini.'}
                   </p>
                 </div>
 
-                <div className="lg:col-span-8 flex flex-col gap-4 md:gap-5">
-                  {/* 3 Kartu Ringkasan Sebaris di Mobile & Desktop (grid-cols-3) */}
-                  <div className="grid grid-cols-3 gap-2 sm:gap-3">
-                    <button
-                      type="button"
-                      onClick={() => openView('pipeline')}
-                      className="bg-white border border-warmborder hover:border-terracotta rounded-2xl p-2.5 sm:p-4 shadow-sm flex flex-col justify-between text-left cursor-pointer transition-colors min-w-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs font-bold text-warmmuted truncate">
-                          <span className="sm:hidden">Lead Baru</span>
-                          <span className="hidden sm:inline">{activePeriodData.leadCardTitle}</span>
-                        </p>
-                        <p className="text-base sm:text-2xl font-extrabold tabular-nums text-espresso mt-1 truncate">
-                          {activePeriodData.leadsCount}
-                          <span className="text-[10px] sm:text-xs font-normal text-warmmuted">
-                            /{activePeriodData.leadsTarget}
-                          </span>
-                        </p>
-                      </div>
-                      <p className="text-[9px] sm:text-[11px] font-semibold text-olive mt-2 pt-1.5 border-t border-warmborder/60 truncate">
-                        {activePeriodData.leadsSubtext}
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openView('pipeline')}
-                      className="bg-white border border-warmborder hover:border-terracotta rounded-2xl p-2.5 sm:p-4 shadow-sm flex flex-col justify-between text-left cursor-pointer transition-colors min-w-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs font-bold text-warmmuted truncate">
-                          <span className="sm:hidden">BANT ≥ 7</span>
-                          <span className="hidden sm:inline">Prospek BANT ≥ 7 &amp; Hot</span>
-                        </p>
-                        <p className="text-base sm:text-2xl font-extrabold tabular-nums text-terracotta mt-1 truncate">
-                          {seRealData?.metrics?.qualifiedProspectsCount ?? 0}
-                          <span className="hidden sm:inline text-sm font-bold"> Prospek</span>
-                        </p>
-                      </div>
-                      <p className="text-[9px] sm:text-[11px] font-semibold text-warmmuted mt-2 pt-1.5 border-t border-warmborder/60 truncate">
-                        {seRealData?.metrics?.hotProspectsCount ?? 0} Hot · {seRealData?.metrics?.warmProspectsCount ?? 0} Warm
-                      </p>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => openView('pipeline')}
-                      className="bg-white border border-warmborder hover:border-terracotta rounded-2xl p-2.5 sm:p-4 shadow-sm flex flex-col justify-between text-left cursor-pointer transition-colors min-w-0"
-                    >
-                      <div className="min-w-0">
-                        <p className="text-[10px] sm:text-xs font-bold text-warmmuted truncate">
-                          <span className="sm:hidden">WA &amp; SLA</span>
-                          <span className="hidden sm:inline">Interaksi WA &amp; SLA ≤ 5m</span>
-                        </p>
-                        <p className="text-base sm:text-2xl font-extrabold tabular-nums text-espresso mt-1 truncate">
-                          {seRealData?.metrics?.totalWaInteractions ?? 0}
-                          <span className="text-[10px] sm:text-xs font-semibold text-olive">
-                            {' '}· {seRealData?.metrics?.waSlaCompliancePercent ?? 100}%
-                          </span>
-                        </p>
-                      </div>
-                      <p className="text-[9px] sm:text-[11px] font-semibold text-warmmuted mt-2 pt-1.5 border-t border-warmborder/60 flex items-center justify-between gap-1 min-w-0">
-                        <span className="hidden sm:inline truncate">
-                          {seRealData?.metrics?.waInboundMessages ?? 0} Masuk · {seRealData?.metrics?.waOutboundMessages ?? 0} Balas
-                        </span>
-                        <span
-                          className={`px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-extrabold truncate ${
-                            seRealData?.metrics?.waConnectionStatus === 'CONNECTED'
-                              ? 'bg-lime-100 text-olive'
-                              : 'bg-rose-100 text-rose-700'
-                          }`}
-                        >
-                          {seRealData?.metrics?.waConnectionStatus === 'CONNECTED'
-                            ? 'WA Aktif'
-                            : 'WA Putus'}
-                        </span>
-                      </p>
-                    </button>
-                  </div>
-
-                  <div className="bg-white border border-warmborder rounded-2xl p-5 flex-1 flex flex-col justify-between shadow-sm">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-wider text-warmmuted">
-                          Closing Terverifikasi (Net Sales Real dari Pipeline)
-                        </p>
-                        <p className="text-2xl font-extrabold tabular-nums text-espresso mt-1">
-                          {rupiah(seRealData?.metrics?.netSalesRevenueIdr ?? 0)}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-amber-50 text-terracotta border border-amber-200">
-                          Potensi Pipeline Aktif: {rupiah(seRealData?.metrics?.activePipelineValueIdr ?? 0)} (
-                          {seRealData?.metrics?.totalValidLeadsCount ?? 0} Lead)
-                        </span>
-                        <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-lime-100 text-olive">
-                          {Math.min(
-                            100,
-                            Math.round(
-                              ((seRealData?.metrics?.netSalesRevenueIdr ?? 0) /
-                                (seRealData?.metrics?.monthlyTargetRevenueIdr || 1700000000)) *
-                                100
-                            )
-                          )}
-                          % Target Omzet
-                        </span>
-                      </div>
-                    </div>
-                    <div className="mt-4 h-2.5 rounded-full bg-sandstone overflow-hidden">
-                      <div
-                        className="h-full bg-terracotta rounded-full transition-all duration-300"
-                        style={{
-                          width: `${Math.min(
-                            100,
-                            Math.round(
-                              ((seRealData?.metrics?.netSalesRevenueIdr ?? 0) /
-                                (seRealData?.metrics?.monthlyTargetRevenueIdr || 1700000000)) *
-                                100
-                            )
-                          )}%`,
-                        }}
-                      ></div>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-warmborder flex flex-wrap items-center justify-between gap-2 text-xs text-warmmuted">
-                      <span>
-                        <strong className="text-espresso">{seRealData?.metrics?.totalValidLeadsCount ?? 0}</strong> Lead Valid ·{' '}
-                        <strong className="text-espresso">{seRealData?.metrics?.qualifiedProspectsCount ?? 0}</strong> Terkualifikasi (BANT ≥ 7) ·{' '}
-                        <strong className="text-espresso">{seRealData?.metrics?.visitsCount ?? 0}</strong> Kunjungan ·{' '}
-                        <strong className="text-espresso">{seRealData?.metrics?.bookingsCount ?? 0}</strong> Booking ·{' '}
-                        <strong className="text-espresso">{seRealData?.metrics?.netSalesCount ?? 0}</strong> Net Sales
-                        {(seRealData?.metrics?.needsCompletionLeadsCount ?? 0) > 0 && (
-                          <span className="text-terracotta font-semibold">
-                            {' '}· {seRealData?.metrics?.needsCompletionLeadsCount} Perlu Dilengkapi
-                          </span>
-                        )}
-                      </span>
+                {/* 2 Tab Glassmorphism (50/50, tanpa geser, klik saja) */}
+                <div
+                  role="tablist"
+                  aria-label="Menu Dashboard SE"
+                  className="se-glass-tab-bar grid grid-cols-2 gap-1 rounded-full p-1 w-full md:w-[330px] shrink-0"
+                >
+                  {(
+                    [
+                      { id: 'dashboard', label: 'Dashboard' },
+                      { id: 'laporan', label: 'Laporan Harian' },
+                    ] as const
+                  ).map((t) => {
+                    const active = seDashboardTab === t.id;
+                    return (
                       <button
+                        key={t.id}
                         type="button"
-                        onClick={() => openView('pipeline')}
-                        className="font-bold text-terracotta hover:underline cursor-pointer"
-                      >
-                        Buka Pipeline &amp; WA AI &rarr;
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </section>
-
-              {role === 'SE' && <OrgTeamCodeCard role="SE" />}
-
-              {/* Scorecard Bulanan */}
-              <section
-                id="scorecard-bulanan"
-                className="scroll-mt-24 bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm"
-              >
-                <div className="p-5 border-b border-warmborder flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2.5">
-                      <h2 className="text-base font-bold text-espresso">Scorecard Bulanan Berbobot (SOP Playbook §6.4)</h2>
-                      <span className="text-xs font-bold px-2.5 py-0.5 rounded-lg bg-amber-50 text-terracotta tabular-nums">
-                        {realScorecardTotal} Poin
-                      </span>
-                    </div>
-                    <p className="text-xs text-warmmuted mt-0.5">
-                      Dihitung otomatis dari data real database: Booking 35%, Net Sales 20%, Kunjungan 15%, Prospek 10%, Kepatuhan 10%, CRM &amp; SLA 5%, Referral 5%.
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold text-olive bg-lime-100 px-3 py-1 rounded-lg">
-                    Kategori: {realScorecardCategory}
-                  </span>
-                </div>
-
-                {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={realScorecardRows} />
-
-                {/* Desktop Table (>= md) */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-sandstone/70 border-b border-warmborder text-[11px] font-bold uppercase tracking-wider text-warmmuted">
-                        <th className="py-3 px-5">Komponen KPI</th>
-                        <th className="py-3 px-4">Bobot</th>
-                        <th className="py-3 px-4">Target</th>
-                        <th className="py-3 px-4">Realisasi SE (Otomatis)</th>
-                        <th className="py-3 px-5 text-right">Poin Capaian</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-warmborder text-sm">
-                      {realScorecardRows.map((s: any) => (
-                        <tr key={s.komponen} className="hover:bg-sandstone/40">
-                          <td className="py-3 px-5 font-semibold text-espresso">
-                            {s.komponen}
-                            <span className="block text-[11px] font-normal text-warmmuted">{s.note}</span>
-                          </td>
-                          <td className="py-3 px-4 font-bold text-terracotta tabular-nums">{s.bobot}</td>
-                          <td className="py-3 px-4 text-xs text-warmmuted">{s.target}</td>
-                          <td className="py-3 px-4 text-xs font-medium text-espresso">{s.capaian}</td>
-                          <td className="py-3 px-5 text-right font-extrabold text-espresso tabular-nums">{s.poin}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-
-              {/* Laporan Harian 13 Item */}
-              <section
-                id="laporan-harian"
-                className="scroll-mt-24 bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm"
-              >
-                <div className="p-4 sm:p-5 border-b border-warmborder flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h2 className="text-sm sm:text-base font-extrabold text-espresso">
-                        Laporan Harian SE
-                      </h2>
-                      <span className="hidden sm:inline-block text-xs font-bold px-2.5 py-0.5 rounded-lg bg-amber-50 text-terracotta">
-                        {hits}/{items.filter((r) => r.targetNum !== null).length} Target Hit
-                      </span>
-                    </div>
-                    <p className="hidden sm:block text-xs text-warmmuted mt-0.5">
-                      Tersinkron otomatis dari Pipeline &amp; aktivitas SE di database PostgreSQL sales_os. Kirim sebelum pukul 18.00 WIB.
-                    </p>
-                  </div>
-
-                  <div className="grid grid-cols-4 sm:flex items-center gap-1.5 sm:gap-2">
-                    {[
-                      { key: 'all', label: 'Semua' },
-                      { key: 'outreach', label: 'Outreach' },
-                      { key: 'prospek', label: 'Prospek' },
-                      { key: 'closing', label: 'Closing' },
-                    ].map((f) => (
-                      <button
-                        key={f.key}
-                        onClick={() => setFilter(f.key as 'all' | Category)}
-                        className={`min-h-[38px] md:min-h-[36px] px-2 md:px-3 rounded-xl md:rounded-lg text-[11px] sm:text-xs font-bold shrink-0 cursor-pointer transition-all whitespace-nowrap ${
-                          filter === f.key ? 'bg-espresso text-white' : 'bg-sandstone text-warmmuted hover:text-espresso'
+                        role="tab"
+                        aria-selected={active}
+                        onClick={() => setSeDashboardTab(t.id)}
+                        className={`min-h-[42px] md:min-h-[38px] px-3 rounded-full text-xs sm:text-[13px] font-extrabold whitespace-nowrap transition cursor-pointer flex items-center justify-center gap-1.5 ${
+                          active
+                            ? 'bg-white text-[#0E291A] shadow-[0_4px_12px_rgba(14,41,26,0.14)] md:bg-[#143321] md:text-white'
+                            : 'text-white hover:bg-white/14 md:text-[#143321] md:hover:bg-white/65'
                         }`}
                       >
-                        {f.label}
+                        <span>{t.label}</span>
+                        {t.id === 'laporan' && remainingItems > 0 && (
+                          <span
+                            className={`inline-flex min-w-[20px] h-[19px] items-center justify-center rounded-full px-1 text-[10px] font-black tabular-nums ${
+                              active
+                                ? currentHour >= 17
+                                  ? 'bg-[#DC2626] text-white'
+                                  : 'bg-amber-200 text-[#92400E] md:bg-[#C6F3D5] md:text-[#0E291A]'
+                                : currentHour >= 17
+                                ? 'bg-[#DC2626] text-white'
+                                : 'bg-white/90 text-[#92400E] md:bg-amber-100 md:text-[#B45309]'
+                            }`}
+                          >
+                            {remainingItems}
+                          </span>
+                        )}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
+              </div>
 
-                {/* Mobile Card List (< md) */}
-                <SeMobileDailyReportList
-                  items={list}
-                  evalStatus={evalStatus}
-                  renderBadge={(status) => <StatusBadge status={status} />}
-                  onUpdateItem={updateItem}
-                  renderCustomRealisasi={renderActivityCounterControls}
-                />
+              {/* TAB 1: DASHBOARD (Ringkasan Murni + Urgensi Merah/Kuning/Hijau) */}
+              {seDashboardTab === 'dashboard' && (
+                <>
+                  {/* Tindakan Hari Ini (Mobile Priority Card) */}
+                  <SeMobileActionCard
+                    hits={hits}
+                    totalItems={totalTargetItems}
+                    onJumpToReport={() => setSeDashboardTab('laporan')}
+                    onExportReport={() => setIsExportReportModalOpen(true)}
+                  />
 
-                {/* Desktop Table (>= md) */}
-                <div className="hidden md:block overflow-x-auto">
-                  <table className="w-full text-left border-collapse">
-                    <thead>
-                      <tr className="bg-sandstone/70 border-b border-warmborder text-[11px] font-bold uppercase tracking-wider text-warmmuted">
-                        <th className="py-3 px-5 w-[30%]">Item Laporan</th>
-                        <th className="py-3 px-4 w-[10%]">Target</th>
-                        <th className="py-3 px-4 w-[26%]">Realisasi (Database Real)</th>
-                        <th className="py-3 px-4 w-[24%]">Catatan / Progres</th>
-                        <th className="py-3 px-4 w-[10%] text-right">Status</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-warmborder text-sm">
-                      {list.map((r) => (
-                        <tr key={r.id} className="hover:bg-sandstone/40">
-                          <td className="py-3 px-5 font-medium text-espresso">{r.item}</td>
-                          <td className="py-3 px-4 text-xs font-semibold text-warmmuted tabular-nums">{r.target}</td>
-                          <td className="py-3 px-4">
-                            {[2, 4, 5].includes(r.id) ? (
-                              <div className="p-2 rounded-lg border border-warmborder bg-sandstone/60 space-y-1.5">
-                                <div className="flex items-center justify-between text-xs font-extrabold text-espresso tabular-nums">
-                                  <span>{r.realisasi}</span>
-                                  <span className="text-[10px] font-semibold text-terracotta uppercase">
-                                    {[4, 5].includes(r.id) ? 'Auto + Input DB' : 'Input DB'}
-                                  </span>
-                                </div>
-                                {renderActivityCounterControls(r)}
-                              </div>
-                            ) : (
-                              <div className="min-h-9 px-3 py-1.5 rounded-lg border border-warmborder bg-sandstone/60 flex items-center justify-between gap-2 text-xs font-extrabold text-espresso tabular-nums">
-                                <span>{r.realisasi}</span>
-                                <span className="text-[10px] font-semibold text-warmmuted uppercase shrink-0">Auto DB</span>
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-4">
-                            <input
-                              value={r.catatan}
-                              placeholder="Catatan / hambatan..."
-                              onChange={(e) => updateItem(r.id, 'catatan', e.target.value)}
-                              className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white focus:border-terracotta focus:outline-none text-xs"
+                  {/* Top Split KPI Card & Monthly Revenue */}
+                  <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-5">
+                    <div className="lg:col-span-4 se-m3-hero text-white rounded-[26px] p-5 sm:p-6 flex flex-col justify-between shadow-[0_14px_34px_rgba(14,41,26,0.16)]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-[#86EFAC]">
+                          {p.label}
+                        </span>
+                        <div className="inline-flex rounded-full bg-white/12 p-0.5">
+                          {(['harian', 'minggu', 'bulan'] as PeriodKey[]).map((pr) => (
+                            <button
+                              key={pr}
+                              onClick={() => setPeriod(pr)}
+                              className={`min-h-[34px] md:min-h-0 px-3 py-1.5 md:px-2.5 md:py-1 text-xs rounded-full transition-all cursor-pointer ${
+                                period === pr
+                                  ? 'bg-[#C6F3D5] text-[#0E291A] font-extrabold shadow-xs'
+                                  : 'text-white/85 font-medium hover:text-white'
+                              }`}
+                            >
+                              {pr.charAt(0).toUpperCase() + pr.slice(1)}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="my-4 sm:my-5 flex items-center gap-4 sm:gap-5">
+                        <div className="relative size-22 sm:size-28 shrink-0 grid place-items-center">
+                          <svg viewBox="0 0 120 120" className="size-22 sm:size-28 -rotate-90">
+                            <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="10" />
+                            <circle
+                              cx="60"
+                              cy="60"
+                              r="50"
+                              fill="none"
+                              stroke={gaugeStroke}
+                              strokeWidth="10"
+                              strokeLinecap="round"
+                              strokeDasharray="314.16"
+                              strokeDashoffset={p.dash}
+                              className="transition-all duration-500"
                             />
-                          </td>
-                          <td className="py-3 px-4 text-right">
-                            <StatusBadge status={evalStatus(r)} />
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                          </svg>
+                          <div className="absolute text-center">
+                            <p className="se-display text-2xl font-extrabold tabular-nums leading-none text-white">{p.score}</p>
+                            <p className="text-[11px] text-white/75 mt-1">/ {p.maxScore}</p>
+                          </div>
+                        </div>
+                        <div>
+                          <p className="text-base font-bold text-white">{p.tier}</p>
+                          <p className="text-xs text-white/80 mt-1 tabular-nums">{p.meta}</p>
+                          <span className="inline-block mt-2 text-[10px] bg-white/16 px-2.5 py-0.5 rounded-full text-[#C6F3D5] font-semibold">
+                            Aturan Balas &le; 5 Menit
+                          </span>
+                        </div>
+                      </div>
 
-                <div className="p-3.5 sm:p-4 bg-sandstone/60 border-t border-warmborder grid grid-cols-2 sm:flex sm:flex-wrap items-center justify-between gap-2.5 sm:gap-3">
+                      <p className="text-xs text-white/80 pt-3 border-t border-white/15">
+                        Scorecard Bulanan Real: <strong className="text-white">{realScorecardTotal} Poin ({realScorecardCategory})</strong>
+                      </p>
+                    </div>
+
+                    <div className="lg:col-span-8 flex flex-col gap-4 md:gap-5">
+                      {/* 3 Kartu Ringkasan dengan Urgensi Merah/Kuning/Hijau */}
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 sm:gap-3">
+                        <button
+                          type="button"
+                          onClick={() => openView('pipeline')}
+                          className="col-span-2 sm:col-span-1 se-clay-tile rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between text-left cursor-pointer transition hover:-translate-y-0.5 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="text-[11px] sm:text-xs font-bold text-warmmuted truncate">
+                              {activePeriodData.leadCardTitle}
+                            </p>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${pillTone(leadTone)}`}>
+                              {leadPct}%
+                            </span>
+                          </div>
+                          <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
+                            {activePeriodData.leadsCount}
+                            <span className="text-xs font-normal text-warmmuted">
+                              /{activePeriodData.leadsTarget}
+                            </span>
+                          </p>
+                          <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
+                            {activePeriodData.leadsSubtext}
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => openView('pipeline')}
+                          className="se-clay-tile rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between text-left cursor-pointer transition hover:-translate-y-0.5 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="text-[11px] sm:text-xs font-bold text-warmmuted truncate">BANT &ge; 7</p>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${pillTone(hotCnt > 0 ? 'warning' : 'neutral')}`}>
+                              {hotCnt} Hot
+                            </span>
+                          </div>
+                          <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
+                            {seRealData?.metrics?.qualifiedProspectsCount ?? 0}
+                          </p>
+                          <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
+                            {seRealData?.metrics?.warmProspectsCount ?? 0} Warm
+                          </p>
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => openView('pipeline')}
+                          className="se-clay-tile rounded-2xl p-3.5 sm:p-4 flex flex-col justify-between text-left cursor-pointer transition hover:-translate-y-0.5 min-w-0"
+                        >
+                          <div className="flex items-center justify-between gap-1.5">
+                            <p className="text-[11px] sm:text-xs font-bold text-warmmuted truncate">WA &amp; SLA</p>
+                            <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${pillTone(waOk ? 'success' : 'critical')}`}>
+                              {waOk ? 'Aktif' : 'Putus'}
+                            </span>
+                          </div>
+                          <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
+                            {seRealData?.metrics?.totalWaInteractions ?? 0}
+                            <span className="text-xs font-semibold text-warmmuted"> · {seRealData?.metrics?.waSlaCompliancePercent ?? 100}%</span>
+                          </p>
+                          <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
+                            {seRealData?.metrics?.waInboundMessages ?? 0} Masuk · {seRealData?.metrics?.waOutboundMessages ?? 0} Balas
+                          </p>
+                        </button>
+                      </div>
+
+                      {/* Ringkasan Closing Terverifikasi (Ringkas & Bersih) */}
+                      <div className="se-clay-card rounded-[24px] p-4 sm:p-5 flex-1 flex flex-col justify-between gap-3.5">
+                        <div className="flex flex-wrap items-start justify-between gap-2.5">
+                          <div>
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-warmmuted">
+                              Closing Bulan Ini (Net Sales Real)
+                            </p>
+                            <p className="se-display text-2xl sm:text-3xl font-extrabold tabular-nums text-espresso mt-1">
+                              {rupiah(netSalesIdr)}
+                            </p>
+                          </div>
+                          <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${pillTone(revTone)}`}>
+                            {revPct}% Target
+                          </span>
+                        </div>
+
+                        <div className="h-2.5 rounded-full bg-[#EBF4EE] overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all duration-300 ${
+                              revTone === 'success' ? 'bg-[#16A34A]' : revTone === 'warning' ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
+                            }`}
+                            style={{ width: `${Math.max(revPct > 0 ? 6 : 0, revPct)}%` }}
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-4 gap-2 text-center pt-1">
+                          <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
+                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.totalValidLeadsCount ?? 0}</p>
+                            <p className="text-[10px] font-semibold text-warmmuted">Lead</p>
+                          </div>
+                          <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
+                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.visitsCount ?? 0}</p>
+                            <p className="text-[10px] font-semibold text-warmmuted">Survei</p>
+                          </div>
+                          <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
+                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.bookingsCount ?? 0}</p>
+                            <p className="text-[10px] font-semibold text-warmmuted">Booking</p>
+                          </div>
+                          <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
+                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.netSalesCount ?? 0}</p>
+                            <p className="text-[10px] font-semibold text-warmmuted">Closing</p>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warmborder/70">
+                          <span className="text-xs text-warmmuted">
+                            Potensi aktif: <strong className="text-espresso">{rupiah(seRealData?.metrics?.activePipelineValueIdr ?? 0)}</strong>
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openView('pipeline')}
+                              className="min-h-[38px] px-4 rounded-full bg-[#143321] text-white text-xs font-bold hover:bg-[#15803D] transition cursor-pointer"
+                            >
+                              Buka Pipeline
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+
+                  {/* Prioritas Perhatian (Merah / Kuning / Hijau) */}
+                  <section className="space-y-2.5">
+                    <div className="flex items-center justify-between px-0.5">
+                      <h3 className="text-sm font-extrabold text-espresso">Prioritas Perhatian</h3>
+                      <span className={`px-2.5 py-0.5 rounded-full text-xs font-bold tabular-nums ${pillTone(
+                        seUrgencyAlerts.some((a) => a.tone === 'critical') ? 'critical' : seUrgencyAlerts.length > 0 ? 'warning' : 'success'
+                      )}`}>
+                        {seUrgencyAlerts.length}
+                      </span>
+                    </div>
+                    {seUrgencyAlerts.length === 0 ? (
+                      <div className="flex items-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-[#143321]">
+                        <CheckCircle2 className="size-5 text-[#16A34A] shrink-0" aria-hidden="true" />
+                        <p className="text-xs sm:text-sm font-bold">Semua target &amp; koneksi WA aman.</p>
+                      </div>
+                    ) : (
+                      <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                        {seUrgencyAlerts.map((alert) => (
+                          <li
+                            key={alert.id}
+                            className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
+                              alert.tone === 'critical'
+                                ? 'border-red-200 bg-red-50 text-[#7F1D1D]'
+                                : 'border-amber-300 bg-amber-50 text-[#78350F]'
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <p className="text-xs sm:text-sm font-extrabold truncate">{alert.title}</p>
+                              <p className="text-[11px] opacity-85 line-clamp-1 mt-0.5">{alert.desc}</p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={alert.onClick}
+                              className={`min-h-[38px] shrink-0 rounded-full px-3.5 text-xs font-bold text-white cursor-pointer transition active:scale-95 ${
+                                alert.tone === 'critical' ? 'bg-[#DC2626] hover:bg-[#B91C1C]' : 'bg-[#B45309] hover:bg-[#92400E]'
+                              }`}
+                            >
+                              {alert.cta}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+
+                  {/* 1 Kartu Pintasan Menuju Laporan Harian & Scorecard */}
                   <button
                     type="button"
-                    onClick={async () => {
+                    onClick={() => setSeDashboardTab('laporan')}
+                    className="w-full se-clay-tile rounded-2xl p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition hover:-translate-y-0.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-bold text-warmmuted">Scorecard &amp; Laporan Harian</p>
+                      <p className="text-sm font-extrabold text-espresso mt-0.5 tabular-nums">
+                        {realScorecardTotal} Poin · {hits}/{totalTargetItems} target tercapai
+                      </p>
+                    </div>
+                    <span className="min-h-[40px] px-4 rounded-full bg-[#143321] text-white text-xs font-bold inline-flex items-center shrink-0">
+                      Buka
+                    </span>
+                  </button>
+                </>
+              )}
+
+              {/* TAB 2: LAPORAN HARIAN (Scorecard Estetik + Glass Chip + Tombol Detail, Keluhan Hari Ini, Kode SM ringkas) */}
+              {seDashboardTab === 'laporan' && (
+                <div className="space-y-4 sm:space-y-5">
+                  {/* ATAS: Card Scorecard Bulanan (Botanical Hero + Frosted Glass Gauge Chip) */}
+                  <section
+                    id="scorecard-bulanan"
+                    className="se-m3-hero relative overflow-hidden rounded-[28px] p-5 sm:p-6 text-white shadow-[0_18px_42px_rgba(14,41,26,0.20)] space-y-5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-wider text-[#86EFAC]">
+                          Scorecard Bulanan
+                        </p>
+                        <p className="text-xs text-white/80 mt-0.5">
+                          Evaluasi berbobot SOP Playbook §6.4
+                        </p>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                          scorecardTone === 'success'
+                            ? 'bg-[#C6F3D5] text-[#0E291A]'
+                            : scorecardTone === 'warning'
+                            ? 'bg-[#FDE68A] text-[#78350F]'
+                            : 'bg-[#FECACA] text-[#7F1D1D]'
+                        }`}
+                      >
+                        {realScorecardCategory}
+                      </span>
+                    </div>
+
+                    {/* Glass Score Panel (Elemen Glass #2 di layar ini, selaras R-10) */}
+                    <div className="se-glass-chip rounded-[24px] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4">
+                      <div className="relative size-24 shrink-0 self-center sm:self-auto grid place-items-center">
+                        <svg viewBox="0 0 96 96" className="size-24 -rotate-90" aria-hidden="true">
+                          <circle cx="48" cy="48" r={scRadius} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth="8" />
+                          <circle
+                            cx="48"
+                            cy="48"
+                            r={scRadius}
+                            fill="none"
+                            stroke={scStroke}
+                            strokeWidth="8"
+                            strokeLinecap="round"
+                            strokeDasharray={scCirc}
+                            strokeDashoffset={scOffset}
+                            className="transition-[stroke-dashoffset] duration-500 ease-out"
+                          />
+                        </svg>
+                        <div className="absolute inset-0 flex flex-col items-center justify-center">
+                          <span className="se-display text-2xl font-extrabold tabular-nums text-white leading-none">
+                            {realScorecardTotal}
+                          </span>
+                          <span className="text-[10px] font-semibold text-white/75 mt-1">/ 100</span>
+                        </div>
+                      </div>
+
+                      <div className="flex-1 min-w-0 space-y-2 text-center sm:text-left">
+                        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                              remainingItems === 0
+                                ? 'bg-[#C6F3D5] text-[#0E291A]'
+                                : deadlineTone === 'critical'
+                                ? 'bg-[#DC2626] text-white'
+                                : deadlineTone === 'warning'
+                                ? 'bg-[#F59E0B] text-[#0E291A]'
+                                : 'bg-white/18 text-white'
+                            }`}
+                          >
+                            {remainingItems === 0 ? 'Target Harian Selesai' : 'Batas 18.00 WIB'}
+                          </span>
+                          <span className="text-xs font-semibold text-[#DCFCE7] tabular-nums">
+                            {hits}/{totalTargetItems} item terisi
+                          </span>
+                        </div>
+                        <p className="text-xs leading-relaxed text-white/85">
+                          {remainingItems === 0
+                            ? 'Semua item laporan otomatis & manual hari ini sudah terpenuhi.'
+                            : `${remainingItems} item harian belum tercapai. Tekan Detail untuk mengecek mana yang sudah dan belum terisi.`}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Ringkasan 7 Komponen Scorecard (Compact Mini Meters) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                      {realScorecardRows.map((s: any) => {
+                        const bobotMax = parseFloat(String(s.bobot).replace(/[^0-9.]/g, '')) || 10;
+                        const poinVal = parseFloat(String(s.poin).replace(/[^0-9.]/g, '')) || 0;
+                        const pct = Math.min(100, Math.round((poinVal / Math.max(1, bobotMax)) * 100));
+                        return (
+                          <div key={s.komponen} className="rounded-2xl bg-white/8 border border-white/12 px-3 py-2.5 space-y-1.5">
+                            <div className="flex items-center justify-between gap-1.5">
+                              <span className="text-[11px] font-bold text-white/90 truncate">{s.komponen}</span>
+                              <span className="text-[10px] font-extrabold text-[#C6F3D5] tabular-nums shrink-0">{s.poin}</span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-white/15 overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${
+                                  pct >= 80 ? 'bg-[#86EFAC]' : pct >= 40 ? 'bg-[#FBBF24]' : 'bg-[#FCA5A5]'
+                                }`}
+                                style={{ width: `${Math.max(poinVal > 0 ? 10 : 0, pct)}%` }}
+                              />
+                            </div>
+                            <p className="text-[10px] text-white/65 truncate tabular-nums">Bobot {s.bobot}</p>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Tombol Detail (utama) + Export */}
+                    <div className="grid grid-cols-2 gap-2.5 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setIsSeReportDetailOpen(true)}
+                        className="min-h-[46px] px-4 rounded-full bg-[#C6F3D5] hover:bg-white text-[#0E291A] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
+                      >
+                        <span>Detail</span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-[#143321] text-white text-[10px] font-black tabular-nums">
+                          {hits}/{totalTargetItems}
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setIsExportReportModalOpen(true)}
+                        className="min-h-[46px] px-4 rounded-full bg-white/14 hover:bg-white/22 border border-white/28 text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
+                      >
+                        <Download className="size-4 shrink-0" aria-hidden="true" />
+                        <span>Export</span>
+                      </button>
+                    </div>
+                  </section>
+
+                  {/* 2. Rincian Laporan Harian (langsung di bawah Scorecard, di luar Detail) */}
+                  <SeDailyReportDetailPanel projectName={activeProject.nama} />
+
+                  {/* 3. Tim & Kode SE (di atas Keluhan, desain menarik + collapsible) */}
+                  <OrgTeamCodeCard role="SE" collapsible />
+
+                  {/* 4. Keluhan & Hambatan Hari Ini (2x2 preset grid, tanpa tumpuk 1 kolom) */}
+                  {(() => {
+                    const rawNote = complaintItem?.catatan || '';
+                    const isLoadingPlaceholder = rawNote.trim().toLowerCase().startsWith('memuat data real');
+                    const cleanNote = isLoadingPlaceholder ? '' : rawNote;
+                    const hasNote = Boolean(cleanNote.trim());
+                    const shortPresets = [
+                      { short: 'Aman & lancar', full: 'Aman & lancar sesuai target' },
+                      { short: 'Bantuan closing SM', full: 'Butuh bantuan closing SM' },
+                      { short: 'Materi promo baru', full: 'Butuh materi promo terbaru' },
+                      { short: 'Kendala cuaca', full: 'Kendala cuaca saat canvassing' },
+                    ];
+                    return (
+                      <section
+                        id="laporan-harian"
+                        className="se-clay-card rounded-[24px] p-4 sm:p-5 space-y-3.5"
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h3 className="se-display text-base font-extrabold text-espresso">
+                              Keluhan &amp; Hambatan
+                            </h3>
+                            <p className="text-xs text-warmmuted mt-0.5">
+                              Pilih cepat atau tulis kendala lapangan hari ini.
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+                              hasNote
+                                ? 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]'
+                                : 'bg-amber-100 text-[#B45309] border-amber-300'
+                            }`}
+                          >
+                            {hasNote ? 'Tercatat' : 'Belum diisi'}
+                          </span>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          {shortPresets.map((preset) => {
+                            const selected = cleanNote === preset.full;
+                            return (
+                              <button
+                                key={preset.short}
+                                type="button"
+                                onClick={() => complaintItem && updateItem(complaintItem.id, 'catatan', preset.full)}
+                                className={`min-h-[42px] px-3 rounded-xl text-xs font-bold border text-center transition active:scale-[0.97] cursor-pointer leading-tight ${
+                                  selected
+                                    ? 'bg-[#143321] text-white border-[#143321] shadow-xs'
+                                    : 'bg-[#F5FAF6] text-[#143321] border-[#D4E4D8] hover:bg-[#DCFCE7]'
+                                }`}
+                              >
+                                {preset.short}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <textarea
+                          rows={2}
+                          value={cleanNote}
+                          onChange={(e) => complaintItem && updateItem(complaintItem.id, 'catatan', e.target.value)}
+                          placeholder="Tulis kendala atau bantuan yang dibutuhkan dari SM..."
+                          className="w-full rounded-2xl border border-[#D4E4D8] bg-[#F5FAF6] px-3.5 py-2.5 text-sm text-[#0E291A] placeholder:text-[#6B8575] focus:bg-white focus:border-[#15803D] focus:outline-none resize-none"
+                        />
+
+                        <div className="flex items-center justify-between gap-2 pt-0.5">
+                          <span className="text-[11px] font-medium text-warmmuted">
+                            Tersimpan otomatis
+                          </span>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await fetchSeRealDashboard();
+                              setToast('Data Scorecard & Laporan Harian disinkronkan dari database!');
+                            }}
+                            className="min-h-[38px] px-3.5 rounded-full bg-[#EBF4EE] text-[#143321] border border-[#D4E4D8] text-xs font-extrabold inline-flex items-center gap-1.5 hover:bg-[#DCFCE7] cursor-pointer shrink-0"
+                          >
+                            <RefreshCw className="size-3.5" aria-hidden="true" />
+                            <span>Sinkronkan DB</span>
+                          </button>
+                        </div>
+                      </section>
+                    );
+                  })()}
+
+                  {/* Sheet/Modal Detail (12 Item rapi 2 blok + Checklist Playbook) */}
+                  <SeReportDetailSheet
+                    isOpen={isSeReportDetailOpen}
+                    onClose={() => setIsSeReportDetailOpen(false)}
+                    items={list}
+                    evalStatus={evalStatus}
+                    onUpdateItem={updateItem}
+                    renderCustomRealisasi={renderActivityCounterControls}
+                    onSyncDb={async () => {
                       await fetchSeRealDashboard();
-                      setToast('Data Laporan Harian & Scorecard disinkronkan dari database!');
+                      setToast('Data Laporan Harian disinkronkan dari database!');
                     }}
-                    className="min-h-[44px] sm:min-h-0 px-3 sm:px-0 rounded-xl sm:rounded-none bg-white sm:bg-transparent border sm:border-0 border-warmborder text-xs font-bold text-terracotta hover:text-espresso flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <RefreshCw className="size-3.5 shrink-0" />
-                    <span className="sm:hidden">Sinkronkan DB</span>
-                    <span className="hidden sm:inline">Sinkronkan Data Real Database</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsExportReportModalOpen(true)}
-                    className="min-h-[44px] sm:min-h-[40px] px-4 sm:px-5 rounded-xl bg-terracotta text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer shadow-sm hover:bg-terracotta/90"
-                  >
-                    <Download className="size-3.5 shrink-0" />
-                    <span>Export Laporan</span>
-                  </button>
+                    extraSections={<PlaybookDailyChecklist userEmail={user.email} />}
+                  />
                 </div>
-              </section>
-
-              {/* Checklist Kegiatan Harian Playbook */}
-              <PlaybookDailyChecklist userEmail={user.email} />
-
-              {/* Rincian Laporan Harian & Riwayat Aktivitas SE (Absen, GPS, Call, Canvassing, Lead) */}
-              <SeDailyReportDetailPanel projectName={activeProject.nama} />
-            </>
-          )}
+              )}
+            </div>
+            );
+          })()}
 
           {/* ========================================================================= */}
           {/* ROLE 2: TEAM LEADER (TL) DASHBOARD (AI SM/TL & HUMAN SUPERVISOR) */}
@@ -4600,33 +4954,37 @@ export default function App() {
 
                   {/* Filter Cluster & Status */}
                   <div className="flex items-center gap-2">
-                    <select
+                    <CustomDropdown
+                      ariaLabel="Filter Cluster"
                       value={clusterFilter}
-                      onChange={(e) => setClusterFilter(e.target.value)}
-                      className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-semibold text-espresso focus:outline-none"
-                    >
-                      <option value="all">Semua Cluster ({units.length})</option>
-                      {projectClusters.map((cl) => {
-                        const count = units.filter((u) => u.cluster === cl).length;
-                        return (
-                          <option key={cl} value={cl}>
-                            {cl} ({count} Unit)
-                          </option>
-                        );
-                      })}
-                    </select>
+                      onChange={setClusterFilter}
+                      variant="compact"
+                      className="min-w-[175px]"
+                      triggerClassName="bg-[#F5FAF6]"
+                      options={[
+                        { value: 'all', label: `Semua Cluster (${units.length})` },
+                        ...projectClusters.map((cl) => ({
+                          value: cl,
+                          label: `${cl} (${units.filter((u) => u.cluster === cl).length} Unit)`,
+                        })),
+                      ]}
+                    />
 
-                    <select
+                    <CustomDropdown
+                      ariaLabel="Filter Status Unit"
                       value={statusFilter}
-                      onChange={(e) => setStatusFilter(e.target.value)}
-                      className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-semibold text-espresso focus:outline-none"
-                    >
-                      <option value="all">Semua Status</option>
-                      <option value="tersedia">Tersedia</option>
-                      <option value="hold">Hold</option>
-                      <option value="booking">Booking</option>
-                      <option value="terjual">Terjual</option>
-                    </select>
+                      onChange={setStatusFilter}
+                      variant="compact"
+                      className="min-w-[140px]"
+                      triggerClassName="bg-[#F5FAF6]"
+                      options={[
+                        { value: 'all', label: 'Semua Status' },
+                        { value: 'tersedia', label: 'Tersedia' },
+                        { value: 'hold', label: 'Hold' },
+                        { value: 'booking', label: 'Booking' },
+                        { value: 'terjual', label: 'Terjual' },
+                      ]}
+                    />
                   </div>
                 </div>
 

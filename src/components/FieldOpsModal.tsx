@@ -44,6 +44,7 @@ import {
   loadPersistedState,
   savePersistedState,
 } from '../lib/navigation/router';
+import { CustomDropdown } from './ui/CustomDropdown';
 import type { CompanyProject } from '../lib/projects/projects-data';
 import type { RoleKey, UserProfile } from '../data';
 import type { SeActivityCategory, CallOutcome, GpsActivityType } from '../lib/field-ops/types';
@@ -1086,26 +1087,26 @@ export function FieldOpsModal({
   const outerClass =
     variant === 'page'
       ? 'w-full'
-      : 'fixed inset-0 z-50 overflow-y-auto bg-espresso/75 backdrop-blur-sm flex justify-center p-3 md:p-6 animate-in fade-in duration-200';
+      : 'fixed inset-0 z-50 overflow-y-auto bg-[#0E291A]/65 backdrop-blur-sm flex justify-center p-3 md:p-6 animate-in fade-in duration-200';
   const cardClass =
     variant === 'page'
-      ? 'bg-sandstone rounded-2xl border border-warmborder w-full flex flex-col overflow-hidden shadow-xs'
-      : 'bg-sandstone rounded-3xl shadow-2xl border border-warmborder w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden';
+      ? 'bg-[#F3F8F5] rounded-[28px] border border-[#143321]/10 w-full flex flex-col overflow-hidden shadow-[0_14px_34px_-22px_rgba(14,41,26,0.22)]'
+      : 'bg-[#F3F8F5] rounded-[28px] shadow-[0_24px_60px_-24px_rgba(14,41,26,0.45)] border border-[#143321]/12 w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden';
 
   return (
     <div className={outerClass}>
       <div className={cardClass}>
         {/* Header */}
-        <div className="px-4 py-4 sm:px-6 bg-white border-b border-warmborder flex items-start sm:items-center justify-between gap-3">
+        <div className="px-4 py-4 sm:px-6 bg-white/90 border-b border-[#143321]/10 flex items-start sm:items-center justify-between gap-3">
           <div className="flex items-start sm:items-center gap-3 min-w-0">
-            <div className="size-10 rounded-xl bg-terracotta text-white grid place-items-center font-extrabold shadow-xs shrink-0">
-              <Navigation className="size-5" />
+            <div className="size-10 rounded-2xl bg-[#143321] text-[#C6F3D5] grid place-items-center font-extrabold shadow-[0_6px_14px_-6px_rgba(14,41,26,0.5)] shrink-0">
+              <Navigation className="size-5" aria-hidden="true" />
             </div>
             <div className="min-w-0">
-              <h2 className="text-base sm:text-lg font-extrabold text-espresso leading-snug">
+              <h2 className="se-display text-base sm:text-lg font-extrabold text-[#0E291A] leading-snug">
                 Operasional Lapangan SE &amp; AI Guide
               </h2>
-              <p className="text-xs text-warmmuted mt-0.5 leading-relaxed">
+              <p className="text-xs text-[#4F6B59] mt-0.5 leading-relaxed">
                 {effectiveProjectName} · Absensi, Tracking GPS, Log Panggilan &amp; Panduan AI
               </p>
             </div>
@@ -1115,16 +1116,16 @@ export function FieldOpsModal({
             <button
               type="button"
               onClick={() => setIsRadarTracking((prev) => !prev)}
-              className={`min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-bold inline-flex items-center gap-2 transition-all cursor-pointer border ${
+              className={`min-h-[40px] px-3.5 py-1.5 rounded-full text-xs font-extrabold inline-flex items-center gap-2 transition-all cursor-pointer border ${
                 isRadarTracking
-                  ? 'bg-emerald-50 text-emerald-700 border-emerald-300 shadow-xs'
-                  : 'bg-sandstone text-stone-600 border-warmborder hover:bg-stone-200/60'
+                  ? 'bg-[#ECFDF3] text-[#14532D] border-[#16A34A]/35 shadow-[0_4px_12px_-6px_rgba(22,163,74,0.35)]'
+                  : 'bg-[#F5FAF6] text-[#4F6B59] border-[#143321]/12 hover:bg-[#EBF4EE]'
               }`}
               title="Aktifkan / Matikan Radar GPS Latar Belakang"
             >
               <span
                 className={`size-2.5 rounded-full ${
-                  isRadarTracking ? 'bg-emerald-500 animate-pulse' : 'bg-stone-400'
+                  isRadarTracking ? 'bg-[#16A34A] ring-4 ring-[#16A34A]/20' : 'bg-[#8AA092]'
                 }`}
               />
               <span className="hidden sm:inline">Radar GPS:</span>
@@ -1135,23 +1136,23 @@ export function FieldOpsModal({
               <button
                 onClick={onClose}
                 aria-label="Tutup Operasional Lapangan"
-                className="size-10 rounded-xl bg-sandstone hover:bg-warmborder text-espresso grid place-items-center transition-colors cursor-pointer shrink-0"
+                className="size-10 rounded-full bg-[#EBF4EE] hover:bg-[#DCFCE7] text-[#143321] grid place-items-center transition-colors cursor-pointer shrink-0 border border-[#143321]/10"
               >
-                <X className="size-5" />
+                <X className="size-5" aria-hidden="true" />
               </button>
             )}
           </div>
         </div>
 
-        {/* Navigation Tabs (Mobile-First Compact Grid / Strip) */}
-        <div className="px-3 sm:px-6 py-2.5 sm:py-3 bg-white border-b border-warmborder">
-          <div className={`grid gap-1.5 sm:flex sm:gap-2 ${hideAiGuide ? 'grid-cols-3' : 'grid-cols-4'}`}>
+        {/* Navigation Tabs (Glass Pill Bar, rapi tanpa badge sempit di mobile) */}
+        <div className="px-3 sm:px-6 py-2.5 bg-white/80 backdrop-blur-md border-b border-[#143321]/10">
+          <div className={`grid gap-1 rounded-full bg-[#EBF4EE] p-1 border border-[#D4E4D8] ${hideAiGuide ? 'grid-cols-3' : 'grid-cols-4'}`}>
             {[
-              { id: 'absen', label: 'Absensi', desktopLabel: 'Absensi Harian', icon: UserCheck, badge: 'GPS' },
-              { id: 'gps', label: 'GPS & Foto', desktopLabel: 'Tracking GPS & Foto', icon: MapPin, badge: 'Lapangan' },
-              { id: 'call', label: 'Log Call', desktopLabel: 'Log Panggilan', icon: PhoneCall, badge: 'Call' },
+              { id: 'absen', label: 'Absensi', desktopLabel: 'Absensi Harian', icon: UserCheck },
+              { id: 'gps', label: 'GPS & Foto', desktopLabel: 'Tracking GPS & Foto', icon: MapPin },
+              { id: 'call', label: 'Log Call', desktopLabel: 'Log Panggilan', icon: PhoneCall },
               ...(!hideAiGuide
-                ? [{ id: 'ai_guide', label: 'AI Guide', desktopLabel: 'AI Panduan Aktivitas SE', icon: Sparkles, badge: 'Platinum' }]
+                ? [{ id: 'ai_guide', label: 'AI Guide', desktopLabel: 'AI Panduan SE', icon: Sparkles }]
                 : []),
             ].map((tab) => {
               const Icon = tab.icon;
@@ -1159,27 +1160,17 @@ export function FieldOpsModal({
               return (
                 <button
                   key={tab.id}
+                  type="button"
                   onClick={() => setActiveTab(tab.id as typeof activeTab)}
-                  className={`min-h-[44px] px-2 sm:px-3.5 py-2 rounded-xl text-[11px] sm:text-xs font-bold flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 transition-all cursor-pointer whitespace-nowrap ${
+                  className={`min-h-[42px] px-2 sm:px-3.5 rounded-full text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap ${
                     isActive
-                      ? 'bg-espresso text-white shadow-xs'
-                      : 'bg-sandstone text-warmmuted hover:text-espresso'
+                      ? 'bg-[#143321] text-white shadow-xs'
+                      : 'text-[#143321] hover:bg-white/75'
                   }`}
                 >
-                  <Icon className="size-3.5 shrink-0" />
+                  <Icon className="size-3.5 shrink-0" aria-hidden="true" />
                   <span className="sm:hidden truncate">{tab.label}</span>
                   <span className="hidden sm:inline">{tab.desktopLabel}</span>
-                  <span
-                    className={`hidden sm:inline-block text-[9px] px-1.5 py-0.5 rounded font-extrabold uppercase ${
-                      tab.id === 'ai_guide'
-                        ? 'bg-amber-400 text-espresso'
-                        : isActive
-                        ? 'bg-white/20 text-white'
-                        : 'bg-white text-warmmuted'
-                    }`}
-                  >
-                    {tab.badge}
-                  </span>
                 </button>
               );
             })}
@@ -1187,46 +1178,52 @@ export function FieldOpsModal({
         </div>
 
         {/* Content Body */}
-        <div className="p-3.5 sm:p-6 pb-24 md:pb-6 overflow-y-auto flex-1 space-y-4 sm:space-y-6">
+        <div
+          className={
+            variant === 'page'
+              ? 'p-3.5 sm:p-5 space-y-4 sm:space-y-5'
+              : 'p-3.5 sm:p-6 pb-6 overflow-y-auto flex-1 space-y-4 sm:space-y-6'
+          }
+        >
           {/* TAB 1: ABSENSI HARIAN (PRESENSI MANDIRI SEMUA ROLE + MONITORING TIM SM/ADMIN) */}
           {activeTab === 'absen' && (
             <div className="space-y-4 sm:space-y-5">
               {/* KARTU PRESENSI MANDIRI (SE, SM, ADMIN, DIREKSI) */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white border border-warmborder flex flex-col xl:flex-row xl:items-center justify-between gap-3.5 sm:gap-4 shadow-xs">
+              <div className="se-m3-hero p-4 sm:p-5 rounded-[24px] text-white flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2">
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-olive">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#C6F3D5]">
                       Presensi Mandiri {userProfile?.roleLabel || userRole}
                     </span>
                     <span
-                      className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                      className={`se-glass-chip text-[10px] font-extrabold px-2.5 py-0.5 rounded-full ${
                         myTodayAttendance.status === 'HADIR'
-                          ? 'bg-emerald-100 text-emerald-800'
+                          ? '!bg-[#16A34A]/35 !border-[#86EFAC]/50 text-[#ECFDF3]'
                           : myTodayAttendance.status === 'SELESAI_TUGAS'
-                          ? 'bg-slate-100 text-slate-800'
-                          : 'bg-amber-100 text-amber-800'
+                          ? '!bg-white/20 !border-white/30 text-white'
+                          : '!bg-[#F59E0B]/30 !border-[#FCD34D]/55 text-[#FEF3C7]'
                       }`}
                     >
                       {myTodayAttendance.status === 'HADIR'
-                        ? '✓ Sudah Check-In'
+                        ? 'Sudah Check-In'
                         : myTodayAttendance.status === 'SELESAI_TUGAS'
-                        ? '✓ Selesai Tugas'
+                        ? 'Selesai Tugas'
                         : 'Belum Absen'}
                     </span>
                   </div>
-                  <h3 className="text-sm sm:text-base font-extrabold text-espresso mt-0.5 truncate">
+                  <h3 className="se-display text-base sm:text-lg font-extrabold text-white mt-1.5 truncate">
                     Presensi Hari Ini: {activeUserName}
                   </h3>
-                  <p className="text-xs text-warmmuted mt-0.5">
+                  <p className="text-xs text-[#DCECE1] mt-1 leading-relaxed">
                     {myTodayAttendance.checkInTime ? `Masuk: ${myTodayAttendance.checkInTime}` : 'Belum Check-In'} ·{' '}
                     {myTodayAttendance.checkOutTime ? `Pulang: ${myTodayAttendance.checkOutTime}` : 'Belum Check-Out'}
                     {liveGpsInfo ? ` · GPS: ${liveGpsInfo.streetAddress}` : ''}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 w-full xl:w-auto shrink-0">
-                  <label className="min-h-[40px] px-3 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-espresso border border-warmborder text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0">
-                    <Camera className="size-4 text-terracotta shrink-0" />
-                    <span>{photoProofUrl ? 'Foto Terlampir ✓' : 'Lampirkan Foto'}</span>
+                  <label className="se-glass-chip min-h-[44px] px-3.5 py-2 rounded-full hover:bg-white/20 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition">
+                    <Camera className="size-4 text-[#C6F3D5] shrink-0" aria-hidden="true" />
+                    <span>{photoProofUrl ? 'Foto Terlampir' : 'Lampirkan Foto'}</span>
                     <input
                       type="file"
                       accept="image/*"
@@ -1237,38 +1234,38 @@ export function FieldOpsModal({
                   </label>
                   <button
                     onClick={handleCheckIn}
-                    className="min-h-[40px] px-3.5 py-2 rounded-xl bg-olive text-white text-xs font-bold hover:bg-olive/90 cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-xs whitespace-nowrap shrink-0"
+                    className="min-h-[44px] px-4 py-2 rounded-full bg-[#C6F3D5] text-[#0E291A] text-xs font-extrabold hover:bg-[#DCFCE7] cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-[0_8px_18px_-8px_rgba(198,243,213,0.65)] whitespace-nowrap shrink-0 transition"
                   >
-                    <CheckCircle2 className="size-4 shrink-0" />
+                    <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" />
                     <span>Check-In GPS ({userRole})</span>
                   </button>
                   <button
                     onClick={handleCheckOut}
-                    className="min-h-[44px] px-2 sm:px-4 py-2 rounded-xl bg-espresso text-white text-[11px] sm:text-xs font-bold hover:bg-espresso/90 cursor-pointer inline-flex items-center justify-center gap-1 sm:gap-1.5 whitespace-nowrap"
+                    className="se-glass-chip min-h-[44px] px-4 py-2 rounded-full !bg-white/14 hover:!bg-white/24 !border-white/28 text-white text-xs font-bold cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 transition"
                   >
-                    <Clock className="size-3.5 sm:size-4 shrink-0" />
+                    <Clock className="size-4 shrink-0" aria-hidden="true" />
                     <span>Check-Out</span>
                   </button>
                 </div>
               </div>
 
               {photoProofUrl && (
-                <div className="p-3 rounded-2xl bg-white border border-warmborder flex items-center gap-3">
+                <div className="se-clay-card p-3.5 flex items-center gap-3">
                   <img
                     src={photoProofUrl}
                     alt="Pratinjau Bukti Foto Kunjungan"
-                    className="size-16 rounded-xl object-cover border border-warmborder shrink-0"
+                    className="size-16 rounded-2xl object-cover border border-[#143321]/12 shrink-0"
                   />
                   <div className="text-xs min-w-0 flex-1">
-                    <p className="font-bold text-espresso">Bukti Foto Lapangan Siap Dikirim</p>
-                    <p className="text-warmmuted">
+                    <p className="font-extrabold text-[#0E291A]">Bukti Foto Lapangan Siap Dikirim</p>
+                    <p className="text-[#4F6B59] mt-0.5">
                       Akan tersimpan bersama koordinat GPS saat Anda menekan Check-In atau Rekam Titik GPS.
                     </p>
                   </div>
                   <button
                     type="button"
                     onClick={() => setPhotoProofUrl(null)}
-                    className="min-h-[44px] px-3 rounded-xl bg-rose-50 text-rose-700 text-xs font-bold cursor-pointer"
+                    className="min-h-[40px] px-3.5 rounded-full bg-[#FEF2F2] text-[#B91C1C] border border-[#FECACA] text-xs font-extrabold cursor-pointer shrink-0 hover:bg-[#FEE2E2] transition"
                   >
                     Hapus
                   </button>
@@ -1278,21 +1275,21 @@ export function FieldOpsModal({
               {/* JIKA MANAGER (SM / ADMIN): TAMPILKAN QUICK RADAR SE + REKAP ABSENSI TIM SE */}
               {isManager && (
                 <>
-                  <div className="p-3.5 sm:p-4 rounded-2xl bg-gradient-to-r from-[#1c1917] to-[#3F2B20] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-xs">
+                  <div className="p-4 rounded-[22px] bg-gradient-to-r from-[#0E291A] to-[#1E5134] text-white flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-[0_14px_30px_-16px_rgba(14,41,26,0.55)] border border-[#16A34A]/20">
                     <div className="flex items-center gap-3">
-                      <div className="size-10 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
-                        <Radio className="size-5 text-amber-300 animate-pulse" />
+                      <div className="size-11 rounded-2xl bg-white/12 border border-white/18 flex items-center justify-center shrink-0">
+                        <Radio className="size-5 text-[#C6F3D5]" aria-hidden="true" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <h4 className="text-xs sm:text-sm font-extrabold text-white">
                             Radar Lapangan Live Tim SE
                           </h4>
-                          <span className="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-extrabold border border-emerald-400/30">
+                          <span className="se-glass-chip px-2.5 py-0.5 rounded-full !bg-[#16A34A]/30 !border-[#86EFAC]/45 text-[#ECFDF3] text-[10px] font-extrabold">
                             {teamLiveMarkers.filter((m) => m.isOnline).length}/{teamLiveMarkers.length} SE Aktif
                           </span>
                         </div>
-                        <p className="text-[11px] text-stone-300 mt-0.5">
+                        <p className="text-[11px] text-[#DCECE1] mt-0.5">
                           Pantau posisi koordinat live seluruh SE binaan di peta radar dan pergerakan kanvasing mereka.
                         </p>
                       </div>
@@ -1300,9 +1297,9 @@ export function FieldOpsModal({
                     <button
                       type="button"
                       onClick={() => setActiveTab('gps')}
-                      className="min-h-[40px] px-3.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#1c1917] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap self-start sm:self-auto"
+                      className="min-h-[42px] px-4 py-2 rounded-full bg-[#C6F3D5] hover:bg-[#DCFCE7] text-[#0E291A] text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs whitespace-nowrap self-start lg:self-auto transition"
                     >
-                      <MapPin className="size-3.5" />
+                      <MapPin className="size-3.5" aria-hidden="true" />
                       <span>Buka Peta Radar Live SE</span>
                     </button>
                   </div>
@@ -1342,22 +1339,22 @@ export function FieldOpsModal({
                     : 'Belum';
                 return (
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="p-3.5 rounded-2xl bg-white border border-warmborder">
-                      <p className="text-[11px] font-bold text-warmmuted uppercase">Jam Masuk Hari Ini</p>
-                      <p className="text-lg font-extrabold text-olive mt-0.5">{fmtTime(firstIn?.created_at)}</p>
-                      <p className="text-[11px] text-warmmuted truncate">{firstIn?.location_label || 'Belum check-in'}</p>
+                    <div className="se-clay-tile p-4">
+                      <p className="text-[11px] font-extrabold text-[#4F6B59] uppercase tracking-wide">Jam Masuk Hari Ini</p>
+                      <p className="se-display text-lg font-extrabold text-[#15803D] mt-1">{fmtTime(firstIn?.created_at)}</p>
+                      <p className="text-[11px] text-[#4F6B59] truncate mt-0.5">{firstIn?.location_label || 'Belum check-in'}</p>
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-white border border-warmborder">
-                      <p className="text-[11px] font-bold text-warmmuted uppercase">Jam Keluar Hari Ini</p>
-                      <p className="text-lg font-extrabold text-espresso mt-0.5">{fmtTime(lastOut?.created_at)}</p>
-                      <p className="text-[11px] text-warmmuted truncate">{lastOut?.location_label || 'Belum check-out'}</p>
+                    <div className="se-clay-tile p-4">
+                      <p className="text-[11px] font-extrabold text-[#4F6B59] uppercase tracking-wide">Jam Keluar Hari Ini</p>
+                      <p className="se-display text-lg font-extrabold text-[#0E291A] mt-1">{fmtTime(lastOut?.created_at)}</p>
+                      <p className="text-[11px] text-[#4F6B59] truncate mt-0.5">{lastOut?.location_label || 'Belum check-out'}</p>
                     </div>
-                    <div className="p-3.5 rounded-2xl bg-white border border-warmborder">
-                      <p className="text-[11px] font-bold text-warmmuted uppercase">Status Kehadiran Akun</p>
-                      <p className="text-lg font-extrabold text-terracotta mt-0.5">
+                    <div className="se-clay-tile p-4">
+                      <p className="text-[11px] font-extrabold text-[#4F6B59] uppercase tracking-wide">Status Kehadiran Akun</p>
+                      <p className={`se-display text-lg font-extrabold mt-1 ${firstIn ? (lastOut ? 'text-[#143321]' : 'text-[#15803D]') : 'text-[#B45309]'}`}>
                         {firstIn ? (lastOut ? 'Selesai Tugas' : 'Sedang Bertugas') : 'Belum Absen'}
                       </p>
-                      <p className="text-[11px] text-warmmuted truncate">Akun: {userEmail}</p>
+                      <p className="text-[11px] text-[#4F6B59] truncate mt-0.5">Akun: {userEmail}</p>
                     </div>
                   </div>
                 );
@@ -1365,19 +1362,19 @@ export function FieldOpsModal({
 
               {/* Filter SE untuk SM/TL */}
               {isManager && (
-                <div className="p-3.5 rounded-xl bg-sandstone border border-warmborder flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="font-bold text-espresso flex items-center gap-1.5">
-                    <UserCheck className="size-4 text-olive" /> Filter Personel:
+                <div className="se-clay-card p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="font-extrabold text-[#0E291A] flex items-center gap-1.5">
+                    <UserCheck className="size-4 text-[#15803D]" aria-hidden="true" /> Filter Personel:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {['SEMUA', ...Array.from(new Set(attendanceList.map((a) => a.seName)))].map((name) => (
                       <button
                         key={name}
                         onClick={() => setSelectedSeFilter(name)}
-                        className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                        className={`min-h-[36px] px-3.5 py-1 rounded-full font-bold transition-colors cursor-pointer ${
                           selectedSeFilter === name
-                            ? 'bg-espresso text-white shadow-xs'
-                            : 'bg-white text-warmmuted hover:text-espresso border border-warmborder'
+                            ? 'bg-[#143321] text-white shadow-xs'
+                            : 'bg-[#F5FAF6] text-[#143321] hover:bg-[#DCFCE7] border border-[#143321]/12'
                         }`}
                       >
                         {name === 'SEMUA' ? 'Semua Tim' : name}
@@ -1388,35 +1385,43 @@ export function FieldOpsModal({
               )}
 
               {/* Mobile Reflow Cards (< md) */}
-              <div className="md:hidden space-y-2.5">
-                {attendanceList
-                  .filter((att) => selectedSeFilter === 'SEMUA' || att.seName === selectedSeFilter)
-                  .map((att) => (
-                  <div key={att.id} className="p-4 rounded-2xl bg-white border border-warmborder space-y-2 text-xs">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-extrabold text-espresso">{att.seName}</span>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-extrabold ${
-                          att.status === 'HADIR' ? 'bg-lime-100 text-olive' : 'bg-amber-100 text-terracotta'
-                        }`}
-                      >
-                        {att.status}
-                      </span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 text-[11px] bg-sandstone/40 p-2.5 rounded-xl">
-                      <div>
-                        <span className="text-warmmuted block">Masuk:</span>
-                        <strong className="text-olive">{att.checkInAt || '-'}</strong>
+              {(() => {
+                const filteredAttendance = attendanceList.filter(
+                  (att) => selectedSeFilter === 'SEMUA' || att.seName === selectedSeFilter
+                );
+                if (filteredAttendance.length === 0) return null;
+                return (
+                  <div className="md:hidden space-y-2.5">
+                    {filteredAttendance.map((att) => (
+                      <div key={att.id} className="se-clay-tile p-4 space-y-2.5 text-xs">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-extrabold text-[#0E291A]">{att.seName}</span>
+                          <span
+                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                              att.status === 'HADIR'
+                                ? 'bg-[#ECFDF3] text-[#15803D] border-[#16A34A]/30'
+                                : 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/35'
+                            }`}
+                          >
+                            {att.status}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] bg-[#F5FAF6] border border-[#143321]/8 p-2.5 rounded-xl">
+                          <div>
+                            <span className="text-[#4F6B59] block">Masuk:</span>
+                            <strong className="text-[#15803D]">{att.checkInAt || '-'}</strong>
+                          </div>
+                          <div>
+                            <span className="text-[#4F6B59] block">Pulang:</span>
+                            <strong className="text-[#0E291A]">{att.checkOutAt || 'Belum'}</strong>
+                          </div>
+                        </div>
+                        <p className="text-[11px] text-[#4F6B59]">{att.notes}</p>
                       </div>
-                      <div>
-                        <span className="text-warmmuted block">Pulang:</span>
-                        <strong className="text-espresso">{att.checkOutAt || 'Belum'}</strong>
-                      </div>
-                    </div>
-                    <p className="text-[11px] text-warmmuted">{att.notes}</p>
+                    ))}
                   </div>
-                ))}
-              </div>
+                );
+              })()}
 
               {/* Desktop Table (>= md) */}
               <div className="hidden md:block bg-white rounded-2xl border border-warmborder overflow-hidden">
@@ -1494,20 +1499,17 @@ export function FieldOpsModal({
                     </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    <CustomDropdown
+                      variant="compact"
+                      ariaLabel="Filter SE rute harian"
                       value={stravaSeEmail}
-                      onChange={(e) => setStravaSeEmail(e.target.value)}
-                      className="px-2.5 py-1.5 rounded-lg bg-white/10 border border-white/15 text-xs font-semibold text-white outline-none"
-                    >
-                      <option value="ALL" className="text-espresso">
-                        Semua SE (Multi-Warna)
-                      </option>
-                      {seMembers.map((m) => (
-                        <option key={m.email} value={m.email.toLowerCase()} className="text-espresso">
-                          {m.name}
-                        </option>
-                      ))}
-                    </select>
+                      onChange={(val) => setStravaSeEmail(val)}
+                      className="w-48"
+                      options={[
+                        { value: 'ALL', label: 'Semua SE (Multi-Warna)' },
+                        ...seMembers.map((m) => ({ value: m.email.toLowerCase(), label: m.name })),
+                      ]}
+                    />
                     <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/10 border border-white/15">
                       <Calendar className="size-3.5 text-amber-300" />
                       <input
@@ -1770,62 +1772,64 @@ export function FieldOpsModal({
                 }}
               />
 
-              <div className="p-5 rounded-2xl bg-white border border-warmborder space-y-4">
-                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                  <div>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-terracotta">
-                      Live Field Tracking (Semua Paket)
-                    </span>
-                    <h3 className="text-base font-extrabold text-espresso">
-                      Jejak Pergerakan &amp; Kanvasing Lapangan
-                    </h3>
-                    <p className="text-xs text-warmmuted mt-0.5">
-                      Input atau rekam titik pergerakan lapangan SE / Manajer di sekeliling radius {effectiveProjectName}.
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-                    <select
-                      value={gpsActivityType}
-                      onChange={(e) => setGpsActivityType(e.target.value as GpsActivityType)}
-                      className="min-h-[44px] md:min-h-[36px] px-3 rounded-xl border border-warmborder text-xs font-bold bg-sandstone text-espresso w-full sm:w-auto"
-                    >
-                      <option value="CANVASSING">Kanvasing Lapangan</option>
-                      <option value="SURVEY_LOKASI">Survei Lokasi Klien</option>
-                      <option value="MEETING_KLIEN">Meeting Klien / Bank</option>
-                      <option value="CHECK_IN">Supervisi Gerbang/Kantor</option>
-                    </select>
+              <div className="se-clay-card p-4 sm:p-5 space-y-4">
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#15803D]">
+                    Live Field Tracking (Semua Paket)
+                  </span>
+                  <h3 className="se-display text-base font-extrabold text-[#0E291A] mt-0.5">
+                    Jejak Pergerakan &amp; Kanvasing Lapangan
+                  </h3>
+                  <p className="text-xs text-[#4F6B59] mt-0.5">
+                    Input atau rekam titik pergerakan lapangan SE / Manajer di sekeliling radius {effectiveProjectName}.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2.5 items-stretch">
+                  <CustomDropdown
+                    ariaLabel="Pilih jenis aktivitas GPS"
+                    value={gpsActivityType}
+                    onChange={(val) => setGpsActivityType(val as GpsActivityType)}
+                    className="lg:col-span-3"
+                    triggerClassName="min-h-[44px]"
+                    options={[
+                      { value: 'CANVASSING', label: 'Kanvasing Lapangan' },
+                      { value: 'SURVEY_LOKASI', label: 'Survei Lokasi Klien' },
+                      { value: 'MEETING_KLIEN', label: 'Meeting Klien / Bank' },
+                      { value: 'CHECK_IN', label: 'Supervisi Gerbang/Kantor' },
+                    ]}
+                  />
+                  <input
+                    type="text"
+                    value={gpsLocationLabel}
+                    onChange={(e) => setGpsLocationLabel(e.target.value)}
+                    className="lg:col-span-4 min-h-[44px] px-3.5 rounded-xl border border-[#143321]/14 bg-[#F5FAF6] text-xs font-medium text-[#0E291A] placeholder:text-[#4F6B59]/75 focus:outline-none focus:border-[#15803D] focus:bg-white transition"
+                    placeholder="Nama lokasi kunjungan..."
+                  />
+                  <label className="lg:col-span-2 min-h-[44px] px-3.5 rounded-xl bg-[#EBF4EE] hover:bg-[#DCFCE7] text-[#143321] border border-[#143321]/12 text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap">
+                    <Camera className="size-4 text-[#15803D] shrink-0" aria-hidden="true" />
+                    <span>{photoProofUrl ? 'Foto Siap' : 'Bukti Foto'}</span>
                     <input
-                      type="text"
-                      value={gpsLocationLabel}
-                      onChange={(e) => setGpsLocationLabel(e.target.value)}
-                      className="min-h-[44px] md:min-h-[36px] px-3 rounded-xl border border-warmborder text-xs w-full sm:w-60"
-                      placeholder="Nama lokasi kunjungan..."
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
                     />
-                    <label className="min-h-[44px] md:min-h-[36px] px-3 rounded-xl bg-sandstone hover:bg-warmborder text-espresso border border-warmborder text-xs font-bold flex items-center gap-1.5 cursor-pointer">
-                      <Camera className="size-3.5 text-terracotta" />
-                      <span>{photoProofUrl ? 'Foto ✓' : 'Bukti Foto'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        capture="environment"
-                        onChange={handlePhotoUpload}
-                        className="hidden"
-                      />
-                    </label>
-                    <button
-                      onClick={handleRecordGps}
-                      className="min-h-[44px] md:min-h-[36px] px-4 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer flex items-center gap-1.5 w-full sm:w-auto justify-center"
-                    >
-                      <MapPin className="size-3.5" /> Rekam Titik GPS
-                    </button>
-                  </div>
+                  </label>
+                  <button
+                    onClick={handleRecordGps}
+                    className="lg:col-span-3 min-h-[44px] px-4 rounded-xl bg-[#143321] text-white text-xs font-extrabold hover:bg-[#1C472F] cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-[0_8px_18px_-8px_rgba(14,41,26,0.5)] transition whitespace-nowrap"
+                  >
+                    <MapPin className="size-4 text-[#C6F3D5] shrink-0" aria-hidden="true" />
+                    <span>Rekam Titik GPS</span>
+                  </button>
                 </div>
               </div>
 
               {/* Riwayat Tersimpan di Database sales_os (dengan Bukti Foto) */}
               {dbFieldLogs.length > 0 && (
                 <div className="space-y-2.5">
-                  <p className="text-xs font-extrabold text-olive uppercase tracking-wider">
+                  <p className="text-[11px] font-extrabold text-[#15803D] uppercase tracking-wider px-1">
                     Tersimpan Real di Database ({dbFieldLogs.length} Catatan)
                   </p>
                   {dbFieldLogs
@@ -1834,29 +1838,29 @@ export function FieldOpsModal({
                     .map((log) => (
                       <div
                         key={log.id}
-                        className="p-3.5 rounded-2xl bg-white border border-lime-300/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="se-clay-tile p-3.5 border-[#16A34A]/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           {log.photo_data_url ? (
                             <img
                               src={log.photo_data_url}
                               alt="Bukti Kunjungan"
-                              className="size-12 rounded-xl object-cover border border-warmborder shrink-0"
+                              className="size-12 rounded-xl object-cover border border-[#143321]/12 shrink-0"
                             />
                           ) : (
-                            <div className="size-10 rounded-xl bg-lime-100 text-olive grid place-items-center shrink-0">
-                              <MapPin className="size-4" />
+                            <div className="size-10 rounded-xl bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/20 grid place-items-center shrink-0">
+                              <MapPin className="size-4" aria-hidden="true" />
                             </div>
                           )}
                           <div className="min-w-0">
-                            <p className="text-xs font-extrabold text-espresso truncate">{log.location_label || log.title}</p>
-                            <p className="text-[11px] text-warmmuted">
+                            <p className="text-xs font-extrabold text-[#0E291A] truncate">{log.location_label || log.title}</p>
+                            <p className="text-[11px] text-[#4F6B59] mt-0.5">
                               {(log.log_type || '').replace(/_/g, ' ')} · {new Date(log.created_at).toLocaleString('id-ID')}
                             </p>
                           </div>
                         </div>
-                        <span className="px-2.5 py-1 rounded-lg bg-lime-100 text-olive text-[10px] font-extrabold self-start sm:self-center shrink-0">
-                          Tercatat DB ✓
+                        <span className="px-2.5 py-1 rounded-full bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/25 text-[10px] font-extrabold self-start sm:self-center shrink-0">
+                          Tercatat DB
                         </span>
                       </div>
                     ))}
@@ -1865,19 +1869,19 @@ export function FieldOpsModal({
 
               {/* Filter GPS Logs */}
               {isManager && (
-                <div className="p-3.5 rounded-xl bg-sandstone border border-warmborder flex flex-wrap items-center justify-between gap-3 text-xs">
-                  <span className="font-bold text-espresso flex items-center gap-1.5">
-                    <MapPin className="size-4 text-terracotta" /> Filter Riwayat Jejak:
+                <div className="se-clay-card p-3.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+                  <span className="font-extrabold text-[#0E291A] flex items-center gap-1.5">
+                    <MapPin className="size-4 text-[#15803D]" aria-hidden="true" /> Filter Riwayat Jejak:
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {['SEMUA', ...Array.from(new Set(gpsLogs.map((p) => p.seName)))].map((name) => (
                       <button
                         key={name}
                         onClick={() => setSelectedSeFilter(name)}
-                        className={`px-3 py-1 rounded-lg font-bold transition-colors cursor-pointer ${
+                        className={`min-h-[36px] px-3.5 py-1 rounded-full font-bold transition-colors cursor-pointer ${
                           selectedSeFilter === name
-                            ? 'bg-espresso text-white shadow-xs'
-                            : 'bg-white text-warmmuted hover:text-espresso border border-warmborder'
+                            ? 'bg-[#143321] text-white shadow-xs'
+                            : 'bg-[#F5FAF6] text-[#143321] hover:bg-[#DCFCE7] border border-[#143321]/12'
                         }`}
                       >
                         {name === 'SEMUA' ? 'Semua Personel' : name}
@@ -1887,144 +1891,176 @@ export function FieldOpsModal({
                 </div>
               )}
 
-              <div className="space-y-3">
-                {gpsLogs
-                  .filter((pt) => selectedSeFilter === 'SEMUA' || pt.seName === selectedSeFilter)
-                  .map((pt) => (
-                    <div
-                      key={pt.id}
-                      className="p-4 rounded-2xl bg-white border border-warmborder flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="flex items-start gap-3">
-                        <div className="size-9 rounded-xl bg-amber-50 text-terracotta border border-amber-200 grid place-items-center shrink-0">
-                          <MapPin className="size-4" />
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <span className="text-xs font-extrabold text-espresso">{pt.locationLabel}</span>
-                            <span className="text-[10px] px-2 py-0.5 rounded bg-sandstone font-bold text-espresso">
-                              {pt.activityType}
-                            </span>
-                            {pt.seName === activeUserName && (
-                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-terracotta/10 text-terracotta font-extrabold">
-                                Anda ({userRole})
-                              </span>
-                            )}
+              {(() => {
+                const filteredGpsLogs = gpsLogs.filter(
+                  (pt) => selectedSeFilter === 'SEMUA' || pt.seName === selectedSeFilter
+                );
+                if (filteredGpsLogs.length === 0) return null;
+                return (
+                  <div className="space-y-2.5">
+                    {filteredGpsLogs.map((pt) => (
+                      <div
+                        key={pt.id}
+                        className="se-clay-tile p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="flex items-start gap-3">
+                          <div className="size-10 rounded-xl bg-[#EBF4EE] text-[#143321] border border-[#143321]/10 grid place-items-center shrink-0">
+                            <MapPin className="size-4" aria-hidden="true" />
                           </div>
-                          <p className="text-[11px] text-warmmuted mt-0.5">
-                            {pt.seName} · Pukul <strong className="text-espresso">{pt.recordedAt}</strong> · Koordinat:{' '}
-                            <span className="font-mono">
-                              {pt.lat.toFixed(5)}, {pt.lng.toFixed(5)}
-                            </span>
-                          </p>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-extrabold text-[#0E291A]">{pt.locationLabel}</span>
+                              <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#F5FAF6] border border-[#143321]/12 font-bold text-[#143321]">
+                                {pt.activityType}
+                              </span>
+                              {pt.seName === activeUserName && (
+                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/25 font-extrabold">
+                                  Anda ({userRole})
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#4F6B59] mt-1">
+                              {pt.seName} · Pukul <strong className="text-[#0E291A]">{pt.recordedAt}</strong> · Koordinat:{' '}
+                              <span className="font-mono">
+                                {pt.lat.toFixed(5)}, {pt.lng.toFixed(5)}
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-left sm:text-right shrink-0 pl-13 sm:pl-0">
+                          <span className="text-xs font-extrabold text-[#15803D]">
+                            {pt.distanceFromProjectKm} km
+                          </span>
+                          <p className="text-[10px] text-[#4F6B59]">dari gerbang proyek</p>
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-xs font-extrabold text-olive">
-                          {pt.distanceFromProjectKm} km
-                        </span>
-                        <p className="text-[10px] text-warmmuted">dari gerbang proyek</p>
-                      </div>
-                    </div>
-                  ))}
-              </div>
+                    ))}
+                  </div>
+                );
+              })()}
             </div>
           )}
 
           {/* TAB 3: LOG PANGGILAN */}
           {activeTab === 'call' && (
-            <div className="space-y-5">
-              <div className="p-5 rounded-2xl bg-white border border-warmborder flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="space-y-4 sm:space-y-5">
+              <div className="se-clay-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-terracotta">
+                  <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#15803D]">
                     Call Audit Trail (Semua Paket)
                   </span>
-                  <h3 className="text-base font-extrabold text-espresso">
+                  <h3 className="se-display text-base font-extrabold text-[#0E291A] mt-0.5">
                     Log Panggilan Telepon ke Prospek
                   </h3>
-                  <p className="text-xs text-warmmuted mt-0.5">
+                  <p className="text-xs text-[#4F6B59] mt-0.5">
                     Memastikan setiap lead baru benar-benar dihubungi sesuai SLA ≤ 5 menit.
                   </p>
                 </div>
                 <button
                   onClick={() => setShowCallForm(!showCallForm)}
-                  className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-bold hover:bg-espresso/90 cursor-pointer flex items-center gap-1.5"
+                  className="min-h-[44px] px-4 py-2.5 rounded-full bg-[#143321] text-white text-xs font-extrabold hover:bg-[#1C472F] cursor-pointer inline-flex items-center justify-center gap-1.5 shadow-[0_8px_18px_-8px_rgba(14,41,26,0.5)] shrink-0 transition"
                 >
-                  <Plus className="size-4" /> Catat Log Panggilan
+                  <Plus className="size-4 text-[#C6F3D5]" aria-hidden="true" />
+                  <span>Catat Log Panggilan</span>
                 </button>
               </div>
 
               {showCallForm && (
                 <form
                   onSubmit={handleSaveCall}
-                  className="p-5 rounded-2xl bg-white border border-terracotta/40 space-y-4"
+                  className="se-clay-card p-4 sm:p-5 border-[#15803D]/30 space-y-4"
                 >
-                  <h4 className="text-xs font-extrabold uppercase text-terracotta">Input Log Panggilan Baru</h4>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wide text-[#15803D]">Input Log Panggilan Baru</h4>
                   <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                     <div>
-                      <label className="block font-bold text-warmmuted mb-1">Nama Prospek</label>
+                      <label className="block font-bold text-[#0E291A] mb-1">Nama Prospek</label>
                       <input
                         required
                         value={callLeadName}
                         onChange={(e) => setCallLeadName(e.target.value)}
                         placeholder="misal: Bpk. Hendra"
-                        className="w-full h-9 px-3 rounded-xl border border-warmborder"
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-[#143321]/14 bg-[#F5FAF6] text-[#0E291A] focus:outline-none focus:border-[#15803D] focus:bg-white transition"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-warmmuted mb-1">Nomor Telepon / WA</label>
+                      <label className="block font-bold text-[#0E291A] mb-1">Nomor Telepon / WA</label>
                       <input
                         required
                         value={callPhone}
                         onChange={(e) => setCallPhone(e.target.value)}
                         placeholder="0812..."
-                        className="w-full h-9 px-3 rounded-xl border border-warmborder"
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-[#143321]/14 bg-[#F5FAF6] text-[#0E291A] focus:outline-none focus:border-[#15803D] focus:bg-white transition"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-warmmuted mb-1">Durasi (Detik)</label>
+                      <label className="block font-bold text-[#0E291A] mb-1">Durasi (Detik)</label>
                       <input
                         type="number"
                         value={callDuration}
                         onChange={(e) => setCallDuration(Number(e.target.value))}
-                        className="w-full h-9 px-3 rounded-xl border border-warmborder"
+                        className="w-full min-h-[42px] px-3 rounded-xl border border-[#143321]/14 bg-[#F5FAF6] text-[#0E291A] focus:outline-none focus:border-[#15803D] focus:bg-white transition"
                       />
                     </div>
                     <div>
-                      <label className="block font-bold text-warmmuted mb-1">Hasil Panggilan</label>
-                      <select
+                      <label className="block font-bold text-[#0E291A] mb-1">Hasil Panggilan</label>
+                      <CustomDropdown
+                        ariaLabel="Hasil Panggilan"
                         value={callOutcome}
-                        onChange={(e) => setCallOutcome(e.target.value as CallOutcome)}
-                        className="w-full h-9 px-3 rounded-xl border border-warmborder bg-sandstone font-bold"
-                      >
-                        <option value="TERJAWAB_TERTARIK">Terjawab - Tertarik</option>
-                        <option value="JANJI_SURVEI">Janji Survei Lokasi</option>
-                        <option value="FOLLOW_UP_LAGI">Minta Follow-Up Lagi</option>
-                        <option value="TIDAK_ANGKAT">Tidak Diangkat</option>
-                        <option value="NOMOR_TIDAK_AKTIF">Nomor Tidak Aktif</option>
-                      </select>
+                        onChange={(val) => setCallOutcome(val as CallOutcome)}
+                        triggerClassName="min-h-[42px]"
+                        options={[
+                          { value: 'TERJAWAB_TERTARIK', label: 'Terjawab - Tertarik' },
+                          { value: 'JANJI_SURVEI', label: 'Janji Survei Lokasi' },
+                          { value: 'FOLLOW_UP_LAGI', label: 'Minta Follow-Up Lagi' },
+                          { value: 'TIDAK_ANGKAT', label: 'Tidak Diangkat' },
+                          { value: 'NOMOR_TIDAK_AKTIF', label: 'Nomor Tidak Aktif' },
+                        ]}
+                      />
                     </div>
                   </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    {(
+                      [
+                        { v: 'TERJAWAB_TERTARIK', l: 'Tertarik' },
+                        { v: 'JANJI_SURVEI', l: 'Janji Survei' },
+                        { v: 'FOLLOW_UP_LAGI', l: 'Follow-Up' },
+                        { v: 'TIDAK_ANGKAT', l: 'Tidak Angkat' },
+                      ] as const
+                    ).map((chip) => (
+                      <button
+                        key={chip.v}
+                        type="button"
+                        onClick={() => setCallOutcome(chip.v as CallOutcome)}
+                        className={`min-h-[40px] px-3 rounded-full font-bold border transition cursor-pointer ${
+                          callOutcome === chip.v
+                            ? 'bg-[#143321] text-white border-[#143321]'
+                            : 'bg-[#F5FAF6] text-[#143321] border-[#143321]/12 hover:bg-[#DCFCE7]'
+                        }`}
+                      >
+                        {chip.l}
+                      </button>
+                    ))}
+                  </div>
                   <div className="text-xs">
-                    <label className="block font-bold text-warmmuted mb-1">Ringkasan Pembicaraan</label>
+                    <label className="block font-bold text-[#0E291A] mb-1">Ringkasan Pembicaraan</label>
                     <input
                       value={callNotes}
                       onChange={(e) => setCallNotes(e.target.value)}
                       placeholder="Ringkasan poin penting pembicaraan..."
-                      className="w-full h-9 px-3 rounded-xl border border-warmborder"
+                      className="w-full min-h-[42px] px-3 rounded-xl border border-[#143321]/14 bg-[#F5FAF6] text-[#0E291A] focus:outline-none focus:border-[#15803D] focus:bg-white transition"
                     />
                   </div>
                   <div className="flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setShowCallForm(false)}
-                      className="px-4 py-2 rounded-xl bg-sandstone text-xs font-bold text-warmmuted cursor-pointer"
+                      className="min-h-[42px] px-4 py-2 rounded-full bg-[#EBF4EE] text-xs font-bold text-[#143321] hover:bg-[#DCFCE7] cursor-pointer transition"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
-                      className="px-4 py-2 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer"
+                      className="min-h-[42px] px-5 py-2 rounded-full bg-[#143321] text-white text-xs font-extrabold hover:bg-[#1C472F] cursor-pointer shadow-xs transition"
                     >
                       Simpan Log Panggilan
                     </button>
@@ -2033,36 +2069,38 @@ export function FieldOpsModal({
               )}
 
               {/* Mobile Call Log Cards (< md) */}
-              <div className="md:hidden space-y-2.5">
-                {callLogs.map((c) => (
-                  <div key={c.id} className="p-4 rounded-2xl bg-white border border-warmborder space-y-2 text-xs">
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <p className="font-extrabold text-espresso">{c.leadName}</p>
-                        <p className="text-[11px] font-mono text-warmmuted">{c.phoneNumber}</p>
+              {callLogs.length > 0 && (
+                <div className="md:hidden space-y-2.5">
+                  {callLogs.map((c) => (
+                    <div key={c.id} className="se-clay-tile p-4 space-y-2.5 text-xs">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <p className="font-extrabold text-[#0E291A]">{c.leadName}</p>
+                          <p className="text-[11px] font-mono text-[#4F6B59]">{c.phoneNumber}</p>
+                        </div>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-[10px] font-extrabold shrink-0 border ${
+                            c.outcome === 'JANJI_SURVEI' || c.outcome === 'TERJAWAB_TERTARIK'
+                              ? 'bg-[#ECFDF3] text-[#15803D] border-[#16A34A]/30'
+                              : c.outcome === 'TIDAK_ANGKAT' || c.outcome === 'NOMOR_TIDAK_AKTIF'
+                              ? 'bg-[#FEF2F2] text-[#B91C1C] border-[#FECACA]'
+                              : 'bg-[#FEF3C7] text-[#B45309] border-[#F59E0B]/35'
+                          }`}
+                        >
+                          {c.outcome.replace(/_/g, ' ')}
+                        </span>
                       </div>
-                      <span
-                        className={`px-2 py-0.5 rounded text-[10px] font-extrabold shrink-0 ${
-                          c.outcome === 'JANJI_SURVEI' || c.outcome === 'TERJAWAB_TERTARIK'
-                            ? 'bg-lime-100 text-olive'
-                            : c.outcome === 'TIDAK_ANGKAT'
-                            ? 'bg-rose-50 text-rose-700'
-                            : 'bg-amber-50 text-terracotta'
-                        }`}
-                      >
-                        {c.outcome.replace(/_/g, ' ')}
-                      </span>
+                      <div className="flex items-center justify-between text-[11px] text-[#4F6B59] bg-[#F5FAF6] border border-[#143321]/8 px-3 py-2 rounded-xl">
+                        <span>{c.calledAt} · {c.seName}</span>
+                        <strong className="text-[#0E291A]">
+                          {Math.floor(c.durationSeconds / 60)}m {c.durationSeconds % 60}d
+                        </strong>
+                      </div>
+                      <p className="text-[11px] text-[#4F6B59] leading-relaxed">{c.summaryNotes}</p>
                     </div>
-                    <div className="flex items-center justify-between text-[11px] text-warmmuted bg-sandstone/40 px-3 py-1.5 rounded-xl">
-                      <span>{c.calledAt} · {c.seName}</span>
-                      <strong className="text-espresso">
-                        {Math.floor(c.durationSeconds / 60)}m {c.durationSeconds % 60}d
-                      </strong>
-                    </div>
-                    <p className="text-[11px] text-warmmuted">{c.summaryNotes}</p>
-                  </div>
-                ))}
-              </div>
+                  ))}
+                </div>
+              )}
 
               {/* Desktop Call Log Table (>= md) */}
               <div className="hidden md:block bg-white rounded-2xl border border-warmborder overflow-hidden">

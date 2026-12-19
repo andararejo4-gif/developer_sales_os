@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ClipboardList, Plus, Trash2 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 export interface ManualDailyActivityItem {
   id: string;
@@ -110,17 +111,14 @@ export const ManualDailyActivityBox: React.FC<ManualDailyActivityBoxProps> = ({
           onChange={(e) => setActivityDate(e.target.value)}
           className="sm:col-span-3 h-9 px-2.5 rounded-lg border border-warmborder bg-white text-xs text-espresso"
         />
-        <select
+        <CustomDropdown
+          ariaLabel="Kategori aktivitas"
+          variant="compact"
           value={category}
-          onChange={(e) => setCategory(e.target.value)}
-          className="sm:col-span-3 h-9 px-2.5 rounded-lg border border-warmborder bg-white text-xs text-espresso"
-        >
-          {CATEGORIES.map((c) => (
-            <option key={c} value={c}>
-              {c}
-            </option>
-          ))}
-        </select>
+          onChange={(val) => setCategory(val)}
+          className="sm:col-span-3"
+          options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+        />
         {isOtherCategory && (
           <input
             type="text"
