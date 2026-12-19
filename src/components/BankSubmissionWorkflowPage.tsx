@@ -13,6 +13,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { CustomDropdown } from './ui/CustomDropdown';
 import { MultiBankDirectoryPanel } from './bank/MultiBankDirectoryPanel';
 import type { BankApplicationRecord, BankSubmissionStatus } from '../lib/foundations/r3-r4-contracts';
 
@@ -440,22 +441,21 @@ export const BankSubmissionWorkflowPage: React.FC<BankSubmissionWorkflowPageProp
             {inputMode === 'LEAD' ? (
               <div className="sm:col-span-2">
                 <label className="font-semibold text-espresso block mb-1">Pilih Lead dari Pipeline</label>
-                <select
+                <CustomDropdown
+                  ariaLabel="Pilih Lead dari Pipeline"
                   value={selectedLeadId}
-                  onChange={(e) => handleSelectLead(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso font-semibold"
-                  required
-                >
-                  {leads.length === 0 ? (
-                    <option value="">Belum ada lead</option>
-                  ) : (
-                    leads.map((l) => (
-                      <option key={l.id} value={l.id}>
-                          {l.full_name} ({(l.payment_scheme || 'KPR').replace(/_/g, ' ')}) · {l.unit_interest || '-'}
-                      </option>
-                    ))
-                  )}
-                </select>
+                  onChange={handleSelectLead}
+                  variant="compact"
+                  triggerClassName="bg-[#F5FAF6]"
+                  options={
+                    leads.length === 0
+                      ? [{ value: '', label: 'Belum ada lead', disabled: true }]
+                      : leads.map((l) => ({
+                          value: l.id,
+                          label: `${l.full_name} (${(l.payment_scheme || 'KPR').replace(/_/g, ' ')}) · ${l.unit_interest || '-'}`,
+                        }))
+                  }
+                />
               </div>
             ) : (
               <>
@@ -497,16 +497,19 @@ export const BankSubmissionWorkflowPage: React.FC<BankSubmissionWorkflowPageProp
 
             <div>
               <label className="font-semibold text-espresso block mb-1">Bank Rekanan Tujuan</label>
-              <select
+              <CustomDropdown
+                ariaLabel="Bank Rekanan Tujuan"
                 value={targetBank}
-                onChange={(e) => setTargetBank(e.target.value as BankApplicationRecord['targetBank'])}
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso font-medium"
-              >
-                <option value="Bank BSI">Bank BSI (Syariah)</option>
-                <option value="Bank BTN">Bank BTN</option>
-                <option value="Bank Mandiri">Bank Mandiri</option>
-                <option value="Bank BRI">Bank BRI</option>
-              </select>
+                onChange={(val) => setTargetBank(val as BankApplicationRecord['targetBank'])}
+                variant="compact"
+                triggerClassName="bg-[#F5FAF6]"
+                options={[
+                  { value: 'Bank BSI', label: 'Bank BSI (Syariah)' },
+                  { value: 'Bank BTN', label: 'Bank BTN' },
+                  { value: 'Bank Mandiri', label: 'Bank Mandiri' },
+                  { value: 'Bank BRI', label: 'Bank BRI' },
+                ]}
+              />
             </div>
 
             <div className="sm:col-span-2">
@@ -566,29 +569,36 @@ export const BankSubmissionWorkflowPage: React.FC<BankSubmissionWorkflowPageProp
         </div>
         <div className="flex items-center gap-2">
           <Filter className="size-3.5 text-warmmuted" />
-          <select
+          <CustomDropdown
+            ariaLabel="Filter Bank"
             value={filterBank}
-            onChange={(e) => setFilterBank(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso"
-          >
-            <option value="ALL">Semua Bank</option>
-            <option value="Bank BSI">Bank BSI</option>
-            <option value="Bank BTN">Bank BTN</option>
-            <option value="Bank Mandiri">Bank Mandiri</option>
-            <option value="Bank BRI">Bank BRI</option>
-          </select>
-          <select
+            onChange={setFilterBank}
+            variant="compact"
+            className="min-w-[140px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Bank' },
+              { value: 'Bank BSI', label: 'Bank BSI' },
+              { value: 'Bank BTN', label: 'Bank BTN' },
+              { value: 'Bank Mandiri', label: 'Bank Mandiri' },
+              { value: 'Bank BRI', label: 'Bank BRI' },
+            ]}
+          />
+          <CustomDropdown
+            ariaLabel="Filter Tahap KPR"
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso"
-          >
-            <option value="ALL">Semua Tahap</option>
-            {STATUS_ORDER.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s].label}
-              </option>
-            ))}
-          </select>
+            onChange={setFilterStatus}
+            variant="compact"
+            className="min-w-[155px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Tahap' },
+              ...STATUS_ORDER.map((s) => ({
+                value: s,
+                label: STATUS_LABELS[s].label,
+              })),
+            ]}
+          />
         </div>
       </div>
 
@@ -706,30 +716,33 @@ export const BankSubmissionWorkflowPage: React.FC<BankSubmissionWorkflowPageProp
                     </div>
                     <div>
                       <label className="font-bold text-espresso block mb-1">Tahap KPR</label>
-                      <select
+                      <CustomDropdown
+                        ariaLabel="Tahap KPR"
                         value={editStatus}
-                        onChange={(e) => setEditStatus(e.target.value as BankSubmissionStatus)}
-                        className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-sandstone text-espresso font-bold"
-                      >
-                        {(Object.keys(STATUS_LABELS) as BankSubmissionStatus[]).map((stKey) => (
-                          <option key={stKey} value={stKey}>
-                            {STATUS_LABELS[stKey].label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(val) => setEditStatus(val as BankSubmissionStatus)}
+                        variant="compact"
+                        triggerClassName="bg-[#F5FAF6]"
+                        options={(Object.keys(STATUS_LABELS) as BankSubmissionStatus[]).map((stKey) => ({
+                          value: stKey,
+                          label: STATUS_LABELS[stKey].label,
+                        }))}
+                      />
                     </div>
                     <div>
                       <label className="font-bold text-espresso block mb-1">Bank Tujuan</label>
-                      <select
+                      <CustomDropdown
+                        ariaLabel="Bank Tujuan"
                         value={editBank}
-                        onChange={(e) => setEditBank(e.target.value as BankApplicationRecord['targetBank'])}
-                        className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-sandstone text-espresso font-bold"
-                      >
-                        <option value="Bank BSI">Bank BSI</option>
-                        <option value="Bank BTN">Bank BTN</option>
-                        <option value="Bank Mandiri">Bank Mandiri</option>
-                        <option value="Bank BRI">Bank BRI</option>
-                      </select>
+                        onChange={(val) => setEditBank(val as BankApplicationRecord['targetBank'])}
+                        variant="compact"
+                        triggerClassName="bg-[#F5FAF6]"
+                        options={[
+                          { value: 'Bank BSI', label: 'Bank BSI' },
+                          { value: 'Bank BTN', label: 'Bank BTN' },
+                          { value: 'Bank Mandiri', label: 'Bank Mandiri' },
+                          { value: 'Bank BRI', label: 'Bank BRI' },
+                        ]}
+                      />
                     </div>
                     <div>
                       <label className="font-bold text-espresso block mb-1">Plafond (Rp)</label>

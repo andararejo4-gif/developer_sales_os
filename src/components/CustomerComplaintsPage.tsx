@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import { getQueryParam, removeQueryParam } from '../lib/navigation/router';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
@@ -124,7 +125,7 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [queryApplied, setQueryApplied] = useState(false);
 
-  const [unitQuery, setUnitQuery] = useState('');
+  const [, setUnitQuery] = useState('');
   const [selectedUnitId, setSelectedUnitId] = useState('');
   const [residentName, setResidentName] = useState('');
   const [residentPhone, setResidentPhone] = useState('');
@@ -775,34 +776,38 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
             <div>
               <label className="font-bold text-espresso block mb-1">Konsumen (lead)</label>
-              <select
+              <CustomDropdown
+                ariaLabel="Konsumen (lead)"
                 value={linkedLeadId}
-                onChange={(e) => handleLinkLead(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta font-semibold"
-              >
-                <option value="">Pilih konsumen dari pipeline</option>
-                {leads.map((lead) => (
-                  <option key={lead.id} value={lead.id}>
-                    {lead.full_name}{lead.unit_interest ? ` · ${lead.unit_interest}` : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={handleLinkLead}
+                placeholder="Pilih konsumen dari pipeline"
+                triggerClassName="bg-[#F5FAF6]"
+                options={[
+                  { value: '', label: 'Pilih konsumen dari pipeline' },
+                  ...leads.map((lead) => ({
+                    value: lead.id,
+                    label: `${lead.full_name}${lead.unit_interest ? ` · ${lead.unit_interest}` : ''}`,
+                  })),
+                ]}
+              />
             </div>
             <div>
               <label className="font-bold text-espresso block mb-1">Unit proyek</label>
-              <input
-                type="text"
-                list="complaint-unit-options"
-                value={unitQuery}
-                onChange={(e) => handleUnitQueryChange(e.target.value)}
-                placeholder="Ketik/kode unit, mis. A.02"
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta font-medium"
+              <CustomDropdown
+                ariaLabel="Pilih unit proyek"
+                value={selectedUnit?.unitCode || ''}
+                onChange={handleUnitQueryChange}
+                placeholder="Pilih kode unit proyek..."
+                triggerClassName="bg-[#F5FAF6]"
+                options={[
+                  { value: '', label: 'Pilih unit proyek...' },
+                  ...units.map((u) => ({
+                    value: u.unitCode,
+                    label: u.cluster ? `${u.cluster} · ${u.unitCode}` : u.unitCode,
+                    sublabel: u.status,
+                  })),
+                ]}
               />
-              <datalist id="complaint-unit-options">
-                {units.map((u) => (
-                  <option key={u.id} value={u.unitCode}>{u.cluster ? `${u.cluster} · ${u.unitCode}` : u.unitCode}</option>
-                ))}
-              </datalist>
               {selectedUnit ? (
                 <p className="text-[11px] text-warmmuted mt-1">{selectedUnit.cluster || 'Unit'} · {selectedUnit.status}</p>
               ) : (
@@ -892,16 +897,18 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="font-bold text-espresso block mb-1">Metode pembayaran</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Metode pembayaran"
                     value={verifyMethod}
-                    onChange={(e) => setVerifyMethod(e.target.value as typeof verifyMethod)}
-                    className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold"
-                  >
-                    <option value="CASH_KERAS">Cash Keras</option>
-                    <option value="CASH_TEMPO">Cash Tempo</option>
-                    <option value="KPR">KPR</option>
-                    <option value="LAINNYA">Lainnya</option>
-                  </select>
+                    onChange={(val) => setVerifyMethod(val as typeof verifyMethod)}
+                    variant="compact"
+                    options={[
+                      { value: 'CASH_KERAS', label: 'Cash Keras' },
+                      { value: 'CASH_TEMPO', label: 'Cash Tempo' },
+                      { value: 'KPR', label: 'KPR' },
+                      { value: 'LAINNYA', label: 'Lainnya' },
+                    ]}
+                  />
                 </div>
                 <div className="flex flex-col justify-center gap-1">
                   <label className="inline-flex items-center gap-2 font-semibold text-espresso">
@@ -968,29 +975,33 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
             </div>
             <div>
               <label className="font-bold text-espresso block mb-1">Jenis Klaim</label>
-              <select
+              <CustomDropdown
+                ariaLabel="Jenis Klaim"
                 value={claimType}
-                onChange={(e) => setClaimType(e.target.value as ClaimType)}
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta font-bold"
-              >
-                <option value="GARANSI">Klaim Garansi</option>
-                <option value="PERBAIKAN_BERBAYAR">Perbaikan Berbayar</option>
-              </select>
+                onChange={(val) => setClaimType(val as ClaimType)}
+                triggerClassName="bg-[#F5FAF6]"
+                options={[
+                  { value: 'GARANSI', label: 'Klaim Garansi' },
+                  { value: 'PERBAIKAN_BERBAYAR', label: 'Perbaikan Berbayar' },
+                ]}
+              />
             </div>
             <div>
               <label className="font-bold text-espresso block mb-1">Kategori Kerusakan</label>
-              <select
+              <CustomDropdown
+                ariaLabel="Kategori Kerusakan"
                 value={category}
-                onChange={(e) => setCategory(e.target.value as ComplaintTicket['category'])}
-                className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta font-bold"
-              >
-                <option value="KEBOCORAN_ATAP">Kebocoran Genteng / Plafon</option>
-                <option value="RETAK_DINDING">Retak Rambut Dinding</option>
-                <option value="KELISTRIKAN">Kelistrikan / Saklar / MCB</option>
-                <option value="PIPA_AIR">Pipa Air / Sanitair / Kran</option>
-                <option value="PINTU_JENDELA">Pintu / Jendela Aluminium</option>
-                <option value="KERAMIK">Keramik Kopong / Nat Terkelupas</option>
-              </select>
+                onChange={(val) => setCategory(val as ComplaintTicket['category'])}
+                triggerClassName="bg-[#F5FAF6]"
+                options={[
+                  { value: 'KEBOCORAN_ATAP', label: 'Kebocoran Genteng / Plafon' },
+                  { value: 'RETAK_DINDING', label: 'Retak Rambut Dinding' },
+                  { value: 'KELISTRIKAN', label: 'Kelistrikan / Saklar / MCB' },
+                  { value: 'PIPA_AIR', label: 'Pipa Air / Sanitair / Kran' },
+                  { value: 'PINTU_JENDELA', label: 'Pintu / Jendela Aluminium' },
+                  { value: 'KERAMIK', label: 'Keramik Kopong / Nat Terkelupas' },
+                ]}
+              />
             </div>
           </div>
 
@@ -1047,40 +1058,53 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
           <div className="flex items-center gap-1.5 text-xs text-warmmuted font-bold">
             <Filter className="size-3.5" /> Filter:
           </div>
-          <select
+          <CustomDropdown
+            ariaLabel="Filter Unit"
             value={filterUnitId}
-            onChange={(e) => setFilterUnitId(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta"
-          >
-            <option value="">Semua Unit</option>
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>{u.cluster ? `${u.cluster} · ${u.unitCode}` : u.unitCode}</option>
-            ))}
-          </select>
-          <select
+            onChange={setFilterUnitId}
+            variant="compact"
+            className="min-w-[140px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: '', label: 'Semua Unit' },
+              ...units.map((u) => ({
+                value: u.id,
+                label: u.cluster ? `${u.cluster} · ${u.unitCode}` : u.unitCode,
+              })),
+            ]}
+          />
+          <CustomDropdown
+            ariaLabel="Filter Kategori"
             value={filterCategory}
-            onChange={(e) => setFilterCategory(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta"
-          >
-            <option value="ALL">Semua Kategori</option>
-            <option value="KEBOCORAN_ATAP">Kebocoran Plafon</option>
-            <option value="RETAK_DINDING">Retak Dinding</option>
-            <option value="KELISTRIKAN">Kelistrikan</option>
-            <option value="PIPA_AIR">Pipa Air</option>
-            <option value="PINTU_JENDELA">Pintu &amp; Jendela</option>
-            <option value="KERAMIK">Keramik</option>
-          </select>
-          <select
+            onChange={setFilterCategory}
+            variant="compact"
+            className="min-w-[155px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Kategori' },
+              { value: 'KEBOCORAN_ATAP', label: 'Kebocoran Plafon' },
+              { value: 'RETAK_DINDING', label: 'Retak Dinding' },
+              { value: 'KELISTRIKAN', label: 'Kelistrikan' },
+              { value: 'PIPA_AIR', label: 'Pipa Air' },
+              { value: 'PINTU_JENDELA', label: 'Pintu & Jendela' },
+              { value: 'KERAMIK', label: 'Keramik' },
+            ]}
+          />
+          <CustomDropdown
+            ariaLabel="Filter Status"
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-xs font-bold text-espresso focus:outline-none focus:ring-1 focus:ring-terracotta"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="TIKET_BARU">Tiket Baru</option>
-            <option value="SURVEI_TEKNISI">Survei Teknisi</option>
-            <option value="DALAM_PERBAIKAN">Dalam Perbaikan</option>
-            <option value="SELESAI_BAST">Selesai &amp; BAST</option>
-          </select>
+            onChange={setFilterStatus}
+            variant="compact"
+            className="min-w-[145px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Status' },
+              { value: 'TIKET_BARU', label: 'Tiket Baru' },
+              { value: 'SURVEI_TEKNISI', label: 'Survei Teknisi' },
+              { value: 'DALAM_PERBAIKAN', label: 'Dalam Perbaikan' },
+              { value: 'SELESAI_BAST', label: 'Selesai & BAST' },
+            ]}
+          />
         </div>
       </div>
 
@@ -1349,25 +1373,32 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
                           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
                             <div>
                               <label className="font-bold text-espresso block mb-1">Konsumen (lead)</label>
-                              <select
+                              <CustomDropdown
+                                ariaLabel="Edit Konsumen (lead)"
                                 value={editLeadId}
-                                onChange={(e) => setEditLeadId(e.target.value)}
-                                className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso"
-                              >
-                                <option value="">Tanpa tautan konsumen</option>
-                                {leads.map((lead) => (
-                                  <option key={lead.id} value={lead.id}>{lead.full_name}</option>
-                                ))}
-                              </select>
+                                onChange={setEditLeadId}
+                                variant="compact"
+                                options={[
+                                  { value: '', label: 'Tanpa tautan konsumen' },
+                                  ...leads.map((lead) => ({ value: lead.id, label: lead.full_name })),
+                                ]}
+                              />
                             </div>
                             <div>
                               <label className="font-bold text-espresso block mb-1">Unit</label>
-                              <input
-                                type="text"
-                                list="complaint-unit-options"
+                              <CustomDropdown
+                                ariaLabel="Edit Unit"
                                 value={editUnitQuery}
-                                onChange={(e) => handleEditUnitQueryChange(e.target.value)}
-                                className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso"
+                                onChange={handleEditUnitQueryChange}
+                                variant="compact"
+                                placeholder="Pilih unit..."
+                                options={[
+                                  { value: '', label: 'Pilih unit...' },
+                                  ...units.map((u) => ({
+                                    value: u.unitCode,
+                                    label: u.cluster ? `${u.cluster} · ${u.unitCode}` : u.unitCode,
+                                  })),
+                                ]}
                               />
                             </div>
                             <div>
@@ -1384,30 +1415,48 @@ export const CustomerComplaintsPage: React.FC<CustomerComplaintsPageProps> = ({
                             </div>
                             <div>
                               <label className="font-bold text-espresso block mb-1">Kategori</label>
-                              <select value={editCategory} onChange={(e) => setEditCategory(e.target.value as ComplaintTicket['category'])} className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold">
-                                <option value="KEBOCORAN_ATAP">Kebocoran Genteng / Plafon</option>
-                                <option value="RETAK_DINDING">Retak Rambut Dinding</option>
-                                <option value="KELISTRIKAN">Kelistrikan / Saklar / MCB</option>
-                                <option value="PIPA_AIR">Pipa Air / Sanitair / Kran</option>
-                                <option value="PINTU_JENDELA">Pintu / Jendela Aluminium</option>
-                                <option value="KERAMIK">Keramik Kopong / Nat Terkelupas</option>
-                              </select>
+                              <CustomDropdown
+                                ariaLabel="Edit Kategori"
+                                value={editCategory}
+                                onChange={(val) => setEditCategory(val as ComplaintTicket['category'])}
+                                variant="compact"
+                                options={[
+                                  { value: 'KEBOCORAN_ATAP', label: 'Kebocoran Genteng / Plafon' },
+                                  { value: 'RETAK_DINDING', label: 'Retak Rambut Dinding' },
+                                  { value: 'KELISTRIKAN', label: 'Kelistrikan / Saklar / MCB' },
+                                  { value: 'PIPA_AIR', label: 'Pipa Air / Sanitair / Kran' },
+                                  { value: 'PINTU_JENDELA', label: 'Pintu / Jendela Aluminium' },
+                                  { value: 'KERAMIK', label: 'Keramik Kopong / Nat Terkelupas' },
+                                ]}
+                              />
                             </div>
                             <div>
                               <label className="font-bold text-espresso block mb-1">Jenis Klaim</label>
-                              <select value={editClaimType} onChange={(e) => setEditClaimType(e.target.value as ClaimType)} className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold">
-                                <option value="GARANSI">Klaim Garansi</option>
-                                <option value="PERBAIKAN_BERBAYAR">Perbaikan Berbayar</option>
-                              </select>
+                              <CustomDropdown
+                                ariaLabel="Edit Jenis Klaim"
+                                value={editClaimType}
+                                onChange={(val) => setEditClaimType(val as ClaimType)}
+                                variant="compact"
+                                options={[
+                                  { value: 'GARANSI', label: 'Klaim Garansi' },
+                                  { value: 'PERBAIKAN_BERBAYAR', label: 'Perbaikan Berbayar' },
+                                ]}
+                              />
                             </div>
                             <div>
                               <label className="font-bold text-espresso block mb-1">Status</label>
-                              <select value={editStatus} onChange={(e) => setEditStatus(e.target.value as ComplaintTicket['status'])} className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-bold">
-                                <option value="TIKET_BARU">Tiket Baru</option>
-                                <option value="SURVEI_TEKNISI">Survei Teknisi</option>
-                                <option value="DALAM_PERBAIKAN">Dalam Perbaikan</option>
-                                <option value="SELESAI_BAST">Selesai &amp; BAST</option>
-                              </select>
+                              <CustomDropdown
+                                ariaLabel="Edit Status"
+                                value={editStatus}
+                                onChange={(val) => setEditStatus(val as ComplaintTicket['status'])}
+                                variant="compact"
+                                options={[
+                                  { value: 'TIKET_BARU', label: 'Tiket Baru' },
+                                  { value: 'SURVEI_TEKNISI', label: 'Survei Teknisi' },
+                                  { value: 'DALAM_PERBAIKAN', label: 'Dalam Perbaikan' },
+                                  { value: 'SELESAI_BAST', label: 'Selesai & BAST' },
+                                ]}
+                              />
                             </div>
                             <div className="sm:col-span-2 lg:col-span-4">
                               <label className="font-bold text-espresso block mb-1">Deskripsi Keluhan</label>

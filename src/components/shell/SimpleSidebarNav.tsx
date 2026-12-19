@@ -60,7 +60,7 @@ export function SimpleSidebarNav({
   const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const nav = getUxNavForRole(role);
 
-  const isSe = role === 'SE';
+  const isSe = true;
 
   const isActive = (item: UxNavItem) =>
     item.view === activeView && (!item.tab || !activeTab || item.tab === activeTab);

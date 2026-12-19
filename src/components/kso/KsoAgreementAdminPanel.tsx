@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Landmark, Plus, CheckCircle2, ShieldCheck, Pencil, AlertCircle, RotateCcw } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { CustomDropdown } from '../ui/CustomDropdown';
 
 interface KsoAgreementAdminPanelProps {
   projectId: string;
@@ -543,17 +544,18 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           <div className="grid grid-cols-2 gap-2">
             <div className="space-y-1">
               <label htmlFor="kso-scheme" className="text-xs font-semibold text-warmmuted">Skema</label>
-              <select
-                id="kso-scheme"
+              <CustomDropdown
+                ariaLabel="Skema KSO"
                 value={schemeType}
-                onChange={(e) => setSchemeType(e.target.value as any)}
-                className="w-full min-h-10 px-2.5 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-              >
-                <option value="REV_SHARE_NET">Bagi Hasil Bersih</option>
-                <option value="REV_SHARE_GROSS">Bagi Hasil Gross</option>
-                <option value="UNIT_SPLIT">Bagi Unit / Kavling</option>
-                <option value="PER_UNIT_RELEASE">Bayar per Unit</option>
-              </select>
+                onChange={(val) => setSchemeType(val as any)}
+                variant="compact"
+                options={[
+                  { value: 'REV_SHARE_NET', label: 'Bagi Hasil Bersih' },
+                  { value: 'REV_SHARE_GROSS', label: 'Bagi Hasil Gross' },
+                  { value: 'UNIT_SPLIT', label: 'Bagi Unit / Kavling' },
+                  { value: 'PER_UNIT_RELEASE', label: 'Bayar per Unit' },
+                ]}
+              />
             </div>
             <div className="space-y-1">
               <label htmlFor="kso-pct" className="text-xs font-semibold text-warmmuted">Bagi Hasil (%)</label>
@@ -715,58 +717,57 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
             <Landmark className="size-4 text-terracotta" aria-hidden="true" /> 2. Catat Termin Bagi Hasil
           </h3>
-          <select
-            required
-            aria-label="Pilih kontrak pemilik lahan"
+          <CustomDropdown
+            ariaLabel="Pilih kontrak pemilik lahan"
             value={settlementAgreementId}
-            onChange={(e) => setSettlementAgreementId(e.target.value)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            {agreements.length === 0 && <option value="">Belum ada kontrak KSO</option>}
-            {agreements.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.landowner_name} ({a.landowner_email}) · {a.share_percentage}%
-              </option>
-            ))}
-          </select>
-          <select
-            required
-            aria-label="Pilih kode kavling"
+            onChange={setSettlementAgreementId}
+            variant="compact"
+            options={
+              agreements.length === 0
+                ? [{ value: '', label: 'Belum ada kontrak KSO', disabled: true }]
+                : agreements.map((a) => ({
+                    value: a.id,
+                    label: `${a.landowner_name} (${a.landowner_email}) · ${a.share_percentage}%`,
+                  }))
+            }
+          />
+          <CustomDropdown
+            ariaLabel="Pilih kode kavling"
             value={settlementUnit}
-            onChange={(e) => setSettlementUnit(e.target.value)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            <option value="">Pilih Kode Kavling</option>
-            {unitOptions.map((u) => (
-              <option key={u.code} value={u.code}>
-                {u.label}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Pilih pembeli atau lead dari Pipeline"
+            onChange={setSettlementUnit}
+            variant="compact"
+            placeholder="Pilih Kode Kavling"
+            options={[
+              { value: '', label: 'Pilih Kode Kavling' },
+              ...unitOptions.map((u) => ({ value: u.code, label: u.label })),
+            ]}
+          />
+          <CustomDropdown
+            ariaLabel="Pilih pembeli atau lead dari Pipeline"
             value={settlementLeadId}
-            onChange={(e) => setSettlementLeadId(e.target.value)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            <option value="">Hubungkan Pembeli / Lead (Opsional)</option>
-            {leadOptions.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.fullName}{l.unitInterest ? ` · ${l.unitInterest}` : ''}{l.salesName ? ` (${l.salesName})` : ''}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Pilih tahap pembayaran"
+            onChange={setSettlementLeadId}
+            variant="compact"
+            placeholder="Hubungkan Pembeli / Lead (Opsional)"
+            options={[
+              { value: '', label: 'Hubungkan Pembeli / Lead (Opsional)' },
+              ...leadOptions.map((l) => ({
+                value: l.id,
+                label: `${l.fullName}${l.unitInterest ? ` · ${l.unitInterest}` : ''}${l.salesName ? ` (${l.salesName})` : ''}`,
+              })),
+            ]}
+          />
+          <CustomDropdown
+            ariaLabel="Pilih tahap pembayaran"
             value={settlementMilestone}
-            onChange={(e) => setSettlementMilestone(e.target.value as any)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            <option value="BOOKING">Booking Fee</option>
-            <option value="DP">Down Payment (DP)</option>
-            <option value="KPR_DISBURSEMENT">Pencairan Akad KPR</option>
-            <option value="CASH_TERMIN">Termin Cash Tempo / Cash Keras</option>
-          </select>
+            onChange={(val) => setSettlementMilestone(val as any)}
+            variant="compact"
+            options={[
+              { value: 'BOOKING', label: 'Booking Fee' },
+              { value: 'DP', label: 'Down Payment (DP)' },
+              { value: 'KPR_DISBURSEMENT', label: 'Pencairan Akad KPR' },
+              { value: 'CASH_TERMIN', label: 'Termin Cash Tempo / Cash Keras' },
+            ]}
+          />
           <div className="relative flex items-center">
             <span className="absolute left-3 text-xs font-bold text-warmmuted pointer-events-none">Rp</span>
             <input
@@ -782,15 +783,16 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
               className="w-full min-h-10 pl-9 pr-3 rounded-xl border border-warmborder text-sm bg-white text-espresso tabular-nums"
             />
           </div>
-          <select
-            aria-label="Status pencairan"
+          <CustomDropdown
+            ariaLabel="Status pencairan"
             value={settlementStatus}
-            onChange={(e) => setSettlementStatus(e.target.value as any)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            <option value="ESCROW">Dana Ditahan (Escrow)</option>
-            <option value="PAID">Sudah Dicairkan (Cair)</option>
-          </select>
+            onChange={(val) => setSettlementStatus(val as any)}
+            variant="compact"
+            options={[
+              { value: 'ESCROW', label: 'Dana Ditahan (Escrow)' },
+              { value: 'PAID', label: 'Sudah Dicairkan (Cair)' },
+            ]}
+          />
           <button
             type="submit"
             disabled={saving}
@@ -822,18 +824,19 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           <h3 className="text-sm font-extrabold text-espresso flex items-center gap-1.5">
             <ShieldCheck className="size-4 text-olive" aria-hidden="true" /> 3. Progres Legalitas Lahan
           </h3>
-          <select
-            aria-label="Kode milestone legalitas"
+          <CustomDropdown
+            ariaLabel="Kode milestone legalitas"
             value={milestoneCode}
-            onChange={(e) => setMilestoneCode(e.target.value as any)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            <option value="KKPR">KKPR / Izin Lokasi</option>
-            <option value="PBG">PBG / IMB</option>
-            <option value="SPLIT_SHGB">Pecah Sertifikat (SHGB/SHM)</option>
-            <option value="AJB">AJB / Balik Nama</option>
-            <option value="KSO_AKTA">Akta Perjanjian KSO</option>
-          </select>
+            onChange={(val) => setMilestoneCode(val as any)}
+            variant="compact"
+            options={[
+              { value: 'KKPR', label: 'KKPR / Izin Lokasi' },
+              { value: 'PBG', label: 'PBG / IMB' },
+              { value: 'SPLIT_SHGB', label: 'Pecah Sertifikat (SHGB/SHM)' },
+              { value: 'AJB', label: 'AJB / Balik Nama' },
+              { value: 'KSO_AKTA', label: 'Akta Perjanjian KSO' },
+            ]}
+          />
           <input
             type="text"
             aria-label="Judul milestone legalitas"
@@ -842,16 +845,17 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             placeholder="Judul Milestone"
             className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
           />
-          <select
-            aria-label="Status milestone legalitas"
+          <CustomDropdown
+            ariaLabel="Status milestone legalitas"
             value={milestoneStatus}
-            onChange={(e) => setMilestoneStatus(e.target.value as any)}
-            className="w-full min-h-10 px-3 rounded-xl border border-warmborder text-sm bg-white text-espresso"
-          >
-            <option value="PENDING">Belum Dimulai (Pending)</option>
-            <option value="IN_PROGRESS">Sedang Diproses</option>
-            <option value="VERIFIED">Selesai &amp; Terverifikasi</option>
-          </select>
+            onChange={(val) => setMilestoneStatus(val as any)}
+            variant="compact"
+            options={[
+              { value: 'PENDING', label: 'Belum Dimulai (Pending)' },
+              { value: 'IN_PROGRESS', label: 'Sedang Diproses' },
+              { value: 'VERIFIED', label: 'Selesai & Terverifikasi' },
+            ]}
+          />
           <button
             type="submit"
             disabled={saving}

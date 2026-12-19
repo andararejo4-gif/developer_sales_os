@@ -414,6 +414,7 @@ export function RoleNotificationBell({
   externalOpen,
   onExternalOpenChange,
   onNavigateAction,
+  variant = 'default',
 }: {
   role: RoleKey;
   summary: DashboardSummarySnapshot | null;
@@ -422,6 +423,7 @@ export function RoleNotificationBell({
   externalOpen?: boolean;
   onExternalOpenChange?: (open: boolean) => void;
   onNavigateAction: (action: RoleNotifAction) => void;
+  variant?: 'default' | 'glass-dark';
 }) {
   const [internalOpen, setInternalOpen] = useState(false);
   const [selectedItem, setSelectedItem] = useState<RoleNotificationItem | null>(null);
@@ -458,20 +460,24 @@ export function RoleNotificationBell({
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className={`relative h-10 w-10 rounded-xl border transition-colors cursor-pointer grid place-items-center ${
-          hasUrgent
-            ? 'bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
-            : 'bg-white border-warmborder text-espresso hover:bg-sandstone'
+        className={`relative cursor-pointer grid place-items-center transition ${
+          variant === 'glass-dark'
+            ? 'size-11 rounded-2xl se-glass-chip text-white active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white'
+            : hasUrgent
+            ? 'h-10 w-10 rounded-xl border bg-amber-50 border-amber-300 text-amber-900 hover:bg-amber-100'
+            : 'h-10 w-10 rounded-xl border bg-white border-warmborder text-espresso hover:bg-sandstone'
         }`}
         title={`Notifikasi & Pengingat ${role}`}
         aria-label={`Notifikasi ${role}`}
       >
-        <Bell className="size-4" />
+        <Bell className={variant === 'glass-dark' ? 'size-[19px]' : 'size-4'} />
         {totalCount > 0 && (
           <span
-            className={`absolute -top-1 -right-1 h-4 min-w-[16px] rounded-full px-1 text-[10px] font-black text-white grid place-items-center ${
-              hasUrgent ? 'bg-amber-600' : 'bg-emerald-600'
-            }`}
+            className={`absolute h-4 min-w-[16px] rounded-full px-1 text-[10px] font-black text-white grid place-items-center ${
+              variant === 'glass-dark'
+                ? 'top-1.5 right-1.5 ring-2 ring-[#14532d]'
+                : '-top-1 -right-1'
+            } ${hasUrgent ? 'bg-rose-600' : 'bg-[#16A34A]'}`}
           >
             {totalCount}
           </span>

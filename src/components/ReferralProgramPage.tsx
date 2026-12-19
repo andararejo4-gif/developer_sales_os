@@ -26,6 +26,7 @@ import {
 } from '../lib/foundations/partner-scheme-config';
 import { loadUnitsForProject, saveSelectedProjectId } from '../lib/projects/projects-data';
 import { PartnerWalletSection } from './creator/PartnerWalletSection';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
@@ -1195,10 +1196,10 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                     SE Pembina: <strong className="text-espresso">{p.supervisor_se_name || 'Belum ditautkan'}</strong>
                   </span>
                   {rosterSupervisors.length > 0 && userRole !== 'SE' ? (
-                    <select
+                    <CustomDropdown
+                      ariaLabel={`Pilih SE pembina untuk ${p.name}`}
                       value={p.supervisor_se_email || ''}
-                      onChange={async (e) => {
-                        const nextSe = e.target.value;
+                      onChange={async (nextSe) => {
                         if (!nextSe) return;
                         const res = await fetch('/api/partners/assign-se', {
                           method: 'POST',
@@ -1211,13 +1212,15 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                           await loadReferralData();
                         }
                       }}
-                      className="h-7 px-2 rounded-lg border border-warmborder bg-white text-[11px] text-espresso"
-                    >
-                      <option value="">Pilih SE...</option>
-                      {rosterSupervisors.map((se) => (
-                        <option key={se.email} value={se.email}>{se.name}</option>
-                      ))}
-                    </select>
+                      variant="compact"
+                      placeholder="Pilih SE..."
+                      className="min-w-[140px]"
+                      triggerClassName="min-h-[34px] text-[11px]"
+                      options={[
+                        { value: '', label: 'Pilih SE...' },
+                        ...rosterSupervisors.map((se) => ({ value: se.email, label: se.name })),
+                      ]}
+                    />
                   ) : userRole === 'SE' ? (
                     String(p.supervisor_se_email || '').toLowerCase() === String(authSession?.email || '').toLowerCase() ? (
                       <div className="flex items-center gap-1.5">
@@ -1350,16 +1353,23 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               <>
                 <div>
                   <label className="font-semibold text-espresso block mb-1">Model Kemitraan</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Model Kemitraan"
                     value={partnerRoleInput}
-                    onChange={(e) => setPartnerRoleInput(e.target.value as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
-                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-semibold"
-                  >
-                    <option value="REFERRAL_PARTNER">
-                      Referral Partner ({partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`})
-                    </option>
-                    <option value="SALES_PARTNER">Sales Partner / Agen ({partnerConfig.salesPartner.commissionPercent}%)</option>
-                  </select>
+                    onChange={(val) => setPartnerRoleInput(val as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
+                    variant="compact"
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={[
+                      {
+                        value: 'REFERRAL_PARTNER',
+                        label: `Referral Partner (${partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`})`,
+                      },
+                      {
+                        value: 'SALES_PARTNER',
+                        label: `Sales Partner / Agen (${partnerConfig.salesPartner.commissionPercent}%)`,
+                      },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="font-semibold text-espresso block mb-1">Nama Pengirim (Mitra)</label>
@@ -1384,15 +1394,18 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 </div>
                 <div>
                   <label className="font-semibold text-espresso block mb-1">Kategori Rekanan</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Kategori Rekanan"
                     value={advocateType}
-                    onChange={(e) => setAdvocateType(e.target.value as ReferralLeadRecord['advocateType'])}
-                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
-                  >
-                    <option value="KONSUMEN_PEMILIK">Konsumen Pemilik Unit</option>
-                    <option value="AGENT_EXTERNAL">Agen Properti Eksternal</option>
-                    <option value="KARYAWAN">Sales Executive (SE) / Karyawan</option>
-                  </select>
+                    onChange={(val) => setAdvocateType(val as ReferralLeadRecord['advocateType'])}
+                    variant="compact"
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={[
+                      { value: 'KONSUMEN_PEMILIK', label: 'Konsumen Pemilik Unit' },
+                      { value: 'AGENT_EXTERNAL', label: 'Agen Properti Eksternal' },
+                      { value: 'KARYAWAN', label: 'Sales Executive (SE) / Karyawan' },
+                    ]}
+                  />
                 </div>
               </>
             )}
@@ -1442,17 +1455,20 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               <>
                 <div>
                   <label className="font-semibold text-espresso block mb-1">Sumber Lead</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Sumber Lead"
                     value={leadSource}
-                    onChange={(e) => setLeadSource(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
-                  >
-                    <option value="Manual">Input Langsung / Kanvasing</option>
-                    <option value="Iklan Meta CTWA (FB/IG)">Iklan Meta CTWA (FB/IG)</option>
-                    <option value="TikTok">TikTok</option>
-                    <option value="Walk-in">Walk-in</option>
-                    <option value="Referral">Referral</option>
-                  </select>
+                    onChange={setLeadSource}
+                    variant="compact"
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={[
+                      { value: 'Manual', label: 'Input Langsung / Kanvasing' },
+                      { value: 'Iklan Meta CTWA (FB/IG)', label: 'Iklan Meta CTWA (FB/IG)' },
+                      { value: 'TikTok', label: 'TikTok' },
+                      { value: 'Walk-in', label: 'Walk-in' },
+                      { value: 'Referral', label: 'Referral' },
+                    ]}
+                  />
                 </div>
                 <div>
                   <label className="font-semibold text-espresso block mb-1">Kode Konten / Iklan (Opsional)</label>
@@ -1468,48 +1484,47 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             )}
             <div>
               <label className="font-semibold text-espresso block mb-1">Unit & Cluster Minat</label>
-              <select
-                value={unitInterest}
-                onChange={(e) => setUnitInterest(e.target.value)}
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
-              >
-                <option value="">Pilih Tipe / Unit...</option>
-                {(() => {
-                  const projectUnits = loadUnitsForProject(projectId);
-                  const options = Array.from(
-                    new Set(
-                      projectUnits.map(
-                        (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})`
-                      )
-                    )
-                  );
-                  return options.length > 0 ? (
-                    options.map((opt) => (
-                      <option key={opt} value={opt}>
-                        {opt}
-                      </option>
-                    ))
-                  ) : (
-                    <option value={`${projectName} — Unit Utama`}>
-                      {projectName} — Unit Utama
-                    </option>
-                  );
-                })()}
-              </select>
+              {(() => {
+                const projectUnits = loadUnitsForProject(projectId);
+                const rawOptions = Array.from(
+                  new Set(projectUnits.map((u) => `${u.cluster} - ${u.namaUnit} (${u.tipeUnit})`))
+                );
+                const unitOpts =
+                  rawOptions.length > 0
+                    ? rawOptions.map((opt) => ({ value: opt, label: opt }))
+                    : [{ value: `${projectName} - Unit Utama`, label: `${projectName} - Unit Utama` }];
+                return (
+                  <CustomDropdown
+                    ariaLabel="Unit & Cluster Minat"
+                    value={unitInterest}
+                    onChange={setUnitInterest}
+                    variant="compact"
+                    placeholder="Pilih Tipe / Unit..."
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={[
+                      { value: '', label: 'Pilih Tipe / Unit...' },
+                      ...unitOpts,
+                    ]}
+                  />
+                );
+              })()}
             </div>
             {userRole === 'SALES_PARTNER' ? (
               <div>
                 <label className="font-semibold text-espresso block mb-1">Skema Pembayaran</label>
-                <select
+                <CustomDropdown
+                  ariaLabel="Skema Pembayaran"
                   value={paymentScheme}
-                  onChange={(e) => setPaymentScheme(e.target.value)}
-                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta font-medium"
-                >
-                  <option value="KPR">KPR Bank Partner (DP 30%)</option>
-                  <option value="CASH_KERAS">Cash Keras</option>
-                  <option value="CASH_TEMPO_12">Cash Tempo 12 Bulan</option>
-                  <option value="CASH_TEMPO_24">Cash Tempo 24 Bulan</option>
-                </select>
+                  onChange={setPaymentScheme}
+                  variant="compact"
+                  triggerClassName="bg-[#F5FAF6]"
+                  options={[
+                    { value: 'KPR', label: 'KPR Bank Partner (DP 30%)' },
+                    { value: 'CASH_KERAS', label: 'Cash Keras' },
+                    { value: 'CASH_TEMPO_12', label: 'Cash Tempo 12 Bulan' },
+                    { value: 'CASH_TEMPO_24', label: 'Cash Tempo 24 Bulan' },
+                  ]}
+                />
               </div>
             ) : (
               <div className="flex items-center pt-5">
@@ -1542,56 +1557,64 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                   <div>
-                    <label className="font-medium text-espresso block mb-1">B — Budget (0–3)</label>
-                    <select
-                      value={bantB}
-                      onChange={(e) => setBantB(Number(e.target.value))}
-                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
-                    >
-                      <option value={3}>3: Dana / SLIK siap</option>
-                      <option value={2}>2: Sesuai unit, DP belum siap penuh</option>
-                      <option value={1}>1: Masih menjajaki</option>
-                      <option value={0}>0: Belum sesuai</option>
-                    </select>
+                    <label className="font-medium text-espresso block mb-1">B - Budget (0-3)</label>
+                    <CustomDropdown
+                      ariaLabel="B - Budget (0-3)"
+                      value={String(bantB)}
+                      onChange={(val) => setBantB(Number(val))}
+                      variant="compact"
+                      options={[
+                        { value: '3', label: '3: Dana / SLIK siap' },
+                        { value: '2', label: '2: Sesuai unit, DP belum siap penuh' },
+                        { value: '1', label: '1: Masih menjajaki' },
+                        { value: '0', label: '0: Belum sesuai' },
+                      ]}
+                    />
                   </div>
                   <div>
-                    <label className="font-medium text-espresso block mb-1">A — Authority (0–3)</label>
-                    <select
-                      value={bantA}
-                      onChange={(e) => setBantA(Number(e.target.value))}
-                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
-                    >
-                      <option value={3}>3: Pengambil keputusan tunggal</option>
-                      <option value={2}>2: Pengambil keputusan, pasangan</option>
-                      <option value={1}>1: Perantara / keluarga</option>
-                      <option value={0}>0: Tidak jelas</option>
-                    </select>
+                    <label className="font-medium text-espresso block mb-1">A - Authority (0-3)</label>
+                    <CustomDropdown
+                      ariaLabel="A - Authority (0-3)"
+                      value={String(bantA)}
+                      onChange={(val) => setBantA(Number(val))}
+                      variant="compact"
+                      options={[
+                        { value: '3', label: '3: Pengambil keputusan tunggal' },
+                        { value: '2', label: '2: Pengambil keputusan, pasangan' },
+                        { value: '1', label: '1: Perantara / keluarga' },
+                        { value: '0', label: '0: Tidak jelas' },
+                      ]}
+                    />
                   </div>
                   <div>
-                    <label className="font-medium text-espresso block mb-1">N — Need (0–3)</label>
-                    <select
-                      value={bantN}
-                      onChange={(e) => setBantN(Number(e.target.value))}
-                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
-                    >
-                      <option value={3}>3: Sangat mendesak / spesifik</option>
-                      <option value={2}>2: Kebutuhan kamar/lokasi jelas</option>
-                      <option value={1}>1: Masih eksplorasi</option>
-                      <option value={0}>0: Sekadar tanya</option>
-                    </select>
+                    <label className="font-medium text-espresso block mb-1">N - Need (0-3)</label>
+                    <CustomDropdown
+                      ariaLabel="N - Need (0-3)"
+                      value={String(bantN)}
+                      onChange={(val) => setBantN(Number(val))}
+                      variant="compact"
+                      options={[
+                        { value: '3', label: '3: Sangat mendesak / spesifik' },
+                        { value: '2', label: '2: Kebutuhan kamar/lokasi jelas' },
+                        { value: '1', label: '1: Masih eksplorasi' },
+                        { value: '0', label: '0: Sekadar tanya' },
+                      ]}
+                    />
                   </div>
                   <div>
-                    <label className="font-medium text-espresso block mb-1">T — Timeline (0–3)</label>
-                    <select
-                      value={bantT}
-                      onChange={(e) => setBantT(Number(e.target.value))}
-                      className="w-full h-9 px-2.5 rounded-lg border border-warmborder bg-white text-espresso focus:outline-none focus:border-terracotta"
-                    >
-                      <option value={3}>3: Bulan ini / &lt; 3 bulan</option>
-                      <option value={2}>2: 3–6 bulan</option>
-                      <option value={1}>1: 6–12 bulan</option>
-                      <option value={0}>0: &gt; 1 tahun / belum ada</option>
-                    </select>
+                    <label className="font-medium text-espresso block mb-1">T - Timeline (0-3)</label>
+                    <CustomDropdown
+                      ariaLabel="T - Timeline (0-3)"
+                      value={String(bantT)}
+                      onChange={(val) => setBantT(Number(val))}
+                      variant="compact"
+                      options={[
+                        { value: '3', label: '3: Bulan ini / < 3 bulan' },
+                        { value: '2', label: '2: 3-6 bulan' },
+                        { value: '1', label: '1: 6-12 bulan' },
+                        { value: '0', label: '0: > 1 tahun / belum ada' },
+                      ]}
+                    />
                   </div>
                 </div>
               </div>
@@ -1649,17 +1672,21 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         </div>
 
         <div className="flex items-center gap-2 w-full md:w-auto shrink-0">
-          <select
+          <CustomDropdown
+            ariaLabel="Filter Status Referral"
             value={filterStatus}
-            onChange={(e) => setFilterStatus(e.target.value)}
-            className="w-full md:w-auto h-9 px-3 rounded-lg border border-warmborder bg-sandstone/40 text-xs font-medium text-espresso focus:outline-none focus:border-terracotta"
-          >
-            <option value="ALL">Semua Status</option>
-            <option value="TERDAFTAR">Terdaftar</option>
-            <option value="SURVEI_LOKASI">Survei Lokasi</option>
-            <option value="BOOKING">Booking</option>
-            <option value="AKAD_SELESAI">Akad Selesai</option>
-          </select>
+            onChange={setFilterStatus}
+            variant="compact"
+            className="w-full md:min-w-[160px]"
+            triggerClassName="bg-[#F5FAF6]"
+            options={[
+              { value: 'ALL', label: 'Semua Status' },
+              { value: 'TERDAFTAR', label: 'Terdaftar' },
+              { value: 'SURVEI_LOKASI', label: 'Survei Lokasi' },
+              { value: 'BOOKING', label: 'Booking' },
+              { value: 'AKAD_SELESAI', label: 'Akad Selesai' },
+            ]}
+          />
         </div>
       </div>
 
@@ -1978,17 +2005,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                           </div>
                           <div>
                             <label className="font-semibold text-espresso block mb-1">Status Prospek</label>
-                            <select
+                            <CustomDropdown
+                              ariaLabel="Edit Status Prospek"
                               value={editStatus}
-                              onChange={(e) => setEditStatus(e.target.value as ReferralLeadRecord['status'])}
-                              className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
-                            >
-                              <option value="TERDAFTAR">Terdaftar</option>
-                              <option value="SURVEI_LOKASI">Survei Lokasi</option>
-                              <option value="BOOKING">Booking</option>
-                              <option value="AKAD_SELESAI">Akad Selesai</option>
-                              <option value="BATAL">Batal</option>
-                            </select>
+                              onChange={(val) => setEditStatus(val as ReferralLeadRecord['status'])}
+                              variant="compact"
+                              options={[
+                                { value: 'TERDAFTAR', label: 'Terdaftar' },
+                                { value: 'SURVEI_LOKASI', label: 'Survei Lokasi' },
+                                { value: 'BOOKING', label: 'Booking' },
+                                { value: 'AKAD_SELESAI', label: 'Akad Selesai' },
+                                { value: 'BATAL', label: 'Batal' },
+                              ]}
+                            />
                           </div>
                           <div>
                             <label className="font-semibold text-espresso block mb-1">Nominal Reward (Rp)</label>
@@ -2002,17 +2031,19 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                           </div>
                           <div>
                             <label className="font-semibold text-espresso block mb-1">Status Reward</label>
-                            <select
+                            <CustomDropdown
+                              ariaLabel="Edit Status Reward"
                               value={editRewardStatus}
-                              onChange={(e) =>
-                                setEditRewardStatus(e.target.value as ReferralLeadRecord['rewardStatus'])
+                              onChange={(val) =>
+                                setEditRewardStatus(val as ReferralLeadRecord['rewardStatus'])
                               }
-                              className="w-full h-8 px-2.5 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
-                            >
-                              <option value="PENDING_AKAD">Menunggu Akad</option>
-                              <option value="SIAP_CAIR">Siap Dicairkan</option>
-                              <option value="SUDAH_DITRANSFER">Sudah Ditransfer</option>
-                            </select>
+                              variant="compact"
+                              options={[
+                                { value: 'PENDING_AKAD', label: 'Menunggu Akad' },
+                                { value: 'SIAP_CAIR', label: 'Siap Dicairkan' },
+                                { value: 'SUDAH_DITRANSFER', label: 'Sudah Ditransfer' },
+                              ]}
+                            />
                           </div>
                           <div className="sm:col-span-2 lg:col-span-4 flex justify-end gap-2 pt-1">
                             <button

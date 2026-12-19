@@ -107,6 +107,79 @@ export const SeNavIcon: React.FC<{ tab: MobileNavTab; active: boolean; className
         </svg>
       );
 
+    case 'jalur':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          {active ? (
+            <>
+              <path d="M12 3L21 7.8L12 12.6L3 7.8L12 3Z" fill={ink} />
+              <path d="M3.5 12.2L12 16.6L20.5 12.2" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M3.5 16.4L12 20.8L20.5 16.4" stroke={ink} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ) : (
+            <>
+              <path d="M12 3.5L20.5 8L12 12.5L3.5 8L12 3.5Z" fill="#DCFCE7" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" />
+              <path d="M4 12.3L12 16.5L20 12.3" stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+              <path d="M4 16.4L12 20.5L20 16.4" stroke={ink} strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          )}
+        </svg>
+      );
+
+    case 'riset':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          {active ? (
+            <>
+              <circle cx="12" cy="12" r="9" fill={ink} />
+              <path d="M15.6 8.4L13.5 13.5L8.4 15.6L10.5 10.5L15.6 8.4Z" fill={accent} />
+            </>
+          ) : (
+            <>
+              <circle cx="12" cy="12" r="8.6" fill="#DCFCE7" stroke={ink} strokeWidth="1.65" />
+              <path d="M15.2 8.8L13.3 13.3L8.8 15.2L10.7 10.7L15.2 8.8Z" stroke={ink} strokeWidth="1.6" strokeLinejoin="round" />
+            </>
+          )}
+        </svg>
+      );
+
+    case 'unit_park':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          {active ? (
+            <>
+              <path d="M3.5 11.2L12 4L20.5 11.2V19.5C20.5 20.3 19.8 21 19 21H5C4.2 21 3.5 20.3 3.5 19.5V11.2Z" fill={ink} />
+              <rect x="9.5" y="13.5" width="5" height="7.5" rx="1.2" fill={accent} />
+            </>
+          ) : (
+            <>
+              <path d="M4 11L12 4.3L20 11V19.3C20 20 19.4 20.5 18.8 20.5H5.2C4.6 20.5 4 20 4 19.3V11Z" fill="#DCFCE7" stroke={ink} strokeWidth="1.65" strokeLinejoin="round" />
+              <rect x="9.8" y="14" width="4.4" height="6.5" rx="1" stroke={ink} strokeWidth="1.5" />
+            </>
+          )}
+        </svg>
+      );
+
+    case 'superadmin_panel':
+    case 'it_hierarchy':
+    case 'org_users':
+    case 'control_tower':
+      return (
+        <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden="true">
+          {active ? (
+            <>
+              <path d="M12 2.8L20 6V12.2C20 17.1 16.5 20.7 12 22C7.5 20.7 4 17.1 4 12.2V6L12 2.8Z" fill={ink} />
+              <path d="M8.8 12.2L11 14.4L15.4 9.8" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          ) : (
+            <>
+              <path d="M12 3.2L19.5 6.2V12C19.5 16.7 16.2 20.1 12 21.4C7.8 20.1 4.5 16.7 4.5 12V6.2L12 3.2Z" fill="#DCFCE7" stroke={ink} strokeWidth="1.65" strokeLinejoin="round" />
+              <path d="M9 12.2L11 14.2L15.2 9.8" stroke={ink} strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" />
+            </>
+          )}
+        </svg>
+      );
+
     case 'lainnya':
     default:
       return (
@@ -244,6 +317,35 @@ export const SeMoreIcon: React.FC<{ label: string; className?: string }> = ({
         <path d="M4.5 16.5L14 9L23.5 16.5" stroke="#143321" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
         <path d="M7.5 15V22.5H20.5V15" fill="#DCFCE7" stroke="#143321" strokeWidth="1.8" strokeLinejoin="round" />
         <rect x="11.5" y="17.5" width="5" height="5" rx="1" fill="#16A34A" />
+      </svg>
+    );
+  }
+
+  if (key.includes('superadmin') || key.includes('audit') || key.includes('permission') || key.includes('keamanan') || key.includes('hierarki')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M14 3.5L22.5 7V13.5C22.5 18.8 18.8 22.8 14 24.5C9.2 22.8 5.5 18.8 5.5 13.5V7L14 3.5Z" fill="#DCFCE7" stroke="#143321" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M10.2 14L12.9 16.7L18 11.4" stroke="#16A34A" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" />
+      </svg>
+    );
+  }
+
+  if (key.includes('tim') || key.includes('user') || key.includes('akun') || key.includes('mitra') || key.includes('pipeline')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <circle cx="11" cy="10.5" r="3.6" fill="#86EFAC" stroke="#143321" strokeWidth="1.7" />
+        <path d="M4.8 22C4.8 18.4 7.6 16 11 16C14.4 16 17.2 18.4 17.2 22" fill="#DCFCE7" stroke="#143321" strokeWidth="1.8" strokeLinecap="round" />
+        <circle cx="19.5" cy="11.5" r="2.6" fill="#16A34A" stroke="#143321" strokeWidth="1.4" />
+        <path d="M18.2 16.8C21 17.2 23 19.2 23.4 22" stroke="#143321" strokeWidth="1.8" strokeLinecap="round" />
+      </svg>
+    );
+  }
+
+  if (key.includes('unit') || key.includes('proyek') || key.includes('portofolio')) {
+    return (
+      <svg viewBox="0 0 28 28" fill="none" className={className} aria-hidden="true">
+        <path d="M4.5 13L14 5L23.5 13V22.5C23.5 23.1 23 23.5 22.5 23.5H5.5C5 23.5 4.5 23.1 4.5 22.5V13Z" fill="#DCFCE7" stroke="#143321" strokeWidth="1.8" strokeLinejoin="round" />
+        <rect x="11" y="15.5" width="6" height="8" rx="1.2" fill="#86EFAC" stroke="#143321" strokeWidth="1.5" />
       </svg>
     );
   }
