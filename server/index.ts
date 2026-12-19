@@ -1636,7 +1636,7 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
       activePipelineValueIdr,
       monthlyTargetRevenueIdr: 1700000000, // Target 2 unit/SE (~Rp1,7 Miliar)
       referralsCount: referrals.length,
-      canvassingLeadsCount: effectiveCanvassingLeads,
+      canvassingLeadsCount: totalCanvassingLeads,
       totalPostingToday,
       targetPostingToday: 9,
       waInboundMessages: effectiveWaInbound,
@@ -1658,7 +1658,7 @@ async function buildRealSeDashboardData(seEmail: string, seName: string) {
       connectedCallCount: Number(daily.connected_call_count || 0),
       canvassingContacts: Number(daily.canvassing_contacts || 0),
       canvassingBrochures: Number(daily.canvassing_brochures || 0),
-      canvassingLeads: effectiveCanvassingLeads,
+      canvassingLeads: Number(daily.canvassing_leads || 0),
       postedReels: Number(daily.posted_reels || 0),
       postedWaStatus: Number(daily.posted_wa_status || 0),
       postedStories: Number(daily.posted_stories || 0),

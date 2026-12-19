@@ -223,6 +223,38 @@ html.dark :is(.se-role-theme, .forest-role-theme) .se-glass-tab-bar {
   border-color: rgba(134, 239, 172, 0.18);
 }
 
+/* Glass backdrop separates the urgent task; the raised card carries its urgency. */
+.se-urgency-overlay {
+  background: rgba(6, 22, 14, 0.58);
+  backdrop-filter: blur(7px);
+  -webkit-backdrop-filter: blur(7px);
+}
+.se-urgency-card {
+  max-height: min(90dvh, 700px);
+  overflow-y: auto;
+  border: 1px solid var(--urgency-border);
+  box-shadow: 0 24px 60px rgba(4, 22, 12, 0.3), inset 0 1px rgba(255, 255, 255, 0.8);
+}
+.se-urgency-green { --urgency-header: #123c28; --urgency-surface: #f2f9f3; --urgency-border: #b9dbc3; --urgency-ink: #195c35; }
+.se-urgency-amber { --urgency-header: #654412; --urgency-surface: #fff8e9; --urgency-border: #efd49b; --urgency-ink: #805005; }
+.se-urgency-rose { --urgency-header: #8c2531; --urgency-surface: #fff2f3; --urgency-border: #efbcc2; --urgency-ink: #a32135; }
+.se-urgency-header { background: var(--urgency-header); }
+.se-urgency-body { background: var(--urgency-surface); }
+.se-urgency-label {
+  display: inline-flex;
+  padding: 5px 10px;
+  border: 1px solid var(--urgency-border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.75);
+  color: var(--urgency-ink);
+  font-size: 11px;
+  font-weight: 800;
+}
+html.dark .se-urgency-green { --urgency-surface: #172b1d; --urgency-border: #3e7351; --urgency-ink: #b6edc5; }
+html.dark .se-urgency-amber { --urgency-surface: #302713; --urgency-border: #886b32; --urgency-ink: #f9dc9b; }
+html.dark .se-urgency-rose { --urgency-surface: #341d21; --urgency-border: #94505b; --urgency-ink: #ffc4cb; }
+html.dark .se-urgency-label { background: rgba(0, 0, 0, 0.2); }
+
 @keyframes se-sheet-up {
   from {
     transform: translateY(100%);

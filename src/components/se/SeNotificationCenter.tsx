@@ -401,12 +401,13 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
 
   useEffect(() => {
     if (!onH5ReminderTriggered) return;
-    const h5Item = notifications.find((n) => n.isH5Trigger && !triggeredH5Ids[n.id]);
+    const wibDate = new Date(nowMs + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const h5Item = notifications.find((n) => n.isH5Trigger && !triggeredH5Ids[`${wibDate}:${n.id}`]);
     if (h5Item) {
-      setTriggeredH5Ids((prev) => ({ ...prev, [h5Item.id]: true }));
+      setTriggeredH5Ids((prev) => ({ ...prev, [`${wibDate}:${h5Item.id}`]: true }));
       onH5ReminderTriggered(h5Item);
     }
-  }, [notifications, triggeredH5Ids, onH5ReminderTriggered]);
+  }, [notifications, nowMs, triggeredH5Ids, onH5ReminderTriggered]);
 
   const urgentCount = notifications.filter((n) => n.tone === 'rose' || n.isH5Trigger).length;
   const totalCount = notifications.length;
@@ -487,7 +488,7 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
   const listOverlay =
     isOpen && typeof document !== 'undefined'
       ? createPortal(
-          <div className="fixed inset-0 z-[80] flex items-end md:items-start md:justify-end md:pt-16 md:pr-6">
+          <div className={`fixed inset-0 z-[80] items-end md:items-start md:justify-end md:pt-16 md:pr-6 ${variant === 'glass-dark' ? 'flex md:hidden' : 'hidden md:flex'}`}>
             <div
               className="fixed inset-0 bg-slate-900/45 backdrop-blur-[2px] md:bg-slate-900/20"
               onClick={() => setIsOpen(false)}
@@ -521,7 +522,9 @@ export const SeNotificationBell: React.FC<SeNotificationBellProps> = ({
               </div>
 
               <div className="max-h-[68dvh] md:max-h-[450px] overflow-y-auto p-3 space-y-2 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-3">
-                {notifications.length === 0 ? (
+                {!quickStatus ? (
+                  <div className="p-6 text-center text-sm text-slate-600 dark:text-slate-300">Data pengingat belum tersedia. Periksa koneksi atau muat ulang.</div>
+                ) : notifications.length === 0 ? (
                   <div className="p-6 text-center space-y-2">
                     <CheckCircle2 className="size-8 text-emerald-600 mx-auto" />
                     <p className="text-xs font-extrabold text-slate-900">Semua Tugas Wajib Beres ✓</p>

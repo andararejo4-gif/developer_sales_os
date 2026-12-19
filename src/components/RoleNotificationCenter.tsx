@@ -488,7 +488,7 @@ export function RoleNotificationBell({
         typeof document !== 'undefined' &&
         createPortal(
           <div
-            className="fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] flex items-start justify-end p-3 sm:p-5"
+            className={`fixed inset-0 z-[90] bg-slate-900/40 backdrop-blur-[2px] items-start justify-end p-3 sm:p-5 ${variant === 'glass-dark' ? 'flex md:hidden' : 'hidden md:flex'}`}
             onClick={() => setOpen(false)}
           >
             <div
@@ -520,7 +520,9 @@ export function RoleNotificationBell({
               </div>
 
               <div className="p-4 space-y-2.5 overflow-y-auto flex-1">
-                {notifications.length === 0 ? (
+                {!summary ? (
+                  <div className="p-6 text-center text-sm text-warmmuted">Data pengingat belum tersedia. Periksa koneksi atau muat ulang.</div>
+                ) : notifications.length === 0 ? (
                   <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-xs text-emerald-900 flex items-center gap-2.5">
                     <ShieldCheck className="size-5 shrink-0 text-emerald-700" />
                     <span>Semua agenda dan keamanan akun Anda dalam kondisi aman.</span>

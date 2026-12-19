@@ -3,6 +3,38 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-420 | 2026-12-19 | Rilis pemulihan notifikasi SE dan role lain
+- Oleh: Alexander (lokal)
+- Status: sebagian (menyiapkan push dan deploy produksi)
+- Ubah: `server/index.ts`, `src/App.tsx`, `src/index.css`, `src/components/se/SeGuidedTour.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/components/RoleNotificationCenter.tsx`, `tests/notification-reminders.test.ts`.
+- Alasan/keputusan: Pulihkan dashboard SE, alur notifikasi dan pop-up urgensi; aset lama dipertahankan untuk sesi aktif.
+- Verifikasi: `rtk bun test` 462 lulus; `rtk bun run build`, bundle server dan `node --check` lulus.
+- Berikutnya: deploy dan cek layanan produksi; backup server `~/backup-notifikasi-20261219-133954/`.
+
+## P-419 | 2026-12-19 | Tampilan pop-up urgensi SE
+- Oleh: Alexander (lokal)
+- Status: sebagian (implementasi lokal; visual belum diverifikasi di browser)
+- Ubah: `src/components/se/SeGuidedTour.tsx`, `src/index.css`; backup `backups/popup-urgensi-20261219-133732/`.
+- Alasan/keputusan: Glass pada latar dan kartu clay dengan warna serta label tugas check-in, batas waktu, dan lead mendesak; handler tetap.
+- Verifikasi: `rtk bun run build` lulus; tes notifikasi 3 lulus; `git diff --check` bersih.
+- Berikutnya: tinjau pop-up pada layar mobile/desktop serta mode terang/gelap dengan sesi SE.
+
+## P-418 | 2026-12-19 | Perbaikan HTTP 500 dashboard SE dan kontras tab mobile
+- Oleh: Alexander (lokal)
+- Status: sebagian (perbaikan lokal; restart API diblokir sistem)
+- Ubah: `server/index.ts`, `src/App.tsx`; backup `backups/dashboard-se-500-20261219-133407/`.
+- Alasan/keputusan: Ganti variabel canvassing tak terdefinisi dengan total aktual dan nilai input manual; perjelas teks tab tidak aktif di mobile.
+- Verifikasi: perhitungan dashboard dengan DB lokal dan fungsi WA sukses; `rtk bun run build` lulus; tes notifikasi 3 lulus.
+- Berikutnya: jalankan ulang API lokal, cek respons autentikasi `/api/se/dashboard` dan tampilan mobile secara langsung.
+
+## P-417 | 2026-12-19 | Pemulihan pop-up dan notifikasi per role
+- Oleh: Alexander (lokal)
+- Status: sebagian (lokal; validasi visual dengan sesi SE/TL belum dilakukan)
+- Ubah: `src/App.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/components/RoleNotificationCenter.tsx`, `tests/notification-reminders.test.ts`; backup `backups/notifikasi-20261219-132905/`.
+- Alasan/keputusan: Pulihkan sambutan login, panel mobile, timer tunda, status gagal muat, refresh data dan isolasi respons sesi/proyek; pertahankan aturan tugas.
+- Verifikasi: `rtk bun run build` lulus; `rtk bun test tests/notification-reminders.test.ts` 3 lulus; Vite App 200; `git diff --check` bersih.
+- Berikutnya: uji visual dan alur langsung SE/TL mobile/desktop termasuk absen, H-5, tunda, error API dan pergantian proyek sebelum deploy.
+
 ## P-416 | 2026-12-19 | Penyelarasan penuh Mode Malam (Botanical Forest Night) lintas komponen & portal + deploy FE+BE `hades`
 - Oleh: Alexander (lokal)
 - Status: selesai & live di `https://developerproperti.giivepro.com`

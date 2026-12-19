@@ -997,10 +997,15 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [isMobileMoreOpen, setIsMobileMoreOpen] = useState<boolean>(false);
   const [seRealData, setSeRealData] = useState<any | null>(null);
+  const [notificationDataError, setNotificationDataError] = useState(false);
+  const [summaryDataError, setSummaryDataError] = useState(false);
   const [userPermissions, setUserPermissions] = useState<
     Record<string, { create: boolean; read: boolean; update: boolean; delete: boolean }>
   >({});
   const [realSummary, setRealSummary] = useState<any | null>(null);
+  const notificationScope = `${authSession?.loggedInAt || ''}:${user.email}:${role}:${activeProjectId}`;
+  const notificationScopeRef = useRef(notificationScope);
+  notificationScopeRef.current = notificationScope;
 
   const canReadFeature = (featureKey: string) => {
     const p = userPermissions[featureKey];
@@ -1056,7 +1061,8 @@ export default function App() {
     }
   };
 
-  const fetchSeRealDashboard = async () => {
+  const fetchSeRealDashboard = async (updateReportItems = true) => {
+    const scope = notificationScope;
     try {
       const res = await fetch(`/api/se/dashboard?projectId=${encodeURIComponent(activeProjectId)}`, {
         headers: {
@@ -1066,19 +1072,24 @@ export default function App() {
       });
       if (res.ok) {
         const json = await res.json();
+        if (scope !== notificationScopeRef.current) return;
         if (json.ok && json.data) {
           setSeRealData(json.data);
-          if (Array.isArray(json.data.dailyReportItems)) {
+          setNotificationDataError(false);
+          if (updateReportItems && Array.isArray(json.data.dailyReportItems)) {
             setItems(json.data.dailyReportItems);
           }
+          return;
         }
       }
+      if (scope === notificationScopeRef.current) setNotificationDataError(true);
     } catch {
-      /* fallback bila server sedang restart */
+      if (scope === notificationScopeRef.current) setNotificationDataError(true);
     }
   };
 
   const fetchRealPermissionsAndSummary = async () => {
+    const scope = notificationScope;
     try {
       const token = authSession?.token || loadAuthSession()?.token;
       const impBackup = loadImpersonatorBackup();
@@ -1096,6 +1107,7 @@ export default function App() {
           headers,
         }),
       ]);
+      if (scope !== notificationScopeRef.current) return;
       if (permRes.ok) {
         const pJson = await permRes.json();
         if (pJson.ok && pJson.permissions) setUserPermissions(pJson.permissions);
@@ -1103,6 +1115,7 @@ export default function App() {
       if (sumRes.ok) {
         const sJson = await sumRes.json();
         if (sJson.ok) {
+          setSummaryDataError(false);
           setRealSummary(sJson);
           if (Array.isArray(sJson.escalations)) {
             setEscalations(
@@ -1118,19 +1131,45 @@ export default function App() {
               }))
             );
           }
+        } else {
+          setSummaryDataError(true);
         }
+      } else {
+        setSummaryDataError(true);
       }
     } catch {
-      /* abaikan error jaringan sementara */
+      if (scope === notificationScopeRef.current) setSummaryDataError(true);
     }
   };
 
   useEffect(() => {
+    setSeRealData(null);
+    setRealSummary(null);
+    setNotificationDataError(false);
+    setSummaryDataError(false);
+  }, [notificationScope]);
+
+  useEffect(() => {
     if (authSession) {
-      fetchSeRealDashboard();
+      if (role === 'SE') fetchSeRealDashboard();
       fetchRealPermissionsAndSummary();
     }
   }, [authSession, user.email, role, activeView, activeProjectId]);
+
+  useEffect(() => {
+    if (!authSession) return;
+    const refresh = () => {
+      if (document.visibilityState !== 'visible') return;
+      if (role === 'SE') void fetchSeRealDashboard(false);
+      else void fetchRealPermissionsAndSummary();
+    };
+    const timer = window.setInterval(refresh, 60_000);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [authSession, user.email, role, activeProjectId]);
 
   useEffect(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
@@ -1447,6 +1486,17 @@ export default function App() {
   const [tourSnoozedUntilMs, setTourSnoozedUntilMs] = useState<number>(() =>
     loadPersistedState<number>(`devos_se_tour_snooze_${user.email}`, 0)
   );
+
+  useEffect(() => {
+    const delay = tourSnoozedUntilMs - Date.now();
+    if (delay <= 0) return;
+    const timer = window.setTimeout(() => setTourSnoozedUntilMs(0), delay);
+    return () => window.clearTimeout(timer);
+  }, [tourSnoozedUntilMs]);
+
+  useEffect(() => {
+    setTourSnoozedUntilMs(loadPersistedState<number>(`devos_se_tour_snooze_${user.email}`, 0));
+  }, [user.email]);
 
   const handleSnoozeTour = () => {
     const until = Date.now() + 30 * 60 * 1000;
@@ -1998,6 +2048,7 @@ export default function App() {
             if (!session) return;
             clearImpersonatorBackup();
             setAuthSession(session);
+            setShowAssistantGreeting(!sessionStorage.getItem(`devos_assistant_greeted_${session.loggedInAt}`));
             setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
             setViewMode('dashboard');
             window.history.replaceState({}, '', '/');
@@ -3221,7 +3272,7 @@ export default function App() {
                   externalOpen={isNotifPanelOpen}
                   onExternalOpenChange={setIsNotifPanelOpen}
                   onNavigateTarget={handleSeNotifNavigate}
-                  onH5ReminderTriggered={(item) => setActiveH5Reminder(item)}
+                  onH5ReminderTriggered={activeH5Reminder ? undefined : (item) => setActiveH5Reminder(item)}
                 />
               </div>
             ) : (
@@ -3307,6 +3358,8 @@ export default function App() {
                   waConnectionStatus: seRealData?.metrics?.waConnectionStatus,
                   totpEnabled: Boolean(authSession?.totpEnabled),
                 }}
+                externalOpen={isNotifPanelOpen}
+                onExternalOpenChange={setIsNotifPanelOpen}
                 onNavigateTarget={handleSeNotifNavigate}
               />
             </div>
@@ -4002,7 +4055,7 @@ export default function App() {
                         className={`min-h-[42px] md:min-h-[38px] px-3 rounded-full text-xs sm:text-[13px] font-extrabold whitespace-nowrap transition cursor-pointer flex items-center justify-center gap-1.5 ${
                           active
                             ? 'bg-white text-[#0E291A] shadow-[0_4px_12px_rgba(14,41,26,0.14)] md:bg-[#143321] md:text-white dark:bg-[#1F8A48] dark:text-[#F0FDF4]'
-                            : 'text-white hover:bg-white/14 md:text-[#143321] md:hover:bg-white/65 dark:text-[#CBE0D1] dark:hover:bg-white/10'
+                            : 'text-[#0E291A] hover:bg-white/40 md:text-[#143321] md:hover:bg-white/65 dark:text-[#CBE0D1] dark:hover:bg-white/10'
                         }`}
                       >
                         <span>{t.label}</span>
@@ -6808,6 +6861,12 @@ export default function App() {
         </div>
       )}
 
+      {(role === 'SE' ? notificationDataError : summaryDataError) && (
+        <div role="status" className="fixed bottom-24 right-4 z-[70] max-w-sm rounded-xl border border-amber-300 bg-white p-3 text-sm text-slate-900 shadow-lg">
+          <p>Data pengingat belum dapat diperbarui. Periksa koneksi lalu coba lagi.</p>
+          <button type="button" className="mt-2 font-bold text-emerald-800 underline" onClick={() => role === 'SE' ? void fetchSeRealDashboard(false) : void fetchRealPermissionsAndSummary()}>Muat ulang</button>
+        </div>
+      )}
       {/* Guided Tour & Pengingat Prioritas Wajib SE (Desktop & Mobile) */}
       {role === 'SE' && !showAssistantGreeting && (
         <SeGuidedTourModal

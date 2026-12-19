@@ -269,9 +269,9 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   // Prioritas 0: Pengingat H-5 Menit Real-Time (Konten / Export Laporan)
   if (h5Reminder) {
     return (
-      <div className="fixed inset-0 z-60 bg-espresso/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-amber-300 w-full sm:max-w-md shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
-          <div className="px-5 py-4 bg-espresso text-white flex items-center justify-between gap-3">
+      <div className="se-urgency-overlay fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div role="dialog" aria-modal="true" aria-label="Pengingat mendekati batas waktu" className="se-urgency-card se-urgency-amber bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
+          <div className="se-urgency-header px-5 py-4 text-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="size-9 rounded-xl bg-amber-400 text-espresso grid place-items-center shrink-0">
                 <Clock className="size-4" />
@@ -287,13 +287,14 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
               type="button"
               onClick={onDismissH5}
               aria-label="Tutup pengingat"
-              className="size-9 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer shrink-0"
+              className="size-11 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer shrink-0"
             >
               <X className="size-4" />
             </button>
           </div>
 
-          <div className="p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="se-urgency-body p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <p className="se-urgency-label">Mendekati batas waktu</p>
             <p className="text-xs font-semibold text-espresso leading-relaxed">
               {h5Reminder.summary}
             </p>
@@ -340,9 +341,9 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   // Prioritas 1 (Pagi): Belum Absen & Aktivasi GPS (ringkas & scannable)
   if (needsAttendance && activeView !== 'lapangan') {
     return (
-      <div className="fixed inset-0 z-60 bg-espresso/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-warmborder w-full sm:max-w-md shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
-          <div className="px-5 py-4 bg-espresso text-white flex items-center justify-between gap-3">
+      <div className="se-urgency-overlay fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div role="dialog" aria-modal="true" aria-label="Pengingat check-in absensi" className="se-urgency-card se-urgency-green bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
+          <div className="se-urgency-header px-5 py-4 text-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="size-9 rounded-xl bg-terracotta text-white grid place-items-center shrink-0">
                 <Navigation className="size-4" />
@@ -358,13 +359,14 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
               type="button"
               onClick={onSnooze}
               aria-label="Tutup sementara"
-              className="size-9 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer"
+              className="size-11 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer"
             >
               <X className="size-4" />
             </button>
           </div>
 
-          <div className="p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="se-urgency-body p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <p className="se-urgency-label">Tugas perlu dilakukan</p>
             <p className="text-xs font-semibold text-espresso">
               Presensi GPS hari ini belum tercatat. Aktifkan sekarang agar kunjungan masuk ke Laporan Harian.
             </p>
@@ -405,9 +407,9 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   if (urgentCount > 0 && activeView !== 'pipeline') {
     const previews = quickStatus.urgentLeadPreviews || [];
     return (
-      <div className="fixed inset-0 z-60 bg-espresso/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div className="bg-white rounded-t-3xl sm:rounded-3xl border-2 border-rose-500 w-full sm:max-w-md shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
-          <div className="px-5 py-4 bg-rose-600 text-white flex items-center justify-between gap-3">
+      <div className="se-urgency-overlay fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div role="dialog" aria-modal="true" aria-label="Lead menunggu tindak lanjut" className="se-urgency-card se-urgency-rose bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
+          <div className="se-urgency-header px-5 py-4 text-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="size-9 rounded-xl bg-white/20 text-white grid place-items-center shrink-0">
                 <AlertTriangle className="size-5" />
@@ -425,13 +427,14 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
               type="button"
               onClick={onSnooze}
               aria-label="Tutup sementara"
-              className="size-9 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer"
+              className="size-11 rounded-xl bg-white/10 hover:bg-white/20 text-white grid place-items-center cursor-pointer"
             >
               <X className="size-4" />
             </button>
           </div>
 
-          <div className="p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+          <div className="se-urgency-body p-5 space-y-3.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]">
+            <p className="se-urgency-label">Perlu segera ditangani</p>
             {previews.length > 0 ? (
               <div className="space-y-1.5">
                 {previews.slice(0, 2).map((ld) => (
