@@ -5,11 +5,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-420 | 2026-12-19 | Rilis pemulihan notifikasi SE dan role lain
 - Oleh: Alexander (lokal)
-- Status: sebagian (menyiapkan push dan deploy produksi)
+- Status: selesai deploy; alur autentikasi SE/TL masih perlu tinjauan visual langsung
 - Ubah: `server/index.ts`, `src/App.tsx`, `src/index.css`, `src/components/se/SeGuidedTour.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/components/RoleNotificationCenter.tsx`, `tests/notification-reminders.test.ts`.
 - Alasan/keputusan: Pulihkan dashboard SE, alur notifikasi dan pop-up urgensi; aset lama dipertahankan untuk sesi aktif.
-- Verifikasi: `rtk bun test` 462 lulus; `rtk bun run build`, bundle server dan `node --check` lulus.
-- Berikutnya: deploy dan cek layanan produksi; backup server `~/backup-notifikasi-20261219-133954/`.
+- Verifikasi: `rtk bun test` 462 lulus; build frontend dan backend lulus; PM2 online, API health 200 `dbConnected:true`, HTML dan aset baru 200; aset JS lama tetap ada.
+- Berikutnya: tinjau pop-up SE/TL dalam sesi login mobile/desktop; backup server `~/backup-notifikasi-20261219-133954/`.
 
 ## P-419 | 2026-12-19 | Tampilan pop-up urgensi SE
 - Oleh: Alexander (lokal)
