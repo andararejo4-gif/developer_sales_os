@@ -162,6 +162,7 @@ import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-ove
 
 const SecureDocumentVaultPage = lazy(() => import('./components/SecureDocumentVaultPage').then((m) => ({ default: m.SecureDocumentVaultPage })));
 const ExcelMigrationModal = lazy(() => import('./components/migration/ExcelMigrationModal').then((m) => ({ default: m.ExcelMigrationModal })));
+const EscalationRequestModal = lazy(() => import('./components/approvals/EscalationRequestModal').then((m) => ({ default: m.EscalationRequestModal })));
 const TodayPage = lazy(() => import('./components/home/TodayPage').then((m) => ({ default: m.TodayPage })));
 const ApprovalsInboxPage = lazy(() => import('./components/approvals/ApprovalsInboxPage').then((m) => ({ default: m.ApprovalsInboxPage })));
 const GuidePage = lazy(() => import('./components/onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
@@ -1493,6 +1494,7 @@ export default function App() {
   const [isExportReportModalOpen, setIsExportReportModalOpen] = useState(false);
   const [isBankAccountsModalOpen, setIsBankAccountsModalOpen] = useState(false);
   const [excelMigrationPreset, setExcelMigrationPreset] = useState<'auto' | 'units' | 'leads' | 'bookings' | 'payments' | null>(null);
+  const [showEscalationModal, setShowEscalationModal] = useState(false);
   const [isUserMgmtModalOpen, setIsUserMgmtModalOpen] = useState(false);
   const [isAuditLogsModalOpen, setIsAuditLogsModalOpen] = useState(false);
   const [isDireksiGlossaryOpen, setIsDireksiGlossaryOpen] = useState(false);
@@ -3561,6 +3563,7 @@ export default function App() {
                 units={units}
                 initialTab={activeTab}
                 onOpenExcelImport={() => setExcelMigrationPreset('leads')}
+                onOpenEscalation={() => setShowEscalationModal(true)}
               />
             ) : (
               <PipelinePage
@@ -3569,6 +3572,7 @@ export default function App() {
                 initialFilter={pipelineTargetFilter}
                 onDataChanged={fetchSeRealDashboard}
                 onOpenExcelImport={() => setExcelMigrationPreset('leads')}
+                onOpenEscalation={() => setShowEscalationModal(true)}
               />
             ))}
 
@@ -3884,6 +3888,7 @@ export default function App() {
               userRole={role}
               onOpenCancelSubscription={() => openView('cancel_subscription')}
               onOpenExcelImport={() => setExcelMigrationPreset('payments')}
+              onOpenEscalation={() => setShowEscalationModal(true)}
             />
           )}
 
@@ -6883,6 +6888,36 @@ export default function App() {
                   .catch(() => {});
               }
               void fetchSeRealDashboard();
+            }}
+          />
+        </Suspense>
+      )}
+
+      {showEscalationModal && (
+        <Suspense fallback={null}>
+          <EscalationRequestModal
+            isOpen={showEscalationModal}
+            onClose={() => setShowEscalationModal(false)}
+            projectId={activeProject.id}
+            projectName={activeProject.nama}
+            units={units.map((u) => ({ id: u.id, namaUnit: u.namaUnit, cluster: u.cluster }))}
+            onSubmitted={(created) => {
+              if (created) {
+                setEscalations((prev) => [
+                  {
+                    id: String(created.id || `ESC-${Date.now()}`),
+                    jenis: created.jenis || 'Diskon Khusus',
+                    pembeli: created.pembeli || '-',
+                    unit: created.unit || '-',
+                    proyek: created.proyek || activeProject.nama,
+                    nilai: created.nilai || '-',
+                    rekomendasiAi: created.rekomendasi_ai || '-',
+                    status: created.status || 'Menunggu Review',
+                  },
+                  ...prev,
+                ]);
+              }
+              setToast('Pengajuan eskalasi dikirim ke Meja Persetujuan Direksi');
             }}
           />
         </Suspense>

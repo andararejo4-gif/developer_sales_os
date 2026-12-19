@@ -3,6 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-417 | 2026-12-19 | Ubah Input Lead Eskalasi Menjadi Dropdown dari Pipeline
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/approvals/EscalationRequestModal.tsx`
+- Alasan/keputusan: Mengubah kolom `Pembeli / Lead` di modal eskalasi menjadi dropdown yang otomatis memuat daftar lead dari `GET /api/pipeline/leads` (beserta auto-fill `Unit / Kavling` dan opsi `+ Ketik Nama Manual`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK
+- Berikutnya: Push/deploy hanya jika diminta.
+
+## P-416 | 2026-12-19 | Rapikan Header PipelinePage (Susun 2 Baris Agar Tombol Tidak Menumpuk)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/PipelinePage.tsx`
+- Alasan/keputusan: Menghapus `xl:flex-row` dan `shrink-0` pada bar 6 tombol header `PipelinePage` sehingga judul `Pipeline & AI Lead` berada di baris atas penuh dan seluruh tombol aksi tersusun rapi di baris bawah tanpa menumpuk/terhimpit.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK
+- Berikutnya: Push/deploy hanya jika diminta.
+
+## P-415 | 2026-12-19 | Form & Tombol Ajukan Eskalasi Diskon / Refund (SE, TL, SM, Admin, Keuangan, IT)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/approvals/EscalationRequestModal.tsx`, `src/components/PipelinePage.tsx`, `src/components/simple/SimplePipelinePage.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`, `src/App.tsx`
+- Alasan/keputusan: Membuat modal pengajuan eskalasi `EscalationRequestModal.tsx` yang terhubung ke `POST /api/escalations` (jenis, pembeli, unit dengan datalist, nilai, alasan) dan memasang tombol `Ajukan Eskalasi` / `Eskalasi` di `PipelinePage`, `SimplePipelinePage`, dan `TransactionsInvoicesPage` agar pengajuan SE/Admin/SM/Keuangan langsung masuk ke Meja Persetujuan Direksi.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK
+- Berikutnya: Push/deploy hanya jika diminta.
+
 ## P-427 | 2026-12-19 | Modal detail laporan harian
 - Oleh: Alexander (lokal)
 - Status: selesai deploy

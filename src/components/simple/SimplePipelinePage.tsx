@@ -15,6 +15,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  ShieldAlert,
   Trash2,
   X,
 } from 'lucide-react';
@@ -57,6 +58,7 @@ interface SimplePipelinePageProps {
   units?: UnitProperty[];
   initialTab?: string;
   onOpenExcelImport?: () => void;
+  onOpenEscalation?: () => void;
 }
 
 const STAGE_META: { code: string; label: string; badgeClass: string }[] = [
@@ -130,6 +132,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   units = [],
   initialTab,
   onOpenExcelImport,
+  onOpenEscalation,
 }) => {
   const [activeTab, setActiveTab] = useState<'pipeline' | 'followup'>(
     initialTab === 'followup' ? 'followup' : 'pipeline'
@@ -579,6 +582,16 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </h1>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
+            {onOpenEscalation && ['SE', 'TL', 'SM', 'ADMIN', 'IT'].includes(role) && (
+              <button
+                type="button"
+                onClick={onOpenEscalation}
+                className="min-h-[50px] px-4 rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-800 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-amber-100 cursor-pointer"
+              >
+                <ShieldAlert className="size-4" aria-hidden="true" />
+                <span>Eskalasi</span>
+              </button>
+            )}
             {onOpenExcelImport && ['SM', 'ADMIN', 'IT', 'DIREKSI'].includes(role) && (
               <button
                 type="button"

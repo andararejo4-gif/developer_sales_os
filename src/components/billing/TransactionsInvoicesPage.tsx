@@ -11,6 +11,7 @@ import {
   Layers,
   Printer,
   RefreshCw,
+  ShieldAlert,
   ShieldCheck,
   Sparkles,
   Upload,
@@ -659,6 +660,7 @@ interface TransactionsInvoicesPageProps {
   userRole: string;
   onOpenCancelSubscription?: () => void;
   onOpenExcelImport?: () => void;
+  onOpenEscalation?: () => void;
 }
 
 export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> = ({
@@ -667,6 +669,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   userRole,
   onOpenCancelSubscription,
   onOpenExcelImport,
+  onOpenEscalation,
 }) => {
   const [activeTab, setActiveTab] = useState<'lead' | 'schedule' | 'service'>('lead');
   const [loading, setLoading] = useState(true);
@@ -1047,6 +1050,16 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          {onOpenEscalation && ['ADMIN', 'KEUANGAN', 'SM', 'IT'].includes(userRole) && (
+            <button
+              type="button"
+              onClick={onOpenEscalation}
+              className="px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-300 dark:border-amber-700/70 text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5 cursor-pointer"
+            >
+              <ShieldAlert className="size-3.5" />
+              <span>Ajukan Eskalasi</span>
+            </button>
+          )}
           {onOpenExcelImport && ['ADMIN', 'KEUANGAN', 'IT', 'SM', 'DIREKSI'].includes(userRole) && (
             <button
               type="button"
