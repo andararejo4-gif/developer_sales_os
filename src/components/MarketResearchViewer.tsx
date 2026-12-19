@@ -515,13 +515,16 @@ export function MarketResearchViewer({
               <div className="lg:col-span-8 bg-white rounded-3xl p-6 border border-warmborder shadow-sm space-y-6">
                 {selectedPersona ? (
                   <>
-                    <div className="border-b border-warmborder pb-4">
-                      <div className="flex items-center gap-2 text-xs font-bold text-terracotta uppercase tracking-wider">
-                        <span>{selectedPersona.code}</span>
-                        <span>·</span>
-                        <span>{selectedPersona.subtitle}</span>
+                    <div className="border-b border-warmborder pb-4 space-y-2">
+                      <div className="flex flex-col items-start gap-1.5">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/25 text-[10px] font-extrabold uppercase tracking-wider">
+                          {selectedPersona.code}
+                        </span>
+                        <p className="text-[11px] font-bold uppercase tracking-wide text-[#4F6B59] leading-snug">
+                          {selectedPersona.subtitle}
+                        </p>
                       </div>
-                      <h3 className="text-xl font-extrabold text-espresso mt-1">
+                      <h3 className="se-display text-xl font-extrabold text-[#0E291A] leading-tight">
                         {selectedPersona.name}
                       </h3>
                     </div>

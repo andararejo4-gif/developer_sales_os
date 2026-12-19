@@ -2801,24 +2801,20 @@ export default function App() {
   };
 
   return (
-    <div className={`min-h-screen md:h-[100dvh] md:overflow-hidden md:flex bg-sandstone text-espresso font-sans antialiased min-h-0 ${role === 'SE' ? 'se-role-theme' : ''}`}>
-      {/* Sidebar Desktop (Fixed 100dvh, Top/Bottom pinned, Nav scrollable; SE uses 88px M3 Rail on tablet) */}
+    <div className={`min-h-screen md:h-[100dvh] md:overflow-hidden md:flex bg-sandstone text-espresso font-sans antialiased min-h-0 forest-role-theme ${role === 'SE' ? 'se-role-theme' : ''}`}>
+      {/* Sidebar Desktop (Fixed 100dvh, Top/Bottom pinned, Nav scrollable; M3 88px Rail on tablet across all roles) */}
       <aside
         aria-label="Sidebar Navigasi Dasbor"
-        className={`hidden md:flex md:shrink-0 md:flex-col h-[100dvh] bg-white border-r border-warmborder z-30 min-h-0 ${
-          role === 'SE' ? 'md:w-[88px] lg:w-[268px]' : 'md:w-64'
-        }`}
+        className="hidden md:flex md:shrink-0 md:flex-col h-[100dvh] bg-white border-r border-warmborder z-30 min-h-0 md:w-[88px] lg:w-[268px]"
       >
         {/* Top Fixed Section */}
-        <div className={`shrink-0 pt-5 pb-3 border-b border-warmborder/60 min-h-0 ${role === 'SE' ? 'px-2.5 lg:px-5' : 'px-5'}`}>
+        <div className="shrink-0 pt-5 pb-3 border-b border-warmborder/60 min-h-0 px-2.5 lg:px-5">
           {/* Logo & OS Header */}
-          <div className={`flex items-center pb-3 border-b border-warmborder ${role === 'SE' ? 'justify-center lg:justify-start lg:gap-3' : 'gap-3'}`}>
-            <div className={`size-10 lg:size-9 rounded-2xl lg:rounded-xl grid place-items-center font-extrabold text-sm shadow-sm shrink-0 ${
-              role === 'SE' ? 'bg-[#143321] text-[#86EFAC]' : 'bg-terracotta text-white'
-            }`}>
+          <div className="flex items-center pb-3 border-b border-warmborder justify-center lg:justify-start lg:gap-3">
+            <div className="size-10 lg:size-9 rounded-2xl lg:rounded-xl grid place-items-center font-extrabold text-sm shadow-sm shrink-0 bg-[#143321] text-[#86EFAC]">
               OS
             </div>
-            <div className={`min-w-0 ${role === 'SE' ? 'hidden lg:block' : ''}`}>
+            <div className="min-w-0 hidden lg:block">
               <p className="font-extrabold text-sm tracking-tight text-espresso truncate">Developer Sales OS</p>
               <p className="text-[10px] text-warmmuted truncate">Multi-Tenant Ecosystem</p>
             </div>
@@ -2826,7 +2822,7 @@ export default function App() {
 
           {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
           {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
-          <div className={`mt-3 ${role === 'SE' ? 'hidden lg:block' : ''}`}>
+          <div className="mt-3 hidden lg:block">
             {!isPlatformSuperadmin ? (
               <>
                 <div className="flex items-center justify-between mb-1">
@@ -2879,37 +2875,18 @@ export default function App() {
                     )}
                   </div>
                 </div>
-                {role === 'SE' ? (
-                  <CustomDropdown
-                    ariaLabel="Pilih Proyek Aktif di Sidebar"
-                    value={activeProjectId}
-                    onChange={(val) => handleSelectProject(val)}
-                    variant="compact"
-                    icon={<Building2 className="size-3.5" aria-hidden="true" />}
-                    options={projects.map((proj) => ({
-                      value: proj.id,
-                      label: proj.nama,
-                      sublabel: `${proj.tipe}${proj.status === 'sold_out' ? ' · SOLD OUT' : ''}`,
-                    }))}
-                  />
-                ) : (
-                <div className="relative">
-                  <select
-                    aria-label="Pilih Proyek Aktif di Sidebar"
-                    value={activeProjectId}
-                    onChange={(e) => handleSelectProject(e.target.value)}
-                    className="w-full h-9 pl-8 pr-7 rounded-xl border border-warmborder bg-sandstone hover:bg-sandstone/80 text-xs font-bold text-espresso appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-terracotta transition-colors"
-                  >
-                    {projects.map((proj) => (
-                      <option key={proj.id} value={proj.id}>
-                        {proj.nama} ({proj.tipe}){proj.status === 'sold_out' ? ' [SOLD OUT]' : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <Building2 className="size-3.5 text-terracotta absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <ChevronDown className="size-3.5 text-warmmuted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-                )}
+                <CustomDropdown
+                  ariaLabel="Pilih Proyek Aktif di Sidebar"
+                  value={activeProjectId}
+                  onChange={(val) => handleSelectProject(val)}
+                  variant="compact"
+                  icon={<Building2 className="size-3.5" aria-hidden="true" />}
+                  options={projects.map((proj) => ({
+                    value: proj.id,
+                    label: proj.nama,
+                    sublabel: `${proj.tipe}${proj.status === 'sold_out' ? ' · SOLD OUT' : ''}`,
+                  }))}
+                />
               </>
             ) : (
               <div className="p-2.5 rounded-xl bg-amber-50/70 border border-amber-200/80 shadow-2xs">
@@ -2991,9 +2968,7 @@ export default function App() {
         <div
           data-lenis-prevent
           tabIndex={0}
-          className={`flex-1 min-h-0 overflow-y-auto no-scrollbar py-3 space-y-1 focus:outline-none overscroll-contain ${
-            role === 'SE' ? 'px-2 lg:px-3.5' : 'px-4'
-          }`}
+          className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-3 space-y-1 focus:outline-none overscroll-contain px-2 lg:px-3.5"
         >
           {simpleLayoutActive ? (
             <SimpleSidebarNav
@@ -3010,14 +2985,12 @@ export default function App() {
         </div>
 
         {/* User Badge Footer (Fixed shrink-0) */}
-        <div className={`shrink-0 border-t border-warmborder min-h-0 ${role === 'SE' ? 'p-2.5 lg:p-4 bg-transparent' : 'p-4 bg-white'}`}>
-          <div className={`rounded-2xl border ${role === 'SE' ? 'se-clay-tile p-2 lg:p-3' : 'bg-sandstone p-3 border-warmborder'}`}>
+        <div className="shrink-0 border-t border-warmborder min-h-0 p-2.5 lg:p-4 bg-transparent">
+          <div className="rounded-2xl border se-clay-tile p-2 lg:p-3">
             <button
               type="button"
               onClick={() => openView('profile')}
-              className={`w-full text-left flex items-center rounded-xl p-1 -m-1 hover:bg-white/60 transition-colors cursor-pointer ${
-                role === 'SE' ? 'justify-center lg:justify-start lg:gap-2.5' : 'gap-2.5'
-              }`}
+              className="w-full text-left flex items-center rounded-xl p-1 -m-1 hover:bg-white/60 transition-colors cursor-pointer justify-center lg:justify-start lg:gap-2.5"
               title="Buka Pengaturan Profil & 2FA TOTP"
             >
               <div className="size-9 lg:size-8 rounded-full lg:rounded-lg bg-[#143321] text-[#86EFAC] grid place-items-center text-xs font-bold shrink-0 overflow-hidden">
@@ -3031,12 +3004,12 @@ export default function App() {
                   displayAvatarText
                 )}
               </div>
-              <div className={`min-w-0 flex-1 ${role === 'SE' ? 'hidden lg:block' : ''}`}>
+              <div className="min-w-0 flex-1 hidden lg:block">
                 <p className="text-xs font-bold text-espresso truncate">{displayName}</p>
                 <p className="text-[10px] text-warmmuted truncate">{user.roleLabel} · Profil &amp; 2FA</p>
               </div>
             </button>
-            <div className={`mt-2 pt-2 border-t border-warmborder items-center justify-between text-[10px] text-warmmuted ${role === 'SE' ? 'hidden lg:flex' : 'flex'}`}>
+            <div className="mt-2 pt-2 border-t border-warmborder items-center justify-between text-[10px] text-warmmuted hidden lg:flex">
               <span className="font-semibold text-terracotta">{formatRoleDisplay(user.role)}</span>
               <span className="truncate max-w-[120px] font-semibold text-espresso">
                 {isPlatformSuperadmin ? 'Developer Sales OS' : activeProject.nama}
@@ -3046,9 +3019,7 @@ export default function App() {
               type="button"
               onClick={handleLogout}
               aria-label={isImpersonating() ? 'Kembali ke IT Superadmin' : 'Keluar'}
-              className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors cursor-pointer border ${
-                role === 'SE' ? 'hidden lg:flex' : 'flex'
-              } ${
+              className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors cursor-pointer border hidden lg:flex ${
                 isImpersonating()
                   ? 'bg-amber-400 hover:bg-amber-300 text-espresso border-amber-500 font-black shadow-xs'
                   : 'bg-white hover:bg-rose-50 text-espresso hover:text-rose-700 border-warmborder hover:border-rose-200'
@@ -3073,17 +3044,13 @@ export default function App() {
       {/* Main Content Area (Separately scrollable in desktop) */}
       <main
         id="dashboard-scroll-container"
-        className={`relative flex-1 min-w-0 md:h-[100dvh] md:overflow-y-auto pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-12 min-h-0 focus:outline-none ${
-          role === 'SE' ? 'se-console-canvas' : ''
-        }`}
+        className="relative flex-1 min-w-0 md:h-[100dvh] md:overflow-y-auto pb-[calc(5.75rem+env(safe-area-inset-bottom))] md:pb-12 min-h-0 focus:outline-none se-console-canvas"
       >
-        {/* Silky Emerald Top Wash for SE Mobile (< md), feathering smoothly into canvas */}
-        {role === 'SE' && (
-          <div
-            aria-hidden="true"
-            className="se-mobile-header-wash pointer-events-none absolute inset-x-0 top-0 h-[250px] md:hidden"
-          />
-        )}
+        {/* Silky Emerald Top Wash for Mobile (< md) across all roles */}
+        <div
+          aria-hidden="true"
+          className="se-mobile-header-wash pointer-events-none absolute inset-x-0 top-0 h-[240px] md:hidden"
+        />
         {/* Sticky Impersonation Banner untuk Bantuan IT */}
         {isImpersonating() && (
           <div className="bg-espresso text-white px-4 py-2.5 border-b-2 border-amber-400 flex items-center justify-between z-30 sticky top-0 shadow-md">
@@ -3140,38 +3107,19 @@ export default function App() {
             {/* Universal Project Pill Dropdown & Tambah Proyek Button persis di sebelahnya (Klien Developer) vs Panel Superadmin (Superadmin), disembunyikan untuk SP/Referral/Clipper */}
             {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (!isPlatformSuperadmin ? (
               <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                {role === 'SE' ? (
-                  <CustomDropdown
-                    ariaLabel="Pilih Proyek Aktif"
-                    value={activeProjectId}
-                    onChange={(val) => handleSelectProject(val)}
-                    variant="pill"
-                    className="w-[175px] sm:w-[215px]"
-                    icon={<Building2 className="size-4" aria-hidden="true" />}
-                    options={projects.map((proj) => ({
-                      value: proj.id,
-                      label: proj.nama,
-                      sublabel: `${proj.tipe}${proj.status === 'sold_out' ? ' · SOLD OUT' : ''}`,
-                    }))}
-                  />
-                ) : (
-                <div className="relative">
-                  <select
-                    aria-label="Pilih Proyek Aktif"
-                    value={activeProjectId}
-                    onChange={(e) => handleSelectProject(e.target.value)}
-                    className="h-10 pl-8 pr-7 sm:pr-8 rounded-xl border border-warmborder bg-sandstone hover:bg-sandstone/80 text-xs font-bold text-espresso appearance-none cursor-pointer focus:outline-none focus:ring-1 focus:ring-terracotta transition-colors shadow-sm max-w-[130px] sm:max-w-[170px] lg:max-w-[220px] truncate"
-                  >
-                    {projects.map((proj) => (
-                      <option key={proj.id} value={proj.id}>
-                        {proj.nama} ({proj.tipe}){proj.status === 'sold_out' ? ' [SOLD OUT]' : ''}
-                      </option>
-                    ))}
-                  </select>
-                  <Building2 className="size-4 text-terracotta absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <ChevronDown className="size-4 text-warmmuted absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-                )}
+                <CustomDropdown
+                  ariaLabel="Pilih Proyek Aktif"
+                  value={activeProjectId}
+                  onChange={(val) => handleSelectProject(val)}
+                  variant="pill"
+                  className="w-[175px] sm:w-[215px]"
+                  icon={<Building2 className="size-4" aria-hidden="true" />}
+                  options={projects.map((proj) => ({
+                    value: proj.id,
+                    label: proj.nama,
+                    sublabel: `${proj.tipe}${proj.status === 'sold_out' ? ' · SOLD OUT' : ''}`,
+                  }))}
+                />
 
                 {canAddProject && (
                   <button
@@ -3310,17 +3258,30 @@ export default function App() {
             </div>
           </header>
         ) : (
-        <header className="md:hidden px-4 py-3 bg-white border-b border-warmborder sticky top-0 z-20 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="size-8 rounded-xl bg-terracotta text-white grid place-items-center font-extrabold text-xs shrink-0">
-              OS
-            </div>
+        <header className="relative z-10 md:hidden px-4 pt-5 pb-3 text-white flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <button
+              type="button"
+              onClick={() => openView('profile')}
+              aria-label="Profil dan pengaturan akun"
+              className="size-11 rounded-2xl se-glass-chip text-white text-xs font-extrabold tracking-tight flex items-center justify-center shrink-0 overflow-hidden shadow-[0_8px_20px_rgba(0,0,0,0.14)] ring-2 ring-white/30 active:scale-95 transition cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              {(authSession as (AuthSession & { avatarUrl?: string }) | null)?.avatarUrl ? (
+                <img
+                  src={(authSession as AuthSession & { avatarUrl?: string }).avatarUrl}
+                  alt={displayName}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                displayAvatarText
+              )}
+            </button>
             <div className="min-w-0">
-              <p className="text-[10px] font-extrabold uppercase tracking-wider text-terracotta leading-none truncate">
-                {isPlatformSuperadmin ? 'Developer Sales OS Platform' : activeProject.nama}
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#DCFCE7] leading-none truncate">
+                {formatRoleDisplay(role || 'SE')}
               </p>
-              <h1 className="text-sm font-extrabold text-espresso leading-tight truncate">
-                Dashboard {formatRoleDisplay(role || 'SE')}
+              <h1 className="se-display text-[17px] font-extrabold text-white leading-tight truncate mt-0.5">
+                {isPlatformSuperadmin ? 'Platform Multi-Tenant' : activeProject.nama}
               </h1>
             </div>
           </div>
@@ -3330,11 +3291,12 @@ export default function App() {
               onClick={(e) => toggleTheme(e)}
               aria-label={isDarkTheme ? 'Aktifkan Light Theme' : 'Aktifkan Dark Theme'}
               title={isDarkTheme ? 'Beralih ke Light Theme' : 'Beralih ke Dark Theme'}
-              className="h-10 w-10 rounded-xl border border-warmborder bg-surface hover:bg-sandstone text-espresso flex items-center justify-center transition-colors cursor-pointer shrink-0 shadow-2xs"
+              className="size-11 rounded-2xl se-glass-chip text-white flex items-center justify-center transition active:scale-95 cursor-pointer shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
             >
-              {isDarkTheme ? <Sun className="size-4 text-amber-400" /> : <Moon className="size-4 text-espresso" />}
+              {isDarkTheme ? <Sun className="size-[19px] text-[#C6F3D5]" aria-hidden="true" /> : <Moon className="size-[19px] text-white" aria-hidden="true" />}
             </button>
             <RoleNotificationBell
+              variant="glass-dark"
               role={role}
               summary={realSummary}
               escalations={escalations}
@@ -3343,13 +3305,6 @@ export default function App() {
               onExternalOpenChange={setIsNotifPanelOpen}
               onNavigateAction={handleRoleNotifNavigate}
             />
-            <button
-              type="button"
-              onClick={() => openView('profile')}
-              className="text-xs font-bold px-2.5 py-1.5 rounded-lg bg-sandstone text-espresso border border-warmborder shrink-0 cursor-pointer"
-            >
-              {user.name.split(' ')[0]}
-            </button>
           </div>
         </header>
         )}
@@ -4528,16 +4483,16 @@ export default function App() {
           {activeView === 'dashboard' && role === 'TL' && (
             <div className="space-y-6">
               {/* AI Morning Huddle Banner */}
-              <div className="bg-espresso text-white rounded-2xl p-5 sm:p-6 border border-white/10 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+              <div className="se-m3-hero text-white rounded-[26px] p-5 sm:p-6 border border-[#16A34A]/20 flex flex-col lg:flex-row lg:items-center justify-between gap-5">
                 <div className="space-y-2 min-w-0">
                   <div className="flex items-center gap-2">
-                    <span className="size-2 rounded-full bg-amber-400"></span>
-                    <span className="text-xs font-semibold uppercase tracking-wider text-amber-400">
+                    <span className="se-glass-chip inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider text-[#C6F3D5]">
+                      <span className="size-2 rounded-full bg-[#86EFAC]" aria-hidden="true"></span>
                       AI Morning Huddle 07.25
                     </span>
                   </div>
-                  <h2 className="text-lg font-extrabold text-white">Briefing Otomatis ke Tim 3 SE Hari Ini</h2>
-                  <p className="text-xs text-white/70 max-w-2xl leading-relaxed">
+                  <h2 className="se-display text-lg sm:text-xl font-extrabold text-white">Briefing Otomatis ke Tim 3 SE Hari Ini</h2>
+                  <p className="text-xs text-[#DCECE1] max-w-2xl leading-relaxed">
                     AI TL telah mengirim pesan briefing pukul 07.25: Target hari ini 2 Prospek BANT ≥7 per SE,
                     prioritas follow-up Hot Prospek, dan monitoring {units.length} unit pada {activeProject.nama}.
                   </p>
@@ -4545,15 +4500,15 @@ export default function App() {
                 <div className="flex items-center gap-3 shrink-0">
                   <button
                     onClick={() => setToast('Broadcast Briefing AI dikirim ulang ke WA SE')}
-                    className="px-4 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold hover:bg-terracotta/90 cursor-pointer flex items-center gap-2"
+                    className="min-h-[44px] px-4 py-2.5 rounded-full bg-[#C6F3D5] text-[#0E291A] text-xs font-extrabold hover:bg-[#DCFCE7] cursor-pointer flex items-center gap-2 shadow-[0_8px_18px_-8px_rgba(198,243,213,0.6)] transition"
                   >
-                    <MessageSquare className="size-4" /> Broadcast Ulang WA
+                    <MessageSquare className="size-4" aria-hidden="true" /> Broadcast Ulang WA
                   </button>
                 </div>
               </div>
 
               {/* Radar Speed to Lead ≤ 5 Menit */}
-              <section id="live-sla" className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
+              <section id="live-sla" className="se-clay-card rounded-[24px] overflow-hidden">
                 <div className="p-5 border-b border-warmborder flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <div className="flex items-center gap-2">
@@ -4676,16 +4631,16 @@ export default function App() {
           {/* ========================================================================= */}
           {activeView === 'dashboard' && role === 'SM' && (
             <div className="space-y-6">
-              {/* Tab Switcher Ringkas SM: Kerja Harian vs Alat Operasional Lanjutan */}
+              {/* Tab Switcher Ringkas SM: Glass 2-Tab Bar */}
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="inline-flex p-1 rounded-xl bg-white border border-warmborder shadow-2xs">
+                <div className="se-glass-tab-bar grid grid-cols-2 w-full sm:w-auto p-1 rounded-full gap-1">
                   <button
                     type="button"
                     onClick={() => setSmDashboardTab('overview')}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    className={`min-h-[42px] px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
                       smDashboardTab === 'overview'
-                        ? 'bg-espresso text-white'
-                        : 'text-warmmuted hover:text-espresso'
+                        ? 'bg-[#143321] text-white shadow-xs'
+                        : 'text-[#143321] md:text-[#2D4F3B] hover:bg-white/60'
                     }`}
                   >
                     Ringkasan &amp; Kerja Hari Ini
@@ -4693,10 +4648,10 @@ export default function App() {
                   <button
                     type="button"
                     onClick={() => setSmDashboardTab('operations')}
-                    className={`px-3.5 py-2 rounded-lg text-xs font-bold cursor-pointer transition-colors ${
+                    className={`min-h-[42px] px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer transition-all whitespace-nowrap ${
                       smDashboardTab === 'operations'
-                        ? 'bg-espresso text-white'
-                        : 'text-warmmuted hover:text-espresso'
+                        ? 'bg-[#143321] text-white shadow-xs'
+                        : 'text-[#143321] md:text-[#2D4F3B] hover:bg-white/60'
                     }`}
                   >
                     Alat Operasional Lanjutan
@@ -4713,95 +4668,95 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => openView('pipeline')}
-                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                  className="se-clay-tile p-4 rounded-[22px] hover:border-[#15803D]/40 text-left transition-all cursor-pointer flex items-start justify-between gap-3"
                 >
                   <div>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-terracotta">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#B45309]">
                       Langkah 1 · Lead &amp; SLA
                     </span>
-                    <p className="text-sm font-bold text-espresso mt-0.5">Cek Lead Masuk &amp; WA AI</p>
-                    <p className="text-[11px] text-warmmuted mt-0.5">Pastikan balasan &le; 5 menit</p>
+                    <p className="text-sm font-extrabold text-[#0E291A] mt-0.5">Cek Lead Masuk &amp; WA AI</p>
+                    <p className="text-[11px] text-[#4F6B59] mt-0.5">Pastikan balasan &le; 5 menit</p>
                   </div>
-                  <span className="px-2 py-1 rounded-lg bg-amber-50 text-terracotta text-xs font-extrabold shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-[#FEF3C7] text-[#B45309] border border-[#F59E0B]/30 text-xs font-extrabold shrink-0">
                     {Array.isArray(realSummary?.liveSlaLeads) ? realSummary.liveSlaLeads.length : 0}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openView('kinerja_se')}
-                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                  className="se-clay-tile p-4 rounded-[22px] hover:border-[#15803D]/40 text-left transition-all cursor-pointer flex items-start justify-between gap-3"
                 >
                   <div>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-olive">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#15803D]">
                       Langkah 2 · Tim SE
                     </span>
-                    <p className="text-sm font-bold text-espresso mt-0.5">Pantau Laporan &amp; Rute SE</p>
-                    <p className="text-[11px] text-warmmuted mt-0.5">Evaluasi target harian tim</p>
+                    <p className="text-sm font-extrabold text-[#0E291A] mt-0.5">Pantau Laporan &amp; Rute SE</p>
+                    <p className="text-[11px] text-[#4F6B59] mt-0.5">Evaluasi target harian tim</p>
                   </div>
-                  <span className="px-2 py-1 rounded-lg bg-lime-100 text-olive text-xs font-extrabold shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/25 text-xs font-extrabold shrink-0">
                     {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : seTeamState).length} SE
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => openView('vault')}
-                  className="p-4 rounded-2xl bg-white border border-warmborder hover:border-terracotta text-left transition-all cursor-pointer shadow-2xs flex items-start justify-between gap-3"
+                  className="se-clay-tile p-4 rounded-[22px] hover:border-[#15803D]/40 text-left transition-all cursor-pointer flex items-start justify-between gap-3"
                 >
                   <div>
-                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-espresso">
+                    <span className="text-[10px] font-extrabold uppercase tracking-wider text-[#143321]">
                       Langkah 3 · Booking &amp; KPR
                     </span>
-                    <p className="text-sm font-bold text-espresso mt-0.5">Cek Unit &amp; Berkas KPR</p>
-                    <p className="text-[11px] text-warmmuted mt-0.5">Verifikasi berkas pembeli</p>
+                    <p className="text-sm font-extrabold text-[#0E291A] mt-0.5">Cek Unit &amp; Berkas KPR</p>
+                    <p className="text-[11px] text-[#4F6B59] mt-0.5">Verifikasi berkas pembeli</p>
                   </div>
-                  <span className="px-2 py-1 rounded-lg bg-sandstone text-espresso text-xs font-extrabold shrink-0">
+                  <span className="px-2.5 py-1 rounded-full bg-[#EBF4EE] text-[#143321] border border-[#143321]/12 text-xs font-extrabold shrink-0">
                     {units.filter((u) => u.status === 'booking' || u.status === 'hold').length} Unit
                   </span>
                 </button>
               </div>
 
               {/* Info Banner SM */}
-              <div className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+              <div className="se-m3-hero text-white border border-[#16A34A]/20 rounded-[26px] p-5 sm:p-6 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                 <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-bold px-2 py-0.5 rounded bg-terracotta text-white">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="se-glass-chip text-[10px] font-extrabold px-2.5 py-0.5 rounded-full text-[#C6F3D5] uppercase tracking-wider">
                       SM Semi-AI
                     </span>
-                    <h2 className="text-lg font-bold text-espresso">Dashboard Sales Manager</h2>
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-amber-50 text-terracotta border border-amber-200">
+                    <h2 className="se-display text-lg sm:text-xl font-extrabold text-white">Dashboard Sales Manager</h2>
+                    <span className="se-glass-chip text-[11px] font-bold px-2.5 py-0.5 rounded-full text-[#ECFDF3]">
                       {isPlatformSuperadmin
                         ? 'Developer Sales OS Platform'
-                        : `${activeProject.nama}${activeProject.lokasi ? ` — ${activeProject.lokasi}` : ''}`}
+                        : `${activeProject.nama}${activeProject.lokasi ? ` - ${activeProject.lokasi}` : ''}`}
                     </span>
                   </div>
-                  <p className="text-xs text-warmmuted mt-1">
+                  <p className="text-xs text-[#DCECE1] mt-1.5 leading-relaxed">
                     Ringkasan eksekutif penjualan {units.length} unit ({activeProject.nama}), supervisi kinerja tim SE binaan, dan monitoring pipeline WhatsApp AI.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     onClick={() => openView('org_users')}
-                    className="px-3.5 py-2.5 rounded-xl bg-terracotta text-white hover:bg-terracotta/90 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+                    className="min-h-[42px] px-4 py-2 rounded-full bg-[#C6F3D5] text-[#0E291A] hover:bg-[#DCFCE7] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs transition"
                   >
-                    <Users className="size-4" /> Kelola User (6 Role)
+                    <Users className="size-4" aria-hidden="true" /> Kelola User (6 Role)
                   </button>
                   <button
                     onClick={() => setIsBankAccountsModalOpen(true)}
-                    className="px-3.5 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-terracotta border border-amber-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+                    className="se-glass-chip min-h-[42px] px-3.5 py-2 rounded-full !bg-white/14 hover:!bg-white/24 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition"
                   >
-                    <Building2 className="size-4" /> Rekening Resmi
+                    <Building2 className="size-4 text-[#C6F3D5]" aria-hidden="true" /> Rekening Resmi
                   </button>
                   <button
                     onClick={() => setIsAuditLogsModalOpen(true)}
-                    className="px-3.5 py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-semibold flex items-center gap-1.5 cursor-pointer shrink-0 shadow-2xs"
+                    className="se-glass-chip min-h-[42px] px-3.5 py-2 rounded-full !bg-white/14 hover:!bg-white/24 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition"
                   >
-                    <History className="size-4" /> Riwayat Aktivitas Tim
+                    <History className="size-4 text-[#C6F3D5]" aria-hidden="true" /> Riwayat Aktivitas Tim
                   </button>
                   <button
                     onClick={() => openView('unit_park')}
-                    className="px-4 py-2.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center gap-2 hover:bg-espresso/90 cursor-pointer shrink-0 shadow-sm"
+                    className="min-h-[42px] px-4 py-2 rounded-full bg-white text-[#0E291A] hover:bg-[#ECFDF3] text-xs font-extrabold flex items-center gap-2 cursor-pointer shrink-0 shadow-xs transition"
                   >
-                    <Home className="size-4 text-amber-400" /> Buka {units.length || activeProject.totalUnit} Unit Proyek
+                    <Home className="size-4 text-[#15803D]" aria-hidden="true" /> Buka {units.length || activeProject.totalUnit} Unit Proyek
                   </button>
                   <button
                     onClick={() => openView('kinerja_se')}

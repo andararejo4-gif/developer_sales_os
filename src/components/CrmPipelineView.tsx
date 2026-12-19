@@ -28,6 +28,7 @@ import {
   savePersistedState,
 } from '../lib/navigation/router';
 import type { ProjectLead, LeadStage } from '../lib/crm/types';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 type CrmViewTab = 'kanban' | 'checklist';
 const VALID_CRM_TABS: CrmViewTab[] = ['kanban', 'checklist'];
@@ -71,6 +72,9 @@ export function CrmPipelineView({
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [dataSourceMode, setDataSourceMode] = useState<'db' | 'local'>('local');
   const [dbSeNames, setDbSeNames] = useState<string[]>([]);
+  const [newLeadSource, setNewLeadSource] = useState<string>('Website Landing Page');
+  const [newLeadUnit, setNewLeadUnit] = useState<string>('');
+  const [newLeadSe, setNewLeadSe] = useState<string>('');
 
   useEffect(() => {
     let active = true;
@@ -575,56 +579,79 @@ export function CrmPipelineView({
                   />
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="font-bold text-espresso block mb-1">Sumber Lead</label>
-                    <select name="source" className="w-full px-3 py-2 rounded-xl border border-warmborder bg-sandstone">
-                      <option value="Website Landing Page">Website Landing Page</option>
-                      <option value="Instagram Ads">Instagram Ads</option>
-                      <option value="TikTok Walkthrough">TikTok Walkthrough</option>
-                      <option value="Kanvasing SE">Kanvasing SE</option>
-                      <option value="Walk-in Showroom">Walk-in Showroom</option>
-                    </select>
+                    <input type="hidden" name="source" value={newLeadSource} />
+                    <CustomDropdown
+                      ariaLabel="Sumber Lead"
+                      value={newLeadSource}
+                      onChange={setNewLeadSource}
+                      triggerClassName="bg-[#F5FAF6]"
+                      options={[
+                        { value: 'Website Landing Page', label: 'Website Landing Page' },
+                        { value: 'Instagram Ads', label: 'Instagram Ads' },
+                        { value: 'TikTok Walkthrough', label: 'TikTok Walkthrough' },
+                        { value: 'Kanvasing SE', label: 'Kanvasing SE' },
+                        { value: 'Walk-in Showroom', label: 'Walk-in Showroom' },
+                      ]}
+                    />
                   </div>
                   <div>
                     <label className="font-bold text-espresso block mb-1">Unit Diminati</label>
-                    <select name="unit" className="w-full px-3 py-2 rounded-xl border border-warmborder bg-sandstone">
-                      {(() => {
-                        const unitList = loadUnitsForProject(projectId);
-                        const uniqueLabels = Array.from(
-                          new Set(unitList.map((u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})`))
-                        ).slice(0, 20);
-                        return uniqueLabels.length > 0 ? (
-                          uniqueLabels.map((label) => (
-                            <option key={label} value={label}>{label}</option>
-                          ))
-                        ) : (
-                          <option value={`${projectName} — Unit Utama`}>{projectName} — Unit Utama</option>
-                        );
-                      })()}
-                    </select>
+                    {(() => {
+                      const unitList = loadUnitsForProject(projectId);
+                      const uniqueLabels = Array.from(
+                        new Set(unitList.map((u) => `${u.cluster} - ${u.namaUnit} (${u.tipeUnit})`))
+                      ).slice(0, 20);
+                      const unitOpts =
+                        uniqueLabels.length > 0
+                          ? uniqueLabels.map((label) => ({ value: label, label }))
+                          : [{ value: `${projectName} - Unit Utama`, label: `${projectName} - Unit Utama` }];
+                      const currentUnit = newLeadUnit || unitOpts[0].value;
+                      return (
+                        <>
+                          <input type="hidden" name="unit" value={currentUnit} />
+                          <CustomDropdown
+                            ariaLabel="Unit Diminati"
+                            value={currentUnit}
+                            onChange={setNewLeadUnit}
+                            triggerClassName="bg-[#F5FAF6]"
+                            options={unitOpts}
+                          />
+                        </>
+                      );
+                    })()}
                   </div>
                 </div>
 
                 <div>
                   <label className="font-bold text-espresso block mb-1">Sales Executive Ditugaskan</label>
-                  <select name="se" className="w-full px-3 py-2 rounded-xl border border-warmborder bg-sandstone">
-                    {(() => {
-                      const seOptions = Array.from(
-                        new Set([
-                          ...dbSeNames,
-                          ...leads.map((l) => l.assignedSeName).filter((n) => n && n !== 'SE'),
-                        ])
-                      );
-                      return seOptions.length > 0 ? (
-                        seOptions.map((name) => (
-                          <option key={name} value={name}>{name}</option>
-                        ))
-                      ) : (
-                        <option value="Sales Executive">Sales Executive (Belum ada data SE di DB)</option>
-                      );
-                    })()}
-                  </select>
+                  {(() => {
+                    const seOptions = Array.from(
+                      new Set([
+                        ...dbSeNames,
+                        ...leads.map((l) => l.assignedSeName).filter((n) => n && n !== 'SE'),
+                      ])
+                    );
+                    const opts =
+                      seOptions.length > 0
+                        ? seOptions.map((name) => ({ value: name, label: name }))
+                        : [{ value: 'Sales Executive', label: 'Sales Executive (Belum ada data SE di DB)' }];
+                    const currentSe = newLeadSe || opts[0].value;
+                    return (
+                      <>
+                        <input type="hidden" name="se" value={currentSe} />
+                        <CustomDropdown
+                          ariaLabel="Sales Executive Ditugaskan"
+                          value={currentSe}
+                          onChange={setNewLeadSe}
+                          triggerClassName="bg-[#F5FAF6]"
+                          options={opts}
+                        />
+                      </>
+                    );
+                  })()}
                 </div>
 
                 <div>

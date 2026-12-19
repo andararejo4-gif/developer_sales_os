@@ -87,8 +87,8 @@ html.dark {
   --color-warmborder: #2e2a25;
 }
 
-/* Role SE: Nexa-inspired Botanical Forest + Claymorphism & Glassmorphism (R-10 capped). */
-.se-role-theme {
+/* Global Botanical Forest + Claymorphism & Glassmorphism (all roles; R-10 capped). */
+:is(.se-role-theme, .forest-role-theme) {
   --color-sandstone: #eef5f0;
   --color-surface: #ffffff;
   --color-espresso: #0e291a;
@@ -110,11 +110,11 @@ html.dark {
   color: #0e291a;
 }
 
-.se-role-theme .se-display {
+:is(.se-role-theme, .forest-role-theme) .se-display {
   font-family: "Bricolage Grotesque", "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
-.se-role-theme .se-console-canvas {
+:is(.se-role-theme, .forest-role-theme) .se-console-canvas {
   background:
     radial-gradient(62% 42% at 10% 10%, rgba(22, 163, 74, 0.22) 0%, rgba(22, 163, 74, 0.06) 46%, transparent 78%),
     radial-gradient(58% 42% at 92% 10%, rgba(21, 128, 61, 0.20) 0%, rgba(134, 239, 172, 0.14) 44%, transparent 78%),
@@ -122,12 +122,12 @@ html.dark {
 }
 
 @media (min-width: 768px) {
-  .se-role-theme .se-console-canvas {
+  :is(.se-role-theme, .forest-role-theme) .se-console-canvas {
     background: #f5faf6;
   }
 }
 
-.se-role-theme .se-mobile-header-wash {
+:is(.se-role-theme, .forest-role-theme) .se-mobile-header-wash {
   background:
     radial-gradient(85% 70% at 15% 0%, rgba(134, 239, 172, 0.30) 0%, rgba(22, 163, 74, 0.06) 56%, transparent 82%),
     linear-gradient(
@@ -141,14 +141,14 @@ html.dark {
     );
 }
 
-.se-role-theme .se-m3-hero {
+:is(.se-role-theme, .forest-role-theme) .se-m3-hero {
   background:
     radial-gradient(62% 85% at 92% 10%, rgba(52, 211, 153, 0.30) 0%, rgba(22, 163, 74, 0.12) 45%, transparent 74%),
     radial-gradient(54% 74% at 8% 95%, rgba(22, 163, 74, 0.22) 0%, transparent 72%),
     linear-gradient(135deg, #174029 0%, #102d1d 56%, #0b2014 100%);
 }
 
-.se-role-theme .se-more-sheet-surface {
+:is(.se-role-theme, .forest-role-theme) .se-more-sheet-surface {
   background: linear-gradient(
     0deg,
     #d9f7e4 0%,
@@ -159,7 +159,7 @@ html.dark {
 }
 
 /* L1 Claymorphism: solid tactile surfaces with soft top highlight & grounded shadow */
-.se-role-theme .se-clay-card {
+:is(.se-role-theme, .forest-role-theme) .se-clay-card {
   background-color: #ffffff;
   border: 1px solid rgba(20, 51, 33, 0.08);
   box-shadow:
@@ -169,7 +169,7 @@ html.dark {
     0 2px 6px rgba(14, 41, 26, 0.04);
 }
 
-.se-role-theme .se-clay-tile {
+:is(.se-role-theme, .forest-role-theme) .se-clay-tile {
   background-color: #ffffff;
   border: 1px solid rgba(20, 51, 33, 0.075);
   box-shadow:
@@ -178,7 +178,7 @@ html.dark {
     0 8px 20px rgba(14, 41, 26, 0.065);
 }
 
-.se-role-theme .se-clay-cta {
+:is(.se-role-theme, .forest-role-theme) .se-clay-cta {
   background: linear-gradient(180deg, #1a472d 0%, #143321 100%);
   color: #ffffff;
   box-shadow:
@@ -188,21 +188,21 @@ html.dark {
 }
 
 /* L2 Glassmorphism (strict R-10 dose cap: nav bar / top bar / focal gauge only) */
-.se-role-theme .se-glass-bar {
+:is(.se-role-theme, .forest-role-theme) .se-glass-bar {
   background-color: rgba(238, 246, 240, 0.84);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-color: rgba(20, 51, 33, 0.10);
 }
 
-.se-role-theme .se-glass-chip {
+:is(.se-role-theme, .forest-role-theme) .se-glass-chip {
   background-color: rgba(255, 255, 255, 0.16);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border: 1px solid rgba(255, 255, 255, 0.26);
 }
 
-.se-role-theme .se-glass-tab-bar {
+:is(.se-role-theme, .forest-role-theme) .se-glass-tab-bar {
   background-color: rgba(255, 255, 255, 0.22);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
@@ -211,14 +211,14 @@ html.dark {
 }
 
 @media (min-width: 768px) {
-  .se-role-theme .se-glass-tab-bar {
+  :is(.se-role-theme, .forest-role-theme) .se-glass-tab-bar {
     background-color: rgba(235, 244, 238, 0.78);
     border-color: rgba(20, 51, 33, 0.12);
     box-shadow: 0 4px 14px rgba(14, 41, 26, 0.05);
   }
 }
 
-html.dark .se-role-theme .se-glass-tab-bar {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-glass-tab-bar {
   background-color: rgba(22, 38, 29, 0.78);
   border-color: rgba(134, 239, 172, 0.18);
 }
@@ -232,33 +232,42 @@ html.dark .se-role-theme .se-glass-tab-bar {
   }
 }
 
-.se-role-theme .se-sheet-up {
+:is(.se-role-theme, .forest-role-theme) .se-sheet-up {
   animation: se-sheet-up 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-.se-role-theme aside {
+:is(.se-role-theme, .forest-role-theme) aside {
   background-color: #ebf4ee;
   border-color: rgba(20, 51, 33, 0.08);
 }
 
-.se-role-theme #dashboard-scroll-container {
+:is(.se-role-theme, .forest-role-theme) #dashboard-scroll-container {
   background-color: #f5faf6;
 }
 
-.se-role-theme .se-dashboard-desktop-header {
+:is(.se-role-theme, .forest-role-theme) .se-dashboard-desktop-header {
   background-color: rgba(245, 250, 246, 0.86);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-color: rgba(20, 51, 33, 0.09);
 }
 
-.se-role-theme input,
-.se-role-theme select,
-.se-role-theme textarea {
+/* Soft clay elevation for standard white section cards across all roles */
+:is(.se-role-theme, .forest-role-theme) section.bg-white,
+:is(.se-role-theme, .forest-role-theme) .rounded-2xl.bg-white.border.border-warmborder {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.94),
+    inset 0 -2px 4px rgba(20, 51, 33, 0.03),
+    0 10px 26px rgba(14, 41, 26, 0.065);
+}
+
+:is(.se-role-theme, .forest-role-theme) input,
+:is(.se-role-theme, .forest-role-theme) select,
+:is(.se-role-theme, .forest-role-theme) textarea {
   accent-color: #16a34a;
 }
 
-html.dark .se-role-theme {
+html.dark :is(.se-role-theme, .forest-role-theme) {
   --color-sandstone: #101c15;
   --color-surface: #16261d;
   --color-espresso: #edf5ee;
@@ -273,13 +282,13 @@ html.dark .se-role-theme {
   color: #edf5ee;
 }
 
-html.dark .se-role-theme .se-console-canvas {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-console-canvas {
   background:
     radial-gradient(60% 40% at 12% 8%, rgba(22, 163, 74, 0.16) 0%, transparent 72%),
     linear-gradient(180deg, #0f1f16 0%, #0d1812 52%, #0a140f 100%);
 }
 
-html.dark .se-role-theme .se-mobile-header-wash {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-mobile-header-wash {
   background: linear-gradient(
     180deg,
     #0e3b22 0%,
@@ -289,11 +298,11 @@ html.dark .se-role-theme .se-mobile-header-wash {
   );
 }
 
-html.dark .se-role-theme .se-more-sheet-surface {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-more-sheet-surface {
   background: linear-gradient(0deg, #102418 0%, #152b1e 48%, #183022 100%);
 }
 
-html.dark .se-role-theme .se-clay-card {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-clay-card {
   background-color: #16261d !important;
   border-color: rgba(134, 239, 172, 0.14);
   box-shadow:
@@ -301,7 +310,7 @@ html.dark .se-role-theme .se-clay-card {
     0 14px 30px rgba(0, 0, 0, 0.34);
 }
 
-html.dark .se-role-theme .se-clay-tile {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-clay-tile {
   background-color: #16261d !important;
   border-color: rgba(134, 239, 172, 0.12);
   box-shadow:
@@ -309,7 +318,7 @@ html.dark .se-role-theme .se-clay-tile {
     0 8px 20px rgba(0, 0, 0, 0.28);
 }
 
-html.dark .se-role-theme .se-clay-cta {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-clay-cta {
   background: linear-gradient(180deg, #1f8a48 0%, #156634 100%);
   color: #f0fdf4;
   box-shadow:
@@ -317,21 +326,21 @@ html.dark .se-role-theme .se-clay-cta {
     0 10px 22px rgba(0, 0, 0, 0.36);
 }
 
-html.dark .se-role-theme .se-glass-bar {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-glass-bar {
   background-color: rgba(16, 30, 22, 0.86) !important;
   border-color: rgba(134, 239, 172, 0.12);
 }
 
-html.dark .se-role-theme aside {
+html.dark :is(.se-role-theme, .forest-role-theme) aside {
   background-color: #122118;
   border-color: #283f31;
 }
 
-html.dark .se-role-theme #dashboard-scroll-container {
+html.dark :is(.se-role-theme, .forest-role-theme) #dashboard-scroll-container {
   background-color: #0d1812;
 }
 
-html.dark .se-role-theme .se-dashboard-desktop-header {
+html.dark :is(.se-role-theme, .forest-role-theme) .se-dashboard-desktop-header {
   background-color: rgba(18, 33, 24, 0.88);
   border-color: rgba(134, 239, 172, 0.12);
 }

@@ -19,6 +19,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { CustomDropdown } from '../ui/CustomDropdown';
 
 export interface KsoAgreementSummary {
   id: string;
@@ -733,21 +734,18 @@ export const LandownerKsoPortalPage: React.FC<{
 
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 print:hidden">
           {agreements.length > 1 && (
-            <label className="flex flex-col gap-1">
-              <span className="sr-only">Pilih Proyek</span>
-              <select
-                aria-label="Pilih Proyek KSO"
+            <div className="min-w-[200px]">
+              <CustomDropdown
+                ariaLabel="Pilih Proyek KSO"
                 value={selectedProjectId}
-                onChange={(e) => setSelectedProjectId(e.target.value)}
-                className="min-h-11 px-3.5 rounded-xl border border-warmborder bg-sandstone/50 text-sm font-bold text-espresso cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-terracotta"
-              >
-                {agreements.map((a) => (
-                  <option key={a.id} value={a.project_id}>
-                    {a.project_name}
-                  </option>
-                ))}
-              </select>
-            </label>
+                onChange={setSelectedProjectId}
+                triggerClassName="bg-[#F5FAF6]"
+                options={agreements.map((a) => ({
+                  value: a.project_id,
+                  label: a.project_name,
+                }))}
+              />
+            </div>
           )}
           <button
             type="button"

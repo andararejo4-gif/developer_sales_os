@@ -212,7 +212,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   simpleMode = false,
   onSelectTab,
 }) => {
-  const seRoleTheme = role === 'SE';
+  const forestRoleTheme = true;
   const navItems = simpleMode
     ? SIMPLE_NAV_BY_ROLE[role || ''] || SE_SIMPLE_NAV_ITEMS
     : role === 'SUPERADMIN_IT'
@@ -238,12 +238,12 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
     <nav
       aria-label="Navigasi Bawah Mobile"
       className={`fixed inset-x-0 bottom-0 z-30 md:hidden border-t pb-[calc(0.45rem+env(safe-area-inset-bottom))] ${
-        seRoleTheme
+        forestRoleTheme
           ? 'se-glass-bar pt-1.5 shadow-[0_-10px_28px_rgba(14,41,26,0.10)]'
           : 'bg-white border-warmborder'
       }`}
     >
-      <div className={`grid ${gridColsClass} ${seRoleTheme ? 'min-h-[58px]' : 'min-h-[64px]'} max-w-lg mx-auto px-1.5`}>
+      <div className={`grid ${gridColsClass} ${forestRoleTheme ? 'min-h-[58px]' : 'min-h-[64px]'} max-w-lg mx-auto px-1.5`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive =
@@ -251,7 +251,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
               ? isMoreOpen || isOtherViewActive
               : !isMoreOpen && !isOtherViewActive && activeTab === item.id;
 
-          if (seRoleTheme) {
+          if (forestRoleTheme) {
             return (
               <button
                 key={item.id}

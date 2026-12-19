@@ -112,7 +112,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
   if (!isOpen) return null;
 
   const isPlatformSuperadmin = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
-  const isSeMenu = role === 'SE';
+  const isSeMenu = true;
 
   const runAction = (fn?: () => void) => {
     onClose();
@@ -409,7 +409,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
           {/* Bagian 2: Menu Pemasaran & Operasional Proyek */}
           <section>
             <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2.5">
-              {isSeMenu ? 'Akses Cepat Semua Fitur SE' : 'Modul & Operasional Proyek'}
+              {role === 'SE' ? 'Akses Cepat Semua Fitur SE' : 'Modul & Operasional Proyek'}
             </p>
             {isSeMenu ? (
               <div className="grid grid-cols-2 gap-2.5">

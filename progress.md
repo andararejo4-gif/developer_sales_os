@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-406 | 2026-12-19 | Tema global Botanical Forest clay/glass lintas role (TL, SM, dll), fix header persona, & sapu bersih 42 `<select>` SE
+- Oleh: Alexander (lokal)
+- Status: selesai & live di `https://developerproperti.giivepro.com`
+- Ubah: `src/index.css` (alias `.forest-role-theme` global + elevasi clay lembut untuk section/kartu putih lintas role + override `html.dark`), `src/components/shell/SimpleSidebarNav.tsx`, `src/components/mobile/MobileBottomNav.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/se/SeMenuIcons.tsx` (tambah ikon SVG duotone untuk `jalur`, `riset`, `unit_park`, `superadmin_panel`/`it_hierarchy`/`org_users`/`control_tower` & menu `More`), `src/components/RoleNotificationCenter.tsx` (tambah `variant="glass-dark"`), `src/App.tsx` (aktifkan `forest-role-theme` untuk semua role, rail M3 tablet 88px, mobile emerald top wash + header glass, 2 switcher proyek fallback ke `CustomDropdown`, poles Dashboard `TL` `AI Morning Huddle` hero + `Live Radar SLA` clay & Dashboard `SM` 2-tab glass + 3 kartu langkah clay + banner `se-m3-hero`), `src/components/MarketResearchViewer.tsx` (tumpuk pill kode persona di atas subtitle agar tidak terlipat vertikal), serta migrasi 42 `<select>` + 1 `<datalist>` di `ReferralProgramPage.tsx` (13), `CustomerComplaintsPage.tsx` (11 + 1 datalist), `KsoAgreementAdminPanel.tsx` (8), `BankSubmissionWorkflowPage.tsx` (6), `CrmPipelineView.tsx` (3), dan `LandownerKsoPortalPage.tsx` (1).
+- Alasan/keputusan: Selaraskan pengalaman visual glassmorphism + claymorphism untuk `TL`, `SM`, dan seluruh role lain sekaligus menutup 100% dropdown bawaan browser di semua halaman yang dapat diakses SE.
+- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`) lulus (0 error); `rtk bun test` 455 pass / 0 fail (76 file); `rtk rg -c "<select\b|<datalist\b"` pada seluruh 7 file target SE = 0 match; backup `hades:/home/Hades01/backup-deploy-20261219-123212/web-dist.tgz`; deploy `index-BTZYdR8u.js` & `index-CUduVGEz.css` ke `/var/www/developer-sales-os`.
+- Berikutnya: hard-refresh browser produksi; bila diminta lanjut, sapu sisa 59 `<select>`/`<datalist>` role non-SE/admin.
+
 ## P-405 | 2026-12-19 | Rapatkan spasi kosong bawah `/lapangan`, commit/push `main`, & deploy frontend ke `hades`
 - Oleh: Alexander (lokal)
 - Status: selesai & live di `https://developerproperti.giivepro.com`
