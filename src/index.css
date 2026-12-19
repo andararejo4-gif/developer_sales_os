@@ -293,6 +293,13 @@ html.dark .se-urgency-label { background: rgba(0, 0, 0, 0.2); }
     0 10px 26px rgba(14, 41, 26, 0.065);
 }
 
+html.dark :is(.se-role-theme, .forest-role-theme) section.bg-white,
+html.dark :is(.se-role-theme, .forest-role-theme) .rounded-2xl.bg-white.border.border-warmborder {
+  box-shadow:
+    inset 0 1px 0 rgba(198, 243, 213, 0.06),
+    0 10px 26px rgba(0, 0, 0, 0.24);
+}
+
 :is(.se-role-theme, .forest-role-theme) input,
 :is(.se-role-theme, .forest-role-theme) select,
 :is(.se-role-theme, .forest-role-theme) textarea {
