@@ -5,11 +5,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-425 | 2026-12-19 | Rilis loading dan pengingat
 - Oleh: Alexander (lokal)
-- Status: sebagian
+- Status: selesai deploy
 - Ubah: frontend loading, notifikasi dan pengingat dari P-421–P-424.
 - Alasan/keputusan: rilis frontend saja dan pertahankan aset lama serta perubahan video lokal.
-- Verifikasi: `bun test tests` 466 lulus. Pengujian lengkap `bun test` menemukan salinan tes di backup.
-- Berikutnya: push, backup server, deploy dan verifikasi produksi.
+- Verifikasi: build lulus; `bun test tests` 466 lulus; HTML hash cocok, aset dan SW HTTP 200, API sehat. `bun test` juga menemukan salinan tes di backup.
+- Berikutnya: uji login nyata mobile/desktop. Backup server `~/backup-loading-20261219-1425/web-dist.tgz`. Commit fitur `bce4a35`.
 
 ## P-424 | 2026-12-19 | Animasi loading rumah selesai
 - Oleh: Alexander (lokal)
