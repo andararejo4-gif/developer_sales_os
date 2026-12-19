@@ -979,6 +979,11 @@ export default function App() {
   const [activeView, setActiveView] = useState<DashboardView>(() =>
     typeof window !== 'undefined' ? getViewFromPathname(window.location.pathname) : 'dashboard'
   );
+  useEffect(() => {
+    if (activeView !== 'dashboard' || seDashboardTab !== 'laporan') {
+      setIsSeReportDetailOpen(false);
+    }
+  }, [activeView, seDashboardTab]);
   const [activeSection, setActiveSection] = useState<string>(() => {
     if (typeof window !== 'undefined' && window.location.hash) {
       return window.location.hash.replace(/^#/, '') || 'top';
@@ -1029,9 +1034,9 @@ export default function App() {
     setActiveSection(sectionId);
     setIsMobileMoreOpen(false);
     if (role === 'SE') {
+      setIsSeReportDetailOpen(false);
       if (sectionId === 'laporan-harian') {
         setSeDashboardTab('laporan');
-        setIsSeReportDetailOpen(true);
       } else if (sectionId === 'scorecard-bulanan') {
         setSeDashboardTab('laporan');
       } else {

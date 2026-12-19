@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-427 | 2026-12-19 | Modal detail laporan harian
+- Oleh: Alexander (lokal)
+- Status: sebagian, deploy berlangsung
+- Ubah: `src/App.tsx`, modal hanya terbuka lewat tombol Detail dan ditutup saat berpindah tampilan.
+- Alasan/keputusan: navigasi ke laporan harian tidak lagi membuka detail otomatis.
+- Verifikasi: build lulus; pemeriksaan sumber memastikan satu pemicu pembuka modal pada tombol Detail.
+- Berikutnya: push, deploy dan uji produksi. Backup lokal `backups/report-detail-20261219/`, server `~/backup-report-detail-20261219-1450/web-dist.tgz`.
+
 ## P-426 | 2026-12-19 | Sorotan card mode gelap
 - Oleh: Alexander (lokal)
 - Status: selesai deploy
