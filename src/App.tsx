@@ -127,6 +127,7 @@ import {
   Database,
   Edit3,
   FileCheck,
+  FileSpreadsheet,
   Globe,
   HeartHandshake,
   History,
@@ -162,6 +163,7 @@ import {
 import { fetchPlanOverridesFromDb, getDeveloperPlan } from './lib/plans/plan-override';
 
 const SecureDocumentVaultPage = lazy(() => import('./components/SecureDocumentVaultPage').then((m) => ({ default: m.SecureDocumentVaultPage })));
+const ExcelMigrationModal = lazy(() => import('./components/migration/ExcelMigrationModal').then((m) => ({ default: m.ExcelMigrationModal })));
 const TodayPage = lazy(() => import('./components/home/TodayPage').then((m) => ({ default: m.TodayPage })));
 const ApprovalsInboxPage = lazy(() => import('./components/approvals/ApprovalsInboxPage').then((m) => ({ default: m.ApprovalsInboxPage })));
 const GuidePage = lazy(() => import('./components/onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
@@ -1430,6 +1432,7 @@ export default function App() {
 
   const [isExportReportModalOpen, setIsExportReportModalOpen] = useState(false);
   const [isBankAccountsModalOpen, setIsBankAccountsModalOpen] = useState(false);
+  const [excelMigrationPreset, setExcelMigrationPreset] = useState<'auto' | 'units' | 'leads' | 'bookings' | 'payments' | null>(null);
   const [isUserMgmtModalOpen, setIsUserMgmtModalOpen] = useState(false);
   const [isAuditLogsModalOpen, setIsAuditLogsModalOpen] = useState(false);
   const [isDireksiGlossaryOpen, setIsDireksiGlossaryOpen] = useState(false);
@@ -1653,6 +1656,42 @@ export default function App() {
     } else {
       setToast(`Unit ${updated.namaUnit} tersimpan di perangkat (offline; akan diunggah saat online)`);
     }
+  };
+
+  const handleDeleteUnit = async (targetUnit: UnitProperty) => {
+    if (!targetUnit || !activeProjectId) return;
+    if (!window.confirm(`Hapus unit "${targetUnit.namaUnit}" (${targetUnit.cluster})?`)) return;
+    if (authSession?.token) {
+      try {
+        const res = await fetch('/api/units/delete', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authSession.token}`,
+          },
+          body: JSON.stringify({
+            projectId: activeProjectId,
+            unitId: targetUnit.id,
+            unitCode: targetUnit.namaUnit,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          setToast(data.error || 'Gagal menghapus unit dari server');
+          return;
+        }
+      } catch {
+        setToast('Koneksi gagal saat menghapus unit dari server');
+        return;
+      }
+    }
+    const nextUnits = units.filter((u) => u.id !== targetUnit.id);
+    setUnits(nextUnits);
+    const tenantKey = authSession?.tenantId || 'default';
+    saveTenantOfflineUnits(tenantKey, activeProjectId, nextUnits);
+    setShowUnitModal(false);
+    setEditingUnit(null);
+    setToast(`Unit ${targetUnit.namaUnit} berhasil dihapus`);
   };
 
   const handleSyncUnitsToServer = async () => {
@@ -2362,6 +2401,14 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => handleItemClick(() => setExcelMigrationPreset('auto'))}
+              className="w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-bold text-[#0B3D2E] dark:text-emerald-200 bg-emerald-50/80 dark:bg-emerald-950/40 hover:bg-emerald-100 text-left cursor-pointer"
+            >
+              <FileSpreadsheet className="size-4 shrink-0 text-emerald-700 dark:text-emerald-400" />
+              <span>Migrasi Data Excel</span>
+            </button>
+            <button
+              type="button"
               onClick={() => handleItemClick(() => openDashboardSection('audit-log'))}
               className="w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-medium text-warmmuted hover:bg-sandstone hover:text-espresso text-left cursor-pointer"
             >
@@ -3015,6 +3062,13 @@ export default function App() {
                 {isPlatformSuperadmin ? 'Developer Sales OS' : activeProject.nama}
               </span>
             </div>
+            <div
+              className="mt-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 hidden lg:flex items-center gap-2 text-[10px] text-[#0B3D2E] dark:text-emerald-200"
+              title="Koneksi dilindungi TLS (HTTPS) dan data sensitif/dokumen dienkripsi AES-256-GCM di server"
+            >
+              <ShieldCheck className="size-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <span className="font-bold truncate">Terenkripsi TLS &amp; AES-256</span>
+            </div>
             <button
               type="button"
               onClick={handleLogout}
@@ -3022,7 +3076,7 @@ export default function App() {
               className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors cursor-pointer border hidden lg:flex ${
                 isImpersonating()
                   ? 'bg-amber-400 hover:bg-amber-300 text-espresso border-amber-500 font-black shadow-xs'
-                  : 'bg-white hover:bg-rose-50 text-espresso hover:text-rose-700 border-warmborder hover:border-rose-200'
+                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500 shadow-xs'
               }`}
             >
               {isImpersonating() ? (
@@ -3462,6 +3516,7 @@ export default function App() {
                 projectName={activeProject.nama}
                 units={units}
                 initialTab={activeTab}
+                onOpenExcelImport={() => setExcelMigrationPreset('leads')}
               />
             ) : (
               <PipelinePage
@@ -3469,6 +3524,7 @@ export default function App() {
                 role={role}
                 initialFilter={pipelineTargetFilter}
                 onDataChanged={fetchSeRealDashboard}
+                onOpenExcelImport={() => setExcelMigrationPreset('leads')}
               />
             ))}
 
@@ -3783,6 +3839,7 @@ export default function App() {
               projectName={activeProject.nama}
               userRole={role}
               onOpenCancelSubscription={() => openView('cancel_subscription')}
+              onOpenExcelImport={() => setExcelMigrationPreset('payments')}
             />
           )}
 
@@ -4879,6 +4936,15 @@ export default function App() {
                 <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 self-start lg:self-center">
                   {['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) && (
                     <button
+                      type="button"
+                      onClick={() => setExcelMigrationPreset('units')}
+                      className="px-4 py-2.5 rounded-xl border border-emerald-300 dark:border-emerald-700/70 bg-emerald-50 text-[#0B3D2E] dark:text-emerald-200 text-xs font-bold flex items-center justify-center gap-2 hover:bg-emerald-100 cursor-pointer whitespace-nowrap"
+                    >
+                      <FileSpreadsheet className="size-4 text-emerald-700 dark:text-emerald-400" /> Impor Excel
+                    </button>
+                  )}
+                  {['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) && (
+                    <button
                       onClick={handleSyncUnitsToServer}
                       className="px-4 py-2.5 rounded-xl border border-warmborder bg-white text-espresso text-xs font-semibold flex items-center justify-center gap-2 hover:bg-sandstone cursor-pointer whitespace-nowrap"
                     >
@@ -4944,7 +5010,93 @@ export default function App() {
                 </div>
 
                 {/* Mobile Card List (< md) */}
-                <SeMobileScorecardList rows={Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : realScorecardRows} />
+                <div className="md:hidden p-3 space-y-3">
+                  {filteredUnits.length === 0 ? (
+                    <div className="rounded-2xl bg-sandstone border border-warmborder p-5 text-center text-xs text-warmmuted">
+                      Belum ada unit yang cocok dengan filter.
+                    </div>
+                  ) : (
+                    filteredUnits.map((u) => (
+                      <div
+                        key={u.id}
+                        className="rounded-2xl bg-white border border-warmborder p-4 space-y-3"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <h4 className="text-sm font-extrabold text-espresso truncate">
+                              {u.namaUnit}
+                            </h4>
+                            <p className="text-[11px] text-warmmuted mt-0.5">
+                              {u.cluster} · {u.tipeUnit} · LT {u.luasTanah} / LB {u.luasBangunan} m²
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase shrink-0 ${
+                              u.status === 'tersedia'
+                                ? 'bg-lime-100 text-olive'
+                                : u.status === 'hold'
+                                ? 'bg-amber-100 text-terracotta'
+                                : u.status === 'booking'
+                                ? 'bg-blue-100 text-blue-700'
+                                : 'bg-espresso text-white'
+                            }`}
+                          >
+                            {u.status}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2 text-[11px] rounded-xl bg-sandstone border border-warmborder/70 p-2.5">
+                          <div>
+                            <span className="text-warmmuted block">Cash Keras</span>
+                            <strong className="text-espresso font-extrabold tabular-nums">
+                              {rupiah(u.hargaCashKeras)}
+                            </strong>
+                          </div>
+                          <div>
+                            <span className="text-warmmuted block">Cash 6 Bln</span>
+                            <span className="text-espresso font-semibold tabular-nums">
+                              {rupiah(u.hargaCash6)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-warmmuted block">Cash 12 Bln</span>
+                            <span className="text-espresso font-semibold tabular-nums">
+                              {rupiah(u.hargaCash12)}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="text-warmmuted block">Cash 24 Bln</span>
+                            <span className="text-espresso font-semibold tabular-nums">
+                              {rupiah(u.hargaCash24)}
+                            </span>
+                          </div>
+                        </div>
+                        <div className="flex justify-end gap-2">
+                          {['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) && (
+                            <button
+                              type="button"
+                              onClick={() => void handleDeleteUnit(u)}
+                              className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 text-xs font-bold inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Trash2 className="size-3.5" />
+                              <span>Hapus</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingUnit(u);
+                              setShowUnitModal(true);
+                            }}
+                            className="px-3 py-1.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                          >
+                            <Edit3 className="size-3.5" />
+                            <span>Edit Unit</span>
+                          </button>
+                        </div>
+                      </div>
+                    ))
+                  )}
+                </div>
 
                 {/* Desktop Table (>= md) */}
                 <div className="hidden md:block overflow-x-auto">
@@ -4993,15 +5145,28 @@ export default function App() {
                             </span>
                           </td>
                           <td className="py-3 px-4 text-right">
-                            <button
-                              onClick={() => {
-                                setEditingUnit(u);
-                                setShowUnitModal(true);
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-semibold flex items-center gap-1 ml-auto cursor-pointer"
-                            >
-                              <Edit3 className="size-3" /> Edit
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingUnit(u);
+                                  setShowUnitModal(true);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-sandstone hover:bg-warmborder text-espresso font-semibold inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <Edit3 className="size-3" /> Edit
+                              </button>
+                              {['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) && (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteUnit(u)}
+                                  title={`Hapus Unit ${u.namaUnit}`}
+                                  className="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700 font-semibold inline-flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Trash2 className="size-3" /> Hapus
+                                </button>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       ))}
@@ -6276,10 +6441,12 @@ export default function App() {
                 {editingUnit ? `Edit Unit ${editingUnit.namaUnit}` : `Tambah Unit Baru — ${activeProject.nama}`}
               </h3>
               <button
+                type="button"
                 onClick={() => setShowUnitModal(false)}
-                className="text-warmmuted hover:text-espresso cursor-pointer"
+                className="px-3 py-1.5 rounded-xl border border-warmborder bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso inline-flex items-center gap-1 cursor-pointer"
               >
-                Tutup
+                <X className="size-3.5" />
+                <span>Tutup</span>
               </button>
             </div>
 
@@ -6418,20 +6585,34 @@ export default function App() {
                 />
               </div>
 
-              <div className="pt-3 border-t border-warmborder flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowUnitModal(false)}
-                  className="px-4 py-2 rounded-xl bg-sandstone font-semibold text-warmmuted"
-                >
-                  Batal
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-terracotta text-white font-bold cursor-pointer hover:bg-terracotta/90"
-                >
-                  Simpan Unit
-                </button>
+              <div className="pt-3 border-t border-warmborder flex flex-wrap items-center justify-between gap-2">
+                {editingUnit && ['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(role) ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleDeleteUnit(editingUnit)}
+                    className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold inline-flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <Trash2 className="size-3.5" />
+                    <span>Hapus Unit</span>
+                  </button>
+                ) : (
+                  <span />
+                )}
+                <div className="flex items-center gap-2 ml-auto">
+                  <button
+                    type="button"
+                    onClick={() => setShowUnitModal(false)}
+                    className="px-4 py-2 rounded-xl bg-sandstone border border-warmborder font-semibold text-espresso hover:bg-warmborder cursor-pointer"
+                  >
+                    Batal
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-terracotta text-white font-bold cursor-pointer hover:bg-terracotta/90"
+                  >
+                    Simpan Unit
+                  </button>
+                </div>
               </div>
             </form>
           </div>
@@ -6640,6 +6821,33 @@ export default function App() {
           onGoToFieldOps={() => openView('lapangan')}
           onGoToUrgentPipeline={handleOpenUrgentPipeline}
         />
+      )}
+
+      {/* Wizard Impor & Migrasi Data Excel (SM, Admin, Keuangan, IT) */}
+      {excelMigrationPreset && (
+        <Suspense fallback={null}>
+          <ExcelMigrationModal
+            isOpen={Boolean(excelMigrationPreset)}
+            onClose={() => setExcelMigrationPreset(null)}
+            defaultTargetType={excelMigrationPreset}
+            projects={projects.map((p) => ({ id: p.id, nama: p.nama }))}
+            activeProjectId={activeProject.id}
+            onSuccess={(importedType) => {
+              setToast(`Sinkronisasi Excel (${importedType}) selesai.`);
+              if (importedType === 'units') {
+                void fetch(`/api/units?projectId=${encodeURIComponent(activeProject.id)}`, {
+                  headers: authSession?.token ? { Authorization: `Bearer ${authSession.token}` } : {},
+                })
+                  .then((r) => r.json())
+                  .then((d) => {
+                    if (d?.ok && Array.isArray(d.data)) setUnits(d.data);
+                  })
+                  .catch(() => {});
+              }
+              void fetchSeRealDashboard();
+            }}
+          />
+        </Suspense>
       )}
 
       {/* Mobile Bottom Navigation & Popup Sheet "Lainnya" */}

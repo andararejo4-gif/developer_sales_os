@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-414 | 2026-12-19 | Merge origin/main (8300726 Tema Global Botanical Forest) + Pembaruan Lokal Terakhir
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `progress.md`, `src/index.css`, `src/App.tsx`, `src/components/kso/KsoAgreementAdminPanel.tsx`, `src/components/mobile/MobileMoreSheet.tsx`, `src/components/PipelinePage.tsx`, `src/components/simple/SimplePipelinePage.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`, `server/index.ts`, `server/doc-extractor.py`, `server/excel-migration.ts`, `src/components/migration/ExcelMigrationModal.tsx`
+- Alasan/keputusan: Mengambil penuh tema global Botanical Forest clay/glass lintas role dari `origin/main` (`8300726`) sebagai acuan, lalu menggabungkan seluruh pembaruan lokal terakhir (Impor/Migrasi Excel SM/Admin/Keuangan/IT, Hapus Unit, Edit KSO SM/Admin/IT, tombol Keluar merah, card Terenkripsi TLS & AES-256, Mobile Unit Card List, modal cerah, `z-index` ikon kaca pembesar/filter, Onboarding 3 step).
+- Verifikasi: `rtk bun test tests/excel-migration.test.ts` (4 pass), `rtk bun run typecheck` OK, `rtk bun run build` OK
+- Berikutnya: Uji visual di browser lokal; push/deploy hanya jika diminta.
+
 ## P-406 | 2026-12-19 | Tema global Botanical Forest clay/glass lintas role (TL, SM, dll), fix header persona, & sapu bersih 42 `<select>` SE
 - Oleh: Alexander (lokal)
 - Status: selesai & live di `https://developerproperti.giivepro.com`

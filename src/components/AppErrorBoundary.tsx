@@ -21,8 +21,8 @@ export class AppErrorBoundary extends React.Component<
     };
   }
 
-  componentDidCatch(error: unknown) {
-    console.error('[AppErrorBoundary]', error);
+  componentDidCatch(error: unknown, info?: React.ErrorInfo) {
+    console.error('[AppErrorBoundary]', error, info?.componentStack || '');
   }
 
   render() {

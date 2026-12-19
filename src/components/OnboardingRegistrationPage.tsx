@@ -62,11 +62,9 @@ const PLAN_CATALOG: Record<
 };
 
 const STEPS = [
-  { num: 1, title: 'Info Tim & Proyek', sub: 'Identitas developer & akun Admin IT' },
-  { num: 2, title: 'Unggah Berkas OCR', sub: 'Brosur, pricelist & fasilitas' },
-  { num: 3, title: 'Titik Koordinat', sub: 'Lokasi riil cluster untuk POI' },
-  { num: 4, title: 'Periksa Data', sub: 'Koreksi unit & harga hasil OCR' },
-  { num: 5, title: 'Pembayaran Paket', sub: 'Kunci Surat Cinta & aktivasi Midtrans' },
+  { num: 1, title: 'Info Tim, Proyek & Lokasi', sub: 'Identitas developer, akun Admin IT, & titik GPS cluster' },
+  { num: 2, title: 'Berkas OCR & Data Unit', sub: 'Unggah brosur/pricelist & koreksi unit sebelum dikunci' },
+  { num: 3, title: 'Pembayaran & Aktivasi', sub: 'Kunci Surat Cinta & aktivasi paket workspace' },
 ];
 
 function loadDraft() {
@@ -113,7 +111,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
 
   const [selectedPlan, setSelectedPlan] = useState<PlanCode>(resolvedPlan);
   const [currentStep, setCurrentStep] = useState<number>(
-    Math.min(5, Math.max(1, Number(initialDraft?.currentStep || 1)))
+    Math.min(3, Math.max(1, Number(initialDraft?.currentStep || 1)))
   );
   const [isProcessing, setIsProcessing] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -270,7 +268,6 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
         if (Array.isArray(json.extractedUnits) && json.extractedUnits.length > 0 && files.length > 0) {
           setExtractedUnits(json.extractedUnits);
         }
-        setCurrentStep(3);
       } else {
         setErrorMsg(json.error || 'Gagal menjalankan ekstraksi OCR + AI.');
       }
@@ -305,7 +302,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
         setGapRecommendations(Array.isArray(json.gapRecommendations) ? json.gapRecommendations : []);
         setPoisCount(Array.isArray(json.poisUsed) ? json.poisUsed.length : 0);
         setAiEnriched(Boolean(json.aiEnriched));
-        setCurrentStep(5);
+        setCurrentStep(3);
       } else {
         setErrorMsg(json.error || 'Gagal menyusun Surat Cinta 99 Keunggulan.');
       }
@@ -526,17 +523,17 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
             <div className="lg:hidden mt-4 md:mt-0 auth-clay-editorial rounded-[22px] p-4 sm:p-5 space-y-2.5">
               <div className="flex items-center justify-between gap-2 text-[12px]">
                 <span className="font-semibold text-[#08281d] truncate">
-                  Langkah {currentStep}/5 &middot; {STEPS[currentStep - 1].title}
+                  Langkah {currentStep}/3 &middot; {STEPS[currentStep - 1].title}
                 </span>
                 <span className="text-[#476357] tabular-nums shrink-0">
-                  {Math.round((currentStep / 5) * 100)}%
+                  {Math.round((currentStep / 3) * 100)}%
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-[#dcebe3] overflow-hidden">
                 <div
                   className="h-full rounded-full transition-[width] duration-300"
                   style={{
-                    width: `${(currentStep / 5) * 100}%`,
+                    width: `${(currentStep / 3) * 100}%`,
                     background: 'linear-gradient(90deg, #0b4f3a 0%, #1c8c67 100%)',
                   }}
                 />
@@ -548,12 +545,12 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
           </div>
         </aside>
 
-        {/* KARTU KANAN: Workspace Form 5 Langkah */}
+        {/* KARTU KANAN: Workspace Form 3 Langkah */}
         <main className="min-w-0">
           <div className="auth-clay-surface rounded-[26px] p-5 sm:p-7 lg:p-8 space-y-6">
             <header className="space-y-1 border-b border-[#e3ede8] pb-4">
               <div className="text-[12px] font-semibold text-[#0d5a41]">
-                Langkah {currentStep} dari 5
+                Langkah {currentStep} dari 3
               </div>
               <h1 className="text-[clamp(1.3rem,2vw,1.65rem)] font-semibold leading-tight tracking-[-0.02em] text-[#0b271c]">
                 {STEPS[currentStep - 1].title}
@@ -651,15 +648,96 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
                     />
                   </div>
                 </div>
+
+                {/* Lokasi Cluster GPS (digabungkan ke Langkah 1 agar alur <= 3 step) */}
+                <div className="pt-4 border-t border-[#e3ede8] space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-start gap-2 text-[12px] text-[#1b3a2c]">
+                      <MapPin className="size-4 text-[#0d5a41] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Titik koordinat GPS cluster (opsional, untuk deteksi otomatis POI sekitar).</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setClusters((prev) => [...prev, { name: `Cluster ${prev.length + 1}`, lat: '', lng: '' }])}
+                      className="auth-clay-ghost min-h-[36px] px-3 text-[12px] font-medium text-[#1b3a2c] inline-flex items-center gap-1 shrink-0"
+                    >
+                      <Plus className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <span>Tambah Cluster</span>
+                    </button>
+                  </div>
+                  <div className="space-y-2.5">
+                    {clusters.map((c, idx) => (
+                      <div key={idx} className="p-3.5 auth-clay-soft rounded-[14px] grid grid-cols-1 sm:grid-cols-3 gap-2.5 items-center">
+                        <input
+                          type="text"
+                          value={c.name}
+                          onChange={(e) => {
+                            const next = [...clusters];
+                            next[idx] = { ...c, name: e.target.value };
+                            setClusters(next);
+                          }}
+                          placeholder="Nama Cluster"
+                          className="auth-clay-input min-h-[40px] px-3 text-[13px] font-medium"
+                        />
+                        <input
+                          type="text"
+                          inputMode="decimal"
+                          value={c.lat}
+                          onChange={(e) => {
+                            const next = [...clusters];
+                            next[idx] = { ...c, lat: e.target.value };
+                            setClusters(next);
+                          }}
+                          placeholder="Latitude (-7.673872)"
+                          className="auth-clay-input min-h-[40px] px-3 text-[12px] font-mono"
+                        />
+                        <div className="flex items-center gap-1.5">
+                          <input
+                            type="text"
+                            inputMode="decimal"
+                            value={c.lng}
+                            onChange={(e) => {
+                              const next = [...clusters];
+                              next[idx] = { ...c, lng: e.target.value };
+                              setClusters(next);
+                            }}
+                            placeholder="Longitude (110.843978)"
+                            className="auth-clay-input flex-1 min-w-0 min-h-[40px] px-3 text-[12px] font-mono"
+                          />
+                          {clusters.length > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => setClusters((prev) => prev.filter((_, i) => i !== idx))}
+                              aria-label="Hapus cluster"
+                              className="min-h-[40px] min-w-[40px] rounded-[10px] text-[#5e786c] hover:text-[#8a2626] hover:bg-[#fdf3f3] grid place-items-center"
+                            >
+                              <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               </div>
             )}
 
-            {/* STEP 2 */}
+            {/* STEP 2: Unggah Berkas OCR + Verifikasi Data Unit (digabung agar maksimal 3 step) */}
             {currentStep === 2 && (
               <div className="space-y-5">
-                <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#4b6358]">
-                  Unggah brosur &amp; pricelist agar dibaca otomatis oleh <strong className="text-[#1b3a2c]">PyMuPDF + RapidOCR</strong>. Anda juga bisa lanjut tanpa berkas lalu lengkapi data manual.
-                </p>
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#4b6358]">
+                    Unggah brosur &amp; pricelist agar dibaca otomatis oleh <strong className="text-[#1b3a2c]">PyMuPDF + RapidOCR</strong>, lalu periksa tabel unit di bawah.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={isProcessing}
+                    onClick={handleStartExtraction}
+                    className="auth-clay-ghost min-h-[40px] px-4 text-[12px] font-semibold text-[#0d5a41] shrink-0"
+                  >
+                    {isProcessing ? 'Mengekstraksi OCR...' : 'Ekstrak Berkas via OCR'}
+                  </button>
+                </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="auth-clay-soft border border-dashed border-[#a6c4b5] rounded-[18px] p-5 text-center hover:border-[#0e6348] transition-colors cursor-pointer block">
@@ -730,86 +808,9 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
               </div>
             )}
 
-            {/* STEP 3 */}
-            {currentStep === 3 && (
-              <div className="space-y-4">
-                <div className="p-4 auth-clay-soft rounded-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-start gap-2.5 text-[13px] leading-relaxed text-[#1b3a2c]">
-                    <MapPin className="size-4 text-[#0d5a41] shrink-0 mt-0.5" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Isi titik koordinat GPS nyata tiap cluster untuk deteksi otomatis POI (tol, RS, sekolah, kampus).</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setClusters((prev) => [...prev, { name: `Cluster ${prev.length + 1}`, lat: '', lng: '' }])}
-                    className="auth-clay-ghost min-h-[44px] px-3.5 text-[13px] font-medium text-[#1b3a2c] flex items-center justify-center gap-1.5 shrink-0"
-                  >
-                    <Plus className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                    <span>Tambah Cluster</span>
-                  </button>
-                </div>
-
-                <div className="space-y-3">
-                  {clusters.map((c, idx) => (
-                    <div key={idx} className="p-4 auth-clay-soft rounded-[16px] space-y-3">
-                      <div className="flex items-center gap-2">
-                        <span className="text-[13px] font-semibold text-[#1b3a2c] w-5 shrink-0 tabular-nums">{idx + 1}.</span>
-                        <input
-                          type="text"
-                          value={c.name}
-                          onChange={(e) => {
-                            const next = [...clusters];
-                            next[idx] = { ...c, name: e.target.value };
-                            setClusters(next);
-                          }}
-                          placeholder="Nama Cluster"
-                          className="auth-clay-input flex-1 min-w-0 min-h-[44px] px-3.5 text-[14px] font-medium"
-                        />
-                        {clusters.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => setClusters((prev) => prev.filter((_, i) => i !== idx))}
-                            aria-label="Hapus cluster"
-                            className="min-h-[44px] min-w-[44px] rounded-[12px] text-[#5e786c] hover:text-[#8a2626] hover:bg-[#fdf3f3] grid place-items-center transition-colors"
-                          >
-                            <Trash2 className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                          </button>
-                        )}
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={c.lat}
-                          onChange={(e) => {
-                            const next = [...clusters];
-                            next[idx] = { ...c, lat: e.target.value };
-                            setClusters(next);
-                          }}
-                          placeholder="Latitude (contoh: -7.673872)"
-                          className="auth-clay-input min-h-[44px] px-3.5 text-[12px] font-mono"
-                        />
-                        <input
-                          type="text"
-                          inputMode="decimal"
-                          value={c.lng}
-                          onChange={(e) => {
-                            const next = [...clusters];
-                            next[idx] = { ...c, lng: e.target.value };
-                            setClusters(next);
-                          }}
-                          placeholder="Longitude (contoh: 110.843978)"
-                          className="auth-clay-input min-h-[44px] px-3.5 text-[12px] font-mono"
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {/* STEP 4 */}
-            {currentStep === 4 && (
-              <div className="space-y-4">
+            {/* Tabel Verifikasi Unit tampil langsung di Step 2 */}
+            {currentStep === 2 && (
+              <div className="space-y-4 pt-4 border-t border-[#e3ede8]">
                 <div className="flex flex-wrap items-center justify-between gap-3 p-4 auth-clay-soft rounded-[16px]">
                   <div>
                     <span className="text-[13px] font-semibold text-[#0b271c]">Verifikasi &amp; Koreksi Unit</span>
@@ -951,8 +952,8 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
               </div>
             )}
 
-            {/* STEP 5 */}
-            {currentStep === 5 && (
+            {/* STEP 3: Pembayaran & Aktivasi */}
+            {currentStep === 3 && (
               <div className="space-y-5">
                 <div className="p-4 rounded-[16px] bg-[#eaf5ef] border border-[#c7e4d5] flex flex-wrap items-center justify-between gap-2 text-[13px]">
                   <div className="font-medium text-[#0b543c] flex items-center gap-2">
@@ -1034,32 +1035,11 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
                   onClick={handleNextFromStep1}
                   className="auth-clay-btn min-h-[46px] px-5 text-[13px] font-medium flex items-center gap-2"
                 >
-                  <span>Lanjut: Unggah Berkas OCR</span>
+                  <span>Lanjut: Berkas OCR &amp; Unit</span>
                   <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 </button>
               )}
               {currentStep === 2 && (
-                <button
-                  type="button"
-                  disabled={isProcessing}
-                  onClick={handleStartExtraction}
-                  className="auth-clay-btn min-h-[46px] px-5 text-[13px] font-medium flex items-center gap-2"
-                >
-                  <span>{isProcessing ? 'Mengekstraksi OCR...' : 'Jalankan OCR & Lanjut'}</span>
-                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              )}
-              {currentStep === 3 && (
-                <button
-                  type="button"
-                  onClick={() => setCurrentStep(4)}
-                  className="auth-clay-btn min-h-[46px] px-5 text-[13px] font-medium flex items-center gap-2"
-                >
-                  <span>Lanjut: Periksa Data</span>
-                  <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-                </button>
-              )}
-              {currentStep === 4 && (
                 <button
                   type="button"
                   disabled={isProcessing}
@@ -1094,32 +1074,11 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
               onClick={handleNextFromStep1}
               className="auth-clay-btn flex-1 min-h-[46px] px-5 text-[13px] font-medium flex items-center justify-center gap-2"
             >
-              <span>Lanjut OCR</span>
+              <span>Lanjut OCR &amp; Unit</span>
               <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
           {currentStep === 2 && (
-            <button
-              type="button"
-              disabled={isProcessing}
-              onClick={handleStartExtraction}
-              className="auth-clay-btn flex-1 min-h-[46px] px-5 text-[13px] font-medium flex items-center justify-center gap-2"
-            >
-              <span>{isProcessing ? 'Memproses...' : 'Jalankan OCR'}</span>
-              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          )}
-          {currentStep === 3 && (
-            <button
-              type="button"
-              onClick={() => setCurrentStep(4)}
-              className="auth-clay-btn flex-1 min-h-[46px] px-5 text-[13px] font-medium flex items-center justify-center gap-2"
-            >
-              <span>Periksa Data</span>
-              <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            </button>
-          )}
-          {currentStep === 4 && (
             <button
               type="button"
               disabled={isProcessing}
@@ -1130,7 +1089,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
               <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden="true" />
             </button>
           )}
-          {currentStep === 5 && (
+          {currentStep === 3 && (
             <button
               type="button"
               disabled={isProcessing}

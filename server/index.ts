@@ -71,6 +71,15 @@ import {
   verifyPaymentScheduleItem,
 } from './booking-lifecycle';
 import {
+  TARGET_FIELDS,
+  commitExcelMigration,
+  detectTargetTypeFromSheet,
+  runStructuredExcelExtractor,
+  suggestColumnMapping,
+  type DuplicateMode,
+  type MigrationTargetType,
+} from './excel-migration';
+import {
   getCustomerBookingPdf,
   getCustomerConsentedBookings,
   getCustomerFromRequest,
@@ -2873,10 +2882,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/v2/kso/agreements' && req.method === 'POST') {
-      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) || isLandownerRole(user.role)) {
+      if (!['SM', 'ADMIN', 'IT', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role) || isLandownerRole(user.role)) {
         sendJson(res, 403, {
           ok: false,
-          error: 'Hanya Superadmin Platform atau Superadmin IT yang dapat mengatur kontrak dan skema KSO.',
+          error: 'Hanya SM, Admin, IT Developer, Direksi, atau Superadmin yang dapat mengatur kontrak dan skema KSO.',
         });
         return;
       }
@@ -7067,6 +7076,170 @@ const server = http.createServer(async (req, res) => {
         details: { synced },
       }).catch(() => {});
       sendJson(res, 200, { ok: true, synced });
+      return;
+    }
+
+    if (pathname === '/api/units/delete' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat menghapus unit.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || '').trim();
+      const unitId = String(body.unitId || '').trim();
+      const unitCode = String(body.unitCode || '').trim();
+      if (!projectId || (!unitId && !unitCode)) {
+        sendJson(res, 400, { ok: false, error: 'projectId dan unitId/unitCode wajib diisi.' });
+        return;
+      }
+      if (unitCode) {
+        const activeBookings = await sql`
+          SELECT id FROM sales_os.bookings
+          WHERE tenant_id = ${user.tenantId}
+            AND project_id = ${projectId}
+            AND LOWER(unit_code) = LOWER(${unitCode})
+            AND status = 'ACTIVE'
+          LIMIT 1
+        `.catch(() => []);
+        if (activeBookings.length > 0) {
+          sendJson(res, 400, {
+            ok: false,
+            error: 'Unit memiliki booking aktif. Batalkan booking terlebih dahulu sebelum menghapus unit.',
+          });
+          return;
+        }
+      }
+      const deleted = await sql`
+        DELETE FROM sales_os.project_units
+        WHERE tenant_id = ${user.tenantId}
+          AND project_id = ${projectId}
+          AND (
+            (${unitId} <> '' AND id::text = ${unitId})
+            OR (${unitCode} <> '' AND LOWER(unit_code) = LOWER(${unitCode}))
+          )
+        RETURNING id, unit_code
+      `;
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'DELETE',
+        targetEntity: 'UNIT',
+        targetId: unitCode || unitId,
+        summary: `Menghapus unit ${unitCode || unitId} dari proyek ${projectId}`,
+        details: { projectId, unitId, unitCode, deletedCount: deleted.length },
+      }).catch(() => {});
+      sendJson(res, 200, { ok: true, deletedCount: deleted.length });
+      return;
+    }
+
+    if (pathname === '/api/migration/excel/preview' && req.method === 'POST') {
+      const EXCEL_MIGRATION_ROLES = ['IT', 'SM', 'ADMIN', 'KEUANGAN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'];
+      if (!EXCEL_MIGRATION_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Akses impor Excel hanya untuk IT, SM, Admin, Keuangan, atau Direksi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const fileName = String(body.fileName || 'upload.xlsx').trim();
+      const fileBase64 = String(body.fileBase64 || '').trim();
+      const requestedType = (['units', 'leads', 'bookings', 'payments', 'auto'].includes(String(body.targetType || ''))
+        ? String(body.targetType)
+        : 'auto') as MigrationTargetType | 'auto';
+      if (!fileBase64) {
+        sendJson(res, 400, { ok: false, error: 'File Excel/CSV wajib diunggah.' });
+        return;
+      }
+      const ext = path.extname(fileName).toLowerCase();
+      if (!['.xlsx', '.xlsm', '.csv'].includes(ext)) {
+        sendJson(res, 400, { ok: false, error: 'Format file harus .xlsx, .xlsm, atau .csv.' });
+        return;
+      }
+      const cleanBase64 = fileBase64.includes(',') ? fileBase64.split(',').pop() || '' : fileBase64;
+      const buf = Buffer.from(cleanBase64, 'base64');
+      if (buf.length > 12 * 1024 * 1024) {
+        sendJson(res, 400, { ok: false, error: 'Ukuran file maksimal 12 MB.' });
+        return;
+      }
+      const tmpDir = path.join(process.cwd(), 'data', 'tmp_migration');
+      await fs.mkdir(tmpDir, { recursive: true });
+      const tmpPath = path.join(tmpDir, `${Date.now()}-${crypto.randomUUID()}${ext}`);
+      try {
+        await fs.writeFile(tmpPath, buf);
+        const extracted = await runStructuredExcelExtractor(tmpPath);
+        if (!extracted.ok || !extracted.sheets || extracted.sheets.length === 0) {
+          sendJson(res, 400, { ok: false, error: extracted.error || 'Tidak ada sheet atau baris data yang terbaca.' });
+          return;
+        }
+        const sheets = extracted.sheets.map((sheet) => {
+          const detectedType = detectTargetTypeFromSheet(sheet.headers, sheet.name, requestedType);
+          return {
+            name: sheet.name,
+            headerRowIndex: sheet.headerRowIndex,
+            headers: sheet.headers,
+            totalRows: sheet.totalRows,
+            rows: sheet.rows.slice(0, 1000),
+            detectedType,
+            suggestedMapping: suggestColumnMapping(sheet.headers, detectedType),
+          };
+        });
+        sendJson(res, 200, { ok: true, sheets, targetFields: TARGET_FIELDS });
+      } finally {
+        await fs.unlink(tmpPath).catch(() => {});
+      }
+      return;
+    }
+
+    if (pathname === '/api/migration/excel/commit' && req.method === 'POST') {
+      const EXCEL_MIGRATION_ROLES = ['IT', 'SM', 'ADMIN', 'KEUANGAN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'];
+      if (!EXCEL_MIGRATION_ROLES.includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Akses impor Excel hanya untuk IT, SM, Admin, Keuangan, atau Direksi.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const projectId = String(body.projectId || '').trim();
+      const targetType = String(body.targetType || '').trim() as MigrationTargetType;
+      const duplicateMode = (body.duplicateMode === 'skip' ? 'skip' : 'upsert') as DuplicateMode;
+      const historicalMode = Boolean(body.historicalMode);
+      const mapping = (body.mapping && typeof body.mapping === 'object' ? body.mapping : {}) as Record<string, string>;
+      const rows = Array.isArray(body.rows) ? (body.rows as Record<string, unknown>[]) : [];
+
+      if (!projectId || !['units', 'leads', 'bookings', 'payments'].includes(targetType) || rows.length === 0) {
+        sendJson(res, 400, { ok: false, error: 'projectId, targetType, dan rows wajib diisi.' });
+        return;
+      }
+      const projectRows = await sql`
+        SELECT project_id FROM sales_os.projects_registry
+        WHERE tenant_id = ${user.tenantId} AND project_id = ${projectId}
+        LIMIT 1
+      `;
+      if (projectRows.length === 0) {
+        sendJson(res, 404, { ok: false, error: 'Proyek tidak terdaftar untuk tenant Anda.' });
+        return;
+      }
+      const result = await commitExcelMigration({
+        tenantId: user.tenantId,
+        projectId,
+        actorEmail: user.email,
+        actorName: user.name,
+        targetType,
+        duplicateMode,
+        historicalMode,
+        mapping,
+        rows,
+      });
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'IMPORT',
+        targetEntity: 'EXCEL_MIGRATION',
+        targetId: projectId,
+        summary: `Impor Excel (${targetType}): ${result.summary.inserted} baru, ${result.summary.updated} diperbarui, ${result.summary.skipped} dilewati, ${result.summary.failed} gagal`,
+        details: { targetType, duplicateMode, historicalMode, ...result.summary },
+      }).catch(() => {});
+      sendJson(res, 200, result);
       return;
     }
 

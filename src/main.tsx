@@ -18,6 +18,39 @@ import { registerSW } from 'virtual:pwa-register'
 installAuthFetchInterceptor()
 registerSW({ immediate: true })
 
+// Ekstensi penerjemah browser (mis. Google Translate) dapat memindahkan/membungkus
+// text node milik React dengan elemen lain. Saat React melepas atau menyisipkan node
+// tersebut, pemanggilan DOM native melempar NotFoundError. Guard ini mencegah crash
+// dan tetap membersihkan node dari parent aktualnya.
+if (typeof Node !== 'undefined') {
+  const nativeRemoveChild = Node.prototype.removeChild
+  Node.prototype.removeChild = function <T extends Node>(this: Node, child: T): T {
+    if (child.parentNode !== this) {
+      if (child.parentNode) {
+        try {
+          child.parentNode.removeChild(child)
+        } catch {
+          /* abaikan */
+        }
+      }
+      return child
+    }
+    return nativeRemoveChild.call(this, child) as T
+  }
+
+  const nativeInsertBefore = Node.prototype.insertBefore
+  Node.prototype.insertBefore = function <T extends Node>(
+    this: Node,
+    newNode: T,
+    referenceNode: Node | null,
+  ): T {
+    if (referenceNode && referenceNode.parentNode !== this) {
+      return this.appendChild(newNode) as T
+    }
+    return nativeInsertBefore.call(this, newNode, referenceNode) as T
+  }
+}
+
 const PageFallback = (
   <div className="min-h-screen bg-sandstone flex items-center justify-center p-6">
     <div className="flex items-center gap-3 text-xs font-semibold text-espresso">

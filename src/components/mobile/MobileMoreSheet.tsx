@@ -475,10 +475,21 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
           </section>
 
           {/* Bagian 3: Akun & Navigasi */}
-          <section className="pt-2 border-t border-warmborder">
-            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2">
+          <section className="pt-2 border-t border-warmborder space-y-2.5">
+            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted">
               Akun &amp; Sesi
             </p>
+            <div className="px-3 py-2 rounded-2xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 flex items-center gap-2.5">
+              <ShieldCheck className="size-4 text-emerald-700 dark:text-emerald-400 shrink-0" />
+              <div className="min-w-0">
+                <p className="text-[11px] font-extrabold text-[#0B3D2E] dark:text-emerald-200 leading-tight">
+                  Data Terenkripsi TLS &amp; AES-256
+                </p>
+                <p className="text-[10px] text-warmmuted leading-tight mt-0.5">
+                  Transfer HTTPS aman · data sensitif &amp; berkas terenkripsi di server
+                </p>
+              </div>
+            </div>
             <div className="grid grid-cols-2 gap-2.5">
               <button
                 type="button"
@@ -491,7 +502,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               <button
                 type="button"
                 onClick={() => runAction(actions.onLogout)}
-                className="min-h-[48px] px-3 rounded-2xl bg-rose-50 border border-rose-200 text-xs font-bold text-rose-700 flex items-center justify-center gap-2 active:bg-rose-100 cursor-pointer"
+                className="min-h-[48px] px-3 rounded-2xl bg-rose-600 hover:bg-rose-700 border border-rose-500 text-xs font-bold text-white flex items-center justify-center gap-2 active:bg-rose-800 shadow-xs cursor-pointer"
               >
                 <LogOut className="size-4" />
                 <span>Keluar</span>

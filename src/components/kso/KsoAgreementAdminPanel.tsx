@@ -33,7 +33,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
   projectName,
 }) => {
   const currentRole = String(loadAuthSession()?.role || '').toUpperCase();
-  const canEditKsoAgreement = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(currentRole);
+  const canEditKsoAgreement = ['SM', 'ADMIN', 'IT', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(currentRole);
   const [agreements, setAgreements] = useState<any[]>([]);
   const [toast, setToast] = useState('');
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
@@ -499,7 +499,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
           </div>
           {!canEditKsoAgreement && (
             <p className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
-              Hanya Superadmin Platform atau Superadmin IT yang dapat mengubah kontrak dan skema KSO.
+              Hanya SM, Admin, IT Developer, Direksi, atau Superadmin yang dapat mengubah kontrak dan skema KSO.
             </p>
           )}
 
@@ -708,7 +708,7 @@ export const KsoAgreementAdminPanel: React.FC<KsoAgreementAdminPanelProps> = ({
             disabled={saving || !canEditKsoAgreement}
             className="w-full min-h-11 rounded-xl bg-espresso text-white text-sm font-bold cursor-pointer hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            {canEditKsoAgreement ? 'Simpan Kontrak KSO' : 'Khusus Superadmin Platform / IT'}
+            {canEditKsoAgreement ? 'Simpan Kontrak KSO' : 'Khusus SM / Admin / IT Developer'}
           </button>
         </form>
 
