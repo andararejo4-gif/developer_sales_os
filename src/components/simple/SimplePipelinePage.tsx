@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Copy,
   Eye,
+  FileSpreadsheet,
   MessageCircle,
   Mic,
   MicOff,
@@ -54,6 +55,7 @@ interface SimplePipelinePageProps {
   projectName: string;
   units?: UnitProperty[];
   initialTab?: string;
+  onOpenExcelImport?: () => void;
 }
 
 const STAGE_META: { code: string; label: string; badgeClass: string }[] = [
@@ -126,6 +128,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   projectName,
   units = [],
   initialTab,
+  onOpenExcelImport,
 }) => {
   const [activeTab, setActiveTab] = useState<'pipeline' | 'followup'>(
     initialTab === 'followup' ? 'followup' : 'pipeline'
@@ -573,7 +576,17 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               Daftar Prospek ({filteredLeads.length})
             </h1>
           </div>
-          <div className="flex items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            {onOpenExcelImport && ['SM', 'ADMIN', 'IT', 'DIREKSI'].includes(role) && (
+              <button
+                type="button"
+                onClick={onOpenExcelImport}
+                className="min-h-[50px] px-4 rounded-xl border-2 border-emerald-300 bg-emerald-50 text-[#0B3D2E] dark:text-emerald-200 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-emerald-100 cursor-pointer"
+              >
+                <FileSpreadsheet className="size-4" aria-hidden="true" />
+                <span>Impor Excel</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowAddModal(true)}

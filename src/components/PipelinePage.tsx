@@ -31,6 +31,7 @@ import {
   MicOff,
   Copy,
   Check,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
 import { CustomDropdown } from './ui/CustomDropdown';
@@ -150,6 +151,7 @@ interface PipelinePageProps {
   role: RoleKey;
   initialFilter?: string;
   onDataChanged?: () => void;
+  onOpenExcelImport?: () => void;
 }
 
 const LEAD_SOURCES = [
@@ -224,6 +226,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   role,
   initialFilter,
   onDataChanged,
+  onOpenExcelImport,
 }) => {
   const isSalesPartner = role === 'SALES_PARTNER';
   const [leads, setLeads] = useState<PipelineLeadRecord[]>([]);
@@ -1848,7 +1851,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   return (
     <div className="space-y-4 sm:space-y-5 pb-24 md:pb-6 overflow-x-hidden">
       {/* Header Halaman Pipeline */}
-      <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
         <div className="flex items-start sm:items-center gap-3 min-w-0">
           <div className="size-10 sm:size-11 rounded-xl bg-terracotta text-white flex items-center justify-center shrink-0 shadow-xs">
             <Users className="size-5 sm:size-6" />
@@ -1925,6 +1928,17 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             </>
           )}
 
+          {!isSalesPartner && onOpenExcelImport && ['SM', 'ADMIN', 'IT', 'DIREKSI'].includes(role) && (
+            <button
+              type="button"
+              onClick={onOpenExcelImport}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B3D2E] dark:text-emerald-200 border border-emerald-300 dark:border-emerald-700/70 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <FileSpreadsheet className="size-4 shrink-0" />
+              <span>Impor Excel</span>
+            </button>
+          )}
+
           {!isSalesPartner && (
           <button
             type="button"
@@ -1935,7 +1949,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             className="min-h-[40px] px-3.5 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0"
           >
             <Plus className="size-4 shrink-0" />
-            <span>+ Input Lead Baru</span>
+            <span>Input Lead Baru</span>
           </button>
           )}
         </div>

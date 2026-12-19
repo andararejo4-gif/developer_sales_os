@@ -73,7 +73,7 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
   onEnterDashboard,
 }) => {
   const initialDraft = loadOnboardingDraft();
-  const [currentStep, setCurrentStep] = useState<number>(Number(initialDraft?.currentStep || 1));
+  const [currentStep, setCurrentStep] = useState<number>(Math.min(3, Math.max(1, Number(initialDraft?.currentStep || 1))));
   const [isProcessing, setIsProcessing] = useState<boolean>(false);
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -204,7 +204,7 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
         setGapRecommendations(Array.isArray(json.gapRecommendations) ? json.gapRecommendations : []);
         setPoisCount(Array.isArray(json.poisUsed) ? json.poisUsed.length : 0);
         setAiEnriched(Boolean(json.aiEnriched));
-        setCurrentStep(5);
+        setCurrentStep(3);
       } else {
         setErrorMsg(json.error || 'Gagal menyusun Surat Cinta 99 Keunggulan.');
       }
@@ -246,7 +246,6 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
         if (Array.isArray(json.extractedUnits) && json.extractedUnits.length > 0 && files.length > 0) {
           setExtractedUnits(json.extractedUnits);
         }
-        setCurrentStep(3);
       } else {
         setErrorMsg(json.error || 'Gagal menjalankan ekstraksi OCR + AI.');
       }
@@ -415,7 +414,7 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
               </span>
             </div>
             <p className="text-xs text-warmmuted mt-0.5">
-              Langkah {currentStep} dari 5 · OCR PyMuPDF + RapidOCR + Isolasi Multi-Tenant
+              Langkah {currentStep} dari 3 · OCR PyMuPDF + RapidOCR + Isolasi Multi-Tenant
             </p>
           </div>
           <button
@@ -426,13 +425,13 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
           </button>
         </div>
 
-        <div className="grid grid-cols-5 border-b border-warmborder text-[11px] font-bold text-center bg-sandstone/20">
-          {['1. Info Tim & Proyek', '2. Unggah Berkas OCR', '3. Titik Koordinat', '4. Periksa Data', '5. Surat Cinta & Bayar'].map(
+        <div className="grid grid-cols-3 border-b border-warmborder text-[11px] font-bold text-center bg-sandstone/20">
+          {['1. Info & Lokasi Cluster', '2. Berkas OCR & Data Unit', '3. Surat Cinta & Bayar'].map(
             (label, idx) => (
               <div
                 key={label}
                 className={`py-2 border-r last:border-r-0 border-warmborder ${
-                  currentStep === idx + 1 ? 'bg-amber-100 text-terracotta' : currentStep > idx + 1 ? 'text-olive' : 'text-warmmuted'
+                  currentStep === idx + 1 ? 'bg-[#D4EFE0] text-[#0B3D2E] font-extrabold' : currentStep > idx + 1 ? 'text-olive' : 'text-warmmuted'
                 }`}
               >
                 {label}
@@ -515,14 +514,87 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
                   />
                 </div>
               </div>
+
+              <div className="pt-3 border-t border-warmborder space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-espresso">Koordinat GPS Cluster (Opsional)</span>
+                  <button
+                    type="button"
+                    onClick={() => setClusters((prev) => [...prev, { name: `Cluster ${prev.length + 1}`, lat: '', lng: '' }])}
+                    className="px-2.5 py-1 rounded-lg bg-espresso text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                  >
+                    <Plus className="size-3.5" /> Tambah Cluster
+                  </button>
+                </div>
+                <div className="space-y-2 max-h-36 overflow-y-auto pr-1">
+                  {clusters.map((c, idx) => (
+                    <div key={idx} className="grid grid-cols-3 gap-2 items-center">
+                      <input
+                        type="text"
+                        value={c.name}
+                        onChange={(e) => {
+                          const next = [...clusters];
+                          next[idx] = { ...c, name: e.target.value };
+                          setClusters(next);
+                        }}
+                        placeholder="Nama Cluster"
+                        className="h-8 px-2.5 rounded-lg border border-warmborder text-xs font-bold bg-white"
+                      />
+                      <input
+                        type="text"
+                        value={c.lat}
+                        onChange={(e) => {
+                          const next = [...clusters];
+                          next[idx] = { ...c, lat: e.target.value };
+                          setClusters(next);
+                        }}
+                        placeholder="Latitude (-7.6738)"
+                        className="h-8 px-2.5 rounded-lg border border-warmborder text-xs font-mono bg-white"
+                      />
+                      <div className="flex items-center gap-1">
+                        <input
+                          type="text"
+                          value={c.lng}
+                          onChange={(e) => {
+                            const next = [...clusters];
+                            next[idx] = { ...c, lng: e.target.value };
+                            setClusters(next);
+                          }}
+                          placeholder="Longitude (110.8439)"
+                          className="w-full h-8 px-2.5 rounded-lg border border-warmborder text-xs font-mono bg-white"
+                        />
+                        {clusters.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setClusters((prev) => prev.filter((_, i) => i !== idx))}
+                            className="p-1 text-warmmuted hover:text-rose-600 cursor-pointer"
+                          >
+                            <Trash2 className="size-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           )}
 
           {currentStep === 2 && (
             <div className="space-y-4">
-              <p className="text-xs text-warmmuted">
-                Unggah berkas proyek untuk dibaca oleh <strong>PyMuPDF + RapidOCR</strong> di server. Bisa PDF, Foto (JPG/PNG), atau CSV/TXT.
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs text-warmmuted">
+                  Unggah berkas proyek untuk dibaca <strong>PyMuPDF + RapidOCR</strong>, lalu koreksi unit di bawah.
+                </p>
+                <button
+                  type="button"
+                  onClick={handleStartExtraction}
+                  disabled={isProcessing}
+                  className="px-3 py-1.5 rounded-lg bg-[#D4EFE0] text-[#0B3D2E] text-xs font-bold cursor-pointer disabled:opacity-50"
+                >
+                  {isProcessing ? 'Mengekstraksi OCR...' : 'Jalankan OCR + AI'}
+                </button>
+              </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <label className="border-2 border-dashed border-warmborder rounded-2xl p-5 text-center bg-sandstone/30 hover:bg-sandstone/60 transition-colors cursor-pointer block">
@@ -586,79 +658,8 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
             </div>
           )}
 
-          {currentStep === 3 && (
-            <div className="space-y-4">
-              <div className="p-3 bg-amber-50 rounded-xl border border-amber-200 text-xs text-terracotta flex items-center justify-between gap-2">
-                <div>
-                  <strong>Koordinat Riil Multi-Cluster:</strong> Edit nama cluster &amp; titik GPS, atau tambah cluster baru.
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setClusters((prev) => [...prev, { name: `Cluster ${prev.length + 1}`, lat: '', lng: '' }])}
-                  className="px-2.5 py-1.5 rounded-lg bg-espresso text-white text-[11px] font-bold flex items-center gap-1 shrink-0 cursor-pointer"
-                >
-                  <Plus className="size-3.5" /> Tambah Cluster
-                </button>
-              </div>
-              <div className="space-y-3 max-h-[45vh] overflow-y-auto pr-1">
-                {clusters.map((c, idx) => (
-                  <div key={idx} className="p-3 bg-sandstone/40 rounded-xl border border-warmborder space-y-2">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-espresso shrink-0">{idx + 1}.</span>
-                      <input
-                        type="text"
-                        value={c.name}
-                        onChange={(e) => {
-                          const next = [...clusters];
-                          next[idx] = { ...c, name: e.target.value };
-                          setClusters(next);
-                        }}
-                        placeholder="Nama Cluster (misal Cluster Utama)"
-                        className="flex-1 h-8 px-2.5 rounded-lg border border-warmborder text-xs font-bold text-espresso bg-white"
-                      />
-                      {clusters.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={() => setClusters((prev) => prev.filter((_, i) => i !== idx))}
-                          className="p-1.5 rounded-lg text-warmmuted hover:text-rose-600 hover:bg-white cursor-pointer"
-                          title="Hapus Cluster"
-                        >
-                          <Trash2 className="size-3.5" />
-                        </button>
-                      )}
-                    </div>
-                    <div className="grid grid-cols-2 gap-3">
-                      <input
-                        type="text"
-                        value={c.lat}
-                        onChange={(e) => {
-                          const next = [...clusters];
-                          next[idx] = { ...c, lat: e.target.value };
-                          setClusters(next);
-                        }}
-                        placeholder="Latitude (contoh: -7.673872)"
-                        className="h-9 px-2.5 rounded-lg border border-warmborder text-xs font-mono bg-white"
-                      />
-                      <input
-                        type="text"
-                        value={c.lng}
-                        onChange={(e) => {
-                          const next = [...clusters];
-                          next[idx] = { ...c, lng: e.target.value };
-                          setClusters(next);
-                        }}
-                        placeholder="Longitude (contoh: 110.843978)"
-                        className="h-9 px-2.5 rounded-lg border border-warmborder text-xs font-mono bg-white"
-                      />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {currentStep === 4 && (
-            <div className="space-y-4">
+          {currentStep === 2 && (
+            <div className="space-y-4 pt-3 border-t border-warmborder">
               <div className="p-3 bg-sandstone rounded-xl border border-warmborder flex items-center justify-between text-xs">
                 <div>
                   <span className="font-bold text-espresso">Layar Periksa &amp; Koreksi Data OCR</span>
@@ -740,7 +741,7 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
             </div>
           )}
 
-          {currentStep === 5 && (
+          {currentStep === 3 && (
             <div className="space-y-4">
               <div className="p-4 rounded-xl bg-lime-50 border border-lime-300 flex items-start gap-3">
                 <CheckCircle2 className="size-5 text-olive shrink-0 mt-0.5" />
@@ -906,44 +907,23 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
               onClick={() => setCurrentStep(2)}
               className="px-5 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 ml-auto"
             >
-              <span>Lanjut: Unggah Berkas OCR</span>
+              <span>Lanjut: Berkas OCR &amp; Unit</span>
               <ArrowRight className="size-3.5" />
             </button>
           )}
 
           {currentStep === 2 && (
             <button
-              onClick={handleStartExtraction}
-              disabled={isProcessing}
-              className="px-5 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 ml-auto disabled:opacity-50"
-            >
-              <span>{isProcessing ? 'Mengekstraksi OCR...' : 'Jalankan OCR + AI'}</span>
-              <ArrowRight className="size-3.5" />
-            </button>
-          )}
-
-          {currentStep === 3 && (
-            <button
-              onClick={() => setCurrentStep(4)}
-              className="px-5 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 ml-auto"
-            >
-              <span>Lanjut: Periksa Data</span>
-              <ArrowRight className="size-3.5" />
-            </button>
-          )}
-
-          {currentStep === 4 && (
-            <button
               onClick={handleGenerateLoveLetter}
               disabled={isProcessing}
               className="px-5 py-2.5 rounded-xl bg-terracotta text-white text-xs font-bold cursor-pointer flex items-center gap-1.5 ml-auto disabled:opacity-60"
             >
-              <Sparkles className="size-3.5 text-amber-300" />
-              <span>{isProcessing ? 'Menyusun 99 Keunggulan...' : 'Lanjut: Surat Cinta & Bayar'}</span>
+              <Sparkles className="size-3.5 text-emerald-200" />
+              <span>{isProcessing ? 'Menyusun Keunggulan...' : 'Lanjut: Surat Cinta & Bayar'}</span>
             </button>
           )}
 
-          {currentStep === 5 && activationResult && (
+          {currentStep === 3 && activationResult && (
             <div className="flex items-center gap-2 ml-auto">
               {onOpenFullViewer && (
                 <button

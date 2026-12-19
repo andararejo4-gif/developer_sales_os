@@ -5,6 +5,7 @@ import {
   Clock,
   CreditCard,
   Download,
+  FileSpreadsheet,
   FileText,
   Landmark,
   Layers,
@@ -657,6 +658,7 @@ interface TransactionsInvoicesPageProps {
   projectName: string;
   userRole: string;
   onOpenCancelSubscription?: () => void;
+  onOpenExcelImport?: () => void;
 }
 
 export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> = ({
@@ -664,6 +666,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   projectName,
   userRole,
   onOpenCancelSubscription,
+  onOpenExcelImport,
 }) => {
   const [activeTab, setActiveTab] = useState<'lead' | 'schedule' | 'service'>('lead');
   const [loading, setLoading] = useState(true);
@@ -1044,6 +1047,16 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-start md:self-auto">
+          {onOpenExcelImport && ['ADMIN', 'KEUANGAN', 'IT', 'SM', 'DIREKSI'].includes(userRole) && (
+            <button
+              type="button"
+              onClick={onOpenExcelImport}
+              className="px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 dark:border-emerald-700/70 text-xs font-bold text-[#0B3D2E] dark:text-emerald-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <FileSpreadsheet className="size-3.5" />
+              <span>Impor Excel</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setShowSpkbTemplateModal(true)}

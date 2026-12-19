@@ -79,11 +79,12 @@ Alurnya:
 - Hasil sub-agen: ringkasan maks 10 baris + daftar file berubah.
 - Satu file hanya diedit satu agen. Pencatatan `progress.md` dilakukan agen utama saja, agar tidak bentrok.
 
-## 8. Konteks hampir penuh
+
+## 9. Konteks hampir penuh
 - Perbarui entri progress terakhir (Status, Berikutnya, Catatan) lebih dulu, lalu lanjut atau mulai sesi baru.
 - Sesi baru cukup mengikuti bagian 1; tidak perlu ringkasan lain.
 
-## 9. Keamanan & verifikasi
+## 10. Keamanan & verifikasi
 - Minta konfirmasi sebelum: hapus file/data, drop/reset DB, force push, ubah `.env` atau secret.
 - Jangan mencetak atau meng-commit secret/kunci API.
 - Jangan klaim selesai sebelum diverifikasi (tes/build/lint via rtk). Jika tidak bisa, katakan.

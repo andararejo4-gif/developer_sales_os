@@ -139,12 +139,98 @@ def extract_image(file_path: str) -> Dict[str, Any]:
     }
 
 
+def _build_structured_sheet(sheet_name: str, raw_rows: List[List[Any]]) -> Dict[str, Any]:
+    non_empty_rows: List[List[str]] = []
+    for row in raw_rows:
+        cells = [str(c).replace("\n", " ").strip() if c is not None else "" for c in row]
+        if any(cells):
+            non_empty_rows.append(cells)
+
+    if not non_empty_rows:
+        return {"name": sheet_name, "headerRowIndex": 0, "headers": [], "rows": [], "totalRows": 0}
+
+    # Deteksi baris header dalam 10 baris pertama: pilih baris dengan jumlah kolom terisi terbanyak (>= 2)
+    header_idx = 0
+    best_score = -1
+    for idx, row in enumerate(non_empty_rows[:10]):
+        filled = sum(1 for c in row if c != "")
+        # Beri bobot lebih jika mayoritas sel bukan angka murni
+        non_numeric = sum(1 for c in row if c != "" and not c.replace(".", "").replace(",", "").isdigit())
+        score = filled * 2 + non_numeric
+        if filled >= 2 and score > best_score:
+            best_score = score
+            header_idx = idx
+
+    raw_headers = non_empty_rows[header_idx]
+    # Trim trailing empty columns
+    last_non_empty = len(raw_headers)
+    while last_non_empty > 0 and raw_headers[last_non_empty - 1] == "":
+        last_non_empty -= 1
+    raw_headers = raw_headers[:last_non_empty]
+
+    seen: Dict[str, int] = {}
+    headers: List[str] = []
+    for i, h in enumerate(raw_headers):
+        base = h if h else f"Kolom_{i + 1}"
+        count = seen.get(base, 0) + 1
+        seen[base] = count
+        headers.append(base if count == 1 else f"{base}_{count}")
+
+    data_rows: List[Dict[str, str]] = []
+    for row in non_empty_rows[header_idx + 1:]:
+        record: Dict[str, str] = {}
+        has_value = False
+        for col_i, header in enumerate(headers):
+            val = row[col_i] if col_i < len(row) else ""
+            if val != "":
+                has_value = True
+            record[header] = val
+        if has_value:
+            data_rows.append(record)
+
+    return {
+        "name": sheet_name,
+        "headerRowIndex": header_idx,
+        "headers": headers,
+        "rows": data_rows,
+        "totalRows": len(data_rows),
+    }
+
+
+def extract_excel_structured(file_path: str) -> Dict[str, Any]:
+    import openpyxl
+
+    wb = openpyxl.load_workbook(file_path, data_only=True)
+    sheets: List[Dict[str, Any]] = []
+    for sheet_name in wb.sheetnames:
+        ws = wb[sheet_name]
+        raw_rows = [list(r) for r in ws.iter_rows(values_only=True)]
+        sheet_data = _build_structured_sheet(sheet_name, raw_rows)
+        if sheet_data["headers"] and sheet_data["totalRows"] > 0:
+            sheets.append(sheet_data)
+    return {"ok": True, "method": "openpyxl_structured", "sheets": sheets}
+
+
+def extract_csv_structured(file_path: str) -> Dict[str, Any]:
+    with open(file_path, "r", encoding="utf-8-sig", errors="replace") as f:
+        sample = f.read(4096)
+        f.seek(0)
+        try:
+            dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
+        except csv.Error:
+            dialect = csv.excel
+        raw_rows = list(csv.reader(f, dialect))
+    sheet_data = _build_structured_sheet("CSV", raw_rows)
+    return {"ok": True, "method": "csv_structured", "sheets": [sheet_data] if sheet_data["headers"] else []}
+
+
 def main() -> None:
     if len(sys.argv) < 2:
         print(json.dumps({"ok": False, "error": "Path file wajib diberikan."}))
         sys.exit(1)
 
     file_path = sys.argv[1]
+    structured = "--structured" in sys.argv[2:]
     if not os.path.exists(file_path):
         print(json.dumps({"ok": False, "error": f"File tidak ditemukan: {file_path}"}))
         sys.exit(1)
@@ -152,9 +238,9 @@ def main() -> None:
     ext = os.path.splitext(file_path)[1].lower()
     try:
         if ext in (".xlsx", ".xlsm"):
-            res = extract_excel(file_path)
+            res = extract_excel_structured(file_path) if structured else extract_excel(file_path)
         elif ext == ".csv":
-            res = extract_csv(file_path)
+            res = extract_csv_structured(file_path) if structured else extract_csv(file_path)
         elif ext == ".pdf":
             res = extract_pdf(file_path)
         elif ext in (".png", ".jpg", ".jpeg", ".webp", ".bmp"):
