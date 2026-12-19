@@ -3,6 +3,83 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-405 | 2026-12-19 | Rapatkan spasi kosong bawah `/lapangan`, commit/push `main`, & deploy frontend ke `hades`
+- Oleh: Alexander (lokal)
+- Status: selesai & live di `https://developerproperti.giivepro.com`
+- Ubah: `src/components/FieldOpsModal.tsx` (hapus `pb-24 overflow-y-auto flex-1` pada `variant="page"` dan sembunyikan wrapper list mobile/GPS/Call saat data kosong agar kartu merapat ke konten terakhir), serta seluruh penyesuaian UI SE (`P-401`, `P-402`, `P-404`: tema Botanical Forest clay/glass, 2 tab glass, Scorecard + `SeReportDetailSheet`, `SeRundownCarousel`, Waypoint ringkas, `GpsLiveRadarMap`, `SeMenuIcons`, dan `CustomDropdown` di 13 file SE termasuk Surat Cinta).
+- Alasan/keputusan: Menghilangkan ruang kosong besar di bawah kartu Absensi saat belum ada data riwayat, lalu merilis seluruh pembaruan UI SE ke `main` dan produksi `hades` tanpa menyentuh DB/API maupun file video/iklan yang belum terkait.
+- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`) lulus 3.83s (0 error); `rtk bun test` 455 pass / 0 fail (76 file); backup produksi `hades:/home/Hades01/backup-deploy-20261219-120028/web-dist.tgz`; deploy `index-Byndtxdt.js` & `index-DJcoONmV.css` ke `/var/www/developer-sales-os`.
+- Berikutnya: tinjau langsung di `https://developerproperti.giivepro.com` (hard-refresh browser agar SW mengambil build terbaru).
+
+## P-404 | 2026-12-19 | Ganti semua `<select>` SE ke `CustomDropdown` & polish clay/glass Absensi, GPS, Call
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum deploy; silakan hard-refresh browser untuk melihat versi terbaru)
+- Ubah: `src/components/LoveLetterViewerModal.tsx` (2 `<select>` bab & status klaim), `src/components/PlaybookViewer.tsx` (lengkapi import `CustomDropdown`), `src/components/PlaybookDailyChecklist.tsx` (2 `<select>`), `src/components/PipelinePage.tsx` (13 `<select>`), `src/components/spkb/SpkbDocumentModal.tsx` (1 `<select>` metode bayar), `src/components/ContentBankPage.tsx` (6 `<select>`), `src/components/SecureDocumentVaultPage.tsx` (6 `<select>`), `src/App.tsx` (2 `<select>` filter cluster & status unit), `src/components/mobile/MobileMoreSheet.tsx` (hapus import `ChevronDown` tak terpakai), `src/components/FieldOpsModal.tsx` (shell & header botanical forest tanpa `animate-pulse`, tab `absen` dengan `se-m3-hero` + glass status pill + tombol kontras tinggi + `se-clay-tile` ringkasan/kartu mobile, tab `gps` dengan grid form `se-clay-card` + tile riwayat DB, tab `call` dengan `se-clay-card` + `se-clay-tile` badge Hijau/Kuning/Merah).
+- Alasan/keputusan: Pastikan seluruh dropdown yang dapat diakses SE (termasuk Surat Cinta, Playbook, Pipeline, Bank Konten, Vault, SPKB) memakai `CustomDropdown` bertema Botanical Forest, dan rapikan seluruh area Absensi/Call/GPS dengan perpaduan claymorphism + glassmorphism.
+- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`) lulus 3.93s (0 error); `rtk rg -c "<select"` pada 13 file SE yang disentuh = 0 match.
+- Berikutnya: hard-refresh browser lalu cek visual Surat Cinta, Absensi, GPS, dan Log Call. Sisa `<select>` non-SE (mis. `ReferralProgramPage`, `CustomerComplaintsPage`, `KsoAgreementAdminPanel`, panel admin/bank/superadmin) masih bisa disapu bila diminta.
+
+## P-403 | 2026-12-19 | Pemantauan IP & keamanan request di halaman Log Hermes (`hermes.giivepro.com`)
+- Oleh: Alexander (lokal)
+- Status: selesai & live di `https://hermes.giivepro.com/#/logs` (`hades`)
+- Ubah: `hades:/opt/hermes-dashboard/security_monitor.py` (baru: SQLite WAL `data/security_monitor.db`, ekstraksi IP asli via `CF-Connecting-IP`/`X-Forwarded-For`, redaksi query sensitif, deteksi signature SQLi/XSS/LFI/RCE/probe sensitif/bad bot + perilaku brute-force login/flood/404-scan/unauth-burst, klasifikasi `safe`/`suspicious`/`threat`, agregasi Top IP & detail per IP), `app.py` (middleware pencatat request + endpoint `/api/logs/security/{summary,events,ip/{ip}}` ber-auth), `system.py` (sumber `security-access`), `static/js/pages/logs.js` (tab `Pemantauan IP & Keamanan` + `Log Sistem`, KPI, alert, tabel Top IP klik-filter, detail IP, log aktivitas real-time, export CSV, patuh CSP tanpa inline style), `static/css/pages.css`, `static/js/main.js`, `static/index.html` (`v=20261219v1`).
+- Alasan/keputusan: Catat setiap IP masuk beserta aktivitasnya, urutkan IP paling sering request, dan nilai aman/waspada/berbahaya tanpa menyentuh Nginx atau DB bisnis; prioritas `CF-Connecting-IP` agar IP asli klien di balik Cloudflare tercatat.
+- Verifikasi: `py_compile` lolos (`security_monitor.py`, `app.py`, `system.py`); unit test deteksi (safe/probe/SQLi/LFI/XSS/bad-bot/brute-force/redaksi) lulus; `hermes-dashboard.service` active; `/` 200, `logs.js` 200, `pages.css` 200, `/api/logs/security/summary` tanpa auth 401; IP asli klien & status keamanan langsung terekam di `security_monitor.db`.
+- Berikutnya: tinjau langsung di `https://hermes.giivepro.com/#/logs` (tab `Pemantauan IP & Keamanan`).
+- Catatan: backup file asli di `hades:/opt/hermes-dashboard/*.bak-20261219` dan `static/.../*.bak-20261219`; auto-prune SQLite 30 hari / maks 100.000 baris.
+
+## P-402 | 2026-12-19 | Auto-slide Rundown, Waypoint ringkas, Live Map Leaflet, & Ikon SVG duotone SE
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum deploy; silakan cek visual ulang di browser)
+- Ubah: `src/components/se/SeMenuIcons.tsx` (baru: ikon SVG HD duotone Botanical Forest 2-state untuk bottom bar + 12 menu Lainnya SE), `src/components/mobile/MobileBottomNav.tsx` & `src/components/mobile/MobileMoreSheet.tsx` (pasang `SeNavIcon` & `SeMoreIcon`), `src/components/se/SeRundownCarousel.tsx` (baru: carousel auto-slide kanan-ke-kiri real-time per 30 detik, warna hijau `>15m` / kuning `5-15m` / merah `<5m`, touch swipe, dot indikator & tombol `Jam Kini`), `src/components/DailyRouteViewer.tsx` (pasang `SeRundownCarousel` di atas Titik Kunjungan + Opsi A Compact Expandable Waypoint Card 3 baris + CustomDropdown + ikon cuaca Lucide), `src/components/field/GpsLiveRadarMap.tsx` (pin proyek `#143321`/`#C6F3D5` auto-width, waypoint tooltip rapi, marker SE tanpa `animation: ping` & panah `#16A34A`, header hero + tombol glass, floating `Pusatkan` glass), `src/components/simple/SimpleAttendancePage.tsx`, `src/components/FieldOpsModal.tsx` (tab pill bersih, 3 CustomDropdown, quick outcome chips), `src/App.tsx`.
+- Alasan/keputusan: Buat pengalaman rute, peta live, absensi/call, dan ikon navigasi SE jauh lebih tajam, hidup, konsisten palet forest/clay/glass, dan bebas `<select>` bawaan maupun animasi ping/neon berlebihan.
+- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`) lulus 5.20s (0 error); 0 `<select>` tersisa di `SimpleAttendancePage`, `FieldOpsModal`, dan `DailyRouteViewer`.
+- Berikutnya: tinjau visual `/rute-harian`, `/lapangan`, bottom bar, dan sheet `Lainnya` di browser mobile & desktop.
+
+## P-401 | 2026-12-19 | Tema Nexa SE, 2 tab glass, Scorecard + Detail 2-blok, Rincian di luar, Tim & Keluhan 2x2
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum deploy; silakan cek visual ulang di browser)
+- Ubah: `src/App.tsx` (urutan Tab `Laporan Harian`: 1. Scorecard botanical + glass chip + `Detail`/`Export`, 2. `SeDailyReportDetailPanel` langsung di luar, 3. `OrgTeamCodeCard collapsible` di atas keluhan, 4. `Keluhan & Hambatan` preset grid 2x2 tanpa tumpuk 1 kolom + saring teks loading `'Memuat data real...'`), `src/components/OrgTeamCodeCard.tsx` (card ringkas lebih menarik: ikon forest, badge status `Terhubung`/`Belum`, kotak kode monospace + tombol `Salin` langsung + `Atur` gelap teks putih + 2 CustomDropdown), `src/components/se/SeReportDetailSheet.tsx` (dipisah 2 blok: Input Manual 3 item +/- & Otomatis Sistem grid 2 kolom dengan catatan toggle on-tap + tab `Checklist Playbook`), `src/components/ui/CustomDropdown.tsx`, `src/components/simple/*` (bebas `<select>` P1), `src/index.css`.
+- Alasan/keputusan: Hapus tumpukan kartu 1 kolom yang membingungkan, letakkan `SeDailyReportDetailPanel` langsung di bawah Scorecard, angkat `Tim & Kode SE` di atas Keluhan, rapikan sheet `Detail` agar mudah dipindai.
+- Verifikasi: `rtk bun run build` (`tsc --noEmit && vite build`) lulus 4.42s (0 error); FE `127.0.0.1:5173` & BE `127.0.0.1:3040/api/health` aktif.
+- Berikutnya: tinjau visual `localhost:5173/dashboard` (tab `Laporan Harian` & modal `Detail`) lalu lanjut polish bila ada detail lain.
+- Catatan: backup awal di `backups/ui-se-refresh-20261219-092510/`; perubahan video/iklan di working tree tidak disentuh.
+
+## P-397 | 2026-12-18 | KPI analytics dan indikator kesegaran data
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (commit `a62a9b1` pushed ke `main`; terdeploy ke Hades)
+- Ubah: `src/components/content/ContentAnalyticsPanel.tsx`, `server/content-analytics-engine.ts` — tampilkan total Like/Komentar, waktu metrik provider, dan warning saat analytics gagal diambil.
+- Alasan/keputusan: Bedakan waktu fetch server dari waktu pembaruan metrik dan jangan tampilkan kegagalan fetch sebagai analytics tersedia.
+- Verifikasi: `rtk bun run build` dan server bundle lulus; API health/login 200. Aset sempat 404 karena izin direktori dan cache CDN menyimpan 404 4 jam; izin dibetulkan, query version dipasang di HTML, JS/CSS publik kini 200.
+- Berikutnya: cek tampilan langsung akun SE; kembangkan analisis engagement dan diagnosis berbasis sampel.
+
+## P-397 | 2026-12-18 | Iklan video: TTS gratis edge-tts, perbaikan retry Flow, status pilot
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (kode terdeploy; pilot adegan 1–3 Flow selesai, adegan 4 tertahan kuota Nano Banana 3)
+- Ubah: `server/video_ad_voice.py` (model `edge-tts` + vendor `/opt/hermes-dashboard/vendor`, `voice_for`, PCM→WAV file sementara), `server/video_ad_production.py` (voice per model), `server/video_flow.py` (terima satu-satunya turn selesai saat prompt duplikat hasil retry), `tests/test_video_ad_voice.py`, `tmp_uploads/pilot2_exec.py`, `docs/IKLAN_VIDEO_PENYESUAIAN.md` (baru).
+- Alasan/keputusan: kuota harian Gemini TTS habis; TTS gratis sementara agar pilot tetap jalan; Flow retry membuat baris prompt ganda sehingga unduhan gagal; butuh dokumen status & arsitektur.
+- Verifikasi: 49 tes Python lulus di staging; md5 `video_ad_voice.py` `a7a23546…`, `video_ad_production.py` `63cbc296…`, `video_flow.py` `8383c362…`; 10 narasi edge-tts ter-cache; pilot `583009d81caa4c108e8b074eb7627ddb` adegan 1–3 original, adegan 4 flow job `2a27fed3…` menunggu konfirmasi kuota Nano Banana 3 (reset ±2026-12-19 10:50 WIB); `.env` sha256 `07f34cb2…`, `HERMES_MEDIA_PAUSED=true`.
+- Berikutnya: konfirmasi adegan 4 dengan Nano Banana 3 setelah reset, unduh, jalankan ulang pilot (reuse 1–4, lanjut 5–10), review user.
+- Catatan: backup `...-2055` (voice+production) & `...-2140` (flow); limit Nano Banana 3 per akun Flow `akunkomando` ±14 gambar/24 jam (terpisah dari akun Flow utama).
+
+## P-396 | 2026-12-18 | Iklan video: dukungan sementara model TTS 3.1 preview (PCM ke WAV)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (kode terdeploy; pilot 3.1 berhenti di adegan 4 karena kuota harian; belum ada Flow)
+- Ubah: `server/video_ad_voice.py` (tambah `gemini-3.1-flash-tts-preview` ke `ALLOWED_MODELS`, `STYLE_MODELS` tanpa `speech_metadata` untuk preview, konversi PCM `audio/l16` ke WAV via ffmpeg ke file sementara), `tests/test_video_ad_voice.py` (tes model preview + PCM), `tmp_uploads/pilot2_exec.py` (kunci `id`, model 3.1).
+- Alasan/keputusan: kuota harian `gemini-3.8-flash-tts` dan `gemini-3.8-flash-lite-tts` habis; 3.1 preview dipakai sementara untuk uji pipeline, aturan satu model per video tetap; output pipe ffmpeg menghasilkan header WAV terpotong sehingga konversi ke file sementara.
+- Verifikasi: 7 tes voice lulus; tes konversi PCM tanpa API menghasilkan WAV valid 2 dtk; md5 `video_ad_voice.py` `fc72238e…` (backup 1730); smoke adegan 1–3 ter-cache (4,12–5,20 dtk, loudness wajar); pilot job `388e3d6f1310451abb9d3ee62a99b850` gagal di adegan 4 (kuota 3.1 habis) sebelum Flow; `.env` sha256 `07f34cb2…`, `HERMES_MEDIA_PAUSED=true`; `hermes-dashboard` active.
+- Berikutnya: reset kuota ±2026-12-19 15:00 WIB; lanjut pilot 3.1 (adegan 1–3 ter-cache, 7 narasi lagi) atau kembali ke 3.8/lite (lite adegan 1–8 ter-cache, 2 narasi lagi).
+- Catatan: cache rusak dipindah ke `/tmp/tts-broken-cache`; sampel `narasi-adegan1-3.1-preview.wav` dan `narasi-adegan1-3.8-lite.wav` di Downloads user; 8 request 3.1 terpakai (3 sukses ter-cache, sisanya gagal format/konversi).
+
+## P-395 | 2026-12-18 | Iklan video: guard narasi, retry planner, fix kuota TTS, pilot ke-2
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: sebagian (kode terdeploy; pilot berbayar belum menghasilkan video karena kuota TTS harian habis)
+- Ubah: `server/ad-prompt-planner.ts` (guard narasi ≤64 karakter, retry 2× dengan umpan balik penolakan, `max_tokens: 16384`, `brandTerms` buang akhiran lokasi), `server/video_ad_voice.py` (kuota harian hanya `per day`/`perday`, retry ikut `RetryInfo.retryDelay`/`URLError`, 5 percobaan), `tests/ad-prompt-planner.test.ts`, `tests/test_video_ad_voice.py`, bundle `tmp_uploads/video-ad-planner.mjs`.
+- Alasan/keputusan: subtitle Playfair gagal di >71 karakter (74/75 ditolak komposer), output 10 adegan terpotong di 8192 token, brand brief memuat lokasi sehingga narasi "The Park Townhouse" ditolak, 429 RPM salah diklasifikasi kuota habis; pilot tetap satu model TTS per video.
+- Verifikasi: bun test planner/resolver 18 lulus + tsc bersih; 45 tes Python + 5 tes voice lulus di staging; planner live 2× 10 adegan; bundle md5 `2ba50a4c…`, `video_ad_voice.py` md5 `cc9490e1…`; pilot job `efe4e8c4cb1847ae98dbafd2008cb8d9` gagal di adegan 9 sebelum panggilan Flow (1–8 narasi ter-cache lite); `.env` sha256 `07f34cb2…` = backup, `HERMES_MEDIA_PAUSED=true`, mode 600; `hermes-dashboard` restart active.
+- Berikutnya: kuota harian free tier `gemini-3.8-flash-tts` dan `gemini-3.8-flash-lite-tts` habis, reset ±2026-12-19 15:00 WIB; ulang pilot (adegan 1–8 ter-cache) setelah reset atau keputusan user memakai model TTS lain.
+- Catatan: backup `/home/Hades01/backup-video-ad-20261218-1800/video_ad_voice.py`; rencana & wrapper pilot tersimpan di `/tmp/pilot2_plan.json`, `/tmp/pilot2_wrapper.sh`, `/tmp/pilot2_exec.py` (belum dibersihkan); kuota flash-tts reset ±21,8 jam (retryDelay 78534 dtk).
+
 ## P-400 | 2026-12-18 | [Retr0desk · asli P-387] Kembalikan Halaman Akses Portal Bank ke Versi Main (Commit Alexander cff5687)
 - Oleh: Retr0desk(Cerberus/IT-Kantor)
 - Status: selesai (lokal; belum deploy)

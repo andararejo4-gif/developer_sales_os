@@ -21,6 +21,7 @@ import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { formatLeadDisplayLabel } from '../../lib/pipeline/lead-label';
 import type { UnitProperty } from '../../data';
 import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
+import { CustomDropdown } from '../ui/CustomDropdown';
 import { SimpleLeadWizardModal } from './SimpleLeadWizardModal';
 
 interface SimpleLeadItem {
@@ -133,7 +134,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
-  const [stageFilter, setStageFilter] = useState<string>('ALL');
+  const [stageFilter, setStageFilter] = useState<string>(initialTab === 'BOOKING' ? 'BOOKING' : 'ALL');
   const [seFilter, setSeFilter] = useState<string>('ALL');
   const [showAddModal, setShowAddModal] = useState(initialTab === 'new');
   const [movingLead, setMovingLead] = useState<SimpleLeadItem | null>(null);
@@ -307,6 +308,10 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   useEffect(() => {
     if (initialTab === 'new') setShowAddModal(true);
     if (initialTab === 'followup') setActiveTab('followup');
+    if (initialTab === 'BOOKING') {
+      setActiveTab('pipeline');
+      setStageFilter('BOOKING');
+    }
   }, [initialTab]);
 
   useEffect(() => {
@@ -630,33 +635,29 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               className="w-full min-h-[48px] pl-11 pr-4 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
             />
           </div>
-          <select
-            aria-label="Filter tahap pipeline"
+          <CustomDropdown
+            ariaLabel="Filter tahap pipeline"
             value={stageFilter}
-            onChange={(e) => setStageFilter(e.target.value)}
-            className="min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
-          >
-            <option value="ALL">Semua Tahap</option>
-            {STAGE_META.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+            onChange={(val) => setStageFilter(val)}
+            className="min-w-[165px]"
+            triggerClassName="min-h-[48px] text-sm"
+            options={[
+              { value: 'ALL', label: 'Semua Tahap' },
+              ...STAGE_META.map((s) => ({ value: s.code, label: s.label })),
+            ]}
+          />
           {isTeamRole && seOptions.length > 0 && (
-            <select
-              aria-label="Filter anggota SE"
+            <CustomDropdown
+              ariaLabel="Filter anggota SE"
               value={seFilter}
-              onChange={(e) => setSeFilter(e.target.value)}
-              className="min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
-            >
-              <option value="ALL">Semua Sales (SE)</option>
-              {seOptions.map(([email, name]) => (
-                <option key={email} value={email}>
-                  {name}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSeFilter(val)}
+              className="min-w-[165px]"
+              triggerClassName="min-h-[48px] text-sm"
+              options={[
+                { value: 'ALL', label: 'Semua Sales (SE)' },
+                ...seOptions.map(([email, name]) => ({ value: email, label: name })),
+              ]}
+            />
           )}
         </div>
       </header>
@@ -1002,58 +1003,55 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="edit-lead-source" className="block text-sm font-bold text-espresso mb-1">
+                  <label className="block text-sm font-bold text-espresso mb-1">
                     Sumber Lead
                   </label>
-                  <select
-                    id="edit-lead-source"
+                  <CustomDropdown
+                    ariaLabel="Sumber Lead"
                     value={editDraft.source}
-                    onChange={(e) => setEditDraft((p) => ({ ...p, source: e.target.value }))}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                  >
-                    {LEAD_SOURCES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => setEditDraft((p) => ({ ...p, source: val }))}
+                    triggerClassName="min-h-[48px] text-sm"
+                    options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
+                  />
                 </div>
                 <div>
-                  <label htmlFor="edit-lead-pay" className="block text-sm font-bold text-espresso mb-1">
+                  <label className="block text-sm font-bold text-espresso mb-1">
                     Cara Bayar
                   </label>
-                  <select
-                    id="edit-lead-pay"
+                  <CustomDropdown
+                    ariaLabel="Cara Bayar"
                     value={editDraft.paymentScheme}
-                    onChange={(e) => handleChangeEditScheme(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                  >
-                    {PAYMENT_SCHEMES.map((s) => (
-                      <option key={s} value={s}>{s}</option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleChangeEditScheme(val)}
+                    triggerClassName="min-h-[48px] text-sm"
+                    options={PAYMENT_SCHEMES.map((s) => ({ value: s, label: s }))}
+                  />
                 </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="edit-lead-unit" className="block text-sm font-bold text-espresso mb-1">
+                  <label className="block text-sm font-bold text-espresso mb-1">
                     Pilih Unit / Kavling (Dari Produk)
                   </label>
-                  <select
-                    id="edit-lead-unit"
+                  <CustomDropdown
+                    ariaLabel="Pilih Unit atau Kavling"
                     value={editDraft.selectedUnitId}
-                    onChange={(e) => handleSelectEditUnit(e.target.value)}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base font-semibold text-espresso"
-                  >
-                    <option value="">
-                      {editDraft.unitInterest && !editDraft.selectedUnitId
-                        ? `Tersimpan: ${editDraft.unitInterest}`
-                        : 'Pilih unit produk...'}
-                    </option>
-                    {units.map((u) => (
-                      <option key={u.id} value={u.id}>
-                        {u.cluster} {u.namaUnit} ({u.tipeUnit}) · {formatRupiah(resolveUnitPriceByScheme(u, editDraft.paymentScheme))} [{u.status}]
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => handleSelectEditUnit(val)}
+                    triggerClassName="min-h-[48px] text-sm"
+                    options={[
+                      {
+                        value: '',
+                        label:
+                          editDraft.unitInterest && !editDraft.selectedUnitId
+                            ? `Tersimpan: ${editDraft.unitInterest}`
+                            : 'Pilih unit produk...',
+                      },
+                      ...units.map((u) => ({
+                        value: u.id,
+                        label: `${u.cluster} ${u.namaUnit} (${u.tipeUnit})`,
+                        sublabel: `${formatRupiah(resolveUnitPriceByScheme(u, editDraft.paymentScheme))} · ${u.status}`,
+                      })),
+                    ]}
+                  />
                 </div>
                 <div>
                   <label htmlFor="edit-lead-date" className="block text-sm font-bold text-espresso mb-1">

@@ -26,6 +26,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import type { CompanyProject } from '../lib/projects/projects-data';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 const CONTENT_CATEGORIES = [
   'Hasil Kalender Konten',
@@ -735,31 +736,29 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
                 />
               </div>
               <div className="grid grid-cols-2 gap-2.5 md:col-span-6">
-                <select
-                  aria-label="Filter tipe media"
+                <CustomDropdown
+                  ariaLabel="Filter tipe media"
                   value={mediaFilter}
-                  onChange={(e) => setMediaFilter(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-xs font-medium text-espresso focus:border-terracotta focus:outline-none sm:min-h-[40px]"
-                >
-                  <option value="ALL">Semua Tipe</option>
-                  <option value="IMAGE">Foto / Poster</option>
-                  <option value="VIDEO">Video / Reels</option>
-                  <option value="PDF">Brosur PDF</option>
-                  <option value="DOCUMENT">Dokumen</option>
-                </select>
-                <select
-                  aria-label="Filter tahap funnel"
+                  onChange={setMediaFilter}
+                  triggerClassName="bg-[#F5FAF6]"
+                  options={[
+                    { value: 'ALL', label: 'Semua Tipe' },
+                    { value: 'IMAGE', label: 'Foto / Poster' },
+                    { value: 'VIDEO', label: 'Video / Reels' },
+                    { value: 'PDF', label: 'Brosur PDF' },
+                    { value: 'DOCUMENT', label: 'Dokumen' },
+                  ]}
+                />
+                <CustomDropdown
+                  ariaLabel="Filter tahap funnel"
                   value={funnelFilter}
-                  onChange={(e) => setFunnelFilter(e.target.value)}
-                  className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-xs font-medium text-espresso focus:border-terracotta focus:outline-none sm:min-h-[40px]"
-                >
-                  <option value="ALL">Semua Funnel</option>
-                  {FUNNEL_STAGES.map((f) => (
-                    <option key={f} value={f}>
-                      {f}
-                    </option>
-                  ))}
-                </select>
+                  onChange={setFunnelFilter}
+                  triggerClassName="bg-[#F5FAF6]"
+                  options={[
+                    { value: 'ALL', label: 'Semua Funnel' },
+                    ...FUNNEL_STAGES.map((f) => ({ value: f, label: f })),
+                  ]}
+                />
               </div>
             </div>
 
@@ -1003,32 +1002,26 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-espresso">Kategori</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Kategori konten"
                     value={uploadCategory}
-                    onChange={(e) => setUploadCategory(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
-                  >
-                    {CONTENT_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setUploadCategory}
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={CONTENT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-espresso">Funnel (Opsional)</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Funnel konten"
                     value={uploadFunnel}
-                    onChange={(e) => setUploadFunnel(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
-                  >
-                    <option value="">Tidak Ditentukan</option>
-                    {FUNNEL_STAGES.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setUploadFunnel}
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={[
+                      { value: '', label: 'Tidak Ditentukan' },
+                      ...FUNNEL_STAGES.map((f) => ({ value: f, label: f })),
+                    ]}
+                  />
                 </div>
               </div>
 
@@ -1436,32 +1429,26 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <label className="mb-1 block font-semibold text-espresso">Kategori</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Edit kategori konten"
                     value={editItemCategory}
-                    onChange={(e) => setEditItemCategory(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
-                  >
-                    {CONTENT_CATEGORIES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setEditItemCategory}
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={CONTENT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                  />
                 </div>
                 <div>
                   <label className="mb-1 block font-semibold text-espresso">Funnel</label>
-                  <select
+                  <CustomDropdown
+                    ariaLabel="Edit funnel konten"
                     value={editItemFunnel}
-                    onChange={(e) => setEditItemFunnel(e.target.value)}
-                    className="min-h-[44px] w-full rounded-xl border border-warmborder bg-sandstone px-3 py-2 text-espresso sm:min-h-[40px]"
-                  >
-                    <option value="">Tidak Ditentukan</option>
-                    {FUNNEL_STAGES.map((f) => (
-                      <option key={f} value={f}>
-                        {f}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={setEditItemFunnel}
+                    triggerClassName="bg-[#F5FAF6]"
+                    options={[
+                      { value: '', label: 'Tidak Ditentukan' },
+                      ...FUNNEL_STAGES.map((f) => ({ value: f, label: f })),
+                    ]}
+                  />
                 </div>
               </div>
               <div>

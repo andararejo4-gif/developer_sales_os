@@ -30,6 +30,7 @@ import {
   importProjectPlaybooks,
   initProjectPlaybook,
 } from '../lib/playbook/playbook-generator';
+import { CustomDropdown } from './ui/CustomDropdown';
 import { generatePlaybookDocx } from '../lib/exporters/playbook-docx';
 import {
   getQueryParam,
@@ -1041,18 +1042,20 @@ export function PlaybookViewer({
                                 <Users className="size-3.5 text-terracotta" />
                                 <span>Target SE</span>
                               </label>
-                              <select
+                              <CustomDropdown
+                                ariaLabel="Target penempatan playbook"
+                                variant="compact"
                                 value={selectedPlacementTarget}
-                                onChange={(e) => setSelectedPlacementTarget(e.target.value)}
-                                className="w-full h-9 px-3 rounded-xl border border-warmborder bg-white text-xs font-semibold text-espresso"
-                              >
-                                <option value="__DEFAULT__">Default Proyek (Semua SE)</option>
-                                {seUsers.map((se) => (
-                                  <option key={se.email} value={se.email}>
-                                    {se.name} ({se.email})
-                                  </option>
-                                ))}
-                              </select>
+                                onChange={(val) => setSelectedPlacementTarget(val)}
+                                options={[
+                                  { value: '__DEFAULT__', label: 'Default Proyek (Semua SE)' },
+                                  ...seUsers.map((se) => ({
+                                    value: se.email,
+                                    label: se.name,
+                                    sublabel: se.email,
+                                  })),
+                                ]}
+                              />
                             </div>
                             <div>
                               <label className="text-[11px] font-bold text-espresso block mb-1">

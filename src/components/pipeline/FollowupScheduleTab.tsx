@@ -11,6 +11,7 @@ import {
   Settings2,
   Sparkles,
 } from 'lucide-react';
+import { CustomDropdown } from '../ui/CustomDropdown';
 
 export interface FollowupLeadSummary {
   id: string;
@@ -361,17 +362,17 @@ export function FollowupScheduleTab({
             <label className="block text-[11px] font-bold uppercase tracking-wide text-warmmuted">
               Pilih Prospek
             </label>
-            <select
+            <CustomDropdown
+              ariaLabel="Pilih prospek follow-up"
               value={selectedLeadId}
-              onChange={(e) => setSelectedLeadId(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-warmborder bg-sandstone/40 px-3 py-2 text-sm font-bold text-espresso"
-            >
-              {activeLeads.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.full_name} ({l.phone_wa}) — {l.unit_interest}
-                </option>
-              ))}
-            </select>
+              onChange={(val) => setSelectedLeadId(val)}
+              className="mt-1"
+              options={activeLeads.map((l) => ({
+                value: l.id,
+                label: l.full_name,
+                sublabel: `${l.phone_wa} · ${l.unit_interest}`,
+              }))}
+            />
           </div>
 
           <div>
@@ -660,19 +661,18 @@ export function FollowupScheduleTab({
 
                 {activeJob.status !== 'SENT' && (
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
-                      value={selectedTone}
-                      onChange={(e) => setSelectedTone(e.target.value as NurtureTone)}
+                    <CustomDropdown
+                      ariaLabel="Pilih gaya soft-selling AI"
+                      variant="compact"
                       disabled={busy}
-                      className="rounded-xl border border-[#128C7E]/30 bg-white px-2.5 py-2 text-xs font-bold text-[#075E54] cursor-pointer"
-                      title="Pilih gaya soft-selling AI"
-                    >
-                      {TONE_OPTIONS.map((t) => (
-                        <option key={t.id} value={t.id}>
-                          Gaya: {t.label}
-                        </option>
-                      ))}
-                    </select>
+                      value={selectedTone}
+                      onChange={(val) => setSelectedTone(val as NurtureTone)}
+                      className="w-44"
+                      options={TONE_OPTIONS.map((t) => ({
+                        value: t.id,
+                        label: `Gaya: ${t.label}`,
+                      }))}
+                    />
 
                     <button
                       type="button"

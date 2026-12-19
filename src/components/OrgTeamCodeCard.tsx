@@ -1,13 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Copy, KeyRound, UserPlus } from 'lucide-react';
+import { Check, ChevronDown, Copy, KeyRound, UserPlus } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
+import { CustomDropdown } from './ui/CustomDropdown';
 
 interface OrgTeamCodeCardProps {
   role: 'SM' | 'SE';
   onLinked?: () => void;
+  collapsible?: boolean;
 }
 
-export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked }) => {
+export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked, collapsible = false }) => {
+  const [expanded, setExpanded] = useState(!collapsible);
   const [teamCode, setTeamCode] = useState('');
   const [supervisorEmail, setSupervisorEmail] = useState('');
   const [supervisorName, setSupervisorName] = useState<string | null>(null);
@@ -164,8 +167,80 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
     }
   };
 
+  if (collapsible && !expanded) {
+    const connected = Boolean(supervisorEmail);
+    return (
+      <section className="se-clay-card rounded-[24px] p-4 space-y-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="size-11 rounded-2xl bg-[#143321] text-[#C6F3D5] grid place-items-center shrink-0 shadow-[0_6px_14px_rgba(14,41,26,0.18)]">
+              <KeyRound className="size-5" aria-hidden="true" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-[#15803D]">
+                Tim &amp; Kode {role}
+              </p>
+              <p className="text-xs font-extrabold text-espresso truncate mt-0.5">
+                {connected ? supervisorName || supervisorEmail : 'Belum terhubung ke SM'}
+              </p>
+            </div>
+          </div>
+          <span
+            className={`shrink-0 px-2.5 py-1 rounded-full text-[10px] font-extrabold border ${
+              connected
+                ? 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]'
+                : 'bg-amber-100 text-[#B45309] border-amber-300'
+            }`}
+          >
+            {connected ? 'Terhubung' : 'Belum'}
+          </span>
+        </div>
+
+        <div className="grid grid-cols-12 gap-2 items-center">
+          <div className="col-span-8 flex items-center justify-between gap-2 rounded-2xl bg-[#F5FAF6] border border-[#D4E4D8] px-3.5 min-h-[44px]">
+            <span className="font-mono text-sm font-extrabold text-[#0E291A] tracking-wider truncate">
+              {teamCode || '...'}
+            </span>
+            {teamCode && (
+              <button
+                type="button"
+                onClick={() => void handleCopy()}
+                aria-label="Salin kode tim"
+                className="min-h-[30px] px-2.5 rounded-full bg-white border border-[#D4E4D8] text-[11px] font-bold text-[#143321] inline-flex items-center gap-1 shrink-0 cursor-pointer active:scale-95 transition"
+              >
+                {copied ? <Check className="size-3.5 text-[#16A34A]" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+                <span>{copied ? 'Disalin' : 'Salin'}</span>
+              </button>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="col-span-4 min-h-[44px] px-3 rounded-2xl bg-[#143321] hover:bg-[#15803D] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer active:scale-95 transition"
+          >
+            <span>Atur</span>
+            <ChevronDown className="size-3.5" aria-hidden="true" />
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   return (
     <section className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 shadow-sm space-y-3">
+      {collapsible && (
+        <div className="flex items-center justify-between border-b border-warmborder/70 pb-2.5">
+          <p className="text-xs font-extrabold text-espresso">Tim &amp; Kode Unik {role}</p>
+          <button
+            type="button"
+            onClick={() => setExpanded(false)}
+            className="text-xs font-bold text-[#15803D] cursor-pointer"
+          >
+            Tutup
+          </button>
+        </div>
+      )}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="flex items-start gap-3">
           <div className="size-10 rounded-xl bg-amber-50 border border-amber-200 text-terracotta grid place-items-center shrink-0">
@@ -183,9 +258,9 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
                 <button
                   type="button"
                   onClick={() => void handleCopy()}
-                  className="px-2.5 py-1 rounded-lg bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso inline-flex items-center gap-1 cursor-pointer"
+                  className="min-h-[34px] px-3 py-1 rounded-full bg-[#EBF4EE] hover:bg-[#DCFCE7] border border-[#D4E4D8] text-xs font-bold text-[#143321] inline-flex items-center gap-1 cursor-pointer"
                 >
-                  {copied ? <Check className="size-3.5 text-olive" /> : <Copy className="size-3.5" />}
+                  {copied ? <Check className="size-3.5 text-[#15803D]" /> : <Copy className="size-3.5" />}
                   <span>{copied ? 'Tersalin' : 'Salin'}</span>
                 </button>
               )}
@@ -209,43 +284,43 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
                 </button>
               )}
               {role === 'SE' && availableSms.length > 0 && (
-                <select
-                  value=""
+                <CustomDropdown
+                  variant="compact"
                   disabled={submitting}
-                  onChange={(e) => {
-                    const nextSmEmail = e.target.value;
+                  value=""
+                  ariaLabel="Pilih atau pindah SM"
+                  placeholder={supervisorEmail ? 'Pindah ke SM lain...' : 'Pilih SM di Tenant...'}
+                  className="w-full sm:w-52"
+                  options={availableSms
+                    .filter((s) => s.email.toLowerCase() !== supervisorEmail.toLowerCase())
+                    .map((s) => ({
+                      value: s.email,
+                      label: s.name,
+                      sublabel: s.teamCode || s.email,
+                    }))}
+                  onChange={(nextSmEmail) => {
                     if (!nextSmEmail) return;
                     const sm = availableSms.find((s) => s.email.toLowerCase() === nextSmEmail.toLowerCase());
                     void handleUnlinkOrReassign({ nextSmEmail, nextSmName: sm?.name });
                   }}
-                  className="h-6 px-2 rounded-md border border-warmborder bg-white text-[10px] font-semibold text-espresso"
-                >
-                  <option value="">{supervisorEmail ? 'Pindah ke SM lain...' : 'Pilih SM di Tenant...'}</option>
-                  {availableSms
-                    .filter((s) => s.email.toLowerCase() !== supervisorEmail.toLowerCase())
-                    .map((s) => (
-                      <option key={s.email} value={s.email}>
-                        {s.name} ({s.teamCode || s.email})
-                      </option>
-                    ))}
-                </select>
+                />
               )}
             </div>
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 w-full lg:w-auto">
+        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
           <input
             type="text"
             value={inputCode}
             onChange={(e) => setInputCode(e.target.value.toUpperCase())}
             placeholder={role === 'SM' ? 'Kode SE (cth: SE-A1B2C3)' : 'Kode SM (cth: SM-A1B2C3)'}
-            className="h-9 px-3 rounded-xl border border-warmborder bg-sandstone/40 text-xs font-mono font-bold text-espresso uppercase focus:border-terracotta focus:outline-none w-full sm:w-52"
+            className="min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-[#F5FAF6] text-xs font-mono font-bold text-espresso uppercase focus:border-[#15803D] focus:outline-none w-full sm:w-52"
           />
           <button
             type="submit"
             disabled={submitting}
-            className="h-9 px-3.5 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0"
+            className="min-h-[44px] px-4 rounded-full bg-[#143321] hover:bg-[#15803D] text-white text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-60 shrink-0 transition active:scale-95"
           >
             <UserPlus className="size-3.5" />
             <span>{submitting ? 'Memproses...' : role === 'SM' ? 'Undang SE' : 'Gabung SM'}</span>
@@ -273,11 +348,19 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
                 </div>
                 <div className="flex items-center gap-1.5 shrink-0">
                   {otherSms.length > 0 && (
-                    <select
-                      value=""
+                    <CustomDropdown
+                      variant="compact"
                       disabled={submitting}
-                      onChange={(e) => {
-                        const nextSmEmail = e.target.value;
+                      value=""
+                      ariaLabel="Alihkan ke SM"
+                      placeholder="Alihkan ke SM..."
+                      className="w-40"
+                      options={otherSms.map((sm) => ({
+                        value: sm.email,
+                        label: sm.name,
+                        sublabel: sm.email,
+                      }))}
+                      onChange={(nextSmEmail) => {
                         if (!nextSmEmail) return;
                         const sm = otherSms.find((s) => s.email.toLowerCase() === nextSmEmail.toLowerCase());
                         void handleUnlinkOrReassign({
@@ -287,15 +370,7 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
                           nextSmName: sm?.name,
                         });
                       }}
-                      className="h-7 px-2 rounded-lg border border-warmborder bg-white text-[11px] font-semibold text-espresso"
-                    >
-                      <option value="">Alihkan ke SM...</option>
-                      {otherSms.map((sm) => (
-                        <option key={sm.email} value={sm.email}>
-                          {sm.name}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   )}
                   <button
                     type="button"

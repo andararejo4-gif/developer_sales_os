@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { X, Search, Download, CheckCircle2, Sparkles, BookOpen, ShieldCheck, FileText, Check, AlertCircle, RefreshCw } from 'lucide-react';
+import { CustomDropdown } from './ui/CustomDropdown';
 import { type LoveLetterPoint } from '../lib/love-letter/points-data';
 import { getLoveLetterPoints, initProjectLoveLetter } from '../lib/love-letter/love-letter-engine';
 import { generateLoveLetterDocx } from '../lib/love-letter/docx-exporter';
@@ -546,21 +547,21 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
                 />
               </div>
 
-              <div className="w-full sm:w-auto">
-                <select
+              <div className="w-full sm:w-72">
+                <CustomDropdown
+                  ariaLabel="Filter bab Surat Cinta"
                   value={effectiveSelectedChapter}
-                  onChange={e => setSelectedChapter(e.target.value)}
-                  className="w-full sm:w-72 h-9 px-3 rounded-xl border border-warmborder text-xs font-medium text-espresso bg-sandstone/30 focus:border-terracotta focus:outline-none cursor-pointer"
-                >
-                  {chapters.map((ch) => {
+                  onChange={setSelectedChapter}
+                  variant="compact"
+                  triggerClassName="bg-[#F5FAF6]"
+                  options={chapters.map((ch) => {
                     const cnt = ch === 'Semua' ? (points?.length || 0) : (chapterCounts.get(ch) || 0);
-                    return (
-                      <option key={ch} value={ch}>
-                        {ch === 'Semua' ? `Semua Bab (${cnt})` : `${ch} (${cnt})`}
-                      </option>
-                    );
+                    return {
+                      value: ch,
+                      label: ch === 'Semua' ? `Semua Bab (${cnt})` : `${ch} (${cnt})`,
+                    };
                   })}
-                </select>
+                />
               </div>
             </div>
 
@@ -643,19 +644,22 @@ export const LoveLetterViewerModal: React.FC<ViewerProps> = ({
                                 </span>
                               </td>
                               <td className="py-3 px-3.5 text-right whitespace-nowrap">
-                                <select
-                                  aria-label={`Ubah status klaim #${point.number}`}
+                                <CustomDropdown
+                                  ariaLabel={`Ubah status klaim #${point.number}`}
                                   value={record.status}
-                                  onChange={(e) =>
-                                    updateClaimStatus(point.number, e.target.value as ClaimStatus)
+                                  onChange={(val) =>
+                                    updateClaimStatus(point.number, val as ClaimStatus)
                                   }
-                                  className="h-8 px-2 rounded-lg border border-warmborder bg-sandstone/30 text-[11px] font-bold text-espresso cursor-pointer focus:outline-none focus:ring-1 focus:ring-terracotta"
-                                >
-                                  <option value="AKTUAL">Setujui: AKTUAL</option>
-                                  <option value="RENCANA">Tandai: RENCANA</option>
-                                  <option value="ILUSTRASI">Tandai: ILUSTRASI</option>
-                                  <option value="DITOLAK">Tolak: DITOLAK</option>
-                                </select>
+                                  variant="compact"
+                                  className="min-w-[168px] text-left inline-block"
+                                  triggerClassName="min-h-[34px] text-[11px] bg-[#F5FAF6]"
+                                  options={[
+                                    { value: 'AKTUAL', label: 'Setujui: AKTUAL' },
+                                    { value: 'RENCANA', label: 'Tandai: RENCANA' },
+                                    { value: 'ILUSTRASI', label: 'Tandai: ILUSTRASI' },
+                                    { value: 'DITOLAK', label: 'Tolak: DITOLAK' },
+                                  ]}
+                                />
                               </td>
                             </tr>
                           );

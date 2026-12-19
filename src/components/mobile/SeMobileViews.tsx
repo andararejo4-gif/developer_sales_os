@@ -28,45 +28,62 @@ export const SeMobileActionCard: React.FC<SeMobileActionCardProps> = ({
   onExportReport,
 }) => {
   const remaining = Math.max(0, totalItems - hits);
+  const hour = new Date().getHours();
+  const urgency: 'success' | 'warning' | 'critical' =
+    remaining === 0 ? 'success' : hour >= 17 ? 'critical' : 'warning';
 
   return (
     <section
       aria-label="Tindakan Hari Ini"
-      className="md:hidden bg-white border border-warmborder rounded-2xl p-4 space-y-3"
+      className={`md:hidden rounded-[24px] p-4 space-y-3 border ${
+        urgency === 'critical'
+          ? 'bg-red-50 border-red-200 text-[#7F1D1D]'
+          : urgency === 'warning'
+          ? 'bg-amber-50 border-amber-300 text-[#78350F]'
+          : 'bg-[#F0FDF4] border-[#BBF7D0] text-[#143321]'
+      }`}
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex items-center gap-1.5 text-xs font-bold text-terracotta">
-            <Clock className="size-3.5 shrink-0" />
-            <span>Batas Kirim 18.00 WIB</span>
+          <div
+            className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+              urgency === 'critical'
+                ? 'bg-[#DC2626] text-white'
+                : urgency === 'warning'
+                ? 'bg-[#B45309] text-white'
+                : 'bg-[#15803D] text-white'
+            }`}
+          >
+            <Clock className="size-3 shrink-0" aria-hidden="true" />
+            <span>{remaining === 0 ? 'Target Tercapai' : 'Batas Kirim 18.00 WIB'}</span>
           </div>
-          <h2 className="text-base font-extrabold text-espresso mt-1">
+          <h2 className="text-base font-extrabold mt-2">
             {remaining === 0
-              ? 'Target laporan hari ini tercapai'
+              ? 'Semua target laporan hari ini selesai'
               : `${remaining} item target belum terpenuhi`}
           </h2>
-          <p className="text-xs text-warmmuted mt-0.5">
+          <p className="text-xs opacity-85 mt-0.5 tabular-nums">
             Progres {hits}/{totalItems} target hit aktivitas harian.
           </p>
         </div>
-        {remaining === 0 && <CheckCircle2 className="size-6 text-olive shrink-0" />}
+        {remaining === 0 && <CheckCircle2 className="size-6 text-[#16A34A] shrink-0" aria-hidden="true" />}
       </div>
 
       <div className="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onClick={onJumpToReport}
-          className="min-h-[44px] px-3 rounded-xl bg-espresso text-white text-xs font-bold flex items-center justify-center active:bg-espresso/90 cursor-pointer"
+          className="min-h-[44px] px-3 rounded-full bg-[#143321] text-white text-xs font-extrabold flex items-center justify-center active:scale-95 transition cursor-pointer"
         >
           Isi Laporan
         </button>
         <button
           type="button"
           onClick={onExportReport}
-          className="min-h-[44px] px-3 rounded-xl bg-terracotta text-white text-xs font-bold flex items-center justify-center gap-1.5 active:bg-terracotta/90 cursor-pointer"
+          className="min-h-[44px] px-3 rounded-full bg-white text-[#143321] border border-[#143321]/20 text-xs font-extrabold flex items-center justify-center gap-1.5 active:scale-95 transition cursor-pointer"
         >
-          <Download className="size-3.5 shrink-0" />
-          <span>Export Laporan</span>
+          <Download className="size-3.5 shrink-0" aria-hidden="true" />
+          <span>Export</span>
         </button>
       </div>
     </section>
@@ -92,7 +109,7 @@ export const SeMobileScorecardList: React.FC<SeMobileScorecardListProps> = ({ ro
   return (
     <div className="md:hidden">
       {/* Visual Summary Strip */}
-      <div className="p-4 bg-[#FBF9F5] border-b border-warmborder space-y-2.5">
+      <div className="p-4 bg-[#F5FAF6] dark:bg-[#122118] border-b border-warmborder space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-warmmuted block">
@@ -103,16 +120,22 @@ export const SeMobileScorecardList: React.FC<SeMobileScorecardListProps> = ({ ro
               <span className="text-xs font-semibold text-warmmuted">/ 100 Poin</span>
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-terracotta tabular-nums">
+          <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold tabular-nums border ${
+            totalPct >= 80
+              ? 'bg-[#DCFCE7] text-[#15803D] border-[#BBF7D0]'
+              : totalPct >= 40
+              ? 'bg-amber-100 text-[#B45309] border-amber-300'
+              : 'bg-red-100 text-[#B91C1C] border-red-200'
+          }`}>
             {activeKpiCount}/{rows.length} KPI Terisi
           </span>
         </div>
-        <div className="h-2.5 rounded-full bg-sandstone overflow-hidden">
+        <div className="h-2.5 rounded-full bg-[#EBF4EE] overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
-              totalPct >= 80 ? 'bg-olive' : totalPct >= 50 ? 'bg-terracotta' : 'bg-amber-500'
+              totalPct >= 80 ? 'bg-[#16A34A]' : totalPct >= 40 ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
             }`}
-            style={{ width: `${Math.max(6, totalPct)}%` }}
+            style={{ width: `${Math.max(totalPct > 0 ? 6 : 0, totalPct)}%` }}
           />
         </div>
       </div>
@@ -292,7 +315,7 @@ export const SeMobileDailyReportList: React.FC<SeMobileDailyReportListProps> = (
   return (
     <div className="md:hidden">
       {/* LAPIS 1: Executive Daily Progress Strip */}
-      <div className="p-4 bg-[#FBF9F5] border-b border-warmborder space-y-2.5">
+      <div className="p-4 bg-[#F5FAF6] dark:bg-[#122118] border-b border-warmborder space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <div>
             <span className="text-[10px] font-extrabold uppercase tracking-wider text-warmmuted block">
@@ -302,16 +325,24 @@ export const SeMobileDailyReportList: React.FC<SeMobileDailyReportListProps> = (
               {hitCount} <span className="text-xs font-semibold text-warmmuted">/ {targetItems.length} Target Hit</span>
             </p>
           </div>
-          <span className="px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-extrabold text-terracotta">
-            Batas 18:00 WIB
+          <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${
+            hitPct >= 100
+              ? 'bg-[#DCFCE7] text-[#15803D] border border-[#BBF7D0]'
+              : new Date().getHours() >= 17
+              ? 'bg-[#DC2626] text-white'
+              : new Date().getHours() >= 15
+              ? 'bg-amber-100 text-[#B45309] border border-amber-300'
+              : 'bg-[#EBF4EE] text-[#143321] border border-[#D4E4D8]'
+          }`}>
+            {hitPct >= 100 ? 'Tercapai' : 'Batas 18:00 WIB'}
           </span>
         </div>
-        <div className="h-2.5 rounded-full bg-sandstone overflow-hidden">
+        <div className="h-2.5 rounded-full bg-[#EBF4EE] overflow-hidden">
           <div
             className={`h-full rounded-full transition-all duration-300 ${
-              hitPct >= 80 ? 'bg-olive' : hitPct >= 40 ? 'bg-terracotta' : 'bg-amber-500'
+              hitPct >= 80 ? 'bg-[#16A34A]' : hitPct >= 40 ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
             }`}
-            style={{ width: `${Math.max(8, hitPct)}%` }}
+            style={{ width: `${Math.max(hitPct > 0 ? 8 : 0, hitPct)}%` }}
           />
         </div>
       </div>
@@ -335,7 +366,7 @@ export const SeMobileDailyReportList: React.FC<SeMobileDailyReportListProps> = (
                 return (
                   <div
                     key={r.id}
-                    className="p-3.5 rounded-2xl bg-white border border-amber-300/90 shadow-2xs space-y-2.5"
+                    className="se-clay-tile p-3.5 rounded-2xl space-y-2.5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -490,7 +521,7 @@ export const SeMobileDailyReportList: React.FC<SeMobileDailyReportListProps> = (
               value={closingIssueItem.catatan}
               placeholder="Ketik catatan atau kebutuhan bantuan SM hari ini..."
               onChange={(e) => onUpdateItem(closingIssueItem.id, 'catatan', e.target.value)}
-              className="w-full min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-[#FBF9F5] focus:bg-white focus:border-terracotta focus:outline-none text-xs text-espresso"
+              className="w-full min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-[#F5FAF6] dark:bg-[#122118] focus:bg-white focus:border-terracotta focus:outline-none text-xs text-espresso"
             />
           </div>
         )}

@@ -226,13 +226,13 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       maxZoom: 19,
     }).addTo(map);
 
-    // Pin Proyek Utama
-    const safeLabel = effectiveProjectCenter.label.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    // Pin Proyek Utama (Botanical Forest auto-width pill, tanpa terpotong)
+    const safeLabel = effectiveProjectCenter.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const projectIcon = L.divIcon({
       className: 'custom-project-pin',
-      html: `<div style="background:#0B3D2E;color:#C6F432;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);">${safeLabel}</div>`,
-      iconSize: [140, 26],
-      iconAnchor: [70, 13],
+      html: `<div style="transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:5px;background:#143321;color:#C6F3D5;border:2px solid #FFFFFF;border-radius:9999px;padding:4px 10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(14,41,26,0.34);"><span style="width:6px;height:6px;border-radius:9999px;background:#86EFAC;display:inline-block;"></span>${safeLabel}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
     });
     projectMarkerRef.current = L.marker([effectiveProjectCenter.lat, effectiveProjectCenter.lng], { icon: projectIcon })
       .addTo(map)
@@ -263,12 +263,12 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const safeLabel = effectiveProjectCenter.label.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeLabel = effectiveProjectCenter.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     const icon = L.divIcon({
       className: 'custom-project-pin',
-      html: `<div style="background:#0B3D2E;color:#C6F432;border:2px solid #fff;border-radius:9999px;padding:4px 8px;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,0.28);">${safeLabel}</div>`,
-      iconSize: [140, 26],
-      iconAnchor: [70, 13],
+      html: `<div style="transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:5px;background:#143321;color:#C6F3D5;border:2px solid #FFFFFF;border-radius:9999px;padding:4px 10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(14,41,26,0.34);"><span style="width:6px;height:6px;border-radius:9999px;background:#86EFAC;display:inline-block;"></span>${safeLabel}</div>`,
+      iconSize: [0, 0],
+      iconAnchor: [0, 0],
     });
     if (projectMarkerRef.current) {
       projectMarkerRef.current
@@ -331,34 +331,34 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
             <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
               ${
                 isOnline
-                  ? `<span style="position:absolute;width:42px;height:42px;border-radius:9999px;background:${haloColor};animation:ping 2s cubic-bezier(0,0,0.2,1) infinite;"></span>`
+                  ? `<span style="position:absolute;width:40px;height:40px;border-radius:9999px;background:${haloColor};border:1px solid rgba(22,163,74,0.35);"></span>`
                   : ''
               }
               ${
                 headingDeg !== null && isOnline
                   ? `<div style="position:absolute;inset:-4px;transform:rotate(${headingDeg}deg);pointer-events:none;display:flex;justify-content:center;align-items:flex-start;">
-                       <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #FC4C02;"></div>
+                       <div style="width:0;height:0;border-left:5px solid transparent;border-right:5px solid transparent;border-bottom:8px solid #16A34A;"></div>
                      </div>`
                   : ''
               }
-              <div style="position:relative;width:32px;height:32px;border-radius:9999px;background:#2C1E16;color:#FFFFFF;border:2.5px solid ${dotColor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;box-shadow:0 2px 8px rgba(0,0,0,0.35);">
+              <div style="position:relative;width:32px;height:32px;border-radius:9999px;background:#143321;color:#C6F3D5;border:2.5px solid ${dotColor};display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:800;box-shadow:0 4px 12px rgba(14,41,26,0.35);">
                 ${initials}
               </div>
               <span style="position:absolute;bottom:2px;right:2px;width:10px;height:10px;border-radius:9999px;background:${dotColor};border:2px solid #fff;"></span>
             </div>
-            <div style="background:rgba(44,30,22,0.92);color:#fff;font-size:9px;font-weight:700;padding:1px 6px;border-radius:6px;margin-top:1px;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,0.25);border:1px solid rgba(255,255,255,0.2);">
+            <div style="background:rgba(20,51,33,0.92);color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:9px;font-weight:700;padding:2px 7px;border-radius:9999px;margin-top:1px;white-space:nowrap;box-shadow:0 2px 6px rgba(14,41,26,0.28);border:1px solid rgba(198,243,213,0.25);">
               ${member.name.split(' ')[0]}${speedKmh ? ` · ${speedKmh} km/j` : ''}
             </div>
           </div>
         `,
-        iconSize: [72, 60],
-        iconAnchor: [36, 26],
+        iconSize: [76, 62],
+        iconAnchor: [38, 28],
       });
 
       const popupHtml = `
-        <div style="font-family:sans-serif;padding:4px 2px;min-width:190px;">
+        <div style="font-family:'Plus Jakarta Sans',sans-serif;padding:4px 2px;min-width:190px;">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-            <span style="font-size:12px;font-weight:800;color:#2C1E16;">${member.name}</span>
+            <span style="font-size:12px;font-weight:800;color:#0E291A;">${member.name}</span>
             <span style="background:${isOnline ? '#DCFCE7' : '#F1F5F9'};color:${
               isOnline ? '#15803D' : '#475569'
             };font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;">${member.statusLabel}</span>
@@ -594,19 +594,22 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     layer.clearLayers();
 
     routeWaypoints.forEach((wp, idx) => {
-      const bg = wp.visited ? '#16A34A' : '#D97706';
+      const bg = wp.visited ? '#16A34A' : '#143321';
+      const fg = wp.visited ? '#FFFFFF' : '#C6F3D5';
+      const safeWpName = String(wp.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const icon = L.divIcon({
         className: 'custom-route-pin',
-        html: `<div style="background:${bg};color:#fff;border:2px solid #fff;border-radius:9999px;width:24px;height:24px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(0,0,0,0.25);">${idx + 1}</div>`,
-        iconSize: [24, 24],
-        iconAnchor: [12, 12],
+        html: `<div style="background:${bg};color:${fg};border:2px solid #FFFFFF;border-radius:9999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:800;box-shadow:0 4px 10px rgba(14,41,26,0.32);">${idx + 1}</div>`,
+        iconSize: [26, 26],
+        iconAnchor: [13, 13],
       });
       L.marker([wp.coordinates.lat, wp.coordinates.lng], { icon })
         .addTo(layer)
+        .bindTooltip(safeWpName, { direction: 'top', offset: [0, -14] })
         .bindPopup(
-          `<b>#${idx + 1} ${wp.name}</b><br/>${wp.category} (${wp.canvassingDurationMinutes} mnt)<br/>Status: ${
+          `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:170px;"><b style="color:#0E291A;">#${idx + 1} ${safeWpName}</b><br/><span style="color:#4F6B59;font-size:11px;">${wp.category} · ${wp.canvassingDurationMinutes} mnt</span><br/><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;background:${wp.visited ? '#DCFCE7' : '#FEF3C7'};color:${wp.visited ? '#15803D' : '#B45309'};">${
             wp.visited ? 'Sudah Dikunjungi' : 'Belum Dikunjungi'
-          }`
+          }</span></div>`
         );
     });
   }, [routeWaypoints]);
@@ -684,13 +687,13 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     const radarIcon = L.divIcon({
       className: 'se-live-radar-icon',
       html: `
-        <div style="position:relative;width:44px;height:44px;display:flex;align-items:center;justify-content:center;">
-          <span style="position:absolute;width:44px;height:44px;border-radius:9999px;background:rgba(37,99,235,0.22);animation:ping 1.6s cubic-bezier(0,0,0.2,1) infinite;"></span>
-          <span style="position:relative;width:16px;height:16px;border-radius:9999px;background:#2563EB;border:3px solid #FFFFFF;box-shadow:0 2px 8px rgba(37,99,235,0.6);"></span>
+        <div style="position:relative;width:42px;height:42px;display:flex;align-items:center;justify-content:center;">
+          <span style="position:absolute;width:40px;height:40px;border-radius:9999px;background:rgba(37,99,235,0.18);border:1.5px solid rgba(37,99,235,0.42);"></span>
+          <span style="position:relative;width:16px;height:16px;border-radius:9999px;background:#2563EB;border:3px solid #FFFFFF;box-shadow:0 3px 10px rgba(37,99,235,0.5);"></span>
         </div>
       `,
-      iconSize: [44, 44],
-      iconAnchor: [22, 22],
+      iconSize: [42, 42],
+      iconAnchor: [21, 21],
     });
 
     if (!seMarkerRef.current) {
@@ -790,91 +793,91 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   };
 
   return (
-    <div className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
-      {/* Header Kontrol Radar */}
-      <div className="p-3.5 sm:p-4 bg-espresso text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
+    <div className="se-clay-card rounded-[26px] overflow-hidden">
+      {/* Header Kontrol Radar (Botanical Hero + Glass Action Chips) */}
+      <div className="se-m3-hero p-4 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
           <div
-            className={`size-9 rounded-xl flex items-center justify-center shrink-0 ${
-              isTracking ? 'bg-blue-500 animate-pulse' : 'bg-white/15'
+            className={`size-10 rounded-2xl flex items-center justify-center shrink-0 ${
+              isTracking ? 'bg-[#16A34A] text-white' : 'bg-white/14 text-[#C6F3D5]'
             }`}
           >
-            <Radio className="w-4 h-4 text-white" />
+            <Radio className="w-4 h-4" aria-hidden="true" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h4 className="text-sm font-bold">Radar Lokasi Live (GPS)</h4>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 flex-wrap">
+              <h4 className="se-display text-sm font-extrabold text-white">Radar Lokasi Live</h4>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
                   isTracking
-                    ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                    : 'bg-white/10 text-white/70'
+                    ? 'bg-[#C6F3D5] text-[#0E291A]'
+                    : 'bg-white/14 text-white/80'
                 }`}
               >
-                {isTracking ? 'LIVE TRACKING' : 'STANDBY'}
+                {isTracking ? 'AKTIF' : 'STANDBY'}
               </span>
             </div>
-            <p className="text-[11px] text-white/70">
+            <p className="text-[11px] text-white/75 truncate">
               {teamLiveMarkers.length > 0
-                ? `Memantau ${teamLiveMarkers.filter((m) => m.isOnline).length}/${teamLiveMarkers.length} tim SE aktif di lapangan · Update live WIB.`
-                : 'Deteksi posisi real-time, nama jalan, landmark terdekat & target rute harian.'}
+                ? `${teamLiveMarkers.filter((m) => m.isOnline).length}/${teamLiveMarkers.length} tim SE aktif di lapangan`
+                : 'Posisi real-time, nama jalan & titik rute terdekat.'}
             </p>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="grid grid-cols-2 sm:flex items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={handleLocateOnce}
             disabled={isLocatingOnce}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-semibold text-white cursor-pointer"
+            className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 rounded-full se-glass-chip hover:bg-white/24 text-xs font-bold text-white cursor-pointer transition"
           >
             {isLocatingOnce ? (
-              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
             ) : (
-              <Crosshair className="w-3.5 h-3.5" />
+              <Crosshair className="w-3.5 h-3.5 text-[#C6F3D5]" aria-hidden="true" />
             )}
-            Cek Titik Sekarang
+            <span>Cek Titik</span>
           </button>
           <button
             type="button"
             onClick={handleToggleTracking}
-            className={`min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${
+            className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 rounded-full text-xs font-extrabold cursor-pointer transition ${
               isTracking
-                ? 'bg-rose-500 hover:bg-rose-600 text-white'
-                : 'bg-terracotta hover:bg-amber-600 text-white'
+                ? 'bg-[#DC2626] hover:bg-[#B91C1C] text-white'
+                : 'bg-[#C6F3D5] hover:bg-white text-[#0E291A]'
             }`}
           >
-            <Navigation className="w-3.5 h-3.5" />
-            {isTracking ? 'Matikan Radar' : 'Aktifkan Radar Lokasi'}
+            <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>{isTracking ? 'Matikan' : 'Aktifkan Radar'}</span>
           </button>
         </div>
       </div>
 
       {gpsError && (
-        <div className="px-4 py-2.5 bg-rose-50 border-b border-rose-200 text-xs text-rose-800 flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />
+        <div className="px-4 py-2.5 bg-red-50 border-b border-red-200 text-xs text-[#7F1D1D] flex items-center gap-2 font-semibold">
+          <AlertCircle className="w-4 h-4 shrink-0 text-[#DC2626]" aria-hidden="true" />
           <span>{gpsError}</span>
         </div>
       )}
 
       {/* Peta Leaflet */}
-      <div className="relative isolate z-0 overflow-hidden">
-        <div ref={mapContainerRef} className="w-full h-[260px] sm:h-[320px] z-0" />
+      <div className="relative isolate z-0 overflow-hidden bg-[#EBF4EE]">
+        <div ref={mapContainerRef} className="w-full h-[310px] sm:h-[380px] z-0" />
         {liveGps && (
           <button
             type="button"
             onClick={handleCenterToMe}
-            className="absolute bottom-3 right-3 z-[450] min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-warmborder shadow-md text-xs font-bold text-espresso hover:bg-sandstone cursor-pointer"
+            className="absolute bottom-3 right-3 z-[450] min-h-[40px] inline-flex items-center gap-1.5 px-3.5 rounded-full bg-white/92 backdrop-blur-md border border-[#143321]/14 shadow-[0_8px_20px_rgba(14,41,26,0.18)] text-xs font-extrabold text-[#143321] hover:bg-white cursor-pointer"
           >
-            <Crosshair className="w-3.5 h-3.5 text-blue-600" />
-            Pusatkan ke Saya
+            <Crosshair className="w-3.5 h-3.5 text-[#2563EB]" aria-hidden="true" />
+            <span>Pusatkan</span>
           </button>
         )}
       </div>
 
       {/* Info Jalan & Dekat Apa */}
-      <div className="p-3.5 sm:p-4 space-y-3 bg-sandstone/40 border-t border-warmborder">
+      <div className="p-4 space-y-3 bg-[#F5FAF6] border-t border-[#D4E4D8]">
         {liveGps ? (
           <div className="space-y-2.5">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2">
@@ -951,12 +954,12 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
               <button
                 type="button"
                 onClick={() => onUseLocationForCheckin(liveGps, nearbyContext.matchedWaypoint)}
-                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer transition-colors"
+                className="w-full min-h-[46px] inline-flex items-center justify-center gap-2 px-4 rounded-full bg-[#143321] hover:bg-[#15803D] text-white text-xs font-extrabold cursor-pointer transition active:scale-[0.98]"
               >
-                <MapPin className="w-4 h-4" />
+                <MapPin className="w-4 h-4 text-[#C6F3D5]" aria-hidden="true" />
                 {nearbyContext.matchedWaypoint
-                  ? `Gunakan Lokasi Ini untuk Check-in (${nearbyContext.matchedWaypoint.name})`
-                  : 'Gunakan Lokasi Live Ini untuk Form Check-in Lapangan'}
+                  ? `Check-in di ${nearbyContext.matchedWaypoint.name}`
+                  : 'Gunakan Lokasi Ini untuk Check-in'}
               </button>
             )}
           </div>

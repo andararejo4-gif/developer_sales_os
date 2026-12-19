@@ -24,7 +24,6 @@ import {
   LogOut,
   ArrowLeft,
   ChevronRight,
-  ChevronDown,
   Award,
   FileCheck,
   Lock,
@@ -36,6 +35,8 @@ import {
 import type { RoleKey, UserProfile } from '../../data';
 import type { CompanyProject } from '../../lib/projects/projects-data';
 import { formatRoleDisplay } from '../../lib/ux/labels';
+import { SeMoreIcon } from '../se/SeMenuIcons';
+import { CustomDropdown } from '../ui/CustomDropdown';
 
 export interface MobileMoreActions {
   onOpenTarget: () => void;
@@ -111,6 +112,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
   if (!isOpen) return null;
 
   const isPlatformSuperadmin = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
+  const isSeMenu = role === 'SE';
 
   const runAction = (fn?: () => void) => {
     onClose();
@@ -188,14 +190,18 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
   };
 
   const seMenuItems: SheetActionItem[] = [
-    { label: 'Playbook', subtitle: 'SOP, skrip, surat cinta, kalender & rute harian', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
-    { label: 'Absen, GPS, Call', subtitle: 'Presensi GPS, bukti foto & log panggilan', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
-    { label: 'Materi, Brosur & Simulasi', subtitle: 'Spesifikasi, siteplan, harga & simulasi KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
-    { label: 'Dokumen Vault Pembeli', subtitle: 'Semua berkas konsumen tersimpan terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
-    { label: 'Program Referral', subtitle: 'Pelacakan link referral & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
-    { label: 'Komplain & Garansi Unit', subtitle: 'Klaim garansi 100 hari & tiket perbaikan', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
-    { label: 'Pantau Proses KPR Bank', subtitle: 'Status SLIK, appraisal & SP3K bank mitra', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
-    { label: 'KSO Pemilik Lahan', subtitle: 'Akun pemilik lahan, skema bagi hasil & progres unit', icon: Landmark, onClick: actions.onOpenKso, tone: 'terracotta' },
+    { label: 'Bank Konten', subtitle: 'Kalender & materi siap posting', icon: Sparkles, onClick: actions.onOpenCalendar, tone: 'olive' },
+    { label: 'Rute Harian', subtitle: 'Checklist lokasi & canvassing', icon: Clock, onClick: actions.onOpenDailyRoute, tone: 'terracotta' },
+    { label: 'Playbook', subtitle: 'SOP, skrip & surat cinta', icon: BookOpen, onClick: actions.onOpenPlaybook, tone: 'terracotta' },
+    { label: 'Absen & GPS', subtitle: 'Presensi foto & log panggilan', icon: PhoneCall, onClick: actions.onOpenFieldOps, tone: 'olive' },
+    { label: 'Brosur & Simulasi', subtitle: 'Spesifikasi, harga & KPR', icon: Database, onClick: actions.onOpenKb, tone: 'olive' },
+    { label: 'Pricelist', subtitle: 'Daftar harga unit aktif', icon: ReceiptText, onClick: actions.onOpenPricelist, tone: 'amber' },
+    { label: 'Vault Pembeli', subtitle: 'Berkas terenkripsi AES-256', icon: Lock, onClick: actions.onOpenVault, tone: 'olive' },
+    { label: 'Referral', subtitle: 'Link & reward Rp 5 Juta', icon: Share2, onClick: actions.onOpenReferral, tone: 'terracotta' },
+    { label: 'Garansi Unit', subtitle: 'Klaim 100 hari & tiket', icon: Wrench, onClick: actions.onOpenGaransi, tone: 'amber' },
+    { label: 'KPR Bank', subtitle: 'SLIK, appraisal & SP3K', icon: Building2, onClick: actions.onOpenKprBank, tone: 'olive' },
+    { label: 'KSO Lahan', subtitle: 'Bagi hasil & progres unit', icon: Landmark, onClick: actions.onOpenKso, tone: 'terracotta' },
+    { label: 'KPI & Laporan', subtitle: 'Scorecard & 13 item harian', icon: TrendingUp, onClick: actions.onOpenLaporan, tone: 'olive' },
   ];
 
   const isPlatformInternal = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
@@ -261,17 +267,42 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       <div
         onClick={onClose}
         aria-hidden="true"
-        className="fixed inset-0 bg-espresso/60 transition-opacity"
+        className={`fixed inset-0 transition-opacity ${
+          isSeMenu ? 'bg-[#0E291A]/48' : 'bg-espresso/60'
+        }`}
       />
 
-      {/* Bottom-to-Top Sheet (Hampir Penuh Layar) */}
-      <div className="relative z-10 w-full h-[92dvh] bg-white rounded-t-3xl border-t border-warmborder flex flex-col overflow-hidden animate-in slide-in-from-bottom duration-200">
+      {/* Bottom-to-Top Sheet (Nexa mint gradient 2-col grid for SE) */}
+      <div
+        className={`relative z-10 w-full flex flex-col overflow-hidden ${
+          isSeMenu
+            ? 'h-[74dvh] max-h-[80dvh] rounded-t-[32px] se-more-sheet-surface se-sheet-up shadow-[0_-18px_48px_rgba(14,41,26,0.22)] border-t border-[#143321]/10'
+            : 'h-[92dvh] bg-white rounded-t-3xl border-t border-warmborder animate-in slide-in-from-bottom duration-200'
+        }`}
+      >
         {/* Handle & Header */}
-        <div className="shrink-0 pt-2.5 pb-3 px-4 border-b border-warmborder bg-white">
-          <div className="w-10 h-1 rounded-full bg-warmborder mx-auto mb-2.5" aria-hidden="true" />
+        <div
+          className={`shrink-0 pt-2.5 pb-3 px-5 ${
+            isSeMenu
+              ? 'border-b border-[#143321]/8 bg-white/80'
+              : 'border-b border-warmborder bg-white'
+          }`}
+        >
+          <div
+            className={`w-12 h-1.5 rounded-full mx-auto mb-3 ${
+              isSeMenu ? 'bg-[#143321]/18' : 'bg-warmborder'
+            }`}
+            aria-hidden="true"
+          />
           <div className="flex items-center justify-between gap-3">
             <div className="min-w-0">
-              <h2 className="text-base font-extrabold text-espresso truncate">Menu Lainnya</h2>
+              <h2
+                className={`font-extrabold truncate ${
+                  isSeMenu ? 'se-display text-lg text-espresso tracking-tight' : 'text-base text-espresso'
+                }`}
+              >
+                Menu Lainnya
+              </h2>
               <p className="text-xs text-warmmuted truncate">
                 {user.name} · {user.roleLabel}
               </p>
@@ -281,9 +312,13 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Tutup menu lainnya"
-              className="size-11 rounded-xl bg-sandstone hover:bg-warmborder text-espresso flex items-center justify-center shrink-0 cursor-pointer"
+              className={`size-11 flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95 ${
+                isSeMenu
+                  ? 'rounded-full bg-[#EBF4EE] text-[#143321] hover:bg-[#DCFCE7] dark:bg-[#1E3528] dark:text-[#EDF5EE]'
+                  : 'rounded-xl bg-sandstone hover:bg-warmborder text-espresso'
+              }`}
             >
-              <X className="size-5" />
+              <X className="size-5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -299,22 +334,17 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               <label className="block text-[10px] font-extrabold uppercase tracking-wider text-warmmuted mb-1.5">
                 Pilih Proyek Aktif
               </label>
-              <div className="relative">
-                <select
-                  aria-label="Pilih Proyek Aktif Mobile"
-                  value={activeProjectId}
-                  onChange={(e) => onSelectProject(e.target.value)}
-                  className="w-full h-10 pl-8 pr-8 rounded-xl border border-warmborder bg-white text-xs font-bold text-espresso appearance-none focus:outline-none focus:ring-1 focus:ring-terracotta"
-                >
-                  {projects.map((proj) => (
-                    <option key={proj.id} value={proj.id}>
-                      {proj.nama} ({proj.tipe})
-                    </option>
-                  ))}
-                </select>
-                <Building2 className="size-4 text-terracotta absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                <ChevronDown className="size-4 text-warmmuted absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
+              <CustomDropdown
+                ariaLabel="Pilih Proyek Aktif Mobile"
+                value={activeProjectId || ''}
+                onChange={(val) => onSelectProject(val)}
+                icon={<Building2 className="size-4" aria-hidden="true" />}
+                options={projects.map((proj) => ({
+                  value: proj.id,
+                  label: proj.nama,
+                  sublabel: proj.tipe,
+                }))}
+              />
             </div>
           ) : isPlatformSuperadmin ? (
             <div className="p-3 rounded-2xl bg-amber-50/70 border border-amber-200/80">
@@ -378,33 +408,70 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
 
           {/* Bagian 2: Menu Pemasaran & Operasional Proyek */}
           <section>
-            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2">
-              Modul &amp; Operasional Proyek
+            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2.5">
+              {isSeMenu ? 'Akses Cepat Semua Fitur SE' : 'Modul & Operasional Proyek'}
             </p>
-            <div className="space-y-2">
-              {projectMenuItems.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <button
-                    key={item.label}
-                    type="button"
-                    onClick={() => runAction(item.onClick)}
-                    className="w-full flex items-center gap-3 min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white border border-warmborder hover:bg-sandstone/50 active:bg-sandstone text-left transition-colors cursor-pointer"
-                  >
-                    <div className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${iconToneClass(item.tone)}`}>
-                      <Icon className="size-5" />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-sm font-bold text-espresso truncate">{item.label}</p>
-                      {item.subtitle && (
-                        <p className="text-xs text-warmmuted truncate">{item.subtitle}</p>
-                      )}
-                    </div>
-                    <ChevronRight className="size-4 text-warmmuted shrink-0" />
-                  </button>
-                );
-              })}
-            </div>
+            {isSeMenu ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                {projectMenuItems.map((item) => {
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => runAction(item.onClick)}
+                      className="se-clay-tile rounded-2xl px-3 py-3.5 flex flex-col items-center justify-center gap-2 text-center transition active:scale-[0.97] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+                    >
+                      <span
+                        className={`flex size-12 items-center justify-center rounded-2xl ring-1 ring-[#143321]/8 ${
+                          item.tone === 'amber'
+                            ? 'bg-amber-50 dark:bg-amber-950/50'
+                            : item.tone === 'terracotta'
+                            ? 'bg-[#DCFCE7]/85 dark:bg-[#1E3B2B]'
+                            : 'bg-[#EBF4EE] dark:bg-[#1A3325]'
+                        }`}
+                      >
+                        <SeMoreIcon label={item.label} className="size-7" />
+                      </span>
+                      <span className="min-w-0 w-full">
+                        <span className="block text-xs font-extrabold text-espresso truncate">
+                          {item.label}
+                        </span>
+                        {item.subtitle ? (
+                          <span className="mt-0.5 block text-[10px] leading-tight text-warmmuted truncate">
+                            {item.subtitle}
+                          </span>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {projectMenuItems.map((item) => {
+                  const Icon = item.icon;
+                  return (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={() => runAction(item.onClick)}
+                      className="w-full flex items-center gap-3 min-h-[54px] px-3.5 py-2.5 rounded-2xl bg-white border border-warmborder hover:bg-sandstone/50 active:bg-sandstone text-left transition-colors cursor-pointer"
+                    >
+                      <div className={`size-10 rounded-xl flex items-center justify-center shrink-0 ${iconToneClass(item.tone)}`}>
+                        <Icon className="size-5" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold text-espresso truncate">{item.label}</p>
+                        {item.subtitle && (
+                          <p className="text-xs text-warmmuted truncate">{item.subtitle}</p>
+                        )}
+                      </div>
+                      <ChevronRight className="size-4 text-warmmuted shrink-0" />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Bagian 3: Akun & Navigasi */}
