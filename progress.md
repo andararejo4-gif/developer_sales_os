@@ -5,11 +5,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-417 | 2026-12-19 | Ubah Input Lead Eskalasi Menjadi Dropdown dari Pipeline
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (lokal; tanpa push & deploy)
+- Status: selesai deploy
 - Ubah: `src/components/approvals/EscalationRequestModal.tsx`
 - Alasan/keputusan: Mengubah kolom `Pembeli / Lead` di modal eskalasi menjadi dropdown yang otomatis memuat daftar lead dari `GET /api/pipeline/leads` (beserta auto-fill `Unit / Kavling` dan opsi `+ Ketik Nama Manual`).
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK
-- Berikutnya: Push/deploy hanya jika diminta.
+- Verifikasi: `rtk bun run build` OK (`✓ built in 3.24s`), deploy `contabo-vps` (`/var/www/developer-sales-os`, `index-Bn3mriI-.js`, `index-DSJNdk0G.css`, `sw.js` HTTP 200 di `https://developerproperti.giivepro.com/`). Backup: `~/backup-deploy-20261219-1549/web-dist.tgz`. Commit `53e16cb`.
+- Berikutnya: -
 
 ## P-416 | 2026-12-19 | Rapikan Header PipelinePage (Susun 2 Baris Agar Tombol Tidak Menumpuk)
 - Oleh: Saya (cerberus/IT-kantor)
