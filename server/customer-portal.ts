@@ -6,11 +6,11 @@ import { normalizePhoneE164 } from './booking-lifecycle';
 const DEFAULT_PII_FALLBACK = 'andara-sales-os-wa-isolation-key-2026-prod';
 
 function getPiiKey(): Buffer {
-  const secret =
-    process.env.PII_ENCRYPTION_SECRET ||
-    process.env.WA_ENCRYPTION_SECRET ||
-    DEFAULT_PII_FALLBACK;
-  return crypto.createHash('sha256').update(secret).digest();
+  const secret = process.env.PII_ENCRYPTION_SECRET || process.env.WA_ENCRYPTION_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!secret || secret === DEFAULT_PII_FALLBACK)) {
+    throw new Error('PII_ENCRYPTION_SECRET atau WA_ENCRYPTION_SECRET wajib dikonfigurasi pada mode produksi.');
+  }
+  return crypto.createHash('sha256').update(secret || DEFAULT_PII_FALLBACK).digest();
 }
 
 export function encryptPiiText(plainText: string): string {
@@ -101,6 +101,16 @@ export async function loginCustomerByPhone(params: {
   | { ok: true; token: string; customer: { id: string; phoneE164: string; displayName: string } }
   | { ok: false; statusCode: number; error: string }
 > {
+  if (
+    process.env.NODE_ENV === 'production' &&
+    String(process.env.ALLOW_PASSWORDLESS_CUSTOMER_LOGIN || '').toLowerCase() !== 'true'
+  ) {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Login pelanggan tanpa OTP dinonaktifkan pada mode produksi. Wajib verifikasi OTP.',
+    };
+  }
   const phoneE164 = normalizePhoneE164(params.phoneRaw);
   if (!phoneE164 || phoneE164.length < 10) {
     return { ok: false, statusCode: 400, error: 'Nomor telepon tidak valid. Gunakan format 08... atau +628...' };
@@ -266,6 +276,21 @@ export async function updateCustomerLinkConsent(params: {
       WHERE id = ${params.linkId}::uuid AND customer_id = ${params.customerId}::uuid
       RETURNING *
     `;
+    const bookingId = updated[0]?.booking_id ? String(updated[0].booking_id) : null;
+    if (bookingId) {
+      await sql`
+        UPDATE sales_os.kpr_document_shares
+        SET revoked_at = NOW()
+        WHERE kpr_application_id IN (
+          SELECT id FROM sales_os.kpr_applications WHERE booking_id = ${bookingId}::uuid
+        ) AND revoked_at IS NULL
+      `.catch(() => {});
+      await sql`
+        UPDATE sales_os.kpr_applications
+        SET customer_consent_at = NULL, updated_at = NOW()
+        WHERE booking_id = ${bookingId}::uuid
+      `.catch(() => {});
+    }
   } else {
     updated = await sql`
       UPDATE sales_os.customer_links
@@ -276,6 +301,21 @@ export async function updateCustomerLinkConsent(params: {
       WHERE id = ${params.linkId}::uuid AND customer_id = ${params.customerId}::uuid
       RETURNING *
     `;
+    const bookingId = updated[0]?.booking_id ? String(updated[0].booking_id) : null;
+    if (bookingId) {
+      await sql`
+        UPDATE sales_os.kpr_document_shares
+        SET revoked_at = NOW()
+        WHERE kpr_application_id IN (
+          SELECT id FROM sales_os.kpr_applications WHERE booking_id = ${bookingId}::uuid
+        ) AND revoked_at IS NULL
+      `.catch(() => {});
+      await sql`
+        UPDATE sales_os.kpr_applications
+        SET customer_consent_at = NULL, updated_at = NOW()
+        WHERE booking_id = ${bookingId}::uuid
+      `.catch(() => {});
+    }
   }
 
   return { ok: true, link: updated[0] };
@@ -518,8 +558,12 @@ export async function uploadCustomerPaymentProof(params: {
   mimeType?: string;
   notes?: string;
 }): Promise<{ ok: boolean; error?: string; schedule?: any }> {
-  if (!params.fileDataUrl || !params.fileDataUrl.startsWith('data:')) {
-    return { ok: false, error: 'Lampiran bukti transfer tidak valid.' };
+  if (
+    !params.fileDataUrl ||
+    !/^data:(image\/(png|jpeg|jpg|webp)|application\/pdf);base64,/i.test(params.fileDataUrl) ||
+    params.fileDataUrl.length > 7_500_000
+  ) {
+    return { ok: false, error: 'Lampiran harus berupa gambar (PNG/JPG/WEBP) atau PDF maksimal 5 MB.' };
   }
 
   return await sql.begin(async (tx) => {
@@ -529,6 +573,11 @@ export async function uploadCustomerPaymentProof(params: {
       SELECT ps.*, b.tenant_id, b.status AS booking_status
       FROM sales_os.payment_schedules ps
       JOIN sales_os.bookings b ON b.id = ps.booking_id
+      JOIN sales_os.customer_links cl ON cl.booking_id = b.id
+        AND cl.customer_id = ${params.customerId}::uuid
+        AND cl.consent_at IS NOT NULL
+        AND cl.revoked_at IS NULL
+        AND cl.disputed_wrong_owner_at IS NULL
       WHERE ps.id = ${params.scheduleId}::uuid
       LIMIT 1
     `;

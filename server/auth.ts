@@ -186,29 +186,38 @@ export async function ensureAuthTablesAndSeeds(): Promise<void> {
     )
   `;
 
-  const roles = Object.keys(USERS_BY_ROLE) as RoleKey[];
-  for (const roleKey of roles) {
-    const profile = USERS_BY_ROLE[roleKey];
-    const email = profile.email.trim().toLowerCase();
-    // Akun mitra eksternal tidak pernah dibuat dengan password yang tertulis di kode.
-    const defaultPass = isExternalPartnerRole(roleKey)
-      ? process.env.DEVOS_PARTNER_SEED_PASSWORD
-      : ROLE_DEFAULT_PASSWORDS[roleKey];
-    if (!defaultPass) continue;
-    const existing = await sql`
-      SELECT id FROM sales_os.app_users WHERE email = ${email} LIMIT 1
-    `;
-    if (existing.length === 0) {
-      await sql`
-        INSERT INTO sales_os.app_users (
-          email, name, role, tenant_id, project_id, phone, password_hash, is_active
-        ) VALUES (
-          ${email}, ${profile.name}, ${roleKey},
-          'andara_rejo_makmur', 'the-park-sukoharjo',
-          ${profile.noWa || null}, ${hashPassword(defaultPass)}, TRUE
-        )
-        ON CONFLICT (email) DO NOTHING
+  const isProd = process.env.NODE_ENV === 'production';
+  const allowDemoSeedInProd =
+    String(process.env.ALLOW_DEMO_SEED || '').toLowerCase() === 'true' &&
+    Boolean(process.env.DEVOS_SEED_PASSWORD);
+
+  if (!isProd || allowDemoSeedInProd) {
+    const roles = Object.keys(USERS_BY_ROLE) as RoleKey[];
+    for (const roleKey of roles) {
+      const profile = USERS_BY_ROLE[roleKey];
+      const email = profile.email.trim().toLowerCase();
+      // Akun mitra eksternal tidak pernah dibuat dengan password yang tertulis di kode.
+      const defaultPass = isExternalPartnerRole(roleKey)
+        ? process.env.DEVOS_PARTNER_SEED_PASSWORD
+        : isProd
+        ? process.env.DEVOS_SEED_PASSWORD
+        : ROLE_DEFAULT_PASSWORDS[roleKey];
+      if (!defaultPass) continue;
+      const existing = await sql`
+        SELECT id FROM sales_os.app_users WHERE email = ${email} LIMIT 1
       `;
+      if (existing.length === 0) {
+        await sql`
+          INSERT INTO sales_os.app_users (
+            email, name, role, tenant_id, project_id, phone, password_hash, is_active
+          ) VALUES (
+            ${email}, ${profile.name}, ${roleKey},
+            'andara_rejo_makmur', 'the-park-sukoharjo',
+            ${profile.noWa || null}, ${hashPassword(defaultPass)}, TRUE
+          )
+          ON CONFLICT (email) DO NOTHING
+        `;
+      }
     }
   }
 
@@ -368,11 +377,19 @@ export async function registerUserAccount(
     return { ok: false, error: 'Email sudah terdaftar. Silakan masuk.' };
   }
 
-  const tenantSlug = (params.companyName || 'developer_baru')
+  const baseSlug = (params.companyName || 'developer_baru')
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '_')
     .replace(/^_|_$/g, '') || 'developer_baru';
-  const companyDisplay = (params.companyName || '').trim() || tenantSlug;
+  const companyDisplay = (params.companyName || '').trim() || baseSlug;
+
+  const existingTenant = await sql`
+    SELECT tenant_id FROM sales_os.tenants WHERE tenant_id = ${baseSlug} LIMIT 1
+  `;
+  const tenantSlug =
+    existingTenant.length > 0
+      ? `${baseSlug}_${crypto.randomBytes(3).toString('hex')}`
+      : baseSlug;
 
   await sql`
     INSERT INTO sales_os.tenants (
@@ -380,7 +397,6 @@ export async function registerUserAccount(
     ) VALUES (
       ${tenantSlug}, ${companyDisplay}, 'gold', 'TRIAL', ${email}
     )
-    ON CONFLICT (tenant_id) DO NOTHING
   `;
 
   const inserted = await sql`
@@ -752,6 +768,11 @@ export async function changeUserPassword(params: {
     SET password_hash = ${hashPassword(newPass)}, updated_at = NOW()
     WHERE id = ${params.userId}::uuid
   `;
+  await sql`
+    UPDATE sales_os.user_sessions
+    SET revoked_at = NOW()
+    WHERE user_id = ${params.userId}::uuid AND revoked_at IS NULL
+  `.catch(() => {});
   return { ok: true as const };
 }
 
@@ -1182,8 +1203,12 @@ export async function createTenantUser(
   const targetRole = String(params.role || '').trim().toUpperCase();
   const isSeCreatingPartner =
     actor.role === 'SE' && (targetRole === 'SALES_PARTNER' || targetRole === 'REFERRAL_PARTNER');
-  if (!isSeCreatingPartner && !['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+  if (!['ADMIN', 'SM', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
     return { ok: false as const, error: 'Hanya role Admin, Sales Manager, Direksi, dan IT yang berhak menambahkan user baru.' };
+  }
+  const SM_ALLOWED_SUBORDINATES = ['SE', 'TL', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'];
+  if (actor.role === 'SM' && !SM_ALLOWED_SUBORDINATES.includes(targetRole)) {
+    return { ok: false as const, error: 'Sales Manager hanya dapat membuat akun SE, TL, atau Mitra.' };
   }
   const role = targetRole;
   if (!BASIC_ORG_ROLES.includes(role as BasicOrgRole)) {
@@ -1411,6 +1436,10 @@ export async function updateTenantUser(
   if (['SUPERADMIN', 'SUPERADMIN_IT'].includes(targetRoleExisting) && !['SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
     return { ok: false as const, error: 'Akun Superadmin platform tidak dapat diubah oleh role ini.' };
   }
+  const SM_MANAGED_ROLES = ['SE', 'TL', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'];
+  if (actor.role === 'SM' && !SM_MANAGED_ROLES.includes(targetRoleExisting)) {
+    return { ok: false as const, error: 'Sales Manager hanya dapat mengubah akun SE, TL, atau Mitra.' };
+  }
 
   let nextRole: string | null = null;
   if (params.role !== undefined && params.role.trim() !== '') {
@@ -1420,6 +1449,9 @@ export async function updateTenantUser(
         ok: false as const,
         error: `Role harus salah satu dari 6 role dasar: ${BASIC_ORG_ROLES.join(', ')}.`,
       };
+    }
+    if (actor.role === 'SM' && !SM_MANAGED_ROLES.includes(candidateRole)) {
+      return { ok: false as const, error: 'Sales Manager tidak dapat mempromosikan akun ke role di atas SE/TL/Mitra.' };
     }
     nextRole = candidateRole;
   }
@@ -1486,8 +1518,12 @@ export async function updateTenantUser(
     );
     releasedToPoolCount = resLeads.releasedToPoolCount;
     distributedRoundRobinCount = resLeads.distributedRoundRobinCount;
-  } else if (!nowActive) {
-    await sql`DELETE FROM sales_os.user_sessions WHERE user_id = ${String(row.id)}::uuid`.catch(() => {});
+  } else if (!nowActive || nextPasswordHash) {
+    await sql`
+      UPDATE sales_os.user_sessions
+      SET revoked_at = NOW()
+      WHERE user_id = ${String(row.id)}::uuid AND revoked_at IS NULL
+    `.catch(() => {});
   }
 
   return {
@@ -1536,6 +1572,12 @@ export async function deleteTenantUser(
   }
   if (['SUPERADMIN', 'SUPERADMIN_IT'].includes(String(existingRows[0].role || ''))) {
     return { ok: false as const, error: 'Akun Superadmin platform tidak dapat dihapus.' };
+  }
+  if (
+    actor.role === 'SM' &&
+    !['SE', 'TL', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'].includes(String(existingRows[0].role || ''))
+  ) {
+    return { ok: false as const, error: 'Sales Manager hanya dapat menghapus akun SE, TL, atau Mitra.' };
   }
   await sql`
     UPDATE sales_os.app_users

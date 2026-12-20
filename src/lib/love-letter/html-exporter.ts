@@ -3,12 +3,24 @@
 
 import { LoveLetterPoint } from './points-data';
 
+function escapeHtml(raw: unknown): string {
+  return String(raw ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 export function generateLoveLetterHtml(
   projectName: string,
   developerName: string,
   city: string,
   points: LoveLetterPoint[]
 ): string {
+  const safeProjectName = escapeHtml(projectName);
+  const safeDeveloperName = escapeHtml(developerName);
+  const safeCity = escapeHtml(city);
   // Group by chapter
   const chaptersMap: { [chapter: string]: LoveLetterPoint[] } = {};
   points.forEach((p) => {
@@ -20,20 +32,20 @@ export function generateLoveLetterHtml(
     .map(([chapterTitle, chapterPoints]) => `
       <section class="chapter-block mb-10 break-inside-avoid-page">
         <h2 class="text-xl font-bold text-terracotta border-b-2 border-amber-200 pb-2 mb-6">
-          ${chapterTitle}
+          ${escapeHtml(chapterTitle)}
         </h2>
         <div class="grid grid-cols-1 gap-4">
           ${chapterPoints.map(p => `
             <article class="p-4 rounded-xl bg-white border border-[#E6E0D4] shadow-xs">
               <div class="flex items-baseline gap-2 mb-1.5">
-                <span class="text-base font-extrabold text-[#B45309] font-mono">#${p.number}</span>
-                <h3 class="text-base font-bold text-[#1C1917]">${p.title}</h3>
+                <span class="text-base font-extrabold text-[#B45309] font-mono">#${escapeHtml(p.number)}</span>
+                <h3 class="text-base font-bold text-[#1C1917]">${escapeHtml(p.title)}</h3>
                 <span class="ml-auto text-xs font-semibold px-2 py-0.5 rounded bg-[#F5F2EB] text-[#78716C] border border-[#E6E0D4]">
-                  ${p.category}
+                  ${escapeHtml(p.category)}
                 </span>
               </div>
               <p class="text-sm text-[#44403C] leading-relaxed pl-7">
-                ${p.narrative}
+                ${escapeHtml(p.narrative)}
               </p>
             </article>
           `).join('')}
@@ -46,7 +58,7 @@ export function generateLoveLetterHtml(
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Surat Cinta Keunggulan — ${projectName}</title>
+  <title>Surat Cinta Keunggulan — ${safeProjectName}</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,600;0,700;0,800;1,400&display=swap" rel="stylesheet">
@@ -87,10 +99,10 @@ export function generateLoveLetterHtml(
         SURAT CINTA KEUNGGULAN
       </h1>
       <p class="text-xl md:text-2xl font-bold text-[#B45309] mb-4">
-        ${projectName}
+        ${safeProjectName}
       </p>
       <p class="text-xs md:text-sm text-[#78716C] max-w-xl mx-auto">
-        Koleksi ${points.length} Keunggulan Nyata &amp; Faktual Berkelanjutan · Dikurasi oleh Tim Rancang Bangun ${developerName} · ${city}
+        Koleksi ${points.length} Keunggulan Nyata &amp; Faktual Berkelanjutan · Dikurasi oleh Tim Rancang Bangun ${safeDeveloperName} · ${safeCity}
       </p>
     </header>
 
@@ -100,7 +112,7 @@ export function generateLoveLetterHtml(
         Pengantar dari Pengembang
       </h2>
       <p class="text-sm md:text-base text-stone-200 leading-relaxed">
-        Setiap hunian yang kami bangun bukan sekadar kompilasi dinding, atap, dan tanah kavling. Ini adalah kanvas tempat memori keluarga Anda dirajut. Di balik setiap sudut <strong>${projectName}</strong>, terdapat dedikasi rancang bangun, presisi material, dan kenyamanan lingkungan yang kami kurasi secara menyeluruh. Dokumen ini merangkum ${points.length} keunggulan nyata—faktual, terukur, dan bebas dari janji berlebihan—sebagai panduan bagi Anda dalam memilih ruang hidup terbaik untuk masa depan keluarga tercinta.
+        Setiap hunian yang kami bangun bukan sekadar kompilasi dinding, atap, dan tanah kavling. Ini adalah kanvas tempat memori keluarga Anda dirajut. Di balik setiap sudut <strong>${safeProjectName}</strong>, terdapat dedikasi rancang bangun, presisi material, dan kenyamanan lingkungan yang kami kurasi secara menyeluruh. Dokumen ini merangkum ${points.length} keunggulan nyata—faktual, terukur, dan bebas dari janji berlebihan—sebagai panduan bagi Anda dalam memilih ruang hidup terbaik untuk masa depan keluarga tercinta.
       </p>
     </div>
 

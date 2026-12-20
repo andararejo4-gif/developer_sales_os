@@ -904,10 +904,17 @@ async function topUpTenantAic(params: {
   return newBalance;
 }
 
-async function readJsonBody(req: http.IncomingMessage): Promise<Record<string, any>> {
+async function readJsonBody(req: http.IncomingMessage, maxBytes = 25 * 1024 * 1024): Promise<Record<string, any>> {
   const chunks: Buffer[] = [];
+  let totalBytes = 0;
   for await (const chunk of req) {
-    chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+    const buf = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+    totalBytes += buf.length;
+    if (totalBytes > maxBytes) {
+      req.destroy();
+      throw Object.assign(new Error('Ukuran payload melebihi batas maksimum.'), { statusCode: 413 });
+    }
+    chunks.push(buf);
   }
   const raw = Buffer.concat(chunks).toString('utf8').trim();
   if (!raw) return {};
@@ -943,12 +950,16 @@ function sendJson(
 ): void {
   const body = JSON.stringify(payload);
   const existingOrigin = res.getHeader('access-control-allow-origin');
+  const fallbackOrigin =
+    process.env.NODE_ENV === 'production'
+      ? String(process.env.PUBLIC_APP_URL || 'https://developerproperti.giivepro.com').replace(/\/+$/, '')
+      : 'http://localhost:5173';
   res.writeHead(status, {
     'content-type': 'application/json; charset=utf-8',
     'x-content-type-options': 'nosniff',
     'x-frame-options': 'DENY',
     'referrer-policy': 'strict-origin-when-cross-origin',
-    ...(existingOrigin ? {} : { 'access-control-allow-origin': 'http://localhost:5173' }),
+    ...(existingOrigin ? {} : { 'access-control-allow-origin': fallbackOrigin }),
     'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS',
     'access-control-allow-headers': 'Content-Type, Authorization, X-User-Email, X-User-Role',
     ...extraHeaders,
@@ -3580,7 +3591,7 @@ const server = http.createServer(async (req, res) => {
 
       // Debet 5 AIC tarif F100
       const aicResult = await deductAicFromWallet({
-        tenantId: 'andara_rejo_makmur',
+        tenantId: user.tenantId,
         featureId: 'F100',
         featureName: `AI Activity Copilot: ${activityLabel}`,
         amountAic: 5,
@@ -3611,6 +3622,10 @@ const server = http.createServer(async (req, res) => {
     // LEAD POOL: CLAIM, REASSIGN, RELEASE
     // ==========================================
     if (pathname === '/api/pipeline/leads/claim' && req.method === 'POST') {
+      if (!['SE', 'TL', 'SM', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Role tidak diizinkan mengklaim lead dari pool.' });
+        return;
+      }
       const body = await readJsonBody(req);
       const leadId = String(body.leadId || '');
       if (!leadId) {
@@ -3625,6 +3640,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const lead = existing[0];
+      if (!lead.is_in_pool) {
+        sendJson(res, 409, { ok: false, error: 'Lead ini sudah dimiliki SE aktif dan tidak berada di Lead Pool.' });
+        return;
+      }
       const prevOwner = lead.owner_se_name || lead.owner_se_email;
 
       const updated = await sql`
@@ -3635,9 +3654,13 @@ const server = http.createServer(async (req, res) => {
             pool_reason = '',
             last_activity_at = NOW(),
             updated_at = NOW()
-        WHERE id = ${leadId} AND tenant_id = ${user.tenantId}
+        WHERE id = ${leadId} AND tenant_id = ${user.tenantId} AND is_in_pool = true
         RETURNING *
       `;
+      if (updated.length === 0) {
+        sendJson(res, 409, { ok: false, error: 'Lead sudah diklaim oleh rekan lain.' });
+        return;
+      }
 
       await recordAuditLog({
         tenantId: user.tenantId,
@@ -6432,13 +6455,47 @@ const server = http.createServer(async (req, res) => {
     // =========================================================================
     // ZERNIO SOCIAL MEDIA INTEGRATION (Independen: Official per Proyek vs Pribadi SM/SE)
     // =========================================================================
-    const resolveSocialOwner = (trackRaw?: unknown, projectIdRaw?: unknown) => {
+    const signSocialState = (payload: Record<string, unknown>): string => {
+      const secret = process.env.WA_ENCRYPTION_SECRET || process.env.SESSION_SECRET || 'devos-social-oauth-state-key';
+      const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+      const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
+      return `${data}.${sig}`;
+    };
+    const verifySocialState = (token: string): Record<string, any> | null => {
+      const parts = String(token || '').split('.');
+      if (parts.length !== 2) return null;
+      const [data, sig] = parts;
+      const secret = process.env.WA_ENCRYPTION_SECRET || process.env.SESSION_SECRET || 'devos-social-oauth-state-key';
+      const expected = crypto.createHmac('sha256', secret).update(data).digest('base64url');
+      if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+        return null;
+      }
+      try {
+        const parsed = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
+        if (!parsed || Number(parsed.exp || 0) < Date.now()) return null;
+        return parsed;
+      } catch {
+        return null;
+      }
+    };
+    const escapeHtmlInline = (val: string): string =>
+      val.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    const resolveSocialOwner = async (trackRaw?: unknown, projectIdRaw?: unknown) => {
       const cleanTrack = String(trackRaw || '').trim().toUpperCase();
       const cleanProjectId = String(projectIdRaw || '').trim().toLowerCase().replace(/[^a-z0-9_-]/g, '');
       const isSeOnly = String(user?.role || '').toUpperCase() === 'SE';
       if (!isSeOnly && cleanTrack === 'OFFICIAL' && cleanProjectId) {
+        const owned = await sql`
+          SELECT project_id FROM sales_os.projects_registry
+          WHERE project_id = ${cleanProjectId} AND tenant_id = ${user.tenantId}
+          LIMIT 1
+        `;
+        if (owned.length === 0) {
+          throw new Error('CROSS_TENANT_PROJECT');
+        }
         return {
-          ownerKey: `official:${cleanProjectId}`,
+          ownerKey: `official:${user.tenantId}:${cleanProjectId}`,
           scope: 'OFFICIAL' as const,
           profileName: `Official ${cleanProjectId}`,
         };
@@ -6452,10 +6509,16 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/se/social/accounts' && req.method === 'GET') {
       const keys = getZernioKeys();
-      const owner = resolveSocialOwner(
-        parsedUrl.searchParams.get('track'),
-        parsedUrl.searchParams.get('projectId')
-      );
+      let owner: Awaited<ReturnType<typeof resolveSocialOwner>>;
+      try {
+        owner = await resolveSocialOwner(
+          parsedUrl.searchParams.get('track'),
+          parsedUrl.searchParams.get('projectId')
+        );
+      } catch {
+        sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+        return;
+      }
       const rows = await sql`
         SELECT platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username, status, connected_at
         FROM sales_os.se_social_accounts
@@ -6489,10 +6552,16 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      const owner = resolveSocialOwner(
-        parsedUrl.searchParams.get('track'),
-        parsedUrl.searchParams.get('projectId')
-      );
+      let owner: Awaited<ReturnType<typeof resolveSocialOwner>>;
+      try {
+        owner = await resolveSocialOwner(
+          parsedUrl.searchParams.get('track'),
+          parsedUrl.searchParams.get('projectId')
+        );
+      } catch {
+        sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+        return;
+      }
       const existingRows = await sql`
         SELECT platform, zernio_key_index, zernio_profile_id
         FROM sales_os.se_social_accounts
@@ -6544,10 +6613,17 @@ const server = http.createServer(async (req, res) => {
               : null) || (await getOrCreateZernioProfile(candidateIdx, owner.ownerKey, owner.profileName));
 
           const callbackUrl = new URL(`${originBase}/api/se/social/callback`);
-          callbackUrl.searchParams.set('seEmail', owner.ownerKey);
-          callbackUrl.searchParams.set('platform', platformParam);
-          callbackUrl.searchParams.set('keyIndex', String(candidateIdx));
-          callbackUrl.searchParams.set('profileId', profileId);
+          callbackUrl.searchParams.set(
+            'state',
+            signSocialState({
+              seEmail: owner.ownerKey,
+              platform: platformParam,
+              keyIndex: candidateIdx,
+              profileId,
+              origin: originBase,
+              exp: Date.now() + 15 * 60 * 1000,
+            })
+          );
 
           authUrl = await getZernioConnectUrl({
             keyIndex: candidateIdx,
@@ -6576,10 +6652,22 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/se/social/callback' && req.method === 'GET') {
-      const seEmail = String(parsedUrl.searchParams.get('seEmail') || '').trim().toLowerCase();
-      const platformParam = String(parsedUrl.searchParams.get('platform') || '').toLowerCase();
-      const keyIndex = Number(parsedUrl.searchParams.get('keyIndex') || 0);
-      const profileId = String(parsedUrl.searchParams.get('profileId') || '');
+      const verifiedState = verifySocialState(String(parsedUrl.searchParams.get('state') || ''));
+      if (!verifiedState) {
+        res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('State OAuth tidak valid atau sudah kedaluwarsa.');
+        return;
+      }
+      const seEmail = String(verifiedState.seEmail || '').trim().toLowerCase();
+      const platformParam = String(verifiedState.platform || '').toLowerCase();
+      if (!ZERNIO_PLATFORMS.includes(platformParam as ZernioPlatform)) {
+        res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Platform social media tidak valid.');
+        return;
+      }
+      const keyIndex = Number(verifiedState.keyIndex || 0);
+      const profileId = String(verifiedState.profileId || '');
+      const allowedOrigin = String(verifiedState.origin || 'https://developerproperti.giivepro.com');
       let accountId = String(
         parsedUrl.searchParams.get('accountId') ||
           parsedUrl.searchParams.get('account_id') ||
@@ -6623,6 +6711,8 @@ const server = http.createServer(async (req, res) => {
         `;
       }
 
+      const safePlatform = escapeHtmlInline(platformParam.toUpperCase());
+      const safeUsername = escapeHtmlInline(username);
       res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
       res.end(`<!doctype html>
 <html lang="id"><head><meta charset="utf-8"><title>Akun Sosmed Terhubung</title></head>
@@ -6630,7 +6720,7 @@ const server = http.createServer(async (req, res) => {
   <div style="background:#fff;border:1px solid #E8DFD1;border-radius:20px;padding:28px;max-width:420px;text-align:center;">
     <h2 style="margin:0 0 8px;">${accountId ? 'Akun Berhasil Terhubung!' : 'Koneksi Diproses'}</h2>
     <p style="font-size:14px;color:#6E5D52;margin:0 0 18px;">
-      Platform <strong>${platformParam.toUpperCase()}</strong> ${username ? `(@${username})` : ''} siap dipakai untuk posting 1-klik.
+      Platform <strong>${safePlatform}</strong> ${safeUsername ? `(@${safeUsername})` : ''} siap dipakai untuk posting 1-klik.
     </p>
     <button onclick="window.close(); window.location.href='/kalender';" style="background:#C2593F;color:#fff;border:none;border-radius:12px;padding:10px 18px;font-weight:700;cursor:pointer;">
       Kembali ke Kalender Konten
@@ -6639,7 +6729,7 @@ const server = http.createServer(async (req, res) => {
   <script>
     try {
       if (window.opener) {
-        window.opener.postMessage({ type: 'ZERNIO_CONNECTED', platform: ${JSON.stringify(platformParam)}, username: ${JSON.stringify(username)} }, '*');
+        window.opener.postMessage({ type: 'ZERNIO_CONNECTED', platform: ${JSON.stringify(platformParam)}, username: ${JSON.stringify(username)} }, ${JSON.stringify(allowedOrigin)});
         setTimeout(() => window.close(), 900);
       } else {
         setTimeout(() => { window.location.href = '/kalender?social_connected=${encodeURIComponent(platformParam)}'; }, 1200);
@@ -6656,10 +6746,16 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'Parameter platform wajib diisi.' });
         return;
       }
-      const owner = resolveSocialOwner(
-        parsedUrl.searchParams.get('track'),
-        parsedUrl.searchParams.get('projectId')
-      );
+      let owner: Awaited<ReturnType<typeof resolveSocialOwner>>;
+      try {
+        owner = await resolveSocialOwner(
+          parsedUrl.searchParams.get('track'),
+          parsedUrl.searchParams.get('projectId')
+        );
+      } catch {
+        sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+        return;
+      }
       await sql`
         DELETE FROM sales_os.se_social_accounts
         WHERE se_email = ${owner.ownerKey} AND platform = ${platformParam}
@@ -7330,7 +7426,7 @@ const server = http.createServer(async (req, res) => {
       const invoiceNo = decodeURIComponent(pathname.replace('/api/payments/checkout/', '')).trim();
       const invRows = await sql`
         SELECT invoice_no, provider, invoice_type, reference_code, description,
-               amount_idr, aic_amount, unit_code, customer_name, created_by,
+               amount_idr, aic_amount, unit_code, customer_name,
                status, checkout_url, paid_at, created_at, project_id
         FROM sales_os.payment_invoices
         WHERE invoice_no = ${invoiceNo}
@@ -7391,7 +7487,7 @@ const server = http.createServer(async (req, res) => {
       const activation = await finalizeOnboardingAfterPayment(invoiceNo);
       const updatedInvRows = await sql`
         SELECT invoice_no, provider, invoice_type, reference_code, description,
-               amount_idr, aic_amount, unit_code, customer_name, created_by,
+               amount_idr, aic_amount, unit_code, customer_name,
                status, checkout_url, paid_at, created_at, project_id
         FROM sales_os.payment_invoices
         WHERE invoice_no = ${invoiceNo}
@@ -10212,33 +10308,54 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 400, { ok: false, error: 'ID referral wajib diisi.' });
         return;
       }
-      const nextStatus = body.status ? String(body.status) : null;
-      const nextRewardStatus = body.rewardStatus ? String(body.rewardStatus) : null;
+      const canManageReferralFinance = ['ADMIN', 'KEUANGAN', 'SM', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      const isPartnerRole = ['REFERRAL_PARTNER', 'SALES_PARTNER', 'CLIPPER'].includes(user.role);
+      if (!canManageReferralFinance && (body.status !== undefined || body.rewardStatus !== undefined || body.rewardAmount !== undefined)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/Keuangan/SM/Direksi yang dapat mengubah status atau nominal reward referral.' });
+        return;
+      }
+      const nextStatus = canManageReferralFinance && body.status ? String(body.status) : null;
+      const nextRewardStatus = canManageReferralFinance && body.rewardStatus ? String(body.rewardStatus) : null;
       const advocateName = body.advocateName ? String(body.advocateName).trim() : null;
       const advocatePhone = body.advocatePhone !== undefined ? String(body.advocatePhone).trim() : null;
       const advocateType = body.advocateType ? String(body.advocateType).trim() : null;
       const referredFriendName = body.referredFriendName ? String(body.referredFriendName).trim() : null;
       const referredFriendPhone = body.referredFriendPhone !== undefined ? String(body.referredFriendPhone).trim() : null;
       const unitInterest = body.unitInterest !== undefined ? String(body.unitInterest).trim() : null;
-      const rewardAmount = body.rewardAmount !== undefined ? Number(body.rewardAmount) : null;
-      const partnerRole = body.partnerRole ? String(body.partnerRole).trim() : null;
-      const updated = await sql`
-        UPDATE sales_os.referral_leads
-        SET
-          status = COALESCE(${nextStatus}, status),
-          reward_status = COALESCE(${nextRewardStatus}, reward_status),
-          advocate_name = COALESCE(${advocateName}, advocate_name),
-          advocate_phone = COALESCE(${advocatePhone}, advocate_phone),
-          advocate_type = COALESCE(${advocateType}, advocate_type),
-          referred_friend_name = COALESCE(${referredFriendName}, referred_friend_name),
-          referred_friend_phone = COALESCE(${referredFriendPhone}, referred_friend_phone),
-          unit_interest = COALESCE(${unitInterest}, unit_interest),
-          reward_amount = COALESCE(${rewardAmount}, reward_amount),
-          partner_role = COALESCE(${partnerRole}, partner_role),
-          updated_at = NOW()
-        WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
-        RETURNING *
-      `;
+      const rewardAmount = canManageReferralFinance && body.rewardAmount !== undefined ? Number(body.rewardAmount) : null;
+      const partnerRole = canManageReferralFinance && body.partnerRole ? String(body.partnerRole).trim() : null;
+      const updated = isPartnerRole
+        ? await sql`
+            UPDATE sales_os.referral_leads
+            SET
+              advocate_name = COALESCE(${advocateName}, advocate_name),
+              advocate_phone = COALESCE(${advocatePhone}, advocate_phone),
+              advocate_type = COALESCE(${advocateType}, advocate_type),
+              referred_friend_name = COALESCE(${referredFriendName}, referred_friend_name),
+              referred_friend_phone = COALESCE(${referredFriendPhone}, referred_friend_phone),
+              unit_interest = COALESCE(${unitInterest}, unit_interest),
+              updated_at = NOW()
+            WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
+              AND LOWER(COALESCE(partner_email, '')) = LOWER(${user.email})
+            RETURNING *
+          `
+        : await sql`
+            UPDATE sales_os.referral_leads
+            SET
+              status = COALESCE(${nextStatus}, status),
+              reward_status = COALESCE(${nextRewardStatus}, reward_status),
+              advocate_name = COALESCE(${advocateName}, advocate_name),
+              advocate_phone = COALESCE(${advocatePhone}, advocate_phone),
+              advocate_type = COALESCE(${advocateType}, advocate_type),
+              referred_friend_name = COALESCE(${referredFriendName}, referred_friend_name),
+              referred_friend_phone = COALESCE(${referredFriendPhone}, referred_friend_phone),
+              unit_interest = COALESCE(${unitInterest}, unit_interest),
+              reward_amount = COALESCE(${rewardAmount}, reward_amount),
+              partner_role = COALESCE(${partnerRole}, partner_role),
+              updated_at = NOW()
+            WHERE id = ${id}::uuid AND tenant_id = ${user.tenantId}
+            RETURNING *
+          `;
       if (updated.length === 0) {
         sendJson(res, 404, { ok: false, error: 'Referral tidak ditemukan.' });
         return;
@@ -10334,8 +10451,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/audit/events' && req.method === 'GET') {
-      if (user.role !== 'SUPERADMIN' && user.role !== 'SUPERADMIN_IT' && user.role !== 'DIREKSI' && user.role !== 'ADMIN') {
-        sendJson(res, 403, { ok: false, error: 'Akses audit log dibatasi untuk Admin/Direksi/Superadmin.' });
+      if (user.role !== 'SUPERADMIN' && user.role !== 'SUPERADMIN_IT' && user.role !== 'DIREKSI' && user.role !== 'ADMIN' && user.role !== 'IT') {
+        sendJson(res, 403, { ok: false, error: 'Akses audit log dibatasi untuk Admin/IT/Direksi/Superadmin.' });
         return;
       }
       const limit = Number(parsedUrl.searchParams.get('limit') || 50);
@@ -11803,9 +11920,14 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { ok: false, error: 'Berkas tidak ditemukan.' });
         return;
       }
+      const safeInlineMimes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']);
+      const rowMime = String(row.mime_type || 'application/octet-stream').toLowerCase();
+      const disp = safeInlineMimes.has(rowMime) ? 'inline' : 'attachment';
       res.writeHead(200, {
         'Content-Type': row.mime_type || 'application/octet-stream',
-        'Content-Disposition': `inline; filename="${String(row.file_name || 'file').replace(/"/g, '')}"`,
+        'Content-Disposition': `${disp}; filename="${String(row.file_name || 'file').replace(/"/g, '')}"`,
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "sandbox; default-src 'none'",
       });
       fs.createReadStream(row.storage_path).pipe(res);
       return;
@@ -12121,8 +12243,12 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/creators/f104/metrics-webhook' && req.method === 'POST') {
+      const secret = process.env.CREATOR_WEBHOOK_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'devos-creator-metrics-2026');
+      if (!secret) {
+        sendJson(res, 503, { ok: false, error: 'CREATOR_WEBHOOK_SECRET belum dikonfigurasi pada mode produksi.' });
+        return;
+      }
       const body = await readJsonBody(req);
-      const secret = process.env.CREATOR_WEBHOOK_SECRET || 'devos-creator-metrics-2026';
       const sig = String(req.headers['x-creator-signature'] || '').trim();
       const contentCode = String(body.contentCode || '').trim();
       const rawViews = Math.max(0, Math.round(Number(body.rawViews || 0)));
@@ -13625,6 +13751,10 @@ const server = http.createServer(async (req, res) => {
       const invoiceType = (String(body.invoiceType || 'AIC_TOPUP').toUpperCase() === 'BOOKING_FEE'
         ? 'BOOKING_FEE'
         : 'AIC_TOPUP') as PaymentInvoiceType;
+      if (invoiceType === 'AIC_TOPUP' && !['SUPERADMIN_IT', 'SUPERADMIN', 'DIREKSI', 'ADMIN', 'IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/IT/Direksi yang dapat membuat invoice Top-up AIC.' });
+        return;
+      }
       const amountIdr = Number(body.amountIdr || 0);
       if (!Number.isFinite(amountIdr) || amountIdr < 1000) {
         sendJson(res, 400, { ok: false, error: 'Nominal invoice minimal Rp 1.000.' });
@@ -13715,6 +13845,7 @@ const server = http.createServer(async (req, res) => {
 
       try {
         const activeGateway = getActivePaymentGateway();
+        const serverComputedAic = Math.max(100, Math.round(amountIdr / 250));
         const inv = await activeGateway.createInvoice({
           tenantId: user.tenantId,
           projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
@@ -13722,7 +13853,7 @@ const server = http.createServer(async (req, res) => {
           referenceCode: String(body.referenceCode || (invoiceType === 'AIC_TOPUP' ? 'AIC-TOPUP' : 'BOOKING-UNIT')),
           description: String(body.description || (invoiceType === 'AIC_TOPUP' ? 'Top-up Saldo AIC' : 'Booking Fee Unit')),
           amountIdr,
-          aicAmount: Number(body.aicAmount || 0),
+          aicAmount: invoiceType === 'AIC_TOPUP' ? serverComputedAic : 0,
           unitCode: body.unitCode ? String(body.unitCode) : undefined,
           customerName: body.customerName ? String(body.customerName) : undefined,
           customerPhone: body.customerPhone ? String(body.customerPhone) : undefined,
@@ -13764,6 +13895,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/payments/dummy-settle' && req.method === 'POST') {
+      if (process.env.NODE_ENV === 'production') {
+        sendJson(res, 403, { ok: false, error: 'Endpoint simulasi pembayaran dinonaktifkan pada mode produksi.' });
+        return;
+      }
       if (!['SUPERADMIN_IT', 'SUPERADMIN', 'DIREKSI', 'SM', 'ADMIN'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Hanya IT/Admin/SM/Direksi yang dapat mensimulasikan settlement.' });
         return;
@@ -13899,8 +14034,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/payments/confirm' && req.method === 'POST') {
-      if (!['SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
-        sendJson(res, 403, { ok: false, error: 'Hanya SM/Admin/Direksi/IT yang dapat mengonfirmasi pembayaran unit.' });
+      if (!['ADMIN', 'KEUANGAN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/Keuangan/Direksi yang dapat mengonfirmasi pembayaran unit.' });
         return;
       }
       const body = await readJsonBody(req);

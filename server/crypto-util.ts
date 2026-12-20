@@ -3,8 +3,11 @@ import crypto from 'node:crypto';
 const DEFAULT_SECRET = 'andara-sales-os-wa-isolation-key-2026-prod';
 
 function getKey(): Buffer {
-  const secret = process.env.WA_ENCRYPTION_SECRET || DEFAULT_SECRET;
-  return crypto.createHash('sha256').update(secret).digest();
+  const secret = process.env.WA_ENCRYPTION_SECRET;
+  if (process.env.NODE_ENV === 'production' && (!secret || secret === DEFAULT_SECRET)) {
+    throw new Error('WA_ENCRYPTION_SECRET wajib dikonfigurasi dengan secret unik pada mode produksi.');
+  }
+  return crypto.createHash('sha256').update(secret || DEFAULT_SECRET).digest();
 }
 
 /**

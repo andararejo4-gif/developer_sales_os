@@ -1007,6 +1007,31 @@ export default function App() {
     Record<string, { create: boolean; read: boolean; update: boolean; delete: boolean }>
   >({});
   const [realSummary, setRealSummary] = useState<any | null>(null);
+  const [itAicWallet, setItAicWallet] = useState<{
+    balance_aic?: number;
+    reserved_aic?: number;
+    plan_code?: string;
+    valid_until?: string;
+  } | null>(null);
+
+  useEffect(() => {
+    if (role !== 'IT' || activeView !== 'dashboard' || !authSession?.token) return;
+    let cancelled = false;
+    fetch('/api/aic/wallet', {
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${authSession.token}` },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (!cancelled && json?.data?.wallet) {
+          setItAicWallet(json.data.wallet);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [role, activeView, authSession?.token]);
   const notificationScope = `${authSession?.loggedInAt || ''}:${authSession?.tenantId || ''}:${user.email}:${role}:${activeProjectId}`;
   const notificationScopeRef = useRef(notificationScope);
   notificationScopeRef.current = notificationScope;
@@ -2434,14 +2459,6 @@ export default function App() {
             >
               <ShieldCheck className="size-4 shrink-0 text-terracotta" />
               <span>Permission Fitur Pengguna</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openDashboardSection('db-schema'))}
-              className="w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs font-medium text-warmmuted hover:bg-sandstone hover:text-espresso text-left cursor-pointer"
-            >
-              <Database className="size-4 shrink-0" />
-              <span>Migrasi Schema devos</span>
             </button>
             <button
               type="button"
@@ -5962,6 +5979,40 @@ export default function App() {
           {/* ========================================================================= */}
           {activeView === 'dashboard' && role === 'IT' && (
             <div className="space-y-6">
+              {/* Saldo AIC Perusahaan (IT per Developer) */}
+              <section id="it-aic-balance" className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-warmmuted">
+                      Saldo AIC Perusahaan ({currentDevCompany})
+                    </p>
+                    <div className="mt-1 flex items-baseline gap-3">
+                      <span className="text-3xl font-extrabold text-espresso tabular-nums">
+                        {itAicWallet ? Number(itAicWallet.balance_aic ?? 0).toLocaleString('id-ID') : '...'} AIC
+                      </span>
+                      {itAicWallet?.plan_code && (
+                        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase bg-lime-100 text-olive">
+                          Paket {String(itAicWallet.plan_code)}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-xs text-warmmuted mt-1">
+                      Direservasi: {itAicWallet ? Number(itAicWallet.reserved_aic ?? 0).toLocaleString('id-ID') : 0} AIC
+                      {itAicWallet?.valid_until
+                        ? ` · Berlaku s/d ${new Date(itAicWallet.valid_until).toLocaleDateString('id-ID')}`
+                        : ''}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => scrollToSectionElement('it-topup-aic')}
+                    className="px-4 py-2 rounded-xl bg-espresso text-white text-xs font-bold cursor-pointer hover:opacity-90"
+                  >
+                    + Top-up Saldo AIC
+                  </button>
+                </div>
+              </section>
+
               {/* Knowledge AI Terpusat + OCR Lokal */}
               <ItKnowledgeAiPanel
                 projectId={activeProjectId}
@@ -5981,38 +6032,6 @@ export default function App() {
               {/* IT DEVELOPER: PERMISSION FITUR PENGGUNA */}
               <section id="it-permissions">
                 <PermissionMatrixPanel />
-              </section>
-
-              {/* Migration Status Cards */}
-              <section id="db-schema" className="bg-white border border-warmborder rounded-2xl p-6 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-warmborder">
-                  <div>
-                    <h3 className="text-base font-bold text-espresso">Status PostgreSQL Schema `devos`</h3>
-                    <p className="text-xs text-warmmuted mt-0.5">
-                      6 Berkas Migrasi Aktif · Terverifikasi Terkini
-                    </p>
-                  </div>
-                  <span className="text-xs font-bold px-2.5 py-1 bg-lime-100 text-olive rounded-lg">
-                    Database Ready
-                  </span>
-                </div>
-
-                <div className="mt-4 grid grid-cols-2 md:grid-cols-6 gap-2 text-xs">
-                  {[
-                    { v: '0001', name: 'Schema & Tipe' },
-                    { v: '0002', name: 'User, Proyek, Unit' },
-                    { v: '0003', name: 'Lead, Pipeline, BANT' },
-                    { v: '0004', name: 'Booking & KPR' },
-                    { v: '0005', name: 'KPI, AI, Audit' },
-                    { v: '0006', name: 'SM/Direksi Views' },
-                  ].map((m) => (
-                    <div key={m.v} className="p-3 bg-sandstone/60 rounded-xl border border-warmborder text-center">
-                      <p className="font-extrabold text-terracotta">{m.v}</p>
-                      <p className="text-[11px] font-medium text-espresso mt-0.5 truncate">{m.name}</p>
-                      <span className="inline-block mt-1 text-[10px] text-olive font-bold">DITERAPKAN</span>
-                    </div>
-                  ))}
-                </div>
               </section>
 
               {/* Audit Log 100% */}

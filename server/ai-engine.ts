@@ -1367,7 +1367,7 @@ export async function summarizeCallReportWithAi(
 
   const userPrompt = [
     `Konteks Interaksi: ${input.interactionContext}`,
-    `Data Bawaan Lead: Nama="${input.lead.fullName}", WA="${input.lead.phoneWa}", Domisili="${input.lead.domicile || '-'}", Asal="${defaultOrigin}", Jam Masuk="${defaultIncomingTime}", Tahap="${input.lead.stage}", Skema="${input.lead.paymentScheme || '-'}", Respons Awal="${defaultFastest || '-'}"`,
+    `Data Bawaan Lead: Nama="${input.lead.fullName}", WA="[REDACTED]", Domisili="${input.lead.domicile || '-'}", Asal="${defaultOrigin}", Jam Masuk="${defaultIncomingTime}", Tahap="${input.lead.stage}", Skema="${input.lead.paymentScheme || '-'}", Respons Awal="${defaultFastest || '-'}"`,
     `Cerita / Rekaman SE:\n"""\n${input.transcript.trim().slice(0, 2500)}\n"""`,
   ].join('\n\n');
 

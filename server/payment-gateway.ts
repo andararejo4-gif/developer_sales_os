@@ -37,6 +37,14 @@ export interface PaymentGatewayAdapter {
 
 const DEFAULT_SANDBOX_SECRET = process.env.DUMMY_PG_WEBHOOK_SECRET || 'devos-sandbox-pg-hmac-2026';
 
+function getSandboxWebhookSecret(overrideSecret?: string): string {
+  if (overrideSecret) return overrideSecret;
+  if (process.env.NODE_ENV === 'production' && !process.env.DUMMY_PG_WEBHOOK_SECRET) {
+    throw new Error('DUMMY_PG_WEBHOOK_SECRET wajib dikonfigurasi jika adapter sandbox digunakan di mode produksi.');
+  }
+  return DEFAULT_SANDBOX_SECRET;
+}
+
 export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
   readonly providerName = 'SANDBOX_DUMMY_PG';
 
@@ -66,17 +74,17 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
     return rows[0];
   }
 
-  signWebhookPayload(invoiceNo: string, status: PaymentInvoiceStatus, secret = DEFAULT_SANDBOX_SECRET): string {
-    return crypto.createHmac('sha256', secret).update(`${invoiceNo}:${status}`).digest('hex');
+  signWebhookPayload(invoiceNo: string, status: PaymentInvoiceStatus, secret?: string): string {
+    return crypto.createHmac('sha256', getSandboxWebhookSecret(secret)).update(`${invoiceNo}:${status}`).digest('hex');
   }
 
   verifyWebhookSignature(
     invoiceNo: string,
     status: PaymentInvoiceStatus,
     signature: string,
-    secret = DEFAULT_SANDBOX_SECRET
+    secret?: string
   ): boolean {
-    const expected = this.signWebhookPayload(invoiceNo, status, secret);
+    const expected = this.signWebhookPayload(invoiceNo, status, getSandboxWebhookSecret(secret));
     if (signature.length !== expected.length) return false;
     return crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
   }
@@ -87,37 +95,49 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
     targetStatus: 'PAID' | 'EXPIRED' | 'REFUNDED';
     actorEmail: string;
   }): Promise<{ ok: boolean; invoice?: Record<string, any>; alreadySettled?: boolean; error?: string }> {
-    const existing = await sql`
-      SELECT * FROM sales_os.payment_invoices
-      WHERE tenant_id = ${params.tenantId} AND invoice_no = ${params.invoiceNo}
-      LIMIT 1
-    `;
-    if (existing.length === 0) {
-      return { ok: false, error: 'Invoice tidak ditemukan.' };
-    }
-    const inv = existing[0];
-    if (inv.status === params.targetStatus) {
-      return { ok: true, invoice: inv, alreadySettled: true };
-    }
-    if (inv.status === 'PAID' && params.targetStatus === 'EXPIRED') {
-      return { ok: false, error: 'Invoice yang sudah lunas tidak dapat di-expire.' };
-    }
-
     // Verifikasi HMAC internal agar jalur sandbox mematuhi kontrak SEC-10
     const sig = this.signWebhookPayload(params.invoiceNo, params.targetStatus);
     if (!this.verifyWebhookSignature(params.invoiceNo, params.targetStatus, sig)) {
       return { ok: false, error: 'Signature webhook tidak valid.' };
     }
 
-    const updated = await sql`
-      UPDATE sales_os.payment_invoices
-      SET status = ${params.targetStatus},
-          paid_at = ${params.targetStatus === 'PAID' ? sql`NOW()` : sql`paid_at`},
-          updated_at = NOW()
-      WHERE id = ${inv.id}
-      RETURNING *
-    `;
-    const nextInv = updated[0];
+    const txResult = await sql.begin(async (tx) => {
+      const existing = await tx`
+        SELECT * FROM sales_os.payment_invoices
+        WHERE tenant_id = ${params.tenantId} AND invoice_no = ${params.invoiceNo}
+        FOR UPDATE
+      `;
+      if (existing.length === 0) {
+        return { ok: false as const, error: 'Invoice tidak ditemukan.' };
+      }
+      const inv = existing[0];
+      if (inv.status === params.targetStatus) {
+        return { ok: true as const, invoice: inv, alreadySettled: true };
+      }
+      if (inv.status === 'PAID' && params.targetStatus === 'EXPIRED') {
+        return { ok: false as const, error: 'Invoice yang sudah lunas tidak dapat di-expire.' };
+      }
+      if (inv.status !== 'PENDING' && params.targetStatus === 'PAID') {
+        return { ok: false as const, error: `Invoice berstatus ${inv.status} tidak dapat dilunaskan.` };
+      }
+
+      const updated = await tx`
+        UPDATE sales_os.payment_invoices
+        SET status = ${params.targetStatus},
+            paid_at = ${params.targetStatus === 'PAID' ? tx`NOW()` : tx`paid_at`},
+            updated_at = NOW()
+        WHERE id = ${inv.id}
+        RETURNING *
+      `;
+      return { ok: true as const, invoice: updated[0], prevInv: inv, alreadySettled: false };
+    });
+
+    if (!txResult.ok || txResult.alreadySettled) {
+      return txResult;
+    }
+
+    const inv = txResult.prevInv;
+    const nextInv = txResult.invoice;
 
     if (params.targetStatus === 'PAID') {
       if (inv.invoice_type === 'PLAN_SUBSCRIPTION') {
@@ -167,14 +187,6 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
             actorEmail: params.actorEmail,
             actorRole: 'SYSTEM',
           });
-          await sql`
-            INSERT INTO sales_os.tenant_aic_wallets (tenant_id, balance_aic, total_aic_granted)
-            VALUES (${params.tenantId}, ${Number(inv.aic_amount)}, ${Number(inv.aic_amount)})
-            ON CONFLICT (tenant_id) DO UPDATE SET
-              balance_aic = sales_os.tenant_aic_wallets.balance_aic + ${Number(inv.aic_amount)},
-              total_aic_granted = sales_os.tenant_aic_wallets.total_aic_granted + ${Number(inv.aic_amount)},
-              updated_at = NOW()
-          `;
         }
       } else if (inv.invoice_type === 'AIC_TOPUP' && Number(inv.aic_amount || 0) > 0) {
         const exp = new Date();
@@ -188,14 +200,6 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
           actorEmail: params.actorEmail,
           actorRole: 'SYSTEM',
         });
-        await sql`
-          INSERT INTO sales_os.tenant_aic_wallets (tenant_id, balance_aic, total_aic_granted)
-          VALUES (${params.tenantId}, ${Number(inv.aic_amount)}, ${Number(inv.aic_amount)})
-          ON CONFLICT (tenant_id) DO UPDATE SET
-            balance_aic = sales_os.tenant_aic_wallets.balance_aic + ${Number(inv.aic_amount)},
-            total_aic_granted = sales_os.tenant_aic_wallets.total_aic_granted + ${Number(inv.aic_amount)},
-            updated_at = NOW()
-        `;
       } else if (inv.invoice_type === 'BOOKING_FEE' && inv.unit_code) {
         await sql`
           UPDATE sales_os.project_units

@@ -154,7 +154,6 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       { label: 'Permission Fitur Pengguna', href: '#it-permissions', icon: ShieldCheck },
       { label: 'Knowledge AI Terpusat', href: '#it-knowledge', icon: Database },
       { label: 'Buat Akun & Daftar Mitra', onClick: actions.onOpenOrgUsers, href: '#org-users', icon: Users },
-      { label: 'Migrasi Schema devos', href: '#db-schema', icon: Database },
       { label: 'Audit Trail Log 100%', href: '#audit-log', icon: ShieldCheck },
     ],
     DIGITAL_MARKETING: [

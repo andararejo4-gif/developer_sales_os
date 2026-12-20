@@ -308,8 +308,8 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
             <span>Panel Operasional Terpadu ({formatRoleDisplay(role)}) · {projectName}</span>
           </h3>
           <p className="text-[11px] text-warmmuted">
-            {isIt && 'Dummy Payment Gateway Top-up AIC'}
-            {isAdmin && 'Dummy Payment Gateway Booking Fee & Inbox Konflik Harga/Dokumen'}
+            {isIt && 'Top-up Saldo AIC (Midtrans)'}
+            {isAdmin && 'Tagihan Booking Fee (Midtrans) & Inbox Konflik Harga/Dokumen'}
             {isSm && 'Deduplikasi Lead Ganda, Claim Ledger, & Paket Perbandingan'}
             {isSe && 'Data POI, Akses & Risiko Kawasan untuk Presentasi Pembeli'}
           </p>
@@ -329,13 +329,13 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
         </div>
       )}
 
-      {/* IT & ADMIN: DUMMY PAYMENT GATEWAY */}
+      {/* IT & ADMIN: PAYMENT GATEWAY (MIDTRANS) */}
       {(isIt || isAdmin) && (
-        <div className="space-y-3 bg-sandstone/30 border border-warmborder rounded-xl p-4">
+        <div id={isIt ? 'it-topup-aic' : undefined} className="space-y-3 bg-sandstone/30 border border-warmborder rounded-xl p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h4 className="text-xs font-bold text-espresso flex items-center gap-1.5">
               <CreditCard className="size-4 text-terracotta" />
-              {isIt ? 'Top-up Saldo AIC (Midtrans Sandbox)' : 'Tagihan Booking Fee (Midtrans Sandbox)'}
+              {isIt ? 'Top-up Saldo AIC (Midtrans)' : 'Tagihan Booking Fee (Midtrans)'}
             </h4>
             {isIt && aicBalance !== null && (
               <span className="px-2.5 py-1 rounded-full bg-olive/10 text-olive text-xs font-bold">
@@ -363,7 +363,7 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
                 onClick={() => handleCreateDummyInvoice('AIC_TOPUP')}
                 className="h-9 px-3 rounded-lg bg-espresso text-white font-semibold cursor-pointer"
               >
-                + Buat Invoice Dummy AIC
+                + Buat Invoice Top-up AIC
               </button>
             </div>
           ) : (

@@ -404,7 +404,7 @@ export const PaymentCheckoutPage: React.FC<PaymentCheckoutPageProps> = ({
             <div className="space-y-4">
               <div className="space-y-2">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-warmmuted">
-                  Metode Pembayaran (Midtrans Sandbox)
+                  Metode Pembayaran (Midtrans)
                 </h2>
                 <div className="bg-white border border-warmborder rounded-2xl p-5 space-y-4 shadow-sm">
                   <div className="flex items-center justify-between">

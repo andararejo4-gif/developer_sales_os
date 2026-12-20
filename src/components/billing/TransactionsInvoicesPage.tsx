@@ -461,7 +461,7 @@ export const InvoiceDetailModal: React.FC<{
     ? 'Transfer Bank (Rekening Resmi Proyek)'
     : String(invoice.provider || '').includes('MIDTRANS')
     ? 'Midtrans Snap (QRIS / VA)'
-    : 'Payment Gateway (Sandbox)';
+    : 'Payment Gateway (Midtrans)';
 
   return (
     <div className="fixed inset-0 z-70 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">

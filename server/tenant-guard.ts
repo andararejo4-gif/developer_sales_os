@@ -420,6 +420,16 @@ export async function activateOnboardingWithDummyPayment(params: {
   verifiedUnits: OnboardingExtractedUnit[];
   loveLetterPoints?: unknown[];
 }) {
+  if (process.env.NODE_ENV === 'production') {
+    return { ok: false, error: 'Aktivasi dummy dinonaktifkan pada mode produksi.' };
+  }
+  const cleanEmail = params.ownerEmail.trim().toLowerCase();
+  const existingUser = await sql`
+    SELECT id FROM sales_os.app_users WHERE LOWER(email) = ${cleanEmail} LIMIT 1
+  `;
+  if (existingUser.length > 0) {
+    return { ok: false, error: 'Email sudah terdaftar. Gunakan email lain atau masuk ke akun Anda.' };
+  }
   const sessRows = await sql`
     SELECT * FROM sales_os.onboarding_sessions WHERE id = ${params.sessionId}::uuid LIMIT 1
   `;
@@ -441,7 +451,6 @@ export async function activateOnboardingWithDummyPayment(params: {
   const planMeta = PLAN_CATALOG_CONFIG[planCode] || PLAN_CATALOG_CONFIG.platinum;
   const tenantId = generateUniqueTenantId(String(sess.company_name));
   const projectId = String(sess.slug);
-  const cleanEmail = params.ownerEmail.trim().toLowerCase();
 
   // 1. Buat Tenant & Registry Proyek Terisolasi
   await sql`
@@ -480,14 +489,11 @@ export async function activateOnboardingWithDummyPayment(params: {
   });
 
   // 3. Buat Akun IT/Admin Pertama Tim Terikat ke tenant_id Baru
-  const passwordHash = hashPassword(params.ownerPassword || 'Andara2026!');
+  const passwordHash = hashPassword(params.ownerPassword || crypto.randomBytes(12).toString('hex'));
   await sql`
     INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
     VALUES (${cleanEmail}, ${params.ownerName || 'Admin IT Tim'}, 'IT', ${tenantId}, ${projectId}, ${passwordHash}, true)
-    ON CONFLICT (email) DO UPDATE SET
-      tenant_id = EXCLUDED.tenant_id,
-      project_id = EXCLUDED.project_id,
-      role = 'IT'
+    ON CONFLICT (email) DO NOTHING
   `;
 
   // 4. Simpan Unit Terverifikasi ke project_units Terisolasi Tenant Baru

@@ -845,7 +845,7 @@ export const OnboardingWizardModal: React.FC<WizardProps> = ({
                 <div className="flex items-center justify-between">
                   <div className="text-xs font-bold text-espresso flex items-center gap-1.5">
                     <CreditCard className="size-4 text-terracotta" />
-                    <span>Pembayaran Paket {planMeta.name} (Midtrans Sandbox)</span>
+                    <span>Pembayaran Paket {planMeta.name} (Midtrans)</span>
                   </div>
                   <span className="text-xs font-extrabold text-espresso">{planMeta.price}</span>
                 </div>

@@ -541,6 +541,9 @@ export async function getKsoProjectSiteplan(params: {
     const rawStage = String(kpr?.status || matchedLead?.stage || '').trim().toUpperCase();
     const buyerStageLabel = stageLabelMap[rawStage] || rawStage;
 
+    const rawBuyerName = String(kpr?.applicant_name || matchedLead?.full_name || '').trim();
+    const isLandowner = isLandownerRole(params.role);
+
     return {
       id: String(u.id),
       unitCode: String(u.unit_code),
@@ -554,12 +557,12 @@ export async function getKsoProjectSiteplan(params: {
       estimatedLandownerShare: share.amount,
       shareFormulaLabel: share.formulaLabel,
       deductionTotalPct: share.deductionTotalPct,
-      buyerName: String(kpr?.applicant_name || matchedLead?.full_name || '').trim(),
+      buyerName: isLandowner && rawBuyerName ? maskBuyerName(rawBuyerName) : rawBuyerName,
       buyerStage: buyerStageLabel,
       salesName: String(matchedLead?.owner_se_name || '').trim(),
       activeLeadsCount: matchedLeads.length,
       activeLeadsPreview: matchedLeads.slice(0, 5).map((l: any) => ({
-        name: String(l.full_name || '').trim(),
+        name: isLandowner ? maskBuyerName(String(l.full_name || '').trim()) : String(l.full_name || '').trim(),
         stage: stageLabelMap[String(l.stage || '').toUpperCase()] || String(l.stage || ''),
         paymentScheme: String(l.payment_scheme || ''),
         salesName: String(l.owner_se_name || ''),

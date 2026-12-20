@@ -23,6 +23,7 @@ import { getTurns, saveTurn } from './wa-conversation';
 import { isOptOutMessage } from './wa-consent';
 import { currentCustomerBurst, unitCodesIn } from './wa-turn-engine';
 import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
+import { detectPromptInjection, maskPiiForLogs } from '../src/lib/security/guardrails';
 
 interface ActiveWaInstance {
   seEmail: string;
@@ -481,6 +482,7 @@ export async function processInboundWaMessageForSe(params: {
 
   try {
     // 4. Jalankan AI Lead Analyzer berbasis Playbook v1.2 (Jalur B: WA_BAILEYS 2-Arah)
+    const injectionCheck = detectPromptInjection(`${latestCustomerMsg}\n${combinedNotes}`);
     const aiResult = await analyzeLeadWithAi({
       fullName: resolvedContactName,
       phoneWa: cleanPhone,
@@ -496,14 +498,14 @@ export async function processInboundWaMessageForSe(params: {
       bantA: Number(currentLead?.bant_a ?? 0),
       bantN: Number(currentLead?.bant_n ?? 1),
       bantT: Number(currentLead?.bant_t ?? 0),
-      salesNotes: combinedNotes,
-      inboundMessages: decryptedMessages,
+      salesNotes: injectionCheck.flagged ? '[DIBLOKIR: terdeteksi pola prompt injection]' : combinedNotes,
+      inboundMessages: injectionCheck.flagged ? [] : decryptedMessages,
       leadOrigin: 'WA_BAILEYS',
-      lastCustomerMessage: latestCustomerMsg,
+      lastCustomerMessage: injectionCheck.flagged ? '' : latestCustomerMsg,
       lastSalesMessage: prevSalesMsg,
       interactionCount: nextInteractionCount,
-      turns,
-      isSuppressed: isOptOut || currentLead?.wa_consent === 'REVOKED',
+      turns: injectionCheck.flagged ? [] : turns,
+      isSuppressed: isOptOut || currentLead?.wa_consent === 'REVOKED' || injectionCheck.flagged,
       seName: params.seName,
       previousAnalysis: prevAnalysis,
     });
@@ -864,7 +866,7 @@ export async function sendOutboundWaMessageForSe(params: {
     });
 
     console.log(
-      `[WA Baileys] Direct WA message sent from ${seEmail} (${inst.phoneNumber}) to ${cleanPhone}`
+      `[WA Baileys] Direct WA message sent from ${maskPiiForLogs(seEmail)} (${maskPiiForLogs(String(inst.phoneNumber || ''))}) to ${maskPiiForLogs(cleanPhone)}`
     );
 
     return {
@@ -1201,9 +1203,9 @@ export async function resumeActiveWaSessionsOnStartup(): Promise<void> {
       const sessionDir = getSessionDir(seEmail);
       const credsPath = path.join(sessionDir, 'creds.json');
       if (fs.existsSync(credsPath)) {
-        console.log(`[WA Baileys] Resuming active WhatsApp session for ${seEmail}...`);
+        console.log(`[WA Baileys] Resuming active WhatsApp session for ${maskPiiForLogs(seEmail)}...`);
         startBaileysForSe(seEmail, seName).catch((err) => {
-          console.error(`[WA Baileys] Failed to resume session for ${seEmail}:`, err);
+          console.error(`[WA Baileys] Failed to resume session for ${maskPiiForLogs(seEmail)}:`, err);
         });
       }
     }
@@ -1233,7 +1235,7 @@ export async function resumeActiveWaSessionsOnStartup(): Promise<void> {
           WHERE se_email = ${item.se_email} AND contact_phone = ${item.contact_phone}
         `;
         console.log(
-          `[WA Baileys] Recovering interrupted inbound AI analysis for ${item.contact_name} (${item.contact_phone})...`
+          `[WA Baileys] Recovering interrupted inbound AI analysis for ${maskPiiForLogs(String(item.contact_phone || ''))}...`
         );
         processInboundWaMessageForSe({
           seEmail: String(item.se_email),

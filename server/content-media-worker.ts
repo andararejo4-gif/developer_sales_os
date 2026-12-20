@@ -130,7 +130,7 @@ import {
 export const MEDIA_OUTPUT_DIR = path.resolve(process.cwd(), 'public', 'generated-media');
 
 const HERMES_API_URL = (process.env.HERMES_API_URL || 'https://hermes.giivepro.com').replace(/\/+$/, '');
-const HERMES_API_KEY = process.env.FLOW_API_KEY || 'kzjsGMv5mYYaku8Teb5ATc9ZxyJAqWVVJZLA3iQI';
+const HERMES_API_KEY = process.env.FLOW_API_KEY || '';
 const HERMES_MEDIA_PAUSED = ['1', 'true', 'yes'].includes(
   String(process.env.HERMES_MEDIA_PAUSED || '').trim().toLowerCase()
 );

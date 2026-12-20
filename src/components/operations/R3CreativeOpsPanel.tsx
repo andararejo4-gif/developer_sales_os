@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
@@ -45,6 +45,25 @@ export const R3CreativeOpsPanel: React.FC<R3CreativeOpsPanelProps> = ({
   const [f59Host, setF59Host] = useState('Raka SE');
   const [f70Quote, setF70Quote] = useState('Q-001');
   const [f70Price, setF70Price] = useState('960000000');
+  const [f70Leads, setF70Leads] = useState<Array<{ id: string; full_name: string; unit_interest?: string; phone_wa?: string; project_id?: string }>>([]);
+  const [f70SelectedLeadId, setF70SelectedLeadId] = useState('');
+  const [f70ManualMode, setF70ManualMode] = useState(false);
+
+  useEffect(() => {
+    if (selectedModule !== 'F70_DISCOUNT_APPROVAL') return;
+    let cancelled = false;
+    fetch('/api/pipeline/leads', { credentials: 'include', headers: getAuthHeaders() })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !Array.isArray(json?.leads)) return;
+        const filtered = json.leads.filter((l: any) => !l.project_id || l.project_id === projectId);
+        setF70Leads(filtered);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedModule, projectId]);
 
   const postAndReload = async (url: string, body: Record<string, any>, label: string) => {
     setSubmitting(true);
@@ -162,9 +181,60 @@ export const R3CreativeOpsPanel: React.FC<R3CreativeOpsPanelProps> = ({
       )}
 
       {selectedModule === 'F70_DISCOUNT_APPROVAL' && (
-        <form onSubmit={(e) => { e.preventDefault(); postAndReload('/api/r3/f70/discount-approval', { projectId, quoteId: f70Quote, listPriceIdr: 1000000000, floorPriceIdr: 950000000, proposedPriceIdr: Number(f70Price) }, 'Proposal Diskon diajukan'); }} className="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const picked = f70Leads.find((l) => l.id === f70SelectedLeadId);
+            postAndReload(
+              '/api/r3/f70/discount-approval',
+              {
+                projectId,
+                leadId: picked?.id || undefined,
+                leadName: picked?.full_name || undefined,
+                unitCode: picked?.unit_interest && picked.unit_interest !== '-' ? picked.unit_interest : undefined,
+                quoteId: f70Quote,
+                listPriceIdr: 1000000000,
+                floorPriceIdr: 950000000,
+                proposedPriceIdr: Number(f70Price),
+              },
+              'Proposal Diskon diajukan'
+            );
+          }}
+          className="grid grid-cols-1 md:grid-cols-4 gap-2.5 text-xs bg-white p-3 rounded-xl border border-warmborder items-end"
+        >
           <label className="space-y-1">
-            <span className="block text-[11px] font-semibold text-warmmuted">Quote ID</span>
+            <span className="block text-[11px] font-semibold text-warmmuted">Pilih Lead / Pembeli</span>
+            <select
+              value={f70ManualMode ? '__manual__' : f70SelectedLeadId}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val === '__manual__') {
+                  setF70ManualMode(true);
+                  setF70SelectedLeadId('');
+                  return;
+                }
+                setF70ManualMode(false);
+                setF70SelectedLeadId(val);
+                const picked = f70Leads.find((l) => l.id === val);
+                if (picked) {
+                  const unitPart = picked.unit_interest && picked.unit_interest !== '-' ? `-${picked.unit_interest}` : '';
+                  setF70Quote(`Q-${picked.full_name}${unitPart}`.slice(0, 48));
+                }
+              }}
+              className="w-full h-8 px-2 rounded-lg border border-warmborder bg-white text-espresso"
+              required={!f70ManualMode && f70Leads.length > 0}
+            >
+              <option value="">-- Pilih Lead ({f70Leads.length}) --</option>
+              {f70Leads.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.full_name}{l.unit_interest && l.unit_interest !== '-' ? ` · ${l.unit_interest}` : ''}{l.phone_wa ? ` (${l.phone_wa})` : ''}
+                </option>
+              ))}
+              <option value="__manual__">+ Ketik Quote ID Manual</option>
+            </select>
+          </label>
+          <label className="space-y-1">
+            <span className="block text-[11px] font-semibold text-warmmuted">Quote ID / Referensi</span>
             <input value={f70Quote} onChange={(e) => setF70Quote(e.target.value)} placeholder="Quote ID" className="w-full h-8 px-2.5 rounded-lg border border-warmborder" required />
           </label>
           <label className="space-y-1">

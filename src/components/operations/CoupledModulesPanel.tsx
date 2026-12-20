@@ -143,7 +143,7 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
           if (Array.isArray(dJson.deals)) setDeals(dJson.deals);
         }
       }
-      if (activeTab === 'SERTIFIKASI_AUDIT' && ['SUPERADMIN', 'SUPERADMIN_IT', 'DIREKSI', 'ADMIN'].includes(role)) {
+      if (activeTab === 'SERTIFIKASI_AUDIT' && ['SUPERADMIN', 'SUPERADMIN_IT', 'DIREKSI', 'ADMIN', 'IT'].includes(role)) {
         const aRes = await fetch('/api/audit/events?limit=15', { credentials: 'include', headers });
         if (aRes.ok) {
           const aJson = await aRes.json();
@@ -311,6 +311,21 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
           {toast}
         </div>
       )}
+
+      <div className="rounded-xl border border-warmborder bg-sandstone/30 px-3.5 py-2.5 text-[11px] text-warmmuted space-y-1">
+        <p className="font-semibold text-espresso">
+          Apa fungsi 6 Rantai Modul Terhubung?
+        </p>
+        <p>
+          Panel ini menyinkronkan data otomatis antar-role dalam perusahaan (tenant) yang sama:
+          <strong> (1)</strong> Perubahan harga/fakta menandai materi &amp; skrip sanggahan perlu review;
+          <strong> (2)</strong> Aturan Round-Robin membagikan lead ke SE tersertifikasi;
+          <strong> (3)</strong> KPR Akad Kredit memicu milestone legal PPJB/AJB/SHM;
+          <strong> (4)</strong> Sengketa komisi otomatis menahan ledger terkait;
+          <strong> (5)</strong> RSVP Event/Open House masuk ke Pipeline &amp; Round-Robin SE;
+          <strong> (6)</strong> Semua aktivitas tercatat di Audit Log per tenant (khusus IT, Admin, Direksi, Superadmin).
+        </p>
+      </div>
 
       {/* Selector Sub-Modul & Form Tambah */}
       <div className="bg-sandstone/30 border border-warmborder rounded-xl p-3.5 space-y-3">
@@ -574,12 +589,14 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
       )}
 
       {/* Sub-panel khusus Rantai 6 (Audit Log F93) */}
-      {activeTab === 'SERTIFIKASI_AUDIT' && auditEvents.length > 0 && (
+      {activeTab === 'SERTIFIKASI_AUDIT' && ['SUPERADMIN', 'SUPERADMIN_IT', 'DIREKSI', 'ADMIN', 'IT'].includes(role) && (
         <div className="border border-warmborder rounded-xl p-3.5 space-y-1.5 text-xs">
           <div className="font-bold text-espresso flex items-center gap-1.5">
             <Shield className="size-3.5 text-olive" /> Jejak Audit Bisnis Terisolasi Tenant ({auditEvents.length})
           </div>
-          {auditEvents.slice(0, 4).map((ev, i) => (
+          {auditEvents.length === 0 ? (
+            <p className="text-[11px] text-warmmuted">Belum ada jejak audit bisnis tercatat untuk tenant ini.</p>
+          ) : auditEvents.slice(0, 4).map((ev, i) => (
             <div key={i} className="text-[11px] text-warmmuted flex items-center justify-between">
               <span className="truncate">
                 <CheckCircle2 className="size-3 inline mr-1 text-olive" />

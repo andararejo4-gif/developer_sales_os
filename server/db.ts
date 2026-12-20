@@ -8,6 +8,11 @@ if (!process.env.DATABASE_URL && typeof process.loadEnvFile === 'function') {
   }
 }
 
+const isProduction = process.env.NODE_ENV === 'production';
+if (isProduction && !process.env.DATABASE_URL) {
+  throw new Error('DATABASE_URL wajib dikonfigurasi pada mode produksi.');
+}
+
 const dbUrl =
   process.env.DATABASE_URL ||
   'postgres://postgres:password@127.0.0.1:5433/sales_os';
