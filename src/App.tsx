@@ -45,6 +45,7 @@ import {
   SeMobileScorecardList,
 } from './components/mobile/SeMobileViews';
 import { ReminderPopups } from './components/ReminderPopups';
+import { SeKpiGauge, SeAnimNumber, SeAnimBar } from './components/se/SeKpiGauge';
 import {
   SeNotificationBell,
   buildSeRealtimeNotifications,
@@ -4213,27 +4214,12 @@ export default function App() {
                       </div>
 
                       <div className="my-4 sm:my-5 flex items-center gap-4 sm:gap-5">
-                        <div className="relative size-22 sm:size-28 shrink-0 grid place-items-center">
-                          <svg viewBox="0 0 120 120" className="size-22 sm:size-28 -rotate-90">
-                            <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="10" />
-                            <circle
-                              cx="60"
-                              cy="60"
-                              r="50"
-                              fill="none"
-                              stroke={gaugeStroke}
-                              strokeWidth="10"
-                              strokeLinecap="round"
-                              strokeDasharray="314.16"
-                              strokeDashoffset={p.dash}
-                              className="transition-all duration-500"
-                            />
-                          </svg>
-                          <div className="absolute text-center">
-                            <p className="se-display text-2xl font-extrabold tabular-nums leading-none text-white">{p.score}</p>
-                            <p className="text-[11px] text-white/75 mt-1">/ {p.maxScore}</p>
-                          </div>
-                        </div>
+                        <SeKpiGauge
+                          score={Number(p.score || 0)}
+                          maxScore={p.maxScore}
+                          stroke={gaugeStroke}
+                          periodKey={period}
+                        />
                         <div>
                           <p className="text-base font-bold text-white">{p.tier}</p>
                           <p className="text-xs text-white/80 mt-1 tabular-nums">{p.meta}</p>
@@ -4244,7 +4230,7 @@ export default function App() {
                       </div>
 
                       <p className="text-xs text-white/80 pt-3 border-t border-white/15">
-                        Scorecard Bulanan Real: <strong className="text-white">{realScorecardTotal} Poin ({realScorecardCategory})</strong>
+                        Scorecard Bulanan Real: <strong className="text-white tabular-nums"><SeAnimNumber value={Number(realScorecardTotal || 0)} decimals={Number.isInteger(Number(realScorecardTotal || 0)) ? 0 : 1} resetKey={period} /> Poin ({realScorecardCategory})</strong>
                       </p>
                     </div>
 
@@ -4261,11 +4247,11 @@ export default function App() {
                               {activePeriodData.leadCardTitle}
                             </p>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${pillTone(leadTone)}`}>
-                              {leadPct}%
+                              <SeAnimNumber value={leadPct} resetKey={period} />%
                             </span>
                           </div>
                           <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
-                            {activePeriodData.leadsCount}
+                            <SeAnimNumber value={activePeriodData.leadsCount ?? 0} resetKey={period} />
                             <span className="text-xs font-normal text-warmmuted">
                               /{activePeriodData.leadsTarget}
                             </span>
@@ -4283,14 +4269,14 @@ export default function App() {
                           <div className="flex items-center justify-between gap-1.5">
                             <p className="text-[11px] sm:text-xs font-bold text-warmmuted truncate">BANT &ge; 7</p>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${pillTone(hotCnt > 0 ? 'warning' : 'neutral')}`}>
-                              {hotCnt} Hot
+                              <SeAnimNumber value={hotCnt} resetKey={period} /> Hot
                             </span>
                           </div>
                           <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
-                            {seRealData?.metrics?.qualifiedProspectsCount ?? 0}
+                            <SeAnimNumber value={seRealData?.metrics?.qualifiedProspectsCount ?? 0} resetKey={period} />
                           </p>
                           <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
-                            {seRealData?.metrics?.warmProspectsCount ?? 0} Warm
+                            <SeAnimNumber value={seRealData?.metrics?.warmProspectsCount ?? 0} resetKey={period} /> Warm
                           </p>
                         </button>
 
@@ -4306,11 +4292,11 @@ export default function App() {
                             </span>
                           </div>
                           <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
-                            {seRealData?.metrics?.totalWaInteractions ?? 0}
-                            <span className="text-xs font-semibold text-warmmuted"> · {seRealData?.metrics?.waSlaCompliancePercent ?? 100}%</span>
+                            <SeAnimNumber value={seRealData?.metrics?.totalWaInteractions ?? 0} resetKey={period} />
+                            <span className="text-xs font-semibold text-warmmuted"> · <SeAnimNumber value={seRealData?.metrics?.waSlaCompliancePercent ?? 100} resetKey={period} />%</span>
                           </p>
                           <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
-                            {seRealData?.metrics?.waInboundMessages ?? 0} Masuk · {seRealData?.metrics?.waOutboundMessages ?? 0} Balas
+                            <SeAnimNumber value={seRealData?.metrics?.waInboundMessages ?? 0} resetKey={period} /> Masuk · <SeAnimNumber value={seRealData?.metrics?.waOutboundMessages ?? 0} resetKey={period} /> Balas
                           </p>
                         </button>
                       </div>
@@ -4323,45 +4309,46 @@ export default function App() {
                               Closing Bulan Ini (Net Sales Real)
                             </p>
                             <p className="se-display text-2xl sm:text-3xl font-extrabold tabular-nums text-espresso mt-1">
-                              {rupiah(netSalesIdr)}
+                              <SeAnimNumber value={netSalesIdr} formatter={rupiah} resetKey={period} />
                             </p>
                           </div>
                           <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${pillTone(revTone)}`}>
-                            {revPct}% Target
+                            <SeAnimNumber value={revPct} resetKey={period} />% Target
                           </span>
                         </div>
 
                         <div className="h-2.5 rounded-full bg-[#EBF4EE] overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
+                          <SeAnimBar
+                            widthPct={Math.max(revPct > 0 ? 6 : 0, revPct)}
+                            resetKey={period}
+                            className={`h-full rounded-full ${
                               revTone === 'success' ? 'bg-[#16A34A]' : revTone === 'warning' ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
                             }`}
-                            style={{ width: `${Math.max(revPct > 0 ? 6 : 0, revPct)}%` }}
                           />
                         </div>
 
                         <div className="grid grid-cols-4 gap-2 text-center pt-1">
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.totalValidLeadsCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.totalValidLeadsCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Lead</p>
                           </div>
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.visitsCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.visitsCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Survei</p>
                           </div>
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.bookingsCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.bookingsCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Booking</p>
                           </div>
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.netSalesCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.netSalesCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Closing</p>
                           </div>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warmborder/70">
                           <span className="text-xs text-warmmuted">
-                            Potensi aktif: <strong className="text-espresso">{rupiah(seRealData?.metrics?.activePipelineValueIdr ?? 0)}</strong>
+                            Potensi aktif: <strong className="text-espresso tabular-nums"><SeAnimNumber value={seRealData?.metrics?.activePipelineValueIdr ?? 0} formatter={rupiah} resetKey={period} /></strong>
                           </span>
                           <div className="flex items-center gap-2">
                             <button
@@ -4431,7 +4418,7 @@ export default function App() {
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-warmmuted">Scorecard &amp; Laporan Harian</p>
                       <p className="text-sm font-extrabold text-espresso mt-0.5 tabular-nums">
-                        {realScorecardTotal} Poin · {hits}/{totalTargetItems} target tercapai
+                        <SeAnimNumber value={Number(realScorecardTotal || 0)} decimals={Number.isInteger(Number(realScorecardTotal || 0)) ? 0 : 1} resetKey={period} /> Poin · <SeAnimNumber value={hits} resetKey={period} />/{totalTargetItems} target tercapai
                       </p>
                     </div>
                     <span className="min-h-[40px] px-4 rounded-full bg-[#143321] text-white text-xs font-bold inline-flex items-center shrink-0">

@@ -3,6 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-439 | 2026-12-21 | Gradasi Hijau Muda + Glassmorphism & Claymorphism Card Global (Light Theme Only)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/index.css`
+- Alasan/keputusan: Menambahkan gaya global khusus Light Theme (`html:not(.dark)`) untuk seluruh card (`.se-clay-card`, `.se-clay-tile`, `section.bg-white`, `header/aside/article.bg-white`, `.rounded-3xl/2xl/xl.bg-white.border`) berupa gradasi hijau muda lembut, `backdrop-filter: blur(14px)`, border hijau tipis, dan elevasi claymorphism (`inset` highlight + depth shadow) agar tidak flat tanpa menyentuh Dark Theme (`html.dark`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-438 | 2026-12-21 | Animasi Grafik & Angka Skor KPI SE Setelah Menutup Popup
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/se/SeKpiGauge.tsx` (baru), `src/components/ReminderPopups.tsx`, `src/App.tsx`
+- Alasan/keputusan: Membuat `SeKpiGauge`, `SeAnimNumber`, dan `SeAnimBar` (berbagi hook `useSeEasedProgress`) untuk menahan seluruh angka, ring SVG, dan progress bar pada **Dashboard SE saja** di nilai `0` sejak awal render hingga `quickStatus` siap dan popup reminder selesai ditutup (`ready && !open` via `dsos:se-popup-state`), lalu menjalankan animasi `0` ke nilai target selama `1150ms` tanpa kilasan angka saat baru masuk.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 3.21s`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-437 | 2026-12-21 | Animasi Card-Dealing Entrance & Counter Roll-Up di Dashboard Landowner
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/index.css`, `src/components/kso/LandownerKsoPortalPage.tsx`
+- Alasan/keputusan: Menerapkan animasi card-dealing di mana kartu kavling melayang menumpuk di tengah layar pengguna (`window.innerWidth / 2`, `window.innerHeight / 2`, `scale(1.14)`, bayangan & rotasi miring) lalu menyebar ke slot masing-masing (`useLayoutEffect` + Web Animations API `1350ms`, stagger `52ms`), beserta animasi KPI (`680ms`)/progress bar (`1350ms`) dan `useCountUp` (`1350ms`) pada 4 metrik KPI utama saat masuk/ganti proyek, tanpa mengubah tema maupun warna yang ada dan menghormati `prefers-reduced-motion: reduce`.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 3.34s`).
+- Berikutnya: Push/deploy jika diminta.
+
 ## P-426 | 2026-12-21 | Hilangkan Loading Overlay Saat Membuka Halaman Login (/login)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

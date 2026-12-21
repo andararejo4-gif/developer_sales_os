@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Building2,
   Printer,
@@ -198,6 +198,40 @@ const CARD_INFO: Record<string, { title: string; text: string }> = {
   },
 };
 
+function useCountUp(target: number, triggerKey: number, durationMs = 1350): number {
+  const [display, setDisplay] = useState(target);
+
+  useEffect(() => {
+    const safeTarget = Number.isFinite(target) ? target : 0;
+    if (
+      typeof window === 'undefined' ||
+      triggerKey === 0 ||
+      safeTarget === 0 ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setDisplay(safeTarget);
+      return;
+    }
+
+    let rafId = 0;
+    const startTime = performance.now();
+    const tick = (now: number) => {
+      const elapsed = now - startTime;
+      const progress = Math.min(1, elapsed / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      setDisplay(Math.round(safeTarget * eased));
+      if (progress < 1) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+    setDisplay(0);
+    rafId = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(rafId);
+  }, [target, triggerKey, durationMs]);
+
+  return display;
+}
+
 export const LandownerKsoPortalPage: React.FC<{
   userName?: string;
   userEmail?: string;
@@ -251,6 +285,8 @@ export const LandownerKsoPortalPage: React.FC<{
   }, []);
 
   const [refreshTick, setRefreshTick] = useState(0);
+  const [entranceTick, setEntranceTick] = useState(0);
+  const siteplanGridRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const triggerRefresh = () => {
@@ -311,7 +347,10 @@ export const LandownerKsoPortalPage: React.FC<{
         if (active) setError('Sebagian data proyek gagal dimuat. Coba muat ulang halaman.');
       })
       .finally(() => {
-        if (active) setLoadingProject(false);
+        if (active) {
+          setLoadingProject(false);
+          setEntranceTick((t) => t + 1);
+        }
       });
 
     return () => {
@@ -330,6 +369,79 @@ export const LandownerKsoPortalPage: React.FC<{
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mobileSheetOpen, openInfoKey]);
+
+  // Animasi card-dealing: kartu melayang dulu di tengah layar pengguna, lalu menyebar ke slot masing-masing
+  useLayoutEffect(() => {
+    if (
+      entranceTick === 0 ||
+      typeof window === 'undefined' ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
+    const container = siteplanGridRef.current;
+    if (!container) return;
+
+    const cards = Array.from(container.querySelectorAll<HTMLElement>('[data-deal-card="true"]'));
+    if (cards.length === 0) return;
+
+    const originX = window.innerWidth / 2;
+    const originY = window.innerHeight / 2;
+
+    const animations: Animation[] = [];
+    cards.forEach((el, idx) => {
+      if (typeof el.animate !== 'function') return;
+      const rect = el.getBoundingClientRect();
+      const stackOffsetX = ((idx % 5) - 2) * 8;
+      const stackOffsetY = ((idx % 4) - 1.5) * 6;
+      const dx = Math.round(originX + stackOffsetX - (rect.left + rect.width / 2));
+      const dy = Math.round(originY + stackOffsetY - (rect.top + rect.height / 2));
+      const tilt = (idx % 2 === 0 ? -1 : 1) * (3 + (idx % 3) * 1.6);
+      const stackZ = String(50 - Math.min(idx, 35));
+
+      const anim = el.animate(
+        [
+          {
+            opacity: 0.92,
+            transform: `translate3d(${dx}px, ${dy + 14}px, 0) scale(1.1) rotate(${tilt}deg)`,
+            boxShadow: '0 22px 42px rgba(14, 41, 26, 0.22)',
+            zIndex: stackZ,
+          },
+          {
+            opacity: 1,
+            transform: `translate3d(${dx}px, ${dy - 8}px, 0) scale(1.14) rotate(${(tilt * 1.1).toFixed(2)}deg)`,
+            boxShadow: '0 26px 48px rgba(14, 41, 26, 0.24)',
+            zIndex: stackZ,
+            offset: 0.3,
+          },
+          {
+            opacity: 1,
+            transform: `translate3d(${Math.round(dx * 0.12)}px, ${Math.round(dy * 0.12)}px, 0) scale(1.03) rotate(${(tilt * 0.2).toFixed(2)}deg)`,
+            boxShadow: '0 10px 20px rgba(14, 41, 26, 0.12)',
+            zIndex: stackZ,
+            offset: 0.76,
+          },
+          {
+            opacity: 1,
+            transform: 'translate3d(0px, 0px, 0) scale(1) rotate(0deg)',
+            boxShadow: '0 0 0 rgba(0, 0, 0, 0)',
+            zIndex: 'auto',
+          },
+        ],
+        {
+          duration: 1350,
+          delay: Math.min(idx, 20) * 52,
+          easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+          fill: 'backwards',
+        }
+      );
+      animations.push(anim);
+    });
+
+    return () => {
+      animations.forEach((a) => a.cancel());
+    };
+  }, [entranceTick, selectedProjectId]);
 
   const filterCounts = useMemo(() => {
     let tersedia = 0;
@@ -433,6 +545,25 @@ export const LandownerKsoPortalPage: React.FC<{
     );
   }, [siteplanUnits, unitSearch]);
 
+  const totalUnits = kpis?.totalUnits ?? siteplanUnits.length;
+  const soldUnits = kpis?.soldUnits ?? filterCounts.terjual;
+  const bookedUnits = kpis?.bookingUnits ?? filterCounts.dipesan;
+  const availableUnits = kpis?.availableUnits ?? filterCounts.tersedia;
+  const soldPct = totalUnits > 0 ? Math.min(100, Math.round((soldUnits / totalUnits) * 100)) : 0;
+
+  const totalSales = kpis?.gmvTotal ?? 0;
+  const confirmedShare = kpis?.confirmedEntitlement ?? kpis?.totalEntitlement ?? 0;
+  const estimatedShare = kpis?.estimatedEntitlement ?? 0;
+  const totalPaid = kpis?.totalPaid ?? 0;
+  const totalHeld = kpis?.totalEscrow ?? 0;
+  const totalPending = kpis?.totalPending ?? Math.max(0, confirmedShare - totalPaid - totalHeld);
+  const hasAnyActivity = soldUnits > 0 || bookedUnits > 0 || totalSales > 0 || confirmedShare > 0 || totalPaid > 0 || totalHeld > 0;
+
+  const animSoldUnits = useCountUp(soldUnits, entranceTick);
+  const animTotalSales = useCountUp(totalSales, entranceTick);
+  const animConfirmedShare = useCountUp(confirmedShare, entranceTick);
+  const animTotalPaid = useCountUp(totalPaid, entranceTick);
+
   if (loading) {
     return (
       <div
@@ -461,19 +592,6 @@ export const LandownerKsoPortalPage: React.FC<{
   }
 
   const currentProjMeta = agreements.find((a) => a.project_id === selectedProjectId) || agreements[0];
-  const totalUnits = kpis?.totalUnits ?? siteplanUnits.length;
-  const soldUnits = kpis?.soldUnits ?? filterCounts.terjual;
-  const bookedUnits = kpis?.bookingUnits ?? filterCounts.dipesan;
-  const availableUnits = kpis?.availableUnits ?? filterCounts.tersedia;
-  const soldPct = totalUnits > 0 ? Math.min(100, Math.round((soldUnits / totalUnits) * 100)) : 0;
-
-  const totalSales = kpis?.gmvTotal ?? 0;
-  const confirmedShare = kpis?.confirmedEntitlement ?? kpis?.totalEntitlement ?? 0;
-  const estimatedShare = kpis?.estimatedEntitlement ?? 0;
-  const totalPaid = kpis?.totalPaid ?? 0;
-  const totalHeld = kpis?.totalEscrow ?? 0;
-  const totalPending = kpis?.totalPending ?? Math.max(0, confirmedShare - totalPaid - totalHeld);
-  const hasAnyActivity = soldUnits > 0 || bookedUnits > 0 || totalSales > 0 || confirmedShare > 0 || totalPaid > 0 || totalHeld > 0;
 
   const handleSelectUnit = (unit: KsoSiteplanUnit) => {
     setSelectedUnit(unit);
@@ -759,9 +877,16 @@ export const LandownerKsoPortalPage: React.FC<{
       </header>
 
       {/* 4 Kartu Ringkasan Utama (2 kolom di HP, 4 kolom di Desktop) */}
-      <section aria-label="Ringkasan Proyek" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <section
+        key={`kpi-${selectedProjectId}-${entranceTick}`}
+        aria-label="Ringkasan Proyek"
+        className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4"
+      >
         {/* Kartu 1: Unit Terjual */}
-        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+        <div
+          style={{ '--deal-idx': 0 } as React.CSSProperties}
+          className="dsos-landowner-kpi-card bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0"
+        >
           <div>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-semibold text-warmmuted">Unit Terjual</p>
@@ -773,7 +898,7 @@ export const LandownerKsoPortalPage: React.FC<{
               </p>
             )}
             <p className="text-xl sm:text-2xl font-extrabold text-espresso mt-1.5 tabular-nums">
-              {soldUnits} <span className="text-base font-semibold text-warmmuted">dari {totalUnits}</span>
+              {animSoldUnits} <span className="text-base font-semibold text-warmmuted">dari {totalUnits}</span>
             </p>
             <div
               className="w-full h-2.5 rounded-full bg-sandstone border border-warmborder mt-2.5 overflow-hidden"
@@ -784,7 +909,7 @@ export const LandownerKsoPortalPage: React.FC<{
               aria-label={`Progres unit terjual ${soldPct} persen`}
             >
               <div
-                className="h-full bg-olive rounded-full transition-all"
+                className="dsos-landowner-progress-fill h-full bg-olive rounded-full transition-all"
                 style={{ width: `${soldPct}%` }}
               />
             </div>
@@ -797,7 +922,10 @@ export const LandownerKsoPortalPage: React.FC<{
         </div>
 
         {/* Kartu 2: Total Penjualan */}
-        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+        <div
+          style={{ '--deal-idx': 1 } as React.CSSProperties}
+          className="dsos-landowner-kpi-card bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0"
+        >
           <div>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-semibold text-warmmuted">Total Penjualan</p>
@@ -809,7 +937,7 @@ export const LandownerKsoPortalPage: React.FC<{
               </p>
             )}
             <p className="text-lg sm:text-2xl font-extrabold text-espresso mt-1.5 break-words tabular-nums">
-              {formatIdr(totalSales)}
+              {formatIdr(animTotalSales)}
             </p>
           </div>
           <p className="text-sm text-warmmuted leading-snug">
@@ -820,7 +948,10 @@ export const LandownerKsoPortalPage: React.FC<{
         </div>
 
         {/* Kartu 3: Bagian Anda */}
-        <div className="bg-white border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+        <div
+          style={{ '--deal-idx': 2 } as React.CSSProperties}
+          className="dsos-landowner-kpi-card bg-white border border-amber-300 rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0"
+        >
           <div>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-bold text-terracotta">Bagian Anda</p>
@@ -832,7 +963,7 @@ export const LandownerKsoPortalPage: React.FC<{
               </p>
             )}
             <p className="text-lg sm:text-2xl font-extrabold text-terracotta mt-1.5 break-words tabular-nums">
-              {formatIdr(confirmedShare)}
+              {formatIdr(animConfirmedShare)}
             </p>
             <p className="text-sm text-warmmuted mt-0.5">Sudah pasti (unit terjual)</p>
           </div>
@@ -851,7 +982,10 @@ export const LandownerKsoPortalPage: React.FC<{
         </div>
 
         {/* Kartu 4: Pencairan */}
-        <div className="bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0">
+        <div
+          style={{ '--deal-idx': 3 } as React.CSSProperties}
+          className="dsos-landowner-kpi-card bg-white border border-warmborder rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-2.5 min-w-0"
+        >
           <div>
             <div className="flex items-start justify-between gap-1">
               <p className="text-sm font-semibold text-warmmuted">Pencairan</p>
@@ -863,7 +997,7 @@ export const LandownerKsoPortalPage: React.FC<{
               </p>
             )}
             <p className="text-lg sm:text-2xl font-extrabold text-olive mt-1.5 break-words tabular-nums">
-              {formatIdr(totalPaid)}
+              {formatIdr(animTotalPaid)}
             </p>
             <p className="text-sm text-warmmuted mt-0.5">
               Sudah Cair (Cash Keras langsung · KPR akad · Tempo {kpis?.payoutRules?.cashTempoReleasePct ?? 80}%)
@@ -993,7 +1127,7 @@ export const LandownerKsoPortalPage: React.FC<{
               </p>
             </div>
           ) : (
-            <div className="space-y-5">
+            <div ref={siteplanGridRef} key={`siteplan-${selectedProjectId}-${entranceTick}`} className="space-y-5 overflow-visible">
               {clusteredSiteplan.map((group) => (
                 <div key={group.cluster} className="space-y-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2 pb-1.5 border-b border-warmborder">
@@ -1025,6 +1159,7 @@ export const LandownerKsoPortalPage: React.FC<{
                         <button
                           key={u.id}
                           type="button"
+                          data-deal-card="true"
                           onClick={() => handleSelectUnit(u)}
                           aria-pressed={isSelected}
                           aria-label={`Kavling ${u.unitCode}, status ${statusText}${isLandownerAllot ? ', Jatah Anda' : ''}`}
