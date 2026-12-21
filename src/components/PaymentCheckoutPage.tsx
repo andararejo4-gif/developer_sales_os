@@ -402,27 +402,92 @@ export const PaymentCheckoutPage: React.FC<PaymentCheckoutPageProps> = ({
             </div>
           ) : (
             <div className="space-y-4">
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-warmmuted">
                   Metode Pembayaran (Midtrans)
                 </h2>
-                <div className="bg-white border border-warmborder rounded-2xl p-5 space-y-4 shadow-sm">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-xs font-bold text-espresso">
-                      <CreditCard className="size-4 text-emerald-700" />
-                      <span>Virtual Account, QRIS, E-Wallet &amp; Kartu</span>
+                <div className="bg-white dark:bg-[#13241b] border border-warmborder rounded-2xl p-5 space-y-4 shadow-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="size-8 rounded-xl bg-emerald-100/90 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 grid place-items-center shrink-0">
+                        <CreditCard className="size-4" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-espresso truncate">
+                          Virtual Account, QRIS, E-Wallet &amp; Kartu
+                        </p>
+                        <p className="text-[10.5px] text-warmmuted truncate">
+                          Verifikasi otomatis &amp; instan lewat Midtrans
+                        </p>
+                      </div>
                     </div>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-sandstone text-espresso">
+                    <span className="text-[10px] font-black tracking-wide px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-700/40 shrink-0">
                       MIDTRANS
                     </span>
                   </div>
 
-                  <div className="flex flex-wrap gap-1.5 text-[10px] font-semibold text-warmmuted">
-                    {['BCA VA', 'BNI VA', 'BRI VA', 'Mandiri', 'QRIS', 'GoPay', 'Visa/Mastercard'].map((m) => (
-                      <span key={m} className="px-2 py-1 rounded-md bg-sandstone/70 border border-warmborder">
-                        {m}
-                      </span>
-                    ))}
+                  {/* Virtual Account */}
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-warmmuted">
+                      Virtual Account Bank
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      {[
+                        { name: 'BCA VA', code: 'BCA', bg: 'bg-[#0060AF] text-white' },
+                        { name: 'Mandiri', code: 'MDR', bg: 'bg-[#003D79] text-[#FFB81C]' },
+                        { name: 'BNI VA', code: 'BNI', bg: 'bg-[#F15A22] text-white' },
+                        { name: 'BRI VA', code: 'BRI', bg: 'bg-[#00529C] text-white' },
+                        { name: 'Permata', code: 'PRM', bg: 'bg-[#1D7A4C] text-white' },
+                      ].map((bank) => (
+                        <div
+                          key={bank.name}
+                          className="flex items-center gap-2.5 px-3 py-2 rounded-xl bg-sandstone/55 dark:bg-white/[0.04] border border-warmborder hover:border-emerald-400/50 transition-colors"
+                        >
+                          <span
+                            className={`h-7 min-w-[38px] px-1.5 rounded-lg grid place-items-center text-[9.5px] font-black tracking-tight shrink-0 shadow-2xs ${bank.bg}`}
+                          >
+                            {bank.code}
+                          </span>
+                          <span className="text-[11px] font-bold text-espresso truncate">
+                            {bank.name}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* QRIS, E-Wallet & Kartu */}
+                  <div className="space-y-2">
+                    <p className="text-[10px] font-extrabold uppercase tracking-wider text-warmmuted">
+                      QRIS, E-Wallet &amp; Kartu
+                    </p>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {[
+                        { name: 'QRIS', code: 'QR', bg: 'bg-slate-900 text-white', sub: 'Semua E-Wallet' },
+                        { name: 'GoPay', code: 'GP', bg: 'bg-[#00AED6] text-white', sub: 'Instan' },
+                        { name: 'DANA', code: 'DN', bg: 'bg-[#118EEA] text-white', sub: 'Dompet Digital' },
+                        { name: 'Visa / MC', code: 'CC', bg: 'bg-gradient-to-br from-[#1A1F71] to-[#EB001B] text-white', sub: 'Kartu Kredit' },
+                      ].map((item) => (
+                        <div
+                          key={item.name}
+                          className="flex items-center gap-2 px-2.5 py-2 rounded-xl bg-sandstone/55 dark:bg-white/[0.04] border border-warmborder hover:border-emerald-400/50 transition-colors"
+                        >
+                          <span
+                            className={`size-7 rounded-lg grid place-items-center text-[9px] font-black tracking-tight shrink-0 shadow-2xs ${item.bg}`}
+                          >
+                            {item.code}
+                          </span>
+                          <div className="min-w-0">
+                            <p className="text-[11px] font-bold text-espresso leading-tight truncate">
+                              {item.name}
+                            </p>
+                            <p className="text-[9.5px] text-warmmuted leading-tight truncate">
+                              {item.sub}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
                   </div>
 
                   {invoice.invoice_type === 'PLAN_SUBSCRIPTION' && (
@@ -451,7 +516,7 @@ export const PaymentCheckoutPage: React.FC<PaymentCheckoutPageProps> = ({
                       href={invoice.checkout_url || '#'}
                       target="_blank"
                       rel="noreferrer"
-                      className="w-full h-11 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-bold flex items-center justify-center gap-2"
+                      className="w-full h-11 rounded-xl bg-gradient-to-r from-emerald-700 to-emerald-600 hover:from-emerald-800 hover:to-emerald-700 text-white text-xs font-extrabold flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.99]"
                     >
                       <span>Bayar Sekarang via Midtrans ({amountFmt})</span>
                       <ExternalLink className="size-4" />

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-437 | 2026-12-21 | Fix PM2 cached Midtrans Sandbox env & upgrade ikon metode pembayaran checkout
+- Oleh: Alexander (lokal)
+- Status: selesai deploy
+- Ubah: `hades` PM2 `developer-sales-os-api` (reload env dari `.env` sehingga `MIDTRANS_IS_PRODUCTION='true'` & `MIDTRANS_SIGNATURE_SECRET_KEY` aktif di `pm2_env`, lalu `pm2 save`), `src/components/PaymentCheckoutPage.tsx` (tampilan metode pembayaran dikelompokkan Virtual Account & QRIS/E-Wallet/Kartu lengkap dengan badge ikon BCA, Mandiri, BNI, BRI, Permata, QRIS, GoPay, DANA, Visa/MC).
+- Alasan/keputusan: invoice `INV-MID-MXWO2IWQ-Z9X` sempat mengarah ke `app.sandbox.midtrans.com` karena PM2 masih menyimpan cache `MIDTRANS_IS_PRODUCTION='false'` dari start lama; invoice lama tetap sandbox, transaksi baru otomatis menggunakan endpoint production (`app.midtrans.com`).
+- Verifikasi: `PM2_ENV` `('online', 'true', 'midtrans', 'G722402872', True)`, `/api/health` OK, `bun run typecheck` OK, `bun run build` OK, live aset checkout HTTP 200 di `https://developerproperti.giivepro.com/`.
+- Berikutnya: buat invoice **baru** dari halaman pendaftaran/checkout untuk menguji URL `app.midtrans.com` (production).
+
 ## P-436 | 2026-12-21 | Push main & deploy produksi (frontend + backend + Midtrans Production) ke hades
 - Oleh: Alexander (lokal)
 - Status: selesai deploy
