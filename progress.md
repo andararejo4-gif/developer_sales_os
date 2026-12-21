@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-426 | 2026-12-21 | Hilangkan Loading Overlay Saat Membuka Halaman Login (/login)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/App.tsx`
+- Alasan/keputusan: Mengubah import `LoginPage` dari `lazy()` menjadi eager import dan menghapus pembungkus `<Suspense fallback={<PageFallback full message="Menyiapkan halaman masuk…" />}>` agar tombol `Masuk` menuju `/login` langsung menampilkan halaman login tanpa overlay loading.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Berikutnya: Push/deploy jika diminta.
+
 ## P-425 | 2026-12-21 | Animasi Split/Join OTP Login & Transisi Halaman Dashboard (cubic-bezier(.65,0,.2,1))
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

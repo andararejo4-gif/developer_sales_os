@@ -10,7 +10,7 @@ import {
 } from './components/RoleNotificationCenter';
 
 const PublicHomepageV3 = lazy(() => import('./components/v3/PublicHomepageV3').then((m) => ({ default: m.PublicHomepageV3 })));
-const LoginPage = lazy(() => import('./components/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+import { LoginPage } from './components/auth/LoginPage';
 const CustomerPortalPage = lazy(() => import('./components/portal/CustomerPortalPage').then((m) => ({ default: m.CustomerPortalPage })));
 const BankDashboardPage = lazy(() => import('./components/bank/BankDashboardPage').then((m) => ({ default: m.BankDashboardPage })));
 const AddSeModal = lazy(() => import('./components/AddSeModal').then((m) => ({ default: m.AddSeModal })));
@@ -2057,23 +2057,21 @@ export default function App() {
 
   if (typeof window !== 'undefined' && window.location.pathname === '/login') {
     return (
-      <Suspense fallback={<PageFallback full message="Menyiapkan halaman masuk…" />}>
-        <LoginPage
-          onSuccessStaffLogin={(chosenRole) => {
-            if (chosenRole === 'BANK_STAFF' || chosenRole === 'BANK_ADMIN') {
-              window.location.assign('/bank');
-              return;
-            }
-            const session = loadAuthSession();
-            if (!session) return;
-            clearImpersonatorBackup();
-            setAuthSession(session);
-            setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
-            setViewMode('dashboard');
-            window.history.replaceState({}, '', '/');
-          }}
-        />
-      </Suspense>
+      <LoginPage
+        onSuccessStaffLogin={(chosenRole) => {
+          if (chosenRole === 'BANK_STAFF' || chosenRole === 'BANK_ADMIN') {
+            window.location.assign('/bank');
+            return;
+          }
+          const session = loadAuthSession();
+          if (!session) return;
+          clearImpersonatorBackup();
+          setAuthSession(session);
+          setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
+          setViewMode('dashboard');
+          window.history.replaceState({}, '', '/');
+        }}
+      />
     );
   }
 
