@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-436 | 2026-12-21 | Push main & deploy produksi (frontend + backend + Midtrans Production) ke hades
+- Oleh: Alexander (lokal)
+- Status: selesai deploy
+- Ubah: push `origin/main` (`e3f3cdd`, mencakup seluruh `IT-kantor` hingga `a97a072` + `P-428`–`P-435`); deploy `dist/` ke `hades:/var/www/developer-sales-os`, deploy `dist-server.mjs` ke `hades:/home/Hades01/developer-sales-os-api/dist-server.mjs`, set 6 variabel Midtrans Production pada `.env` VPS (`chmod 600`, tanpa mencetak secret), dan `pm2 restart developer-sales-os-api --update-env`. Perubahan video lokal & `AGENTS.md` tetap terpisah (tidak ikut commit/deploy).
+- Alasan/keputusan: merilis sinkronisasi `IT-kantor` (eskalasi, security audit, panduan 48 sub-modul, animasi OTP/transisi), Midtrans Production (`MIDTRANS_SIGNATURE_SECRET_KEY`), Botanical Glass+Clay Sidebar & Mobile Dock, Ikon 3D Three.js, sapuan border dark mode, serta optimasi animasi ganti tema.
+- Verifikasi: `bun test tests/payment-gateway.test.ts` 6/6 pass; `node --check dist-server.mjs` OK; PM2 `developer-sales-os-api` online (0 error log); live `https://developerproperti.giivepro.com/` `ROOT=200`, `assets/index-_fVASQYj.js=200`, `assets/index-6iHpw-4s.css=200`, `sw.js=200`, `/api/health=200` (`dbConnected:true`, `aiConfigured:true`).
+- Berikutnya: pastikan **Payment Notification URL** di Midtrans Dashboard Production diset ke `https://developerproperti.giivepro.com/api/payments/midtrans/webhook`, uji 1 transaksi kecil nyata, dan pertimbangkan regenerate key Midtrans karena sempat tampil di chat/screenshot. Backup VPS: `~/backup-deploy-20261221-0930/web-dist.tgz`, `dist-server.mjs.bak-20261221-0930`, `.env.bak-20261221-0930`.
+
 ## P-435 | 2026-12-21 | Sinkronisasi origin/IT-kantor (a97a072) ke main lokal
 - Oleh: Alexander (lokal)
 - Status: selesai lokal (belum push/deploy)
