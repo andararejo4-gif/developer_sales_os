@@ -476,7 +476,7 @@ export const PaymentCheckoutPage: React.FC<PaymentCheckoutPageProps> = ({
 
               <div className="text-[11px] text-warmmuted flex items-center gap-1.5 px-1">
                 <Sparkles className="size-3.5 text-terracotta shrink-0" />
-                <span>Setelah bayar di Midtrans Simulator, klik tombol Cek Status atau tunggu webhook otomatis.</span>
+                <span>Setelah bayar di Midtrans, klik tombol Cek Status atau tunggu webhook otomatis.</span>
               </div>
             </div>
           )}

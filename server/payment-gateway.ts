@@ -237,6 +237,7 @@ export interface MidtransConfig {
   isProduction: boolean;
   merchantId: string;
   serverKey: string;
+  signatureSecretKey: string;
   clientKey: string;
   snapUrl: string;
   coreApiUrl: string;
@@ -248,6 +249,7 @@ export function getMidtransConfig(): MidtransConfig {
     isProduction,
     merchantId: String(process.env.MIDTRANS_MERCHANT_ID || '').trim(),
     serverKey: String(process.env.MIDTRANS_SERVER_KEY || '').trim(),
+    signatureSecretKey: String(process.env.MIDTRANS_SIGNATURE_SECRET_KEY || '').trim(),
     clientKey: String(process.env.MIDTRANS_CLIENT_KEY || '').trim(),
     snapUrl: isProduction
       ? 'https://app.midtrans.com/snap/v1/transactions'
@@ -281,15 +283,31 @@ export function verifyMidtransSignature(params: {
   grossAmount: string;
   signatureKey: string;
   serverKey?: string;
+  signatureSecretKey?: string;
 }): boolean {
-  const key = params.serverKey ?? getMidtransConfig().serverKey;
-  if (!key || !params.signatureKey) return false;
-  const expected = crypto
-    .createHash('sha512')
-    .update(`${params.orderId}${params.statusCode}${params.grossAmount}${key}`)
-    .digest('hex');
-  if (params.signatureKey.length !== expected.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(params.signatureKey), Buffer.from(expected));
+  if (!params.signatureKey) return false;
+  const hasExplicitKey =
+    params.serverKey !== undefined || params.signatureSecretKey !== undefined;
+  const cfg = hasExplicitKey ? null : getMidtransConfig();
+  const candidateKeys = Array.from(
+    new Set(
+      (hasExplicitKey
+        ? [params.signatureSecretKey, params.serverKey]
+        : [cfg?.signatureSecretKey, cfg?.serverKey]
+      )
+        .map((k) => String(k || '').trim())
+        .filter(Boolean)
+    )
+  );
+  if (candidateKeys.length === 0) return false;
+  const payload = `${params.orderId}${params.statusCode}${params.grossAmount}`;
+  const sigBuf = Buffer.from(params.signatureKey.trim().toLowerCase());
+  return candidateKeys.some((key) => {
+    const expected = crypto.createHash('sha512').update(`${payload}${key}`).digest('hex');
+    const expBuf = Buffer.from(expected);
+    if (sigBuf.length !== expBuf.length) return false;
+    return crypto.timingSafeEqual(sigBuf, expBuf);
+  });
 }
 
 export function mapMidtransStatus(
