@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { getUxNavForRole, type UxNavIcon, type UxNavItem } from '../../lib/ux/nav-config';
 import type { DashboardView } from '../../lib/navigation/router';
+import { ThreeMenuIcon3D } from '../se/ThreeMenuIcons3D';
 
 const ICONS: Record<UxNavIcon, ComponentType<{ className?: string }>> = {
   home: Home,
@@ -44,6 +45,7 @@ interface SimpleSidebarNavProps {
   role: string;
   activeView: DashboardView;
   activeTab?: string;
+  collapsed?: boolean;
   onNavigate: (view: DashboardView, tab?: string) => void;
   onOpenAdvanced: () => void;
   onOpenSuperAdmin?: () => void;
@@ -53,6 +55,7 @@ export function SimpleSidebarNav({
   role,
   activeView,
   activeTab,
+  collapsed = false,
   onNavigate,
   onOpenAdvanced,
   onOpenSuperAdmin,
@@ -60,88 +63,58 @@ export function SimpleSidebarNav({
   const [moreOpen, setMoreOpen] = useState<boolean>(false);
   const nav = getUxNavForRole(role);
 
-  const isSe = true;
-
   const isActive = (item: UxNavItem) =>
     item.view === activeView && (!item.tab || !activeTab || item.tab === activeTab);
 
-  const shortLabel = (label: string) => {
-    const map: Record<string, string> = {
-      Beranda: 'Beranda',
-      Absen: 'Absen',
-      Pipeline: 'Pipeline',
-      'KPI & Laporan': 'Laporan',
-      'Bank Konten': 'Konten',
-      'Produk & Harga': 'Produk',
-      'Link & Mitra': 'Referral',
-      Panduan: 'Panduan',
-      Pengaturan: 'Atur',
-    };
-    return map[label] || label.split(' ')[0];
-  };
-
-  const renderItem = (item: UxNavItem) => {
+  const renderItem = (item: UxNavItem, branchDotColor?: string) => {
     const Icon = ICONS[item.icon] ?? Home;
     const active = isActive(item);
-    if (isSe) {
-      return (
-        <button
-          key={item.id}
-          type="button"
-          aria-current={active ? 'page' : undefined}
-          aria-label={item.label}
-          title={item.label}
-          onClick={() => onNavigate(item.view, item.tab)}
-          className={`group w-full flex flex-col lg:flex-row items-center lg:gap-3 gap-1 min-h-[48px] py-1.5 lg:py-0 lg:px-4 rounded-2xl lg:rounded-full text-center lg:text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
-            active
-              ? 'lg:bg-[#C6F3D5] lg:text-[#0E291A] lg:font-extrabold dark:lg:bg-[#225438] dark:lg:text-[#ECFDF3]'
-              : 'lg:text-[#2D4F3B] lg:font-semibold lg:hover:bg-[#143321]/7 lg:hover:text-[#0E291A] dark:lg:text-[#A8C4B2] dark:lg:hover:bg-white/5'
-          }`}
-        >
-          <span
-            className={`flex h-8 w-14 lg:h-auto lg:w-auto items-center justify-center rounded-full transition-colors ${
-              active
-                ? 'bg-[#C6F3D5] text-[#0E291A] lg:bg-transparent dark:bg-[#225438] dark:text-[#ECFDF3]'
-                : 'text-[#2D4F3B] group-hover:bg-[#143321]/8 lg:group-hover:bg-transparent dark:text-[#A8C4B2]'
-            }`}
-          >
-            <Icon className="size-5 shrink-0" aria-hidden="true" />
-          </span>
-          <span
-            className={`text-[11px] lg:text-sm leading-tight truncate max-w-full ${
-              active ? 'font-extrabold text-[#0E291A] dark:text-[#ECFDF3]' : 'font-medium lg:font-semibold'
-            }`}
-          >
-            <span className="lg:hidden">{shortLabel(item.label)}</span>
-            <span className="hidden lg:inline">{item.label}</span>
-          </span>
-        </button>
-      );
-    }
     return (
       <button
         key={item.id}
         type="button"
         aria-current={active ? 'page' : undefined}
+        aria-label={item.label}
+        data-tooltip={item.label}
+        title={collapsed ? undefined : item.label}
         onClick={() => onNavigate(item.view, item.tab)}
-        className={`w-full flex items-center gap-3 min-h-[48px] px-3.5 rounded-xl text-sm text-left transition-colors cursor-pointer border-l-4 ${
+        className={`group w-full flex items-center min-h-[44px] rounded-2xl text-left transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] ${
           active
-            ? 'border-terracotta bg-amber-50 text-terracotta font-extrabold'
-            : 'border-transparent text-espresso/80 font-semibold hover:bg-sandstone hover:text-espresso'
+            ? 'text-[#0B2918] font-extrabold dark:text-[#ECFDF3]'
+            : 'text-[#1E4730] font-semibold hover:text-[#0B2918] dark:text-[#A8C4B2] dark:hover:text-[#ECFDF3]'
         }`}
       >
-        <Icon className="size-5 shrink-0" aria-hidden="true" />
-        <span className="truncate">{item.label}</span>
+        <span className="glassy-icon-wrap flex items-center justify-center rounded-full shrink-0">
+          {branchDotColor && !collapsed ? (
+            <span className={`size-2 rounded-full ${branchDotColor} shadow-xs`} aria-hidden="true" />
+          ) : (
+            <ThreeMenuIcon3D
+              name={item.label || item.icon}
+              className="size-[25px] shrink-0"
+              fallback={<Icon className="size-[19px] shrink-0" aria-hidden="true" />}
+            />
+          )}
+        </span>
+        <span className="text-[13.5px] leading-tight truncate max-w-full pr-2">
+          {item.label}
+        </span>
       </button>
     );
   };
 
+  const branchColors = [
+    'bg-emerald-500',
+    'bg-teal-500',
+    'bg-lime-500',
+    'bg-green-600',
+  ];
+
   return (
-    <nav aria-label="Navigasi Utama" className="space-y-1.5">
-      <p className={`px-3.5 pb-1 text-xs font-bold uppercase tracking-wider text-warmmuted ${isSe ? 'hidden lg:block' : ''}`}>
+    <nav aria-label="Navigasi Utama" className="space-y-1">
+      <p className="px-3 pb-1 text-[10px] font-extrabold uppercase tracking-[0.12em] text-[#1f5135]/70 dark:text-[#86efac]/70">
         Menu Utama
       </p>
-      {nav.main.map(renderItem)}
+      {nav.main.map((item) => renderItem(item))}
 
       {nav.more.length > 0 && (
         <div className="pt-2">
@@ -149,44 +122,69 @@ export function SimpleSidebarNav({
             type="button"
             aria-expanded={moreOpen}
             aria-label="Lainnya"
+            data-tooltip="Lainnya"
             onClick={() => setMoreOpen((prev) => !prev)}
-            className={`w-full flex items-center min-h-[44px] rounded-xl text-xs font-extrabold uppercase tracking-wider text-warmmuted hover:bg-sandstone hover:text-espresso cursor-pointer ${
-              isSe ? 'justify-center lg:justify-between px-1 lg:px-4' : 'justify-between px-3.5'
-            }`}
+            className="w-full flex items-center min-h-[44px] rounded-2xl text-xs font-extrabold uppercase tracking-wider text-[#1f5135]/80 dark:text-[#a8c4b2] hover:text-espresso cursor-pointer"
           >
-            <span className={isSe ? 'hidden lg:inline' : ''}>Lainnya</span>
-            <ChevronDown className={`size-4 transition-transform ${moreOpen ? 'rotate-180' : ''}`} aria-hidden="true" />
+            <span className="glassy-icon-wrap flex items-center justify-center shrink-0">
+              <ThreeMenuIcon3D
+                name="lainnya"
+                className="size-[24px] shrink-0"
+                fallback={<Layers className="size-[18px] shrink-0" aria-hidden="true" />}
+              />
+            </span>
+            <span className="flex-1 text-left">Lainnya</span>
+            <ChevronDown
+              className={`size-4 mr-1 shrink-0 transition-transform duration-300 ${moreOpen ? 'rotate-180' : ''}`}
+              aria-hidden="true"
+            />
           </button>
-          {moreOpen && <div className="mt-1 space-y-1">{nav.more.map(renderItem)}</div>}
+          <div className="glassy-accordion" data-open={moreOpen ? 'true' : 'false'}>
+            <div className="glassy-accordion-inner">
+              <div className="mt-1 space-y-1 glassy-tree-branch">
+                {nav.more.map((item, idx) => renderItem(item, branchColors[idx % branchColors.length]))}
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
-      <div className="pt-3 mt-3 border-t border-warmborder space-y-1.5">
+      <div className="pt-2.5 mt-2.5 border-t border-warmborder/70 space-y-1">
         {onOpenSuperAdmin && (
           <button
             type="button"
             onClick={onOpenSuperAdmin}
             aria-label="Panel Superadmin"
-            className={`w-full flex items-center gap-2.5 min-h-[44px] rounded-xl text-sm font-extrabold text-terracotta bg-amber-500/10 border border-amber-300/60 cursor-pointer ${
-              isSe ? 'justify-center lg:justify-start px-2 lg:px-3.5' : 'px-3.5'
-            }`}
-            title="Panel Superadmin Multi-Tenant"
+            data-tooltip="Panel Superadmin"
+            className="w-full flex items-center min-h-[44px] rounded-2xl text-[13px] font-extrabold text-terracotta cursor-pointer"
+            title={collapsed ? undefined : 'Panel Superadmin Multi-Tenant'}
           >
-            <ShieldCheck className="size-4 shrink-0" aria-hidden="true" />
-            <span className={isSe ? 'hidden lg:inline' : ''}>Panel Superadmin</span>
+            <span className="glassy-icon-wrap flex items-center justify-center shrink-0">
+              <ThreeMenuIcon3D
+                name="superadmin"
+                className="size-[24px] shrink-0"
+                fallback={<ShieldCheck className="size-[19px] shrink-0" aria-hidden="true" />}
+              />
+            </span>
+            <span className="truncate">Panel Superadmin</span>
           </button>
         )}
         <button
           type="button"
           onClick={onOpenAdvanced}
           aria-label="Mode Lanjutan"
-          className={`w-full flex items-center gap-2.5 min-h-[44px] rounded-xl text-sm font-semibold text-warmmuted hover:bg-sandstone hover:text-espresso cursor-pointer ${
-            isSe ? 'justify-center lg:justify-start px-2 lg:px-4' : 'px-3.5'
-          }`}
-          title="Buka Tampilan Lengkap (Mode Lanjutan)"
+          data-tooltip="Mode Lanjutan"
+          className="w-full flex items-center min-h-[44px] rounded-2xl text-[13px] font-semibold text-[#1f5135]/85 dark:text-[#a8c4b2] hover:text-espresso cursor-pointer"
+          title={collapsed ? undefined : 'Buka Tampilan Lengkap (Mode Lanjutan)'}
         >
-          <Settings className="size-4 shrink-0" aria-hidden="true" />
-          <span className={isSe ? 'hidden lg:inline' : ''}>Mode Lanjutan</span>
+          <span className="glassy-icon-wrap flex items-center justify-center shrink-0">
+            <ThreeMenuIcon3D
+              name="settings"
+              className="size-[24px] shrink-0"
+              fallback={<Settings className="size-[19px] shrink-0" aria-hidden="true" />}
+            />
+          </span>
+          <span className="truncate">Mode Lanjutan</span>
         </button>
       </div>
     </nav>

@@ -30,6 +30,7 @@ export default defineConfig({
           if (id.includes('leaflet')) return 'vendor-leaflet';
           if (id.includes('gsap') || id.includes('lenis')) return 'vendor-motion';
           if (id.includes('qrcode')) return 'vendor-qrcode';
+          if (id.includes('three')) return 'vendor-three';
           return 'vendor-misc';
         },
       },

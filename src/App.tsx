@@ -90,6 +90,7 @@ import {
   type UxPrefs,
 } from './lib/ux/preferences';
 import { SimpleSidebarNav } from './components/shell/SimpleSidebarNav';
+import { GlassySidebarNavHost } from './components/shell/GlassySidebarNavHost';
 import { CustomDropdown } from './components/ui/CustomDropdown';
 import { SeReportDetailSheet } from './components/se/SeReportDetailSheet';
 import {
@@ -121,6 +122,7 @@ import {
   HardDrive,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   Clock,
   Database,
   Edit3,
@@ -344,6 +346,26 @@ export default function App() {
 
   const isPlatformSuperadmin = role === 'SUPERADMIN' || role === 'SUPERADMIN_IT';
   const [showSecondaryNav, setShowSecondaryNav] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      const saved = window.localStorage.getItem('devos_sidebar_collapsed');
+      if (saved === 'true' || saved === 'false') return saved === 'true';
+    } catch {
+      // ignore storage errors
+    }
+    return typeof window !== 'undefined' ? window.innerWidth < 1024 : false;
+  });
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem('devos_sidebar_collapsed', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
   const [smDashboardTab, setSmDashboardTab] = useState<'overview' | 'operations'>('overview');
   const displayName = authSession?.name?.trim() || user.name;
   const displayAvatarText = authSession?.name?.trim()
@@ -432,7 +454,6 @@ export default function App() {
     }
   }, [isDarkTheme, viewMode, authSession]);
 
-  const [themeWave, setThemeWave] = useState<{ x: number; y: number; key: number } | null>(null);
   const toggleTheme = (e?: React.MouseEvent<HTMLButtonElement>) => {
     const rect = e?.currentTarget?.getBoundingClientRect();
     const x = rect ? rect.left + rect.width / 2 : window.innerWidth / 2;
@@ -442,20 +463,40 @@ export default function App() {
       Math.max(y, window.innerHeight - y)
     );
 
-    const rootStyle = document.documentElement.style;
-    rootStyle.setProperty('--theme-tx', `${x}px`);
-    rootStyle.setProperty('--theme-ty', `${y}px`);
-    rootStyle.setProperty('--theme-tr', `${endRadius}px`);
+    const rootEl = document.documentElement;
+    rootEl.style.setProperty('--theme-tx', `${x}px`);
+    rootEl.style.setProperty('--theme-ty', `${y}px`);
+    rootEl.style.setProperty('--theme-tr', `${endRadius}px`);
 
-    const waveKey = Date.now();
-    setThemeWave({ x, y, key: waveKey });
-    window.setTimeout(() => {
-      setThemeWave((cur) => (cur?.key === waveKey ? null : cur));
-    }, 2200);
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+    // Spawn lightweight GPU-only teardrop rings imperatively (0 React App re-renders!)
+    const spawnTeardropRings = () => {
+      if (prefersReduced || typeof document === 'undefined') return;
+      const classes = [
+        'theme-teardrop-wave',
+        'theme-teardrop-wave theme-teardrop-wave--2',
+        'theme-teardrop-wave theme-teardrop-wave--3',
+      ];
+      const nodes = classes.map((cls) => {
+        const el = document.createElement('span');
+        el.setAttribute('aria-hidden', 'true');
+        el.className = cls;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        document.body.appendChild(el);
+        return el;
+      });
+      window.setTimeout(() => {
+        nodes.forEach((n) => n.remove());
+      }, 1050);
+    };
 
     const next = !isDarkTheme;
     const applyNext = () => {
-      document.documentElement.classList.toggle('dark', next);
+      rootEl.classList.toggle('dark', next);
       try {
         window.localStorage.setItem('devos_theme', next ? 'dark' : 'light');
       } catch {
@@ -464,17 +505,25 @@ export default function App() {
       setIsDarkTheme(next);
     };
 
-    const prefersReduced =
-      typeof window !== 'undefined' &&
-      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const docWithVt = document as Document & {
-      startViewTransition?: (cb: () => void) => void;
+      startViewTransition?: (cb: () => void) => { finished?: Promise<void> };
     };
 
     if (!prefersReduced && typeof docWithVt.startViewTransition === 'function') {
-      docWithVt.startViewTransition(applyNext);
+      rootEl.dataset.themeTransitioning = '1';
+      const vt = docWithVt.startViewTransition(applyNext);
+      window.requestAnimationFrame(spawnTeardropRings);
+      const clearFlag = () => {
+        delete rootEl.dataset.themeTransitioning;
+      };
+      if (vt?.finished) {
+        vt.finished.finally(clearFlag);
+      } else {
+        window.setTimeout(clearFlag, 700);
+      }
     } else {
       applyNext();
+      spawnTeardropRings();
     }
   };
 
@@ -2909,28 +2958,41 @@ export default function App() {
   };
 
   return (
-    <div className={`min-h-screen md:h-[100dvh] md:overflow-hidden md:flex bg-sandstone text-espresso font-sans antialiased min-h-0 forest-role-theme ${role === 'SE' ? 'se-role-theme' : ''}`}>
-      {/* Sidebar Desktop (Fixed 100dvh, Top/Bottom pinned, Nav scrollable; M3 88px Rail on tablet across all roles) */}
+    <div className={`min-h-screen md:h-[100dvh] md:overflow-hidden md:flex bg-sandstone text-espresso font-sans antialiased min-h-0 forest-role-theme glassy-shell-backdrop ${role === 'SE' ? 'se-role-theme' : ''}`}>
+      {/* Sidebar Desktop (Botanical Green Glassmorphism + Claymorphism Floating Sidebar) */}
       <aside
         aria-label="Sidebar Navigasi Dasbor"
-        className="hidden md:flex md:shrink-0 md:flex-col h-[100dvh] bg-white border-r border-warmborder z-30 min-h-0 md:w-[88px] lg:w-[268px]"
+        data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        className="glassy-sidebar hidden md:flex md:shrink-0 md:flex-col h-[100dvh] bg-white border-r border-warmborder z-30 min-h-0"
       >
-        {/* Top Fixed Section */}
-        <div className="shrink-0 pt-5 pb-3 border-b border-warmborder/60 min-h-0 px-2.5 lg:px-5">
-          {/* Logo & OS Header */}
-          <div className="flex items-center pb-3 border-b border-warmborder justify-center lg:justify-start lg:gap-3">
-            <div className="size-10 lg:size-9 rounded-2xl lg:rounded-xl grid place-items-center font-extrabold text-sm shadow-sm shrink-0 bg-[#143321] text-[#86EFAC]">
+        <button
+          type="button"
+          onClick={toggleSidebarCollapsed}
+          aria-label={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          aria-expanded={!sidebarCollapsed}
+          title={sidebarCollapsed ? 'Perluas sidebar' : 'Ciutkan sidebar'}
+          className="glassy-sidebar-toggle"
+        >
+          <ChevronLeft className="size-3.5" aria-hidden="true" />
+        </button>
+
+        {/* Top Fixed Section (Fixed 44px left spine at px-4 = 16px) */}
+        <div className="shrink-0 pt-4 pb-3 px-4 border-b border-emerald-900/10 dark:border-emerald-300/15 min-h-0">
+          {/* Logo & OS Header — locked to left spine */}
+          <div className="flex items-center pb-3 border-b border-emerald-900/10 dark:border-emerald-300/15">
+            <div className="size-11 rounded-full grid place-items-center font-extrabold text-sm shrink-0 glassy-clay-orb">
               OS
             </div>
-            <div className="min-w-0 hidden lg:block">
+            <div className="min-w-0 pl-3 glassy-inline-label">
               <p className="font-extrabold text-sm tracking-tight text-espresso truncate">Developer Sales OS</p>
-              <p className="text-[10px] text-warmmuted truncate">Multi-Tenant Ecosystem</p>
+              <p className="text-[10px] text-[#1f5135]/75 dark:text-[#9cb4a3] truncate">Multi-Tenant Ecosystem</p>
             </div>
           </div>
 
-          {/* Universal Project Switcher untuk Akun Developer Klien vs Badge Platform untuk Superadmin (disembunyikan untuk SP, Referral, Clipper) */}
+          {/* Universal Project Switcher — Hydraulic collapse (zero layout jump) */}
           {role !== 'REFERRAL_PARTNER' && role !== 'SALES_PARTNER' && role !== 'CLIPPER' && role !== 'LANDOWNER' && (
-          <div className="mt-3 hidden lg:block">
+          <div className="mt-3 glassy-hydraulic">
+            <div className="glassy-hydraulic-inner">
             {!isPlatformSuperadmin ? (
               <>
                 <div className="flex items-center justify-between mb-1">
@@ -3012,29 +3074,35 @@ export default function App() {
                 </p>
               </div>
             )}
+            </div>
           </div>
           )}
 
-          {/* Quick Action Button */}
+          {/* Quick Action Button — morphs smoothly between full clay pill & 44x44 circle on fixed left spine */}
           {role === 'SE' && (
             <button
               onClick={() => openView('pipeline', 'new')}
               aria-label="Input Lead Baru"
               title="Input Lead & Pipeline"
-              className="mt-3 w-full h-11 lg:h-10 rounded-full se-clay-cta text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition active:scale-[0.98]"
+              className="mt-3 glassy-cta-btn text-xs font-bold flex items-center cursor-pointer"
             >
-              <Plus className="size-4 text-[#86EFAC] shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Input Lead Baru</span>
+              <span className="w-11 h-11 shrink-0 grid place-items-center">
+                <Plus className="size-4 text-[#9bf6bc]" aria-hidden="true" />
+              </span>
+              <span className="glassy-inline-label pr-4">Input Lead Baru</span>
             </button>
           )}
 
           {role === 'DIGITAL_MARKETING' && (
             <button
               onClick={() => setToast('Form Input Biaya Iklan Harian dibuka')}
-              className="mt-3 w-full h-9 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center justify-center gap-2 hover:bg-espresso/90 cursor-pointer shadow-sm"
+              title="Input Biaya Iklan (CPL)"
+              className="mt-3 glassy-cta-btn text-xs font-semibold flex items-center cursor-pointer"
             >
-              <Plus className="size-3.5 text-amber-400" />
-              <span>Input Biaya Iklan (CPL)</span>
+              <span className="w-11 h-11 shrink-0 grid place-items-center">
+                <Plus className="size-4 text-amber-300" aria-hidden="true" />
+              </span>
+              <span className="glassy-inline-label pr-4">Input Biaya Iklan (CPL)</span>
             </button>
           )}
 
@@ -3044,45 +3112,54 @@ export default function App() {
                 setEditingUnit(null);
                 setShowUnitModal(true);
               }}
-              className="mt-3 w-full h-9 rounded-xl bg-terracotta text-white text-xs font-semibold flex items-center justify-center gap-2 hover:bg-terracotta/90 cursor-pointer shadow-sm"
+              title="Tambah Unit Proyek"
+              className="mt-3 glassy-cta-btn text-xs font-semibold flex items-center cursor-pointer"
             >
-              <Plus className="size-3.5 text-white" />
-              <span>Tambah Unit Proyek</span>
+              <span className="w-11 h-11 shrink-0 grid place-items-center">
+                <Plus className="size-4 text-[#9bf6bc]" aria-hidden="true" />
+              </span>
+              <span className="glassy-inline-label pr-4">Tambah Unit Proyek</span>
             </button>
           )}
 
           {role === 'DIREKSI' && (
             <button
               onClick={() => setToast('Laporan Konsolidasi Portofolio di-refresh')}
-              className="mt-3 w-full h-9 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center justify-center gap-2 hover:bg-espresso/90 cursor-pointer"
+              title="Proyeksi Akhir Bulan"
+              className="mt-3 glassy-cta-btn text-xs font-semibold flex items-center cursor-pointer"
             >
-              <TrendingUp className="size-3.5 text-amber-400" />
-              <span>Proyeksi Akhir Bulan</span>
+              <span className="w-11 h-11 shrink-0 grid place-items-center">
+                <TrendingUp className="size-4 text-amber-300" aria-hidden="true" />
+              </span>
+              <span className="glassy-inline-label pr-4">Proyeksi Akhir Bulan</span>
             </button>
           )}
 
           {isPlatformSuperadmin && (
             <button
               onClick={() => setShowSuperadminModal(true)}
-              className="mt-3 w-full h-9 rounded-xl bg-terracotta text-white text-xs font-bold flex items-center justify-center gap-2 hover:bg-terracotta/90 cursor-pointer shadow-sm"
+              title="Superadmin Multi-Tenant"
+              className="mt-3 glassy-cta-btn text-xs font-bold flex items-center cursor-pointer"
             >
-              <Sparkles className="size-3.5 text-white" />
-              <span>Superadmin Multi-Tenant</span>
+              <span className="w-11 h-11 shrink-0 grid place-items-center">
+                <Sparkles className="size-4 text-[#9bf6bc]" aria-hidden="true" />
+              </span>
+              <span className="glassy-inline-label pr-4">Superadmin Multi-Tenant</span>
             </button>
           )}
         </div>
 
-        {/* Scrollable Navigation List (scrollbar disembunyikan agar rapi) */}
-        <div
-          data-lenis-prevent
-          tabIndex={0}
-          className="flex-1 min-h-0 overflow-y-auto no-scrollbar py-3 space-y-1 focus:outline-none overscroll-contain px-2 lg:px-3.5"
+        {/* Scrollable Navigation List with Gliding Clay+Glass Active/Hover Pills & Portal Tooltips */}
+        <GlassySidebarNavHost
+          collapsed={sidebarCollapsed}
+          activeKey={`${activeView}:${activeTab || ''}:${activeSection || ''}:${role}:${simpleLayoutActive}`}
         >
           {simpleLayoutActive ? (
             <SimpleSidebarNav
               role={role}
               activeView={activeView}
               activeTab={activeTab}
+              collapsed={sidebarCollapsed}
               onNavigate={(view, tab) => openView(view, tab)}
               onOpenAdvanced={() => handleUxModeChange('advanced')}
               onOpenSuperAdmin={isPlatformSuperadmin ? () => setShowSuperadminModal(true) : undefined}
@@ -3090,68 +3167,76 @@ export default function App() {
           ) : (
             renderSidebarNav()
           )}
-        </div>
+        </GlassySidebarNavHost>
 
-        {/* User Badge Footer (Fixed shrink-0) */}
-        <div className="shrink-0 border-t border-warmborder min-h-0 p-2.5 lg:p-4 bg-transparent">
-          <div className="rounded-2xl border se-clay-tile p-2 lg:p-3">
+        {/* User Badge Footer (Fixed shrink-0, aligned to 44px left spine, zero overlap!) */}
+        <div className="shrink-0 border-t border-emerald-900/10 dark:border-emerald-300/15 min-h-0 px-4 py-3.5 bg-transparent">
+          <div className="glassy-footer-card">
             <button
               type="button"
               onClick={() => openView('profile')}
-              className="w-full text-left flex items-center rounded-xl p-1 -m-1 hover:bg-white/60 transition-colors cursor-pointer justify-center lg:justify-start lg:gap-2.5"
-              title="Buka Pengaturan Profil & 2FA TOTP"
+              className="w-full text-left flex items-center rounded-full hover:opacity-95 transition-opacity cursor-pointer"
+              title={`${displayName} · Pengaturan Profil & 2FA`}
             >
-              <div className="size-9 lg:size-8 rounded-full lg:rounded-lg bg-[#143321] text-[#86EFAC] grid place-items-center text-xs font-bold shrink-0 overflow-hidden">
-                {(authSession as (AuthSession & { avatarUrl?: string }) | null)?.avatarUrl ? (
-                  <img
-                    src={(authSession as AuthSession & { avatarUrl?: string }).avatarUrl}
-                    alt={displayName}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  displayAvatarText
-                )}
+              <div className="relative size-11 rounded-full grid place-items-center text-xs font-extrabold shrink-0 glassy-clay-orb">
+                <div className="w-full h-full rounded-full overflow-hidden grid place-items-center">
+                  {(authSession as (AuthSession & { avatarUrl?: string }) | null)?.avatarUrl ? (
+                    <img
+                      src={(authSession as AuthSession & { avatarUrl?: string }).avatarUrl}
+                      alt={displayName}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    displayAvatarText
+                  )}
+                </div>
+                <span className="glassy-online-dot" aria-hidden="true" />
               </div>
-              <div className="min-w-0 flex-1 hidden lg:block">
+              <div className="min-w-0 flex-1 pl-3 glassy-inline-label">
                 <p className="text-xs font-bold text-espresso truncate">{displayName}</p>
-                <p className="text-[10px] text-warmmuted truncate">{user.roleLabel} · Profil &amp; 2FA</p>
+                <p className="text-[10px] text-[#1f5135]/75 dark:text-[#9cb4a3] truncate">{user.roleLabel} · Profil &amp; 2FA</p>
               </div>
             </button>
-            <div className="mt-2 pt-2 border-t border-warmborder items-center justify-between text-[10px] text-warmmuted hidden lg:flex">
-              <span className="font-semibold text-terracotta">{formatRoleDisplay(user.role)}</span>
-              <span className="truncate max-w-[120px] font-semibold text-espresso">
-                {isPlatformSuperadmin ? 'Developer Sales OS' : activeProject.nama}
-              </span>
+
+            <div className="glassy-hydraulic">
+              <div className="glassy-hydraulic-inner">
+                <div className="mt-2.5 pt-2 border-t border-emerald-900/10 dark:border-emerald-300/15 items-center justify-between text-[10px] text-warmmuted flex">
+                  <span className="font-semibold text-terracotta">{formatRoleDisplay(user.role)}</span>
+                  <span className="truncate max-w-[120px] font-semibold text-espresso">
+                    {isPlatformSuperadmin ? 'Developer Sales OS' : activeProject.nama}
+                  </span>
+                </div>
+                <div
+                  className="mt-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 flex items-center gap-2 text-[10px] text-[#0B3D2E] dark:text-emerald-200"
+                  title="Koneksi dilindungi TLS (HTTPS) dan data sensitif/dokumen dienkripsi AES-256-GCM di server"
+                >
+                  <ShieldCheck className="size-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
+                  <span className="font-bold truncate">Terenkripsi TLS &amp; AES-256</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label={isImpersonating() ? 'Kembali ke IT Superadmin' : 'Keluar'}
+                  className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors cursor-pointer border flex ${
+                    isImpersonating()
+                      ? 'bg-amber-400 hover:bg-amber-300 text-espresso border-amber-500 font-black shadow-xs'
+                      : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500 shadow-xs'
+                  }`}
+                >
+                  {isImpersonating() ? (
+                    <>
+                      <ArrowRight className="size-3.5 rotate-180" />
+                      <span>Kembali ke IT Superadmin</span>
+                    </>
+                  ) : (
+                    <>
+                      <LogOut className="size-3.5" />
+                      <span>Keluar</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
-            <div
-              className="mt-2 px-2.5 py-1.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/70 hidden lg:flex items-center gap-2 text-[10px] text-[#0B3D2E] dark:text-emerald-200"
-              title="Koneksi dilindungi TLS (HTTPS) dan data sensitif/dokumen dienkripsi AES-256-GCM di server"
-            >
-              <ShieldCheck className="size-3.5 text-emerald-700 dark:text-emerald-400 shrink-0" />
-              <span className="font-bold truncate">Terenkripsi TLS &amp; AES-256</span>
-            </div>
-            <button
-              type="button"
-              onClick={handleLogout}
-              aria-label={isImpersonating() ? 'Kembali ke IT Superadmin' : 'Keluar'}
-              className={`mt-2.5 w-full h-8 rounded-xl text-[11px] font-bold items-center justify-center gap-1.5 transition-colors cursor-pointer border hidden lg:flex ${
-                isImpersonating()
-                  ? 'bg-amber-400 hover:bg-amber-300 text-espresso border-amber-500 font-black shadow-xs'
-                  : 'bg-rose-600 hover:bg-rose-700 text-white border-rose-500 shadow-xs'
-              }`}
-            >
-              {isImpersonating() ? (
-                <>
-                  <ArrowRight className="size-3.5 rotate-180" />
-                  <span>Kembali ke IT Superadmin</span>
-                </>
-              ) : (
-                <>
-                  <LogOut className="size-3.5" />
-                  <span>Keluar</span>
-                </>
-              )}
-            </button>
           </div>
         </div>
       </aside>
@@ -4305,8 +4390,8 @@ export default function App() {
                       </span>
                     </div>
                     {seUrgencyAlerts.length === 0 ? (
-                      <div className="flex items-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-[#143321]">
-                        <CheckCircle2 className="size-5 text-[#16A34A] shrink-0" aria-hidden="true" />
+                      <div className="flex items-center gap-3 rounded-2xl border border-[#BBF7D0] bg-[#F0FDF4] px-4 py-3 text-[#143321] dark:border-emerald-500/25 dark:bg-emerald-950/35 dark:text-emerald-100">
+                        <CheckCircle2 className="size-5 text-[#16A34A] dark:text-emerald-400 shrink-0" aria-hidden="true" />
                         <p className="text-xs sm:text-sm font-bold">Semua target &amp; koneksi WA aman.</p>
                       </div>
                     ) : (
@@ -4316,8 +4401,8 @@ export default function App() {
                             key={alert.id}
                             className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 ${
                               alert.tone === 'critical'
-                                ? 'border-red-200 bg-red-50 text-[#7F1D1D]'
-                                : 'border-amber-300 bg-amber-50 text-[#78350F]'
+                                ? 'border-red-200 bg-red-50 text-[#7F1D1D] dark:border-red-500/28 dark:bg-red-950/35 dark:text-rose-100'
+                                : 'border-amber-300 bg-amber-50 text-[#78350F] dark:border-amber-500/28 dark:bg-amber-950/35 dark:text-amber-100'
                             }`}
                           >
                             <div className="min-w-0">
@@ -7495,28 +7580,6 @@ export default function App() {
         <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-espresso text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg border border-white/10 animate-fade-in">
           {toast}
         </div>
-      )}
-      {themeWave && (
-        <>
-          <span
-            key={`${themeWave.key}-1`}
-            aria-hidden="true"
-            className="theme-teardrop-wave"
-            style={{ left: `${themeWave.x}px`, top: `${themeWave.y}px` }}
-          />
-          <span
-            key={`${themeWave.key}-2`}
-            aria-hidden="true"
-            className="theme-teardrop-wave theme-teardrop-wave--2"
-            style={{ left: `${themeWave.x}px`, top: `${themeWave.y}px` }}
-          />
-          <span
-            key={`${themeWave.key}-3`}
-            aria-hidden="true"
-            className="theme-teardrop-wave theme-teardrop-wave--3"
-            style={{ left: `${themeWave.x}px`, top: `${themeWave.y}px` }}
-          />
-        </>
       )}
     </div>
   );

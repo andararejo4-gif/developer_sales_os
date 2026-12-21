@@ -273,8 +273,1004 @@ html.dark .se-urgency-label { background: rgba(0, 0, 0, 0.2); }
   border-color: rgba(20, 51, 33, 0.08);
 }
 
+/* ============================================================================
+   BOTANICAL GREEN GLASSMORPHISM + CLAYMORPHISM SIDEBAR (Global)
+   ============================================================================ */
+@media (min-width: 768px) {
+  /* Light mode: brighter sunlit botanical aura behind floating glass sidebar */
+  :is(.se-role-theme, .forest-role-theme).glassy-shell-backdrop {
+    background-image:
+      radial-gradient(380px 380px at 56px 14%, rgba(74, 222, 128, 0.16) 0%, rgba(16, 185, 129, 0.05) 48%, transparent 74%),
+      radial-gradient(340px 420px at 72px 86%, rgba(52, 211, 153, 0.14) 0%, rgba(22, 163, 74, 0.04) 50%, transparent 76%),
+      linear-gradient(135deg, #f3fbf6 0%, #f7fcf9 44%, #f6fbf8 100%);
+  }
+
+  html.dark :is(.se-role-theme, .forest-role-theme).glassy-shell-backdrop {
+    background-image:
+      radial-gradient(420px 420px at 56px 14%, rgba(34, 197, 94, 0.28) 0%, rgba(16, 185, 129, 0.09) 46%, transparent 72%),
+      radial-gradient(380px 460px at 72px 88%, rgba(5, 150, 105, 0.26) 0%, rgba(20, 83, 45, 0.1) 50%, transparent 76%),
+      linear-gradient(145deg, #0b1912 0%, #0d1812 52%, #09130e 100%);
+  }
+
+  :is(.se-role-theme, .forest-role-theme) aside.glassy-sidebar {
+    position: relative;
+    margin: 14px 0 14px 14px;
+    height: calc(100dvh - 28px);
+    width: 268px;
+    border-radius: 30px;
+    border: 1.5px solid rgba(255, 255, 255, 0.94);
+    background:
+      linear-gradient(
+        165deg,
+        rgba(253, 255, 254, 0.93) 0%,
+        rgba(235, 251, 241, 0.86) 40%,
+        rgba(212, 245, 226, 0.8) 76%,
+        rgba(190, 239, 211, 0.84) 100%
+      ) !important;
+    backdrop-filter: blur(14px) saturate(135%);
+    -webkit-backdrop-filter: blur(14px) saturate(135%);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 0.98),
+      inset 0 -5px 12px rgba(20, 83, 45, 0.08),
+      0 20px 42px -14px rgba(14, 62, 34, 0.15),
+      0 6px 16px -6px rgba(22, 163, 74, 0.12),
+      0 0 0 1px rgba(20, 83, 45, 0.07);
+    transition:
+      width 300ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 300ms cubic-bezier(0.22, 1, 0.36, 1);
+    overflow: visible;
+  }
+
+  :is(.se-role-theme, .forest-role-theme) aside.glassy-sidebar[data-collapsed='true'] {
+    width: 79px;
+    border-radius: 40px;
+    transition:
+      width 270ms cubic-bezier(0.32, 0.02, 0.2, 1),
+      border-radius 270ms cubic-bezier(0.32, 0.02, 0.2, 1);
+  }
+
+  /* Specular glass light sheen across upper-left rim */
+  aside.glassy-sidebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background:
+      radial-gradient(
+        110% 42% at 18% 0%,
+        rgba(255, 255, 255, 0.85) 0%,
+        rgba(255, 255, 255, 0.18) 44%,
+        rgba(255, 255, 255, 0) 76%
+      ),
+      radial-gradient(
+        90% 34% at 85% 100%,
+        rgba(52, 211, 153, 0.16) 0%,
+        rgba(16, 185, 129, 0) 70%
+      );
+    z-index: 0;
+  }
+
+  aside.glassy-sidebar > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  html.dark :is(.se-role-theme, .forest-role-theme) aside.glassy-sidebar {
+    border-color: rgba(134, 239, 172, 0.24) !important;
+    background:
+      linear-gradient(
+        165deg,
+        rgba(28, 78, 49, 0.78) 0%,
+        rgba(16, 48, 30, 0.82) 42%,
+        rgba(10, 32, 20, 0.88) 76%,
+        rgba(13, 46, 29, 0.9) 100%
+      ) !important;
+    backdrop-filter: blur(14px) saturate(140%);
+    -webkit-backdrop-filter: blur(14px) saturate(140%);
+    box-shadow:
+      inset 0 2px 3px rgba(187, 247, 208, 0.24),
+      inset 1.5px 0 4px rgba(134, 239, 172, 0.12),
+      inset 0 -7px 16px rgba(0, 0, 0, 0.52),
+      0 24px 48px -12px rgba(0, 0, 0, 0.64),
+      0 0 28px -10px rgba(34, 197, 94, 0.24),
+      0 0 0 1px rgba(134, 239, 172, 0.08);
+  }
+
+  html.dark aside.glassy-sidebar::before {
+    background:
+      radial-gradient(
+        100% 40% at 18% 0%,
+        rgba(134, 239, 172, 0.24) 0%,
+        rgba(134, 239, 172, 0.04) 48%,
+        rgba(134, 239, 172, 0) 74%
+      ),
+      radial-gradient(
+        90% 34% at 85% 100%,
+        rgba(16, 185, 129, 0.22) 0%,
+        rgba(16, 185, 129, 0) 70%
+      );
+  }
+
+  /* Floating Clay+Glass Chevron Toggle Button on upper-right edge */
+  .glassy-sidebar-toggle {
+    position: absolute !important;
+    top: 26px;
+    right: -14px;
+    z-index: 45 !important;
+    width: 28px;
+    height: 28px;
+    border-radius: 9999px;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    color: #0e291a;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.98) 0%, rgba(232, 249, 238, 0.94) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.95);
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 1),
+      inset 0 -2px 4px rgba(20, 83, 45, 0.14),
+      0 8px 18px rgba(14, 52, 29, 0.22),
+      0 0 0 1px rgba(20, 83, 45, 0.1);
+    transition:
+      transform 300ms cubic-bezier(0.22, 1.18, 0.36, 1),
+      background 220ms ease,
+      box-shadow 240ms ease,
+      color 220ms ease;
+  }
+
+  .glassy-sidebar-toggle:hover {
+    transform: scale(1.12);
+    background: linear-gradient(180deg, #dcfce7 0%, #bbf7d0 100%);
+    color: #0b2918;
+    box-shadow:
+      inset 0 1.5px 2px rgba(255, 255, 255, 0.95),
+      inset 0 -2px 4px rgba(21, 128, 61, 0.2),
+      0 10px 24px rgba(21, 128, 61, 0.3);
+  }
+
+  .glassy-sidebar-toggle:active {
+    transform: scale(0.94);
+  }
+
+  html.dark .glassy-sidebar-toggle {
+    color: #ecfdf3;
+    background: linear-gradient(180deg, #255a3b 0%, #163a26 100%);
+    border-color: rgba(134, 239, 172, 0.42);
+    box-shadow:
+      inset 0 1.5px 2px rgba(198, 243, 213, 0.34),
+      inset 0 -2px 5px rgba(0, 0, 0, 0.45),
+      0 8px 20px rgba(0, 0, 0, 0.55);
+  }
+
+  html.dark .glassy-sidebar-toggle:hover {
+    background: linear-gradient(180deg, #2e734b 0%, #1c4e32 100%);
+    color: #bbf7d0;
+    box-shadow:
+      inset 0 1.5px 2px rgba(198, 243, 213, 0.4),
+      0 0 18px rgba(74, 222, 128, 0.36),
+      0 10px 22px rgba(0, 0, 0, 0.5);
+  }
+
+  .glassy-sidebar-toggle svg {
+    transition: transform 420ms cubic-bezier(0.22, 1.15, 0.36, 1);
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] .glassy-sidebar-toggle svg {
+    transform: rotate(180deg);
+  }
+
+  /* Claymorphism Brand Orb & Avatar Orb */
+  .glassy-clay-orb {
+    background: linear-gradient(145deg, #1d5c37 0%, #123c24 58%, #0b2817 100%);
+    color: #9bf6bc;
+    box-shadow:
+      inset 0 2px 3px rgba(187, 247, 208, 0.36),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.42),
+      0 10px 22px -6px rgba(14, 52, 29, 0.42),
+      0 0 0 1.5px rgba(255, 255, 255, 0.42);
+    transition:
+      transform 280ms cubic-bezier(0.22, 1.15, 0.36, 1),
+      box-shadow 260ms ease;
+  }
+
+  html.dark .glassy-clay-orb {
+    background: linear-gradient(145deg, #227243 0%, #14492b 58%, #0c2f1c 100%);
+    box-shadow:
+      inset 0 2px 3px rgba(187, 247, 208, 0.4),
+      inset 0 -4px 8px rgba(0, 0, 0, 0.5),
+      0 10px 24px -6px rgba(0, 0, 0, 0.58),
+      0 0 14px -4px rgba(74, 222, 128, 0.32),
+      0 0 0 1px rgba(134, 239, 172, 0.3);
+  }
+
+  /* Quick-action CTA morphs cleanly from full clay pill -> 44x44 perfect clay circle on fixed left spine */
+  .glassy-cta-btn {
+    width: 100%;
+    height: 44px;
+    border-radius: 9999px;
+    padding: 0;
+    justify-content: flex-start;
+    overflow: hidden;
+    background: linear-gradient(155deg, #1d6b3d 0%, #144f2d 55%, #0d361e 100%) !important;
+    color: #f0fdf4 !important;
+    border: 1px solid rgba(187, 247, 208, 0.32);
+    box-shadow:
+      inset 0 2px 3px rgba(187, 247, 208, 0.36),
+      inset 0 -4px 9px rgba(0, 0, 0, 0.38),
+      0 12px 24px -8px rgba(14, 62, 34, 0.42);
+    transition:
+      width 400ms cubic-bezier(0.22, 1.12, 0.36, 1),
+      transform 220ms cubic-bezier(0.22, 1.15, 0.36, 1),
+      box-shadow 260ms ease;
+  }
+
+  .glassy-cta-btn:hover {
+    transform: translateY(-1px);
+    box-shadow:
+      inset 0 2px 4px rgba(187, 247, 208, 0.44),
+      inset 0 -4px 9px rgba(0, 0, 0, 0.34),
+      0 16px 28px -8px rgba(21, 128, 61, 0.46);
+  }
+
+  .glassy-cta-btn:active {
+    transform: scale(0.97);
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] .glassy-cta-btn {
+    width: 44px;
+  }
+
+  /* Inline text glide (snappy, zero display:none) */
+  .glassy-inline-label {
+    display: inline-block;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    opacity: 1;
+    max-width: 190px;
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 180ms ease 70ms,
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1) 60ms,
+      max-width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] .glassy-inline-label {
+    opacity: 0;
+    max-width: 0;
+    transform: translate3d(-8px, 0, 0);
+    pointer-events: none;
+    transition:
+      opacity 100ms ease,
+      transform 140ms ease,
+      max-width 230ms cubic-bezier(0.32, 0, 0.2, 1);
+  }
+
+  /* Hydraulic vertical collapse (grid-template-rows 1fr <-> 0fr, ZERO jumping!) */
+  .glassy-hydraulic {
+    display: grid;
+    grid-template-rows: 1fr;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 180ms ease 60ms,
+      transform 220ms cubic-bezier(0.22, 1, 0.36, 1) 50ms,
+      margin 260ms ease;
+  }
+
+  .glassy-hydraulic > .glassy-hydraulic-inner {
+    overflow: hidden;
+    min-height: 0;
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] .glassy-hydraulic {
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transform: translate3d(0, -4px, 0);
+    margin-top: 0 !important;
+    padding-top: 0 !important;
+    pointer-events: none;
+    transition:
+      grid-template-rows 240ms cubic-bezier(0.32, 0, 0.2, 1),
+      opacity 90ms ease,
+      transform 120ms ease,
+      margin 220ms ease;
+  }
+
+  /* Scrollable nav container stays strictly clipped vertically (lightweight, no mask-image composite cost!) */
+  .glassy-nav-scroll {
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    contain: layout style;
+  }
+
+  /* Gliding Hover Frosted Pill */
+  .glassy-hover-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    pointer-events: none;
+    border-radius: 16px;
+    background: linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.78) 0%,
+      rgba(224, 252, 236, 0.56) 100%
+    );
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+      inset 0 1px 2px rgba(255, 255, 255, 0.92),
+      0 5px 14px -6px rgba(15, 76, 41, 0.12);
+    opacity: 0;
+    transition:
+      transform 220ms cubic-bezier(0.22, 1.12, 0.36, 1),
+      width 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 200ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 220ms ease,
+      opacity 150ms ease;
+    will-change: transform;
+  }
+
+  .glassy-hover-pill[data-visible='true'] {
+    opacity: 1;
+  }
+
+  .glassy-hover-pill[data-collapsed='true'] {
+    border-radius: 9999px;
+  }
+
+  html.dark .glassy-hover-pill {
+    background: linear-gradient(
+      135deg,
+      rgba(134, 239, 172, 0.14) 0%,
+      rgba(34, 197, 94, 0.08) 100%
+    );
+    border-color: rgba(134, 239, 172, 0.22);
+    box-shadow:
+      inset 0 1px 1.5px rgba(187, 247, 208, 0.2),
+      0 6px 16px -4px rgba(0, 0, 0, 0.35);
+  }
+
+  /* Gliding Active Clay+Glass Luminous Pill (brighter sunlit mint in light mode) */
+  .glassy-active-pill {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: 16px;
+    background: linear-gradient(
+      145deg,
+      rgba(255, 255, 255, 0.96) 0%,
+      rgba(216, 251, 229, 0.92) 52%,
+      rgba(176, 242, 202, 0.84) 100%
+    );
+    border: 1.5px solid rgba(255, 255, 255, 0.96);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 1),
+      inset 0 -3px 6px rgba(21, 128, 61, 0.14),
+      0 8px 20px -8px rgba(21, 128, 61, 0.28),
+      0 2px 5px -1px rgba(14, 52, 29, 0.08);
+    opacity: 0;
+    transition:
+      transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1),
+      width 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 240ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 260ms ease,
+      opacity 180ms ease;
+    will-change: transform;
+  }
+
+  .glassy-active-pill[data-visible='true'] {
+    opacity: 1;
+  }
+
+  .glassy-active-pill[data-collapsed='true'] {
+    border-radius: 9999px;
+  }
+
+  html.dark .glassy-active-pill {
+    background: linear-gradient(
+      145deg,
+      rgba(52, 211, 153, 0.34) 0%,
+      rgba(22, 163, 74, 0.28) 54%,
+      rgba(20, 83, 45, 0.44) 100%
+    );
+    border-color: rgba(134, 239, 172, 0.42);
+    box-shadow:
+      inset 0 1.5px 2px rgba(220, 252, 231, 0.34),
+      inset 0 -3px 8px rgba(0, 0, 0, 0.44),
+      0 0 22px -4px rgba(74, 222, 128, 0.42),
+      0 10px 22px -8px rgba(0, 0, 0, 0.55);
+  }
+
+  /* Unified Fixed-Spine Navigation Buttons (works for BOTH SimpleSidebarNav & all 58 buttons of renderSidebarNav!) */
+  aside.glassy-sidebar nav button {
+    position: relative;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 12px 0 0 !important;
+    gap: 0 !important;
+    border-radius: 16px !important;
+    border-color: transparent !important;
+    background-color: transparent !important;
+    overflow: hidden;
+    white-space: nowrap;
+    color: #1a402b;
+    transition:
+      color 220ms ease,
+      transform 220ms cubic-bezier(0.22, 1.15, 0.36, 1);
+  }
+
+  html.dark aside.glassy-sidebar nav button {
+    color: #b4d4c0;
+  }
+
+  aside.glassy-sidebar nav button:hover {
+    color: #0b2617;
+    background-color: transparent !important;
+  }
+
+  html.dark aside.glassy-sidebar nav button:hover {
+    color: #ecfdf3;
+    background-color: transparent !important;
+  }
+
+  aside.glassy-sidebar nav button[aria-current='page'],
+  aside.glassy-sidebar nav button.bg-amber-50 {
+    color: #0b2918 !important;
+    font-weight: 800 !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  html.dark aside.glassy-sidebar nav button[aria-current='page'],
+  html.dark aside.glassy-sidebar nav button.bg-amber-50 {
+    color: #ecfdf3 !important;
+    background-color: transparent !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+  }
+
+  /* Fixed 44px icon slot on the left spine (icons NEVER teleport!) */
+  aside.glassy-sidebar nav button > svg:first-child,
+  aside.glassy-sidebar nav button > .glassy-icon-wrap {
+    flex: 0 0 44px;
+    width: 44px !important;
+    height: 44px !important;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 240ms cubic-bezier(0.22, 1.18, 0.36, 1);
+  }
+
+  aside.glassy-sidebar nav button > svg:first-child {
+    padding: 12px;
+    box-sizing: border-box;
+  }
+
+  aside.glassy-sidebar nav button:hover > svg:first-child,
+  aside.glassy-sidebar nav button:hover > .glassy-icon-wrap {
+    transform: scale(1.1);
+  }
+
+  /* Staggered smooth reveal for all button labels (fast & lightweight) */
+  aside.glassy-sidebar nav button > span:not(.glassy-icon-wrap) {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition:
+      opacity 180ms ease calc(45ms + var(--glassy-i, 0) * 10ms),
+      transform 240ms cubic-bezier(0.22, 1, 0.36, 1) calc(35ms + var(--glassy-i, 0) * 10ms);
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] nav button > span:not(.glassy-icon-wrap) {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+    pointer-events: none;
+    transition:
+      opacity 90ms ease,
+      transform 120ms ease;
+  }
+
+  /* Section headers in nav fade & collapse cleanly into slim dividers */
+  aside.glassy-sidebar nav p {
+    overflow: hidden;
+    white-space: nowrap;
+    max-height: 28px;
+    opacity: 0.78;
+    transform: translate3d(0, 0, 0);
+    transition:
+      max-height 320ms cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 220ms ease 80ms,
+      margin 300ms ease,
+      padding 300ms ease,
+      transform 260ms ease 80ms;
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] nav p {
+    max-height: 0;
+    opacity: 0;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+    transform: translate3d(-8px, 0, 0);
+    pointer-events: none;
+    transition:
+      max-height 240ms ease,
+      opacity 100ms ease,
+      margin 220ms ease,
+      padding 220ms ease;
+  }
+
+  aside.glassy-sidebar nav .border-warmborder,
+  aside.glassy-sidebar nav .border-warmborder\/70 {
+    border-color: rgba(20, 83, 45, 0.14);
+  }
+
+  html.dark aside.glassy-sidebar nav .border-warmborder,
+  html.dark aside.glassy-sidebar nav .border-warmborder\/70 {
+    border-color: rgba(134, 239, 172, 0.16);
+  }
+
+  /* Right-side chevron on dropdown buttons (e.g. Lainnya) fades smoothly when collapsed */
+  aside.glassy-sidebar[data-collapsed='true'] nav button > svg:last-child:not(:first-child) {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+
+  /* Footer Clay+Glass Card (brighter sunlit mint in light mode) */
+  .glassy-footer-card {
+    border-radius: 22px;
+    padding: 12px;
+    background: linear-gradient(
+      160deg,
+      rgba(255, 255, 255, 0.88) 0%,
+      rgba(234, 251, 241, 0.78) 100%
+    );
+    border: 1.5px solid rgba(255, 255, 255, 0.94);
+    box-shadow:
+      inset 0 2px 3px rgba(255, 255, 255, 0.96),
+      inset 0 -3px 7px rgba(20, 83, 45, 0.07),
+      0 8px 18px -10px rgba(14, 52, 29, 0.16);
+    transition:
+      padding 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 260ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 220ms ease,
+      border-color 220ms ease;
+  }
+
+  html.dark .glassy-footer-card {
+    background: linear-gradient(
+      160deg,
+      rgba(26, 66, 43, 0.66) 0%,
+      rgba(14, 38, 24, 0.76) 100%
+    );
+    border-color: rgba(134, 239, 172, 0.2);
+    box-shadow:
+      inset 0 1.5px 2px rgba(187, 247, 208, 0.18),
+      inset 0 -3px 8px rgba(0, 0, 0, 0.42),
+      0 12px 24px -10px rgba(0, 0, 0, 0.52);
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] .glassy-footer-card {
+    padding: 0;
+    border-radius: 9999px;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+  }
+
+  /* Smooth tree-branch accordion for sub-menus */
+  .glassy-accordion {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 340ms cubic-bezier(0.22, 1.08, 0.36, 1),
+      opacity 240ms ease;
+  }
+
+  .glassy-accordion[data-open='true'] {
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+
+  .glassy-accordion-inner {
+    overflow: hidden;
+  }
+
+  .glassy-tree-branch {
+    position: relative;
+    margin-left: 21px;
+    padding-left: 10px;
+    border-left: 1.5px solid rgba(20, 83, 45, 0.2);
+    transition:
+      margin 320ms ease,
+      padding 320ms ease,
+      border-color 240ms ease;
+  }
+
+  html.dark .glassy-tree-branch {
+    border-left-color: rgba(134, 239, 172, 0.26);
+  }
+
+  aside.glassy-sidebar[data-collapsed='true'] .glassy-tree-branch {
+    margin-left: 0;
+    padding-left: 0;
+    border-left-color: transparent;
+  }
+
+  /* Online green status dot */
+  .glassy-online-dot {
+    position: absolute;
+    right: -1px;
+    bottom: -1px;
+    width: 11px;
+    height: 11px;
+    border-radius: 9999px;
+    background: linear-gradient(145deg, #4ade80 0%, #16a34a 100%);
+    border: 2px solid #dcfce7;
+    box-shadow: 0 0 0 2px rgba(34, 197, 94, 0.24);
+  }
+
+  html.dark .glassy-online-dot {
+    border-color: #102a1b;
+    box-shadow: 0 0 10px rgba(74, 222, 128, 0.65);
+  }
+}
+
+/* Portal Floating Glass+Clay Tooltip (never clipped by scroll!) */
+.glassy-portal-tooltip {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  color: #0b2918;
+  background: linear-gradient(
+    145deg,
+    rgba(246, 254, 249, 0.94) 0%,
+    rgba(212, 246, 224, 0.88) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    inset 0 1.5px 2px rgba(255, 255, 255, 0.96),
+    inset 0 -2px 5px rgba(20, 83, 45, 0.12),
+    0 14px 30px -6px rgba(14, 52, 29, 0.26);
+  opacity: 0;
+  transform: translate3d(-10px, -50%, 0) scale(0.92);
+  transition:
+    opacity 190ms ease,
+    transform 260ms cubic-bezier(0.22, 1.18, 0.36, 1),
+    top 180ms cubic-bezier(0.22, 1.12, 0.36, 1);
+}
+
+.glassy-portal-tooltip[data-visible='true'] {
+  opacity: 1;
+  transform: translate3d(0, -50%, 0) scale(1);
+}
+
+html.dark .glassy-portal-tooltip {
+  color: #ecfdf3;
+  background: linear-gradient(
+    145deg,
+    rgba(26, 72, 45, 0.92) 0%,
+    rgba(13, 38, 24, 0.94) 100%
+  );
+  border-color: rgba(134, 239, 172, 0.34);
+  box-shadow:
+    inset 0 1.5px 2px rgba(187, 247, 208, 0.26),
+    inset 0 -2px 5px rgba(0, 0, 0, 0.45),
+    0 16px 32px -6px rgba(0, 0, 0, 0.62);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  aside.glassy-sidebar,
+  .glassy-sidebar-toggle,
+  .glassy-sidebar-toggle svg,
+  .glassy-cta-btn,
+  .glassy-inline-label,
+  .glassy-hydraulic,
+  .glassy-hover-pill,
+  .glassy-active-pill,
+  .glassy-footer-card,
+  .glassy-portal-tooltip,
+  aside.glassy-sidebar nav button,
+  aside.glassy-sidebar nav button > span,
+  aside.glassy-sidebar nav p,
+  .glassy-accordion {
+    transition: none !important;
+  }
+}
+
 :is(.se-role-theme, .forest-role-theme) #dashboard-scroll-container {
   background-color: #f5faf6;
+  contain: layout style;
+}
+
+/* ============================================================================
+   MOBILE BOTANICAL GLASS + CLAY DOCK & MORE SHEET (Aligned with Desktop)
+   ============================================================================ */
+.mobile-glass-dock {
+  background: linear-gradient(
+    165deg,
+    rgba(254, 255, 254, 0.92) 0%,
+    rgba(232, 250, 239, 0.86) 54%,
+    rgba(209, 245, 224, 0.84) 100%
+  );
+  backdrop-filter: blur(12px) saturate(135%);
+  -webkit-backdrop-filter: blur(12px) saturate(135%);
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -4px 10px rgba(20, 83, 45, 0.08),
+    0 16px 34px -10px rgba(14, 52, 29, 0.22),
+    0 0 0 1px rgba(20, 83, 45, 0.07);
+}
+
+html.dark .mobile-glass-dock {
+  background: linear-gradient(
+    165deg,
+    rgba(26, 72, 45, 0.86) 0%,
+    rgba(15, 44, 28, 0.9) 55%,
+    rgba(10, 29, 19, 0.94) 100%
+  );
+  border-color: rgba(134, 239, 172, 0.24);
+  box-shadow:
+    inset 0 1.5px 2px rgba(187, 247, 208, 0.22),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.45),
+    0 18px 38px -10px rgba(0, 0, 0, 0.65),
+    0 0 22px -8px rgba(34, 197, 94, 0.24);
+}
+
+.mobile-dock-pill {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 0;
+  border-radius: 22px;
+  pointer-events: none;
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(216, 251, 229, 0.92) 55%,
+    rgba(176, 242, 202, 0.84) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -3px 6px rgba(21, 128, 61, 0.14),
+    0 6px 16px -6px rgba(21, 128, 61, 0.3);
+  transition:
+    transform 280ms cubic-bezier(0.22, 1.12, 0.36, 1),
+    opacity 180ms ease;
+  will-change: transform, opacity;
+}
+
+/* Elevated Center Highlight FAB (Pipeline) in Mobile Dock */
+.mobile-center-fab {
+  width: 54px;
+  height: 54px;
+  margin-top: -24px;
+  border-radius: 9999px;
+  display: grid;
+  place-items: center;
+  color: #ffffff;
+  background: linear-gradient(150deg, #22c55e 0%, #15803d 52%, #0e4a27 100%);
+  border: 2.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2.5px 4px rgba(220, 252, 231, 0.56),
+    inset 0 -5px 10px rgba(7, 42, 22, 0.42),
+    0 12px 26px -6px rgba(21, 128, 61, 0.52),
+    0 0 0 4px rgba(187, 247, 208, 0.55);
+  transition:
+    transform 260ms cubic-bezier(0.22, 1.18, 0.36, 1),
+    box-shadow 260ms ease;
+}
+
+.mobile-center-fab[data-active='true'] {
+  transform: translateY(-2px) scale(1.06);
+  background: linear-gradient(150deg, #34d399 0%, #16a34a 48%, #0e4a27 100%);
+  box-shadow:
+    inset 0 2.5px 4px rgba(236, 253, 245, 0.68),
+    inset 0 -5px 10px rgba(7, 42, 22, 0.4),
+    0 16px 32px -6px rgba(22, 163, 74, 0.64),
+    0 0 0 5px rgba(134, 239, 172, 0.72);
+}
+
+html.dark .mobile-center-fab {
+  background: linear-gradient(150deg, #22c55e 0%, #15803d 54%, #0b3b20 100%);
+  border-color: rgba(187, 247, 208, 0.62);
+  box-shadow:
+    inset 0 2px 3px rgba(220, 252, 231, 0.48),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.48),
+    0 14px 28px -6px rgba(0, 0, 0, 0.65),
+    0 0 22px -4px rgba(74, 222, 128, 0.45),
+    0 0 0 4px rgba(16, 48, 30, 0.88);
+}
+
+html.dark .mobile-center-fab[data-active='true'] {
+  transform: translateY(-2px) scale(1.06);
+  box-shadow:
+    inset 0 2.5px 4px rgba(236, 253, 245, 0.62),
+    inset 0 -5px 10px rgba(0, 0, 0, 0.46),
+    0 16px 32px -6px rgba(0, 0, 0, 0.7),
+    0 0 28px -2px rgba(74, 222, 128, 0.64),
+    0 0 0 5px rgba(34, 197, 94, 0.34);
+}
+
+/* Cardless clean clay+glass icon badge for MobileMoreSheet launcher grid */
+.mobile-icon-badge {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 255, 255, 0.96) 0%,
+    rgba(222, 250, 233, 0.88) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.96);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 1),
+    inset 0 -3px 7px rgba(20, 83, 45, 0.09),
+    0 10px 20px -8px rgba(14, 52, 29, 0.2),
+    0 2px 6px -2px rgba(22, 163, 74, 0.12);
+  transition: transform 180ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+.mobile-icon-badge-amber {
+  background: linear-gradient(
+    150deg,
+    rgba(255, 252, 240, 0.96) 0%,
+    rgba(254, 240, 199, 0.86) 100%
+  );
+}
+
+html.dark .mobile-icon-badge {
+  background: linear-gradient(
+    150deg,
+    rgba(32, 82, 52, 0.84) 0%,
+    rgba(16, 46, 29, 0.9) 100%
+  );
+  border-color: rgba(134, 239, 172, 0.26);
+  box-shadow:
+    inset 0 1.5px 2.5px rgba(187, 247, 208, 0.24),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.46),
+    0 10px 22px -8px rgba(0, 0, 0, 0.56);
+}
+
+html.dark .mobile-icon-badge-amber {
+  background: linear-gradient(
+    150deg,
+    rgba(92, 62, 20, 0.68) 0%,
+    rgba(46, 32, 12, 0.82) 100%
+  );
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+html.dark .mobile-dock-pill {
+  background: linear-gradient(
+    145deg,
+    rgba(52, 211, 153, 0.32) 0%,
+    rgba(22, 163, 74, 0.26) 56%,
+    rgba(20, 83, 45, 0.44) 100%
+  );
+  border-color: rgba(134, 239, 172, 0.38);
+  box-shadow:
+    inset 0 1.5px 2px rgba(220, 252, 231, 0.3),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.4),
+    0 0 18px -4px rgba(74, 222, 128, 0.36);
+}
+
+.mobile-glass-sheet {
+  background: linear-gradient(
+    180deg,
+    rgba(252, 255, 253, 0.96) 0%,
+    rgba(235, 251, 241, 0.95) 48%,
+    rgba(218, 246, 230, 0.96) 100%
+  );
+  backdrop-filter: blur(14px) saturate(135%);
+  -webkit-backdrop-filter: blur(14px) saturate(135%);
+  border-top: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.96),
+    0 -20px 44px -10px rgba(14, 52, 29, 0.22);
+}
+
+html.dark .mobile-glass-sheet {
+  background: linear-gradient(
+    180deg,
+    rgba(23, 62, 39, 0.95) 0%,
+    rgba(14, 38, 24, 0.97) 48%,
+    rgba(10, 26, 17, 0.98) 100%
+  );
+  border-top-color: rgba(134, 239, 172, 0.26);
+  box-shadow:
+    inset 0 1.5px 2px rgba(187, 247, 208, 0.22),
+    0 -22px 48px -10px rgba(0, 0, 0, 0.68);
+}
+
+.mobile-glass-sheet-header {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(240, 253, 245, 0.45) 100%
+  );
+  border-bottom: 1px solid rgba(20, 83, 45, 0.09);
+}
+
+html.dark .mobile-glass-sheet-header {
+  background: linear-gradient(
+    180deg,
+    rgba(30, 78, 49, 0.56) 0%,
+    rgba(16, 44, 28, 0.35) 100%
+  );
+  border-bottom-color: rgba(134, 239, 172, 0.16);
+}
+
+.mobile-clay-tile {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(238, 252, 243, 0.84) 100%
+  );
+  border: 1.5px solid rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.98),
+    inset 0 -3px 7px rgba(20, 83, 45, 0.07),
+    0 8px 18px -8px rgba(14, 52, 29, 0.16);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), background-color 180ms ease;
+}
+
+.mobile-clay-tile:active {
+  transform: scale(0.96);
+}
+
+html.dark .mobile-clay-tile {
+  background: linear-gradient(
+    155deg,
+    rgba(30, 74, 48, 0.72) 0%,
+    rgba(16, 42, 27, 0.82) 100%
+  );
+  border-color: rgba(134, 239, 172, 0.2);
+  box-shadow:
+    inset 0 1.5px 2px rgba(187, 247, 208, 0.18),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.42),
+    0 10px 22px -8px rgba(0, 0, 0, 0.48);
+}
+
+@keyframes mobile-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.mobile-sheet-backdrop {
+  animation: mobile-fade-in 180ms ease both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-dock-pill,
+  .mobile-clay-tile,
+  .mobile-sheet-backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
 }
 
 :is(.se-role-theme, .forest-role-theme) .se-dashboard-desktop-header {
@@ -370,19 +1366,19 @@ html.dark :is(.se-role-theme, .forest-role-theme) .se-glass-bar {
   border-color: rgba(134, 239, 172, 0.12);
 }
 
-html.dark :is(.se-role-theme, .forest-role-theme) aside {
+html.dark :is(.se-role-theme, .forest-role-theme) aside:not(.glassy-sidebar) {
   background-color: #0f1d16;
   border-color: rgba(134, 239, 172, 0.14);
 }
 
-/* Harmonize active sidebar nav buttons to Botanical Forest pill (both light & dark) */
-:is(.se-role-theme, .forest-role-theme) aside button.bg-amber-50 {
+/* Harmonize active sidebar nav buttons to Botanical Forest pill (non-glassy / mobile drawer fallback) */
+:is(.se-role-theme, .forest-role-theme) aside:not(.glassy-sidebar) button.bg-amber-50 {
   background-color: #c6f3d5 !important;
   color: #0e291a !important;
   border-color: rgba(21, 128, 61, 0.24) !important;
 }
 
-html.dark :is(.se-role-theme, .forest-role-theme) aside button.bg-amber-50 {
+html.dark :is(.se-role-theme, .forest-role-theme) aside:not(.glassy-sidebar) button.bg-amber-50 {
   background-color: rgba(22, 163, 74, 0.24) !important;
   color: #86efac !important;
   border-color: rgba(134, 239, 172, 0.3) !important;
@@ -630,20 +1626,130 @@ html.dark .text-gray-500 {
   color: #a8a29e !important;
 }
 
+/* Global Dark-Mode Pale/White Border & Alert Surface Sweep (eliminates harsh pale rims on dark cards) */
+html.dark [class*="border-stone-100"],
 html.dark [class*="border-stone-200"],
+html.dark [class*="border-stone-300"],
+html.dark [class*="border-slate-50"],
+html.dark [class*="border-slate-100"],
 html.dark [class*="border-slate-200"],
-html.dark [class*="border-gray-200"] {
+html.dark [class*="border-slate-300"],
+html.dark [class*="border-gray-100"],
+html.dark [class*="border-gray-200"],
+html.dark [class*="border-gray-300"],
+html.dark [class*="border-zinc-100"],
+html.dark [class*="border-zinc-200"],
+html.dark [class*="border-zinc-300"],
+html.dark [class*="border-neutral-100"],
+html.dark [class*="border-neutral-200"],
+html.dark [class*="border-neutral-300"] {
   border-color: rgba(134, 239, 172, 0.14) !important;
 }
 
+html.dark [class*="border-amber-100"],
 html.dark [class*="border-amber-200"],
-html.dark [class*="border-amber-300"] {
-  border-color: rgba(252, 211, 77, 0.34) !important;
+html.dark [class*="border-amber-300"],
+html.dark [class*="border-yellow-100"],
+html.dark [class*="border-yellow-200"],
+html.dark [class*="border-yellow-300"],
+html.dark [class*="border-orange-100"],
+html.dark [class*="border-orange-200"],
+html.dark [class*="border-orange-300"] {
+  border-color: rgba(245, 158, 11, 0.28) !important;
 }
 
+html.dark [class*="border-rose-100"],
 html.dark [class*="border-rose-200"],
-html.dark [class*="border-rose-300"] {
-  border-color: rgba(253, 164, 175, 0.34) !important;
+html.dark [class*="border-rose-300"],
+html.dark [class*="border-red-100"],
+html.dark [class*="border-red-200"],
+html.dark [class*="border-red-300"],
+html.dark [class*="border-pink-100"],
+html.dark [class*="border-pink-200"],
+html.dark [class*="border-pink-300"] {
+  border-color: rgba(244, 63, 94, 0.28) !important;
+}
+
+html.dark [class*="border-emerald-100"],
+html.dark [class*="border-emerald-200"],
+html.dark [class*="border-emerald-300"],
+html.dark [class*="border-green-100"],
+html.dark [class*="border-green-200"],
+html.dark [class*="border-green-300"],
+html.dark [class*="border-lime-100"],
+html.dark [class*="border-lime-200"],
+html.dark [class*="border-lime-300"],
+html.dark [class*="border-teal-100"],
+html.dark [class*="border-teal-200"],
+html.dark [class*="border-teal-300"],
+html.dark .border-\[\#BBF7D0\] {
+  border-color: rgba(52, 211, 153, 0.24) !important;
+}
+
+html.dark [class*="border-blue-100"],
+html.dark [class*="border-blue-200"],
+html.dark [class*="border-blue-300"],
+html.dark [class*="border-sky-100"],
+html.dark [class*="border-sky-200"],
+html.dark [class*="border-sky-300"],
+html.dark [class*="border-cyan-100"],
+html.dark [class*="border-cyan-200"],
+html.dark [class*="border-cyan-300"] {
+  border-color: rgba(56, 189, 248, 0.24) !important;
+}
+
+html.dark [class*="border-purple-100"],
+html.dark [class*="border-purple-200"],
+html.dark [class*="border-purple-300"],
+html.dark [class*="border-violet-100"],
+html.dark [class*="border-violet-200"],
+html.dark [class*="border-violet-300"],
+html.dark [class*="border-indigo-100"],
+html.dark [class*="border-indigo-200"],
+html.dark [class*="border-indigo-300"] {
+  border-color: rgba(167, 139, 250, 0.24) !important;
+}
+
+html.dark [class*="bg-red-50"] {
+  background-color: rgba(127, 29, 29, 0.28) !important;
+}
+
+html.dark .bg-\[\#F0FDF4\] {
+  background-color: rgba(20, 83, 45, 0.28) !important;
+}
+
+/* Legacy sidebar buttons upgraded cleanly via CSS variable to Three.js 3D cached icons */
+aside.glassy-sidebar nav button[data-three-icon='true'] {
+  position: relative;
+}
+
+aside.glassy-sidebar nav button[data-three-icon='true'] > svg:first-child {
+  opacity: 0 !important;
+}
+
+aside.glassy-sidebar nav button[data-three-icon='true']::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: 50%;
+  width: 26px;
+  height: 26px;
+  transform: translate3d(0, -50%, 0);
+  background-image: var(--three-icon-url);
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 4px rgba(14, 52, 29, 0.2));
+  transition: transform 220ms cubic-bezier(0.22, 1.15, 0.36, 1);
+}
+
+aside.glassy-sidebar nav button[data-three-icon='true']:hover::before {
+  transform: translate3d(0, -50%, 0) scale(1.12);
+}
+
+html.dark aside.glassy-sidebar nav button[data-three-icon='true']::before {
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.45));
 }
 
 html.dark .bg-\[\#F3ECE0\] {
@@ -693,7 +1799,7 @@ html.dark .leaflet-popup-tip {
 }
 
 /* ============================================================================
-   Animasi Riak Air 3D Smooth dari Pusat Tombol Tema (View Transitions)
+   Animasi Riak Air 3D Smooth dari Pusat Tombol Tema (GPU-Light View Transitions)
    ============================================================================ */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -707,7 +1813,8 @@ html.dark .leaflet-popup-tip {
 
 ::view-transition-new(root) {
   z-index: 9999;
-  animation: theme-radial-reveal 1350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: theme-radial-reveal 620ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: clip-path;
 }
 
 @keyframes theme-radial-reveal {
@@ -719,56 +1826,53 @@ html.dark .leaflet-popup-tip {
   }
 }
 
+/* Pure GPU-composited ripple rings (no backdrop-filter or heavy multi box-shadow) */
 .theme-teardrop-wave {
   position: fixed;
   pointer-events: none;
   z-index: 10000;
-  width: 180px;
-  height: 180px;
+  width: 140px;
+  height: 140px;
   border-radius: 50%;
-  transform: translate(-50%, -50%) scale(0.08);
+  contain: strict;
+  border: 1.5px solid rgba(134, 239, 172, 0.45);
   background: radial-gradient(
     circle,
-    transparent 56%,
-    rgba(255, 255, 255, 0.28) 67%,
-    rgba(217, 119, 6, 0.22) 76%,
-    rgba(28, 25, 23, 0.18) 86%,
+    transparent 58%,
+    rgba(255, 255, 255, 0.28) 70%,
+    rgba(34, 197, 94, 0.16) 82%,
     transparent 96%
   );
-  box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.18),
-    inset 0 4px 12px rgba(255, 255, 255, 0.45),
-    inset 0 -6px 14px rgba(0, 0, 0, 0.2);
-  backdrop-filter: brightness(1.04) contrast(1.03);
+  transform: translate3d(-50%, -50%, 0) scale(0.08);
   will-change: transform, opacity;
-  animation: theme-teardrop-ripple 1550ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  animation: theme-teardrop-ripple 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .theme-teardrop-wave--2 {
-  width: 150px;
-  height: 150px;
-  animation-delay: 180ms;
-  animation-duration: 1650ms;
+  width: 118px;
+  height: 118px;
+  animation-delay: 85ms;
+  animation-duration: 780ms;
 }
 
 .theme-teardrop-wave--3 {
-  width: 120px;
-  height: 120px;
-  animation-delay: 360ms;
-  animation-duration: 1750ms;
+  width: 96px;
+  height: 96px;
+  animation-delay: 170ms;
+  animation-duration: 840ms;
 }
 
 @keyframes theme-teardrop-ripple {
   0% {
-    opacity: 0.92;
-    transform: translate(-50%, -50%) scale(0.08);
+    opacity: 0.88;
+    transform: translate3d(-50%, -50%, 0) scale(0.08);
   }
-  50% {
-    opacity: 0.58;
+  55% {
+    opacity: 0.46;
   }
   100% {
     opacity: 0;
-    transform: translate(-50%, -50%) scale(11.5);
+    transform: translate3d(-50%, -50%, 0) scale(8.5);
   }
 }
 

@@ -3,6 +3,71 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-435 | 2026-12-21 | Sinkronisasi origin/IT-kantor (a97a072) ke main lokal
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push/deploy)
+- Ubah: fast-forward `main` dari `4f4cb20` ke `a97a072` (masuk fitur panduan dinamis 48 sub-modul 6 Rantai `module-guides.ts` + `CoupledModulesPanel.tsx`, animasi split/join OTP 2FA di `LoginPage.tsx`, dan transisi halaman dashboard `.dsos-page-transition` di `App.tsx` + `index.css`); seluruh progres lokal (`P-428`–`P-434` + file video & `AGENTS.md`) dipulihkan utuh tanpa konflik kode.
+- Alasan/keputusan: backup dibuat di `backup/pre-sync-a97a072-20261221`; `src/App.tsx` & `src/index.css` auto-merge bersih, dan bentrok header `progress.md` diselesaikan dengan mempertahankan entri `P-424`–`P-425` (IT-kantor) serta `P-428`–`P-434` (Alexander).
+- Verifikasi: `git diff --check` bersih, `bun run typecheck` OK, `bun run build` OK.
+- Berikutnya: siap commit & push bila diminta.
+
+## P-434 | 2026-12-21 | Ringankan animasi ganti tema (60fps) & rename Absen di Mobile Bottom Bar
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push/deploy)
+- Ubah: `src/index.css` (hapus `backdrop-filter` & multi `box-shadow` berat pada 3 cincin `.theme-teardrop-wave`, ganti ke pure GPU `translate3d` + `contain: strict` + durasi `620ms` reveal / `720–840ms` ripple dengan efek visual riak air yang sama persis), `src/App.tsx` (hapus state `themeWave` agar tidak memicu full re-render `App` saat klik tema; spawn 3 cincin secara imperatif di `document.body` + flag `data-theme-transitioning`), `src/components/se/ThreeMenuIcons3D.tsx` & `src/components/shell/GlassySidebarNavHost.tsx` (pre-warm sprite tema lawan di `requestIdleCallback` dan tunda render WebGL saat transisi tema berlangsung agar 0ms block), `src/components/mobile/MobileBottomNav.tsx` (`Absen & Call` → `Absen`).
+- Alasan/keputusan: klik ganti tema sebelumnya berat karena 3 layer raksasa `scale(11.5)` memakai `backdrop-filter` + `box-shadow` di atas `startViewTransition` sekaligus memicu re-render penuh `App` dan WebGL icon; kini tetap dengan animasi riak air dari tombol tema yang identik namun sangat ringan.
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK.
+- Berikutnya: tinjau langsung klik ganti tema & label `Absen` di `http://localhost:5173`.
+
+## P-433 | 2026-12-21 | Global Dark-Mode Card Border Sweep & Ikon 3D Three.js (Sidebar, Bottom Bar, Menu Lainnya)
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push/deploy)
+- Ubah: `package.json`/`bun.lock` (tambah `three` & `@types/three` — lazy dynamic import agar tidak membebani initial bundle), `src/components/se/ThreeMenuIcons3D.tsx` (baru: single shared offscreen `THREE.WebGLRenderer` + 19 model 3D clay-glossy prosedural + sprite cache per tema light/dark/on-dark-fab, 0% idle GPU & aman limit WebGL mobile), `src/components/mobile/MobileMoreSheet.tsx` (ikon 3D di grid 3 kolom & bagian dashboard), `src/components/mobile/MobileBottomNav.tsx` (ikon 3D di seluruh tab dock + varian terang `on-dark-fab` di center `Pipeline`), `src/components/shell/SimpleSidebarNav.tsx` & `src/components/shell/GlassySidebarNavHost.tsx` (ikon 3D lintas Simple & 58 tombol Mode Lanjutan via CSS var), `src/App.tsx` & `src/index.css` (sapu menyeluruh border terang `border-*-100/200/300`, `bg-red-50`, `border-[#BBF7D0]` di mode gelap termasuk kartu `Prioritas Perhatian`).
+- Alasan/keputusan: menghilangkan garis tepi putih/pucat pada card mode gelap dan menghadirkan ikon 3D Three.js konsisten di seluruh navigasi dengan tetap ringan (1 WebGL context & cached sprite).
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK (chunk `three` terpisah secara lazy).
+- Berikutnya: tinjau langsung di `http://localhost:5173` (desktop & mobile, mode terang & gelap).
+
+## P-432 | 2026-12-21 | Mobile Bottom Bar center Pipeline FAB (Rute #2) & Menu Lainnya cardless 3 kolom
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push/deploy)
+- Ubah: `src/components/mobile/MobileBottomNav.tsx` (urutan `Rute` di slot #2 dan `Pipeline` di slot #3 paling tengah dengan tombol menonjol `.mobile-center-fab`; pill samping otomatis fade-out saat `Pipeline` aktif; seluruh role 5-tab yang memuat `Pipeline` ikut rata tengah), `src/components/mobile/MobileMoreSheet.tsx` (hapus card pembungkus luar pada grid fitur → launcher 3 kolom bersih hanya background squircle `.mobile-icon-badge` di belakang ikon; daftar bagian dashboard non-SE dirapikan tanpa card berat), `src/index.css` (style `.mobile-center-fab` dan `.mobile-icon-badge` light & dark).
+- Alasan/keputusan: menonjolkan `Pipeline` sebagai aksi utama di tengah mobile dock, memposisikan `Rute` di nomor 2, dan menghilangkan kesan penuh/kotak berlapis pada Menu Lainnya.
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK.
+- Berikutnya: tinjau langsung di mobile viewport `http://localhost:5173` (mode siang & malam).
+
+## P-431 | 2026-12-21 | Optimasi performa Glassy Sidebar, pencerahan Light Mode & selaraskan Mobile Dock + More Sheet
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push/deploy)
+- Ubah: `src/index.css` (ringankan GPU sidebar `blur(14px)`, hapus `mask-image`, hentikan animasi `box-shadow`, `contain: layout style` di `<main>`, cerahkan Light Mode menjadi Sunlit Botanical Glass sementara Dark Mode tetap, tambah `.mobile-glass-dock`, `.mobile-dock-pill`, `.mobile-glass-sheet`, `.mobile-clay-tile`), `src/components/shell/GlassySidebarNavHost.tsx` (jeda `ResizeObserver` saat transisi 300ms + ukur via `offsetTop`/`offsetHeight` tanpa layout thrashing), `src/components/mobile/MobileBottomNav.tsx` (Floating Glass+Clay Dock + horizontal gliding active pill GPU `translate3d`), `src/components/mobile/MobileMoreSheet.tsx` (selaraskan header light/dark, permukaan sheet, tile clay, switcher, dan aksi footer).
+- Alasan/keputusan: membuat animasi buka-tutup sidebar terasa ringan & 60fps, membedakan mode siang lebih cerah vs mode malam emerald, dan menyelaraskan tampilan mobile bottom bar + menu lainnya ke tema Botanical Glass+Clay.
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK.
+- Berikutnya: tinjau langsung desktop (siang & malam, expand/collapse) serta mobile viewport di `http://localhost:5173`.
+
+## P-430 | 2026-12-21 | Botanical Green Glassmorphism + Claymorphism Sidebar (Global) & ACL .env
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push/deploy)
+- Ubah: `src/components/shell/GlassySidebarNavHost.tsx` (baru: gliding active clay-glass pill + hover frosted pill via `translate3d`, stagger index, dan portal fixed tooltip agar tidak pernah terpotong scroll), `src/index.css` (rewrite `.glassy-sidebar` dengan gradasi hijau emerald + claymorphism bevel 3D, ambient aura belakang shell `.glassy-shell-backdrop`, fixed `44px` left icon spine tanpa teleportasi, hydraulic `grid-template-rows` collapse tanpa `display: none`, collapsed simetris `79px` & `overflow-y: auto` mencegah tumpang-tindih dengan footer), `src/App.tsx` (bungkus nav dengan `GlassySidebarNavHost`, CTA bulat `44px` saat collapsed, footer card melebur ke avatar bulat bersih), `src/components/shell/SimpleSidebarNav.tsx` (label tetap ter-render, fixed icon slot, dot warna tree-branch).
+- Alasan/keputusan: memperbaiki overlap item nav dengan avatar footer pada mode minimize, menghilangkan snap `display: none` dan lompatan ikon, serta menyelaraskan animasi gliding pill dengan video referensi dalam nuansa Botanical Green glass+claymorphism.
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK; `icacls .env` terkunci ke user/SYSTEM/Administrators.
+- Berikutnya: tinjau langsung di `http://localhost:5173` (mode terang & gelap, expand/collapse, hover antar-menu) sebelum push/deploy.
+
+## P-429 | 2026-12-21 | Persiapan Midtrans Production & verifikasi Signature Secret Key webhook
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum set `.env` VPS, belum push/deploy)
+- Ubah: `server/payment-gateway.ts` (tambah `MIDTRANS_SIGNATURE_SECRET_KEY` di `MidtransConfig`/`getMidtransConfig`/`verifyMidtransSignature` dengan fallback `MIDTRANS_SERVER_KEY` dan `timingSafeEqual`), `src/components/PaymentCheckoutPage.tsx` (teks `Midtrans Simulator` → `Midtrans`), `.env.example` (placeholder Midtrans tanpa secret), `tests/payment-gateway.test.ts` (unit test `signatureSecretKey` + cek anti-bocor public config), `.env` lokal (diabaikan `.gitignore`, tanpa secret di repo/log).
+- Alasan/keputusan: dashboard Midtrans Production memisahkan `Server Key` dan `Signature Secret Key`, agar webhook `POST /api/payments/midtrans/webhook` tidak ditolak `403` saat auto-ACC (`settleInvoice` + `finalizeOnboardingAfterPayment`).
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK, unit test Midtrans di `tests/payment-gateway.test.ts` (lihat hasil terminal; tes DB `SandboxDummyPaymentAdapter` butuh PG lokal `5435`).
+- Berikutnya: set variabel Midtrans yang sama ke `.env` VPS (`chmod 600 .env`), cocokkan karakter `MIDTRANS_SIGNATURE_SECRET_KEY` (atau regenerate key karena sempat dikirim via chat/screenshot), set Payment Notification URL ke `https://developerproperti.giivepro.com/api/payments/midtrans/webhook`, rebuild backend & uji 1 transaksi kecil.
+
+## P-428 | 2026-12-21 | Sinkronisasi origin/IT-kantor (4f4cb20) ke main lokal
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push `origin/main`, belum deploy)
+- Ubah: fast-forward `main` dari `7cc3364` ke `4f4cb20` (masuk 3 commit `53e16cb`, `f07ea34`, `4f4cb20`: eskalasi & dropdown lead, Rantai 6 IT, saldo AIC IT, sembunyikan status schema devos, fix 6 blocker produksi, fix security audit, dropdown lead F70).
+- Alasan/keputusan: backup lokal dibuat di branch `backup/pre-sync-it-kantor-20261221`; 5 file lokal (`AGENTS.md`, `server/video_ad_*.py`, `server/video_flow.py`, `tests/test_video_ad_voice.py`) + `backups/` + `docs/IKLAN_VIDEO_PENYESUAIAN.md` diamankan via stash lalu dipulihkan utuh (0 overlap).
+- Verifikasi: `bun run typecheck` OK, `bun run build` OK, `bun test tests` 424 pass / 40 fail (seluruh 40 fail akibat PostgreSQL lokal `127.0.0.1:5435` tidak aktif / `ECONNREFUSED`, bukan regresi kode).
+- Berikutnya: nyalakan PostgreSQL lokal bila ingin jalankan 40 tes DB; sebelum deploy VPS verifikasi `DATABASE_URL` (`NOBYPASSRLS` + `sslmode`), `NODE_ENV=production`, `WA_ENCRYPTION_SECRET`, `PII_ENCRYPTION_SECRET`, `DUMMY_PG_WEBHOOK_SECRET`, `FLOW_API_KEY`, `CREATOR_WEBHOOK_SECRET`, dan migrasi `0068_cleanup_demo_bank_seed.sql`.
+- Catatan: ada tabrakan nomor ID di riwayat `progress.md` (`P-421`–`P-423` dari `IT-kantor` berada di atas `P-421`–`P-427` milik `main`). Entri lama dipertahankan apa adanya.
+
 ## P-425 | 2026-12-21 | Animasi Split/Join OTP Login & Transisi Halaman Dashboard (cubic-bezier(.65,0,.2,1))
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

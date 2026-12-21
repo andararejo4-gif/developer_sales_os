@@ -41,10 +41,57 @@ describe('Midtrans Payment Gateway Adapter & Webhook Security', () => {
     expect(mapMidtransStatus('refund')).toBe('REFUNDED');
   });
 
-  it('membaca konfigurasi Midtrans Sandbox dari environment tanpa membocorkan serverKey', () => {
+  it('memvalidasi signature webhook memakai MIDTRANS_SIGNATURE_SECRET_KEY atau fallback serverKey', () => {
+    const serverKey = 'Mid-server-ApiKeyOnly';
+    const signatureSecretKey = 'Mid-server-WebhookSecret';
+    const orderId = 'INV-MID-TEST-02';
+    const statusCode = '200';
+    const grossAmount = '10000.00';
+    const sigFromSecret = crypto
+      .createHash('sha512')
+      .update(`${orderId}${statusCode}${grossAmount}${signatureSecretKey}`)
+      .digest('hex');
+    const sigFromServer = crypto
+      .createHash('sha512')
+      .update(`${orderId}${statusCode}${grossAmount}${serverKey}`)
+      .digest('hex');
+
+    expect(
+      verifyMidtransSignature({
+        orderId,
+        statusCode,
+        grossAmount,
+        signatureKey: sigFromSecret,
+        serverKey,
+        signatureSecretKey,
+      })
+    ).toBe(true);
+    expect(
+      verifyMidtransSignature({
+        orderId,
+        statusCode,
+        grossAmount,
+        signatureKey: sigFromServer,
+        serverKey,
+        signatureSecretKey,
+      })
+    ).toBe(true);
+    expect(
+      verifyMidtransSignature({
+        orderId,
+        statusCode,
+        grossAmount,
+        signatureKey: sigFromSecret,
+        serverKey,
+      })
+    ).toBe(false);
+  });
+
+  it('membaca konfigurasi Midtrans dari environment tanpa membocorkan serverKey atau signatureSecretKey', () => {
     const pub = getMidtransPublicConfig();
     expect(['MIDTRANS_SANDBOX', 'MIDTRANS_PRODUCTION', 'SANDBOX_DUMMY_PG']).toContain(pub.provider);
     expect((pub as any).serverKey).toBeUndefined();
+    expect((pub as any).signatureSecretKey).toBeUndefined();
   });
 });
 

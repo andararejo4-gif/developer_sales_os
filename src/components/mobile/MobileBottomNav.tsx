@@ -15,6 +15,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { SeNavIcon } from '../se/SeMenuIcons';
+import { ThreeMenuIcon3D } from '../se/ThreeMenuIcons3D';
 
 export type MobileNavTab =
   | 'dashboard'
@@ -53,8 +54,8 @@ const DEFAULT_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'jalur', label: 'Jalur Proyek', icon: Layers },
-  { id: 'riset', label: 'Riset Pasar', icon: Compass },
   { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'riset', label: 'Riset Pasar', icon: Compass },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -64,9 +65,9 @@ const SE_NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { id: 'pipeline', label: 'Pipeline', icon: Users },
   { id: 'rute', label: 'Rute', icon: MapPin },
-  { id: 'lapangan', label: 'Absen & Call', icon: PhoneCall },
+  { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'lapangan', label: 'Absen', icon: PhoneCall },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -76,9 +77,9 @@ const SE_SIMPLE_NAV_ITEMS: {
   icon: React.ComponentType<{ className?: string }>;
 }[] = [
   { id: 'today', label: 'Beranda', icon: LayoutDashboard },
-  { id: 'lapangan', label: 'Absen', icon: Camera },
+  { id: 'rute', label: 'Rute', icon: MapPin },
   { id: 'pipeline', label: 'Pipeline', icon: Users },
-  { id: 'kinerja_se', label: 'Laporan', icon: TrendingUp },
+  { id: 'lapangan', label: 'Absen', icon: Camera },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -89,8 +90,8 @@ const TL_SIMPLE_NAV_ITEMS: {
 }[] = [
   { id: 'today', label: 'Beranda', icon: LayoutDashboard },
   { id: 'lapangan', label: 'Absen', icon: Camera },
-  { id: 'kinerja_se', label: 'Tim', icon: TrendingUp },
   { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'kinerja_se', label: 'Tim', icon: TrendingUp },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -101,8 +102,8 @@ const SM_SIMPLE_NAV_ITEMS: {
 }[] = [
   { id: 'today', label: 'Dasbor', icon: LayoutDashboard },
   { id: 'kinerja_se', label: 'Tim', icon: Users },
-  { id: 'komisi', label: 'Komisi', icon: ReceiptText },
   { id: 'pipeline', label: 'Pipeline', icon: TrendingUp },
+  { id: 'komisi', label: 'Komisi', icon: ReceiptText },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -122,8 +123,8 @@ const SALES_PARTNER_NAV_ITEMS: {
 }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'kb', label: 'Brosur', icon: Database },
-  { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
   { id: 'pipeline', label: 'Pipeline', icon: Users },
+  { id: 'surat_cinta', label: 'Surat Cinta', icon: HeartHandshake },
   { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
 ];
 
@@ -234,22 +235,78 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       : navItems.length === 4
       ? 'grid-cols-4'
       : 'grid-cols-5';
+  const activeIndex = navItems.findIndex((item) =>
+    item.id === 'lainnya'
+      ? isMoreOpen || isOtherViewActive
+      : !isMoreOpen && !isOtherViewActive && activeTab === item.id
+  );
+  const centerIndex = navItems.length === 5 ? 2 : -1;
+  const hasCenterHighlight = centerIndex >= 0 && navItems[centerIndex]?.id === 'pipeline';
+  const isCenterActive = hasCenterHighlight && activeIndex === centerIndex;
+
   return (
     <nav
       aria-label="Navigasi Bawah Mobile"
-      className={`fixed inset-x-0 bottom-0 z-30 md:hidden border-t pb-[calc(0.45rem+env(safe-area-inset-bottom))] ${
+      className={`fixed z-30 md:hidden overflow-visible ${
         forestRoleTheme
-          ? 'se-glass-bar pt-1.5 shadow-[0_-10px_28px_rgba(14,41,26,0.10)]'
-          : 'bg-white border-warmborder'
+          ? 'inset-x-3 bottom-[max(0.5rem,env(safe-area-inset-bottom))] rounded-[28px] mobile-glass-dock p-1.5'
+          : 'inset-x-0 bottom-0 border-t pb-[calc(0.45rem+env(safe-area-inset-bottom))] bg-white border-warmborder'
       }`}
     >
-      <div className={`grid ${gridColsClass} ${forestRoleTheme ? 'min-h-[58px]' : 'min-h-[64px]'} max-w-lg mx-auto px-1.5`}>
-        {navItems.map((item) => {
+      <div className={`relative grid ${gridColsClass} ${forestRoleTheme ? 'min-h-[56px]' : 'min-h-[64px]'} max-w-lg mx-auto ${forestRoleTheme ? '' : 'px-1.5'}`}>
+        {/* Gliding horizontal Clay+Glass active pill for side tabs (fades out cleanly when center FAB is active) */}
+        {forestRoleTheme && activeIndex >= 0 && (
+          <span
+            aria-hidden="true"
+            className="mobile-dock-pill"
+            style={{
+              width: `calc(${100 / navItems.length}% - 4px)`,
+              opacity: isCenterActive ? 0 : 1,
+              transform: `translate3d(calc(${activeIndex * 100}% + ${activeIndex * 4 + 2}px), 0, 0)`,
+            }}
+          />
+        )}
+
+        {navItems.map((item, idx) => {
           const Icon = item.icon;
           const isActive =
             item.id === 'lainnya'
               ? isMoreOpen || isOtherViewActive
               : !isMoreOpen && !isOtherViewActive && activeTab === item.id;
+
+          if (forestRoleTheme && hasCenterHighlight && idx === centerIndex) {
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectTab(item.id)}
+                aria-current={isActive ? 'page' : undefined}
+                aria-label={item.label}
+                className="relative z-20 group flex flex-col items-center justify-end gap-0.5 min-h-[52px] min-w-[54px] pb-0.5 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] rounded-2xl active:scale-95 transition-transform"
+              >
+                <span
+                  className="mobile-center-fab"
+                  data-active={isActive ? 'true' : 'false'}
+                >
+                  <ThreeMenuIcon3D
+                    name={item.id}
+                    variant="on-dark-fab"
+                    className="size-[31px] shrink-0"
+                    fallback={<SeNavIcon tab={item.id} active={true} className="size-[24px] shrink-0" />}
+                  />
+                </span>
+                <span
+                  className={`text-[10.5px] leading-none tracking-tight truncate max-w-full mt-0.5 ${
+                    isActive
+                      ? 'font-black text-[#14532D] dark:text-[#86EFAC]'
+                      : 'font-extrabold text-[#166534] dark:text-[#A7F3D0]'
+                  }`}
+                >
+                  {item.label}
+                </span>
+              </button>
+            );
+          }
 
           if (forestRoleTheme) {
             return (
@@ -260,22 +317,26 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
                 aria-current={isActive && item.id !== 'lainnya' ? 'page' : undefined}
                 aria-expanded={item.id === 'lainnya' ? isMoreOpen : undefined}
                 aria-controls={item.id === 'lainnya' ? 'mobile-more-sheet' : undefined}
-                className="group flex flex-col items-center justify-center gap-1 min-h-[52px] min-w-[48px] px-0.5 rounded-2xl transition active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+                className="relative z-10 group flex flex-col items-center justify-center gap-0.5 min-h-[52px] min-w-[44px] px-0.5 rounded-[22px] transition-transform duration-150 active:scale-95 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
               >
                 <span
-                  className={`flex h-8 w-12 items-center justify-center rounded-full transition-colors duration-200 ${
+                  className={`flex h-7 w-10 items-center justify-center rounded-full transition-transform duration-200 ${
                     isActive
-                      ? 'bg-[#C6F3D5] text-[#0E291A] dark:bg-[#225438] dark:text-[#ECFDF3]'
-                      : 'text-[#355943] group-active:bg-[#143321]/10 dark:text-[#A8C4B2]'
+                      ? 'text-[#0B2918] dark:text-[#ECFDF3] scale-110'
+                      : 'text-[#28543B] dark:text-[#9CBBA8]'
                   }`}
                 >
-                  <SeNavIcon tab={item.id} active={isActive} className="size-[21px] shrink-0" />
+                  <ThreeMenuIcon3D
+                    name={item.id}
+                    className="size-[26px] shrink-0"
+                    fallback={<SeNavIcon tab={item.id} active={isActive} className="size-[20px] shrink-0" />}
+                  />
                 </span>
                 <span
-                  className={`text-[11px] leading-none tracking-tight truncate max-w-full ${
+                  className={`text-[10.5px] leading-none tracking-tight truncate max-w-full transition-colors duration-200 ${
                     isActive
-                      ? 'font-extrabold text-[#0E291A] dark:text-[#ECFDF3]'
-                      : 'font-semibold text-[#3B5E49] dark:text-[#9CB4A3]'
+                      ? 'font-extrabold text-[#0B2918] dark:text-[#ECFDF3]'
+                      : 'font-semibold text-[#2E5740] dark:text-[#9CB4A3]'
                   }`}
                 >
                   {item.label}

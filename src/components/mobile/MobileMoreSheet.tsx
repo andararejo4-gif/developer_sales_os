@@ -36,6 +36,7 @@ import type { RoleKey, UserProfile } from '../../data';
 import type { CompanyProject } from '../../lib/projects/projects-data';
 import { formatRoleDisplay } from '../../lib/ux/labels';
 import { SeMoreIcon } from '../se/SeMenuIcons';
+import { ThreeMenuIcon3D } from '../se/ThreeMenuIcons3D';
 import { CustomDropdown } from '../ui/CustomDropdown';
 
 export interface MobileMoreActions {
@@ -266,16 +267,16 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
       <div
         onClick={onClose}
         aria-hidden="true"
-        className={`fixed inset-0 transition-opacity ${
-          isSeMenu ? 'bg-[#0E291A]/48' : 'bg-espresso/60'
+        className={`fixed inset-0 mobile-sheet-backdrop ${
+          isSeMenu ? 'bg-[#091c12]/48 backdrop-blur-[2px]' : 'bg-espresso/60'
         }`}
       />
 
-      {/* Bottom-to-Top Sheet (Nexa mint gradient 2-col grid for SE) */}
+      {/* Bottom-to-Top Botanical Glass + Clay Sheet */}
       <div
         className={`relative z-10 w-full flex flex-col overflow-hidden ${
           isSeMenu
-            ? 'h-[74dvh] max-h-[80dvh] rounded-t-[32px] se-more-sheet-surface se-sheet-up shadow-[0_-18px_48px_rgba(14,41,26,0.22)] border-t border-[#143321]/10'
+            ? 'h-[76dvh] max-h-[82dvh] rounded-t-[32px] mobile-glass-sheet se-sheet-up'
             : 'h-[92dvh] bg-white rounded-t-3xl border-t border-warmborder animate-in slide-in-from-bottom duration-200'
         }`}
       >
@@ -283,13 +284,13 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
         <div
           className={`shrink-0 pt-2.5 pb-3 px-5 ${
             isSeMenu
-              ? 'border-b border-[#143321]/8 bg-white/80'
+              ? 'mobile-glass-sheet-header'
               : 'border-b border-warmborder bg-white'
           }`}
         >
           <div
             className={`w-12 h-1.5 rounded-full mx-auto mb-3 ${
-              isSeMenu ? 'bg-[#143321]/18' : 'bg-warmborder'
+              isSeMenu ? 'bg-emerald-900/20 dark:bg-emerald-300/28' : 'bg-warmborder'
             }`}
             aria-hidden="true"
           />
@@ -302,7 +303,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               >
                 Menu Lainnya
               </h2>
-              <p className="text-xs text-warmmuted truncate">
+              <p className="text-xs text-[#1f5135]/75 dark:text-[#9cb4a3] truncate">
                 {user.name} · {user.roleLabel}
               </p>
             </div>
@@ -311,13 +312,13 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               type="button"
               onClick={onClose}
               aria-label="Tutup menu lainnya"
-              className={`size-11 flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95 ${
+              className={`size-10 flex items-center justify-center shrink-0 cursor-pointer transition active:scale-95 ${
                 isSeMenu
-                  ? 'rounded-full bg-[#EBF4EE] text-[#143321] hover:bg-[#DCFCE7] dark:bg-[#1E3528] dark:text-[#EDF5EE]'
+                  ? 'rounded-full mobile-clay-tile text-[#0e291a] dark:text-[#ecfdf3]'
                   : 'rounded-xl bg-sandstone hover:bg-warmborder text-espresso'
               }`}
             >
-              <X className="size-5" aria-hidden="true" />
+              <X className="size-4.5" aria-hidden="true" />
             </button>
           </div>
         </div>
@@ -329,7 +330,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
         >
           {/* Universal Project Selector Mobile (Disembunyikan untuk SE & Superadmin Platform) */}
           {!isPlatformSuperadmin && role !== 'SE' && projects && projects.length > 0 && onSelectProject ? (
-            <div className="p-3 rounded-2xl bg-sandstone border border-warmborder">
+            <div className="p-3 rounded-2xl mobile-clay-tile">
               <label className="block text-[10px] font-extrabold uppercase tracking-wider text-warmmuted mb-1.5">
                 Pilih Proyek Aktif
               </label>
@@ -368,7 +369,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2">
                 Bagian Dashboard {formatRoleDisplay(role)}
               </p>
-              <div className="space-y-2">
+              <div className="divide-y divide-emerald-900/8 dark:divide-emerald-300/12">
                 {roleSectionItems[role].map((item) => {
                   const Icon = item.icon;
                   const sectionId = (item.href || '').replace(/^#/, '');
@@ -386,10 +387,14 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
                           }
                         }
                       }}
-                      className="w-full flex items-center gap-3 min-h-[52px] px-3.5 py-2.5 rounded-2xl bg-sandstone/60 border border-warmborder active:bg-sandstone text-left transition-colors cursor-pointer"
+                      className="group w-full flex items-center gap-3.5 min-h-[54px] py-2.5 px-1 text-left cursor-pointer active:opacity-80 transition-opacity"
                     >
-                      <div className="size-10 rounded-xl bg-white border border-warmborder flex items-center justify-center text-terracotta shrink-0">
-                        <Icon className="size-5" />
+                      <div className="size-10 rounded-[14px] mobile-icon-badge flex items-center justify-center text-[#14532d] dark:text-[#86efac] shrink-0 group-active:scale-95">
+                        <ThreeMenuIcon3D
+                          name={item.label}
+                          className="size-7"
+                          fallback={<Icon className="size-[19px]" />}
+                        />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="text-sm font-bold text-espresso truncate">{item.label}</p>
@@ -405,41 +410,34 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
             </section>
           )}
 
-          {/* Bagian 2: Menu Pemasaran & Operasional Proyek */}
+          {/* Bagian 2: Menu Pemasaran & Operasional Proyek — Cardless 3-col App Launcher */}
           <section>
-            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-2.5">
+            <p className="px-1 text-[11px] font-bold uppercase tracking-wider text-warmmuted mb-3.5">
               {role === 'SE' ? 'Akses Cepat Semua Fitur SE' : 'Modul & Operasional Proyek'}
             </p>
             {isSeMenu ? (
-              <div className="grid grid-cols-2 gap-2.5">
+              <div className="grid grid-cols-3 gap-x-2.5 gap-y-5">
                 {projectMenuItems.map((item) => {
                   return (
                     <button
                       key={item.label}
                       type="button"
                       onClick={() => runAction(item.onClick)}
-                      className="se-clay-tile rounded-2xl px-3 py-3.5 flex flex-col items-center justify-center gap-2 text-center transition active:scale-[0.97] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D]"
+                      className="group flex flex-col items-center justify-start gap-2 text-center cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#15803D] rounded-2xl py-0.5"
                     >
                       <span
-                        className={`flex size-12 items-center justify-center rounded-2xl ring-1 ring-[#143321]/8 ${
-                          item.tone === 'amber'
-                            ? 'bg-amber-50 dark:bg-amber-950/50'
-                            : item.tone === 'terracotta'
-                            ? 'bg-[#DCFCE7]/85 dark:bg-[#1E3B2B]'
-                            : 'bg-[#EBF4EE] dark:bg-[#1A3325]'
+                        className={`flex size-14 items-center justify-center rounded-[20px] mobile-icon-badge group-active:scale-92 ${
+                          item.tone === 'amber' ? 'mobile-icon-badge-amber' : ''
                         }`}
                       >
-                        <SeMoreIcon label={item.label} className="size-7" />
+                        <ThreeMenuIcon3D
+                          name={item.label}
+                          className="size-10"
+                          fallback={<SeMoreIcon label={item.label} className="size-7" />}
+                        />
                       </span>
-                      <span className="min-w-0 w-full">
-                        <span className="block text-xs font-extrabold text-espresso truncate">
-                          {item.label}
-                        </span>
-                        {item.subtitle ? (
-                          <span className="mt-0.5 block text-[10px] leading-tight text-warmmuted truncate">
-                            {item.subtitle}
-                          </span>
-                        ) : null}
+                      <span className="w-full px-0.5 text-[11.5px] font-bold leading-snug text-espresso line-clamp-2">
+                        {item.label}
                       </span>
                     </button>
                   );
@@ -493,7 +491,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               <button
                 type="button"
                 onClick={() => runAction(actions.onGoHomepage)}
-                className="min-h-[48px] px-3 rounded-2xl bg-sandstone border border-warmborder text-xs font-bold text-espresso flex items-center justify-center gap-2 active:bg-warmborder cursor-pointer"
+                className="min-h-[48px] px-3 rounded-2xl mobile-clay-tile text-xs font-bold text-espresso flex items-center justify-center gap-2 cursor-pointer"
               >
                 <ArrowLeft className="size-4" />
                 <span>Beranda Publik</span>
@@ -501,7 +499,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
               <button
                 type="button"
                 onClick={() => runAction(actions.onLogout)}
-                className="min-h-[48px] px-3 rounded-2xl bg-rose-600 hover:bg-rose-700 border border-rose-500 text-xs font-bold text-white flex items-center justify-center gap-2 active:bg-rose-800 shadow-xs cursor-pointer"
+                className="min-h-[48px] px-3 rounded-2xl bg-gradient-to-b from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 border border-rose-400/70 text-xs font-bold text-white flex items-center justify-center gap-2 active:scale-[0.97] shadow-sm cursor-pointer transition-transform"
               >
                 <LogOut className="size-4" />
                 <span>Keluar</span>
