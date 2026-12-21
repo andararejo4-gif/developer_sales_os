@@ -27,7 +27,7 @@ export const TAB_DETAIL_GUIDES: Record<string, TabDetailGuide> = {
       'Terhubung ke Digital Marketing, Bank Konten terverifikasi, status Booking/Opt-out Pipeline (agar pembeli yang sudah lunas/opt-out tidak dibombardir iklan), dan skor SLA tim.',
   },
   R4_OTOMASI: {
-    title: 'R4 Otomasi — Produksi Massal, Multi-Web & Reaktivasi Lead',
+    title: 'Otomasi Lanjutan — Produksi Massal, Multi-Web & Reaktivasi Lead',
     summary:
       'Menjalankan variasi kreatif massal (Bulk Creative), sinkronisasi halaman publik multi-proyek, alokasi budget lintas proyek, kualifikasi panggilan suara, serta reaktivasi prospek lama secara berizin.',
     syncRule:

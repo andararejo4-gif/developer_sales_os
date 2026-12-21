@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { CheckCircle2, Clock, RefreshCw, XCircle } from 'lucide-react';
-import { APPROVAL_TYPE_LABELS } from '../../lib/ux/labels';
+import { CheckCircle2, Clock, RefreshCw, ShieldAlert, XCircle } from 'lucide-react';
+import { APPROVAL_TYPE_LABELS, formatEscalationJenis, formatHumanLabel } from '../../lib/ux/labels';
+import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface ApprovalItem {
   id: string;
@@ -14,6 +15,19 @@ interface ApprovalItem {
   status: string;
   expiresAt: string | null;
   createdAt: string | null;
+}
+
+interface EscalationRow {
+  id: string;
+  jenis?: string;
+  pembeli?: string;
+  unit?: string;
+  proyek?: string;
+  nilai?: string;
+  rekomendasi_ai?: string;
+  requested_by?: string;
+  status?: string;
+  created_at?: string;
 }
 
 interface ApprovalsInboxPageProps {
@@ -41,6 +55,7 @@ function ringkasPayload(payload: Record<string, any>): string {
 
 export function ApprovalsInboxPage({ canDecide, onToast }: ApprovalsInboxPageProps) {
   const [items, setItems] = useState<ApprovalItem[]>([]);
+  const [escalations, setEscalations] = useState<EscalationRow[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,10 +64,19 @@ export function ApprovalsInboxPage({ canDecide, onToast }: ApprovalsInboxPagePro
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/approvals');
-      const json = await res.json();
-      if (!res.ok || !json?.ok) throw new Error(json?.error || 'Gagal memuat');
-      setItems(Array.isArray(json.approvals) ? json.approvals : []);
+      const token = loadAuthSession()?.token;
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      const [appRes, escRes] = await Promise.all([
+        fetch('/api/approvals', { credentials: 'include', headers }),
+        fetch('/api/escalations', { credentials: 'include', headers }),
+      ]);
+      const appJson = await appRes.json();
+      if (!appRes.ok || !appJson?.ok) throw new Error(appJson?.error || 'Gagal memuat');
+      setItems(Array.isArray(appJson.approvals) ? appJson.approvals : []);
+      if (escRes.ok) {
+        const escJson = await escRes.json();
+        setEscalations(Array.isArray(escJson?.escalations) ? escJson.escalations : []);
+      }
     } catch {
       setError('Daftar persetujuan belum bisa dimuat.');
       setItems([]);
@@ -64,6 +88,37 @@ export function ApprovalsInboxPage({ canDecide, onToast }: ApprovalsInboxPagePro
   useEffect(() => {
     void load();
   }, [load]);
+
+  const decideEscalation = async (id: string, status: 'Disetujui' | 'Ditolak' | 'Menunggu Review') => {
+    setBusyId(id);
+    try {
+      const token = loadAuthSession()?.token;
+      const res = await fetch('/api/escalations', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ id, status }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        onToast(json?.error || 'Gagal memperbarui status eskalasi.');
+        return;
+      }
+      onToast(
+        status === 'Menunggu Review'
+          ? 'Eskalasi dibuka kembali untuk Review Ulang.'
+          : `Eskalasi ${status}.`
+      );
+      await load();
+    } catch {
+      onToast('Tidak bisa menghubungi server. Coba lagi.');
+    } finally {
+      setBusyId(null);
+    }
+  };
 
   const approve = async (item: ApprovalItem) => {
     setBusyId(item.id);
@@ -163,7 +218,7 @@ export function ApprovalsInboxPage({ canDecide, onToast }: ApprovalsInboxPagePro
                     </span>
                   )}
                 </div>
-                <p className="text-sm font-bold text-espresso mt-1.5">{item.resourceType || 'Pengajuan'} · {item.resourceId || '-'}</p>
+                <p className="text-sm font-bold text-espresso mt-1.5">{formatHumanLabel(item.resourceType) || 'Pengajuan'} · {item.resourceId || '-'}</p>
                 <p className="text-[11px] text-warmmuted mt-0.5 leading-snug">{ringkasPayload(item.payload)}</p>
                 <p className="text-[10px] text-warmmuted mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span>Diajukan: {item.requestedBy || '-'}</span>
@@ -197,6 +252,108 @@ export function ApprovalsInboxPage({ canDecide, onToast }: ApprovalsInboxPagePro
             </div>
           </div>
         ))}
+      </div>
+
+      {/* Eskalasi Diskon / Refund (dari SE / Admin ke SM & Direksi) */}
+      <div className="pt-3 border-t border-warmborder space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <ShieldAlert className="size-4 text-amber-600 shrink-0" />
+            <div>
+              <h3 className="text-sm font-bold text-espresso">
+                Eskalasi Diskon, Refund &amp; Keringanan ({escalations.length})
+              </h3>
+              <p className="text-[11px] text-warmmuted">
+                Pengajuan dari SE/Admin yang diteruskan ke SM &amp; Direksi dan tercatat di Audit Log.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {escalations.length === 0 ? (
+          <div className="rounded-xl border border-warmborder bg-white p-4 text-xs text-warmmuted text-center">
+            Belum ada pengajuan eskalasi diskon atau refund.
+          </div>
+        ) : (
+          <div className="space-y-2.5">
+            {escalations.map((esc) => {
+              const st = String(esc.status || 'Menunggu Review');
+              const isPending = st === 'Menunggu Review';
+              return (
+                <div
+                  key={esc.id}
+                  className="rounded-2xl border border-warmborder bg-white p-4 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200">
+                        {formatEscalationJenis(esc.jenis)}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-2 py-0.5 rounded ${
+                          st === 'Disetujui'
+                            ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                            : st === 'Ditolak'
+                            ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                            : 'bg-sandstone text-espresso'
+                        }`}
+                      >
+                        {st}
+                      </span>
+                    </div>
+                    <p className="text-sm font-bold text-espresso">
+                      {esc.pembeli || '-'} · Unit {esc.unit || '-'}
+                      {esc.proyek ? ` (${esc.proyek})` : ''}
+                    </p>
+                    <p className="text-xs font-semibold text-espresso">
+                      {esc.nilai || '-'}
+                    </p>
+                    <p className="text-[11px] text-warmmuted leading-snug">
+                      {esc.rekomendasi_ai || 'Menunggu evaluasi margin oleh SM / Direksi.'}
+                    </p>
+                    <p className="text-[10px] text-warmmuted">
+                      Diajukan oleh: {esc.requested_by || '-'} · {formatWaktu(esc.created_at || null)}
+                    </p>
+                  </div>
+
+                  {canDecide && (
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      {isPending ? (
+                        <>
+                          <button
+                            type="button"
+                            disabled={busyId === esc.id}
+                            onClick={() => void decideEscalation(esc.id, 'Disetujui')}
+                            className="h-9 px-3.5 rounded-xl bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-emerald-700 disabled:opacity-60 cursor-pointer"
+                          >
+                            <CheckCircle2 className="size-3.5" /> Setujui
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === esc.id}
+                            onClick={() => void decideEscalation(esc.id, 'Ditolak')}
+                            className="h-9 px-3.5 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-semibold flex items-center gap-1.5 hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
+                          >
+                            <XCircle className="size-3.5" /> Tolak
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyId === esc.id}
+                          onClick={() => void decideEscalation(esc.id, 'Menunggu Review')}
+                          className="h-9 px-3 rounded-xl border border-warmborder bg-white text-espresso text-xs font-semibold hover:bg-sandstone disabled:opacity-60 cursor-pointer"
+                        >
+                          Review Ulang
+                        </button>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
     </div>
   );

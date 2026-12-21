@@ -9,45 +9,60 @@ import {
 } from 'lucide-react';
 import type { PortfolioForecastItem } from '../lib/foundations/r3-r4-contracts';
 
-interface ExecutiveControlTowerPageProps {
-  userRole?: string;
+export interface ControlTowerProjectInput {
+  id: string;
+  nama: string;
+  tipe?: string;
+  lokasi?: string;
+  totalUnit: number;
+  unitTerjual: number;
+  unitBooking?: number;
+  unitHold?: number;
+  targetNetSales?: number;
+  aktualOmzet: number;
+  targetOmzet?: number;
 }
 
-export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps> = () => {
-  const [projects] = useState<PortfolioForecastItem[]>([
-    {
-      projectId: 'the-park-sukoharjo',
-      projectName: 'The Park Townhouse Sukoharjo',
-      totalUnits: 45,
-      soldUnits: 28,
-      targetClosingMonth: 4,
-      projectedRevenueMonth: 2800000000,
-      cancellationRiskPercent: 3.5,
-      clusterHealth: 'EXCELLENT',
-    },
-    {
-      projectId: 'griya-melati-asri',
-      projectName: 'Griya Melati Asri Sukoharjo',
-      totalUnits: 60,
-      soldUnits: 42,
-      targetClosingMonth: 6,
-      projectedRevenueMonth: 3400000000,
-      cancellationRiskPercent: 5.0,
-      clusterHealth: 'STABLE',
-    },
-    {
-      projectId: 'grand-residence-solo',
-      projectName: 'Grand Solo Residence (Fase 2)',
-      totalUnits: 80,
-      soldUnits: 31,
-      targetClosingMonth: 5,
-      projectedRevenueMonth: 2900000000,
-      cancellationRiskPercent: 8.2,
-      clusterHealth: 'NEEDS_ATTENTION',
-    },
-  ]);
+interface ExecutiveControlTowerPageProps {
+  userRole?: string;
+  portfolioProjects?: ControlTowerProjectInput[];
+}
 
+export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps> = ({
+  portfolioProjects = [],
+}) => {
+  const [selectedProjectId, setSelectedProjectId] = useState<string>('ALL');
   const [toast, setToast] = useState<string | null>(null);
+
+  const allProjects: PortfolioForecastItem[] = portfolioProjects.map((p) => {
+    const totalUnits = Math.max(0, Number(p.totalUnit || 0));
+    const soldUnits = Math.max(0, Number(p.unitTerjual || 0));
+    const bookedUnits = Math.max(0, Number(p.unitBooking || 0));
+    const holdUnits = Math.max(0, Number(p.unitHold || 0));
+    const absorptionPct = totalUnits > 0 ? (soldUnits / totalUnits) * 100 : 0;
+    const cancelRisk =
+      soldUnits + bookedUnits > 0
+        ? Number((((holdUnits + bookedUnits * 0.15) / Math.max(1, soldUnits + bookedUnits + holdUnits)) * 100).toFixed(1))
+        : 0;
+    const clusterHealth: PortfolioForecastItem['clusterHealth'] =
+      absorptionPct >= 50 ? 'EXCELLENT' : absorptionPct >= 20 ? 'STABLE' : 'NEEDS_ATTENTION';
+
+    return {
+      projectId: p.id,
+      projectName: p.nama,
+      totalUnits,
+      soldUnits,
+      targetClosingMonth: Math.max(1, Number(p.targetNetSales || Math.ceil(totalUnits * 0.2))),
+      projectedRevenueMonth: Math.max(0, Number(p.aktualOmzet || p.targetOmzet || 0)),
+      cancellationRiskPercent: cancelRisk,
+      clusterHealth,
+    };
+  });
+
+  const projects =
+    selectedProjectId === 'ALL'
+      ? allProjects
+      : allProjects.filter((p) => p.projectId === selectedProjectId);
 
   const showToastMsg = (msg: string) => {
     setToast(msg);
@@ -57,7 +72,12 @@ export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps>
   const totalPortfolioUnits = projects.reduce((acc, p) => acc + p.totalUnits, 0);
   const totalPortfolioSold = projects.reduce((acc, p) => acc + p.soldUnits, 0);
   const totalProjectedRevenue = projects.reduce((acc, p) => acc + p.projectedRevenueMonth, 0);
-  const overallAbsorption = ((totalPortfolioSold / totalPortfolioUnits) * 100).toFixed(1);
+  const overallAbsorption =
+    totalPortfolioUnits > 0 ? ((totalPortfolioSold / totalPortfolioUnits) * 100).toFixed(1) : '0.0';
+  const avgCancelRisk =
+    projects.length > 0
+      ? (projects.reduce((acc, p) => acc + p.cancellationRiskPercent, 0) / projects.length).toFixed(1)
+      : '0.0';
 
   return (
     <div className="space-y-6 pb-20 md:pb-8">
@@ -73,20 +93,33 @@ export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps>
                 <h1 className="text-base sm:text-lg font-bold text-espresso">
                   Control Tower Eksekutif Portofolio
                 </h1>
-                <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-sandstone text-espresso/80 border border-warmborder">
-                  Fondasi R4 &middot; F90 &amp; F88
-                </span>
               </div>
               <p className="text-xs text-warmmuted mt-0.5">
-                Konsolidasi Seluruh Proyek &middot; Cashflow Real-Time &middot; Mitigasi Pembatalan Konsumen
+                Konsolidasi Seluruh Proyek Developer &middot; Cashflow Real-Time &middot; Mitigasi Pembatalan Konsumen
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter proyek Control Tower"
+              value={selectedProjectId}
+              onChange={(e) => setSelectedProjectId(e.target.value)}
+              className="h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso text-xs font-medium cursor-pointer"
+            >
+              <option value="ALL">Semua Proyek ({allProjects.length})</option>
+              {allProjects.map((p) => (
+                <option key={p.projectId} value={p.projectId}>
+                  {p.projectName}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
-              onClick={() => showToastMsg('Mengekspor laporan konsolidasi eksekutif ke PDF resmi...')}
+              onClick={() => {
+                showToastMsg('Menyiapkan cetak / ekspor PDF ringkasan eksekutif...');
+                window.setTimeout(() => window.print(), 120);
+              }}
               className="h-9 px-3.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone text-espresso text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
             >
               <Download className="size-3.5 text-warmmuted" />
@@ -127,7 +160,7 @@ export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps>
         <div className="bg-white border border-warmborder rounded-xl p-4">
           <span className="text-[11px] text-warmmuted block">Rata-rata Risiko Batal</span>
           <span className="text-xl font-bold text-terracotta mt-1 block tabular-nums">
-            5.5% <span className="text-xs font-normal text-olive font-medium">(Terkendali)</span>
+            {avgCancelRisk}% <span className="text-xs font-normal text-olive font-medium">({Number(avgCancelRisk) <= 6 ? 'Terkendali' : 'Perlu Perhatian'})</span>
           </span>
         </div>
       </div>
@@ -153,8 +186,15 @@ export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps>
               </tr>
             </thead>
             <tbody className="divide-y divide-warmborder">
-              {projects.map((proj) => {
-                const absorption = ((proj.soldUnits / proj.totalUnits) * 100).toFixed(0);
+              {projects.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-8 px-4 text-center text-warmmuted">
+                    Belum ada proyek aktif yang terdaftar untuk developer ini.
+                  </td>
+                </tr>
+              ) : (
+                projects.map((proj) => {
+                  const absorption = proj.totalUnits > 0 ? ((proj.soldUnits / proj.totalUnits) * 100).toFixed(0) : '0';
                 return (
                   <tr key={proj.projectId} className="hover:bg-sandstone/20 transition-colors">
                     <td className="py-3 px-4">
@@ -218,7 +258,8 @@ export const ExecutiveControlTowerPage: React.FC<ExecutiveControlTowerPageProps>
                     </td>
                   </tr>
                 );
-              })}
+                })
+              )}
             </tbody>
           </table>
         </div>

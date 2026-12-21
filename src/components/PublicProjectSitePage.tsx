@@ -298,6 +298,30 @@ export function PublicProjectSitePage({ slug }: { slug: string }) {
           <p className="mt-4 max-w-2xl text-sm text-white/80">{heroPriceText}</p>
         </section>
 
+        {/* Peta Lokasi Proyek */}
+        <section className="rounded-2xl border border-[#E5DED4] bg-white p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-base sm:text-lg font-bold flex items-center gap-2">
+              <MapPin className="h-4 w-4 text-[#0F8B5D]" />
+              <span>Peta Lokasi Proyek</span>
+            </h3>
+            <span className="text-xs text-[#6B5E53]">
+              {site?.location || site?.projectName || 'Lokasi Proyek'}
+            </span>
+          </div>
+          <div className="overflow-hidden rounded-xl border border-[#E5DED4] bg-[#F5F1EB]">
+            <iframe
+              title={`Peta lokasi ${site?.projectName || 'Proyek'}`}
+              src={`https://maps.google.com/maps?q=${encodeURIComponent(
+                [site?.projectName, site?.location].filter(Boolean).join(', ') || 'Indonesia'
+              )}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
+              className="h-60 w-full border-0"
+              loading="lazy"
+              referrerPolicy="no-referrer-when-downgrade"
+            />
+          </div>
+        </section>
+
         <section>
           <div className="mb-4 flex items-center justify-between">
             <h3 className="text-xl font-bold">Ketersediaan Unit & Harga Aktif</h3>

@@ -10,7 +10,7 @@ import {
 } from './components/RoleNotificationCenter';
 
 const PublicHomepageV3 = lazy(() => import('./components/v3/PublicHomepageV3').then((m) => ({ default: m.PublicHomepageV3 })));
-const LoginPage = lazy(() => import('./components/auth/LoginPage').then((m) => ({ default: m.LoginPage })));
+import { LoginPage } from './components/auth/LoginPage';
 const CustomerPortalPage = lazy(() => import('./components/portal/CustomerPortalPage').then((m) => ({ default: m.CustomerPortalPage })));
 const BankDashboardPage = lazy(() => import('./components/bank/BankDashboardPage').then((m) => ({ default: m.BankDashboardPage })));
 const AddSeModal = lazy(() => import('./components/AddSeModal').then((m) => ({ default: m.AddSeModal })));
@@ -45,6 +45,7 @@ import {
   SeMobileScorecardList,
 } from './components/mobile/SeMobileViews';
 import { ReminderPopups } from './components/ReminderPopups';
+import { SeKpiGauge, SeAnimNumber, SeAnimBar } from './components/se/SeKpiGauge';
 import {
   SeNotificationBell,
   buildSeRealtimeNotifications,
@@ -78,7 +79,7 @@ import {
   savePersistedState,
 } from './lib/navigation/router';
 import { SIMPLE_LAYOUT_ROLES } from './lib/ux/nav-config';
-import { formatRoleDisplay, plainRole } from './lib/ux/labels';
+import { formatEscalationJenis, formatHumanLabel, formatRoleDisplay, plainRole } from './lib/ux/labels';
 import {
   SETUP_STEPS,
   countDoneSteps,
@@ -723,13 +724,10 @@ export default function App() {
     dailyContactTarget: 8,
   };
 
-  // Manajemen Akun SE Inhouse (Hanya untuk SM dan Admin)
+  // Manajemen Akun SE Inhouse (Hanya untuk SM dan Admin; diisi dari API / realSummary, tanpa fallback dummy)
   const [isAddSeModalOpen, setIsAddSeModalOpen] = useState(false);
-  const [seTeamState, setSeTeamState] = useState<SePerformance[]>(() => loadSeTeamList(loadSavedProjectId()));
-
-  useEffect(() => {
-    setSeTeamState(loadSeTeamList(activeProjectId));
-  }, [activeProjectId]);
+  const [selectedAdminBooking, setSelectedAdminBooking] = useState<Record<string, any> | null>(null);
+  const [seTeamState, setSeTeamState] = useState<SePerformance[]>([]);
 
   // Nama tenant perusahaan aktif untuk IT Developer & Brosur/99 Keunggulan
   const [activeDeveloperName, setActiveDeveloperName] = useState<string>('');
@@ -1142,10 +1140,16 @@ export default function App() {
   const fetchSeRealDashboard = async (updateReportItems = true) => {
     const scope = notificationScope;
     try {
+      const token = authSession?.token || loadAuthSession()?.token;
+      const impBackup = loadImpersonatorBackup();
       const res = await fetch(`/api/se/dashboard?projectId=${encodeURIComponent(activeProjectId)}`, {
+        credentials: 'include',
         headers: {
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
           'X-User-Email': user.email,
           'X-User-Role': role,
+          ...(impBackup && authSession?.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+          ...(impBackup && authSession?.email ? { 'X-Impersonate-Email': authSession.email } : {}),
         },
       });
       if (res.ok) {
@@ -1178,19 +1182,32 @@ export default function App() {
         ...(impBackup && authSession?.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
         ...(impBackup && authSession?.email ? { 'X-Impersonate-Email': authSession.email } : {}),
       };
+      const isExternalPortalRole = [
+        'LANDOWNER',
+        'BANK',
+        'CLIPPER',
+        'REFERRAL_PARTNER',
+        'SALES_PARTNER',
+      ].includes(role);
       const [permRes, sumRes] = await Promise.all([
         fetch('/api/permissions/me', { credentials: 'include', headers }),
-        fetch(`/api/dashboard/summary?projectId=${encodeURIComponent(activeProjectId)}`, {
-          credentials: 'include',
-          headers,
-        }),
+        isExternalPortalRole
+          ? Promise.resolve(null)
+          : fetch(`/api/dashboard/summary?projectId=${encodeURIComponent(activeProjectId)}`, {
+              credentials: 'include',
+              headers,
+            }),
       ]);
       if (scope !== notificationScopeRef.current) return;
       if (permRes.ok) {
         const pJson = await permRes.json();
         if (pJson.ok && pJson.permissions) setUserPermissions(pJson.permissions);
       }
-      if (sumRes.ok) {
+      if (isExternalPortalRole) {
+        setSummaryDataError(false);
+        return true;
+      }
+      if (sumRes && sumRes.ok) {
         const sJson = await sumRes.json();
         if (scope !== notificationScopeRef.current) return;
         if (sJson.ok) {
@@ -1341,7 +1358,7 @@ export default function App() {
       );
     if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (simpleLayoutActive) return;
-    if (['today', 'approvals', 'guide', 'product', 'files', 'settings'].includes(activeView)) {
+    if (['today', 'guide', 'product', 'files', 'settings'].includes(activeView)) {
       setActiveView('dashboard');
       navigateToView('dashboard');
     }
@@ -1835,12 +1852,9 @@ export default function App() {
     id: string,
     decision: 'Disetujui' | 'Ditolak' | 'Menunggu Review'
   ) => {
-    setEscalations((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
-    );
     try {
       const token = authSession?.token || loadAuthSession()?.token;
-      await fetch('/api/escalations', {
+      const res = await fetch('/api/escalations', {
         method: 'PATCH',
         credentials: 'include',
         headers: {
@@ -1849,14 +1863,22 @@ export default function App() {
         },
         body: JSON.stringify({ id, status: decision }),
       });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        setToast(json?.error || 'Gagal memperbarui status eskalasi di server.');
+        return;
+      }
+      setEscalations((prev) =>
+        prev.map((item) => (item.id === id ? { ...item, status: decision } : item))
+      );
+      setToast(
+        decision === 'Menunggu Review'
+          ? `Pengajuan ${id} dibuka kembali untuk Review Ulang`
+          : `Pengajuan ${id} ${decision}`
+      );
     } catch {
-      /* fallback state lokal */
+      setToast('Tidak bisa menghubungi server. Coba lagi.');
     }
-    setToast(
-      decision === 'Menunggu Review'
-        ? `Pengajuan ${id} dibuka kembali untuk Review Ulang`
-        : `Pengajuan ${id} ${decision}`
-    );
   };
 
   const filteredUnits = useMemo(() => {
@@ -2106,23 +2128,21 @@ export default function App() {
 
   if (typeof window !== 'undefined' && window.location.pathname === '/login') {
     return (
-      <Suspense fallback={<PageFallback full message="Menyiapkan halaman masuk…" />}>
-        <LoginPage
-          onSuccessStaffLogin={(chosenRole) => {
-            if (chosenRole === 'BANK_STAFF' || chosenRole === 'BANK_ADMIN') {
-              window.location.assign('/bank');
-              return;
-            }
-            const session = loadAuthSession();
-            if (!session) return;
-            clearImpersonatorBackup();
-            setAuthSession(session);
-            setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
-            setViewMode('dashboard');
-            window.history.replaceState({}, '', '/');
-          }}
-        />
-      </Suspense>
+      <LoginPage
+        onSuccessStaffLogin={(chosenRole) => {
+          if (chosenRole === 'BANK_STAFF' || chosenRole === 'BANK_ADMIN') {
+            window.location.assign('/bank');
+            return;
+          }
+          const session = loadAuthSession();
+          if (!session) return;
+          clearImpersonatorBackup();
+          setAuthSession(session);
+          setRole(chosenRole in USERS_BY_ROLE ? chosenRole : ((session.role || 'SE') as RoleKey));
+          setViewMode('dashboard');
+          window.history.replaceState({}, '', '/');
+        }}
+      />
     );
   }
 
@@ -2336,6 +2356,18 @@ export default function App() {
             >
               <FileText className="size-4 shrink-0" />
               <span>Transaksi &amp; Invoice</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleItemClick(() => openView('approvals'))}
+              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+                activeView === 'approvals'
+                  ? 'bg-amber-50 text-terracotta font-bold'
+                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+              }`}
+            >
+              <ShieldAlert className="size-4 shrink-0" />
+              <span>Persetujuan &amp; Eskalasi</span>
             </button>
           </>
         )}
@@ -3095,7 +3127,7 @@ export default function App() {
 
           {role === 'DIGITAL_MARKETING' && (
             <button
-              onClick={() => setToast('Form Input Biaya Iklan Harian dibuka')}
+              onClick={() => openDashboardSection('kampanye-iklan')}
               title="Input Biaya Iklan (CPL)"
               className="mt-3 glassy-cta-btn text-xs font-semibold flex items-center cursor-pointer"
             >
@@ -3124,7 +3156,7 @@ export default function App() {
 
           {role === 'DIREKSI' && (
             <button
-              onClick={() => setToast('Laporan Konsolidasi Portofolio di-refresh')}
+              onClick={() => openView('control_tower')}
               title="Proyeksi Akhir Bulan"
               className="mt-3 glassy-cta-btn text-xs font-semibold flex items-center cursor-pointer"
             >
@@ -3974,6 +4006,7 @@ export default function App() {
           {activeView === 'control_tower' && (
             <ExecutiveControlTowerPage
               userRole={role}
+              portfolioProjects={direksiPortfolioProjects}
             />
           )}
 
@@ -4215,27 +4248,12 @@ export default function App() {
                       </div>
 
                       <div className="my-4 sm:my-5 flex items-center gap-4 sm:gap-5">
-                        <div className="relative size-22 sm:size-28 shrink-0 grid place-items-center">
-                          <svg viewBox="0 0 120 120" className="size-22 sm:size-28 -rotate-90">
-                            <circle cx="60" cy="60" r="50" fill="none" stroke="rgba(255,255,255,0.16)" strokeWidth="10" />
-                            <circle
-                              cx="60"
-                              cy="60"
-                              r="50"
-                              fill="none"
-                              stroke={gaugeStroke}
-                              strokeWidth="10"
-                              strokeLinecap="round"
-                              strokeDasharray="314.16"
-                              strokeDashoffset={p.dash}
-                              className="transition-all duration-500"
-                            />
-                          </svg>
-                          <div className="absolute text-center">
-                            <p className="se-display text-2xl font-extrabold tabular-nums leading-none text-white">{p.score}</p>
-                            <p className="text-[11px] text-white/75 mt-1">/ {p.maxScore}</p>
-                          </div>
-                        </div>
+                        <SeKpiGauge
+                          score={Number(p.score || 0)}
+                          maxScore={p.maxScore}
+                          stroke={gaugeStroke}
+                          periodKey={period}
+                        />
                         <div>
                           <p className="text-base font-bold text-white">{p.tier}</p>
                           <p className="text-xs text-white/80 mt-1 tabular-nums">{p.meta}</p>
@@ -4246,7 +4264,7 @@ export default function App() {
                       </div>
 
                       <p className="text-xs text-white/80 pt-3 border-t border-white/15">
-                        Scorecard Bulanan Real: <strong className="text-white">{realScorecardTotal} Poin ({realScorecardCategory})</strong>
+                        Scorecard Bulanan Real: <strong className="text-white tabular-nums"><SeAnimNumber value={Number(realScorecardTotal || 0)} decimals={Number.isInteger(Number(realScorecardTotal || 0)) ? 0 : 1} resetKey={period} /> Poin ({realScorecardCategory})</strong>
                       </p>
                     </div>
 
@@ -4263,11 +4281,11 @@ export default function App() {
                               {activePeriodData.leadCardTitle}
                             </p>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${pillTone(leadTone)}`}>
-                              {leadPct}%
+                              <SeAnimNumber value={leadPct} resetKey={period} />%
                             </span>
                           </div>
                           <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
-                            {activePeriodData.leadsCount}
+                            <SeAnimNumber value={activePeriodData.leadsCount ?? 0} resetKey={period} />
                             <span className="text-xs font-normal text-warmmuted">
                               /{activePeriodData.leadsTarget}
                             </span>
@@ -4285,14 +4303,14 @@ export default function App() {
                           <div className="flex items-center justify-between gap-1.5">
                             <p className="text-[11px] sm:text-xs font-bold text-warmmuted truncate">BANT &ge; 7</p>
                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold tabular-nums shrink-0 ${pillTone(hotCnt > 0 ? 'warning' : 'neutral')}`}>
-                              {hotCnt} Hot
+                              <SeAnimNumber value={hotCnt} resetKey={period} /> Hot
                             </span>
                           </div>
                           <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
-                            {seRealData?.metrics?.qualifiedProspectsCount ?? 0}
+                            <SeAnimNumber value={seRealData?.metrics?.qualifiedProspectsCount ?? 0} resetKey={period} />
                           </p>
                           <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
-                            {seRealData?.metrics?.warmProspectsCount ?? 0} Warm
+                            <SeAnimNumber value={seRealData?.metrics?.warmProspectsCount ?? 0} resetKey={period} /> Warm
                           </p>
                         </button>
 
@@ -4308,11 +4326,11 @@ export default function App() {
                             </span>
                           </div>
                           <p className="se-display text-xl sm:text-2xl font-extrabold tabular-nums text-espresso mt-1.5 truncate">
-                            {seRealData?.metrics?.totalWaInteractions ?? 0}
-                            <span className="text-xs font-semibold text-warmmuted"> · {seRealData?.metrics?.waSlaCompliancePercent ?? 100}%</span>
+                            <SeAnimNumber value={seRealData?.metrics?.totalWaInteractions ?? 0} resetKey={period} />
+                            <span className="text-xs font-semibold text-warmmuted"> · <SeAnimNumber value={seRealData?.metrics?.waSlaCompliancePercent ?? 100} resetKey={period} />%</span>
                           </p>
                           <p className="text-[11px] font-medium text-warmmuted mt-2 pt-1.5 border-t border-warmborder/70 truncate">
-                            {seRealData?.metrics?.waInboundMessages ?? 0} Masuk · {seRealData?.metrics?.waOutboundMessages ?? 0} Balas
+                            <SeAnimNumber value={seRealData?.metrics?.waInboundMessages ?? 0} resetKey={period} /> Masuk · <SeAnimNumber value={seRealData?.metrics?.waOutboundMessages ?? 0} resetKey={period} /> Balas
                           </p>
                         </button>
                       </div>
@@ -4325,45 +4343,46 @@ export default function App() {
                               Closing Bulan Ini (Net Sales Real)
                             </p>
                             <p className="se-display text-2xl sm:text-3xl font-extrabold tabular-nums text-espresso mt-1">
-                              {rupiah(netSalesIdr)}
+                              <SeAnimNumber value={netSalesIdr} formatter={rupiah} resetKey={period} />
                             </p>
                           </div>
                           <span className={`px-2.5 py-1 rounded-full text-xs font-bold tabular-nums ${pillTone(revTone)}`}>
-                            {revPct}% Target
+                            <SeAnimNumber value={revPct} resetKey={period} />% Target
                           </span>
                         </div>
 
                         <div className="h-2.5 rounded-full bg-[#EBF4EE] overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
+                          <SeAnimBar
+                            widthPct={Math.max(revPct > 0 ? 6 : 0, revPct)}
+                            resetKey={period}
+                            className={`h-full rounded-full ${
                               revTone === 'success' ? 'bg-[#16A34A]' : revTone === 'warning' ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
                             }`}
-                            style={{ width: `${Math.max(revPct > 0 ? 6 : 0, revPct)}%` }}
                           />
                         </div>
 
                         <div className="grid grid-cols-4 gap-2 text-center pt-1">
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.totalValidLeadsCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.totalValidLeadsCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Lead</p>
                           </div>
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.visitsCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.visitsCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Survei</p>
                           </div>
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.bookingsCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.bookingsCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Booking</p>
                           </div>
                           <div className="rounded-xl bg-[#F5FAF6] py-2 px-1">
-                            <p className="text-base font-extrabold tabular-nums text-espresso">{seRealData?.metrics?.netSalesCount ?? 0}</p>
+                            <p className="text-base font-extrabold tabular-nums text-espresso"><SeAnimNumber value={seRealData?.metrics?.netSalesCount ?? 0} resetKey={period} /></p>
                             <p className="text-[10px] font-semibold text-warmmuted">Closing</p>
                           </div>
                         </div>
 
                         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-warmborder/70">
                           <span className="text-xs text-warmmuted">
-                            Potensi aktif: <strong className="text-espresso">{rupiah(seRealData?.metrics?.activePipelineValueIdr ?? 0)}</strong>
+                            Potensi aktif: <strong className="text-espresso tabular-nums"><SeAnimNumber value={seRealData?.metrics?.activePipelineValueIdr ?? 0} formatter={rupiah} resetKey={period} /></strong>
                           </span>
                           <div className="flex items-center gap-2">
                             <button
@@ -4433,7 +4452,7 @@ export default function App() {
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-warmmuted">Scorecard &amp; Laporan Harian</p>
                       <p className="text-sm font-extrabold text-espresso mt-0.5 tabular-nums">
-                        {realScorecardTotal} Poin · {hits}/{totalTargetItems} target tercapai
+                        <SeAnimNumber value={Number(realScorecardTotal || 0)} decimals={Number.isInteger(Number(realScorecardTotal || 0)) ? 0 : 1} resetKey={period} /> Poin · <SeAnimNumber value={hits} resetKey={period} />/{totalTargetItems} target tercapai
                       </p>
                     </div>
                     <span className="min-h-[40px] px-4 rounded-full bg-[#143321] text-white text-xs font-bold inline-flex items-center shrink-0">
@@ -4702,7 +4721,14 @@ export default function App() {
                 </div>
                 <div className="flex items-center gap-3 shrink-0">
                   <button
-                    onClick={() => setToast('Broadcast Briefing AI dikirim ulang ke WA SE')}
+                    onClick={() => {
+                      const msg = `Briefing AI TL (${activeProject.nama}): Target hari ini 2 Prospek BANT >= 7 per SE, prioritas follow-up Hot Prospek, monitoring ${units.length} unit.`;
+                      if (navigator.clipboard?.writeText) {
+                        void navigator.clipboard.writeText(msg);
+                      }
+                      setToast('Teks briefing disalin ke clipboard & membuka Pipeline');
+                      openView('pipeline');
+                    }}
                     className="min-h-[44px] px-4 py-2.5 rounded-full bg-[#C6F3D5] text-[#0E291A] text-xs font-extrabold hover:bg-[#DCFCE7] cursor-pointer flex items-center gap-2 shadow-[0_8px_18px_-8px_rgba(198,243,213,0.6)] transition"
                   >
                     <MessageSquare className="size-4" aria-hidden="true" /> Broadcast Ulang WA
@@ -4765,7 +4791,10 @@ export default function App() {
 
                         {l.status !== 'Aman' && (
                           <button
-                            onClick={() => setToast(`Lead ${l.namaLead} dialihkan ke SE lain`)}
+                            onClick={() => {
+                              setToast(`Membuka Pipeline untuk alihkan lead ${l.namaLead}`);
+                              openView('pipeline');
+                            }}
                             className="px-3 py-1.5 rounded-lg bg-espresso text-white text-xs font-semibold cursor-pointer hover:bg-espresso/90"
                           >
                             Alihkan Lead Sekarang
@@ -4787,7 +4816,11 @@ export default function App() {
                     </p>
                   </div>
                   <button
-                    onClick={() => setToast('Fungsi kembalikan_lead_72jam() dieksekusi')}
+                    onClick={() => {
+                      void refreshWorkspace(false).then(() =>
+                        setToast('Audit Pool Lead 72 Jam disinkronkan dari server')
+                      );
+                    }}
                     className="px-3.5 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso flex items-center gap-2 cursor-pointer shrink-0 self-start sm:self-auto"
                   >
                     <RefreshCw className="size-3.5" /> Jalankan Audit 72 Jam
@@ -5841,7 +5874,7 @@ export default function App() {
                         <div>
                           <div className="flex items-center gap-2">
                             <span className="text-xs font-bold px-2 py-0.5 rounded bg-amber-100 text-terracotta">
-                              {item.jenis}
+                              {formatEscalationJenis(item.jenis)}
                             </span>
                             <h4 className="text-sm font-bold text-espresso">
                               {item.pembeli} · Unit {item.unit}
@@ -5986,7 +6019,11 @@ export default function App() {
                       <History className="size-3.5" /> Riwayat Aktivitas Tim
                     </button>
                     <button
-                      onClick={() => setToast('Sinkronisasi Transaksi Bank')}
+                      onClick={() => {
+                        void refreshWorkspace(false).then(() =>
+                          setToast('Data transaksi booking diperbarui dari database')
+                        );
+                      }}
                       className="px-3.5 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso flex items-center gap-2 cursor-pointer"
                     >
                       <RefreshCw className="size-3.5" /> Refresh
@@ -6045,7 +6082,8 @@ export default function App() {
                           <td className="py-3 px-4 text-warmmuted">{b.statusKprH7}</td>
                           <td className="py-3 px-4 text-right">
                             <button
-                              onClick={() => setToast(`Berkas booking ${b.id} dibuka`)}
+                              type="button"
+                              onClick={() => setSelectedAdminBooking(b)}
                               className="px-3 py-1.5 rounded-lg bg-espresso text-white font-semibold cursor-pointer"
                             >
                               Detail
@@ -6057,6 +6095,100 @@ export default function App() {
                   </table>
                 </div>
               </section>
+
+              {selectedAdminBooking && (
+              <div
+                className="fixed inset-0 z-50 flex items-center justify-center p-4"
+                role="dialog"
+                aria-modal="true"
+                aria-label="Detail Berkas Booking"
+              >
+                <button
+                  type="button"
+                  aria-label="Tutup detail booking"
+                  onClick={() => setSelectedAdminBooking(null)}
+                  className="fixed inset-0 bg-black/50 backdrop-blur-xs cursor-pointer"
+                />
+                <div className="relative z-10 w-full max-w-lg rounded-2xl border border-warmborder bg-white p-5 shadow-2xl space-y-4">
+                  <div className="flex items-start justify-between gap-3 border-b border-warmborder pb-3">
+                    <div>
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-warmmuted">
+                        Detail Berkas Booking · #{String(selectedAdminBooking.id || '-')}
+                      </span>
+                      <h3 className="text-base font-extrabold text-espresso mt-0.5">
+                        {selectedAdminBooking.pembeli || '-'} · {selectedAdminBooking.unit || '-'}
+                      </h3>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedAdminBooking(null)}
+                      className="px-2.5 py-1 rounded-lg border border-warmborder text-xs font-semibold text-espresso hover:bg-sandstone cursor-pointer"
+                    >
+                      Tutup
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="rounded-xl bg-sandstone/40 p-3 border border-warmborder/60">
+                      <span className="text-[11px] text-warmmuted block">Sales Executive</span>
+                      <strong className="text-espresso">{selectedAdminBooking.seName || '-'}</strong>
+                    </div>
+                    <div className="rounded-xl bg-sandstone/40 p-3 border border-warmborder/60">
+                      <span className="text-[11px] text-warmmuted block">Skema Bayar</span>
+                      <strong className="text-espresso">{selectedAdminBooking.skema || '-'}</strong>
+                    </div>
+                    <div className="rounded-xl bg-sandstone/40 p-3 border border-warmborder/60">
+                      <span className="text-[11px] text-warmmuted block">Status Admin H+1</span>
+                      <strong className="text-espresso">{selectedAdminBooking.statusAdminH1 || '-'}</strong>
+                    </div>
+                    <div className="rounded-xl bg-sandstone/40 p-3 border border-warmborder/60">
+                      <span className="text-[11px] text-warmmuted block">Dokumen H+7</span>
+                      <strong className="text-espresso">{selectedAdminBooking.statusKprH7 || '-'}</strong>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl bg-emerald-50/70 border border-emerald-200 p-3 text-xs text-espresso flex items-center justify-between gap-2">
+                    <span className="text-warmmuted">Rekening Resmi Valid</span>
+                    <strong className="text-olive inline-flex items-center gap-1">
+                      <CheckCircle2 className="size-3.5" /> {currentDevCompany}
+                    </strong>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-warmborder">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedAdminBooking(null);
+                        openView('vault');
+                      }}
+                      className="px-3 py-2 rounded-xl border border-warmborder bg-white hover:bg-sandstone text-xs font-bold text-espresso cursor-pointer"
+                    >
+                      Buka Verifikasi Vault
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedAdminBooking(null);
+                        openView('kpr_bank');
+                      }}
+                      className="px-3 py-2 rounded-xl border border-warmborder bg-white hover:bg-sandstone text-xs font-bold text-espresso cursor-pointer"
+                    >
+                      Pengajuan KPR Multi-Bank
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedAdminBooking(null);
+                        openView('transaksi');
+                      }}
+                      className="px-3.5 py-2 rounded-xl bg-espresso text-white text-xs font-bold cursor-pointer"
+                    >
+                      Transaksi &amp; Invoice
+                    </button>
+                  </div>
+                </div>
+              </div>
+              )}
             </div>
           )}
 
@@ -6183,9 +6315,9 @@ export default function App() {
                     <tbody className="divide-y divide-warmborder text-xs">
                       {(realSummary?.auditLogs?.length ? realSummary.auditLogs.map((a: any) => ({
                         id: String(a.id).slice(0, 6).toUpperCase(),
-                        aksi: String(a.action_type || 'UPDATE').slice(0, 10),
-                        dataPerubahan: String(a.summary || ''),
-                        oleh: `${a.actor_name || 'System'} (${a.actor_role || ''})`,
+                        aksi: formatHumanLabel(String(a.action_type || 'UPDATE').slice(0, 14)),
+                        dataPerubahan: formatHumanLabel(String(a.summary || '')),
+                        oleh: `${a.actor_name || 'System'} (${formatRoleDisplay(a.actor_role || '')})`,
                         waktu: a.created_at ? new Date(a.created_at).toLocaleTimeString('id-ID') : '-',
                       })) : []).map((a: any) => (
                         <tr key={a.id} className="hover:bg-sandstone/40">
@@ -6293,7 +6425,11 @@ export default function App() {
                     </p>
                   </div>
                   <button
-                    onClick={() => setToast('Sinkronisasi Meta, TikTok & Google Ads API')}
+                    onClick={() => {
+                      void refreshWorkspace(false).then(() =>
+                        setToast('Data kampanye iklan disinkronkan dari database')
+                      );
+                    }}
                     className="px-3.5 py-2 rounded-xl bg-sandstone hover:bg-warmborder text-xs font-bold text-espresso flex items-center gap-2 cursor-pointer"
                   >
                     <RefreshCw className="size-3.5" /> Sync Ads API
@@ -6964,7 +7100,8 @@ export default function App() {
         </ReminderPopups>
       )}
 
-      {(role === 'SE' ? notificationDataError : summaryDataError) && (
+      {!['LANDOWNER', 'BANK', 'CLIPPER', 'REFERRAL_PARTNER', 'SALES_PARTNER'].includes(role) &&
+        (role === 'SE' ? notificationDataError : summaryDataError) && (
         <div role="status" className="fixed bottom-24 right-4 z-[70] max-w-sm rounded-xl border border-amber-300 bg-white p-3 text-sm text-slate-900 shadow-lg">
           <p>Data pengingat belum dapat diperbarui. Periksa koneksi lalu coba lagi.</p>
           <button type="button" className="mt-2 font-bold text-emerald-800 underline" onClick={() => void refreshWorkspace()}>Coba lagi</button>

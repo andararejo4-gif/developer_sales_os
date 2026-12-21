@@ -139,7 +139,25 @@ export function ReminderPopups({ account, login, project, view, quickStatus, rol
     if (next) setActive(next);
   }, [key, login, project, view, now, signature, active]);
 
-  const dismiss = () => setActive(null);
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const state = { open: Boolean(active), ready: Boolean(quickStatus) };
+    (window as unknown as { __dsosSePopupState?: typeof state }).__dsosSePopupState = state;
+    window.dispatchEvent(new CustomEvent('dsos:se-popup-state', { detail: state }));
+  }, [active, quickStatus]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof window === 'undefined') return;
+      const state = { open: false, ready: true };
+      (window as unknown as { __dsosSePopupState?: typeof state }).__dsosSePopupState = state;
+      window.dispatchEvent(new CustomEvent('dsos:se-popup-state', { detail: state }));
+    };
+  }, []);
+
+  const dismiss = () => {
+    setActive(null);
+  };
   const snooze = () => {
     const history = readHistory(key);
     if (active && history?.login === login && history.projects[project]) {

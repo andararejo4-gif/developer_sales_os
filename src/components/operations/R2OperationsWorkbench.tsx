@@ -367,27 +367,37 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
               </button>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
-              <input
-                type="text"
-                value={bookingUnit}
-                onChange={(e) => setBookingUnit(e.target.value)}
-                placeholder="Kode Unit (misal Nagoya A-01)"
-                className="h-9 px-3 rounded-lg border border-warmborder bg-white"
-              />
-              <input
-                type="text"
-                value={bookingBuyer}
-                onChange={(e) => setBookingBuyer(e.target.value)}
-                placeholder="Nama Pembeli"
-                className="h-9 px-3 rounded-lg border border-warmborder bg-white"
-              />
-              <input
-                type="number"
-                value={bookingAmount}
-                onChange={(e) => setBookingAmount(Number(e.target.value) || 5000000)}
-                className="h-9 px-3 rounded-lg border border-warmborder bg-white font-mono"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs items-end">
+              <label className="space-y-1">
+                <span className="block text-[11px] font-semibold text-warmmuted">Kode Unit</span>
+                <input
+                  type="text"
+                  value={bookingUnit}
+                  onChange={(e) => setBookingUnit(e.target.value)}
+                  placeholder="Misal Nagoya A-01"
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="block text-[11px] font-semibold text-warmmuted">Nama Pembeli</span>
+                <input
+                  type="text"
+                  value={bookingBuyer}
+                  onChange={(e) => setBookingBuyer(e.target.value)}
+                  placeholder="Nama lengkap pembeli"
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="block text-[11px] font-semibold text-warmmuted">Nominal Booking (Rp)</span>
+                <input
+                  type="number"
+                  value={bookingAmount}
+                  onChange={(e) => setBookingAmount(Number(e.target.value) || 5000000)}
+                  placeholder="5000000"
+                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white font-mono"
+                />
+              </label>
               <button
                 type="button"
                 onClick={() => handleCreateDummyInvoice('BOOKING_FEE')}
@@ -542,14 +552,17 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
                 <Download className="size-3" /> Paket Pembeli
               </button>
             </div>
-            <form onSubmit={handleAddClaim} className="flex gap-2">
-              <input
-                type="text"
-                value={newClaimText}
-                onChange={(e) => setNewClaimText(e.target.value)}
-                placeholder="Tambah klaim terverifikasi (misal SHM Pecah Per Unit)"
-                className="flex-1 h-8 px-2.5 rounded-lg border border-warmborder text-xs"
-              />
+            <form onSubmit={handleAddClaim} className="flex flex-wrap items-end gap-2">
+              <label className="flex-1 min-w-[200px] space-y-1">
+                <span className="block text-[11px] font-semibold text-warmmuted">Klaim Terverifikasi Baru</span>
+                <input
+                  type="text"
+                  value={newClaimText}
+                  onChange={(e) => setNewClaimText(e.target.value)}
+                  placeholder="Misal SHM Pecah Per Unit"
+                  className="w-full h-8 px-2.5 rounded-lg border border-warmborder text-xs"
+                />
+              </label>
               <button type="submit" className="h-8 px-3 rounded-lg bg-espresso text-white text-xs font-semibold cursor-pointer">
                 Simpan
               </button>
@@ -572,22 +585,28 @@ export const R2OperationsWorkbench: React.FC<R2OperationsWorkbenchProps> = ({
               Data POI, Akses &amp; Risiko Kawasan ({poiItems.length})
             </h4>
             {(isSm || isAdmin) && (
-              <form onSubmit={handleAddPoi} className="flex flex-wrap items-center gap-1.5 text-xs">
-                <input
-                  type="text"
-                  value={newPoiTitle}
-                  onChange={(e) => setNewPoiTitle(e.target.value)}
-                  placeholder="Nama POI (misal RSUD Ir. Soekarno)"
-                  className="h-7 px-2.5 rounded border border-warmborder"
-                />
-                <input
-                  type="number"
-                  value={newPoiDistance}
-                  onChange={(e) => setNewPoiDistance(Number(e.target.value) || 500)}
-                  className="h-7 w-20 px-2 rounded border border-warmborder font-mono"
-                />
-                <span className="text-[11px] text-warmmuted">m</span>
-                <button type="submit" className="h-7 px-2.5 rounded bg-espresso text-white font-semibold flex items-center gap-1 cursor-pointer">
+              <form onSubmit={handleAddPoi} className="flex flex-wrap items-end gap-2 text-xs">
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-semibold text-warmmuted">Nama Titik Lokasi (POI)</span>
+                  <input
+                    type="text"
+                    value={newPoiTitle}
+                    onChange={(e) => setNewPoiTitle(e.target.value)}
+                    placeholder="Misal RSUD Ir. Soekarno"
+                    className="h-8 px-2.5 rounded-lg border border-warmborder"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="block text-[11px] font-semibold text-warmmuted">Jarak (meter)</span>
+                  <input
+                    type="number"
+                    value={newPoiDistance}
+                    onChange={(e) => setNewPoiDistance(Number(e.target.value) || 500)}
+                    placeholder="500"
+                    className="h-8 w-24 px-2 rounded-lg border border-warmborder font-mono"
+                  />
+                </label>
+                <button type="submit" className="h-8 px-2.5 rounded-lg bg-espresso text-white font-semibold flex items-center gap-1 cursor-pointer">
                   <Plus className="size-3" /> Tambah
                 </button>
               </form>

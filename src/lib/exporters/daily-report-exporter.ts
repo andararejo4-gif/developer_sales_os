@@ -805,10 +805,26 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
               )
               .join('');
 
+      const postings = r.details?.postings || [];
+      const postingsHtml =
+        postings.length === 0
+          ? '<tr><td colspan="4" style="text-align:center;color:#64748B;">Belum ada aktivitas konten / posting pada tanggal ini.</td></tr>'
+          : postings
+              .map(
+                (p) => `
+          <tr>
+            <td style="width:90px;">${escapeHtml(p.updatedAt ? formatShortWib(p.updatedAt) : p.reportDate || '-')}</td>
+            <td style="width:110px;font-weight:700;">${escapeHtml(p.platform || '-')}</td>
+            <td>${escapeHtml(p.title || '-')}</td>
+            <td style="width:140px;">${escapeHtml(p.postedUrl || '-')}</td>
+          </tr>`
+              )
+              .join('');
+
       return `
       <div style="border:1px solid #CBD5E1;border-radius:3px;padding:8px 10px;margin-bottom:10px;page-break-inside:avoid;">
         <div style="font-weight:800;color:#112236;font-size:8.6pt;margin-bottom:6px;border-bottom:1px solid #E2E8F0;padding-bottom:4px;">
-          ${escapeHtml(r.seName)} <span style="font-weight:400;color:#64748B;font-size:7.6pt;">(${escapeHtml(r.seEmail)}) — ${logs.length} log lapangan · ${leads.length} lead · ${notes.length} catatan harian · ${manuals.length} aktivitas kantor</span>
+          ${escapeHtml(r.seName)} <span style="font-weight:400;color:#64748B;font-size:7.6pt;">(${escapeHtml(r.seEmail)}) — ${logs.length} log lapangan · ${leads.length} lead · ${notes.length} catatan harian · ${manuals.length} aktivitas kantor · ${postings.length} posting</span>
         </div>
         <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">A. Catatan Harian Playbook (Call, Canvassing, Konten &amp; Hambatan)</div>
         <table>
@@ -829,6 +845,11 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
         <table>
           <thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian Kegiatan</th></tr></thead>
           <tbody>${manualsHtml}</tbody>
+        </table>
+        <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">E. Aktivitas Konten &amp; Posting (${postings.length})</div>
+        <table>
+          <thead><tr><th>Waktu</th><th>Kanal</th><th>Judul / Keterangan</th><th>Tautan</th></tr></thead>
+          <tbody>${postingsHtml}</tbody>
         </table>
       </div>`;
     })
