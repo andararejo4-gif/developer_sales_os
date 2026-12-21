@@ -3427,6 +3427,7 @@ export default function App() {
 
         <div id="dashboard-main" className="relative z-10 max-w-6xl mx-auto px-4 pt-2 md:px-6 lg:px-8 md:pt-6 lg:pt-8 space-y-5 md:space-y-6">
           <Suspense fallback={<PageFallback />}>
+          <div key={`${role}-${activeView}-${smDashboardTab}`} className="dsos-page-transition space-y-5 md:space-y-6">
           {['surat_cinta', 'riset', 'target', 'kalender', 'playbook', 'rute'].includes(activeView) && (
             <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-warmborder rounded-2xl px-4 py-2.5 shadow-2xs">
               <button
@@ -6491,6 +6492,7 @@ export default function App() {
             />
             </div>
           )}
+          </div>
           </Suspense>
         </div>
       </main>

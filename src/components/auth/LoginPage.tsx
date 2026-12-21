@@ -1,11 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   ArrowLeft,
   Building2,
+  CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   Loader2,
   Lock,
   LogIn,
@@ -40,7 +40,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [mfaChallenge, setMfaChallenge] = useState<MfaChallenge | null>(null);
-  const [otpCode, setOtpCode] = useState('');
+  const [otpDigits, setOtpDigits] = useState<string[]>(['', '', '', '', '', '']);
+  const [otpAccepted, setOtpAccepted] = useState(false);
+  const otpInputRefs = useRef<Array<HTMLInputElement | null>>([]);
+  const otpCode = otpDigits.join('');
+
+  useEffect(() => {
+    if (mfaChallenge && !otpAccepted) {
+      const t = setTimeout(() => otpInputRefs.current[0]?.focus(), 140);
+      return () => clearTimeout(t);
+    }
+  }, [mfaChallenge, otpAccepted]);
 
   // Customer login (nomor HP tanpa OTP sementara)
   const [phone, setPhone] = useState('');
@@ -60,7 +70,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
       }
       if (result.requiresMfa) {
         setMfaChallenge(result.challenge);
-        setOtpCode('');
+        setOtpDigits(['', '', '', '', '', '']);
+        setOtpAccepted(false);
         return;
       }
       if (onSuccessStaffLogin) {
@@ -75,7 +86,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   const handleMfaSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!mfaChallenge) return;
+    if (!mfaChallenge || otpCode.length < 6) return;
     setErrorMsg(null);
     setBusy(true);
     try {
@@ -84,13 +95,46 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         setErrorMsg(res.error);
         return;
       }
-      if (onSuccessStaffLogin) {
-        onSuccessStaffLogin(res.session.role);
-      } else {
-        window.location.href = '/';
-      }
+      setOtpAccepted(true);
+      setTimeout(() => {
+        if (onSuccessStaffLogin) {
+          onSuccessStaffLogin(res.session.role);
+        } else {
+          window.location.href = '/';
+        }
+      }, 650);
     } finally {
       setBusy(false);
+    }
+  };
+
+  const handleOtpDigitChange = (idx: number, rawVal: string) => {
+    const clean = rawVal.replace(/\D/g, '');
+    if (clean.length > 1) {
+      const next = [...otpDigits];
+      for (let i = 0; i < 6; i++) {
+        next[i] = clean[i] || '';
+      }
+      setOtpDigits(next);
+      const focusIdx = Math.min(clean.length, 5);
+      otpInputRefs.current[focusIdx]?.focus();
+      return;
+    }
+    const next = [...otpDigits];
+    next[idx] = clean;
+    setOtpDigits(next);
+    if (clean && idx < 5) {
+      otpInputRefs.current[idx + 1]?.focus();
+    }
+  };
+
+  const handleOtpKeyDown = (idx: number, e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Backspace' && !otpDigits[idx] && idx > 0) {
+      otpInputRefs.current[idx - 1]?.focus();
+    } else if (e.key === 'ArrowLeft' && idx > 0) {
+      otpInputRefs.current[idx - 1]?.focus();
+    } else if (e.key === 'ArrowRight' && idx < 5) {
+      otpInputRefs.current[idx + 1]?.focus();
     }
   };
 
@@ -370,47 +414,85 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <form onSubmit={handleMfaSubmit} className="space-y-4">
                 <div className="auth-clay-soft rounded-[14px] p-4 text-[13px] leading-relaxed text-[#17392b] flex items-start gap-2.5">
                   <ShieldCheck className="size-4 shrink-0 mt-0.5 text-[#0d5e43]" strokeWidth={1.75} aria-hidden="true" />
-                  <span>Masukkan kode 6 digit Authenticator (2FA) untuk akun Anda.</span>
+                  <span>
+                    {otpAccepted
+                      ? 'Kode diterima. Mengarahkan ke workspace...'
+                      : 'Masukkan kode 6 digit Authenticator (2FA) untuk akun Anda.'}
+                  </span>
                 </div>
                 <div>
-                  <label
-                    htmlFor="login-otp"
-                    className="block text-[13px] font-medium text-[#17392b] mb-1.5"
-                  >
-                    Kode 2FA
-                  </label>
-                  <div className="relative">
-                    <KeyRound
-                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
-                      strokeWidth={1.75}
-                      aria-hidden="true"
-                    />
-                    <input
-                      id="login-otp"
-                      type="text"
-                      required
-                      autoComplete="one-time-code"
-                      inputMode="numeric"
-                      enterKeyHint="go"
-                      value={otpCode}
-                      onChange={(e) => setOtpCode(e.target.value)}
-                      placeholder="123456"
-                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px] tracking-[0.2em] font-mono"
-                    />
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label
+                      htmlFor="login-otp-0"
+                      className="block text-[13px] font-medium text-[#17392b]"
+                    >
+                      Kode 2FA
+                    </label>
+                    {otpAccepted && (
+                      <span className="text-[12px] font-semibold text-[#0d5e43] inline-flex items-center gap-1">
+                        <CheckCircle2 className="size-3.5" aria-hidden="true" />
+                        <span>Kode diterima</span>
+                      </span>
+                    )}
                   </div>
+
+                  {otpAccepted ? (
+                    <div className="dsos-otp-joined auth-clay-input w-full min-h-[50px] px-4 flex items-center justify-between border-2 border-[#0d5e43] bg-[#eef8f3] text-[#08281d]">
+                      <span className="font-mono text-[16px] font-semibold tracking-[0.22em]">
+                        {otpDigits.join(' ')}
+                      </span>
+                      <CheckCircle2 className="size-5 text-[#0d5e43] shrink-0" aria-hidden="true" />
+                    </div>
+                  ) : (
+                    <div
+                      className="grid grid-cols-6 gap-2"
+                      onPaste={(e) => {
+                        const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+                        if (!pasted) return;
+                        e.preventDefault();
+                        handleOtpDigitChange(0, pasted);
+                      }}
+                    >
+                      {otpDigits.map((digit, idx) => (
+                        <input
+                          key={idx}
+                          id={`login-otp-${idx}`}
+                          ref={(el) => {
+                            otpInputRefs.current[idx] = el;
+                          }}
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete={idx === 0 ? 'one-time-code' : 'off'}
+                          maxLength={6}
+                          required
+                          aria-label={`Digit ${idx + 1} kode 2FA`}
+                          value={digit}
+                          onChange={(e) => handleOtpDigitChange(idx, e.target.value)}
+                          onKeyDown={(e) => handleOtpKeyDown(idx, e)}
+                          style={{ '--otp-idx': idx, '--otp-i': idx } as React.CSSProperties}
+                          className="dsos-otp-split-box auth-clay-input h-[50px] w-full text-center font-mono text-[17px] font-semibold px-0"
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
                 <button
                   type="submit"
-                  disabled={busy}
+                  disabled={busy || otpAccepted || otpCode.length < 6}
                   className="auth-clay-btn w-full min-h-[50px] text-[15px] font-medium inline-flex items-center justify-center gap-2"
                 >
-                  {busy && <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
-                  <span>{busy ? 'Memverifikasi...' : 'Verifikasi & Masuk'}</span>
+                  {(busy || otpAccepted) && <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />}
+                  <span>
+                    {otpAccepted ? 'Sedang masuk...' : busy ? 'Memverifikasi...' : 'Verifikasi & Masuk'}
+                  </span>
                 </button>
                 <button
                   type="button"
+                  disabled={otpAccepted}
                   onClick={() => {
                     setMfaChallenge(null);
+                    setOtpDigits(['', '', '', '', '', '']);
+                    setOtpAccepted(false);
                     setErrorMsg(null);
                   }}
                   className="auth-clay-ghost w-full min-h-[44px] text-[13px] font-medium text-[#17392b] inline-flex items-center justify-center gap-2"

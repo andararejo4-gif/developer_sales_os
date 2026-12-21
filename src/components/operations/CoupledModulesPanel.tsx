@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Layers, Plus, Trash2, CheckCircle2, Calendar, Briefcase, Shield } from 'lucide-react';
+import { Layers, Plus, Trash2, CheckCircle2, Calendar, Briefcase, Shield, Info, X } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { MODULE_DETAIL_GUIDES, TAB_DETAIL_GUIDES } from '../../lib/operations/module-guides';
 import { M02StrategyPanel } from './M02StrategyPanel';
 import { R2ContentSalesKitPanel, type R2ContentModuleKey } from './R2ContentSalesKitPanel';
 import { R2CrmFieldPanel, type R2CrmFieldModuleKey } from './R2CrmFieldPanel';
@@ -102,6 +103,7 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
   const [refInput, setRefInput] = useState('');
   const [noteInput, setNoteInput] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const [openGuideKey, setOpenGuideKey] = useState<string | null>(null);
 
   // Event RSVP state (Rantai 5)
   const [rsvpName, setRsvpName] = useState('');
@@ -120,6 +122,7 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
   const handleTabChange = (tab: TabKey) => {
     setActiveTab(tab);
     setSelectedModule(MODULE_OPTIONS[tab][0].key);
+    setOpenGuideKey(null);
   };
 
   const loadTabData = useCallback(async () => {
@@ -314,16 +317,13 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
 
       <div className="rounded-xl border border-warmborder bg-sandstone/30 px-3.5 py-2.5 text-[11px] text-warmmuted space-y-1">
         <p className="font-semibold text-espresso">
-          Apa fungsi 6 Rantai Modul Terhubung?
+          {TAB_DETAIL_GUIDES[activeTab]?.title || '6 Rantai Modul Terhubung'}
+        </p>
+        <p className="text-espresso/90">
+          {TAB_DETAIL_GUIDES[activeTab]?.summary}
         </p>
         <p>
-          Panel ini menyinkronkan data otomatis antar-role dalam perusahaan (tenant) yang sama:
-          <strong> (1)</strong> Perubahan harga/fakta menandai materi &amp; skrip sanggahan perlu review;
-          <strong> (2)</strong> Aturan Round-Robin membagikan lead ke SE tersertifikasi;
-          <strong> (3)</strong> KPR Akad Kredit memicu milestone legal PPJB/AJB/SHM;
-          <strong> (4)</strong> Sengketa komisi otomatis menahan ledger terkait;
-          <strong> (5)</strong> RSVP Event/Open House masuk ke Pipeline &amp; Round-Robin SE;
-          <strong> (6)</strong> Semua aktivitas tercatat di Audit Log per tenant (khusus IT, Admin, Direksi, Superadmin).
+          <strong className="text-espresso">Sinkronisasi:</strong> {TAB_DETAIL_GUIDES[activeTab]?.syncRule}
         </p>
       </div>
 
@@ -334,7 +334,10 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
             <button
               key={m.key}
               type="button"
-              onClick={() => setSelectedModule(m.key)}
+              onClick={() => {
+                setSelectedModule(m.key);
+                setOpenGuideKey(m.key);
+              }}
               className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer border ${
                 selectedModule === m.key
                   ? 'bg-white border-terracotta text-terracotta'
@@ -344,7 +347,41 @@ export const CoupledModulesPanel: React.FC<CoupledModulesPanelProps> = ({ role, 
               {m.label}
             </button>
           ))}
+          <button
+            type="button"
+            onClick={() => setOpenGuideKey((prev) => (prev === selectedModule ? null : selectedModule))}
+            className="ml-auto px-2.5 py-1 rounded-md text-[11px] font-semibold cursor-pointer border border-warmborder bg-white text-espresso hover:bg-sandstone/50 flex items-center gap-1"
+          >
+            <Info className="size-3 text-olive" />
+            <span>{openGuideKey === selectedModule ? 'Tutup Penjelasan' : 'Penjelasan Modul'}</span>
+          </button>
         </div>
+
+        {openGuideKey && MODULE_DETAIL_GUIDES[openGuideKey] && (
+          <div className="rounded-xl border border-olive/30 bg-white px-3.5 py-2.5 text-[11px] text-warmmuted space-y-1.5">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-bold text-espresso flex items-center gap-1.5">
+                <Info className="size-3.5 text-olive shrink-0" />
+                <span>{MODULE_DETAIL_GUIDES[openGuideKey].title}</span>
+              </p>
+              <button
+                type="button"
+                onClick={() => setOpenGuideKey(null)}
+                className="text-warmmuted hover:text-espresso p-0.5 cursor-pointer"
+                aria-label="Tutup penjelasan modul"
+              >
+                <X className="size-3.5" />
+              </button>
+            </div>
+            <p className="text-espresso/90">{MODULE_DETAIL_GUIDES[openGuideKey].summary}</p>
+            <p>
+              <strong className="text-espresso">Terhubung ke:</strong> {MODULE_DETAIL_GUIDES[openGuideKey].connectedTo}
+            </p>
+            <p>
+              <strong className="text-espresso">Cara pakai:</strong> {MODULE_DETAIL_GUIDES[openGuideKey].howToUse}
+            </p>
+          </div>
+        )}
 
         {['F08_STP_POSITIONING', 'F09_SWOT_ACTION', 'F10_COMPETITOR_WATCH'].includes(selectedModule) ? (
           <M02StrategyPanel

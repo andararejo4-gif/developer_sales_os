@@ -1458,3 +1458,58 @@ html.dark .notification-detail [class*="text-rose-"],
 html.dark .notification-detail [class*="text-amber-"] { color: #f4e1c1 !important; }
 html.dark .se-urgency-body .text-rose-900,
 html.dark .se-urgency-body .text-rose-700 { color: #ffe0e5 !important; }
+
+/* Animasi Split/Join OTP 2FA di halaman Login (mengikuti tema yang ada) */
+@keyframes dsosOtpSplitIn {
+  0% {
+    opacity: 0;
+    transform: translateX(calc((var(--otp-i, 2.5) - 2.5) * -14px)) scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+@keyframes dsosOtpJoinSuccess {
+  0% {
+    opacity: 0.7;
+    letter-spacing: 0.42em;
+    transform: scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    letter-spacing: 0.22em;
+    transform: scale(1);
+  }
+}
+
+.dsos-otp-split-box {
+  animation: dsosOtpSplitIn 320ms cubic-bezier(0.65, 0, 0.2, 1) both;
+  animation-delay: calc(var(--otp-idx, 0) * 35ms);
+}
+
+.dsos-otp-joined {
+  animation: dsosOtpJoinSuccess 340ms cubic-bezier(0.65, 0, 0.2, 1) both;
+}
+
+/* Transisi Halaman Dashboard (staggered cascade ala Loadstar cubic-bezier(.65, 0, .2, 1)) */
+@keyframes dsosPageEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.992);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.dsos-page-transition > * {
+  animation: dsosPageEnter 360ms cubic-bezier(0.65, 0, 0.2, 1) both;
+}
+.dsos-page-transition > *:nth-child(1) { animation-delay: 0ms; }
+.dsos-page-transition > *:nth-child(2) { animation-delay: 45ms; }
+.dsos-page-transition > *:nth-child(3) { animation-delay: 90ms; }
+.dsos-page-transition > *:nth-child(4) { animation-delay: 135ms; }
+.dsos-page-transition > *:nth-child(n+5) { animation-delay: 170ms; }

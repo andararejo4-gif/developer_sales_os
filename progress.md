@@ -3,6 +3,22 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-425 | 2026-12-21 | Animasi Split/Join OTP Login & Transisi Halaman Dashboard (cubic-bezier(.65,0,.2,1))
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/index.css`, `src/components/auth/LoginPage.tsx`, `src/App.tsx`
+- Alasan/keputusan: Menerapkan animasi split 6 kotak OTP 2FA & join-back ke satu field hijau saat diterima pada `LoginPage.tsx` tanpa mengubah tema clay/emerald yang ada, serta transisi halaman dashboard staggered `cubic-bezier(.65, 0, .2, 1)` pada `#dashboard-main` di `App.tsx` saat berpindah `activeView`/`smDashboardTab`.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-424 | 2026-12-21 | Penjelasan Detail Interaktif Per Sub-Modul (48 Modul) di 6 Rantai
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/lib/operations/module-guides.ts`, `src/components/operations/CoupledModulesPanel.tsx`
+- Alasan/keputusan: Menampilkan kotak penjelasan dinamis per tab aktif (`TAB_DETAIL_GUIDES[activeTab]` untuk 9 tab utama seperti `Riset & Materi`, `Round-Robin & Quote`, dll.) serta kartu penjelasan detail per sub-modul (`MODULE_DETAIL_GUIDES`) saat tombol sub-modul ditekan (mencakup seluruh 48 sub-modul).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Berikutnya: Push/deploy jika diminta.
+
 ## P-423 | 2026-12-20 | Tambah Dropdown Lead pada Form Diskon & Margin (F70_DISCOUNT_APPROVAL)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)
