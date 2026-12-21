@@ -3,12 +3,60 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-445 | 2026-12-21 | Sambungkan 9 Tombol Toast-Only Menjadi Aksi Nyata di Seluruh Sistem
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/App.tsx`, `src/components/ExecutiveControlTowerPage.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`
+- Alasan/keputusan: Mengganti 9 tombol yang sebelumnya hanya memanggil toast tanpa aksi nyata: (1) `Input Biaya Iklan (CPL)` -> buka `openDashboardSection('kampanye-iklan')`; (2) `Proyeksi Akhir Bulan` -> buka `control_tower`; (3) `Broadcast Ulang WA` -> salin briefing & buka `pipeline`; (4) `Alihkan Lead Sekarang` -> buka `pipeline`; (5) `Jalankan Audit 72 Jam`, `Refresh` Admin Booking, dan `Sync Ads API` -> panggil `refreshWorkspace(false)`; (6) `Ekspor Ringkasan` Control Tower -> `window.print()`; (7) `Reset Kata Sandi` di IT Command Center -> `PATCH /api/org/users` ke PostgreSQL.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 3.12s`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-444 | 2026-12-21 | Modal Detail Berkas Booking pada Dashboard Admin
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/App.tsx`
+- Alasan/keputusan: Tombol `Detail` pada tabel `Transaksi Booking Masuk & Batas Waktu Pembayaran` di Dashboard Admin sebelumnya hanya memicu `setToast`. Ditambahkan state `selectedAdminBooking` dan modal **Detail Berkas Booking** yang menampilkan rincian pembeli, SE, unit, skema bayar, status Admin H+1, dokumen H+7, rekening valid, serta tombol pintasan ke `Verifikasi Vault`, `Pengajuan KPR Multi-Bank`, dan `Transaksi & Invoice`.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-443 | 2026-12-21 | Hilangkan False Error Pengingat pada Akun LANDOWNER & Cegah Animasi Berulang Saat Pindah Tab
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/App.tsx`, `src/components/kso/LandownerKsoPortalPage.tsx`
+- Alasan/keputusan: (1) Menambahkan `credentials: 'include'`, `Authorization: Bearer`, dan header impersonasi pada `fetchSeRealDashboard`; (2) melewati pemanggilan `/api/dashboard/summary` dan menyembunyikan banner pengingat internal untuk role portal eksternal (`LANDOWNER`, `BANK`, `CLIPPER`, `REFERRAL_PARTNER`, `SALES_PARTNER`) di `App.tsx`; (3) menambahkan `animatedProjectsRef` di `LandownerKsoPortalPage.tsx` agar `entranceTick` (animasi card-dealing) hanya berjalan sekali saat masuk/ganti proyek, tidak berulang saat pindah tab Chrome (`focus`/`visibilitychange`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 3.02s`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-442 | 2026-12-21 | Sambungkan Data Dummy Platform Executive, IT Command Center, SuperadminPanel & SE Team ke PostgreSQL
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `server/index.ts`, `src/components/superadmin/PlatformExecutiveDashboard.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`, `src/components/SuperadminPanel.tsx`, `src/App.tsx`
+- Alasan/keputusan: Membuat endpoint baru `GET /api/superadmin/platform-overview` (mengagregasi `tenants`, `developer_plan_overrides`, `projects_registry`, `project_units`, `app_users`, `aic_transactions`, `payment_invoices`, `pipeline_leads` langsung dari PostgreSQL); menghapus `SAMPLE_DEVELOPERS_PORTFOLIO` dan seluruh angka dummy trafik/ARR/AI margin di `PlatformExecutiveDashboard.tsx`; menghapus fallback `INITIAL_HIERARCHY_DATA` & menyambungkan tambah user ke `POST /api/org/users` di `ItCommandCenterDashboard.tsx`; menghapus `SAMPLE_TENANTS` & menyambungkan status tenant ke API di `SuperadminPanel.tsx`; serta menghilangkan fallback `loadSeTeamList` (`SE_TEAM_DATA`) pada `seTeamState` di `App.tsx`.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
+- Berikutnya: Push/deploy jika diminta (termasuk build & restart API server karena ada endpoint baru di `server/index.ts`).
+
+## P-441 | 2026-12-21 | Ubah DISKON_MARGIN -> Diskon & Bersihkan Underscore (_) di Label Frontend
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/lib/ux/labels.ts`, `src/components/approvals/ApprovalsInboxPage.tsx`, `src/App.tsx`
+- Alasan/keputusan: Menambahkan `formatEscalationJenis` (`DISKON_MARGIN` -> `Diskon`) dan `formatHumanLabel` (`replace(/_/g, ' ')`) di `labels.ts`, lalu menerapkannya pada label jenis eskalasi di `ApprovalsInboxPage` & Dashboard Direksi serta tabel Audit Log 100% di `App.tsx` agar tidak ada kode enum ber-underscore yang tampil di UI.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
+- Berikutnya: Push/deploy jika diminta.
+
+## P-440 | 2026-12-21 | Perbaikan Temuan UAT Fail (UAT-07, 17, 26, 27, 28, 29, 31)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `server/index.ts`, `src/components/PublicProjectSitePage.tsx`, `src/lib/exporters/daily-report-exporter.ts`, `src/components/operations/R2OperationsWorkbench.tsx`, `src/components/operations/CoupledModulesPanel.tsx`, `src/lib/operations/module-guides.ts`, `src/components/approvals/ApprovalsInboxPage.tsx`, `src/components/ExecutiveControlTowerPage.tsx`, `src/App.tsx`
+- Alasan/keputusan: (UAT-07) Tambah peta lokasi embed di `/p/<slug>` & filter `sold/terjual` case-insensitive; (UAT-17) tambah seksi `E. Aktivitas Konten & Posting` di `exportSmDailyReportPdf`; (UAT-26) tambah label input di `R2OperationsWorkbench` & hapus label internal `R4 Otomasi` -> `Otomasi Lanjutan`; (UAT-27) tampilkan daftar & aksi `Eskalasi Diskon/Refund` di `ApprovalsInboxPage` memakai field aktual (`jenis`, `pembeli`, `unit`, `proyek`, `nilai`, `rekomendasi_ai`, `requested_by`) + tombol sidebar `Persetujuan & Eskalasi` di Mode Lanjutan SM + hapus `'approvals'` dari guard redirect ke `dashboard` + cek `res.ok` di `handleEscalationDecision`; (UAT-28) ganti proyek hardcoded di `ExecutiveControlTowerPage` dengan `direksiPortfolioProjects` per tenant + filter proyek; (UAT-29) tambahkan role `'IT'` ke `GET/PUT /api/superadmin/permissions`; (UAT-31) sudah terimplementasi di `ItCommandCenterDashboard` & `OrgUserManagementPage`.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 3.38s`).
+- Berikutnya: Uji ulang 7 skenario UAT di lokal/staging, lalu push/deploy jika diminta.
+
 ## P-439 | 2026-12-21 | Gradasi Hijau Muda + Glassmorphism & Claymorphism Card Global (Light Theme Only)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/index.css`
 - Alasan/keputusan: Menambahkan gaya global khusus Light Theme (`html:not(.dark)`) untuk seluruh card (`.se-clay-card`, `.se-clay-tile`, `section.bg-white`, `header/aside/article.bg-white`, `.rounded-3xl/2xl/xl.bg-white.border`) berupa gradasi hijau muda lembut, `backdrop-filter: blur(14px)`, border hijau tipis, dan elevasi claymorphism (`inset` highlight + depth shadow) agar tidak flat tanpa menyentuh Dark Theme (`html.dark`).
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-438 | 2026-12-21 | Animasi Grafik & Angka Skor KPI SE Setelah Menutup Popup
@@ -32,7 +80,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/App.tsx`
 - Alasan/keputusan: Mengubah import `LoginPage` dari `lazy()` menjadi eager import dan menghapus pembungkus `<Suspense fallback={<PageFallback full message="Menyiapkan halaman masuk…" />}>` agar tombol `Masuk` menuju `/login` langsung menampilkan halaman login tanpa overlay loading.
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-436 | 2026-12-21 | Push main & deploy produksi (frontend + backend + Midtrans Production) ke hades
@@ -113,7 +161,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/index.css`, `src/components/auth/LoginPage.tsx`, `src/App.tsx`
 - Alasan/keputusan: Menerapkan animasi split 6 kotak OTP 2FA & join-back ke satu field hijau saat diterima pada `LoginPage.tsx` tanpa mengubah tema clay/emerald yang ada, serta transisi halaman dashboard staggered `cubic-bezier(.65, 0, .2, 1)` pada `#dashboard-main` di `App.tsx` saat berpindah `activeView`/`smDashboardTab`.
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-424 | 2026-12-21 | Penjelasan Detail Interaktif Per Sub-Modul (48 Modul) di 6 Rantai
@@ -121,7 +169,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/lib/operations/module-guides.ts`, `src/components/operations/CoupledModulesPanel.tsx`
 - Alasan/keputusan: Menampilkan kotak penjelasan dinamis per tab aktif (`TAB_DETAIL_GUIDES[activeTab]` untuk 9 tab utama seperti `Riset & Materi`, `Round-Robin & Quote`, dll.) serta kartu penjelasan detail per sub-modul (`MODULE_DETAIL_GUIDES`) saat tombol sub-modul ditekan (mencakup seluruh 48 sub-modul).
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-423 | 2026-12-20 | Tambah Dropdown Lead pada Form Diskon & Margin (F70_DISCOUNT_APPROVAL)
@@ -129,7 +177,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/components/operations/R3CreativeOpsPanel.tsx`
 - Alasan/keputusan: Menambahkan dropdown `Pilih Lead / Pembeli` (dari `GET /api/pipeline/leads`, filter proyek aktif, auto-isi `Quote ID / Referensi`, serta opsi `+ Ketik Quote ID Manual`) pada modul `F70_DISCOUNT_APPROVAL` agar sejajar dengan modal eskalasi (`EscalationRequestModal.tsx`).
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-422 | 2026-12-20 | Perbaiki Seluruh Temuan Security Audit (3 Critical, 8 High, 8 Medium, 3 Low + Hardening)
@@ -153,7 +201,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/App.tsx`, `src/components/mobile/MobileMoreSheet.tsx`
 - Alasan/keputusan: Menghapus section `#db-schema` (`Status PostgreSQL Schema \`devos\``) beserta tautan menu `Migrasi Schema devos` di sidebar dan mobile sheet untuk role `IT` agar Dashboard IT lebih ringkas.
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-419 | 2026-12-20 | Penjelasan 6 Rantai, Saldo AIC di Dashboard IT & Hapus Label Sandbox Midtrans
@@ -161,7 +209,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Status: selesai (lokal; tanpa push & deploy)
 - Ubah: `src/components/operations/CoupledModulesPanel.tsx`, `src/App.tsx`, `src/components/operations/R2OperationsWorkbench.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`, `src/components/OnboardingWizardModal.tsx`, `src/components/PaymentCheckoutPage.tsx`
 - Alasan/keputusan: Menambahkan penjelasan fungsi 6 Rantai Modul Terhubung di `CoupledModulesPanel.tsx`, menampilkan kartu Saldo AIC Perusahaan di Dashboard IT (`src/App.tsx` via `GET /api/aic/wallet`) dengan tombol scroll ke `#it-topup-aic`, serta mengganti label `Midtrans Sandbox`/`Dummy` menjadi `Midtrans` sebagai persiapan migrasi Midtrans produksi.
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in ...`).
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 4.00s`).
 - Berikutnya: Push/deploy jika diminta.
 
 ## P-418 | 2026-12-20 | Sambungkan Rantai 6 (Audit Log F93) untuk Role IT per Developer

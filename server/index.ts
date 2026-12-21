@@ -7712,7 +7712,9 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const units = await listUnits(resolved.tenantId, resolved.projectId);
-      const visibleUnits = units.filter((u: Record<string, any>) => u.status !== 'sold');
+      const visibleUnits = units.filter(
+        (u: Record<string, any>) => !['sold', 'terjual'].includes(String(u.status || '').trim().toLowerCase())
+      );
       // Harga cash tempo (6/12/24) hanya ada di state unit editor, bukan kolom project_units.
       const tempoByUnit: Record<string, { c6?: number; c12?: number; c24?: number }> = {};
       const stateRows = await sql`
@@ -9058,7 +9060,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/superadmin/permissions' && req.method === 'GET') {
-      if (!['SUPERADMIN_IT', 'SUPERADMIN', 'ADMIN', 'SM'].includes(user.role)) {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN', 'ADMIN', 'SM', 'IT'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak untuk manajemen permission.' });
         return;
       }
@@ -9078,8 +9080,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/superadmin/permissions' && req.method === 'PUT') {
-      if (!['SUPERADMIN_IT', 'SUPERADMIN', 'ADMIN'].includes(user.role)) {
-        sendJson(res, 403, { ok: false, error: 'Hanya Superadmin IT / Superadmin / Admin yang dapat menyimpan permission.' });
+      if (!['SUPERADMIN_IT', 'SUPERADMIN', 'ADMIN', 'IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Superadmin IT / Superadmin / Admin / IT yang dapat menyimpan permission.' });
         return;
       }
       const body = await readJsonBody(req);
@@ -14473,6 +14475,187 @@ const server = http.createServer(async (req, res) => {
         },
         tenants: tenantsRows,
         invoices: invoicesRows,
+      });
+      return;
+    }
+
+    if (pathname === '/api/superadmin/platform-overview' && req.method === 'GET') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Khusus Platform Superadmin.' });
+        return;
+      }
+
+      const [
+        tenantsRows,
+        overrideRows,
+        projectsRows,
+        unitsRows,
+        usersRows,
+        aicTxRows,
+        invoiceRows,
+        leadsRows,
+      ] = await Promise.all([
+        sql`SELECT tenant_id, company_name, plan_code, status, owner_email, created_at FROM sales_os.tenants ORDER BY created_at ASC`.catch(() => []),
+        sql`SELECT tenant_id, overridden_plan FROM sales_os.developer_plan_overrides`.catch(() => []),
+        sql`SELECT tenant_id, project_id, project_name, location_label, city, total_units FROM sales_os.projects_registry`.catch(() => []),
+        sql`SELECT tenant_id, project_id, status, price_cash FROM sales_os.project_units`.catch(() => []),
+        sql`SELECT tenant_id, role, name, phone, email FROM sales_os.app_users WHERE role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')`.catch(() => []),
+        sql`SELECT tenant_id, delta_aic, tx_type FROM sales_os.aic_transactions`.catch(() => []),
+        sql`SELECT tenant_id, invoice_type, amount_idr, status FROM sales_os.payment_invoices`.catch(() => []),
+        sql`SELECT tenant_id, source, created_at FROM sales_os.pipeline_leads`.catch(() => []),
+      ]);
+
+      const overrideMap = new Map<string, string>();
+      for (const o of overrideRows as Array<Record<string, any>>) {
+        if (o.tenant_id && o.overridden_plan) {
+          overrideMap.set(String(o.tenant_id), String(o.overridden_plan));
+        }
+      }
+
+      const toPlanKey = (raw: unknown): 'gold' | 'platinum' | 'diamond' => {
+        const low = String(raw || '').toLowerCase();
+        if (low.includes('diamond')) return 'diamond';
+        if (low.includes('platinum')) return 'platinum';
+        return 'gold';
+      };
+
+      const toStatusLabel = (raw: unknown): 'AKTIF' | 'DEMO' | 'SUSPENDED' => {
+        const up = String(raw || '').toUpperCase();
+        if (up === 'SUSPENDED' || up === 'INACTIVE' || up === 'CANCELLED') return 'SUSPENDED';
+        if (up === 'TRIAL' || up === 'DEMO') return 'DEMO';
+        return 'AKTIF';
+      };
+
+      const developers = (tenantsRows as Array<Record<string, any>>).map((t) => {
+        const tid = String(t.tenant_id);
+        const effPlanKey = toPlanKey(overrideMap.get(tid) ?? t.plan_code);
+        const planMeta = PLAN_CATALOG_CONFIG[effPlanKey];
+        const status = toStatusLabel(t.status);
+
+        const tProjects = (projectsRows as Array<Record<string, any>>).filter((p) => String(p.tenant_id) === tid);
+        const tUnits = (unitsRows as Array<Record<string, any>>).filter((u) => String(u.tenant_id) === tid);
+        const tUsers = (usersRows as Array<Record<string, any>>).filter((u) => String(u.tenant_id) === tid);
+        const ownerUser =
+          tUsers.find((u) => u.role === 'DIREKSI') ||
+          tUsers.find((u) => String(u.email || '').toLowerCase() === String(t.owner_email || '').toLowerCase()) ||
+          tUsers[0];
+
+        const totalUnitsFromRegistry = tProjects.reduce((acc, p) => acc + Number(p.total_units || 0), 0);
+        const totalUnits = Math.max(tUnits.length, totalUnitsFromRegistry);
+        const gmvSalesIdr = tUnits
+          .filter((u) => ['sold', 'terjual', 'booking', 'booked', 'akad'].includes(String(u.status || '').toLowerCase()))
+          .reduce((acc, u) => acc + Number(u.price_cash || 0), 0);
+
+        const aicUsed = (aicTxRows as Array<Record<string, any>>)
+          .filter((tx) => String(tx.tenant_id) === tid && Number(tx.delta_aic || 0) < 0)
+          .reduce((acc, tx) => acc + Math.abs(Number(tx.delta_aic || 0)), 0);
+
+        const monthlyFee = status === 'DEMO' ? 0 : planMeta.priceIdr;
+        const aiCostUsd = Number(((aicUsed * 250 / 1000000) * 0.075).toFixed(4));
+        const location = String(tProjects[0]?.location_label || tProjects[0]?.city || 'Indonesia');
+
+        return {
+          id: tid,
+          companyName: String(t.company_name || tid),
+          ownerName: String(ownerUser?.name || t.owner_email || '-'),
+          phone: String(ownerUser?.phone || '-'),
+          location,
+          projectsCount: tProjects.length,
+          totalUnits,
+          activePlan: planMeta.label as 'Gold' | 'Platinum' | 'Diamond',
+          status,
+          monthlyFee,
+          tokenUsed: aicUsed,
+          aiCostUsd,
+          gmvSalesIdr,
+          joinDate: t.created_at ? new Date(t.created_at).toISOString().slice(0, 10) : '-',
+        };
+      });
+
+      const totalActiveDevelopers = developers.filter((d) => d.status === 'AKTIF').length;
+      const totalDemoDevelopers = developers.filter((d) => d.status === 'DEMO').length;
+      const totalSuspendedDevelopers = developers.filter((d) => d.status === 'SUSPENDED').length;
+      const totalMrr = developers.reduce((acc, d) => acc + d.monthlyFee, 0);
+      const totalArr = totalMrr * 12;
+      const totalGmv = developers.reduce((acc, d) => acc + d.gmvSalesIdr, 0);
+      const totalUnitsManaged = developers.reduce((acc, d) => acc + d.totalUnits, 0);
+      const totalAicUsed = developers.reduce((acc, d) => acc + d.tokenUsed, 0);
+      const estimatedAiCostUsd = Number(developers.reduce((acc, d) => acc + d.aiCostUsd, 0).toFixed(4));
+      const estimatedAiCostIdr = Math.round(estimatedAiCostUsd * 16000);
+
+      const paidBillingIdr = (invoiceRows as Array<Record<string, any>>)
+        .filter((inv) => String(inv.status || '').toUpperCase() === 'PAID')
+        .reduce((acc, inv) => acc + Number(inv.amount_idr || 0), 0);
+      const totalRevenueBasisIdr = paidBillingIdr > 0 ? paidBillingIdr : totalMrr;
+      const aiMarginPct =
+        totalRevenueBasisIdr > 0
+          ? Number(Math.max(0, ((totalRevenueBasisIdr - estimatedAiCostIdr) / totalRevenueBasisIdr) * 100).toFixed(1))
+          : 100;
+      const retentionPct =
+        developers.length > 0
+          ? Number((((developers.length - totalSuspendedDevelopers) / developers.length) * 100).toFixed(1))
+          : 100;
+
+      const planDistribution = (['Diamond', 'Platinum', 'Gold'] as const).map((label) => {
+        const key = label.toLowerCase() as 'diamond' | 'platinum' | 'gold';
+        return {
+          plan: label,
+          count: developers.filter((d) => d.activePlan === label).length,
+          priceIdr: PLAN_CATALOG_CONFIG[key].priceIdr,
+        };
+      });
+
+      const nowMs = Date.now();
+      const thirtyDaysMs = 30 * 24 * 60 * 60 * 1000;
+      const allLeads = leadsRows as Array<Record<string, any>>;
+      const leads30d = allLeads.filter((l) => {
+        const ts = l.created_at ? new Date(l.created_at).getTime() : 0;
+        return ts > 0 && nowMs - ts <= thirtyDaysMs;
+      });
+
+      let adsCount = 0;
+      let seoCount = 0;
+      let referralCount = 0;
+      let directWaCount = 0;
+      for (const l of allLeads) {
+        const src = String(l.source || '').toLowerCase();
+        if (/meta|fb|ig|tiktok|google|ads/.test(src)) adsCount += 1;
+        else if (/seo|organik|web|landing|publik/.test(src)) seoCount += 1;
+        else if (/ref|mitra|partner|asosiasi|agent|clipper/.test(src)) referralCount += 1;
+        else directWaCount += 1;
+      }
+      const totalLeadsAll = allLeads.length;
+      const toPct = (n: number) => (totalLeadsAll > 0 ? Math.round((n / totalLeadsAll) * 100) : 0);
+
+      sendJson(res, 200, {
+        ok: true,
+        developers,
+        summary: {
+          totalActiveDevelopers,
+          totalDemoDevelopers,
+          totalSuspendedDevelopers,
+          totalMrr,
+          totalArr,
+          totalGmv,
+          totalUnitsManaged,
+          retentionPct,
+          churnCount: totalSuspendedDevelopers,
+          totalAicUsed,
+          estimatedAiCostUsd,
+          estimatedAiCostIdr,
+          paidBillingIdr,
+          totalRevenueBasisIdr,
+          aiMarginPct,
+          totalLeadsAll,
+          totalLeads30d: leads30d.length,
+        },
+        planDistribution,
+        leadSources: [
+          { label: 'Iklan Meta, TikTok & Google Ads', count: adsCount, pct: toPct(adsCount) },
+          { label: 'Website Publik & Organik', count: seoCount, pct: toPct(seoCount) },
+          { label: 'Mitra, Referral & Asosiasi', count: referralCount, pct: toPct(referralCount) },
+          { label: 'WhatsApp & Input Langsung', count: directWaCount, pct: toPct(directWaCount) },
+        ],
       });
       return;
     }

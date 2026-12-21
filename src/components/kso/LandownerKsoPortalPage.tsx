@@ -287,6 +287,7 @@ export const LandownerKsoPortalPage: React.FC<{
   const [refreshTick, setRefreshTick] = useState(0);
   const [entranceTick, setEntranceTick] = useState(0);
   const siteplanGridRef = useRef<HTMLDivElement | null>(null);
+  const animatedProjectsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const triggerRefresh = () => {
@@ -349,7 +350,10 @@ export const LandownerKsoPortalPage: React.FC<{
       .finally(() => {
         if (active) {
           setLoadingProject(false);
-          setEntranceTick((t) => t + 1);
+          if (!animatedProjectsRef.current.has(selectedProjectId)) {
+            animatedProjectsRef.current.add(selectedProjectId);
+            setEntranceTick((t) => t + 1);
+          }
         }
       });
 

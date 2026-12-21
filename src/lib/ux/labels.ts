@@ -50,6 +50,28 @@ export function formatRoleDisplay(role?: string | null): string {
   return ROLE_DISPLAY_MAP[upper] ?? raw.replace(/_/g, ' ');
 }
 
+const ESCALATION_JENIS_MAP: Record<string, string> = {
+  DISKON_MARGIN: 'Diskon',
+  DISKON_KHUSUS: 'Diskon Khusus',
+  REFUND: 'Refund',
+  REFUND_BOOKING: 'Refund Booking',
+  PEMBATALAN_REFUND: 'Pembatalan & Refund',
+  KERINGANAN_DP: 'Keringanan DP',
+};
+
+export function formatEscalationJenis(jenis?: string | null): string {
+  const raw = String(jenis || '').trim();
+  if (!raw) return 'Diskon / Refund';
+  const upper = raw.toUpperCase();
+  return ESCALATION_JENIS_MAP[upper] ?? raw.replace(/_/g, ' ');
+}
+
+export function formatHumanLabel(value?: string | null): string {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  return raw.replace(/_/g, ' ');
+}
+
 export function plainLabel(term: string, fallback?: string): string {
   return PLAIN_LABELS[term] ?? fallback ?? term;
 }

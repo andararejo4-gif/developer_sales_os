@@ -18,6 +18,7 @@ import {
   InvoiceDetailModal,
   type PaymentInvoiceRecord,
 } from '../billing/TransactionsInvoicesPage';
+import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 
 interface DeveloperPortfolioItem {
   id: string;
@@ -28,7 +29,7 @@ interface DeveloperPortfolioItem {
   projectsCount: number;
   totalUnits: number;
   activePlan: 'Diamond' | 'Platinum' | 'Gold';
-  status: 'AKTIF' | 'DEMO' | 'PERPANJANGAN';
+  status: 'AKTIF' | 'DEMO' | 'SUSPENDED';
   monthlyFee: number;
   tokenUsed: number;
   aiCostUsd: number;
@@ -36,104 +37,37 @@ interface DeveloperPortfolioItem {
   joinDate: string;
 }
 
-const SAMPLE_DEVELOPERS_PORTFOLIO: DeveloperPortfolioItem[] = [
-  {
-    id: 'dev-001',
-    companyName: 'PT Andara Rejo Makmur',
-    ownerName: 'Bpk. Bambang Soedirjo',
-    phone: '081122334401',
-    location: 'Sukoharjo & Boyolali',
-    projectsCount: 3,
-    totalUnits: 195,
-    activePlan: 'Diamond',
-    status: 'AKTIF',
-    monthlyFee: 15000000,
-    tokenUsed: 24800,
-    aiCostUsd: 0.0496,
-    gmvSalesIdr: 8071500000,
-    joinDate: '2026-08-15',
-  },
-  {
-    id: 'dev-002',
-    companyName: 'PT Graha Mandiri Propertindo',
-    ownerName: 'Bpk. Hendra Gunawan',
-    phone: '081234567890',
-    location: 'Colomadu, Karanganyar',
-    projectsCount: 2,
-    totalUnits: 90,
-    activePlan: 'Diamond',
-    status: 'AKTIF',
-    monthlyFee: 15000000,
-    tokenUsed: 19400,
-    aiCostUsd: 0.0388,
-    gmvSalesIdr: 4500000000,
-    joinDate: '2026-09-01',
-  },
-  {
-    id: 'dev-003',
-    companyName: 'PT Solo Makmur Jaya',
-    ownerName: 'Ibu Ratna Susilowati',
-    phone: '081390112233',
-    location: 'Solo Baru, Sukoharjo',
-    projectsCount: 1,
-    totalUnits: 45,
-    activePlan: 'Platinum',
-    status: 'AKTIF',
-    monthlyFee: 10000000,
-    tokenUsed: 14200,
-    aiCostUsd: 0.0284,
-    gmvSalesIdr: 3200000000,
-    joinDate: '2026-09-20',
-  },
-  {
-    id: 'dev-004',
-    companyName: 'PT Grogol Graha Properti',
-    ownerName: 'Bpk. Wibowo Santoso',
-    phone: '081578990011',
-    location: 'Grogol, Sukoharjo',
-    projectsCount: 1,
-    totalUnits: 35,
-    activePlan: 'Gold',
-    status: 'AKTIF',
-    monthlyFee: 5000000,
-    tokenUsed: 6200,
-    aiCostUsd: 0.0124,
-    gmvSalesIdr: 2100000000,
-    joinDate: '2026-10-05',
-  },
-  {
-    id: 'dev-005',
-    companyName: 'PT Pesona Karanganyar Asri',
-    ownerName: 'Bpk. Irwan Hidayat',
-    phone: '081223344556',
-    location: 'Tasikmadu, Karanganyar',
-    projectsCount: 1,
-    totalUnits: 60,
-    activePlan: 'Platinum',
-    status: 'PERPANJANGAN',
-    monthlyFee: 10000000,
-    tokenUsed: 16800,
-    aiCostUsd: 0.0336,
-    gmvSalesIdr: 2950000000,
-    joinDate: '2026-10-18',
-  },
-  {
-    id: 'dev-006',
-    companyName: 'PT Grand Pesona Mandiri',
-    ownerName: 'Bpk. Irfan Hakim',
-    phone: '081298765432',
-    location: 'Kartasura, Sukoharjo',
-    projectsCount: 1,
-    totalUnits: 45,
-    activePlan: 'Diamond',
-    status: 'DEMO',
-    monthlyFee: 0,
-    tokenUsed: 12500,
-    aiCostUsd: 0.025,
-    gmvSalesIdr: 0,
-    joinDate: '2026-11-20',
-  },
-];
+interface PlatformOverviewSummary {
+  totalActiveDevelopers: number;
+  totalDemoDevelopers: number;
+  totalSuspendedDevelopers: number;
+  totalMrr: number;
+  totalArr: number;
+  totalGmv: number;
+  totalUnitsManaged: number;
+  retentionPct: number;
+  churnCount: number;
+  totalAicUsed: number;
+  estimatedAiCostUsd: number;
+  estimatedAiCostIdr: number;
+  paidBillingIdr: number;
+  totalRevenueBasisIdr: number;
+  aiMarginPct: number;
+  totalLeadsAll: number;
+  totalLeads30d: number;
+}
+
+interface PlanDistributionItem {
+  plan: 'Diamond' | 'Platinum' | 'Gold';
+  count: number;
+  priceIdr: number;
+}
+
+interface LeadSourceItem {
+  label: string;
+  count: number;
+  pct: number;
+}
 
 interface PlatformExecutiveDashboardProps {
   onOpenSuperadminModal: () => void;
@@ -145,7 +79,12 @@ export function PlatformExecutiveDashboard({
 }: PlatformExecutiveDashboardProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterPlan, setFilterPlan] = useState<'all' | 'Diamond' | 'Platinum' | 'Gold'>('all');
-  const [filterStatus, setFilterStatus] = useState<'all' | 'AKTIF' | 'DEMO' | 'PERPANJANGAN'>('all');
+  const [filterStatus, setFilterStatus] = useState<'all' | 'AKTIF' | 'DEMO' | 'SUSPENDED'>('all');
+  const [overviewLoading, setOverviewLoading] = useState(true);
+  const [developers, setDevelopers] = useState<DeveloperPortfolioItem[]>([]);
+  const [overviewSummary, setOverviewSummary] = useState<PlatformOverviewSummary | null>(null);
+  const [planDistribution, setPlanDistribution] = useState<PlanDistributionItem[]>([]);
+  const [leadSources, setLeadSources] = useState<LeadSourceItem[]>([]);
   const [billingLoading, setBillingLoading] = useState(false);
   const [billingSummary, setBillingSummary] = useState<{
     totalVendors: number;
@@ -160,10 +99,36 @@ export function PlatformExecutiveDashboard({
   const [selectedPlatformInvoice, setSelectedPlatformInvoice] = useState<PaymentInvoiceRecord | null>(null);
   const [billingFeedback, setBillingFeedback] = useState<string | null>(null);
 
+  const fetchPlatformOverview = useCallback(async () => {
+    setOverviewLoading(true);
+    try {
+      const token = loadAuthSession()?.token;
+      const res = await fetch('/api/superadmin/platform-overview', {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const json = await res.json();
+      if (res.ok && json?.ok) {
+        setDevelopers(Array.isArray(json.developers) ? json.developers : []);
+        setOverviewSummary(json.summary || null);
+        setPlanDistribution(Array.isArray(json.planDistribution) ? json.planDistribution : []);
+        setLeadSources(Array.isArray(json.leadSources) ? json.leadSources : []);
+      }
+    } catch {
+      /* abaikan bila mode offline */
+    } finally {
+      setOverviewLoading(false);
+    }
+  }, []);
+
   const fetchPlatformBilling = useCallback(async () => {
     setBillingLoading(true);
     try {
-      const res = await fetch('/api/superadmin/billing');
+      const token = loadAuthSession()?.token;
+      const res = await fetch('/api/superadmin/billing', {
+        credentials: 'include',
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       const json = await res.json();
       if (res.ok && json.ok) {
         setBillingSummary(json.summary || null);
@@ -178,8 +143,9 @@ export function PlatformExecutiveDashboard({
   }, []);
 
   useEffect(() => {
+    void fetchPlatformOverview();
     void fetchPlatformBilling();
-  }, [fetchPlatformBilling]);
+  }, [fetchPlatformOverview, fetchPlatformBilling]);
 
   const handleToggleTenantStatus = async (tenantId: string, currentStatus: string) => {
     const nextStatus = currentStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
@@ -223,7 +189,7 @@ export function PlatformExecutiveDashboard({
     }
   };
 
-  const filteredDevelopers = SAMPLE_DEVELOPERS_PORTFOLIO.filter((dev) => {
+  const filteredDevelopers = developers.filter((dev) => {
     const matchSearch =
       dev.companyName.toLowerCase().includes(searchQuery.toLowerCase()) ||
       dev.ownerName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -233,11 +199,21 @@ export function PlatformExecutiveDashboard({
     return matchSearch && matchPlan && matchStatus;
   });
 
-  const totalActiveDevelopers = SAMPLE_DEVELOPERS_PORTFOLIO.filter((d) => d.status === 'AKTIF').length;
-  const totalDemoDevelopers = SAMPLE_DEVELOPERS_PORTFOLIO.filter((d) => d.status === 'DEMO').length;
-  const totalMrr = SAMPLE_DEVELOPERS_PORTFOLIO.reduce((acc, d) => acc + d.monthlyFee, 0);
-  const totalGmv = SAMPLE_DEVELOPERS_PORTFOLIO.reduce((acc, d) => acc + d.gmvSalesIdr, 0);
-  const totalUnitsManaged = SAMPLE_DEVELOPERS_PORTFOLIO.reduce((acc, d) => acc + d.totalUnits, 0);
+  const totalActiveDevelopers = overviewSummary?.totalActiveDevelopers ?? developers.filter((d) => d.status === 'AKTIF').length;
+  const totalDemoDevelopers = overviewSummary?.totalDemoDevelopers ?? developers.filter((d) => d.status === 'DEMO').length;
+  const totalMrr = overviewSummary?.totalMrr ?? developers.reduce((acc, d) => acc + d.monthlyFee, 0);
+  const totalArr = overviewSummary?.totalArr ?? totalMrr * 12;
+  const totalGmv = overviewSummary?.totalGmv ?? developers.reduce((acc, d) => acc + d.gmvSalesIdr, 0);
+  const totalUnitsManaged = overviewSummary?.totalUnitsManaged ?? developers.reduce((acc, d) => acc + d.totalUnits, 0);
+  const totalLeadsAll = overviewSummary?.totalLeadsAll ?? 0;
+  const totalLeads30d = overviewSummary?.totalLeads30d ?? 0;
+  const totalAicUsed = overviewSummary?.totalAicUsed ?? 0;
+  const estimatedAiCostUsd = overviewSummary?.estimatedAiCostUsd ?? 0;
+  const estimatedAiCostIdr = overviewSummary?.estimatedAiCostIdr ?? 0;
+  const totalRevenueBasisIdr = overviewSummary?.totalRevenueBasisIdr ?? totalMrr;
+  const aiMarginPct = overviewSummary?.aiMarginPct ?? 100;
+  const retentionPct = overviewSummary?.retentionPct ?? 100;
+  const churnCount = overviewSummary?.churnCount ?? 0;
 
   const formatRupiah = (val: number) =>
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(val);
@@ -284,7 +260,7 @@ export function PlatformExecutiveDashboard({
               {formatRupiah(totalMrr)}
             </p>
             <span className="text-[11px] text-emerald-300 font-medium flex items-center gap-1 mt-0.5">
-              <TrendingUp className="size-3" /> +18.4% bulan ini
+              <TrendingUp className="size-3" /> ARR {formatRupiah(totalArr)}
             </span>
           </div>
 
@@ -293,7 +269,7 @@ export function PlatformExecutiveDashboard({
               Akun Developer Terdaftar
             </span>
             <p className="text-xl sm:text-2xl font-bold text-white mt-1">
-              {SAMPLE_DEVELOPERS_PORTFOLIO.length} Developer
+              {developers.length} Developer
             </p>
             <span className="text-[11px] text-white/80 mt-0.5 block">
               {totalActiveDevelopers} Berlangganan · {totalDemoDevelopers} Masa Uji Coba
@@ -302,13 +278,13 @@ export function PlatformExecutiveDashboard({
 
           <div className="p-4 rounded-2xl bg-white/10 border border-white/10">
             <span className="text-[10px] font-bold text-white/70 uppercase tracking-wider block">
-              Trafik Web Publik &amp; Landing Page
+              Total Prospek Lintas Tenant
             </span>
             <p className="text-xl sm:text-2xl font-black text-white mt-1">
-              14.280 Pengunjung
+              {totalLeadsAll.toLocaleString('id-ID')} Leads
             </p>
             <span className="text-[11px] text-emerald-300 font-semibold mt-0.5 block">
-              684 Leads (Konversi 4.8%)
+              {totalLeads30d.toLocaleString('id-ID')} masuk 30 hari terakhir
             </span>
           </div>
 
@@ -336,59 +312,45 @@ export function PlatformExecutiveDashboard({
                 <Globe className="size-5" />
               </div>
               <div>
-                <h4 className="font-extrabold text-espresso text-sm">Pengunjung Web Publik</h4>
-                <p className="text-[11px] text-warmmuted">developerproperti.glivepro.com</p>
+                <h4 className="font-extrabold text-espresso text-sm">Sumber Prospek Publik &amp; Pipeline</h4>
+                <p className="text-[11px] text-warmmuted">Data aktual database sales_os.pipeline_leads</p>
               </div>
             </div>
             <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
-              Live Tracker
+              {overviewLoading ? 'Memuat...' : 'Live DB'}
             </span>
           </div>
 
           <div className="space-y-3">
-            <div>
-              <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-warmmuted">Iklan Meta &amp; Google Ads</span>
-                <span className="text-espresso font-bold">6.420 (45%)</span>
-              </div>
-              <div className="h-2 rounded-full bg-sandstone overflow-hidden">
-                <div className="h-full bg-terracotta rounded-full" style={{ width: '45%' }} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-warmmuted">Pencarian Organik &amp; SEO Properti</span>
-                <span className="text-espresso font-bold">4.570 (32%)</span>
-              </div>
-              <div className="h-2 rounded-full bg-sandstone overflow-hidden">
-                <div className="h-full bg-olive rounded-full" style={{ width: '32%' }} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-warmmuted">Rekomendasi Asosiasi REI / APERSI</span>
-                <span className="text-espresso font-bold">2.140 (15%)</span>
-              </div>
-              <div className="h-2 rounded-full bg-sandstone overflow-hidden">
-                <div className="h-full bg-amber-500 rounded-full" style={{ width: '15%' }} />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-xs font-semibold mb-1">
-                <span className="text-warmmuted">Direct &amp; WhatsApp Outreach VIP</span>
-                <span className="text-espresso font-bold">1.150 (8%)</span>
-              </div>
-              <div className="h-2 rounded-full bg-sandstone overflow-hidden">
-                <div className="h-full bg-espresso rounded-full" style={{ width: '8%' }} />
-              </div>
-            </div>
+            {(leadSources.length > 0
+              ? leadSources
+              : [
+                  { label: 'Iklan Meta, TikTok & Google Ads', count: 0, pct: 0 },
+                  { label: 'Website Publik & Organik', count: 0, pct: 0 },
+                  { label: 'Mitra, Referral & Asosiasi', count: 0, pct: 0 },
+                  { label: 'WhatsApp & Input Langsung', count: 0, pct: 0 },
+                ]
+            ).map((src, idx) => {
+              const barColor =
+                idx === 0 ? 'bg-terracotta' : idx === 1 ? 'bg-olive' : idx === 2 ? 'bg-amber-500' : 'bg-espresso';
+              return (
+                <div key={src.label}>
+                  <div className="flex justify-between text-xs font-semibold mb-1">
+                    <span className="text-warmmuted">{src.label}</span>
+                    <span className="text-espresso font-bold">
+                      {src.count.toLocaleString('id-ID')} ({src.pct}%)
+                    </span>
+                  </div>
+                  <div className="h-2 rounded-full bg-sandstone overflow-hidden">
+                    <div className={`h-full ${barColor} rounded-full`} style={{ width: `${src.pct}%` }} />
+                  </div>
+                </div>
+              );
+            })}
           </div>
 
           <div className="p-3.5 bg-sandstone/50 rounded-2xl border border-warmborder text-[11px] text-espresso leading-relaxed">
-            <strong>Insight Bisnis:</strong> Fitur <em>"Surat Cinta Keunggulan Gratis"</em> di beranda publik menghasilkan <strong>684 kontak nomor WhatsApp pemilik developer</strong> dalam 30 hari terakhir.
+            <strong>Ringkasan Aktual:</strong> Total <strong>{totalLeadsAll.toLocaleString('id-ID')} prospek</strong> tercatat di seluruh tenant ({totalLeads30d.toLocaleString('id-ID')} masuk dalam 30 hari terakhir).
           </div>
         </div>
 
@@ -404,46 +366,41 @@ export function PlatformExecutiveDashboard({
                 <p className="text-[11px] text-warmmuted">Alokasi langganan berulang</p>
               </div>
             </div>
-            <span className="text-xs font-mono font-bold text-terracotta">ARR: Rp 2,58 M</span>
+            <span className="text-xs font-mono font-bold text-terracotta">
+              ARR: {formatRupiah(totalArr)}
+            </span>
           </div>
 
           <div className="space-y-3">
-            <div className="p-3 bg-sandstone/40 rounded-xl border border-warmborder flex items-center justify-between">
-              <div>
-                <span className="text-xs font-black text-espresso flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-purple-600" />
-                  Paket Diamond (Multi-Proyek)
-                </span>
-                <p className="text-[11px] text-warmmuted mt-0.5">Rp 15.000.000 / bln / developer</p>
-              </div>
-              <span className="text-sm font-black text-espresso">3 Tenant</span>
-            </div>
-
-            <div className="p-3 bg-sandstone/40 rounded-xl border border-warmborder flex items-center justify-between">
-              <div>
-                <span className="text-xs font-black text-espresso flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-blue-600" />
-                  Paket Platinum (Virtual TL)
-                </span>
-                <p className="text-[11px] text-warmmuted mt-0.5">Rp 10.000.000 / bln / developer</p>
-              </div>
-              <span className="text-sm font-black text-espresso">2 Tenant</span>
-            </div>
-
-            <div className="p-3 bg-sandstone/40 rounded-xl border border-warmborder flex items-center justify-between">
-              <div>
-                <span className="text-xs font-black text-espresso flex items-center gap-1.5">
-                  <span className="size-2 rounded-full bg-amber-500" />
-                  Paket Gold (SOP &amp; Web)
-                </span>
-                <p className="text-[11px] text-warmmuted mt-0.5">Rp 5.000.000 / bln / developer</p>
-              </div>
-              <span className="text-sm font-black text-espresso">1 Tenant</span>
-            </div>
+            {(planDistribution.length > 0
+              ? planDistribution
+              : [
+                  { plan: 'Diamond' as const, count: 0, priceIdr: 19900000 },
+                  { plan: 'Platinum' as const, count: 0, priceIdr: 9900000 },
+                  { plan: 'Gold' as const, count: 0, priceIdr: 4900000 },
+                ]
+            ).map((item) => {
+              const dotCls =
+                item.plan === 'Diamond' ? 'bg-purple-600' : item.plan === 'Platinum' ? 'bg-blue-600' : 'bg-amber-500';
+              return (
+                <div key={item.plan} className="p-3 bg-sandstone/40 rounded-xl border border-warmborder flex items-center justify-between">
+                  <div>
+                    <span className="text-xs font-black text-espresso flex items-center gap-1.5">
+                      <span className={`size-2 rounded-full ${dotCls}`} />
+                      Paket {item.plan}
+                    </span>
+                    <p className="text-[11px] text-warmmuted mt-0.5">
+                      {formatRupiah(item.priceIdr)} / bln / developer
+                    </p>
+                  </div>
+                  <span className="text-sm font-black text-espresso">{item.count} Tenant</span>
+                </div>
+              );
+            })}
           </div>
 
           <div className="p-3.5 bg-emerald-50 rounded-2xl border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed">
-            <strong>Retensi 100%:</strong> Nol pembatalan langganan (churn rate 0%). Rata-rata developer menggunakan sistem lebih dari 9 bulan sampai proyek sold out.
+            <strong>Retensi {retentionPct}%:</strong> {churnCount} tenant non-aktif/ditangguhkan dari total {developers.length} developer terdaftar.
           </div>
         </div>
 
@@ -460,26 +417,28 @@ export function PlatformExecutiveDashboard({
               </div>
             </div>
             <span className="px-2 py-0.5 rounded text-[10px] font-black bg-emerald-100 text-emerald-800">
-              Margin 99.3%
+              Margin {aiMarginPct}%
             </span>
           </div>
 
           <div className="space-y-2 text-xs">
             <div className="flex justify-between py-1.5 border-b border-warmborder">
-              <span className="text-warmmuted">Total Pemakaian Token AI</span>
-              <strong className="text-espresso">93.900 Tokens</strong>
+              <span className="text-warmmuted">Total Pemakaian Kredit AI (AIC)</span>
+              <strong className="text-espresso">{totalAicUsed.toLocaleString('id-ID')} AIC</strong>
             </div>
             <div className="flex justify-between py-1.5 border-b border-warmborder">
-              <span className="text-warmmuted">Estimasi Biaya API (OpenAI/Gemini)</span>
-              <strong className="text-terracotta font-mono">$0.1878 USD (~Rp 2.950)</strong>
+              <span className="text-warmmuted">Estimasi Biaya API (LLM)</span>
+              <strong className="text-terracotta font-mono">
+                ${estimatedAiCostUsd.toFixed(4)} USD (~{formatRupiah(estimatedAiCostIdr)})
+              </strong>
             </div>
             <div className="flex justify-between py-1.5 border-b border-warmborder">
-              <span className="text-warmmuted">Total Tagihan Langganan Developer</span>
-              <strong className="text-emerald-800 font-bold">Rp 55.000.000 / bln</strong>
+              <span className="text-warmmuted">Basis Pendapatan SaaS / Billing</span>
+              <strong className="text-emerald-800 font-bold">{formatRupiah(totalRevenueBasisIdr)}</strong>
             </div>
             <div className="flex justify-between py-1.5">
               <span className="text-warmmuted">Nett Gross Profit Margin</span>
-              <strong className="text-emerald-700 font-black">99.9% Bersih</strong>
+              <strong className="text-emerald-700 font-black">{aiMarginPct}% Bersih</strong>
             </div>
           </div>
 
@@ -533,7 +492,7 @@ export function PlatformExecutiveDashboard({
               <option value="all">Semua Status</option>
               <option value="AKTIF">Hanya Aktif</option>
               <option value="DEMO">Masa Uji Coba</option>
-              <option value="PERPANJANGAN">Perlu Perpanjangan</option>
+              <option value="SUSPENDED">Ditangguhkan</option>
             </select>
           </div>
         </div>

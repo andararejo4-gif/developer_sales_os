@@ -3,7 +3,7 @@
 // Central Multi-Tenant Governance, Plan Override, AI Token Audit, & POI Curation
 // ============================================================================
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ShieldAlert,
   Cpu,
@@ -48,38 +48,7 @@ interface PoiAuditRecord {
   timestamp: string;
 }
 
-const SAMPLE_TENANTS: TenantRecord[] = [
-  {
-    id: 't-01',
-    name: 'PT Andara Rejo Makmur',
-    status: 'DEMO',
-    plan: 'Platinum',
-    projectsCount: 2,
-    totalTokensUsed: 14250,
-    estimatedCostUsd: 0.0285,
-    aiMode: 'semi_ai (Virtual TL Aktif)',
-  },
-  {
-    id: 't-02',
-    name: 'PT Grogol Graha Properti',
-    status: 'AKTIF',
-    plan: 'Gold',
-    projectsCount: 1,
-    totalTokensUsed: 6400,
-    estimatedCostUsd: 0.0128,
-    aiMode: 'human_only',
-  },
-  {
-    id: 't-03',
-    name: 'PT Harmoni Land Nusantara',
-    status: 'DEMO_BERAKHIR',
-    plan: 'Diamond',
-    projectsCount: 4,
-    totalTokensUsed: 38900,
-    estimatedCostUsd: 0.0778,
-    aiMode: 'full_ai',
-  },
-];
+import { loadAuthSession } from '../lib/auth/dummy-accounts';
 
 interface SuperadminPanelProps {
   onClose?: () => void;
@@ -88,20 +57,51 @@ interface SuperadminPanelProps {
 
 export function SuperadminPanel({ onClose, initialTab }: SuperadminPanelProps) {
   const [activeTab, setActiveTab] = useState<'tenants' | 'poi_curation' | 'preseed'>(initialTab || 'preseed');
-  const [tenants, setTenants] = useState<TenantRecord[]>(SAMPLE_TENANTS);
+  const [tenants, setTenants] = useState<TenantRecord[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    const token = loadAuthSession()?.token;
+    fetch('/api/superadmin/platform-overview', {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!active || !json?.ok || !Array.isArray(json.developers)) return;
+        setTenants(
+          json.developers.map((d: any) => ({
+            id: String(d.id),
+            name: String(d.companyName || d.id),
+            status: d.status === 'DEMO' ? 'DEMO' : d.status === 'SUSPENDED' ? 'DEMO_BERAKHIR' : 'AKTIF',
+            plan: d.activePlan || 'Gold',
+            projectsCount: Number(d.projectsCount || 0),
+            totalTokensUsed: Number(d.tokenUsed || 0),
+            estimatedCostUsd: Number(d.aiCostUsd || 0),
+            aiMode: 'semi_ai (Virtual TL Aktif)',
+          }))
+        );
+      })
+      .catch(() => {
+        /* abaikan bila offline */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Pre-seed VIP Developer Prospek State
-  const [devName, setDevName] = useState('PT Graha Mandiri Propertindo');
-  const [ownerName, setOwnerName] = useState('Bpk. Hendra Gunawan');
-  const [ownerPhone, setOwnerPhone] = useState('081234567890');
-  const [projectName, setProjectName] = useState('Grand Mandiri Asri');
-  const [projectLocation, setProjectLocation] = useState('Mandan, Sukoharjo');
+  const [devName, setDevName] = useState('');
+  const [ownerName, setOwnerName] = useState('');
+  const [ownerPhone, setOwnerPhone] = useState('');
+  const [projectName, setProjectName] = useState('');
+  const [projectLocation, setProjectLocation] = useState('');
   const [projectType, setProjectType] = useState<'Mewah' | 'Menengah' | 'Subsidi'>('Menengah');
-  const [totalUnit, setTotalUnit] = useState(45);
-  const [priceRange, setPriceRange] = useState('Rp 450 Jt - Rp 750 Jt');
-  const [gpsCoord, setGpsCoord] = useState('-7.675120, 110.842310');
-  const [description, setDescription] = useState('Kompleks perumahan modern 45 unit keluarga muda dengan one gate system dan akses kilat ke pusat kota.');
+  const [totalUnit, setTotalUnit] = useState(0);
+  const [priceRange, setPriceRange] = useState('');
+  const [gpsCoord, setGpsCoord] = useState('');
+  const [description, setDescription] = useState('');
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [preseedResult, setPreseedResult] = useState<{
@@ -225,17 +225,36 @@ Semua data telah disesuaikan dengan profil ${projectName}. Anda tinggal memilih 
   const totalTokens = tenants.reduce((acc, t) => acc + t.totalTokensUsed, 0);
   const totalCostUsd = tenants.reduce((acc, t) => acc + t.estimatedCostUsd, 0);
 
-  const handleToggleStatus = (tenantId: string) => {
-    setTenants((prev) =>
-      prev.map((t) => {
-        if (t.id === tenantId) {
-          const nextStatus = t.status === 'DEMO' ? 'AKTIF' : t.status === 'AKTIF' ? 'DEMO_BERAKHIR' : 'DEMO';
-          return { ...t, status: nextStatus };
-        }
-        return t;
-      })
-    );
-    setToastMessage('Status tenant berhasil diperbarui.');
+  const handleToggleStatus = async (tenantId: string) => {
+    const target = tenants.find((t) => t.id === tenantId);
+    if (!target) return;
+    const nextDbStatus = target.status === 'AKTIF' ? 'SUSPENDED' : 'ACTIVE';
+    try {
+      const token = loadAuthSession()?.token;
+      const res = await fetch('/api/superadmin/tenants/status', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ tenantId, status: nextDbStatus }),
+      });
+      if (!res.ok) {
+        setToastMessage('Gagal memperbarui status tenant di database.');
+        return;
+      }
+      setTenants((prev) =>
+        prev.map((t) =>
+          t.id === tenantId
+            ? { ...t, status: nextDbStatus === 'ACTIVE' ? 'AKTIF' : 'DEMO_BERAKHIR' }
+            : t
+        )
+      );
+      setToastMessage('Status tenant berhasil diperbarui di database.');
+    } catch {
+      setToastMessage('Gagal menghubungi server.');
+    }
   };
 
   const handleCyclePlan = (tenantId: string) => {

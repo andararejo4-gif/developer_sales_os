@@ -74,190 +74,6 @@ interface DeveloperHierarchyItem {
   projects: ProjectHierarchyItem[];
 }
 
-const INITIAL_HIERARCHY_DATA: DeveloperHierarchyItem[] = [
-  {
-    id: 'dev-001',
-    companyName: 'PT Andara Rejo Makmur',
-    ownerName: 'Bpk. Bambang Soedirjo',
-    ownerPhone: '081122334401',
-    ownerEmail: 'direksi@andararejomakmur.co.id',
-    plan: 'Diamond',
-    status: 'AKTIF',
-    waGatewayStatus: 'CONNECTED',
-    projects: [
-      {
-        id: 'the-park-sukoharjo',
-        name: 'The Park Townhouse Sukoharjo',
-        location: 'Mandan, Sukoharjo',
-        totalUnits: 30,
-        type: 'Mewah',
-        users: [
-          {
-            id: 'u-01',
-            name: 'Bambang Soedirjo',
-            role: 'DIREKSI',
-            roleLabel: 'Direksi / Owner Developer',
-            email: 'direksi@andararejomakmur.co.id',
-            phone: '081122334401',
-            status: 'ACTIVE',
-            lastActive: '5 menit lalu',
-          },
-          {
-            id: 'u-02',
-            name: 'Ferry Kurniawan',
-            role: 'SM',
-            roleLabel: 'Sales Manager (Semi-AI)',
-            email: 'sm@andararejomakmur.co.id',
-            phone: '081122334402',
-            status: 'ACTIVE',
-            lastActive: '12 menit lalu',
-          },
-          {
-            id: 'u-03',
-            name: 'Raka Pratama',
-            role: 'SE',
-            roleLabel: 'Sales Executive Lapangan',
-            email: 'raka@andararejomakmur.co.id',
-            phone: '081122334411',
-            status: 'ACTIVE',
-            lastActive: '1 jam lalu',
-          },
-          {
-            id: 'u-04',
-            name: 'Siti Rahma',
-            role: 'ADMIN',
-            roleLabel: 'Admin Sales & Transaksi',
-            email: 'admin.sales@andararejomakmur.co.id',
-            phone: '081122334421',
-            status: 'ACTIVE',
-            lastActive: '2 jam lalu',
-          },
-          {
-            id: 'u-05',
-            name: 'Dodi Hartono',
-            role: 'IT',
-            roleLabel: 'IT & System Developer',
-            email: 'it@andararejomakmur.co.id',
-            phone: '081122334431',
-            status: 'ACTIVE',
-            lastActive: '1 hari lalu',
-          },
-        ],
-      },
-      {
-        id: 'griya-andara-sukoharjo',
-        name: 'Griya Andara Asri Sukoharjo',
-        location: 'Polokarto, Sukoharjo',
-        totalUnits: 120,
-        type: 'Subsidi',
-        users: [
-          {
-            id: 'u-06',
-            name: 'Dian Lestari',
-            role: 'SE',
-            roleLabel: 'Sales Executive FLPP',
-            email: 'dian@andararejomakmur.co.id',
-            phone: '081122334412',
-            status: 'ACTIVE',
-            lastActive: '3 jam lalu',
-          },
-        ],
-      },
-      {
-        id: 'andara-village-boyolali',
-        name: 'Andara Village Boyolali',
-        location: 'Mojosongo, Boyolali',
-        totalUnits: 45,
-        type: 'Menengah',
-        users: [
-          {
-            id: 'u-07',
-            name: 'Budi Santoso',
-            role: 'SE',
-            roleLabel: 'Sales Executive Menengah',
-            email: 'budi@andararejomakmur.co.id',
-            phone: '081122334413',
-            status: 'ACTIVE',
-            lastActive: '4 jam lalu',
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'dev-002',
-    companyName: 'PT Graha Mandiri Propertindo',
-    ownerName: 'Bpk. Hendra Gunawan',
-    ownerPhone: '081234567890',
-    ownerEmail: 'owner@grahamandiri.com',
-    plan: 'Diamond',
-    status: 'AKTIF',
-    waGatewayStatus: 'PAIRING_NEEDED',
-    projects: [
-      {
-        id: 'grand-mandiri-asri',
-        name: 'Grand Mandiri Asri Colomadu',
-        location: 'Colomadu, Karanganyar',
-        totalUnits: 45,
-        type: 'Menengah',
-        users: [
-          {
-            id: 'u-08',
-            name: 'Hendra Gunawan',
-            role: 'DIREKSI',
-            roleLabel: 'Direksi / Owner Developer',
-            email: 'owner@grahamandiri.com',
-            phone: '081234567890',
-            status: 'ACTIVE',
-            lastActive: '10 menit lalu',
-          },
-          {
-            id: 'u-09',
-            name: 'Andi Saputra',
-            role: 'SM',
-            roleLabel: 'Sales Manager Proyek',
-            email: 'sm@grahamandiri.com',
-            phone: '081234567891',
-            status: 'ACTIVE',
-            lastActive: '1 hari lalu',
-          },
-        ],
-      },
-    ],
-  },
-  {
-    id: 'dev-003',
-    companyName: 'PT Solo Makmur Jaya',
-    ownerName: 'Ibu Ratna Susilowati',
-    ownerPhone: '081390112233',
-    ownerEmail: 'ratna@solomakmur.com',
-    plan: 'Platinum',
-    status: 'AKTIF',
-    waGatewayStatus: 'CONNECTED',
-    projects: [
-      {
-        id: 'solo-baru-harmony',
-        name: 'Solo Baru Harmony Residence',
-        location: 'Solo Baru, Sukoharjo',
-        totalUnits: 45,
-        type: 'Mewah',
-        users: [
-          {
-            id: 'u-10',
-            name: 'Ratna Susilowati',
-            role: 'DIREKSI',
-            roleLabel: 'Direksi / Owner Developer',
-            email: 'ratna@solomakmur.com',
-            phone: '081390112233',
-            status: 'ACTIVE',
-            lastActive: '2 hari lalu',
-          },
-        ],
-      },
-    ],
-  },
-];
-
 export type ItAdminSection = 'dashboard' | 'permissions' | 'knowledge' | 'hierarchy';
 
 interface ItCommandCenterDashboardProps {
@@ -332,9 +148,7 @@ export function ItCommandCenterDashboard({
       if (!active) return;
       setOverrides(dbMap);
       const baseList: DeveloperHierarchyItem[] =
-        hierRes?.ok && Array.isArray(hierRes.developers) && hierRes.developers.length > 0
-          ? hierRes.developers
-          : INITIAL_HIERARCHY_DATA;
+        hierRes?.ok && Array.isArray(hierRes.developers) ? hierRes.developers : [];
       const merged = baseList.map((d) => (dbMap[d.id] ? { ...d, plan: dbMap[d.id].overriddenPlan } : d));
       setHierarchyData(merged);
       setLoadingHierarchy(false);
@@ -391,11 +205,14 @@ export function ItCommandCenterDashboard({
       return;
     }
     setOverrides(loadDeveloperPlanOverrides());
-    const originalDev = INITIAL_HIERARCHY_DATA.find((d) => d.id === devId);
-    if (originalDev) {
-      setHierarchyData((prev) =>
-        prev.map((d) => (d.id === devId ? { ...d, plan: originalDev.plan } : d))
-      );
+    const session = loadAuthSession();
+    const headers: Record<string, string> = {};
+    if (session?.token) headers.Authorization = `Bearer ${session.token}`;
+    const hierRes = await fetch('/api/superadmin/hierarchy', { credentials: 'include', headers })
+      .then((r) => (r.ok ? r.json() : null))
+      .catch(() => null);
+    if (hierRes?.ok && Array.isArray(hierRes.developers)) {
+      setHierarchyData(hierRes.developers);
     }
     triggerToast('Override paket telah di-reset ke paket kontrak asli di database.');
     setOverrideModalDev(null);
@@ -432,8 +249,28 @@ export function ItCommandCenterDashboard({
     }
   };
 
-  const handleResetPassword = (u: UserAccountItem) => {
-    triggerToast(`Kata sandi akun ${u.name} (${u.email}) berhasil di-reset ke default: Andara${u.role}#2026`);
+  const handleResetPassword = async (u: UserAccountItem) => {
+    const nextPassword = `Andara${u.role}#2026`;
+    try {
+      const session = loadAuthSession();
+      const res = await fetch('/api/org/users', {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: JSON.stringify({ userId: u.id, password: nextPassword }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok || !json?.ok) {
+        triggerToast(json?.error || `Gagal mereset kata sandi ${u.email} di database.`);
+        return;
+      }
+      triggerToast(`Kata sandi akun ${u.name} (${u.email}) berhasil di-reset di database ke: ${nextPassword}`);
+    } catch {
+      triggerToast('Koneksi gagal saat mereset kata sandi di server.');
+    }
   };
 
   const handleFixWaGateway = (dev: DeveloperHierarchyItem) => {
@@ -495,6 +332,35 @@ export function ItCommandCenterDashboard({
         triggerToast('Koneksi gagal saat menyimpan perubahan akun ke server.');
         return;
       }
+    } else {
+      try {
+        const session = loadAuthSession();
+        const res = await fetch('/api/org/users', {
+          method: 'POST',
+          credentials: 'include',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+          },
+          body: JSON.stringify({
+            name: formName,
+            email: formEmail,
+            phone: formPhone,
+            role: formRole,
+            projectId: projId === 'default' ? undefined : projId,
+            tenantId: devId,
+            password: `Andara${formRole}#2026`,
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.ok) {
+          triggerToast(json?.error || 'Gagal membuat akun baru di database.');
+          return;
+        }
+      } catch {
+        triggerToast('Gagal terhubung ke server saat membuat akun baru.');
+        return;
+      }
     }
 
     setHierarchyData((prev) =>
@@ -533,7 +399,7 @@ export function ItCommandCenterDashboard({
                 ),
               };
             } else {
-              // Add new user
+              // Add new user to local state after PostgreSQL insert succeeded
               const newUser: UserAccountItem = {
                 id: `u-${Date.now()}`,
                 name: formName,
