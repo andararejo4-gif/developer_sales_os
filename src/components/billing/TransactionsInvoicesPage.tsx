@@ -28,7 +28,7 @@ export interface PaymentInvoiceRecord {
   project_id?: string;
   invoice_no: string;
   provider?: string;
-  invoice_type: 'PLAN_SUBSCRIPTION' | 'AIC_TOPUP' | 'BOOKING_FEE' | string;
+  invoice_type: 'PLAN_SUBSCRIPTION' | 'AIC_TOPUP' | 'BOOKING_FEE' | 'SEAT_ADDON' | string;
   reference_code: string;
   description: string;
   subtotal_idr?: number | string | null;
@@ -697,7 +697,31 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   const [autoRenew, setAutoRenew] = useState<boolean>(true);
   const [cancelRequestedAt, setCancelRequestedAt] = useState<string | null>(null);
   const [taxNpwp, setTaxNpwp] = useState('');
-  const [usage, setUsage] = useState<{ currentUsers: number; maxUsers: number; currentProjects: number; maxProjects: number } | null>(null);
+  const [usage, setUsage] = useState<{
+    currentUsers: number;
+    maxUsers: number;
+    baseMaxUsers?: number;
+    extraSeats?: number;
+    currentProjects: number;
+    maxProjects: number;
+  } | null>(null);
+  const [seatAddon, setSeatAddon] = useState<{
+    pricePer3MonthsIdr: number;
+    proratedPricePerSeatIdr: number;
+    daysRemaining: number;
+    extraSeats: number;
+    baseMaxUsers: number;
+    maxExtraAllowed: number;
+  }>({
+    pricePer3MonthsIdr: 234_000,
+    proratedPricePerSeatIdr: 234_000,
+    daysRemaining: 90,
+    extraSeats: 0,
+    baseMaxUsers: 20,
+    maxExtraAllowed: 20,
+  });
+  const [seatAddCount, setSeatAddCount] = useState<number>(1);
+  const [submittingSeats, setSubmittingSeats] = useState(false);
   const [customDomain, setCustomDomain] = useState('');
   const [brandLogoUrl, setBrandLogoUrl] = useState('');
   const [brandPrimaryColor, setBrandPrimaryColor] = useState('#B45309');
@@ -713,6 +737,7 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
   const [pendingConfirm, setPendingConfirm] = useState<
     | { kind: 'PLAN'; plan: PlanOption; isCurrent: boolean }
     | { kind: 'AIC'; pkg: { code: string; label: string; aicAmount: number; priceIdr: number } }
+    | { kind: 'SEAT_ADDON'; seatCount: number; unitPriceIdr: number; daysRemaining: number }
     | null
   >(null);
   const [billingCycleMode, setBillingCycleMode] = useState<'ONE_TIME' | 'AUTO_DEBIT_3M'>('ONE_TIME');
@@ -739,6 +764,13 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
         setCancelRequestedAt(json.tenant?.cancelRequestedAt || null);
         setTaxNpwp(String(json.tenant?.taxNpwp || ''));
         if (json.usage) setUsage(json.usage);
+        if (json.seatAddon) {
+          setSeatAddon(json.seatAddon);
+          const remainingCap = Math.max(0, Number(json.seatAddon.maxExtraAllowed || 0) - Number(json.seatAddon.extraSeats || 0));
+          if (remainingCap > 0) {
+            setSeatAddCount((prev) => Math.max(1, Math.min(remainingCap, prev)));
+          }
+        }
         if (json.branding) {
           setCustomDomain(String(json.branding.customDomain || ''));
           setBrandLogoUrl(String(json.branding.brandLogoUrl || ''));
@@ -963,6 +995,38 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
       setFeedback({ type: 'err', text: 'Gagal menghubungi server billing.' });
     } finally {
       setSubmittingPlan(null);
+    }
+  };
+
+  const handleAddSeats = async (seatCount: number) => {
+    setSubmittingSeats(true);
+    setFeedback(null);
+    try {
+      const res = await fetch('/api/billing/add-seats', {
+        method: 'POST',
+        credentials: 'include',
+        headers: getAuthHeaders(),
+        body: JSON.stringify({ seatCount, projectId }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok && json.invoice) {
+        setInvoices((prev) => [json.invoice, ...prev.filter((i) => i.invoice_no !== json.invoice.invoice_no)]);
+        setSelectedInvoice(json.invoice);
+        if (String(json.invoice.checkout_url || '').startsWith('http')) {
+          window.open(String(json.invoice.checkout_url), '_blank', 'noopener,noreferrer');
+        }
+        setFeedback({
+          type: 'ok',
+          text: `Invoice ${json.invoice.invoice_no} untuk +${seatCount} kursi diterbitkan. Kuota user bertambah otomatis setelah lunas.`,
+        });
+        void fetchSummary();
+      } else {
+        setFeedback({ type: 'err', text: json.error || 'Gagal membuat invoice tambah kursi.' });
+      }
+    } catch {
+      setFeedback({ type: 'err', text: 'Gagal menghubungi server billing.' });
+    } finally {
+      setSubmittingSeats(false);
     }
   };
 
@@ -1624,6 +1688,9 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   <span>Pengguna Aktif</span>
                   <span>
                     {usage ? `${usage.currentUsers} / ${usage.maxUsers >= 9999 ? 'Unlimited' : usage.maxUsers}` : '-'}
+                    {usage && usage.extraSeats && usage.extraSeats > 0 && usage.maxUsers < 9999
+                      ? ` (${usage.baseMaxUsers} + ${usage.extraSeats} add-on)`
+                      : ''}
                   </span>
                 </div>
                 <div className="h-2 rounded-full bg-sandstone overflow-hidden">
@@ -1659,6 +1726,69 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   />
                 </div>
               </div>
+
+              {seatAddon.maxExtraAllowed > 0 && (
+                <div className="pt-3 mt-1 border-t border-warmborder space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-bold text-espresso">Tambah Kursi User (Add-on Prorata)</p>
+                      <p className="text-[11px] text-warmmuted">
+                        {formatIdr(seatAddon.pricePer3MonthsIdr)}/kursi/3 bln · Prorata sisa {seatAddon.daysRemaining} hari:{' '}
+                        <strong className="text-espresso">{formatIdr(seatAddon.proratedPricePerSeatIdr)}/kursi</strong>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={seatAddCount <= 1 || submittingSeats}
+                        onClick={() => setSeatAddCount((c) => Math.max(1, c - 1))}
+                        className="w-7 h-7 rounded-lg border border-warmborder bg-sandstone/40 text-espresso font-bold cursor-pointer disabled:opacity-40"
+                      >
+                        -
+                      </button>
+                      <span className="w-9 text-center font-bold text-espresso tabular-nums">+{seatAddCount}</span>
+                      <button
+                        type="button"
+                        disabled={
+                          seatAddon.extraSeats + seatAddCount >= seatAddon.maxExtraAllowed || submittingSeats
+                        }
+                        onClick={() =>
+                          setSeatAddCount((c) =>
+                            Math.min(Math.max(1, seatAddon.maxExtraAllowed - seatAddon.extraSeats), c + 1)
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg border border-warmborder bg-sandstone/40 text-espresso font-bold cursor-pointer disabled:opacity-40"
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-warmmuted">
+                      Sisa slot add-on: {Math.max(0, seatAddon.maxExtraAllowed - seatAddon.extraSeats)} dari +{seatAddon.maxExtraAllowed} kursi
+                    </span>
+                    <button
+                      type="button"
+                      disabled={submittingSeats || seatAddon.extraSeats >= seatAddon.maxExtraAllowed}
+                      onClick={() =>
+                        setPendingConfirm({
+                          kind: 'SEAT_ADDON',
+                          seatCount: seatAddCount,
+                          unitPriceIdr: seatAddon.proratedPricePerSeatIdr,
+                          daysRemaining: seatAddon.daysRemaining,
+                        })
+                      }
+                      className="h-8 px-3.5 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+                    >
+                      {submittingSeats
+                        ? 'Memproses...'
+                        : seatAddon.extraSeats >= seatAddon.maxExtraAllowed
+                        ? 'Batas Add-on Penuh (Upgrade Paket)'
+                        : `Beli +${seatAddCount} Kursi (${formatIdr(seatAddCount * seatAddon.proratedPricePerSeatIdr)})`}
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
 
@@ -1865,15 +1995,27 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
       )}
 
       {pendingConfirm && (() => {
-        const subtotal = pendingConfirm.kind === 'PLAN' ? pendingConfirm.plan.priceIdr : pendingConfirm.pkg.priceIdr;
+        const subtotal =
+          pendingConfirm.kind === 'PLAN'
+            ? pendingConfirm.plan.priceIdr
+            : pendingConfirm.kind === 'SEAT_ADDON'
+            ? pendingConfirm.seatCount * pendingConfirm.unitPriceIdr
+            : pendingConfirm.pkg.priceIdr;
         const ppn = Math.round(subtotal * 0.11);
         const total = subtotal + ppn;
-        const aicBonus = pendingConfirm.kind === 'PLAN' ? pendingConfirm.plan.initialAic : pendingConfirm.pkg.aicAmount;
+        const aicBonus =
+          pendingConfirm.kind === 'PLAN'
+            ? pendingConfirm.plan.initialAic
+            : pendingConfirm.kind === 'AIC'
+            ? pendingConfirm.pkg.aicAmount
+            : 0;
         const title =
           pendingConfirm.kind === 'PLAN'
             ? pendingConfirm.isCurrent
               ? `Konfirmasi Perpanjangan Paket ${pendingConfirm.plan.label}`
               : `Konfirmasi Pembelian Paket ${pendingConfirm.plan.label}`
+            : pendingConfirm.kind === 'SEAT_ADDON'
+            ? `Konfirmasi Tambah +${pendingConfirm.seatCount} Kursi User`
             : `Konfirmasi Top-up ${pendingConfirm.pkg.label}`;
 
         return (
@@ -1900,8 +2042,14 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                   <span className="font-bold text-espresso">{companyName}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-warmmuted">Kuota AIC Didapat</span>
-                  <span className="font-bold text-olive">+{aicBonus.toLocaleString('id-ID')} AIC</span>
+                  <span className="text-warmmuted">
+                    {pendingConfirm.kind === 'SEAT_ADDON' ? 'Masa Berlaku Prorata' : 'Kuota AIC Didapat'}
+                  </span>
+                  <span className="font-bold text-olive">
+                    {pendingConfirm.kind === 'SEAT_ADDON'
+                      ? `${pendingConfirm.daysRemaining} hari (sinkron paket)`
+                      : `+${aicBonus.toLocaleString('id-ID')} AIC`}
+                  </span>
                 </div>
                 <div className="flex justify-between border-t border-warmborder pt-2">
                   <span className="text-warmmuted">Subtotal</span>
@@ -2021,6 +2169,8 @@ export const TransactionsInvoicesPage: React.FC<TransactionsInvoicesPageProps> =
                     setPendingConfirm(null);
                     if (target.kind === 'PLAN') {
                       void handleSubscribePlan(target.plan.code);
+                    } else if (target.kind === 'SEAT_ADDON') {
+                      void handleAddSeats(target.seatCount);
                     } else {
                       void handleTopupAic(target.pkg.code);
                     }

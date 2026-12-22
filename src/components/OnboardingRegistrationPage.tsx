@@ -9,6 +9,7 @@ import {
   FileText,
   Lock,
   MapPin,
+  Minus,
   Plus,
   ShieldCheck,
   Trash2,
@@ -33,6 +34,30 @@ interface OnboardingRegistrationPageProps {
 }
 
 const ONBOARDING_DRAFT_KEY = 'dsos_onboarding_draft_v1';
+
+const PLAN_PRICE_IDR: Record<PlanCode, number> = {
+  gold: 4_900_000,
+  platinum: 9_900_000,
+  diamond: 19_900_000,
+};
+
+const PLAN_BASE_SEATS: Record<PlanCode, number> = {
+  gold: 5,
+  platinum: 20,
+  diamond: 9999,
+};
+
+const PLAN_MAX_EXTRA_SEATS: Record<PlanCode, number> = {
+  gold: 15,
+  platinum: 20,
+  diamond: 0,
+};
+
+const SEAT_ADDON_PRICE_PER_3M = 234_000;
+
+function formatRp(n: number): string {
+  return `Rp ${Math.round(n).toLocaleString('id-ID')}`;
+}
 
 const PLAN_CATALOG: Record<
   PlanCode,
@@ -110,6 +135,11 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
       : 'platinum';
 
   const [selectedPlan, setSelectedPlan] = useState<PlanCode>(resolvedPlan);
+  const [extraSeats, setExtraSeats] = useState<number>(() => {
+    const raw = Number(initialDraft?.extraSeats || 0);
+    const max = PLAN_MAX_EXTRA_SEATS[resolvedPlan] ?? 0;
+    return Number.isFinite(raw) ? Math.max(0, Math.min(max, Math.round(raw))) : 0;
+  });
   const [currentStep, setCurrentStep] = useState<number>(
     Math.min(3, Math.max(1, Number(initialDraft?.currentStep || 1)))
   );
@@ -173,6 +203,11 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
   const [aiEnriched, setAiEnriched] = useState<boolean>(Boolean(initialDraft?.aiEnriched));
 
   const planMeta = PLAN_CATALOG[selectedPlan];
+  const maxExtraSeats = PLAN_MAX_EXTRA_SEATS[selectedPlan] ?? 0;
+  const clampedExtraSeats = Math.max(0, Math.min(maxExtraSeats, extraSeats));
+  const baseSeats = PLAN_BASE_SEATS[selectedPlan];
+  const totalSeats = baseSeats >= 9999 ? 9999 : baseSeats + clampedExtraSeats;
+  const totalSubtotalIdr = PLAN_PRICE_IDR[selectedPlan] + clampedExtraSeats * SEAT_ADDON_PRICE_PER_3M;
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -182,6 +217,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
         JSON.stringify({
           currentStep,
           selectedPlan,
+          extraSeats: clampedExtraSeats,
           onboardingSessionId,
           pendingInvoiceNo,
           ocrPreview,
@@ -201,6 +237,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
   }, [
     currentStep,
     selectedPlan,
+    clampedExtraSeats,
     onboardingSessionId,
     pendingInvoiceNo,
     ocrPreview,
@@ -215,6 +252,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
 
   const handlePlanChange = (nextPlan: PlanCode) => {
     setSelectedPlan(nextPlan);
+    setExtraSeats((prev) => Math.max(0, Math.min(PLAN_MAX_EXTRA_SEATS[nextPlan] ?? 0, prev)));
     if (typeof window !== 'undefined') {
       window.history.replaceState({}, '', `/daftar/${nextPlan}`);
     }
@@ -359,6 +397,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
           ownerEmail: formData.ownerEmail.trim(),
           ownerName: formData.ownerName.trim() || 'Admin IT Tim',
           ownerPassword: formData.ownerPassword.trim(),
+          extraSeats: clampedExtraSeats,
           clusterCoords: clusters.map((c, idx) => ({
             namaCluster: c.name.trim() || `Cluster ${idx + 1}`,
             koordinat: `${c.lat.trim()}, ${c.lng.trim()}`,
@@ -441,7 +480,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
               <div className="auth-clay-green rounded-[20px] p-4 sm:p-5 space-y-1.5">
                 <div className="flex items-baseline justify-between gap-2 flex-wrap">
                   <span className="text-[22px] font-semibold tracking-[-0.015em] text-white tabular-nums">
-                    {planMeta.price}
+                    {formatRp(totalSubtotalIdr)}
                   </span>
                   <span className="text-[12px] text-[#d6efe3]">
                     {planMeta.period} &middot; {planMeta.aic}
@@ -450,7 +489,62 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
                 <p className="text-[12px] leading-relaxed text-[#e6f7ee]">
                   {planMeta.summary}
                 </p>
+                <p className="text-[11px] text-[#d6efe3] pt-0.5">
+                  Kuota User:{' '}
+                  <strong className="text-white">
+                    {totalSeats >= 9999 ? 'Unlimited' : `${totalSeats} kursi`}
+                  </strong>
+                  {clampedExtraSeats > 0 && totalSeats < 9999
+                    ? ` (${baseSeats} bawaan + ${clampedExtraSeats} tambahan)`
+                    : ''}
+                </p>
               </div>
+
+              {/* Stepper Kursi User Tambahan (Umum) */}
+              {maxExtraSeats > 0 ? (
+                <div className="rounded-[16px] auth-clay-soft p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <p className="text-[12px] font-semibold text-[#08281d]">Kursi User Tambahan</p>
+                      <p className="text-[11px] text-[#476357]">
+                        {formatRp(SEAT_ADDON_PRICE_PER_3M)} / kursi / 3 bln
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        aria-label="Kurangi kursi tambahan"
+                        disabled={clampedExtraSeats <= 0}
+                        onClick={() => setExtraSeats((prev) => Math.max(0, prev - 1))}
+                        className="size-8 rounded-[10px] border border-[#c8dcd2] bg-white text-[#08281d] grid place-items-center disabled:opacity-40 cursor-pointer"
+                      >
+                        <Minus className="size-3.5" />
+                      </button>
+                      <span className="w-8 text-center text-[13px] font-bold text-[#08281d] tabular-nums">
+                        +{clampedExtraSeats}
+                      </span>
+                      <button
+                        type="button"
+                        aria-label="Tambah kursi tambahan"
+                        disabled={clampedExtraSeats >= maxExtraSeats}
+                        onClick={() => setExtraSeats((prev) => Math.min(maxExtraSeats, prev + 1))}
+                        className="size-8 rounded-[10px] border border-[#c8dcd2] bg-white text-[#08281d] grid place-items-center disabled:opacity-40 cursor-pointer"
+                      >
+                        <Plus className="size-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  {selectedPlan === 'gold' && clampedExtraSeats >= 12 && (
+                    <p className="text-[11px] text-[#8a5a12] bg-[#fdf4e3] rounded-[10px] px-2.5 py-1.5">
+                      Tip: Butuh &gt;1 proyek atau banyak kursi? Paket Platinum (20 kursi, 3 proyek) lebih hemat.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <div className="rounded-[14px] auth-clay-soft px-3.5 py-2.5 text-[11px] text-[#476357]">
+                  Paket Diamond sudah mencakup kuota user <strong>Unlimited</strong> tanpa add-on kursi.
+                </div>
+              )}
 
               {/* Desktop Vertical Stepper */}
               <ol className="hidden lg:block space-y-1.5 pt-1 border-t border-[#e1ece6]">
@@ -979,7 +1073,8 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
                     <span>Surat Cinta &amp; Akses Login Terkunci Sebelum Pembayaran</span>
                   </div>
                   <p className="text-[13px] text-[#3d3320] leading-relaxed">
-                    Selesaikan pembayaran Paket <strong>{planMeta.name}</strong> ({planMeta.price} {planMeta.period}) melalui halaman checkout <strong>Midtrans</strong> untuk langsung membuka dokumen Surat Cinta (.docx &amp; PDF) serta mengaktifkan akun login <strong>{formData.ownerEmail}</strong>.
+                    Selesaikan pembayaran Paket <strong>{planMeta.name}</strong>
+                    {clampedExtraSeats > 0 ? ` + ${clampedExtraSeats} Kursi Tambahan` : ''} ({formatRp(totalSubtotalIdr)} {planMeta.period} + PPN 11%) melalui halaman checkout <strong>Midtrans</strong> untuk langsung membuka dokumen Surat Cinta (.docx &amp; PDF) serta mengaktifkan akun login <strong>{formData.ownerEmail}</strong>.
                   </p>
                 </div>
 
@@ -987,9 +1082,20 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2 text-[13px] font-semibold text-[#0b271c]">
                       <CreditCard className="size-4 text-[#0d5a41]" strokeWidth={1.75} aria-hidden="true" />
-                      <span>Ringkasan Paket {planMeta.name}</span>
+                      <span>
+                        Ringkasan Paket {planMeta.name}
+                        {clampedExtraSeats > 0 ? ` (+${clampedExtraSeats} Kursi)` : ''}
+                      </span>
                     </div>
-                    <span className="text-[15px] font-semibold text-[#0b271c] tabular-nums">{planMeta.price} {planMeta.period}</span>
+                    <span className="text-[15px] font-semibold text-[#0b271c] tabular-nums">
+                      {formatRp(totalSubtotalIdr)} {planMeta.period}
+                    </span>
+                  </div>
+                  <div className="text-[12px] text-[#476357] flex flex-wrap items-center justify-between gap-2 border-t border-[#dce8e1] pt-2.5">
+                    <span>
+                      Kuota Total: <strong className="text-[#0b271c]">{totalSeats >= 9999 ? 'Unlimited' : `${totalSeats} user`}</strong>
+                    </span>
+                    <span>Belum termasuk PPN 11% ({formatRp(Math.round(totalSubtotalIdr * 0.11))})</span>
                   </div>
 
                   <button

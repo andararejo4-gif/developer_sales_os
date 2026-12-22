@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Loader2, LogIn, Trash2, X, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Loader2, LogIn, Plus, ShieldCheck, Trash2, X } from 'lucide-react';
 
 export type SocialPlatformId =
   | 'instagram'
@@ -25,6 +25,7 @@ interface SocialConnectModalProps {
   onClose: () => void;
   accounts: ConnectedSocialAccount[];
   maxAccounts: number;
+  addonPriceIdr?: number;
   userEmail: string;
   userRole: string;
   track?: 'OFFICIAL' | 'SALES_IN_HOUSE';
@@ -138,6 +139,7 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
   onClose,
   accounts,
   maxAccounts,
+  addonPriceIdr = 32_000,
   userEmail,
   userRole,
   track = 'SALES_IN_HOUSE',
@@ -146,12 +148,49 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
   onAccountsChanged,
 }) => {
   const [busyPlatform, setBusyPlatform] = useState<string | null>(null);
+  const [buyingSlot, setBuyingSlot] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   if (!isOpen) return null;
 
   const isOfficialScope = userRole !== 'SE' && track === 'OFFICIAL' && Boolean(projectId);
   const scopeParams = `&track=${encodeURIComponent(isOfficialScope ? 'OFFICIAL' : 'SALES_IN_HOUSE')}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`;
+
+  const handleBuySlot = async () => {
+    setBuyingSlot(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/se/social/buy-slot', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-User-Email': userEmail,
+          'X-User-Role': userRole,
+        },
+        body: JSON.stringify({
+          slotCount: 1,
+          track: isOfficialScope ? 'OFFICIAL' : 'SALES_IN_HOUSE',
+          projectId,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.ok && json.invoice) {
+        const targetUrl = String(json.invoice.checkout_url || json.checkoutPath || '');
+        if (targetUrl.startsWith('http')) {
+          window.open(targetUrl, '_blank', 'noopener,noreferrer');
+        } else if (targetUrl) {
+          window.location.href = targetUrl;
+        }
+      } else {
+        setErrorMsg(json.error || 'Gagal membuat invoice tambah slot akun sosmed.');
+      }
+    } catch {
+      setErrorMsg('Gagal menghubungi server pembayaran.');
+    } finally {
+      setBuyingSlot(false);
+    }
+  };
 
   const handleConnect = async (platform: SocialPlatformId) => {
     setBusyPlatform(platform);
@@ -241,6 +280,42 @@ export const SocialConnectModal: React.FC<SocialConnectModalProps> = ({
               {errorMsg}
             </div>
           )}
+
+          {maxAccounts < 8 && (() => {
+            const isFull = accounts.length >= maxAccounts;
+            const remaining = Math.max(0, maxAccounts - accounts.length);
+            return (
+              <div
+                className={`p-3.5 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+                  isFull ? 'bg-rose-50 border-rose-300' : 'bg-amber-50/90 border-amber-300'
+                }`}
+              >
+                <div className="space-y-0.5">
+                  <p className={`text-xs font-extrabold ${isFull ? 'text-rose-900' : 'text-amber-950'}`}>
+                    {isFull
+                      ? `Kuota Tautan Penuh (${accounts.length}/${maxAccounts} Akun)`
+                      : `Pengingat Kuota: ${accounts.length}/${maxAccounts} Akun (Sisa ${remaining} Slot)`}
+                  </p>
+                  <p className={`text-[11px] ${isFull ? 'text-rose-800' : 'text-amber-900'}`}>
+                    {isFull
+                      ? `Batas ${maxAccounts} akun per SE sudah tercapai. Beli add-on slot Rp${addonPriceIdr.toLocaleString('id-ID')} (~$2 USD)/akun (+ PPN 11%) untuk menautkan akun lagi.`
+                      : `Per SE maksimal 2 akun gratis. Jika ingin menautkan akun lagi melebihi batas, beli add-on Rp${addonPriceIdr.toLocaleString('id-ID')} (~$2 USD)/akun (+ PPN 11%).`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={buyingSlot}
+                  onClick={handleBuySlot}
+                  className="shrink-0 min-h-[38px] px-3.5 py-1.5 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {buyingSlot ? <Loader2 className="size-3.5 animate-spin" /> : <Plus className="size-3.5" />}
+                  <span>
+                    {buyingSlot ? 'Membuat Invoice...' : `Beli Add-on Slot (Rp${addonPriceIdr.toLocaleString('id-ID')})`}
+                  </span>
+                </button>
+              </div>
+            );
+          })()}
 
           {PLATFORM_CARDS.map((p) => {
             const connected = accounts.find((a) => a.platform === p.id);

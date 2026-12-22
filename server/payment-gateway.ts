@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import { sql } from './db';
 import { appendAuditLog, grantTopupLotAtomic } from './aic-ledger';
 
-export type PaymentInvoiceType = 'AIC_TOPUP' | 'BOOKING_FEE' | 'PLAN_SUBSCRIPTION';
+export type PaymentInvoiceType = 'AIC_TOPUP' | 'BOOKING_FEE' | 'PLAN_SUBSCRIPTION' | 'SEAT_ADDON' | 'SOCIAL_SLOT_ADDON';
 export type PaymentInvoiceStatus = 'PENDING' | 'PAID' | 'EXPIRED' | 'REFUNDED';
 
 export interface CreateInvoiceInput {
@@ -15,6 +15,7 @@ export interface CreateInvoiceInput {
   includePpn?: boolean;
   buyerNpwp?: string;
   aicAmount?: number;
+  extraSeats?: number;
   unitCode?: string;
   customerName?: string;
   customerPhone?: string;
@@ -50,7 +51,12 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
 
   async createInvoice(input: CreateInvoiceInput): Promise<Record<string, any>> {
     const subtotalIdr = Math.max(1000, Math.round(input.amountIdr));
-    const applyPpn = input.includePpn ?? (input.invoiceType === 'PLAN_SUBSCRIPTION' || input.invoiceType === 'AIC_TOPUP');
+    const applyPpn =
+      input.includePpn ??
+      (input.invoiceType === 'PLAN_SUBSCRIPTION' ||
+        input.invoiceType === 'AIC_TOPUP' ||
+        input.invoiceType === 'SEAT_ADDON' ||
+        input.invoiceType === 'SOCIAL_SLOT_ADDON');
     const taxPpnIdr = applyPpn ? Math.round(subtotalIdr * 0.11) : 0;
     const cleanAmount = subtotalIdr + taxPpnIdr;
     const invoiceNo = `INV-SIM-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
@@ -59,13 +65,14 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
       INSERT INTO sales_os.payment_invoices (
         tenant_id, project_id, invoice_no, provider, invoice_type, reference_code,
         description, subtotal_idr, tax_ppn_idr, amount_idr, buyer_npwp, due_at,
-        aic_amount, unit_code, customer_name, customer_phone,
+        aic_amount, extra_seats, unit_code, customer_name, customer_phone,
         status, checkout_url, created_by
       ) VALUES (
         ${input.tenantId}, ${input.projectId}, ${invoiceNo}, ${this.providerName}, ${input.invoiceType},
         ${input.referenceCode}, ${input.description}, ${subtotalIdr}, ${taxPpnIdr}, ${cleanAmount},
         ${input.buyerNpwp || null}, NOW() + INTERVAL '24 hours',
         ${Math.max(0, Math.round(input.aicAmount || 0))},
+        ${Math.max(0, Math.round(input.extraSeats || 0))},
         ${input.unitCode || null}, ${input.customerName || null}, ${input.customerPhone || null},
         'PENDING', ${checkoutUrl}, ${input.createdBy}
       )
@@ -162,11 +169,13 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
           oldPlan === planCode ? remainingDays : Math.round(remainingDays * (oldPrice / newPrice));
         const totalDays = 90 + Math.max(0, convertedDays);
 
+        const extraSeatsToSet = Math.max(0, Number(inv.extra_seats || 0));
         await sql`
           UPDATE sales_os.tenants
           SET plan_code = ${planCode},
               status = 'ACTIVE',
               is_trial = FALSE,
+              extra_user_seats = ${extraSeatsToSet},
               plan_expires_at = NOW() + (${totalDays} * INTERVAL '1 day'),
               updated_at = NOW()
           WHERE tenant_id = ${params.tenantId}
@@ -188,6 +197,24 @@ export class SandboxDummyPaymentAdapter implements PaymentGatewayAdapter {
             actorRole: 'SYSTEM',
           });
         }
+      } else if (inv.invoice_type === 'SEAT_ADDON' && Number(inv.extra_seats || 0) > 0) {
+        const addedSeats = Math.max(0, Number(inv.extra_seats || 0));
+        await sql`
+          UPDATE sales_os.tenants
+          SET extra_user_seats = COALESCE(extra_user_seats, 0) + ${addedSeats},
+              updated_at = NOW()
+          WHERE tenant_id = ${params.tenantId}
+        `;
+      } else if (inv.invoice_type === 'SOCIAL_SLOT_ADDON' && Number(inv.extra_seats || 0) > 0 && inv.unit_code) {
+        const addedSlots = Math.max(0, Number(inv.extra_seats || 0));
+        const ownerKey = String(inv.unit_code).trim().toLowerCase();
+        await sql`
+          INSERT INTO sales_os.se_social_quotas (owner_key, extra_slots, updated_at)
+          VALUES (${ownerKey}, ${addedSlots}, NOW())
+          ON CONFLICT (owner_key) DO UPDATE SET
+            extra_slots = sales_os.se_social_quotas.extra_slots + EXCLUDED.extra_slots,
+            updated_at = NOW()
+        `;
       } else if (inv.invoice_type === 'AIC_TOPUP' && Number(inv.aic_amount || 0) > 0) {
         const exp = new Date();
         exp.setMonth(exp.getMonth() + 3);

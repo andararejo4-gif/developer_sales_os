@@ -409,6 +409,11 @@ import {
   getIsolatedStorageDir,
   CrossTenantViolationError,
   PLAN_CATALOG_CONFIG,
+  PLAN_QUOTA_LIMITS,
+  SEAT_ADDON_MAX_EXTRA,
+  SEAT_ADDON_PRICE_PER_3M,
+  calculateProratedSeatPricePerSeat,
+  clampExtraSeatsForPlan,
   resolveEffectiveTenantPlan,
   resolveStrictTenantId,
   resolveTenantByProjectSlug,
@@ -6507,6 +6512,24 @@ const server = http.createServer(async (req, res) => {
       };
     };
 
+    const DEFAULT_SOCIAL_ACCOUNTS_PER_SE = 2;
+    const SOCIAL_SLOT_ADDON_PRICE_IDR = 32_000; // ~$2 USD per akun tambahan
+    const getSocialOwnerQuota = async (ownerKey: string, poolMax: number) => {
+      const qRows = await sql`
+        SELECT COALESCE(extra_slots, 0)::int AS extra_slots
+        FROM sales_os.se_social_quotas
+        WHERE owner_key = ${ownerKey}
+        LIMIT 1
+      `.catch(() => []);
+      const extraSlots = Math.max(0, Number(qRows[0]?.extra_slots || 0));
+      const effectiveMax = Math.min(Math.max(DEFAULT_SOCIAL_ACCOUNTS_PER_SE, poolMax), DEFAULT_SOCIAL_ACCOUNTS_PER_SE + extraSlots);
+      return {
+        baseMaxAccounts: DEFAULT_SOCIAL_ACCOUNTS_PER_SE,
+        extraSlots,
+        maxAccounts: effectiveMax,
+      };
+    };
+
     if (pathname === '/api/se/social/accounts' && req.method === 'GET') {
       const keys = getZernioKeys();
       let owner: Awaited<ReturnType<typeof resolveSocialOwner>>;
@@ -6519,19 +6542,78 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
         return;
       }
-      const rows = await sql`
-        SELECT platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username, status, connected_at
-        FROM sales_os.se_social_accounts
-        WHERE se_email = ${owner.ownerKey} AND status = 'CONNECTED'
-        ORDER BY connected_at ASC
-      `;
+      const poolMax = keys.length * ACCOUNTS_PER_KEY_LIMIT;
+      const [rows, quota] = await Promise.all([
+        sql`
+          SELECT platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username, status, connected_at
+          FROM sales_os.se_social_accounts
+          WHERE se_email = ${owner.ownerKey} AND status = 'CONNECTED'
+          ORDER BY connected_at ASC
+        `,
+        getSocialOwnerQuota(owner.ownerKey, poolMax),
+      ]);
       sendJson(res, 200, {
         ok: true,
         scope: owner.scope,
         accounts: rows,
-        maxAccounts: keys.length * ACCOUNTS_PER_KEY_LIMIT,
+        maxAccounts: quota.maxAccounts,
+        baseMaxAccounts: quota.baseMaxAccounts,
+        extraSlots: quota.extraSlots,
+        addonPriceIdr: SOCIAL_SLOT_ADDON_PRICE_IDR,
+        poolMaxAccounts: poolMax,
         configuredKeysCount: keys.length,
         platforms: ZERNIO_PLATFORMS,
+      });
+      return;
+    }
+
+    if (pathname === '/api/se/social/buy-slot' && req.method === 'POST') {
+      const body = await readJsonBody(req);
+      let owner: Awaited<ReturnType<typeof resolveSocialOwner>>;
+      try {
+        owner = await resolveSocialOwner(body.track, body.projectId);
+      } catch {
+        sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+        return;
+      }
+      const slotCount = Math.max(1, Math.min(8, Math.round(Number(body.slotCount || 1))));
+      const keys = getZernioKeys();
+      const poolMax = Math.max(DEFAULT_SOCIAL_ACCOUNTS_PER_SE, keys.length * ACCOUNTS_PER_KEY_LIMIT);
+      const quota = await getSocialOwnerQuota(owner.ownerKey, poolMax);
+      const maxBuyable = Math.max(0, Math.min(8, poolMax) - quota.maxAccounts);
+      if (maxBuyable <= 0) {
+        sendJson(res, 400, { ok: false, error: 'Kapasitas maksimal slot akun sosial media sudah tercapai.' });
+        return;
+      }
+      const finalCount = Math.min(slotCount, maxBuyable);
+      const amountIdr = finalCount * SOCIAL_SLOT_ADDON_PRICE_IDR;
+      const tenantRows = await sql`
+        SELECT company_name, tax_npwp FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1
+      `;
+      const companyName = String(tenantRows[0]?.company_name || 'Developer Properti');
+      const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
+      const gateway = getActivePaymentGateway();
+      const created = await gateway.createInvoice({
+        tenantId: user.tenantId,
+        projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
+        invoiceType: 'SOCIAL_SLOT_ADDON',
+        referenceCode: `SOCIAL-SLOT-${finalCount}`,
+        description: `Tambah ${finalCount} Slot Akun Sosmed (~$2/akun · ${user.name || user.email})`,
+        amountIdr,
+        includePpn: true,
+        buyerNpwp,
+        extraSeats: finalCount,
+        unitCode: owner.ownerKey,
+        customerName: String(user.name || companyName),
+        createdBy: user.email,
+      });
+      sendJson(res, 201, {
+        ok: true,
+        slotCount: finalCount,
+        unitPriceIdr: SOCIAL_SLOT_ADDON_PRICE_IDR,
+        amountIdr,
+        invoice: created,
+        checkoutPath: `/checkout/${encodeURIComponent(String(created.invoice_no))}`,
       });
       return;
     }
@@ -6573,6 +6655,17 @@ const server = http.createServer(async (req, res) => {
         WHERE status = 'CONNECTED'
       `;
       const existingSamePlatform = existingRows.find((r: any) => r.platform === platformParam);
+      const quota = await getSocialOwnerQuota(owner.ownerKey, keys.length * ACCOUNTS_PER_KEY_LIMIT);
+      if (!existingSamePlatform && existingRows.length >= quota.maxAccounts) {
+        sendJson(res, 402, {
+          ok: false,
+          quotaExceeded: true,
+          maxAccounts: quota.maxAccounts,
+          addonPriceIdr: SOCIAL_SLOT_ADDON_PRICE_IDR,
+          error: `Batas ${quota.maxAccounts} akun sosial media per SE sudah penuh. Beli slot tambahan Rp${SOCIAL_SLOT_ADDON_PRICE_IDR.toLocaleString('id-ID')} (~$2 USD)/akun untuk menautkan akun baru.`,
+        });
+        return;
+      }
 
       // Susun kandidat keyIndex: jika reconnect platform yang sama, utamakan keyIndex lamanya dulu;
       // selain itu pilih keyIndex global yang jumlah koneksinya < ACCOUNTS_PER_KEY_LIMIT (2 koneksi/key).
@@ -7593,6 +7686,7 @@ const server = http.createServer(async (req, res) => {
           ownerEmail,
           ownerName: String(body.ownerName || 'Admin IT Tim'),
           ownerPassword: String(body.ownerPassword || ''),
+          extraSeats: Number(body.extraSeats || 0),
           clusterCoords: Array.isArray(body.clusterCoords) ? body.clusterCoords : [],
           verifiedUnits: Array.isArray(body.verifiedUnits) ? body.verifiedUnits : [],
           loveLetterPoints: Array.isArray(body.loveLetterPoints) ? body.loveLetterPoints : [],
@@ -14194,8 +14288,18 @@ const server = http.createServer(async (req, res) => {
         usage: {
           currentUsers: userQuota.currentUsers,
           maxUsers: userQuota.maxUsers,
+          baseMaxUsers: userQuota.baseMaxUsers,
+          extraSeats: userQuota.extraSeats,
           currentProjects: projectQuota.currentProjects,
           maxProjects: projectQuota.maxProjects,
+        },
+        seatAddon: {
+          pricePer3MonthsIdr: SEAT_ADDON_PRICE_PER_3M,
+          proratedPricePerSeatIdr: calculateProratedSeatPricePerSeat(daysRemaining),
+          daysRemaining,
+          extraSeats: userQuota.extraSeats,
+          baseMaxUsers: userQuota.baseMaxUsers,
+          maxExtraAllowed: SEAT_ADDON_MAX_EXTRA[activePlan] ?? 0,
         },
         branding: {
           customDomain: String(brandRows[0]?.custom_domain || ''),
@@ -14280,21 +14384,41 @@ const server = http.createServer(async (req, res) => {
       }
       const planCode = rawPlan as OnboardingPlanCode;
       const planMeta = PLAN_CATALOG_CONFIG[planCode];
-      const tenantRows = await sql`
-        SELECT company_name, tax_npwp FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1
-      `;
+      const [tenantRows, userQuota] = await Promise.all([
+        sql`SELECT company_name, tax_npwp, extra_user_seats FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1`,
+        checkTenantUserQuota(user.tenantId),
+      ]);
+      const requestedExtra =
+        body.extraSeats !== undefined
+          ? Number(body.extraSeats)
+          : Number(tenantRows[0]?.extra_user_seats || 0);
+      const extraSeats = clampExtraSeatsForPlan(planCode, requestedExtra);
+      const newMaxUsers =
+        PLAN_QUOTA_LIMITS[planCode].maxUsers >= 9999
+          ? 9999
+          : PLAN_QUOTA_LIMITS[planCode].maxUsers + extraSeats;
+      if (newMaxUsers < userQuota.currentUsers) {
+        sendJson(res, 400, {
+          ok: false,
+          error: `Total kursi baru (${newMaxUsers}) lebih kecil dari pengguna aktif saat ini (${userQuota.currentUsers}). Nonaktifkan user berlebih atau tambah kursi.`,
+        });
+        return;
+      }
+      const totalSubtotalIdr = planMeta.priceIdr + extraSeats * SEAT_ADDON_PRICE_PER_3M;
       const companyName = String(tenantRows[0]?.company_name || body.companyName || 'Developer Properti');
       const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
       const gateway = getActivePaymentGateway();
+      const seatSuffix = extraSeats > 0 ? ` + ${extraSeats} Kursi Tambahan` : '';
       const created = await gateway.createInvoice({
         tenantId: user.tenantId,
         projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
         invoiceType: 'PLAN_SUBSCRIPTION',
         referenceCode: `PLAN-${planCode.toUpperCase()}`,
-        description: `Pembelian Paket ${planMeta.label} · 3 Bulan (${companyName})`,
-        amountIdr: planMeta.priceIdr,
+        description: `Pembelian Paket ${planMeta.label}${seatSuffix} · 3 Bulan (${companyName})`,
+        amountIdr: totalSubtotalIdr,
         includePpn: true,
         buyerNpwp,
+        extraSeats,
         aicAmount: planMeta.initialAic,
         customerName: String(body.customerName || user.name || companyName),
         createdBy: user.email,
@@ -14312,9 +14436,10 @@ const server = http.createServer(async (req, res) => {
         targetId: String(finalInvoice.invoice_no || planCode),
         afterData: {
           planCode,
+          extraSeats,
           paymentMethod: 'MIDTRANS_SNAP',
           status: String(finalInvoice.status || 'PENDING'),
-          amountIdr: planMeta.priceIdr,
+          amountIdr: totalSubtotalIdr,
         },
       });
 
@@ -14322,9 +14447,88 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         planCode,
         planLabel: planMeta.label,
-        amountIdr: planMeta.priceIdr,
+        extraSeats,
+        amountIdr: totalSubtotalIdr,
         initialAic: planMeta.initialAic,
         invoice: finalInvoice,
+      });
+      return;
+    }
+
+    if (pathname === '/api/billing/add-seats' && req.method === 'POST') {
+      if (!['ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin, Direksi, atau IT yang dapat menambah kursi user.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const seatCount = Math.round(Number(body.seatCount || 0));
+      if (!Number.isFinite(seatCount) || seatCount < 1) {
+        sendJson(res, 400, { ok: false, error: 'Jumlah kursi tambahan minimal 1.' });
+        return;
+      }
+      const [tenantRows, userQuota, planInfo] = await Promise.all([
+        sql`SELECT company_name, tax_npwp, plan_expires_at FROM sales_os.tenants WHERE tenant_id = ${user.tenantId} LIMIT 1`,
+        checkTenantUserQuota(user.tenantId),
+        resolveEffectiveTenantPlan(user.tenantId),
+      ]);
+      const activePlan = planInfo.planCode;
+      const maxExtraAllowed = SEAT_ADDON_MAX_EXTRA[activePlan] ?? 0;
+      if (maxExtraAllowed <= 0) {
+        sendJson(res, 400, { ok: false, error: 'Paket Diamond sudah memiliki kuota user Unlimited.' });
+        return;
+      }
+      if (userQuota.extraSeats + seatCount > maxExtraAllowed) {
+        sendJson(res, 400, {
+          ok: false,
+          error: `Maksimal kursi tambahan paket ${PLAN_CATALOG_CONFIG[activePlan].label} adalah +${maxExtraAllowed} kursi (saat ini +${userQuota.extraSeats}). Upgrade paket untuk kapasitas lebih besar.`,
+        });
+        return;
+      }
+      const expiresAt = tenantRows[0]?.plan_expires_at ? new Date(tenantRows[0].plan_expires_at) : null;
+      const daysRemaining = expiresAt ? Math.max(1, Math.ceil((expiresAt.getTime() - Date.now()) / 86_400_000)) : 90;
+      const proratedUnitPrice = calculateProratedSeatPricePerSeat(daysRemaining);
+      const totalSubtotalIdr = seatCount * proratedUnitPrice;
+      const companyName = String(tenantRows[0]?.company_name || 'Developer Properti');
+      const buyerNpwp = String(tenantRows[0]?.tax_npwp || '').trim() || undefined;
+      const gateway = getActivePaymentGateway();
+      const created = await gateway.createInvoice({
+        tenantId: user.tenantId,
+        projectId: String(body.projectId || user.projectId || 'the-park-sukoharjo'),
+        invoiceType: 'SEAT_ADDON',
+        referenceCode: `SEAT-ADDON-${seatCount}`,
+        description: `Tambah ${seatCount} Kursi User (Prorata ${daysRemaining} Hari · ${companyName})`,
+        amountIdr: totalSubtotalIdr,
+        includePpn: true,
+        buyerNpwp,
+        extraSeats: seatCount,
+        customerName: String(body.customerName || user.name || companyName),
+        createdBy: user.email,
+      });
+
+      await recordAuditLog({
+        tenantId: user.tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'BILLING_SEAT_ADDON',
+        targetId: String(created.invoice_no || `SEAT-${seatCount}`),
+        afterData: {
+          seatCount,
+          proratedUnitPrice,
+          daysRemaining,
+          amountIdr: totalSubtotalIdr,
+          status: String(created.status || 'PENDING'),
+        },
+      });
+
+      sendJson(res, 201, {
+        ok: true,
+        seatCount,
+        proratedUnitPrice,
+        daysRemaining,
+        amountIdr: totalSubtotalIdr,
+        invoice: created,
       });
       return;
     }
@@ -17643,13 +17847,28 @@ async function ensureSeOpsTables(): Promise<void> {
       ADD COLUMN IF NOT EXISTS first_response_at TIMESTAMPTZ
   `;
   await sql`
+    ALTER TABLE sales_os.tenants
+      ADD COLUMN IF NOT EXISTS extra_user_seats INTEGER NOT NULL DEFAULT 0
+  `;
+  await sql`
+    ALTER TABLE sales_os.payment_invoices
+      ADD COLUMN IF NOT EXISTS extra_seats INTEGER NOT NULL DEFAULT 0
+  `;
+  await sql`
+    CREATE TABLE IF NOT EXISTS sales_os.se_social_quotas (
+      owner_key TEXT PRIMARY KEY,
+      extra_slots INTEGER NOT NULL DEFAULT 0,
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    )
+  `;
+  await sql`
     ALTER TABLE sales_os.payment_invoices
       DROP CONSTRAINT IF EXISTS payment_invoices_invoice_type_check
   `;
   await sql`
     ALTER TABLE sales_os.payment_invoices
       ADD CONSTRAINT payment_invoices_invoice_type_check
-      CHECK (invoice_type IN ('AIC_TOPUP', 'BOOKING_FEE', 'PLAN_SUBSCRIPTION'))
+      CHECK (invoice_type IN ('AIC_TOPUP', 'BOOKING_FEE', 'PLAN_SUBSCRIPTION', 'SEAT_ADDON', 'SOCIAL_SLOT_ADDON'))
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.smart_links (

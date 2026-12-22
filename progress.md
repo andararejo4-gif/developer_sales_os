@@ -3,6 +3,22 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-447 | 2026-12-22 | Batasi Tautan Akun Sosmed 2 Akun per SE + Add-On Slot Rp32.000 (~$2)/Akun
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `server/index.ts`, `server/payment-gateway.ts`, `src/components/content/SocialConnectModal.tsx`, `src/components/ContentCalendarViewer.tsx`
+- Alasan/keputusan: Mengganti kuota default `maxAccounts` dari total pool Zernio (`10`) menjadi `2` akun per SE (`DEFAULT_SOCIAL_ACCOUNTS_PER_SE = 2`); membuat tabel `sales_os.se_social_quotas`, tipe invoice `SOCIAL_SLOT_ADDON`, endpoint `POST /api/se/social/buy-slot` (`Rp32.000` / `~$2 USD` + PPN 11% per slot akun), validasi kuota di `GET /api/se/social/connect`, settlement otomatis ke `extra_slots`, serta banner pengingat/peringatan kuota & tombol **Beli Add-on Slot** yang selalu tampil di modal `Akun Social Media Terhubung`.
+- Verifikasi: migrasi DB lokal OK · `rtk bun run typecheck` OK · `rtk bun run build` OK (`✓ built in 4.16s`) · `rtk bun test tests/payment-gateway.test.ts tests/transactions-invoices.test.ts` (9 pass, 0 fail).
+- Berikutnya: Uji manual alur beli slot di lokal / push & deploy jika diminta.
+
+## P-446 | 2026-12-22 | Tambah Fitur Add-On Kursi User Fleksibel (Pendaftaran Awal & Prorata Pasca-Beli)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `server/tenant-guard.ts`, `server/payment-gateway.ts`, `server/index.ts`, `src/components/OnboardingRegistrationPage.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`
+- Alasan/keputusan: Menambahkan sistem kursi user tambahan umum (`Rp234.000/kursi/3 bulan`, batas maks `+15` Gold & `+20` Platinum): (1) Skema DB menambah `tenants.extra_user_seats`, `payment_invoices.extra_seats`, dan tipe `SEAT_ADDON` di constraint; (2) `checkTenantUserQuota` menjumlahkan kuota bawaan paket + `extra_user_seats`; (3) Pendaftaran awal (`/daftar`) menyediakan stepper `+ / - Kursi Tambahan` & menyimpan ke `createOnboardingCheckout` -> `finalizeOnboardingAfterPayment`; (4) Pasca-beli (`/transaksi`) menyediakan endpoint `POST /api/billing/add-seats` dengan hitungan prorata sisa hari paket (`plan_expires_at`) dan modal konfirmasi.
+- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 5.19s`), `rtk bun test tests/payment-gateway.test.ts tests/transactions-invoices.test.ts tests/plans-config.test.ts` (14 pass, 0 fail), migrasi lokal `extra_user_seats`/`extra_seats`/`SEAT_ADDON` OK.
+- Berikutnya: Uji manual di lokal / push & deploy jika diminta.
+
 ## P-445 | 2026-12-21 | Sambungkan 9 Tombol Toast-Only Menjadi Aksi Nyata di Seluruh Sistem
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

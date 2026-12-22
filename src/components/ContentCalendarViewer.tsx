@@ -281,7 +281,8 @@ export function ContentCalendarViewer({
   }, [calendar, selectedDay, wibCal.todayDate]);
   const [socialAccounts, setSocialAccounts] = useState<ConnectedSocialAccount[]>([]);
   const [slotAnalyticsMap, setSlotAnalyticsMap] = useState<Record<string, SlotAnalyticsMiniBadge>>({});
-  const [maxSocialAccounts, setMaxSocialAccounts] = useState<number>(4);
+  const [maxSocialAccounts, setMaxSocialAccounts] = useState<number>(2);
+  const [socialAddonPriceIdr, setSocialAddonPriceIdr] = useState<number>(32_000);
   const [isSocialModalOpen, setIsSocialModalOpen] = useState(false);
   const [isKitModalOpen, setIsKitModalOpen] = useState(false);
   const [publishingSlotId, setPublishingSlotId] = useState<string | null>(null);
@@ -303,6 +304,7 @@ export function ContentCalendarViewer({
         if (data.ok) {
           setSocialAccounts(Array.isArray(data.accounts) ? data.accounts : []);
           if (data.maxAccounts) setMaxSocialAccounts(Number(data.maxAccounts));
+          if (data.addonPriceIdr) setSocialAddonPriceIdr(Number(data.addonPriceIdr));
         }
       }
       if (!isDemoMode) {
@@ -1103,6 +1105,7 @@ export function ContentCalendarViewer({
             onClose={() => setIsSocialModalOpen(false)}
             accounts={socialAccounts}
             maxAccounts={maxSocialAccounts}
+            addonPriceIdr={socialAddonPriceIdr}
             userEmail={userEmail}
             userRole={userRole}
             track={userRole === 'SE' ? 'SALES_IN_HOUSE' : track}
@@ -2064,6 +2067,7 @@ export function ContentCalendarViewer({
           onClose={() => setIsSocialModalOpen(false)}
           accounts={socialAccounts}
           maxAccounts={maxSocialAccounts}
+          addonPriceIdr={socialAddonPriceIdr}
           userEmail={userEmail}
           userRole={userRole}
           track={userRole === 'SE' ? 'SALES_IN_HOUSE' : track}

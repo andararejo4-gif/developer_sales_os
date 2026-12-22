@@ -33,6 +33,27 @@ export const PLAN_QUOTA_LIMITS: Record<
   diamond: { maxProjects: 999, maxUsers: 9999 },
 };
 
+export const SEAT_ADDON_PRICE_PER_3M = 234_000;
+
+export const SEAT_ADDON_MAX_EXTRA: Record<OnboardingPlanCode, number> = {
+  gold: 15,
+  platinum: 20,
+  diamond: 0,
+};
+
+export function clampExtraSeatsForPlan(planCode: OnboardingPlanCode, requested: number): number {
+  const maxExtra = SEAT_ADDON_MAX_EXTRA[planCode] ?? 0;
+  return Math.max(0, Math.min(maxExtra, Math.round(Number(requested) || 0)));
+}
+
+export function calculateProratedSeatPricePerSeat(remainingDays: number): number {
+  if (!Number.isFinite(remainingDays) || remainingDays <= 0 || remainingDays >= 90) {
+    return SEAT_ADDON_PRICE_PER_3M;
+  }
+  const raw = (remainingDays / 90) * SEAT_ADDON_PRICE_PER_3M;
+  return Math.max(1000, Math.round(raw / 1000) * 1000);
+}
+
 export async function resolveEffectiveTenantPlan(tenantId: string): Promise<{
   planCode: OnboardingPlanCode;
   status: string;
@@ -88,27 +109,41 @@ export async function checkTenantUserQuota(tenantId: string): Promise<{
   allowed: boolean;
   currentUsers: number;
   maxUsers: number;
+  baseMaxUsers: number;
+  extraSeats: number;
   planCode: OnboardingPlanCode;
   error?: string;
 }> {
   const { planCode } = await resolveEffectiveTenantPlan(tenantId);
-  const maxUsers = PLAN_QUOTA_LIMITS[planCode].maxUsers;
-  const rows = await sql`
-    SELECT COUNT(*)::int AS cnt
-    FROM sales_os.app_users
-    WHERE tenant_id = ${tenantId} AND is_active = true
-  `;
-  const currentUsers = Number(rows[0]?.cnt || 0);
+  const baseMaxUsers = PLAN_QUOTA_LIMITS[planCode].maxUsers;
+  const [countRows, tenantSeatRows] = await Promise.all([
+    sql`
+      SELECT COUNT(*)::int AS cnt
+      FROM sales_os.app_users
+      WHERE tenant_id = ${tenantId} AND is_active = true
+    `,
+    sql`
+      SELECT COALESCE(extra_user_seats, 0)::int AS extra_user_seats
+      FROM sales_os.tenants
+      WHERE tenant_id = ${tenantId}
+      LIMIT 1
+    `.catch(() => []),
+  ]);
+  const extraSeats = Math.max(0, Number(tenantSeatRows[0]?.extra_user_seats || 0));
+  const maxUsers = baseMaxUsers >= 9999 ? 9999 : baseMaxUsers + extraSeats;
+  const currentUsers = Number(countRows[0]?.cnt || 0);
   if (currentUsers >= maxUsers) {
     return {
       allowed: false,
       currentUsers,
       maxUsers,
+      baseMaxUsers,
+      extraSeats,
       planCode,
-      error: `Kuota pengguna aktif paket ${PLAN_CATALOG_CONFIG[planCode].label} (${maxUsers} user) sudah penuh. Upgrade paket di /transaksi.`,
+      error: `Kuota pengguna aktif paket ${PLAN_CATALOG_CONFIG[planCode].label} (${maxUsers} user) sudah penuh. Tambah kursi atau upgrade paket di /transaksi.`,
     };
   }
-  return { allowed: true, currentUsers, maxUsers, planCode };
+  return { allowed: true, currentUsers, maxUsers, baseMaxUsers, extraSeats, planCode };
 }
 
 export async function checkTenantProjectQuota(tenantId: string): Promise<{
@@ -545,6 +580,7 @@ export async function createOnboardingCheckout(params: {
   ownerEmail: string;
   ownerName: string;
   ownerPassword: string;
+  extraSeats?: number;
   clusterCoords: Array<{ namaCluster: string; koordinat: string }>;
   verifiedUnits: OnboardingExtractedUnit[];
   loveLetterPoints?: unknown[];
@@ -574,12 +610,20 @@ export async function createOnboardingCheckout(params: {
     };
   }
 
-  // Jika sudah ada invoice PENDING sebelumnya untuk sesi ini, pakai ulang agar tidak duplikat
+  const planCode = (sess.selected_plan || 'platinum') as OnboardingPlanCode;
+  const planMeta = PLAN_CATALOG_CONFIG[planCode] || PLAN_CATALOG_CONFIG.platinum;
+  const extraSeats = clampExtraSeatsForPlan(planCode, params.extraSeats ?? 0);
+
+  // Jika sudah ada invoice PENDING sebelumnya dengan jumlah kursi sama, pakai ulang agar tidak duplikat
   if (sess.status === 'INVOICED' && sess.invoice_no) {
     const existingInv = await sql`
       SELECT * FROM sales_os.payment_invoices WHERE invoice_no = ${String(sess.invoice_no)} LIMIT 1
     `;
-    if (existingInv.length > 0 && existingInv[0].status === 'PENDING') {
+    if (
+      existingInv.length > 0 &&
+      existingInv[0].status === 'PENDING' &&
+      Number(existingInv[0].extra_seats || 0) === extraSeats
+    ) {
       return {
         ok: true,
         invoice: existingInv[0],
@@ -589,11 +633,11 @@ export async function createOnboardingCheckout(params: {
     }
   }
 
-  const planCode = (sess.selected_plan || 'platinum') as OnboardingPlanCode;
-  const planMeta = PLAN_CATALOG_CONFIG[planCode] || PLAN_CATALOG_CONFIG.platinum;
   const pendingTenantId = generateUniqueTenantId(String(sess.company_name));
   const projectId = String(sess.slug);
   const passwordHash = hashPassword(params.ownerPassword.trim());
+  const totalSubtotalIdr = planMeta.priceIdr + extraSeats * SEAT_ADDON_PRICE_PER_3M;
+  const seatDescSuffix = extraSeats > 0 ? ` + ${extraSeats} Kursi Tambahan` : '';
 
   const gateway = getActivePaymentGateway();
   const invoice = await gateway.createInvoice({
@@ -601,8 +645,9 @@ export async function createOnboardingCheckout(params: {
     projectId,
     invoiceType: 'AIC_TOPUP',
     referenceCode: `PLAN-${planCode.toUpperCase()}`,
-    description: `Paket ${planMeta.label} (${sess.company_name})`,
-    amountIdr: planMeta.priceIdr,
+    description: `Paket ${planMeta.label}${seatDescSuffix} (${sess.company_name})`,
+    amountIdr: totalSubtotalIdr,
+    extraSeats,
     aicAmount: planMeta.initialAic,
     customerName: params.ownerName.trim() || 'Admin IT Tim',
     createdBy: cleanEmail,
@@ -613,6 +658,7 @@ export async function createOnboardingCheckout(params: {
     ownerEmail: cleanEmail,
     ownerName: params.ownerName.trim() || 'Admin IT Tim',
     passwordHash,
+    extraSeats,
     clusterCoords: params.clusterCoords || [],
     verifiedUnits: params.verifiedUnits || [],
     loveLetterPoints: params.loveLetterPoints || [],
@@ -684,6 +730,7 @@ export async function finalizeOnboardingAfterPayment(invoiceNo: string) {
     ownerEmail?: string;
     ownerName?: string;
     passwordHash?: string;
+    extraSeats?: number;
     clusterCoords?: Array<{ namaCluster: string; koordinat: string }>;
     verifiedUnits?: OnboardingExtractedUnit[];
     loveLetterPoints?: unknown[];
@@ -691,6 +738,7 @@ export async function finalizeOnboardingAfterPayment(invoiceNo: string) {
 
   const planCode = (sess.selected_plan || 'platinum') as OnboardingPlanCode;
   const planMeta = PLAN_CATALOG_CONFIG[planCode] || PLAN_CATALOG_CONFIG.platinum;
+  const extraSeats = clampExtraSeatsForPlan(planCode, Number(pending.extraSeats ?? inv.extra_seats ?? 0));
   const tenantId = pending.pendingTenantId || String(inv.tenant_id) || generateUniqueTenantId(String(sess.company_name));
   const projectId = String(sess.slug);
   const cleanEmail = String(pending.ownerEmail || inv.created_by || '').trim().toLowerCase();
@@ -701,8 +749,8 @@ export async function finalizeOnboardingAfterPayment(invoiceNo: string) {
   const verifiedUnits = (pending.verifiedUnits || sess.extracted_units || []) as OnboardingExtractedUnit[];
 
   await sql`
-    INSERT INTO sales_os.tenants (tenant_id, company_name, plan_code, status, owner_email)
-    VALUES (${tenantId}, ${sess.company_name}, ${planCode}, 'ACTIVE', ${cleanEmail})
+    INSERT INTO sales_os.tenants (tenant_id, company_name, plan_code, status, owner_email, extra_user_seats)
+    VALUES (${tenantId}, ${sess.company_name}, ${planCode}, 'ACTIVE', ${cleanEmail}, ${extraSeats})
     ON CONFLICT (tenant_id) DO NOTHING
   `;
   await sql`
