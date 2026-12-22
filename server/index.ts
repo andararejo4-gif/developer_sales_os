@@ -547,6 +547,7 @@ import {
   ensureAuthTablesAndSeeds,
   getOrCreateTeamCode,
   getUserProfile,
+  hashPassword,
   linkSmSeByCode,
   listArchivedTenantUsers,
   listTenantUsers,
