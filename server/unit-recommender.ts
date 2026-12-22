@@ -3,9 +3,21 @@
 // Budget cukup untuk 2 unit -> opsi 2 unit disebut sepintas saja (tanpa janji investasi/sewa).
 import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 
-type Unit = (typeof PLAYBOOK_UNIT_CATALOG)[number];
+export interface RecommenderUnit {
+  code?: string;
+  label: string;
+  cluster: string;
+  lt: number;
+  lb: number;
+  priceCashIdr: number;
+  priceCt12Idr: number;
+  priceCt24Idr: number;
+  priceKprIdr: number;
+}
+
+type Unit = RecommenderUnit;
 export type Scheme = 'CASH' | 'CT12' | 'CT24' | 'KPR';
-export type ClusterName = 'Nagoya' | 'Osaka' | 'Tokyo';
+export type ClusterName = string;
 
 export interface RecommendInput {
   budgetIdr?: number | null;
@@ -14,6 +26,12 @@ export interface RecommendInput {
   bedrooms?: number | null;
   /** Kode persona Playbook (P1-P6/LAINNYA) untuk memilih "terbaik" yang relevan. */
   persona?: string | null;
+  /** Katalog unit proyek aktif (wajib diisi untuk proyek non-The Park agar 100% terisolasi). */
+  units?: RecommenderUnit[] | null;
+  /** Nama proyek aktif untuk alasan rekomendasi. */
+  projectName?: string | null;
+  /** True hanya untuk proyek default The Park Townhouse Sukoharjo. */
+  isDefaultThePark?: boolean;
 }
 
 export interface RecommendedUnit {
@@ -40,7 +58,7 @@ const SCHEME_LABEL: Record<Scheme, string> = { CASH: 'cash keras', CT12: 'cash t
 export const schemeLabel = (s: Scheme) => SCHEME_LABEL[s];
 
 export const priceOf = (u: Unit, s: Scheme) => (s === 'CT12' ? u.priceCt12Idr : s === 'CT24' ? u.priceCt24Idr : s === 'KPR' ? u.priceKprIdr : u.priceCashIdr);
-const codeOf = (u: Unit) => u.label.split(' ')[1];
+const codeOf = (u: Unit) => (u.code && u.code.trim()) || u.label.split(' ')[1] || u.label;
 export const rupiahShort = (idr: number) => (idr >= 1e9 ? `Rp${String(Math.round(idr / 1e6) / 1e3).replace('.', ',')} M` : `Rp${Math.round(idr / 1e6)} jt`);
 
 /** "4 miliar", "4M", "1,2 M", "800 juta", "800jt", "Rp 750.000.000" -> rupiah. */
@@ -73,70 +91,123 @@ export function bedroomsFromText(text: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-const MAX_LT = Math.max(...PLAYBOOK_UNIT_CATALOG.map((u) => u.lt));
-const MAX_LB = Math.max(...PLAYBOOK_UNIT_CATALOG.map((u) => u.lb));
-
-/** Alasan berbasis fakta katalog & lokasi resmi saja. */
-function reasonsFor(u: Unit, pool: Unit[], scheme: Scheme): string[] {
-  const rooms = u.lb === 110 ? ', 4 kamar tidur' : u.lb === 75 ? ', 3 kamar tidur' : '';
-  const spec = `LT ${u.lt} m² / LB ${u.lb} m² (tipe ${u.lb}${rooms})`;
+/** Alasan berbasis fakta katalog & lokasi resmi proyek aktif saja. */
+function reasonsFor(
+  u: Unit,
+  pool: Unit[],
+  allUnits: Unit[],
+  scheme: Scheme,
+  opts: { isDefaultThePark: boolean; projectName: string }
+): string[] {
+  const maxLt = Math.max(...allUnits.map((x) => x.lt || 0), 0);
+  const maxLb = Math.max(...allUnits.map((x) => x.lb || 0), 0);
+  const rooms = opts.isDefaultThePark ? (u.lb === 110 ? ', 4 kamar tidur' : u.lb === 75 ? ', 3 kamar tidur' : '') : '';
+  const spec =
+    u.lt > 0 && u.lb > 0
+      ? `LT ${u.lt} m² / LB ${u.lb} m²${opts.isDefaultThePark ? ` (tipe ${u.lb}${rooms})` : ''}`
+      : u.label;
   const extra: string[] = [];
-  if (u.lt === MAX_LT) extra.push('tanahnya paling luas di The Park');
-  else if (pool.length > 1 && u.lt === Math.max(...pool.map((x) => x.lt))) extra.push('tanah paling lega di pilihan ini');
-  if (u.lb === MAX_LB && u.lt !== MAX_LT) extra.push('bangunan terbesar');
-  const clusterUnits = PLAYBOOK_UNIT_CATALOG.filter((x) => x.cluster === u.cluster);
-  if (priceOf(u, scheme) === Math.min(...clusterUnits.map((x) => priceOf(x, scheme)))) extra.push(`harga paling terjangkau di cluster ${u.cluster}`);
-  extra.push(u.cluster === 'Nagoya' ? 'satu kawasan dengan clubhouse (kolam renang, gym, mini golf)' : 'di koridor Jl. Jenderal Sudirman');
-  if (clusterUnits.length <= 7) extra.push(`cluster ${u.cluster} hanya ${clusterUnits.length} unit`);
+  if (u.lt > 0 && maxLt > 0 && u.lt === maxLt && allUnits.length > 1) {
+    extra.push(opts.isDefaultThePark ? 'tanahnya paling luas di The Park' : `tanahnya paling luas di ${opts.projectName}`);
+  } else if (pool.length > 1 && u.lt > 0 && u.lt === Math.max(...pool.map((x) => x.lt || 0))) {
+    extra.push('tanah paling lega di pilihan ini');
+  }
+  if (u.lb > 0 && maxLb > 0 && u.lb === maxLb && u.lt !== maxLt && allUnits.length > 1) {
+    extra.push('bangunan terbesar');
+  }
+  const clusterUnits = allUnits.filter((x) => x.cluster === u.cluster);
+  if (clusterUnits.length > 1 && priceOf(u, scheme) === Math.min(...clusterUnits.map((x) => priceOf(x, scheme)))) {
+    extra.push(`harga paling terjangkau di cluster ${u.cluster}`);
+  }
+  if (opts.isDefaultThePark) {
+    extra.push(u.cluster === 'Nagoya' ? 'satu kawasan dengan clubhouse (kolam renang, gym, mini golf)' : 'di koridor Jl. Jenderal Sudirman');
+  }
+  if (clusterUnits.length > 0 && clusterUnits.length <= 7 && u.cluster) {
+    extra.push(`cluster ${u.cluster} hanya ${clusterUnits.length} unit`);
+  }
   return [spec, ...extra].slice(0, 3);
 }
 
-const toRec = (u: Unit, pool: Unit[], scheme: Scheme): RecommendedUnit => ({
+const toRec = (
+  u: Unit,
+  pool: Unit[],
+  allUnits: Unit[],
+  scheme: Scheme,
+  opts: { isDefaultThePark: boolean; projectName: string }
+): RecommendedUnit => ({
   code: codeOf(u),
   label: u.label,
   cluster: u.cluster as ClusterName,
   price: priceOf(u, scheme),
-  reasons: reasonsFor(u, pool, scheme),
+  reasons: reasonsFor(u, pool, allUnits, scheme, opts),
 });
 
-const space = (u: Unit) => u.lt + u.lb;
+const space = (u: Unit) => (u.lt || 0) + (u.lb || 0);
 
 export function recommendUnits(input: RecommendInput): Recommendation {
   const scheme = input.scheme || 'CASH';
-  const all = [...PLAYBOOK_UNIT_CATALOG];
+  const isDefaultThePark = input.isDefaultThePark ?? input.units === undefined;
+  const projectName = (input.projectName || '').trim() || (isDefaultThePark ? 'The Park' : 'proyek ini');
+  const rawUnits: Unit[] = input.units !== undefined ? [...(input.units || [])] : [...PLAYBOOK_UNIT_CATALOG];
+  const priced = rawUnits.filter((u) => priceOf(u, scheme) > 0);
+  const all = priced.length > 0 ? priced : rawUnits;
+
+  if (all.length === 0) {
+    return {
+      primary: {
+        code: '',
+        label: projectName,
+        cluster: '',
+        price: 0,
+        reasons: [`Detail tipe dan harga unit tersedia pada pricelist resmi ${projectName}`],
+      },
+      alternative: null,
+      scheme,
+      situation: 'TANPA_BUDGET',
+    };
+  }
+
+  const maxLb = Math.max(...all.map((u) => u.lb || 0), 0);
   const needFour = (input.bedrooms ?? 0) >= 4;
-  const fitsNeed = (u: Unit) => !needFour || u.lb === MAX_LB;
-  const inCluster = (u: Unit) => !input.cluster || u.cluster === input.cluster;
+  const fitsNeed = (u: Unit) => !needFour || (maxLb > 0 && u.lb === maxLb);
+  const inCluster = (u: Unit) => !input.cluster || u.cluster.toLowerCase() === input.cluster.toLowerCase();
   const budget = input.budgetIdr ?? null;
-  const minPrice = Math.min(...all.filter(inCluster).map((u) => priceOf(u, scheme)));
+  const clusterFiltered = all.filter(inCluster);
+  const minPricePool = clusterFiltered.length > 0 ? clusterFiltered : all;
+  const minPrice = Math.min(...minPricePool.map((u) => priceOf(u, scheme)));
   const maxPrice = Math.max(...all.map((u) => priceOf(u, scheme)));
+  const opts = { isDefaultThePark, projectName };
 
   // Budget di bawah harga mulai: unit termurah + gambaran DP KPR (tanpa menyimpulkan kelayakan).
-  if (budget !== null && budget < minPrice) {
-    const pool = all.filter(inCluster).sort((a, b) => priceOf(a, scheme) - priceOf(b, scheme));
+  if (budget !== null && minPrice > 0 && budget < minPrice) {
+    const pool = [...minPricePool].sort((a, b) => priceOf(a, scheme) - priceOf(b, scheme));
     const primary = pool[0];
     // Alternatif di atas budget tidak membantu; cukup unit terdekat + gambaran DP KPR.
     return {
-      primary: toRec(primary, pool, scheme),
+      primary: toRec(primary, pool, all, scheme, opts),
       alternative: null,
       scheme,
       situation: 'DI_BAWAH_HARGA_MULAI',
-      kprDpIdr: Math.round(primary.priceKprIdr * 0.3),
+      kprDpIdr: primary.priceKprIdr > 0 ? Math.round(primary.priceKprIdr * 0.3) : undefined,
     };
   }
 
   let pool = all.filter((u) => inCluster(u) && fitsNeed(u) && (budget === null || priceOf(u, scheme) <= budget));
   if (pool.length === 0) pool = all.filter((u) => fitsNeed(u) && (budget === null || priceOf(u, scheme) <= budget));
-  if (pool.length === 0) pool = all.filter(inCluster);
+  if (pool.length === 0) pool = clusterFiltered.length > 0 ? clusterFiltered : all;
 
-  const situation: Recommendation['situation'] = budget === null ? 'TANPA_BUDGET' : budget >= maxPrice ? 'BUDGET_LEGA' : 'SESUAI_BUDGET';
-  // "Terbaik" menurut persona Playbook: P1/P6 = nilai terbaik per m² (keluarga muda / untuk anak),
-  // P5 = Nagoya (clubhouse satu kawasan, kamar lantai 1), lainnya = ruang terbesar dalam budget.
-  const byValue = (a: Unit, b: Unit) => priceOf(a, scheme) / a.lb - priceOf(b, scheme) / b.lb || priceOf(a, scheme) - priceOf(b, scheme);
+  const situation: Recommendation['situation'] =
+    budget === null ? 'TANPA_BUDGET' : maxPrice > 0 && budget >= maxPrice ? 'BUDGET_LEGA' : 'SESUAI_BUDGET';
+  const byValue = (a: Unit, b: Unit) =>
+    (a.lb > 0 ? priceOf(a, scheme) / a.lb : priceOf(a, scheme)) -
+      (b.lb > 0 ? priceOf(b, scheme) / b.lb : priceOf(b, scheme)) ||
+    priceOf(a, scheme) - priceOf(b, scheme);
   const bySpace = (a: Unit, b: Unit) => space(b) - space(a) || priceOf(b, scheme) - priceOf(a, scheme);
   const persona = String(input.persona || '').toUpperCase();
   let ranked = [...pool].sort(situation === 'TANPA_BUDGET' || persona === 'P1' || persona === 'P6' ? byValue : bySpace);
-  if (persona === 'P5' && !input.cluster) ranked = [...ranked.filter((u) => u.cluster === 'Nagoya'), ...ranked.filter((u) => u.cluster !== 'Nagoya')];
+  if (isDefaultThePark && persona === 'P5' && !input.cluster) {
+    ranked = [...ranked.filter((u) => u.cluster === 'Nagoya'), ...ranked.filter((u) => u.cluster !== 'Nagoya')];
+  }
   const primary = ranked[0];
   // Alternatif: kelebihan berbeda (cluster lain bila ada), bukan unit kembar.
   const alt =
@@ -145,15 +216,21 @@ export function recommendUnits(input: RecommendInput): Recommendation {
     null;
   // Opsi 2 unit: utama + unit termurah lain bila masuk budget; jika tidak, dua unit termurah.
   let twoUnits: Recommendation['twoUnits'];
-  if (budget !== null) {
+  if (budget !== null && minPrice > 0) {
     const cheapest = [...all].sort((a, b) => priceOf(a, scheme) - priceOf(b, scheme));
     const partner = cheapest.find((u) => u !== primary);
     if (partner && priceOf(primary, scheme) + priceOf(partner, scheme) <= budget)
-      twoUnits = { codes: [`${primary.cluster} ${codeOf(primary)}`, `${partner.cluster} ${codeOf(partner)}`], total: priceOf(primary, scheme) + priceOf(partner, scheme) };
+      twoUnits = { codes: [`${primary.cluster} ${codeOf(primary)}`.trim(), `${partner.cluster} ${codeOf(partner)}`.trim()], total: priceOf(primary, scheme) + priceOf(partner, scheme) };
     else if (cheapest.length > 1 && priceOf(cheapest[0], scheme) + priceOf(cheapest[1], scheme) <= budget)
-      twoUnits = { codes: cheapest.slice(0, 2).map((u) => `${u.cluster} ${codeOf(u)}`), total: priceOf(cheapest[0], scheme) + priceOf(cheapest[1], scheme) };
+      twoUnits = { codes: cheapest.slice(0, 2).map((u) => `${u.cluster} ${codeOf(u)}`.trim()), total: priceOf(cheapest[0], scheme) + priceOf(cheapest[1], scheme) };
   }
-  return { primary: toRec(primary, ranked, scheme), alternative: alt ? toRec(alt, ranked, scheme) : null, scheme, situation, twoUnits };
+  return {
+    primary: toRec(primary, ranked, all, scheme, opts),
+    alternative: alt ? toRec(alt, ranked, all, scheme, opts) : null,
+    scheme,
+    situation,
+    twoUnits,
+  };
 }
 
 /** Teks rekomendasi tanpa LLM (cadangan) — tetap memenuhi permintaan & ditutup pertanyaan pilihan. */

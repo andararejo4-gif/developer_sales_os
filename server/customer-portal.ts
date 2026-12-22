@@ -29,9 +29,12 @@ export function decryptPiiText(cipherPayload: string): string {
   const parts = cipherPayload.split('.');
   if (parts.length !== 3) return '';
   const [ivB64, tagB64, dataB64] = parts;
+  const iv = Buffer.from(ivB64, 'base64');
+  const tag = Buffer.from(tagB64, 'base64');
+  if (iv.length !== 12 || tag.length !== 16) return '';
   const key = getPiiKey();
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64'));
-  decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   const decrypted = Buffer.concat([
     decipher.update(Buffer.from(dataB64, 'base64')),
     decipher.final(),
@@ -47,21 +50,35 @@ function hashSessionToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-// Rate limit sederhana in-memory per IP + nomor HP untuk login pelanggan
+// Rate limit in-memory per IP + nomor HP dan global per IP untuk cegah enumerasi nomor HP
 const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
-function checkCustomerRateLimit(key: string): { allowed: boolean; retryAfterSec?: number } {
+function checkCustomerRateLimit(key: string, maxAttempts = 10): { allowed: boolean; retryAfterSec?: number } {
   const now = Date.now();
+  if (loginAttempts.size > 10_000) {
+    for (const [k, v] of loginAttempts.entries()) {
+      if (v.resetAt <= now) loginAttempts.delete(k);
+    }
+  }
   const entry = loginAttempts.get(key);
   if (!entry || entry.resetAt <= now) {
     loginAttempts.set(key, { count: 1, resetAt: now + 15 * 60 * 1000 });
     return { allowed: true };
   }
-  if (entry.count >= 15) {
+  if (entry.count >= maxAttempts) {
     return { allowed: false, retryAfterSec: Math.ceil((entry.resetAt - now) / 1000) };
   }
   entry.count += 1;
   return { allowed: true };
+}
+
+export async function logoutCustomerSession(req: http.IncomingMessage): Promise<void> {
+  const authHeader = String(req.headers.authorization || '').trim();
+  if (!authHeader.toLowerCase().startsWith('bearer ')) return;
+  const rawToken = authHeader.slice(7).trim();
+  if (!rawToken) return;
+  const tokenHash = hashSessionToken(rawToken);
+  await sql`DELETE FROM sales_os.customer_sessions WHERE token_hash = ${tokenHash}`.catch(() => {});
 }
 
 /**
@@ -116,8 +133,17 @@ export async function loginCustomerByPhone(params: {
     return { ok: false, statusCode: 400, error: 'Nomor telepon tidak valid. Gunakan format 08... atau +628...' };
   }
 
-  const rateKey = `${params.ipAddress || 'local'}:${phoneE164}`;
-  const rate = checkCustomerRateLimit(rateKey);
+  const ipKey = `ip:${params.ipAddress || 'local'}`;
+  const ipRate = checkCustomerRateLimit(ipKey, 20);
+  if (!ipRate.allowed) {
+    return {
+      ok: false,
+      statusCode: 429,
+      error: `Terlalu banyak percobaan login dari alamat ini. Coba lagi dalam ${ipRate.retryAfterSec || 60} detik.`,
+    };
+  }
+  const rateKey = `phone:${params.ipAddress || 'local'}:${phoneE164}`;
+  const rate = checkCustomerRateLimit(rateKey, 8);
   if (!rate.allowed) {
     return {
       ok: false,

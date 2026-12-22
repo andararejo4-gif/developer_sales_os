@@ -88,6 +88,8 @@ export interface PipelineLeadRecord {
   sales_notes: string;
   next_action: string;
   lead_origin?: 'MANUAL' | 'WA_BAILEYS';
+  project_id?: string | null;
+  project_name?: string | null;
   last_customer_message?: string;
   last_sales_message?: string;
   interaction_count?: number;
@@ -1006,7 +1008,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
 
     setSubmitting(true);
     try {
+      const editingLeadRecord = editingLeadId ? leads.find((l) => l.id === editingLeadId) : null;
+      const activeProjectId =
+        editingLeadRecord?.project_id || loadSavedProjectId() || undefined;
       const payload = {
+        projectId: activeProjectId,
         fullName: formName,
         phoneWa: formPhone,
         domicile: formDomicile,
@@ -1128,7 +1134,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       const res = await fetch(`/api/pipeline/leads/${lead.id}`, {
         method: 'PATCH',
         headers: apiHeaders,
-        body: JSON.stringify({ reanalyze: true }),
+        body: JSON.stringify({
+          reanalyze: true,
+          projectId: lead.project_id || loadSavedProjectId() || undefined,
+        }),
       });
       if (res.ok) {
         setCustomDrafts((prev) => {
@@ -2552,6 +2561,14 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                           }`}
                         >
                           Skor Chat {analysis.chat_score_detail.score} · {CHAT_BAND_TEXT[analysis.chat_score_detail.band] || analysis.chat_score_detail.band}
+                        </span>
+                      )}
+                      {(lead.project_name || lead.project_id) && (
+                        <span
+                          title={`Knowledge AI terisolasi untuk proyek: ${lead.project_name || lead.project_id}`}
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700/40"
+                        >
+                          Proyek: {lead.project_name || lead.project_id}
                         </span>
                       )}
                     </div>

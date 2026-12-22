@@ -3,21 +3,56 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-447 | 2026-12-22 | Batasi Tautan Akun Sosmed 2 Akun per SE + Add-On Slot Rp32.000 (~$2)/Akun
+## P-451 | 2026-12-22 | Batasi Tautan Akun Sosmed 2 Akun per SE + Add-On Slot Rp32.000 (~$2)/Akun
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (lokal; tanpa push & deploy)
+- Status: selesai (lokal; ter-merge dengan `origin/main` `6617bc4`)
 - Ubah: `server/index.ts`, `server/payment-gateway.ts`, `src/components/content/SocialConnectModal.tsx`, `src/components/ContentCalendarViewer.tsx`
-- Alasan/keputusan: Mengganti kuota default `maxAccounts` dari total pool Zernio (`10`) menjadi `2` akun per SE (`DEFAULT_SOCIAL_ACCOUNTS_PER_SE = 2`); membuat tabel `sales_os.se_social_quotas`, tipe invoice `SOCIAL_SLOT_ADDON`, endpoint `POST /api/se/social/buy-slot` (`Rp32.000` / `~$2 USD` + PPN 11% per slot akun), validasi kuota di `GET /api/se/social/connect`, settlement otomatis ke `extra_slots`, serta banner pengingat/peringatan kuota & tombol **Beli Add-on Slot** yang selalu tampil di modal `Akun Social Media Terhubung`.
-- Verifikasi: migrasi DB lokal OK · `rtk bun run typecheck` OK · `rtk bun run build` OK (`✓ built in 4.16s`) · `rtk bun test tests/payment-gateway.test.ts tests/transactions-invoices.test.ts` (9 pass, 0 fail).
-- Berikutnya: Uji manual alur beli slot di lokal / push & deploy jika diminta.
+- Alasan/keputusan: Mengganti kuota default `maxAccounts` dari total pool Zernio (`10`) menjadi `2` akun per SE (`DEFAULT_SOCIAL_ACCOUNTS_PER_SE = 2`); membuat tabel `sales_os.se_social_quotas`, tipe invoice `SOCIAL_SLOT_ADDON`, endpoint `POST /api/se/social/buy-slot` (`Rp32.000` / `~$2 USD` + PPN 11% per slot akun), validasi kuota di `GET /api/se/social/connect`, settlement atomik ke `extra_slots` di `tx`, serta banner pengingat/peringatan kuota & tombol **Beli Add-on Slot** yang selalu tampil di modal `Akun Social Media Terhubung`.
+- Verifikasi: migrasi DB lokal OK · `rtk bun run typecheck` OK · `rtk bun run build` OK · `rtk bun test` lulus setelah merge.
+- Berikutnya: Push/deploy jika diminta.
 
-## P-446 | 2026-12-22 | Tambah Fitur Add-On Kursi User Fleksibel (Pendaftaran Awal & Prorata Pasca-Beli)
+## P-450 | 2026-12-22 | Tambah Fitur Add-On Kursi User Fleksibel (Pendaftaran Awal & Prorata Pasca-Beli)
 - Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (lokal; tanpa push & deploy)
+- Status: selesai (lokal; ter-merge dengan `origin/main` `6617bc4`)
 - Ubah: `server/tenant-guard.ts`, `server/payment-gateway.ts`, `server/index.ts`, `src/components/OnboardingRegistrationPage.tsx`, `src/components/billing/TransactionsInvoicesPage.tsx`
-- Alasan/keputusan: Menambahkan sistem kursi user tambahan umum (`Rp234.000/kursi/3 bulan`, batas maks `+15` Gold & `+20` Platinum): (1) Skema DB menambah `tenants.extra_user_seats`, `payment_invoices.extra_seats`, dan tipe `SEAT_ADDON` di constraint; (2) `checkTenantUserQuota` menjumlahkan kuota bawaan paket + `extra_user_seats`; (3) Pendaftaran awal (`/daftar`) menyediakan stepper `+ / - Kursi Tambahan` & menyimpan ke `createOnboardingCheckout` -> `finalizeOnboardingAfterPayment`; (4) Pasca-beli (`/transaksi`) menyediakan endpoint `POST /api/billing/add-seats` dengan hitungan prorata sisa hari paket (`plan_expires_at`) dan modal konfirmasi.
-- Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 5.19s`), `rtk bun test tests/payment-gateway.test.ts tests/transactions-invoices.test.ts tests/plans-config.test.ts` (14 pass, 0 fail), migrasi lokal `extra_user_seats`/`extra_seats`/`SEAT_ADDON` OK.
-- Berikutnya: Uji manual di lokal / push & deploy jika diminta.
+- Alasan/keputusan: Menambahkan sistem kursi user tambahan umum (`Rp234.000/kursi/3 bulan`, batas maks `+15` Gold & `+20` Platinum): (1) Skema DB menambah `tenants.extra_user_seats`, `payment_invoices.extra_seats`, dan tipe `SEAT_ADDON` di constraint; (2) `checkTenantUserQuota` menjumlahkan kuota bawaan paket + `extra_user_seats`; (3) Pendaftaran awal (`/daftar`) menyediakan stepper `+ / - Kursi Tambahan` & menyimpan ke `createOnboardingCheckout` -> `finalizeOnboardingAfterPayment` (mempertahankan validasi ATO `origin/main`); (4) Pasca-beli (`/transaksi`) menyediakan endpoint `POST /api/billing/add-seats` dengan hitungan prorata sisa hari paket (`plan_expires_at`) dan modal konfirmasi.
+- Verifikasi: migrasi DB lokal OK · `rtk bun run typecheck` OK · `rtk bun run build` OK · `rtk bun test` lulus setelah merge.
+- Berikutnya: Push/deploy jika diminta.
+
+## P-449 | 2026-12-22 | Security Hardening Menyeluruh `developer_sales_os` (Wave 1–3 Strix Audit)
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push `origin/main`, belum deploy)
+- Ubah: backend (`server/index.ts`, `auth.ts`, `bank-portal.ts`, `tenant-guard.ts`, `kso.ts`, `project-visual-kit.ts`, `customer-portal.ts`, `crypto-util.ts`, `gdrive-client.ts`, `content-bank-routes.ts`, `doc-extractor.py`, `aic-ledger.ts`, `payment-gateway.ts`, `booking-lifecycle.ts`, `units-quotes.ts`, `security-ops.ts`, `r2-domain-services.ts`, `workspace-couplings.ts`, `project-knowledge-resolver.ts`, `wa-turn-engine.ts`, `wa-baileys.ts`, `wa-nurture.ts`, `ai-engine.ts`, `truth-engine.ts`), frontend (`src/lib/security/html-escape.ts`, `guardrails.ts`, `GpsLiveRadarMap.tsx`, `PlaybookViewer.tsx`, `daily-report-exporter.ts`, `html-exporter.ts`, `product-card.ts`, `the-park-landing-data.ts`, `BankDashboardPage.tsx`, `OnboardingRegistrationPage.tsx`, `ItCommandCenterDashboard.tsx`, `ContentCalendarViewer.tsx`), dan tes `tests/security-hardening-20261222.test.ts`.
+- Alasan/keputusan: Sinkron `origin/IT-kantor` (0 commit baru); backup rollback dibuat di branch `backup/pre-security-hardening-20261222` (`6ae456b`). Menutup seluruh temuan kritis & prioritas tinggi audit Strix (brand-kit arbitrary file read, bank role guard + `is_active=FALSE`, onboarding ATO `DO UPDATE`, partner enumeration & global-key cross-tenant, dekripsi WA/team analytics lintas tenant, free AIC minting & ledger TOCTOU, dual approval `requiresDual`, kebocoran rekening BCA Andara, Stored XSS photo/Drive/Leaflet/PDF/CDN, SSRF `clipper-views`/IPv6, plaintext password `localStorage`, formula password IT, UU PDP opt-out, OAuth state/PKCE/nonce, dan fix `url`/`SUPERADMIN_TI`/`fs.existsSync`).
+- Verifikasi: `bun run typecheck` OK (`tsc --noEmit` 0 error), `bun test` 27/27 pass (4 file termasuk `security-hardening-20261222.test.ts`, `payment-gateway.test.ts`, `pipeline-project-knowledge-isolation.test.ts`, `checklist-r0-r1-complete.test.ts`), `bun build server/index.ts --outfile dist-server.mjs --target node` OK (`9.89 MB`), `node --check dist-server.mjs` OK, `bun run build` dijalankan.
+- Berikutnya: deploy ke `hades` bila diminta, lalu lanjut Wave 4 infra `hades` (tutup PostgREST `:8000` dari publik, non-superuser DB role, SSH key-only + `fail2ban`, izin `.env`).
+- Catatan: Rollback penuh tersedia di branch `backup/pre-security-hardening-20261222`.
+
+## P-448 | 2026-12-22 | Forensik Insiden 03:00 WIB & Nginx Hardening di `hades`
+- Oleh: Alexander (lokal)
+- Status: selesai & live di `hades` (`77.216.192.122`)
+- Ubah: `hades:/etc/nginx/conf.d/cloudflare-real-ip.conf` (restore IP asli via `CF-Connecting-IP` untuk 15 CIDR IPv4 + 7 IPv6 Cloudflare), `/etc/nginx/conf.d/security-hardening.conf` (`server_tokens off`, `limit_req_zone` `hermes_general` 15r/s & `hermes_login` 10r/m, status `429`), `/etc/nginx/snippets/{block-probes-nonphp.conf,block-probes-php-safe.conf}` (drop `444` untuk dotfile selain `.well-known`, `phpinfo`, file kredensial GCP/Firebase JSON, serta `*.php` pada site non-PHP), dan include ke 9 site aktif (`/etc/nginx/sites-available/{hermes,developerproperti,demo,erp,sedemo,os,9router,absensi}.giivepro.com`, `the-park.conf`) + rate limit di `hermes.giivepro.com`.
+- Alasan/keputusan: Forensik insiden `2026-12-22 03:00:38–03:01:03 WIB` membuktikan 273 req dalam 25 detik dari bot scanner GCP `34.179.179.234` (0 kebocoran, 270/270 `404`, nihil kompromi SSH/PM2); hardening Nginx memutus probe di edge sebelum masuk `uvicorn`/SPA dan memulihkan pencatatan IP asli di `access.log`.
+- Verifikasi: `nginx -t` OK, `systemctl reload nginx` active; uji lokal & publik Cloudflare: `hermes`/`developerproperti` `200`, `absensi` `302`, `erp` `307`; probe `/.env`, `/.git/config`, `/firebase-key.json`, `/phpinfo.php`, `/service-account.json` -> `444` (publik `520`); `server: nginx` (versi tersembunyi); Real-IP terekam di `/var/log/nginx/access.log`.
+- Berikutnya: opsional pasang `fail2ban` + evaluasi matikan `PasswordAuthentication`/`PermitRootLogin` SSH dan aktifkan Cloudflare WAF/Zero Trust untuk `hermes.giivepro.com`.
+- Catatan: Backup lengkap pra-perubahan tersimpan di `hades:/home/Hades01/backups/nginx-hardening-20261222/etc-nginx-pre.tar.gz`.
+
+## P-447 | 2026-12-21 | Isolasi Knowledge Base AI Pipeline & WA Per-Proyek (Rollbackable)
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push `origin/main`, belum deploy)
+- Ubah: `db/migrations/0069_pipeline_leads_project_id.sql` (kolom + backfill + index `project_id`), `server/project-knowledge-resolver.ts` (resolver & cache TTL 60s + deteksi proyek WA multi-proyek), `server/wa-turn-engine.ts`, `server/unit-recommender.ts`, `server/ai-engine.ts`, `server/wa-baileys.ts`, `server/wa-nurture.ts`, `server/index.ts` (simpan/filter `project_id`, `project_name`, invalidasi cache KB, mirror migrasi 0069), `src/components/PipelinePage.tsx`, `src/components/simple/SimpleLeadWizardModal.tsx`, `tests/pipeline-project-knowledge-isolation.test.ts`.
+- Alasan/keputusan: Menghilangkan kebocoran knowledge tunggal (*The Park Townhouse Sukoharjo*, cluster Nagoya/Osaka/Tokyo, rekening BCA `0158829100`) pada proyek lain; proyek non-The Park kini 100% terisolasi per `(tenant_id, project_id)` lengkap dengan validator anti-bleed di `checkDraft`.
+- Verifikasi: `bun run typecheck` OK, `bun test` 51/51 pass (5 file termasuk integrasi DB live 2 proyek), `bun build server/index.ts --outfile dist-server.mjs --target node` + `node --check` OK, `bun run build` OK (`✓ built in 5.19s`).
+- Berikutnya: restart server lokal bila uji live di browser, lalu commit/push/deploy (jalankan migrasi `0069` di prod) jika diminta.
+- Catatan: Rollback penuh tersedia di branch `backup/pre-project-kb-pipeline-20261221` + salinan file & dump tabel `pipeline_leads.sql` di `backups/project-kb-pipeline-20261221/`.
+
+## P-446 | 2026-12-21 | Sinkronisasi origin/IT-kantor (b726227) ke main lokal
+- Oleh: Alexander (lokal)
+- Status: selesai lokal (belum push `origin/main`, belum deploy)
+- Ubah: merge `origin/IT-kantor` (`713d559`, `90831a4`, `c17db33`, `b726227`: eager `/login`, Landowner card-dealing, SE KPI gauge, Light-mode glass+clay cards, perbaikan 7 UAT fail, endpoint real DB `GET /api/superadmin/platform-overview`, modal detail booking Admin, 9 tombol aksi nyata, dokumen legal AaaS) ke `main`; proteksi `aside.bg-white:not(.glassy-sidebar)` di `src/index.css` agar `.glassy-sidebar` Light Mode kita tidak tertimpa.
+- Alasan/keputusan: backup lokal disimpan di `backup/pre-sync-b726227-20261221`; 0 konflik kode (hanya rapikan header `progress.md` dengan mempertahankan `P-437` kita & `P-426`/`P-437`–`P-445` IT-kantor); 5 file progres video lokal & `AGENTS.md` + PDF brief Heri Susilo pulih utuh.
+- Verifikasi: `git diff --check` bersih, `bun run typecheck` OK, `bun run build` OK, `bun test tests/payment-gateway.test.ts` 6/6 pass.
+- Berikutnya: push `origin/main` & deploy frontend + rebuild `dist-server.mjs` (karena ada endpoint baru `GET /api/superadmin/platform-overview`) bila diminta.
 
 ## P-445 | 2026-12-21 | Sambungkan 9 Tombol Toast-Only Menjadi Aksi Nyata di Seluruh Sistem
 - Oleh: Saya (cerberus/IT-kantor)
@@ -90,6 +125,14 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Alasan/keputusan: Menerapkan animasi card-dealing di mana kartu kavling melayang menumpuk di tengah layar pengguna (`window.innerWidth / 2`, `window.innerHeight / 2`, `scale(1.14)`, bayangan & rotasi miring) lalu menyebar ke slot masing-masing (`useLayoutEffect` + Web Animations API `1350ms`, stagger `52ms`), beserta animasi KPI (`680ms`)/progress bar (`1350ms`) dan `useCountUp` (`1350ms`) pada 4 metrik KPI utama saat masuk/ganti proyek, tanpa mengubah tema maupun warna yang ada dan menghormati `prefers-reduced-motion: reduce`.
 - Verifikasi: `rtk bun run typecheck` OK, `rtk bun run build` OK (`✓ built in 3.34s`).
 - Berikutnya: Push/deploy jika diminta.
+
+## P-437 | 2026-12-21 | Fix PM2 cached Midtrans Sandbox env & upgrade ikon metode pembayaran checkout
+- Oleh: Alexander (lokal)
+- Status: selesai deploy
+- Ubah: `hades` PM2 `developer-sales-os-api` (reload env dari `.env` sehingga `MIDTRANS_IS_PRODUCTION='true'` & `MIDTRANS_SIGNATURE_SECRET_KEY` aktif di `pm2_env`, lalu `pm2 save`), `src/components/PaymentCheckoutPage.tsx` (tampilan metode pembayaran dikelompokkan Virtual Account & QRIS/E-Wallet/Kartu lengkap dengan badge ikon BCA, Mandiri, BNI, BRI, Permata, QRIS, GoPay, DANA, Visa/MC).
+- Alasan/keputusan: invoice `INV-MID-MXWO2IWQ-Z9X` sempat mengarah ke `app.sandbox.midtrans.com` karena PM2 masih menyimpan cache `MIDTRANS_IS_PRODUCTION='false'` dari start lama; invoice lama tetap sandbox, transaksi baru otomatis menggunakan endpoint production (`app.midtrans.com`).
+- Verifikasi: `PM2_ENV` `('online', 'true', 'midtrans', 'G722402872', True)`, `/api/health` OK, `bun run typecheck` OK, `bun run build` OK, live aset checkout HTTP 200 di `https://developerproperti.giivepro.com/`.
+- Berikutnya: buat invoice **baru** dari halaman pendaftaran/checkout untuk menguji URL `app.midtrans.com` (production).
 
 ## P-426 | 2026-12-21 | Hilangkan Loading Overlay Saat Membuka Halaman Login (/login)
 - Oleh: Saya (cerberus/IT-kantor)

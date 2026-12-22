@@ -24,6 +24,11 @@ import { isOptOutMessage } from './wa-consent';
 import { currentCustomerBurst, unitCodesIn } from './wa-turn-engine';
 import { PLAYBOOK_UNIT_CATALOG } from '../src/lib/kb/playbook-v1-2-knowledge';
 import { detectPromptInjection, maskPiiForLogs } from '../src/lib/security/guardrails';
+import {
+  detectProjectForInboundMessage,
+  resolveProjectAiContext,
+  type ProjectAiContext,
+} from './project-knowledge-resolver';
 
 interface ActiveWaInstance {
   seEmail: string;
@@ -39,6 +44,65 @@ const instances = new Map<string, ActiveWaInstance>();
 const processedMessageIds = new Set<string>();
 const activeAnalyzingLeadIds = new Set<string>();
 const BURST_WAIT_MS = 3500;
+
+// SEC-012: Bounded in-memory sliding-window rate limiter untuk analisis AI pesan WA masuk
+const WA_AI_RATE_WINDOW_MS = 60 * 60 * 1000;
+const WA_AI_MAX_PER_SENDER_PER_HOUR = 12;
+const WA_AI_MAX_PER_TENANT_PER_HOUR = 250;
+const WA_AI_RATE_MAP_MAX_ENTRIES = 5000;
+const WA_AI_RATE_EVICT_INTERVAL_MS = 5 * 60 * 1000;
+const senderAiRateMap = new Map<string, number[]>();
+const tenantAiRateMap = new Map<string, number[]>();
+let lastAiRateEvictAt = 0;
+
+function evictExpiredRateEntries(map: Map<string, number[]>, cutoff: number): void {
+  for (const [k, list] of map.entries()) {
+    const active = list.filter((ts) => ts > cutoff);
+    if (active.length === 0) map.delete(k);
+    else if (active.length !== list.length) map.set(k, active);
+  }
+  while (map.size > WA_AI_RATE_MAP_MAX_ENTRIES) {
+    const oldestKey = map.keys().next().value;
+    if (oldestKey === undefined) break;
+    map.delete(oldestKey);
+  }
+}
+
+function consumeInboundAiRateLimit(
+  tenantId: string,
+  senderPhone: string,
+  nowMs = Date.now()
+): { allowed: boolean; scope?: 'sender' | 'tenant' } {
+  const cutoff = nowMs - WA_AI_RATE_WINDOW_MS;
+  if (
+    nowMs - lastAiRateEvictAt >= WA_AI_RATE_EVICT_INTERVAL_MS ||
+    senderAiRateMap.size > WA_AI_RATE_MAP_MAX_ENTRIES ||
+    tenantAiRateMap.size > WA_AI_RATE_MAP_MAX_ENTRIES
+  ) {
+    evictExpiredRateEntries(senderAiRateMap, cutoff);
+    evictExpiredRateEntries(tenantAiRateMap, cutoff);
+    lastAiRateEvictAt = nowMs;
+  }
+
+  const senderKey = `${tenantId}:${senderPhone}`;
+  const senderHits = (senderAiRateMap.get(senderKey) || []).filter((ts) => ts > cutoff);
+  if (senderHits.length >= WA_AI_MAX_PER_SENDER_PER_HOUR) {
+    senderAiRateMap.set(senderKey, senderHits);
+    return { allowed: false, scope: 'sender' };
+  }
+
+  const tenantHits = (tenantAiRateMap.get(tenantId) || []).filter((ts) => ts > cutoff);
+  if (tenantHits.length >= WA_AI_MAX_PER_TENANT_PER_HOUR) {
+    tenantAiRateMap.set(tenantId, tenantHits);
+    return { allowed: false, scope: 'tenant' };
+  }
+
+  senderHits.push(nowMs);
+  tenantHits.push(nowMs);
+  senderAiRateMap.set(senderKey, senderHits);
+  tenantAiRateMap.set(tenantId, tenantHits);
+  return { allowed: true };
+}
 
 export function isLeadCurrentlyAnalyzing(leadId: string): boolean {
   return activeAnalyzingLeadIds.has(String(leadId));
@@ -181,7 +245,8 @@ export function nextPipelineStage(p: { current: string; intent: string; customer
 
 function detectLeadAttributesFromMessage(
   text: string,
-  currentLead: Record<string, any> | undefined
+  currentLead: Record<string, any> | undefined,
+  projectCtx?: ProjectAiContext | null
 ): {
   unitInterest: string;
   clusterInterest: string;
@@ -195,22 +260,53 @@ function detectLeadAttributesFromMessage(
   let clusterInterest = String(currentLead?.cluster_interest || '');
   let unitPriceIdr = Number(currentLead?.unit_price_idr || 0);
 
-  const cluster = (lower.match(/\b(nagoya|osaka|tokyo)\b/) || [])[1];
-  if (cluster) {
-    const name = cluster[0].toUpperCase() + cluster.slice(1);
-    if (name !== clusterInterest) {
-      clusterInterest = name;
-      if (!unitInterest.startsWith(name)) {
-        unitInterest = `Cluster ${name} (unit belum dipilih)`;
+  const isDefaultThePark = projectCtx ? projectCtx.isDefaultThePark : false;
+  const activeCatalog = projectCtx ? projectCtx.units : [];
+  const dynamicClusters = Array.from(
+    new Set(activeCatalog.map((u) => String(u.cluster || '').trim()).filter(Boolean))
+  );
+
+  let matchedCluster = '';
+  for (const cl of dynamicClusters) {
+    if (cl.length >= 2 && lower.includes(cl.toLowerCase())) {
+      matchedCluster = cl;
+      break;
+    }
+  }
+  if (!matchedCluster && isDefaultThePark) {
+    const cluster = (lower.match(/\b(nagoya|osaka|tokyo)\b/) || [])[1];
+    if (cluster) matchedCluster = cluster[0].toUpperCase() + cluster.slice(1);
+  }
+
+  if (matchedCluster) {
+    if (matchedCluster !== clusterInterest) {
+      clusterInterest = matchedCluster;
+      if (!unitInterest.toLowerCase().startsWith(matchedCluster.toLowerCase())) {
+        unitInterest = `Cluster ${matchedCluster} (unit belum dipilih)`;
         unitPriceIdr = 0;
       }
     }
   }
+
   const code = unitCodesIn(text).pop();
-  if (code && clusterInterest) {
-    const unit = PLAYBOOK_UNIT_CATALOG.find((u) => u.cluster === clusterInterest && u.label.startsWith(`${clusterInterest} ${code}`));
-    unitInterest = unit ? unit.label : `${clusterInterest} ${code}`;
-    unitPriceIdr = unit ? unit.priceCashIdr : 0;
+  if (code) {
+    const unit = activeCatalog.find((u) => {
+      const uCode = 'code' in u ? String((u as any).code || '') : '';
+      const sameCluster = !clusterInterest || u.cluster.toLowerCase() === clusterInterest.toLowerCase();
+      return (
+        sameCluster &&
+        (uCode.toLowerCase() === code.toLowerCase() ||
+          u.label.toLowerCase().includes(code.toLowerCase()))
+      );
+    });
+    if (unit) {
+      clusterInterest = unit.cluster || clusterInterest;
+      unitInterest = unit.label;
+      unitPriceIdr = unit.priceCashIdr || 0;
+    } else if (clusterInterest) {
+      unitInterest = `${clusterInterest} ${code}`;
+      unitPriceIdr = 0;
+    }
   }
 
   let paymentScheme = String(currentLead?.payment_scheme || '');
@@ -291,22 +387,55 @@ export async function processInboundWaMessageForSe(params: {
     VALUES (${seEmail}, ${cleanPhone}, ${params.contactName || cleanPhone}, ${encryptedMsg}, ${now.toISOString()})
   `;
 
-  // Deteksi UU PDP No. 27/2022: Otomatis tandai suppression list bila customer membalas STOP / opt-out
+  // Cek apakah lead sudah ada untuk SE & nomor WA ini dan resolusi tenant sejak awal (untuk isolasi opt-out & rate limit)
+  const existingLeads = await sql`
+    SELECT * FROM sales_os.pipeline_leads
+    WHERE owner_se_email = ${seEmail} AND phone_wa = ${cleanPhone}
+    LIMIT 1
+  `;
+  const currentLead = existingLeads[0];
+
+  let resolvedTenantId = String(currentLead?.tenant_id || '').trim();
+  if (!resolvedTenantId) {
+    const seUserRows = await sql`
+      SELECT tenant_id FROM sales_os.app_users
+      WHERE LOWER(email) = ${seEmail}
+      LIMIT 1
+    `.catch(() => []);
+    resolvedTenantId = String(seUserRows[0]?.tenant_id || 'andara_rejo_makmur').trim();
+  }
+
+  // Deteksi UU PDP No. 27/2022: Otomatis tandai suppression list (terisolasi per tenant) bila customer membalas STOP / opt-out
   const isOptOut = isOptOutMessage(params.messageText);
   if (isOptOut) {
     try {
       await sql`
-        INSERT INTO sales_os.wa_suppression_list (phone_number, lead_name, reason, notes, opted_out_at)
-        VALUES (${cleanPhone}, ${params.contactName || cleanPhone}, 'USER_OPT_OUT', 'Pelanggan membalas kata kunci opt-out via WhatsApp (UU PDP No. 27/2022)', NOW())
-        ON CONFLICT (phone_number) DO UPDATE SET opted_out_at = NOW()
+        INSERT INTO sales_os.wa_suppression_list (tenant_id, phone_number, lead_id, lead_name, reason, notes, opted_out_at)
+        VALUES (
+          ${resolvedTenantId},
+          ${cleanPhone},
+          ${currentLead?.id ? String(currentLead.id) : null},
+          ${params.contactName || cleanPhone},
+          'USER_OPT_OUT',
+          'Pelanggan membalas kata kunci opt-out via WhatsApp (UU PDP No. 27/2022)',
+          NOW()
+        )
+        ON CONFLICT (tenant_id, phone_number) DO UPDATE SET
+          reason = EXCLUDED.reason,
+          notes = EXCLUDED.notes,
+          opted_out_at = NOW()
       `;
       await sql`
         UPDATE sales_os.pipeline_leads
-        SET wa_consent = 'REVOKED', wa_consent_updated_at = NOW()
-        WHERE phone_wa = ${cleanPhone}
+        SET wa_consent = 'OPT_OUT', wa_consent_updated_at = NOW()
+        WHERE tenant_id = ${resolvedTenantId} AND phone_wa = ${cleanPhone}
       `;
     } catch (err) {
-      console.warn('[WA-Baileys] Gagal mencatat opt-out suppression:', err);
+      console.error(
+        `[WA-Baileys] Gagal mencatat opt-out suppression (${maskPiiForLogs(cleanPhone)}):`,
+        err instanceof Error ? err.message : String(err)
+      );
+      throw err;
     }
   }
 
@@ -356,22 +485,24 @@ export async function processInboundWaMessageForSe(params: {
     }
   }
 
-  // Cek apakah lead sudah ada untuk SE & nomor WA ini
-  const existingLeads = await sql`
-    SELECT * FROM sales_os.pipeline_leads
-    WHERE owner_se_email = ${seEmail} AND phone_wa = ${cleanPhone}
-    LIMIT 1
-  `;
-
-  const currentLead = existingLeads[0];
   const latestCustomerMsg = decryptedMessages[decryptedMessages.length - 1] || params.messageText.trim();
+
+  // Resolusi proyek aktif untuk lead WA agar 100% terisolasi per proyek
+  const detectedProject = await detectProjectForInboundMessage({
+    tenantId: resolvedTenantId,
+    messageText: latestCustomerMsg,
+    contentCode: currentLead?.content_code,
+    existingProjectId: currentLead?.project_id,
+  });
+  const projectCtx = await resolveProjectAiContext(resolvedTenantId, detectedProject.projectId);
+
   const resolvedContactName = resolveBestWaContactName({
     waProfileName: params.contactName,
     messageText: latestCustomerMsg,
     existingName: currentLead?.full_name,
     cleanPhone,
   });
-  const detectedAttrs = detectLeadAttributesFromMessage(latestCustomerMsg, currentLead);
+  const detectedAttrs = detectLeadAttributesFromMessage(latestCustomerMsg, currentLead, projectCtx);
   const prevSalesMsg = String(currentLead?.last_sales_message || '').trim();
   const prevCustomerMsg = String(currentLead?.last_customer_message || '').trim();
   const nextInteractionCount = Number(currentLead?.interaction_count || 0) + 1;
@@ -415,11 +546,13 @@ export async function processInboundWaMessageForSe(params: {
   if (!currentLead) {
     const inserted = await sql`
       INSERT INTO sales_os.pipeline_leads (
-        owner_se_email, owner_se_name, full_name, phone_wa, domicile, source, content_code,
+        tenant_id, project_id, owner_se_email, owner_se_name, full_name, phone_wa, domicile, source, content_code,
         stage, validity_status, persona_code, bant_b, bant_a, bant_n, bant_t, bant_total, grade,
         cluster_interest, unit_interest, unit_price_idr, payment_scheme, sales_notes, next_action,
         lead_origin, last_customer_message, last_sales_message, interaction_count, first_inbound_at
       ) VALUES (
+        ${resolvedTenantId},
+        ${projectCtx.projectId},
         ${seEmail},
         ${params.seName},
         ${resolvedContactName},
@@ -453,9 +586,14 @@ export async function processInboundWaMessageForSe(params: {
     leadId = String(inserted[0].id);
   } else {
     leadId = String(currentLead.id);
+    const nextProjectId =
+      !detectedProject.ambiguous && detectedProject.projectId
+        ? detectedProject.projectId
+        : String(currentLead.project_id || projectCtx.projectId);
     await sql`
       UPDATE sales_os.pipeline_leads
-      SET full_name = ${resolvedContactName},
+      SET project_id = ${nextProjectId},
+          full_name = ${resolvedContactName},
           domicile = ${detectedAttrs.domicile},
           cluster_interest = ${detectedAttrs.clusterInterest},
           unit_interest = ${detectedAttrs.unitInterest},
@@ -481,8 +619,25 @@ export async function processInboundWaMessageForSe(params: {
   }
 
   try {
+    // SEC-012: Sliding-window rate limit per sender & per tenant sebelum memanggil LLM
+    const rateCheck = consumeInboundAiRateLimit(resolvedTenantId, cleanPhone);
+    if (!rateCheck.allowed) {
+      console.warn(
+        `[WA-Baileys] AI rate limit terlampaui (${rateCheck.scope}) untuk tenant=${resolvedTenantId} sender=${maskPiiForLogs(cleanPhone)}`
+      );
+      await sql`
+        DELETE FROM sales_os.wa_inbound_temp_buffer
+        WHERE se_email = ${seEmail} AND contact_phone = ${cleanPhone}
+      `;
+      return { leadId, responseTimeSeconds: null };
+    }
+
     // 4. Jalankan AI Lead Analyzer berbasis Playbook v1.2 (Jalur B: WA_BAILEYS 2-Arah)
     const injectionCheck = detectPromptInjection(`${latestCustomerMsg}\n${combinedNotes}`);
+    const leadOptedOut =
+      isOptOut ||
+      currentLead?.wa_consent === 'OPT_OUT' ||
+      currentLead?.wa_consent === 'REVOKED';
     const aiResult = await analyzeLeadWithAi({
       fullName: resolvedContactName,
       phoneWa: cleanPhone,
@@ -505,8 +660,19 @@ export async function processInboundWaMessageForSe(params: {
       lastSalesMessage: prevSalesMsg,
       interactionCount: nextInteractionCount,
       turns: injectionCheck.flagged ? [] : turns,
-      isSuppressed: isOptOut || currentLead?.wa_consent === 'REVOKED' || injectionCheck.flagged,
+      isSuppressed: leadOptedOut || injectionCheck.flagged,
+      waConsent: leadOptedOut ? 'OPT_OUT' : undefined,
       seName: params.seName,
+      tenantId: projectCtx.tenantId,
+      tenantName: projectCtx.tenantName,
+      projectId: projectCtx.projectId,
+      projectName: projectCtx.projectName,
+      projectLocation: projectCtx.projectLocation,
+      companyBankAccounts: projectCtx.verifiedBanks,
+      projectContext: projectCtx,
+      ambiguousProjectNames: detectedProject.ambiguous
+        ? detectedProject.candidateProjects.map((p) => p.projectName)
+        : undefined,
       previousAnalysis: prevAnalysis,
     });
 
@@ -780,9 +946,11 @@ export async function sendOutboundWaMessageForSe(params: {
   messageText: string;
   /** Kunci di WA_ATTACHMENTS; dikirim sebagai dokumen setelah teks. */
   attachmentKey?: string;
+  /** Opsional: tenant ID untuk pengecekan suppression list & consent yang terisolasi. */
+  tenantId?: string;
 }): Promise<{
   sent: boolean;
-  code?: 'WA_NOT_CONNECTED' | 'INVALID_INPUT' | 'SEND_FAILED';
+  code?: 'WA_NOT_CONNECTED' | 'INVALID_INPUT' | 'SEND_FAILED' | 'OPTED_OUT';
   error?: string;
   senderPhone?: string | null;
   targetPhone?: string;
@@ -804,6 +972,48 @@ export async function sendOutboundWaMessageForSe(params: {
   const attachmentPath = attachment ? path.resolve(process.cwd(), attachment.file) : '';
   if (params.attachmentKey && (!attachment || !fs.existsSync(attachmentPath))) {
     return { sent: false, code: 'INVALID_INPUT', error: 'Lampiran tidak dikenal atau file lampiran belum tersedia di server.' };
+  }
+
+  // SEC-031: Safety gate UU PDP — blokir pengiriman keluar ke nomor yang berstatus OPT_OUT / REVOKED / Suppression List
+  let effectiveTenantId = String(params.tenantId || '').trim();
+  if (!effectiveTenantId) {
+    const seRows = await sql`
+      SELECT tenant_id FROM sales_os.app_users
+      WHERE LOWER(email) = ${seEmail}
+      LIMIT 1
+    `.catch(() => []);
+    effectiveTenantId = String(seRows[0]?.tenant_id || '').trim();
+  }
+  if (!effectiveTenantId) {
+    const leadTenantRows = await sql`
+      SELECT tenant_id FROM sales_os.pipeline_leads
+      WHERE LOWER(owner_se_email) = ${seEmail} AND phone_wa = ${cleanPhone}
+      LIMIT 1
+    `.catch(() => []);
+    effectiveTenantId = String(leadTenantRows[0]?.tenant_id || '').trim();
+  }
+  if (effectiveTenantId) {
+    const [supRows, optOutLeadRows] = await Promise.all([
+      sql`
+        SELECT id FROM sales_os.wa_suppression_list
+        WHERE tenant_id = ${effectiveTenantId} AND phone_number = ${cleanPhone}
+        LIMIT 1
+      `,
+      sql`
+        SELECT id FROM sales_os.pipeline_leads
+        WHERE tenant_id = ${effectiveTenantId}
+          AND phone_wa = ${cleanPhone}
+          AND wa_consent IN ('OPT_OUT', 'REVOKED')
+        LIMIT 1
+      `,
+    ]);
+    if (supRows.length > 0 || optOutLeadRows.length > 0) {
+      return {
+        sent: false,
+        code: 'OPTED_OUT',
+        error: 'Kontak berstatus OPT_OUT / Suppression List (UU PDP No. 27/2022). Pengiriman pesan diblokir.',
+      };
+    }
   }
 
   let inst = instances.get(seEmail);
@@ -933,6 +1143,7 @@ export async function startBaileysForSe(
   }
 
   const sessionDir = getSessionDir(normalizedEmail);
+  const sessionsRoot = path.dirname(sessionDir);
   if (forceFresh) {
     try {
       fs.rmSync(sessionDir, { recursive: true, force: true });
@@ -940,7 +1151,14 @@ export async function startBaileysForSe(
       /* ignore */
     }
   }
-  fs.mkdirSync(sessionDir, { recursive: true });
+  fs.mkdirSync(sessionsRoot, { recursive: true, mode: 0o700 });
+  fs.mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
+  try {
+    fs.chmodSync(sessionsRoot, 0o700);
+    fs.chmodSync(sessionDir, 0o700);
+  } catch {
+    /* ignore chmod failures on filesystems without POSIX mode bits */
+  }
 
   const { state, saveCreds } = await useMultiFileAuthState(sessionDir);
   let version: [number, number, number] = [2, 3000, 1056653580];
@@ -1146,7 +1364,9 @@ export async function startBaileysForSe(
       const isFromMe = Boolean(msg.key?.fromMe);
       if (isFromMe) {
         if (!text) continue;
-        console.log(`[WA Baileys] Outbound reply from SE ${normalizedEmail} to ${contactPhone}`);
+        console.log(
+          `[WA Baileys] Outbound reply from SE ${maskPiiForLogs(normalizedEmail)} to ${maskPiiForLogs(contactPhone)}`
+        );
         await recordOutboundWaReplyForSe({
           seEmail: normalizedEmail,
           contactPhone,
@@ -1161,7 +1381,7 @@ export async function startBaileysForSe(
           (msg as any).verifiedBizName ||
           `Prospek WA ${contactPhone.slice(-4)}`;
         console.log(
-          `[WA Baileys] Inbound WA message for ${normalizedEmail} from ${senderName} (${contactPhone}): "${text.slice(0, 80)}"`
+          `[WA Baileys] Inbound WA message for ${maskPiiForLogs(normalizedEmail)} from ${maskPiiForLogs(senderName)} (${maskPiiForLogs(contactPhone)}): "${maskPiiForLogs(text.slice(0, 80))}"`
         );
 
         await processInboundWaMessageForSe({

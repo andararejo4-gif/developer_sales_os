@@ -15,6 +15,7 @@ import {
   PROJECT_BASE_COORDS,
   calculateDistanceKm,
 } from '../../lib/field-ops/field-ops-store';
+import { escapeHtml } from '../../lib/security/html-escape';
 import type { DailyRouteWaypoint } from '../../lib/playbook/types';
 
 interface OsmPoiItem {
@@ -227,7 +228,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     }).addTo(map);
 
     // Pin Proyek Utama (Botanical Forest auto-width pill, tanpa terpotong)
-    const safeLabel = effectiveProjectCenter.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeLabel = escapeHtml(effectiveProjectCenter.label);
     const projectIcon = L.divIcon({
       className: 'custom-project-pin',
       html: `<div style="transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:5px;background:#143321;color:#C6F3D5;border:2px solid #FFFFFF;border-radius:9999px;padding:4px 10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(14,41,26,0.34);"><span style="width:6px;height:6px;border-radius:9999px;background:#86EFAC;display:inline-block;"></span>${safeLabel}</div>`,
@@ -263,7 +264,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
   useEffect(() => {
     const map = mapRef.current;
     if (!map) return;
-    const safeLabel = effectiveProjectCenter.label.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeLabel = escapeHtml(effectiveProjectCenter.label);
     const icon = L.divIcon({
       className: 'custom-project-pin',
       html: `<div style="transform:translate(-50%,-100%);display:inline-flex;align-items:center;gap:5px;background:#143321;color:#C6F3D5;border:2px solid #FFFFFF;border-radius:9999px;padding:4px 10px;font-family:'Plus Jakarta Sans',sans-serif;font-size:10px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px rgba(14,41,26,0.34);"><span style="width:6px;height:6px;border-radius:9999px;background:#86EFAC;display:inline-block;"></span>${safeLabel}</div>`,
@@ -323,6 +324,14 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
           : null;
       const headingDeg =
         typeof member.heading === 'number' && Number.isFinite(member.heading) ? member.heading : null;
+      const safeInitials = escapeHtml(initials);
+      const safeFirstName = escapeHtml(String(member.name || '').split(' ')[0]);
+      const safeMemberName = escapeHtml(member.name);
+      const safeStatusLabel = escapeHtml(member.statusLabel);
+      const safeZone = escapeHtml(member.zone);
+      const safeLocationLabel = escapeHtml(member.locationLabel);
+      const safeSource = member.source ? escapeHtml(member.source) : '';
+      const safeLastUpdated = escapeHtml(member.lastUpdated);
 
       const memberIcon = L.divIcon({
         className: 'team-live-marker',
@@ -342,12 +351,12 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
                   : ''
               }
               <div style="position:relative;width:32px;height:32px;border-radius:9999px;background:#143321;color:#C6F3D5;border:2.5px solid ${dotColor};display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:800;box-shadow:0 4px 12px rgba(14,41,26,0.35);">
-                ${initials}
+                ${safeInitials}
               </div>
               <span style="position:absolute;bottom:2px;right:2px;width:10px;height:10px;border-radius:9999px;background:${dotColor};border:2px solid #fff;"></span>
             </div>
             <div style="background:rgba(20,51,33,0.92);color:#fff;font-family:'Plus Jakarta Sans',sans-serif;font-size:9px;font-weight:700;padding:2px 7px;border-radius:9999px;margin-top:1px;white-space:nowrap;box-shadow:0 2px 6px rgba(14,41,26,0.28);border:1px solid rgba(198,243,213,0.25);">
-              ${member.name.split(' ')[0]}${speedKmh ? ` · ${speedKmh} km/j` : ''}
+              ${safeFirstName}${speedKmh ? ` · ${speedKmh} km/j` : ''}
             </div>
           </div>
         `,
@@ -358,18 +367,18 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
       const popupHtml = `
         <div style="font-family:'Plus Jakarta Sans',sans-serif;padding:4px 2px;min-width:190px;">
           <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-            <span style="font-size:12px;font-weight:800;color:#0E291A;">${member.name}</span>
+            <span style="font-size:12px;font-weight:800;color:#0E291A;">${safeMemberName}</span>
             <span style="background:${isOnline ? '#DCFCE7' : '#F1F5F9'};color:${
               isOnline ? '#15803D' : '#475569'
-            };font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;">${member.statusLabel}</span>
+            };font-size:9px;font-weight:800;padding:2px 6px;border-radius:4px;">${safeStatusLabel}</span>
           </div>
           <div style="font-size:11px;color:#64748B;line-height:1.45;">
-            <b>Zona:</b> ${member.zone}<br/>
-            <b>Lokasi:</b> ${member.locationLabel}<br/>
+            <b>Zona:</b> ${safeZone}<br/>
+            <b>Lokasi:</b> ${safeLocationLabel}<br/>
             <b>Jarak ke Proyek:</b> ${member.distanceFromProjectKm.toFixed(2)} km<br/>
             ${speedKmh ? `<b>Kecepatan:</b> ${speedKmh} km/jam<br/>` : ''}
-            ${member.source ? `<b>Sinyal:</b> ${member.source}<br/>` : ''}
-            <b>Update Terakhir:</b> ${member.lastUpdated}
+            ${safeSource ? `<b>Sinyal:</b> ${safeSource}<br/>` : ''}
+            <b>Update Terakhir:</b> ${safeLastUpdated}
           </div>
         </div>
       `;
@@ -447,7 +456,9 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     const isMultiSe = trailGroups.length > 1;
 
     trailGroups.forEach((group, groupIdx) => {
-      const color = group.color || '#FC4C02';
+      const rawColor = group.color || '#FC4C02';
+      const color = /^#[0-9a-fA-F]{3,8}$/.test(rawColor) ? rawColor : '#FC4C02';
+      const safeSeName = escapeHtml(group.seName || 'SE');
       const pts = (group.points || []).filter(
         (p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)
       );
@@ -478,9 +489,9 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
           lineCap: 'round',
         })
           .addTo(layer)
-          .bindPopup(`<b>Jalur ${group.seName}</b><br/>${pts.length} titik GPS terekam`);
+          .bindPopup(`<b>Jalur ${safeSeName}</b><br/>${pts.length} titik GPS terekam`);
 
-        const shortName = group.seName.split(' ')[0] || 'SE';
+        const shortName = escapeHtml(String(group.seName || '').split(' ')[0] || 'SE');
         const startPt = pts[0];
         const startIcon = L.divIcon({
           className: 'strava-start-pin',
@@ -491,11 +502,11 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
         L.marker([startPt.lat, startPt.lng], { icon: startIcon, zIndexOffset: 600 })
           .addTo(layer)
           .bindPopup(
-            `<b>Titik Mulai · ${group.seName}</b><br/>${new Date(startPt.recorded_at).toLocaleTimeString('id-ID', {
+            `<b>Titik Mulai · ${safeSeName}</b><br/>${escapeHtml(new Date(startPt.recorded_at).toLocaleTimeString('id-ID', {
               timeZone: 'Asia/Jakarta',
               hour: '2-digit',
               minute: '2-digit',
-            })} WIB`
+            }))} WIB`
           );
 
         if (pts.length > 1) {
@@ -509,11 +520,11 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
           L.marker([endPt.lat, endPt.lng], { icon: endIcon, zIndexOffset: 610 })
             .addTo(layer)
             .bindPopup(
-              `<b>Titik Terakhir · ${group.seName}</b><br/>${new Date(endPt.recorded_at).toLocaleTimeString('id-ID', {
+              `<b>Titik Terakhir · ${safeSeName}</b><br/>${escapeHtml(new Date(endPt.recorded_at).toLocaleTimeString('id-ID', {
                 timeZone: 'Asia/Jakarta',
                 hour: '2-digit',
                 minute: '2-digit',
-              })} WIB`
+              }))} WIB`
             );
         }
       }
@@ -531,15 +542,15 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
           GPS: { bg: '#D97706', label: 'GPS' },
         };
         const cfg = badgeMap[type] || { bg: '#D97706', label: type };
-        const timeStr = new Date(ev.created_at).toLocaleTimeString('id-ID', {
+        const timeStr = escapeHtml(new Date(ev.created_at).toLocaleTimeString('id-ID', {
           timeZone: 'Asia/Jakarta',
           hour: '2-digit',
           minute: '2-digit',
-        });
+        }));
 
         const evIcon = L.divIcon({
           className: 'strava-event-pin',
-          html: `<div style="background:${cfg.bg};color:#fff;border:2px solid ${color};border-radius:8px;padding:2px 6px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${cfg.label}</div>`,
+          html: `<div style="background:${cfg.bg};color:#fff;border:2px solid ${color};border-radius:8px;padding:2px 6px;font-size:9px;font-weight:800;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.3);">${escapeHtml(cfg.label)}</div>`,
           iconSize: [44, 20],
           iconAnchor: [22, 10],
         });
@@ -548,13 +559,13 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
           .addTo(layer)
           .bindPopup(`
             <div style="font-family:sans-serif;min-width:190px;font-size:11px;line-height:1.45;">
-              <div style="font-weight:800;color:#2C1E16;margin-bottom:2px;">${ev.title || type}</div>
-              <div style="color:${color};font-weight:700;margin-bottom:2px;">SE: ${group.seName}</div>
+              <div style="font-weight:800;color:#2C1E16;margin-bottom:2px;">${escapeHtml(ev.title || type)}</div>
+              <div style="color:${color};font-weight:700;margin-bottom:2px;">SE: ${safeSeName}</div>
               <div style="color:#64748B;"><b>Waktu:</b> ${timeStr} WIB</div>
-              <div style="color:#64748B;"><b>Lokasi:</b> ${ev.location_label || '-'}</div>
-              ${ev.outcome ? `<div style="color:#2563EB;"><b>Hasil:</b> ${ev.outcome}</div>` : ''}
-              ${ev.duration_seconds ? `<div style="color:#64748B;"><b>Durasi:</b> ${ev.duration_seconds} dtk</div>` : ''}
-              ${ev.notes ? `<div style="color:#475569;margin-top:3px;">${ev.notes}</div>` : ''}
+              <div style="color:#64748B;"><b>Lokasi:</b> ${escapeHtml(ev.location_label || '-')}</div>
+              ${ev.outcome ? `<div style="color:#2563EB;"><b>Hasil:</b> ${escapeHtml(ev.outcome)}</div>` : ''}
+              ${ev.duration_seconds ? `<div style="color:#64748B;"><b>Durasi:</b> ${escapeHtml(ev.duration_seconds)} dtk</div>` : ''}
+              ${ev.notes ? `<div style="color:#475569;margin-top:3px;">${escapeHtml(ev.notes)}</div>` : ''}
             </div>
           `);
       }
@@ -596,7 +607,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     routeWaypoints.forEach((wp, idx) => {
       const bg = wp.visited ? '#16A34A' : '#143321';
       const fg = wp.visited ? '#FFFFFF' : '#C6F3D5';
-      const safeWpName = String(wp.name || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const safeWpName = escapeHtml(wp.name || '');
       const icon = L.divIcon({
         className: 'custom-route-pin',
         html: `<div style="background:${bg};color:${fg};border:2px solid #FFFFFF;border-radius:9999px;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-family:'Plus Jakarta Sans',sans-serif;font-size:11px;font-weight:800;box-shadow:0 4px 10px rgba(14,41,26,0.32);">${idx + 1}</div>`,
@@ -607,7 +618,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
         .addTo(layer)
         .bindTooltip(safeWpName, { direction: 'top', offset: [0, -14] })
         .bindPopup(
-          `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:170px;"><b style="color:#0E291A;">#${idx + 1} ${safeWpName}</b><br/><span style="color:#4F6B59;font-size:11px;">${wp.category} · ${wp.canvassingDurationMinutes} mnt</span><br/><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;background:${wp.visited ? '#DCFCE7' : '#FEF3C7'};color:${wp.visited ? '#15803D' : '#B45309'};">${
+          `<div style="font-family:'Plus Jakarta Sans',sans-serif;min-width:170px;"><b style="color:#0E291A;">#${idx + 1} ${safeWpName}</b><br/><span style="color:#4F6B59;font-size:11px;">${escapeHtml(wp.category)} · ${escapeHtml(wp.canvassingDurationMinutes)} mnt</span><br/><span style="display:inline-block;margin-top:4px;padding:2px 8px;border-radius:9999px;font-size:10px;font-weight:700;background:${wp.visited ? '#DCFCE7' : '#FEF3C7'};color:${wp.visited ? '#15803D' : '#B45309'};">${
             wp.visited ? 'Sudah Dikunjungi' : 'Belum Dikunjungi'
           }</span></div>`
         );
@@ -699,7 +710,7 @@ export const GpsLiveRadarMap: React.FC<GpsLiveRadarMapProps> = ({
     if (!seMarkerRef.current) {
       seMarkerRef.current = L.marker([lat, lng], { icon: radarIcon, zIndexOffset: 1000 })
         .addTo(map)
-        .bindPopup(`<b>${currentUserName || 'Posisi Anda Sekarang'} (${currentUserRole})</b><br/>Update radar live`);
+        .bindPopup(`<b>${escapeHtml(currentUserName || 'Posisi Anda Sekarang')} (${escapeHtml(currentUserRole)})</b><br/>Update radar live`);
     } else {
       seMarkerRef.current.setLatLng([lat, lng]);
     }

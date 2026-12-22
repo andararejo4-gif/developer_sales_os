@@ -21,6 +21,11 @@ export interface AuthenticatedUser {
   projectId: string;
   totpEnabled?: boolean;
   phone?: string | null;
+  impersonatedBy?: {
+    userId: string;
+    email: string;
+    role: RoleKey;
+  };
 }
 
 interface MfaPending {
@@ -298,7 +303,10 @@ export async function startLogin(
 
   const user = rows[0];
   const storedHash = String(user?.password_hash || '');
-  if (!user || !user.is_active || !verifyPassword(password, storedHash)) {
+  // Constant-time timing mitigation saat akun tidak ditemukan / nonaktif (SEC-053)
+  const DUMMY_SCRYPT_HASH = 'scrypt$00000000000000000000000000000000$' + '0'.repeat(128);
+  const passwordValid = verifyPassword(password, storedHash || DUMMY_SCRYPT_HASH);
+  if (!user || !user.is_active || !passwordValid) {
     return { ok: false, error: 'Email atau kata sandi salah, atau akun dinonaktifkan.' };
   }
   if (isBcryptHash(storedHash)) {
@@ -368,8 +376,8 @@ export async function registerUserAccount(
   | { ok: false; error: string }
 > {
   const email = params.email.trim().toLowerCase();
-  if (!email || !params.password || params.password.length < 6) {
-    return { ok: false, error: 'Email wajib diisi dan kata sandi minimal 6 karakter.' };
+  if (!email || !params.password || params.password.length < 8) {
+    return { ok: false, error: 'Email wajib diisi dan kata sandi minimal 8 karakter.' };
   }
 
   const existing = await sql`SELECT id FROM sales_os.app_users WHERE email = ${email} LIMIT 1`;
@@ -399,12 +407,13 @@ export async function registerUserAccount(
     )
   `;
 
+  const initialProjectId = `${tenantSlug}-utama`;
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
       email, name, role, tenant_id, project_id, phone, password_hash, is_active, totp_enabled
     ) VALUES (
       ${email}, ${params.name.trim() || 'Direksi'}, 'DIREKSI',
-      ${tenantSlug}, 'the-park-sukoharjo', ${params.phone.trim() || null},
+      ${tenantSlug}, ${initialProjectId}, ${params.phone.trim() || null},
       ${hashPassword(params.password)}, TRUE, FALSE
     )
     RETURNING id, email, name, role, tenant_id, project_id, phone, totp_enabled
@@ -595,7 +604,11 @@ export function extractSessionToken(req: http.IncomingMessage): string | null {
       const k = part.slice(0, idx).trim();
       const v = part.slice(idx + 1).trim();
       if (k === SESSION_COOKIE_NAME && v) {
-        return decodeURIComponent(v);
+        try {
+          return decodeURIComponent(v);
+        } catch {
+          return null;
+        }
       }
     }
   }
@@ -631,6 +644,8 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
             SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
             FROM sales_os.app_users
             WHERE LOWER(email) = ${impEmail}
+              AND is_active = TRUE
+              AND deleted_at IS NULL
               AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
             LIMIT 1
           `
@@ -638,10 +653,17 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
             SELECT id AS user_id, email, name, role, tenant_id, project_id, totp_enabled, phone
             FROM sales_os.app_users
             WHERE tenant_id = ${impTenant}
+              AND is_active = TRUE
+              AND deleted_at IS NULL
               AND role NOT IN ('SUPERADMIN', 'SUPERADMIN_IT')
             ORDER BY created_at ASC
             LIMIT 1
           `;
+      const impersonatorMeta = {
+        userId: String(row.user_id),
+        email: String(row.email),
+        role: baseRole,
+      };
       if (targetRows[0]) {
         const t = targetRows[0];
         return {
@@ -653,19 +675,26 @@ export async function authenticateRequest(req: http.IncomingMessage): Promise<Au
           projectId: String(t.project_id || ''),
           totpEnabled: Boolean(t.totp_enabled),
           phone: t.phone ? String(t.phone) : null,
+          impersonatedBy: impersonatorMeta,
         };
       }
       if (impTenant) {
-        return {
-          userId: String(row.user_id),
-          email: impEmail || String(row.email),
-          name: String(row.name),
-          role: 'DIREKSI',
-          tenantId: impTenant,
-          projectId: '',
-          totpEnabled: Boolean(row.totp_enabled),
-          phone: row.phone ? String(row.phone) : null,
-        };
+        const tenantExists = await sql`
+          SELECT tenant_id FROM sales_os.tenants WHERE tenant_id = ${impTenant} LIMIT 1
+        `;
+        if (tenantExists[0]) {
+          return {
+            userId: String(row.user_id),
+            email: impEmail || String(row.email),
+            name: String(row.name),
+            role: 'DIREKSI',
+            tenantId: impTenant,
+            projectId: '',
+            totpEnabled: Boolean(row.totp_enabled),
+            phone: row.phone ? String(row.phone) : null,
+            impersonatedBy: impersonatorMeta,
+          };
+        }
       }
     }
   }
@@ -752,8 +781,8 @@ export async function changeUserPassword(params: {
   newPassword: string;
 }) {
   const newPass = String(params.newPassword || '');
-  if (newPass.length < 6) {
-    return { ok: false as const, error: 'Password baru minimal 6 karakter.' };
+  if (newPass.length < 8) {
+    return { ok: false as const, error: 'Password baru minimal 8 karakter.' };
   }
   const rows = await sql`
     SELECT id, password_hash FROM sales_os.app_users WHERE id = ${params.userId}::uuid LIMIT 1
@@ -837,7 +866,7 @@ export async function enableUserTotp(userId: string, code: string) {
 
 export async function disableUserTotp(userId: string, codeOrPassword: string) {
   const rows = await sql`
-    SELECT totp_secret, totp_enabled, totp_last_used_step, password_hash
+    SELECT totp_secret, totp_enabled, totp_last_used_step, password_hash, recovery_codes_hash
     FROM sales_os.app_users
     WHERE id = ${userId}::uuid
     LIMIT 1
@@ -849,16 +878,28 @@ export async function disableUserTotp(userId: string, codeOrPassword: string) {
   if (!consume2faAttempt(userId)) {
     return { ok: false as const, error: ERROR_2FA_LOCKED };
   }
-  const totpOk =
-    user.totp_secret &&
-    verifyTotpToken(
-      String(user.totp_secret),
-      codeOrPassword,
-      user.totp_last_used_step ? Number(user.totp_last_used_step) : null
-    ).valid;
-  const passOk = verifyPassword(codeOrPassword, String(user.password_hash));
-  if (!totpOk && !passOk) {
-    return { ok: false as const, error: 'Masukkan kode 6-digit Authenticator atau kata sandi akun yang benar.' };
+  const cleanCode = String(codeOrPassword || '').trim();
+  const totpCheck = user.totp_secret
+    ? verifyTotpToken(
+        String(user.totp_secret),
+        cleanCode,
+        user.totp_last_used_step ? Number(user.totp_last_used_step) : null
+      )
+    : { valid: false };
+  const totpOk = Boolean(totpCheck.valid);
+  let recoveryOk = false;
+  if (!totpOk && cleanCode.length >= 6) {
+    const hashed = hashRecoveryCode(cleanCode);
+    const storedCodes: string[] = Array.isArray(user.recovery_codes_hash)
+      ? user.recovery_codes_hash.map(String)
+      : [];
+    recoveryOk = storedCodes.includes(hashed);
+  }
+  if (!totpOk && !recoveryOk) {
+    return {
+      ok: false as const,
+      error: 'Masukkan kode 6-digit Authenticator atau recovery code yang valid untuk menonaktifkan 2FA.',
+    };
   }
   await sql`
     UPDATE sales_os.app_users
@@ -891,7 +932,8 @@ export function buildSessionCookieHeader(token: string, maxAgeSeconds = 7 * 24 *
 }
 
 export function buildClearSessionCookieHeader(): string {
-  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;
+  const secureFlag = process.env.NODE_ENV === 'production' ? '; Secure' : '';
+  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${secureFlag}`;
 }
 
 export const BASIC_ORG_ROLES = [
@@ -1210,6 +1252,12 @@ export async function createTenantUser(
   if (actor.role === 'SM' && !SM_ALLOWED_SUBORDINATES.includes(targetRole)) {
     return { ok: false as const, error: 'Sales Manager hanya dapat membuat akun SE, TL, atau Mitra.' };
   }
+  if (
+    targetRole === 'DIREKSI' &&
+    !['DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)
+  ) {
+    return { ok: false as const, error: 'Hanya Direksi atau Superadmin yang dapat membuat akun Direksi.' };
+  }
   const role = targetRole;
   if (!BASIC_ORG_ROLES.includes(role as BasicOrgRole)) {
     return {
@@ -1424,7 +1472,7 @@ export async function updateTenantUser(
       : actor.tenantId;
 
   const existingRows = await sql`
-    SELECT id, email, role, is_active
+    SELECT id, email, role, is_active, supervisor_email
     FROM sales_os.app_users
     WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId}
     LIMIT 1
@@ -1436,9 +1484,18 @@ export async function updateTenantUser(
   if (['SUPERADMIN', 'SUPERADMIN_IT'].includes(targetRoleExisting) && !['SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
     return { ok: false as const, error: 'Akun Superadmin platform tidak dapat diubah oleh role ini.' };
   }
+  if (targetRoleExisting === 'DIREKSI' && !['DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+    return { ok: false as const, error: 'Akun Direksi hanya dapat diubah oleh Direksi atau Superadmin.' };
+  }
   const SM_MANAGED_ROLES = ['SE', 'TL', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'];
-  if (actor.role === 'SM' && !SM_MANAGED_ROLES.includes(targetRoleExisting)) {
-    return { ok: false as const, error: 'Sales Manager hanya dapat mengubah akun SE, TL, atau Mitra.' };
+  if (actor.role === 'SM') {
+    if (!SM_MANAGED_ROLES.includes(targetRoleExisting)) {
+      return { ok: false as const, error: 'Sales Manager hanya dapat mengubah akun SE, TL, atau Mitra.' };
+    }
+    const existingSup = String(existingRows[0].supervisor_email || '').trim().toLowerCase();
+    if (existingSup && existingSup !== actor.email.trim().toLowerCase()) {
+      return { ok: false as const, error: 'Sales Manager hanya dapat mengubah akun anggota timnya sendiri.' };
+    }
   }
 
   let nextRole: string | null = null;
@@ -1452,6 +1509,9 @@ export async function updateTenantUser(
     }
     if (actor.role === 'SM' && !SM_MANAGED_ROLES.includes(candidateRole)) {
       return { ok: false as const, error: 'Sales Manager tidak dapat mempromosikan akun ke role di atas SE/TL/Mitra.' };
+    }
+    if (candidateRole === 'DIREKSI' && !['DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+      return { ok: false as const, error: 'Hanya Direksi atau Superadmin yang dapat menetapkan role Direksi.' };
     }
     nextRole = candidateRole;
   }
@@ -1563,21 +1623,28 @@ export async function deleteTenantUser(
       ? tenantIdOverride
       : actor.tenantId;
   const existingRows = await sql`
-    SELECT id, email, name, role FROM sales_os.app_users
+    SELECT id, email, name, role, supervisor_email FROM sales_os.app_users
     WHERE id = ${targetUserId}::uuid AND tenant_id = ${targetTenantId} AND deleted_at IS NULL
     LIMIT 1
   `;
   if (existingRows.length === 0) {
     return { ok: false as const, error: 'User tidak ditemukan pada organisasi Anda.' };
   }
-  if (['SUPERADMIN', 'SUPERADMIN_IT'].includes(String(existingRows[0].role || ''))) {
+  const targetDelRole = String(existingRows[0].role || '');
+  if (['SUPERADMIN', 'SUPERADMIN_IT'].includes(targetDelRole)) {
     return { ok: false as const, error: 'Akun Superadmin platform tidak dapat dihapus.' };
   }
-  if (
-    actor.role === 'SM' &&
-    !['SE', 'TL', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'].includes(String(existingRows[0].role || ''))
-  ) {
-    return { ok: false as const, error: 'Sales Manager hanya dapat menghapus akun SE, TL, atau Mitra.' };
+  if (targetDelRole === 'DIREKSI' && !['DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(actor.role)) {
+    return { ok: false as const, error: 'Akun Direksi hanya dapat dihapus oleh Direksi atau Superadmin.' };
+  }
+  if (actor.role === 'SM') {
+    if (!['SE', 'TL', 'SALES_PARTNER', 'REFERRAL_PARTNER', 'CLIPPER'].includes(targetDelRole)) {
+      return { ok: false as const, error: 'Sales Manager hanya dapat menghapus akun SE, TL, atau Mitra.' };
+    }
+    const existingSup = String(existingRows[0].supervisor_email || '').trim().toLowerCase();
+    if (existingSup && existingSup !== actor.email.trim().toLowerCase()) {
+      return { ok: false as const, error: 'Sales Manager hanya dapat menghapus akun anggota timnya sendiri.' };
+    }
   }
   await sql`
     UPDATE sales_os.app_users

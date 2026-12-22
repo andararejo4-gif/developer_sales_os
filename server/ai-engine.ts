@@ -19,7 +19,11 @@ import {
 } from '../src/lib/kb/playbook-v1-2-knowledge';
 import { composeTurnReply, partOfDay, type ChatTurn, type ReplyMode, type TurnReply } from './wa-turn-engine';
 import { computeChatScore, type ChatScore } from './chat-score';
-import { getCentralAiKnowledge } from './truth-engine';
+import {
+  isTheParkProject,
+  resolveProjectAiContext,
+  type ProjectAiContext,
+} from './project-knowledge-resolver';
 
 export interface UnclearFieldFeedback {
   field: string;
@@ -100,9 +104,13 @@ export interface LeadAnalysisInput {
   projectId?: string;
   projectName?: string;
   projectLocation?: string;
+  /** Konteks knowledge, unit & rekening yang sudah terisolasi untuk proyek aktif. */
+  projectContext?: ProjectAiContext | null;
+  /** Daftar nama proyek bila lead WA baru belum menyebut proyek tertentu (multi-proyek). */
+  ambiguousProjectNames?: string[];
   isReanalyze?: boolean;
   isSuppressed?: boolean;
-  waConsent?: 'PENDING' | 'GRANTED' | 'REVOKED';
+  waConsent?: 'PENDING' | 'GRANTED' | 'REVOKED' | 'OPT_OUT';
   companyBankAccounts?: Array<{ bankName: string; accountNumber: string; accountHolder: string }>;
   previousAnalysis?: {
     ringkas?: string;
@@ -378,11 +386,23 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
   const lastSales = (input.lastSalesMessage || '').trim();
   const stage = (input.stage || 'NEW').toUpperCase();
   const recentNotesTail = (input.salesNotes || '').slice(-550);
+  const isDefaultThePark = input.projectContext
+    ? input.projectContext.isDefaultThePark
+    : !input.projectId ||
+      isTheParkProject(input.tenantId || 'andara_rejo_makmur', input.projectId);
+  const activeProjectName =
+    input.projectContext?.projectName ||
+    input.projectName?.trim() ||
+    (isDefaultThePark ? 'The Park Townhouse Sukoharjo' : 'proyek properti kami');
+  const activeProjectLocation =
+    input.projectContext?.projectLocation ||
+    input.projectLocation?.trim() ||
+    (isDefaultThePark ? 'Jombor, Bendosari' : 'lokasi proyek');
 
   let stageSpecificDirective = '';
   if (stage === 'APPOINTMENT') {
     stageSpecificDirective =
-      'Prospek berada di Tahap 4 (JANJI KUNJUNGAN / APPOINTMENT). Pastikan koordinasi kunjungan ke Jombor berjalan mulus tanpa membanjiri ulang info brosur.';
+      `Prospek berada di Tahap 4 (JANJI KUNJUNGAN / APPOINTMENT). Pastikan koordinasi kunjungan ke ${activeProjectLocation} berjalan mulus tanpa membanjiri ulang info brosur.`;
   } else if (stage === 'VISITED') {
     stageSpecificDirective =
       'Prospek berada di Tahap 5 (SUDAH SURVEI LOKASI / VISITED). Fokus pada impresi pasca-survei dan tindak lanjut penawaran/keputusan.';
@@ -429,8 +449,7 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
       };
     }
 
-    const projectName = input.projectName?.trim() || 'The Park Townhouse Sukoharjo';
-    const projectLocation = input.projectLocation?.trim() || 'Jombor, Bendosari';
+    const projectName = activeProjectName;
     const { mode, reason } = classifyFollowupReplyMode('WA_FIRST_RESPONSE', lastCust);
     const firstTurnRule =
       mode === 'FOKUS_JAWAB'
@@ -453,20 +472,21 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
     };
   }
 
-  const projectNameManual = input.projectName?.trim() || 'The Park Townhouse';
-  const projectLocationManual = input.projectLocation?.trim() || 'Jombor, Bendosari';
+  const activeProjectNameManual = activeProjectName;
+  const activeProjectLocationManual = activeProjectLocation;
+  const isDefaultTheParkManual = isDefaultThePark;
 
   // JALUR A: LEAD MANUAL (Sudah pernah bertemu / berinteraksi sebelumnya)
   const srcLower = (input.source || '').toLowerCase();
   let meetingContext = 'diskusi dan pertemuan kita sebelumnya';
   if (srcLower.includes('walk-in') || srcLower.includes('gallery')) {
-    meetingContext = `kunjungan dan diskusi langsung saat mampir ke Marketing Gallery ${projectNameManual} di ${projectLocationManual} hari ini`;
+    meetingContext = `kunjungan dan diskusi langsung saat mampir ke Marketing Gallery ${activeProjectNameManual} di ${activeProjectLocationManual} hari ini`;
   } else if (srcLower.includes('canvassing')) {
     meetingContext = 'pertemuan dan obrolan singkat kita saat kegiatan kunjungan lapangan (canvassing) tadi';
   } else if (srcLower.includes('ott') || srcLower.includes('cfd') || srcLower.includes('mal') || srcLower.includes('gelora')) {
-    meetingContext = 'obrolan hangat kita di booth pameran / Open Table Talk The Park Townhouse tadi';
+    meetingContext = `obrolan hangat kita di booth pameran / Open Table Talk ${activeProjectNameManual} tadi`;
   } else if (srcLower.includes('referral')) {
-    meetingContext = 'referensi dan rekomendasi hangat dari rekan/kerabat mengenai kebutuhan hunian di Sukoharjo';
+    meetingContext = `referensi dan rekomendasi hangat dari rekan/kerabat mengenai kebutuhan hunian di ${activeProjectLocationManual}`;
   }
 
   let cadenceRule =
@@ -474,19 +494,20 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
 
   if (stage === 'APPOINTMENT') {
     cadenceRule =
-      'Cadence Penguncian Janji Survei Lokasi (Tahap 4 Appointment - Playbook §7.4): Konfirmasi hari & jam kunjungan ke Jombor, pastikan pengambil keputusan (pasangan/keluarga) ikut hadir, dan sampaikan bahwa simulasi resmi serta unit prioritas sudah disiapkan.';
+      `Cadence Penguncian Janji Survei Lokasi (Tahap 4 Appointment - Playbook §7.4): Konfirmasi hari & jam kunjungan ke ${activeProjectLocationManual}, pastikan pengambil keputusan (pasangan/keluarga) ikut hadir, dan sampaikan bahwa simulasi resmi serta unit prioritas sudah disiapkan.`;
   } else if (stage === 'VISITED') {
     cadenceRule =
-      'Cadence Pasca-Survei Lokasi (Playbook §7.5 & §7.7): Ucapkan terima kasih sudah melihat langsung lokasi & unit di Jombor, rangkum impresi unit yang disukai, tawarkan pengiriman simulasi tertulis resmi, dan dorong langkah penguncian unit.';
+      `Cadence Pasca-Survei Lokasi (Playbook §7.5 & §7.7): Ucapkan terima kasih sudah melihat langsung lokasi & unit di ${activeProjectLocationManual}, rangkum impresi unit yang disukai, tawarkan pengiriman simulasi tertulis resmi, dan dorong langkah penguncian unit.`;
   } else if (stage === 'HOT_NEGOTIATION') {
-    cadenceRule =
-      'Cadence Negosiasi & Penawaran Tertulis (Playbook §7.6 & §7.7 Hari 5-7): Tindak lanjuti simulasi pembayaran tertulis, atasi keberatan harga/skema (Bab 10), ingatkan keterbatasan unit (30 unit boutique & perpindahan daftar harga November ke Desember ±7–8%), dan arahkan ke Booking Fee Rp5 juta.';
+    cadenceRule = isDefaultTheParkManual
+      ? 'Cadence Negosiasi & Penawaran Tertulis (Playbook §7.6 & §7.7 Hari 5-7): Tindak lanjuti simulasi pembayaran tertulis, atasi keberatan harga/skema (Bab 10), ingatkan keterbatasan unit (30 unit boutique & perpindahan daftar harga November ke Desember ±7–8%), dan arahkan ke Booking Fee Rp5 juta.'
+      : `Cadence Negosiasi & Penawaran Tertulis: Tindak lanjuti simulasi pembayaran tertulis untuk ${activeProjectNameManual}, atasi keberatan harga/skema sesuai ketentuan proyek, dan arahkan ke langkah penguncian unit/booking resmi.`;
   } else if (stage === 'BOOKING' || stage === 'DP_KPR_PROCESS' || stage === 'PPJB_AKAD') {
     cadenceRule =
-      'Cadence Pasca-Booking / Proses Pemberkasan: Ucapkan apresiasi atas kepercayaan memilih unit di The Park Townhouse, pandu kelengkapan berkas KPR / jadwal pembayaran DP / jadwal PPJB dengan ramah dan rapi.';
+      `Cadence Pasca-Booking / Proses Pemberkasan: Ucapkan apresiasi atas kepercayaan memilih unit di ${activeProjectNameManual}, pandu kelengkapan berkas KPR / jadwal pembayaran DP / jadwal PPJB dengan ramah dan rapi.`;
   } else if (stage === 'NURTURE') {
     cadenceRule =
-      'Cadence Pembinaan / Nurture (Playbook §7.7): Kirim update progres pembangunan kawasan / clubhouse atau penawaran skema pembayaran terbaru tanpa terkesan mendesak, dan tanyakan perkembangan rencana hunian mereka.';
+      `Cadence Pembinaan / Nurture (Playbook §7.7): Kirim update progres pembangunan kawasan ${activeProjectNameManual} atau penawaran skema pembayaran terbaru tanpa terkesan mendesak, dan tanyakan perkembangan rencana hunian mereka.`;
   }
 
   return {
@@ -498,7 +519,7 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
       `- Konteks pertemuan awal: ${meetingContext} (Sumber: ${input.source}).`,
       `- Strategi Cadence Playbook §7.7: ${cadenceRule}`,
       '- ATURAN MUTLAK JALUR A:',
-      '  1. DILARANG KERAS menulis kalimat seperti chatbot CS: "Terima kasih sudah menghubungi The Park Townhouse Sukoharjo".',
+      `  1. DILARANG KERAS menulis kalimat seperti chatbot CS: "Terima kasih sudah menghubungi ${activeProjectNameManual}".`,
       '  2. Buka dengan sapaan personal yang menghormati gelar/profesi prospek (maksimal 1x di awal pesan), lalu sebutkan apresiasi atas pertemuan/diskusi tadi.',
       '  3. Hubungkan langsung catatan kebutuhan di lapangan dengan solusi konkret unit yang diminati (maks 2–3 paragraf rapi atau 3 poin singkat agar tetap nyaman dibaca di HP).',
       '  4. Jika skor Authority < 2, ajak prospek datang kembali bersama pasangan/keluarga pada akhir pekan.',
@@ -513,22 +534,49 @@ export function buildFollowupContextGuidance(input: LeadAnalysisInput): {
 export function buildContextualFallbackFollowup(input: LeadAnalysisInput): string {
   const { salutation, shortCall } = buildNaturalSalutation(input.fullName, input.personaCode);
   const humanScheme = formatHumanPaymentScheme(input.paymentScheme);
-  const unitText = input.unitInterest || 'unit pilihan di The Park Townhouse';
+  const ctx = input.projectContext || null;
+  const isDefaultThePark = ctx
+    ? ctx.isDefaultThePark
+    : !input.projectId || isTheParkProject(input.tenantId || 'andara_rejo_makmur', input.projectId);
+  const projectName =
+    ctx?.projectName ||
+    input.projectName?.trim() ||
+    (isDefaultThePark ? 'The Park Townhouse Sukoharjo' : 'proyek properti kami');
+  const projectLocation =
+    ctx?.projectLocation ||
+    input.projectLocation?.trim() ||
+    (isDefaultThePark ? 'Jombor, Bendosari' : 'lokasi proyek');
+
+  const unitText = input.unitInterest || `unit pilihan di ${projectName}`;
   const personaRef = PLAYBOOK_BUYER_PERSONAS[input.personaCode] || PLAYBOOK_BUYER_PERSONAS.P1;
-  const matchedUnit = PLAYBOOK_UNIT_CATALOG.find((u) => Boolean(input.unitInterest) && input.unitInterest.includes(u.label.split(' (')[0]));
-  const priceText = matchedUnit
+  const activeCatalog = ctx ? ctx.units : isDefaultThePark ? PLAYBOOK_UNIT_CATALOG : [];
+  const matchedUnit = activeCatalog.find(
+    (u) =>
+      Boolean(input.unitInterest) &&
+      (input.unitInterest === u.label ||
+        input.unitInterest.includes(u.label.split(' (')[0]) ||
+        ('code' in u && Boolean((u as any).code) && input.unitInterest.includes(String((u as any).code))))
+  );
+  const minCash = activeCatalog
+    .map((u) => u.priceCashIdr)
+    .filter((p) => Number.isFinite(p) && p > 0)
+    .sort((a, b) => a - b)[0];
+  const priceText = matchedUnit && matchedUnit.priceCashIdr > 0
     ? `Rp${Math.round(matchedUnit.priceCashIdr / 1_000_000)} juta`
-    : 'mulai Rp698 juta';
+    : minCash
+    ? `mulai Rp${Math.round(minCash / 1_000_000)} juta`
+    : isDefaultThePark
+    ? 'mulai Rp698 juta'
+    : 'sesuai pricelist resmi proyek';
 
   const guidance = buildFollowupContextGuidance(input);
   const stage = (input.stage || 'NEW').toUpperCase();
   const lastCust = (input.lastCustomerMessage || '').trim();
-  const prevDraft = (input.previousAnalysis?.followup_draft_message || '').trim();
 
   if (guidance.trackType === 'WA_ONGOING_CONVERSATION') {
     if (guidance.replyMode === 'RINGKAS') {
       if (stage === 'APPOINTMENT') {
-        return `Sama-sama ${salutation}, senang dengarnya 🙏 Sampai ketemu di lokasi Jombor ya, nanti saya siapkan unit ${unitText} untuk dicek langsung.`;
+        return `Sama-sama ${salutation}, senang dengarnya 🙏 Sampai ketemu di lokasi ${projectLocation} ya, nanti saya siapkan unit ${unitText} untuk dicek langsung.`;
       }
       if (/\b(booking|ambil|jadi|cocok|lanjut)\b/i.test(lastCust)) {
         return `Siap ${salutation}, senang sekali dengarnya 🙏 Nanti saya siapkan unit prioritas ${unitText} agar bisa langsung dicek dan diamankan di lokasi.`;
@@ -545,28 +593,31 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
         ].join('\n');
       }
       return [
-        `Siap ${salutation}, untuk ${unitText} saat ini menggunakan skema ${humanScheme} (${priceText}).`,
+        `Siap ${salutation}, untuk ${unitText} saat ini tersedia skema ${humanScheme} (${priceText}).`,
         '',
         `Ada bagian spesifik yang ingin ${shortCall} pastikan dulu, atau mau langsung saya siapkan simulasinya untuk dicek bersama?`,
       ].join('\n');
     }
 
+    const ongoingBullets = isDefaultThePark
+      ? [
+          `• Tata ruang 2 lantai Japandi Modern dengan garasi dalam`,
+          `• Keamanan one-gate RFID + CCTV 24 jam`,
+          `• Akses clubhouse (kolam renang, gym, mini golf) tanpa biaya membership`,
+        ]
+      : [
+          `• Lokasi proyek di ${projectLocation}`,
+          ...(ctx?.facilities ? [`• Fasilitas kawasan: ${ctx.facilities}`] : []),
+          `• Spesifikasi & simulasi lengkap mengacu pada pricelist resmi ${projectName}`,
+        ];
+
     return [
       `Baik ${salutation}, berikut rincian singkat untuk ${unitText} (${priceText}, skema ${humanScheme}):`,
-      `• Tata ruang 2 lantai Japandi Modern dengan garasi dalam`,
-      `• Keamanan one-gate RFID + CCTV 24 jam`,
-      `• Akses clubhouse (kolam renang, gym, mini golf) tanpa biaya membership`,
+      ...ongoingBullets,
       '',
       `Kira-kira bagian mana yang paling ingin ${shortCall} bahas lebih lanjut?`,
     ].join('\n');
   }
-
-  const projectName = input.projectName?.trim() || 'The Park Townhouse Sukoharjo';
-  const projectLocation = input.projectLocation?.trim() || 'Jombor, Bendosari';
-  const isDefaultThePark =
-    !input.projectId ||
-    input.projectId === 'the-park-sukoharjo' ||
-    input.projectId === 'proj-the-park-01';
 
   if (guidance.trackType === 'WA_FIRST_RESPONSE') {
     if (guidance.replyMode === 'FOKUS_JAWAB') {
@@ -630,7 +681,7 @@ export function buildContextualFallbackFollowup(input: LeadAnalysisInput): strin
 }
 
 function sanitizeFollowupDraft(draft: string, input: LeadAnalysisInput): string {
-  if (input.isSuppressed || input.waConsent === 'REVOKED') {
+  if (input.isSuppressed || input.waConsent === 'REVOKED' || input.waConsent === 'OPT_OUT') {
     return '';
   }
 
@@ -681,10 +732,15 @@ export function detectUnclearLeadParts(input: LeadAnalysisInput): UnclearFieldFe
   }
 
   if (domTrimmed.length < 3) {
+    const isDefaultTheParkExample = input.projectContext
+      ? input.projectContext.isDefaultThePark
+      : !input.projectId || isTheParkProject(input.tenantId || 'andara_rejo_makmur', input.projectId);
     issues.push({
       field: 'Domisili (Kecamatan / Kota)',
       issue: 'Domisili belum diisi atau kurang spesifik (Playbook §5.1 mewajibkan domisili kecamatan/kota untuk pemetaan Ring 1/2/3).',
-      example: 'Jombor, Bendosari, Sukoharjo / Solo Baru, Grogol / Perantau Jakarta',
+      example: isDefaultTheParkExample
+        ? 'Jombor, Bendosari, Sukoharjo / Solo Baru, Grogol / Perantau Jakarta'
+        : `${input.projectContext?.projectLocation || input.projectLocation || 'Kecamatan, Kota domisili'} / Perantau Jakarta`,
     });
   }
 
@@ -809,36 +865,79 @@ function parseRouterCompletionBody(rawBody: string, fallbackModel: string): {
 }
 
 export async function analyzeLeadWithAi(input: LeadAnalysisInput): Promise<LeadAiEvaluation> {
-  const hasChat = (input.turns?.length || 0) > 0 && !input.isSuppressed && input.waConsent !== 'REVOKED';
-  if (!hasChat) return analyzeLead(input);
+  const resolvedTenantId = input.tenantId || 'andara_rejo_makmur';
+  const resolvedProjectId =
+    input.projectId || (resolvedTenantId === 'andara_rejo_makmur' ? 'the-park-sukoharjo' : '');
+  const projectCtx =
+    input.projectContext ||
+    (await resolveProjectAiContext(resolvedTenantId, resolvedProjectId || 'default', {
+      fallbackProjectName: input.projectName,
+      fallbackProjectLocation: input.projectLocation,
+      fallbackTenantName: input.tenantName,
+    }).catch(() => null));
+
+  const enrichedInput: LeadAnalysisInput = projectCtx
+    ? {
+        ...input,
+        tenantId: projectCtx.tenantId,
+        tenantName: input.tenantName || projectCtx.tenantName,
+        projectId: projectCtx.projectId,
+        projectName: input.projectName || projectCtx.projectName,
+        projectLocation: input.projectLocation || projectCtx.projectLocation,
+        companyBankAccounts:
+          input.companyBankAccounts && input.companyBankAccounts.length > 0
+            ? input.companyBankAccounts
+            : projectCtx.verifiedBanks,
+        projectContext: projectCtx,
+      }
+    : input;
+
+  const hasChat =
+    (enrichedInput.turns?.length || 0) > 0 &&
+    !enrichedInput.isSuppressed &&
+    enrichedInput.waConsent !== 'REVOKED' &&
+    enrichedInput.waConsent !== 'OPT_OUT';
+  if (!hasChat) return analyzeLead(enrichedInput);
   // Analisis lead & keputusan balasan berjalan paralel agar draf tetap cepat.
-  const { salutation } = buildNaturalSalutation(input.fullName, input.personaCode);
+  const { salutation } = buildNaturalSalutation(enrichedInput.fullName, enrichedInput.personaCode);
   const [evaluation, reply] = await Promise.all([
-    analyzeLead(input),
+    analyzeLead(enrichedInput),
     composeTurnReply({
-      turns: input.turns || [],
+      turns: enrichedInput.turns || [],
       salutation,
-      seName: input.seName.split(' ')[0],
-      stage: input.stage,
-      persona: input.personaCode,
-      unitInterest: input.unitInterest,
-      paymentScheme: input.paymentScheme,
-      domicile: input.domicile,
-      projectName: input.projectName,
-      projectLocation: input.projectLocation,
+      seName: enrichedInput.seName.split(' ')[0],
+      stage: enrichedInput.stage,
+      persona: enrichedInput.personaCode,
+      unitInterest: enrichedInput.unitInterest,
+      paymentScheme: enrichedInput.paymentScheme,
+      domicile: enrichedInput.domicile,
+      tenantId: enrichedInput.tenantId,
+      projectId: enrichedInput.projectId,
+      projectName: enrichedInput.projectName,
+      projectLocation: enrichedInput.projectLocation,
+      projectContext: projectCtx,
+      ambiguousProjectNames: enrichedInput.ambiguousProjectNames,
     }).catch((err): TurnReply | null => {
       console.warn('[wa-turn] gagal, pakai draf analisis:', err instanceof Error ? err.message : String(err));
       return null;
     }),
   ]);
-  const chatScore = computeChatScore({ turns: input.turns || [], stage: input.stage, intent: reply?.reading?.intent, known: reply?.reading?.known });
+  const chatScore = computeChatScore({
+    turns: enrichedInput.turns || [],
+    stage: enrichedInput.stage,
+    intent: reply?.reading?.intent,
+    known: reply?.reading?.known,
+  });
   if (!reply) return { ...evaluation, chat_score: chatScore };
-  const chatGaps = input.leadOrigin === 'WA_BAILEYS' && reply.gaps ? waInfoGaps(input, evaluation, reply) : null;
+  const chatGaps =
+    enrichedInput.leadOrigin === 'WA_BAILEYS' && reply.gaps
+      ? waInfoGaps(enrichedInput, evaluation, reply)
+      : null;
   return {
     ...evaluation,
     ...(chatGaps || {}),
     // Draf kosong = memang tidak perlu dibalas; jangan diisi template.
-    followup_draft_message: reply.draft ? sanitizeFollowupDraft(reply.draft, input) : '',
+    followup_draft_message: reply.draft ? sanitizeFollowupDraft(reply.draft, enrichedInput) : '',
     reply_mode: reply.mode,
     reply_reason: reply.reason,
     reply_intent: reply.reading?.intent,
@@ -876,7 +975,7 @@ function waInfoGaps(input: LeadAnalysisInput, evaluation: LeadAiEvaluation, repl
 async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> {
   // Kepatuhan UU PDP No. 27/2022 (Temuan T3 / F92):
   // Jika kontak telah meminta opt-out (STOP) atau masuk suppression list, hentikan AI follow-up otomatis!
-  if (input.isSuppressed || input.waConsent === 'REVOKED') {
+  if (input.isSuppressed || input.waConsent === 'REVOKED' || input.waConsent === 'OPT_OUT') {
     return {
       skor: 0,
       label: 'PERLU_PEMBINAAN',
@@ -916,8 +1015,42 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
   const { salutation, shortCall } = buildNaturalSalutation(input.fullName, input.personaCode);
   const humanScheme = formatHumanPaymentScheme(input.paymentScheme);
   const followupGuidance = buildFollowupContextGuidance(input);
-  const matchedUnit = PLAYBOOK_UNIT_CATALOG.find(
-    (u) => u.label === input.unitInterest || (input.unitInterest || '').includes(u.label.split(' (')[0])
+  const activeTenantId = input.projectContext?.tenantId || input.tenantId || 'andara_rejo_makmur';
+  const activeProjectId =
+    input.projectContext?.projectId ||
+    input.projectId ||
+    (activeTenantId === 'andara_rejo_makmur' ? 'the-park-sukoharjo' : 'default');
+  const projectCtx =
+    input.projectContext ||
+    (await resolveProjectAiContext(activeTenantId, activeProjectId, {
+      fallbackProjectName: input.projectName,
+      fallbackProjectLocation: input.projectLocation,
+      fallbackTenantName: input.tenantName,
+    }).catch(() => null));
+
+  const isDefaultThePark = projectCtx
+    ? projectCtx.isDefaultThePark
+    : isTheParkProject(activeTenantId, activeProjectId);
+  const activeProjectName =
+    projectCtx?.projectName ||
+    input.projectName?.trim() ||
+    (isDefaultThePark ? 'The Park Townhouse Sukoharjo' : 'proyek properti kami');
+  const activeProjectLocation =
+    projectCtx?.projectLocation ||
+    input.projectLocation?.trim() ||
+    (isDefaultThePark ? 'Jombor, Bendosari' : 'lokasi proyek');
+  const activeTenantName =
+    projectCtx?.tenantName ||
+    input.tenantName?.trim() ||
+    (isDefaultThePark ? 'PT Andara Rejo Makmur' : 'Developer Resmi');
+
+  const activeCatalog = projectCtx ? projectCtx.units : isDefaultThePark ? PLAYBOOK_UNIT_CATALOG : [];
+  const matchedUnit = activeCatalog.find(
+    (u) =>
+      Boolean(input.unitInterest) &&
+      (u.label === input.unitInterest ||
+        (input.unitInterest || '').includes(u.label.split(' (')[0]) ||
+        ('code' in u && Boolean((u as any).code) && (input.unitInterest || '').includes(String((u as any).code))))
   );
 
   // Pangkas detail persona agar hemat token (cukup field yang tidak kosong, maks 180 karakter per field)
@@ -927,32 +1060,25 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
     if (t) compactPersona[k] = t.slice(0, 180);
   }
 
-  const bankWhitelistInfo =
+  const effectiveBanks =
     input.companyBankAccounts && input.companyBankAccounts.length > 0
-      ? `REKENING RESMI SAH DEVELOPER: Segala transaksi booking atau DP HANYA BOLEH diarahkan ke rekening resmi berikut: ${input.companyBankAccounts.map((b) => `${b.bankName} ${b.accountNumber} a.n ${b.accountHolder}`).join(' | ')}. DILARANG MENYEBUT REKENING PRIBADI ATAU REKENING LAIN!`
-      : 'REKENING RESMI SAH DEVELOPER: Booking fee resmi Rp5.000.000 hanya transfer ke rekening BCA 0158829100 a.n PT Andara Rejo Makmur. DILARANG MENYEBUT REKENING PRIBADI!';
+      ? input.companyBankAccounts
+      : projectCtx?.verifiedBanks || [];
 
-  const activeTenantId = input.tenantId || 'andara_rejo_makmur';
-  const activeProjectId = input.projectId || 'the-park-sukoharjo';
-  const activeProjectName = input.projectName?.trim() || 'The Park Townhouse Sukoharjo';
-  const activeProjectLocation = input.projectLocation?.trim() || 'Jombor, Bendosari';
-  const activeTenantName = input.tenantName?.trim() || 'PT Andara Rejo Makmur';
-  const isDefaultThePark =
-    !input.projectId ||
-    input.projectId === 'the-park-sukoharjo' ||
-    input.projectId === 'proj-the-park-01';
+  const bankWhitelistInfo =
+    effectiveBanks.length > 0
+      ? `REKENING RESMI SAH DEVELOPER (${activeTenantName}): Segala transaksi booking atau DP HANYA BOLEH diarahkan ke rekening resmi berikut: ${effectiveBanks.map((b) => `${b.bankName} ${b.accountNumber} a.n ${b.accountHolder}`).join(' | ')}. DILARANG MENYEBUT REKENING PRIBADI ATAU REKENING PERUSAHAAN LAIN!`
+      : isDefaultThePark
+      ? 'REKENING RESMI SAH DEVELOPER: Booking fee resmi Rp5.000.000 hanya transfer ke rekening BCA 0158829100 a.n PT Andara Rejo Makmur. DILARANG MENYEBUT REKENING PRIBADI!'
+      : `REKENING RESMI SAH DEVELOPER (${activeTenantName}): Rekening resmi proyek belum terdaftar di database. DILARANG mengarang nomor rekening, menyebut rekening pribadi, atau menyebut rekening proyek/perusahaan lain. Arahkan prospek menunggu konfirmasi rekening resmi dari admin developer.`;
 
-  const centralKnowledge = await getCentralAiKnowledge(
-    activeTenantId,
-    activeProjectId
-  ).catch(() => null);
-  const centralKnowledgeSnippet = centralKnowledge?.masterMarkdown?.trim()
-    ? `\n[MASTER KNOWLEDGE AI TERPUSAT - DIVISI IT (v${centralKnowledge.version})]:\n${centralKnowledge.masterMarkdown.trim().slice(0, 6000)}`
+  const centralKnowledgeSnippet = projectCtx?.knowledgeMarkdown?.trim()
+    ? `\n[KNOWLEDGE BASE RESMI PROYEK AKTIF — ${activeProjectName} (${projectCtx.sourceSummary.join(', ') || 'registry'})]:\n${projectCtx.knowledgeMarkdown.trim().slice(0, 7000)}`
     : '';
 
   const projectFactsLine = isDefaultThePark
     ? 'Fakta Proyek & Ketentuan Resmi: 30 unit boutique 2 lantai Japandi Modern, garasi dalam, one-gate RFID + CCTV 4K 24 jam + smart door lock, clubhouse di Cluster Nagoya (kolam renang, gym, cafe, mini golf 9 hole, game station) TANPA biaya membership. Cluster Nagoya (Jl. Tentara Pelajar, mulai Rp698 jt), Tokyo (mulai Rp830 jt) & Osaka (mulai Rp900 jt) di Koridor Jl. Jenderal Sudirman, tertinggi Rp1,235 M. Skema: Cash Keras (DP 40%, sisa 60% lunas 1 bulan), Cash Tempo 12/24 bln (DP 40%), KPR (DP 30%). Pricelist Desember 2026 (berlaku s.d. 31 Des, belum PPN, BPHTB/PPJB/AJB gratis). Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".'
-    : `Fakta Proyek & Ketentuan Resmi: Proyek ${activeProjectName} (${activeProjectLocation}). Gunakan hanya fakta dari Master Knowledge AI Terpusat atau data proyek aktif; JANGAN menyebut cluster, harga, atau lokasi proyek lain (seperti Nagoya/Osaka/Tokyo/Sukoharjo) jika tidak tercantum di data proyek ini. Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".`;
+    : `ATURAN ISOLASI PROYEK (WAJIB PATUH): Proyek aktif adalah "${activeProjectName}" berlokasi di "${activeProjectLocation}" milik ${activeTenantName}. Gunakan HANYA fakta, harga, cluster, fasilitas, dan rekening dari Knowledge Base Resmi Proyek Aktif di bawah. DILARANG KERAS menyebut nama proyek lain, cluster lain (seperti The Park, Nagoya, Osaka, Tokyo, Sukoharjo, Bendosari, Duabelasan), atau rekening developer lain! Jika suatu informasi belum ada di Knowledge Base proyek ini, katakan akan dikonfirmasi ke tim proyek. Dilarang klaim "pasti naik harga/untung/bebas banjir/pasti KPR".`;
 
   const systemPrompt = [
     `Kamu adalah Analis Senior Properti & Copywriter Sales WhatsApp Terbaik untuk ${activeTenantName} (Proyek: ${activeProjectName}, ${activeProjectLocation}).`,
@@ -979,16 +1105,36 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
             : '',
           prevDraft ? `- Draf Pesan WA Sebelumnya: "${prevDraft.slice(0, 320)}"` : '',
           input.isReanalyze
-            ? '- INSTRUKSI ANALISIS ULANG (RE-ANALYZE): User meminta ANALISIS BARU & REKOMENDASI FOLLOW-UP BARU yang berbeda dari sebelumnya. Gunakan sudut pandang taktis yang segar (mis. kombinasi simulasi finansial, nilai investasi & eksklusivitas 30 unit, fasilitas clubhouse bebas iuran, atau trial close penguncian unit), ubah susunan poin_kuat / rekomendasi / perlu_dicek_ulang, dan tulis `followup_draft_message` dengan pembuka serta angle persuasi yang SAMA SEKALI BERBEDA dari Draf Pesan WA Sebelumnya!'
+            ? isDefaultThePark
+              ? '- INSTRUKSI ANALISIS ULANG (RE-ANALYZE): User meminta ANALISIS BARU & REKOMENDASI FOLLOW-UP BARU yang berbeda dari sebelumnya. Gunakan sudut pandang taktis yang segar (mis. kombinasi simulasi finansial, nilai investasi & eksklusivitas 30 unit, fasilitas clubhouse bebas iuran, atau trial close penguncian unit), ubah susunan poin_kuat / rekomendasi / perlu_dicek_ulang, dan tulis `followup_draft_message` dengan pembuka serta angle persuasi yang SAMA SEKALI BERBEDA dari Draf Pesan WA Sebelumnya!'
+              : `- INSTRUKSI ANALISIS ULANG (RE-ANALYZE): User meminta ANALISIS BARU & REKOMENDASI FOLLOW-UP BARU yang berbeda dari sebelumnya untuk proyek ${activeProjectName}. Gunakan sudut pandang taktis yang segar sesuai Knowledge Base proyek aktif (mis. simulasi finansial, keunggulan lokasi/fasilitas proyek, atau trial close jadwal survei), ubah susunan poin_kuat / rekomendasi / perlu_dicek_ulang, dan tulis \`followup_draft_message\` dengan pembuka serta angle persuasi yang SAMA SEKALI BERBEDA dari Draf Pesan WA Sebelumnya!`
             : '- INSTRUKSI PROGRES PERCAKAPAN / TAHAP BARU: Jangan mengulang ringkasan analisis atau kalimat draf sebelumnya. Fokuskan 100% analisis (`ringkas`, `poin_kuat`, `rekomendasi`, `perlu_dicek_ulang`) dan `followup_draft_message` pada pesan terbaru customer / perubahan tahap pipeline saat ini!',
         ]
           .filter(Boolean)
           .join('\n')
       : '';
 
+  const pricedUnits = activeCatalog.filter((u) => u.priceCashIdr > 0);
+  const minCashUnit = pricedUnits.length > 0 ? Math.min(...pricedUnits.map((u) => u.priceCashIdr)) : 0;
+  const maxCashUnit = pricedUnits.length > 0 ? Math.max(...pricedUnits.map((u) => u.priceCashIdr)) : 0;
+  const fallbackPriceRef =
+    minCashUnit > 0
+      ? `Mulai Rp${Math.round(minCashUnit / 1e6)} jt - Rp${Math.round(maxCashUnit / 1e6)} jt (${activeProjectName})`
+      : isDefaultThePark
+      ? 'Mulai Rp698 jt - Rp1,235 M (Pricelist Desember 2026)'
+      : `Mengacu pada pricelist resmi ${activeProjectName} di Knowledge Base`;
+  const activeClusterNames = Array.from(
+    new Set(activeCatalog.map((u) => u.cluster).filter(Boolean))
+  );
+  const unitHintText =
+    activeClusterNames.length > 0
+      ? `Cluster/Tipe (${activeClusterNames.slice(0, 6).join('/')})`
+      : `unit/tipe ${activeProjectName}`;
+
   const userPrompt = [
     'Data Lead Properti:',
     JSON.stringify({
+      proyek_aktif: `${activeProjectName} (${activeProjectLocation})`,
       nama_input: input.fullName,
       sapaan_wajib: salutation,
       panggilan: shortCall,
@@ -1001,7 +1147,7 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
       unit_minat: input.unitInterest,
       harga_acuan_unit: matchedUnit
         ? `Cash Rp${Math.round(matchedUnit.priceCashIdr / 1e6)} jt / KPR Rp${Math.round(matchedUnit.priceKprIdr / 1e6)} jt`
-        : 'Mulai Rp698 jt - Rp1,235 M (Pricelist Desember 2026)',
+        : fallbackPriceRef,
       skema_bayar: humanScheme,
       bant_0_3: { b: input.bantB, a: input.bantA, n: input.bantN, t: input.bantT },
       catatan_sales_terbaru: (input.salesNotes || '').slice(-650),
@@ -1036,7 +1182,7 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
       : '- KEPADATAN WAJIB (MODE LENGKAP_TERSTRUKTUR): Tulis maksimal 2–3 paragraf singkat yang nyaman dibaca di layar HP (boleh bullet • maksimal 3–4 poin relevan saja).',
     '',
     'Jika data tidak jelas (nama samar, domisili kosong, catatan <4 kata), set "clarity_status": "PERLU_DILENGKAPI" dan isi "unclear_parts".',
-    'Jika dari pesan terbaru customer terdeteksi informasi baru tentang domisili, unit minat (Cluster Nagoya/Osaka/Tokyo), atau skema bayar (KPR/CASH_KERAS/CASH_TEMPO_12/CASH_TEMPO_24), sertakan di key opsional extracted_domicile, extracted_unit_interest, extracted_payment_scheme.',
+    `Jika dari pesan terbaru customer terdeteksi informasi baru tentang domisili, unit minat (${unitHintText}), atau skema bayar (KPR/CASH_KERAS/CASH_TEMPO_12/CASH_TEMPO_24), sertakan di key opsional extracted_domicile, extracted_unit_interest, extracted_payment_scheme.`,
     'Balas HANYA objek JSON valid dengan key: skor (0-100), label (SANGAT_PROSPECTIF|PROSPECTIF|PERLU_PEMBINAAN|PERLU_DILENGKAPI), clarity_status (JELAS|PERLU_DILENGKAPI), unclear_parts ([{field,issue,example}]), ringkas (1-2 kalimat), poin_kuat ([2-3 string]), poin_lemah ([1-2 string]), perlu_dicek_ulang ([2-3 pertanyaan BANT natural]), rekomendasi ([2-3 saran taktis]), recommended_persona (P1..P6), recommended_bant ({b,a,n,t}), extracted_domicile (string opsional), extracted_unit_interest (string opsional), extracted_payment_scheme (string opsional), followup_draft_message (string pesan WA lengkap).',
   ].join('\n');
 
@@ -1226,7 +1372,9 @@ async function analyzeLead(input: LeadAnalysisInput): Promise<LeadAiEvaluation> 
     perlu_dicek_ulang: [
       'Supaya saya carikan unit yang pas, kisaran anggaran atau skema pembayaran yang paling nyaman bagaimana?',
       'Biasanya keputusan rumah diambil bersama pasangan/keluarga. Siapa saja yang ikut menentukan supaya bisa kita ajak berkunjung bersama?',
-      'Targetnya ingin menempati kapan? Sudah tahu daftar harga November berlaku sampai 30 November?',
+      isDefaultThePark
+        ? 'Targetnya ingin menempati kapan? Sudah tahu daftar harga Desember berlaku sampai akhir bulan?'
+        : `Targetnya ingin menempati kapan supaya kami bisa sesuaikan rekomendasi unit dan promo aktif di ${activeProjectName}?`,
     ],
     rekomendasi: [
       bantEval.seAction,

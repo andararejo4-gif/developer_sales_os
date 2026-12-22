@@ -330,6 +330,7 @@ export function ContentCalendarViewer({
   useEffect(() => {
     void loadSocialAccounts();
     const onMsg = (ev: MessageEvent) => {
+      if (ev.origin !== window.location.origin) return;
       if (ev.data?.type === 'ZERNIO_CONNECTED') {
         void loadSocialAccounts();
         setToastMessage(`Akun ${String(ev.data.platform || '').toUpperCase()} berhasil terhubung!`);

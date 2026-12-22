@@ -1,6 +1,7 @@
 import { sql } from './db';
 import { appendAuditLog, reserveAicAtomic, refundAicAtomic } from './aic-ledger';
 import { THE_PARK_KB_FACTS } from '../src/lib/kb/the-park-facts';
+import { isTheParkProject, resolveProjectAiContext } from './project-knowledge-resolver';
 
 // 1. DAT-11 & SEC-11: Legal Hold, Retention & DSAR Delete Guard
 export async function placeLegalHold(params: {
@@ -23,6 +24,7 @@ export async function deleteWithLegalHoldGuard(params: {
   resourceType: string;
   resourceId: string;
   actorEmail: string;
+  actorRole?: string;
 }): Promise<{ deleted: boolean; blockedByLegalHold: boolean; reason?: string }> {
   const holds = await sql`
     SELECT id, reason
@@ -44,7 +46,7 @@ export async function deleteWithLegalHoldGuard(params: {
   await appendAuditLog({
     tenantId: params.tenantId,
     actorEmail: params.actorEmail,
-    actorRole: 'ADMIN',
+    actorRole: String(params.actorRole || '').trim() || 'ADMIN',
     action: 'DSAR_RETENTION_DELETE',
     resourceType: params.resourceType,
     resourceId: params.resourceId,
@@ -65,7 +67,8 @@ export function searchScopedKnowledgeIndex(params: {
 } {
   const scopeKey = `${params.tenantId}:${params.projectId}`;
   const q = String(params.query || '').toLowerCase().trim();
-  const indexed = THE_PARK_KB_FACTS.filter((f) => f.status === 'terverifikasi');
+  const projectFacts = isTheParkProject(params.tenantId, params.projectId) ? THE_PARK_KB_FACTS : [];
+  const indexed = projectFacts.filter((f) => f.status === 'terverifikasi');
   const matches = indexed
     .filter((f) => {
       if (!q) return true;
@@ -81,6 +84,39 @@ export function searchScopedKnowledgeIndex(params: {
     }));
 
   return { scopeKey, totalIndexed: indexed.length, matches };
+}
+
+export async function searchScopedKnowledgeIndexWithContext(params: {
+  tenantId: string;
+  projectId: string;
+  query: string;
+}): Promise<{
+  scopeKey: string;
+  totalIndexed: number;
+  matches: Array<{ factId: string; category: string; key: string; value: string; source: string }>;
+}> {
+  const scopeKey = `${params.tenantId}:${params.projectId}`;
+  if (isTheParkProject(params.tenantId, params.projectId)) {
+    return searchScopedKnowledgeIndex(params);
+  }
+  const ctx = await resolveProjectAiContext(params.tenantId, params.projectId);
+  const q = String(params.query || '').toLowerCase().trim();
+  const lines = ctx.knowledgeMarkdown
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 6);
+  const matches = lines
+    .filter((line) => (!q ? true : line.toLowerCase().includes(q)))
+    .slice(0, 10)
+    .map((line, idx) => ({
+      factId: `${ctx.projectId}-kb-${idx + 1}`,
+      category: 'PROJECT_KNOWLEDGE',
+      key: ctx.projectName,
+      value: line,
+      source: ctx.sourceSummary.join(', ') || 'Project Knowledge Resolver',
+    }));
+
+  return { scopeKey, totalIndexed: lines.length, matches };
 }
 
 // 3. AI-08: Prompt / Model / Workflow Registry

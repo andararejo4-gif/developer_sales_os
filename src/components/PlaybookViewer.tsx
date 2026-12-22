@@ -44,6 +44,7 @@ import {
   generateProjectIntelligenceStages,
   saveProjectStageState,
 } from '../lib/projects/project-stages';
+import { escapeHtml } from '../lib/security/html-escape';
 import type { PlaybookPlan, PlaybookRole, SopStep } from '../lib/playbook/types';
 
 type PlaybookTab = 'sop' | 'scripts' | 'bant' | 'kpi' | 'funnel' | 'roleplay';
@@ -554,7 +555,7 @@ export function PlaybookViewer({
       fillColor: '#B86B43',
       fillOpacity: 1,
     })
-      .bindPopup(`<b>Titik Penempatan SE</b><br/>${draftArea || `${safePinLat.toFixed(4)}, ${safePinLng.toFixed(4)}`}`)
+      .bindPopup(`<b>Titik Penempatan SE</b><br/>${escapeHtml(draftArea || `${safePinLat.toFixed(4)}, ${safePinLng.toFixed(4)}`)}`)
       .addTo(group);
 
     nearbyPois.slice(0, 16).forEach((poi) => {
@@ -568,7 +569,7 @@ export function PlaybookViewer({
         fillColor: isSelected ? '#4E6B50' : '#64748b',
         fillOpacity: 0.95,
       });
-      marker.bindTooltip(`${poi.name} (${poi.category} · ${poi.distanceKm.toFixed(1)} km)`);
+      marker.bindTooltip(`${escapeHtml(poi.name)} (${escapeHtml(poi.category)} · ${poi.distanceKm.toFixed(1)} km)`);
       marker.on('click', () => {
         setDraftDestinations((prev) =>
           prev.includes(label) ? prev.filter((item) => item !== label) : [...prev, label]

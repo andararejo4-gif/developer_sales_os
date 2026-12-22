@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { CheckCircle2, ChevronLeft, Plus, X } from 'lucide-react';
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
+import { loadSavedProjectId } from '../../lib/projects/projects-data';
 import type { UnitProperty } from '../../data';
 import { CustomDropdown } from '../ui/CustomDropdown';
 
@@ -115,6 +116,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
           ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
         },
         body: JSON.stringify({
+          projectId: loadSavedProjectId() || undefined,
           fullName: fullName.trim(),
           phoneWa: phoneWa.trim(),
           source,

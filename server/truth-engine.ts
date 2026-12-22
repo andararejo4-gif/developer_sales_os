@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { execFile } from 'node:child_process';
@@ -103,7 +104,7 @@ export async function runPythonExtractor(filePath: string): Promise<{
   const venvPy = path.join(process.cwd(), '.venv-doc', 'bin', 'python3');
   const pythonBin =
     process.env.DOC_PYTHON ||
-    (fs.existsSync(venvPy) ? venvPy : process.env.POSTER_PYTHON || process.env.PYTHON_BIN || 'python3');
+    (existsSync(venvPy) ? venvPy : process.env.POSTER_PYTHON || process.env.PYTHON_BIN || 'python3');
   const absFile = path.isAbsolute(filePath) ? filePath : path.resolve(process.cwd(), filePath);
   const scriptPath = path.join(process.cwd(), 'server', 'doc-extractor.py');
   try {

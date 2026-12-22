@@ -2,6 +2,20 @@
 // DAILY REPORT EXPORTER (PDF & EXCEL) — DEVELOPER SALES OS
 // ============================================================================
 
+import { escapeHtml } from '../security/html-escape';
+
+const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
+const SAFE_FIELD_LOG_PATH_RE = /^\/api\/se\/field-logs\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)*$/;
+
+function sanitizePhotoDataUrl(raw?: string | null): string | null {
+  const value = String(raw ?? '').trim();
+  if (!value) return null;
+  if (SAFE_PHOTO_DATA_URL_RE.test(value) || SAFE_FIELD_LOG_PATH_RE.test(value)) {
+    return escapeHtml(value);
+  }
+  return null;
+}
+
 export interface ExportableReportItem {
   id: number;
   cat: string;
@@ -20,14 +34,6 @@ export interface DailyReportExportParams {
   scorecardTotal: number;
   scorecardCategory: string;
   items: ExportableReportItem[];
-}
-
-function escapeHtml(str: string): string {
-  return String(str || '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
 }
 
 export function exportDailyReportExcel(params: DailyReportExportParams): void {
@@ -186,7 +192,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     <div><div class="meta-label">HARI / TANGGAL</div><div class="meta-val">${escapeHtml(params.dateLabel)}</div></div>
     <div><div class="meta-label">PROYEK AKTIF</div><div class="meta-val">${escapeHtml(params.projectName)}</div></div>
     <div><div class="meta-label">SALES EXECUTIVE</div><div class="meta-val">${escapeHtml(params.seName)}</div></div>
-    <div><div class="meta-label">SCORECARD BULANAN</div><div class="meta-val">${params.scorecardTotal} Poin</div></div>
+    <div><div class="meta-label">SCORECARD BULANAN</div><div class="meta-val">${escapeHtml(params.scorecardTotal)} Poin</div></div>
   </div>
 
   <div class="sec-header">
@@ -207,7 +213,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     </div>
     <div class="kpi-card blue">
       <div class="kpi-label">SCORECARD BULANAN</div>
-      <div class="kpi-val">${params.scorecardTotal} Poin</div>
+      <div class="kpi-val">${escapeHtml(params.scorecardTotal)} Poin</div>
       <div class="kpi-sub">${escapeHtml(params.scorecardCategory)}</div>
     </div>
     <div class="kpi-card green">
@@ -232,7 +238,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     <div class="bar-row">
       <div class="bar-label">Scorecard Bulanan</div>
       <div class="bar-track neutral"><div class="bar-fill blue" style="width:${scorecardPct}%;"></div></div>
-      <div class="bar-val">${params.scorecardTotal} / 100 Poin</div>
+      <div class="bar-val">${escapeHtml(params.scorecardTotal)} / 100 Poin</div>
     </div>
   </div>
 
@@ -692,13 +698,13 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
       <tr>
         <td style="text-align:center;font-weight:700;">${idx + 1}</td>
         <td><strong>${escapeHtml(r.seName)}</strong><br/><span style="font-size:7pt;color:#64748B;">${escapeHtml(r.seEmail)}</span></td>
-        <td style="text-align:center;">${r.checkInAt ? new Date(r.checkInAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB' : '<span style="color:#B91C1C;">Belum</span>'}</td>
-        <td><strong>${r.gpsCount} titik</strong><br/><span style="font-size:7pt;color:#475569;">${escapeHtml(r.latestLocation || '-')}</span></td>
-        <td style="text-align:center;font-weight:700;">${r.callCount}</td>
-        <td style="text-align:center;">${r.canvassingContacts}</td>
-        <td style="text-align:center;">${r.contentPosted}</td>
-        <td style="text-align:center;font-weight:700;color:#0F8B5D;">${r.leadsToday}</td>
-        <td style="text-align:center;font-weight:700;color:#112236;">${r.bookingsCount}</td>
+        <td style="text-align:center;">${r.checkInAt ? escapeHtml(new Date(r.checkInAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })) + ' WIB' : '<span style="color:#B91C1C;">Belum</span>'}</td>
+        <td><strong>${escapeHtml(r.gpsCount)} titik</strong><br/><span style="font-size:7pt;color:#475569;">${escapeHtml(r.latestLocation || '-')}</span></td>
+        <td style="text-align:center;font-weight:700;">${escapeHtml(r.callCount)}</td>
+        <td style="text-align:center;">${escapeHtml(r.canvassingContacts)}</td>
+        <td style="text-align:center;">${escapeHtml(r.contentPosted)}</td>
+        <td style="text-align:center;font-weight:700;color:#0F8B5D;">${escapeHtml(r.leadsToday)}</td>
+        <td style="text-align:center;font-weight:700;color:#112236;">${escapeHtml(r.bookingsCount)}</td>
       </tr>`
     )
     .join('');
@@ -711,7 +717,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
           .map(
             (a) => `
         <tr>
-          <td>${new Date(a.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })} WIB</td>
+          <td>${escapeHtml(new Date(a.created_at).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }))} WIB</td>
           <td><strong>${escapeHtml(a.action)}</strong></td>
           <td>${escapeHtml(a.entity)}</td>
         </tr>`
@@ -732,9 +738,9 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
                 (n) => `
           <tr>
             <td>${escapeHtml(n.reportDate || '-')}</td>
-            <td style="text-align:center;">${n.dialCount} dial / ${n.connectedCallCount} tersambung</td>
-            <td style="text-align:center;">${n.canvassingContacts} kontak / ${n.canvassingBrochures} brosur / ${n.canvassingLeads} lead</td>
-            <td style="text-align:center;">${n.postedReels} reels / ${n.postedWaStatus} WA / ${n.postedStories} story</td>
+            <td style="text-align:center;">${escapeHtml(n.dialCount)} dial / ${escapeHtml(n.connectedCallCount)} tersambung</td>
+            <td style="text-align:center;">${escapeHtml(n.canvassingContacts)} kontak / ${escapeHtml(n.canvassingBrochures)} brosur / ${escapeHtml(n.canvassingLeads)} lead</td>
+            <td style="text-align:center;">${escapeHtml(n.postedReels)} reels / ${escapeHtml(n.postedWaStatus)} WA / ${escapeHtml(n.postedStories)} story</td>
             <td>${escapeHtml(n.hambatan || '-')}</td>
           </tr>`
               )
@@ -753,12 +759,13 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
                 const locDisplay = l.locationLabel
                   ? `${escapeHtml(l.locationLabel)}<br/><span style="font-size:6.8pt;color:#475569;font-family:Consolas,monospace;">Koordinat: ${escapeHtml(coordStr)}</span>`
                   : `<span style="font-family:Consolas,monospace;">${escapeHtml(coordStr)}</span>`;
-                const photoCell = l.photoDataUrl
-                  ? `<img src="${l.photoDataUrl}" alt="Bukti" style="width:52px;height:52px;object-fit:cover;border-radius:4px;border:1px solid #CBD5E1;display:block;" />`
+                const safePhotoUrl = sanitizePhotoDataUrl(l.photoDataUrl);
+                const photoCell = safePhotoUrl
+                  ? `<img src="${safePhotoUrl}" alt="Bukti" style="width:52px;height:52px;object-fit:cover;border-radius:4px;border:1px solid #CBD5E1;display:block;" />`
                   : '<span style="color:#94A3B8;font-size:7pt;">-</span>';
                 return `
           <tr>
-            <td>${new Date(l.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })} WIB</td>
+            <td>${escapeHtml(new Date(l.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }))} WIB</td>
             <td style="font-weight:700;">${escapeHtml(l.logType)}</td>
             <td>${escapeHtml(l.title || '-')}</td>
             <td>${locDisplay}</td>
@@ -782,7 +789,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
           <tr>
             <td><strong>${escapeHtml(ld.fullName)}</strong><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.phone))} · ${escapeHtml(dashText(ld.address))}</span></td>
             <td>${escapeHtml(dashText(ld.unitInterest))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.paymentScheme))}</span></td>
-            <td>${escapeHtml(dashText(ld.source))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.stage))} · BANT ${ld.bantTotal}</span></td>
+            <td>${escapeHtml(dashText(ld.source))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.stage))} · BANT ${escapeHtml(ld.bantTotal)}</span></td>
             <td>${escapeHtml(ownerLabel)}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.projectName || ld.projectId))}</span></td>
             <td>${escapeHtml(dashText(ld.notes))}${updates ? `<br/><span style="font-size:6.8pt;color:#475569;">${updates}</span>` : ''}</td>
             <td>${escapeHtml(dashText(ld.nextAction))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.nextActionDate))}</span></td>
@@ -904,15 +911,15 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
   <div class="meta-strip">
     <div><div class="meta-label">TANGGAL LAPORAN</div><div class="meta-val">${escapeHtml(params.dateLabel)}</div></div>
     <div><div class="meta-label">${isSeOnly ? 'SALES EXECUTIVE' : 'SALES MANAGER'}</div><div class="meta-val">${escapeHtml(params.smName)}</div></div>
-    <div><div class="meta-label">${isSeOnly ? 'ABSENSI &amp; GPS' : 'TIM SE AKTIF'}</div><div class="meta-val">${isSeOnly ? `${params.teamTotals.totalGpsLogs} GPS • ${params.teamTotals.totalCalls} Call` : `${params.teamTotals.checkedInCount} / ${params.teamTotals.totalSe} Hadir`}</div></div>
-    <div><div class="meta-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'LEAD &amp; BOOKING TIM'}</div><div class="meta-val">${params.teamTotals.totalLeadsToday} Lead • ${params.teamTotals.totalBookingsToday} Booking</div></div>
+    <div><div class="meta-label">${isSeOnly ? 'ABSENSI &amp; GPS' : 'TIM SE AKTIF'}</div><div class="meta-val">${isSeOnly ? `${escapeHtml(params.teamTotals.totalGpsLogs)} GPS • ${escapeHtml(params.teamTotals.totalCalls)} Call` : `${escapeHtml(params.teamTotals.checkedInCount)} / ${escapeHtml(params.teamTotals.totalSe)} Hadir`}</div></div>
+    <div><div class="meta-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'LEAD &amp; BOOKING TIM'}</div><div class="meta-val">${escapeHtml(params.teamTotals.totalLeadsToday)} Lead • ${escapeHtml(params.teamTotals.totalBookingsToday)} Booking</div></div>
   </div>
   <div class="sec-header"><span class="sec-num">01</span><span class="sec-title">${isSeOnly ? 'RINGKASAN KINERJA HARIAN SE' : 'RINGKASAN KINERJA TIM (SM + SELURUH SE)'}</span></div>
   <div class="kpi-grid">
-    <div class="kpi-card"><div class="kpi-label">ABSENSI SE</div><div class="kpi-val">${params.teamTotals.checkedInCount} / ${params.teamTotals.totalSe}</div><div class="kpi-sub">Check-In tervalidasi</div></div>
-    <div class="kpi-card gold"><div class="kpi-label">TITIK GPS &amp; CALL</div><div class="kpi-val">${params.teamTotals.totalGpsLogs} / ${params.teamTotals.totalCalls}</div><div class="kpi-sub">${params.teamTotals.totalGpsLogs} GPS • ${params.teamTotals.totalCalls} Call</div></div>
-    <div class="kpi-card blue"><div class="kpi-label">CANVASSING &amp; KONTEN</div><div class="kpi-val">${params.teamTotals.totalCanvassing} / ${params.teamTotals.totalContentPosted}</div><div class="kpi-sub">Kontak lapangan &amp; posting</div></div>
-    <div class="kpi-card green"><div class="kpi-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'AKTIVITAS SM'}</div><div class="kpi-val">${isSeOnly ? `${params.teamTotals.totalLeadsToday} / ${params.teamTotals.totalBookingsToday}` : `${params.smActivities.length} Aksi`}</div><div class="kpi-sub">${isSeOnly ? 'Prospek &amp; booking tercatat' : 'Supervisi, approval &amp; kontrol'}</div></div>
+    <div class="kpi-card"><div class="kpi-label">ABSENSI SE</div><div class="kpi-val">${escapeHtml(params.teamTotals.checkedInCount)} / ${escapeHtml(params.teamTotals.totalSe)}</div><div class="kpi-sub">Check-In tervalidasi</div></div>
+    <div class="kpi-card gold"><div class="kpi-label">TITIK GPS &amp; CALL</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalGpsLogs)} / ${escapeHtml(params.teamTotals.totalCalls)}</div><div class="kpi-sub">${escapeHtml(params.teamTotals.totalGpsLogs)} GPS • ${escapeHtml(params.teamTotals.totalCalls)} Call</div></div>
+    <div class="kpi-card blue"><div class="kpi-label">CANVASSING &amp; KONTEN</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalCanvassing)} / ${escapeHtml(params.teamTotals.totalContentPosted)}</div><div class="kpi-sub">Kontak lapangan &amp; posting</div></div>
+    <div class="kpi-card green"><div class="kpi-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'AKTIVITAS SM'}</div><div class="kpi-val">${isSeOnly ? `${escapeHtml(params.teamTotals.totalLeadsToday)} / ${escapeHtml(params.teamTotals.totalBookingsToday)}` : `${params.smActivities.length} Aksi`}</div><div class="kpi-sub">${isSeOnly ? 'Prospek &amp; booking tercatat' : 'Supervisi, approval &amp; kontrol'}</div></div>
   </div>
   <div class="sec-header"><span class="sec-num">02</span><span class="sec-title">${isSeOnly ? 'REKAPITULASI CAPAIAN SALES EXECUTIVE' : 'REKAPITULASI AKTIVITAS SELURUH SE DI BAWAH SM'}</span></div>
   <table>

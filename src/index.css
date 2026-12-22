@@ -1286,7 +1286,7 @@ html:not(.dark) :is(.se-role-theme, .forest-role-theme) :is(
   .se-clay-tile,
   section.bg-white,
   header.bg-white,
-  aside.bg-white,
+  aside.bg-white:not(.glassy-sidebar),
   article.bg-white,
   .rounded-3xl.bg-white.border,
   .rounded-2xl.bg-white.border,

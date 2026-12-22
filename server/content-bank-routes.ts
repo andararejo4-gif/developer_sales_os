@@ -105,13 +105,23 @@ export async function handleContentBankRoute(params: {
     const code = url.searchParams.get('code') || '';
     const stateStr = url.searchParams.get('state') || '';
     const defaultOrigin = 'https://developerproperti.giivepro.com';
+    const ALLOWED_RETURN_ORIGINS = new Set([
+      'https://developerproperti.giivepro.com',
+      'https://os.giivepro.com',
+      'https://devos.giivepro.com',
+      'https://demo.giivepro.com',
+      ...(process.env.NODE_ENV !== 'production'
+        ? ['http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:3040', 'http://127.0.0.1:3040']
+        : []),
+    ]);
 
     let returnOrigin = defaultOrigin;
     try {
       if (stateStr) {
-        const st = verifyDriveOAuthState(stateStr);
-        if (st.returnOrigin && /^https?:\/\//.test(st.returnOrigin)) {
-          returnOrigin = st.returnOrigin.replace(/\/+$/, '');
+        const st = verifyDriveOAuthState(stateStr, false);
+        const candidate = String(st.returnOrigin || '').replace(/\/+$/, '');
+        if (candidate && ALLOWED_RETURN_ORIGINS.has(candidate)) {
+          returnOrigin = candidate;
         }
       }
     } catch {
@@ -133,7 +143,7 @@ export async function handleContentBankRoute(params: {
     }
 
     try {
-      const state = verifyDriveOAuthState(stateStr);
+      const state = verifyDriveOAuthState(stateStr, true);
       const tokens = await exchangeGoogleAuthCode(code);
       if (!tokens.refreshToken && !state.reconnectConnectionId) {
         redirectWithStatus(
@@ -508,10 +518,15 @@ export async function handleContentBankRoute(params: {
     const body = await readJsonBody(req);
     const projectId = String(body.projectId || user.projectId || '').trim();
     const fileName = String(body.fileName || '').trim();
-    const mimeType = String(body.mimeType || 'application/octet-stream').trim();
+    const mimeType = String(body.mimeType || 'application/octet-stream').trim().toLowerCase();
     const category = String(body.category || 'Lainnya').trim();
     if (!projectId || !fileName) {
       sendJson(res, 400, { ok: false, error: 'projectId dan fileName wajib diisi.' });
+      return true;
+    }
+    const BLOCKED_UPLOAD_MIME_RE = /^(?:text\/html|application\/xhtml\+xml|image\/svg\+xml|application\/javascript|text\/javascript|application\/x-httpd-php)/i;
+    if (BLOCKED_UPLOAD_MIME_RE.test(mimeType) || /\.(?:html?|xhtml|svg|js|mjs|cjs|php|phtml|exe|sh|bat)$/i.test(fileName)) {
+      sendJson(res, 400, { ok: false, error: 'Tipe berkas tidak diizinkan untuk diunggah ke Bank Konten.' });
       return true;
     }
 
@@ -779,18 +794,41 @@ export async function handleContentBankRoute(params: {
     const accessToken = await getValidDriveAccessToken(sql, String(item.connection_id));
 
     if (mode === 'thumb' && item.thumbnail_url) {
-      const thumbResp = await fetch(String(item.thumbnail_url), {
-        headers: { Authorization: `Bearer ${accessToken}` },
-      });
-      if (thumbResp.ok) {
-        const buf = Buffer.from(await thumbResp.arrayBuffer());
-        res.writeHead(200, {
-          'Content-Type': thumbResp.headers.get('content-type') || 'image/jpeg',
-          'Cache-Control': 'private, max-age=1800',
-        });
-        res.end(buf);
-        return true;
+      let thumbHostOk = false;
+      try {
+        const u = new URL(String(item.thumbnail_url));
+        thumbHostOk =
+          u.protocol === 'https:' &&
+          (/(^|\.)googleusercontent\.com$/i.test(u.hostname) || /(^|\.)google\.com$/i.test(u.hostname));
+      } catch {
+        thumbHostOk = false;
       }
+      if (thumbHostOk) {
+        const thumbResp = await fetch(String(item.thumbnail_url), {
+          headers: { Authorization: `Bearer ${accessToken}` },
+          redirect: 'manual',
+        });
+        if (thumbResp.ok) {
+          const buf = Buffer.from(await thumbResp.arrayBuffer());
+          const rawCt = String(thumbResp.headers.get('content-type') || 'image/jpeg').split(';')[0].trim().toLowerCase();
+          const safeThumbCt = /^image\/(jpeg|jpg|png|webp|gif)$/.test(rawCt) ? rawCt : 'image/jpeg';
+          res.writeHead(200, {
+            'Content-Type': safeThumbCt,
+            'Cache-Control': 'private, max-age=1800',
+            'X-Content-Type-Options': 'nosniff',
+            'Content-Security-Policy': "default-src 'none'; sandbox",
+          });
+          res.end(buf);
+          return true;
+        }
+      }
+    }
+
+    const rawMime = String(item.mime_type || 'application/octet-stream').split(';')[0].trim().toLowerCase();
+    const isSafeInlineRaster = /^image\/(jpeg|jpg|png|webp|gif)$/.test(rawMime);
+    if (mode === 'thumb' && !isSafeInlineRaster) {
+      sendJson(res, 404, { ok: false, error: 'Thumbnail tidak tersedia untuk tipe berkas ini.' });
+      return true;
     }
 
     const dlUrl = `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(String(item.drive_file_id))}?alt=media`;
@@ -802,11 +840,14 @@ export async function handleContentBankRoute(params: {
       return true;
     }
     const buf = Buffer.from(await dlResp.arrayBuffer());
-    const safeFileName = String(item.name || 'file').replace(/["\r\n]/g, '_');
+    const safeFileName = String(item.name || 'file').replace(/["'\\\r\n;]/g, '_');
+    const forceAttachment = mode === 'download' || !isSafeInlineRaster;
     res.writeHead(200, {
-      'Content-Type': String(item.mime_type || 'application/octet-stream'),
-      'Content-Disposition': mode === 'download' ? `attachment; filename="${safeFileName}"` : `inline; filename="${safeFileName}"`,
+      'Content-Type': forceAttachment ? 'application/octet-stream' : rawMime,
+      'Content-Disposition': forceAttachment ? `attachment; filename="${safeFileName}"` : `inline; filename="${safeFileName}"`,
       'Cache-Control': 'private, max-age=600',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
     });
     res.end(buf);
     return true;
