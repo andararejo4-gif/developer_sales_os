@@ -16,7 +16,6 @@ import {
 } from 'lucide-react';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import { formatRoleDisplay } from '../lib/ux/labels';
-import { loadAllProjects } from '../lib/projects/projects-data';
 
 interface OrgUserRow {
   id: string;
@@ -34,6 +33,7 @@ interface OrgUserRow {
 interface OrgUserManagementPageProps {
   projectId: string;
   projectName: string;
+  projects?: Array<{ id: string; nama: string }>;
 }
 
 const BASIC_ROLE_LABELS: Record<string, string> = {
@@ -61,6 +61,7 @@ function getAuthHeaders(): HeadersInit {
 export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   projectId,
   projectName,
+  projects,
 }) => {
   const [users, setUsers] = useState<OrgUserRow[]>([]);
   const [allowedRoles, setAllowedRoles] = useState<string[]>([
@@ -116,7 +117,6 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   const [formTenantId, setFormTenantId] = useState<string>('andara_rejo_makmur');
   const [filterTenantId, setFilterTenantId] = useState<string>('ALL');
 
-  const localProjectOptions = useMemo(() => loadAllProjects(), []);
   const projectOptions = useMemo(() => {
     if (isPlatformSuperadmin && tenantsList.length > 0) {
       const t = tenantsList.find((item) => item.id === formTenantId);
@@ -124,8 +124,11 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
         return t.projects.map((p) => ({ id: p.id, nama: p.name }));
       }
     }
-    return localProjectOptions.map((p) => ({ id: p.id, nama: p.nama }));
-  }, [isPlatformSuperadmin, tenantsList, formTenantId, localProjectOptions]);
+    if (Array.isArray(projects) && projects.length > 0) {
+      return projects.map((p) => ({ id: p.id, nama: p.nama }));
+    }
+    return projectId ? [{ id: projectId, nama: projectName || projectId }] : [];
+  }, [isPlatformSuperadmin, tenantsList, formTenantId, projects, projectId, projectName]);
 
   const tenantNameMap = useMemo(() => {
     const map: Record<string, string> = {};

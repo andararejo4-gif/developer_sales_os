@@ -3,6 +3,22 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-454 | 2026-12-22 | Sambungkan Dropdown Proyek Default di Kelola User ke Data Real Tenant
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/OrgUserManagementPage.tsx`, `src/App.tsx`
+- Alasan/keputusan: Dropdown `Proyek Default` pada `OrgUserManagementPage` sebelumnya memakai `loadAllProjects()` (data hardcoded `the-park-sukoharjo`, `andara-village`, `griya-andara-asri`) untuk akun non-Superadmin. Menghapus ketergantungan `loadAllProjects()` pada `projectOptions` dan menyambungkannya ke prop `projects` milik tenant yang dimuat `App.tsx` dari PostgreSQL (`projects_registry`).
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy frontend jika diminta.
+
+## P-453 | 2026-12-22 | Perbaiki Dropdown Proyek Aktif Sidebar Terpotong `overflow-hidden`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/ui/CustomDropdown.tsx`
+- Alasan/keputusan: `.glassy-hydraulic > .glassy-hydraulic-inner` pada sidebar memiliki `overflow: hidden` sehingga popover `position: absolute` milik `CustomDropdown` terpotong total saat dibuka. Memindahkan render popover desktop ke `createPortal(..., document.body)` dengan `position: fixed` mengikuti koordinat `getBoundingClientRect()` trigger.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy frontend jika diminta.
+
 ## P-452 | 2026-12-22 | Sambungkan Pre-Seed Prospek VIP (`Generate Ekosistem Prospek Sekarang`) ke PostgreSQL
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

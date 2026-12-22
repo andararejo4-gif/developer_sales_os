@@ -43,8 +43,10 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
     typeof window !== 'undefined' ? window.innerWidth < 768 : false
   );
   const [activeIndex, setActiveIndex] = useState<number>(-1);
+  const [popoverRect, setPopoverRect] = useState<{ top: number; left: number; width: number } | null>(null);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const listId = useId();
 
   useEffect(() => {
@@ -66,11 +68,24 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
     const selectedIdx = options.findIndex((o) => o.value === value && !o.disabled);
     setActiveIndex(selectedIdx >= 0 ? selectedIdx : options.findIndex((o) => !o.disabled));
 
+    const updateRect = () => {
+      if (isMobile || !triggerRef.current) return;
+      const r = triggerRef.current.getBoundingClientRect();
+      setPopoverRect({
+        top: r.bottom + 6,
+        left: r.left,
+        width: Math.max(210, r.width),
+      });
+    };
+    updateRect();
+
     const onPointerDown = (e: MouseEvent) => {
       if (isMobile) return;
-      if (!rootRef.current?.contains(e.target as Node)) {
-        setOpen(false);
+      const target = e.target as Node;
+      if (rootRef.current?.contains(target) || popoverRef.current?.contains(target)) {
+        return;
       }
+      setOpen(false);
     };
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
@@ -102,9 +117,13 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
     };
     document.addEventListener('mousedown', onPointerDown);
     window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('resize', updateRect);
+    window.addEventListener('scroll', updateRect, true);
     return () => {
       document.removeEventListener('mousedown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('resize', updateRect);
+      window.removeEventListener('scroll', updateRect, true);
     };
   }, [open, isMobile, options, value, activeIndex, onChange]);
 
@@ -211,14 +230,25 @@ export const CustomDropdown: React.FC<CustomDropdownProps> = ({
         />
       </button>
 
-      {/* Desktop / Tablet Popover */}
-      {open && !isMobile ? (
-        <div
-          className="absolute left-0 right-0 min-w-[210px] z-[70] mt-1.5 overflow-hidden rounded-2xl border border-[#143321]/12 dark:border-[#86EFAC]/18 bg-white dark:bg-[#15251C] p-1.5 shadow-[0_18px_42px_rgba(14,41,26,0.18)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.48)]"
-        >
-          {renderOptionsList(false)}
-        </div>
-      ) : null}
+      {/* Desktop / Tablet Popover (Portaled agar tidak terpotong overflow-hidden sidebar/card) */}
+      {open && !isMobile && popoverRect && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              ref={popoverRef}
+              style={{
+                position: 'fixed',
+                top: popoverRect.top,
+                left: popoverRect.left,
+                width: popoverRect.width,
+                zIndex: 90,
+              }}
+              className="overflow-hidden rounded-2xl border border-[#143321]/12 dark:border-[#86EFAC]/18 bg-white dark:bg-[#15251C] p-1.5 shadow-[0_18px_42px_rgba(14,41,26,0.18)] dark:shadow-[0_18px_42px_rgba(0,0,0,0.48)]"
+            >
+              {renderOptionsList(false)}
+            </div>,
+            document.body
+          )
+        : null}
 
       {/* Mobile Bottom Sheet */}
       {open && isMobile && typeof document !== 'undefined'

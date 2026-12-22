@@ -4014,6 +4014,7 @@ export default function App() {
             <OrgUserManagementPage
               projectId={activeProject.id}
               projectName={activeProject.nama}
+              projects={projects}
             />
           )}
 
@@ -6244,6 +6245,7 @@ export default function App() {
                 <OrgUserManagementPage
                   projectId={activeProjectId}
                   projectName={activeProject?.nama || currentDevCompany}
+                  projects={projects}
                 />
               </section>
 
