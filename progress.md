@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-452 | 2026-12-22 | Sambungkan Pre-Seed Prospek VIP (`Generate Ekosistem Prospek Sekarang`) ke PostgreSQL
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `server/index.ts`, `src/components/SuperadminPanel.tsx`, `src/components/superadmin/ItCommandCenterDashboard.tsx`
+- Alasan/keputusan: `handleExecutePreseed` sebelumnya hanya menyimpan ke `localStorage` dan state memori sehingga tenant baru tidak muncul di `Hierarki Tenant & Support`. Ditambahkan endpoint `POST /api/superadmin/preseed-tenant` yang membuat `tenants` (status `DEMO`), `projects_registry`, dan akun `app_users` (`DIREKSI`) secara atomik di PostgreSQL, serta event `dsos:superadmin-hierarchy-refresh` agar daftar hierarki langsung terbarui.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy jika diminta (server API perlu rebuild/restart agar endpoint baru aktif).
+
 ## P-451 | 2026-12-22 | Batasi Tautan Akun Sosmed 2 Akun per SE + Add-On Slot Rp32.000 (~$2)/Akun
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; ter-merge dengan `origin/main` `6617bc4`)

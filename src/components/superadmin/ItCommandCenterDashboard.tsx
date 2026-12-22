@@ -177,28 +177,34 @@ export function ItCommandCenterDashboard({
     const headers: Record<string, string> = {};
     if (session?.token) headers.Authorization = `Bearer ${session.token}`;
 
-    Promise.all([
-      fetch('/api/superadmin/hierarchy', { credentials: 'include', headers })
-        .then((r) => (r.ok ? r.json() : null))
-        .catch(() => null),
-      fetchPlanOverridesFromDb(),
-    ]).then(([hierRes, dbMap]) => {
-      if (!active) return;
-      setOverrides(dbMap);
-      const baseList: DeveloperHierarchyItem[] =
-        hierRes?.ok && Array.isArray(hierRes.developers) ? hierRes.developers : [];
-      const merged = baseList.map((d) => (dbMap[d.id] ? { ...d, plan: dbMap[d.id].overriddenPlan } : d));
-      setHierarchyData(merged);
-      setLoadingHierarchy(false);
-      if (merged[0]) {
-        setExpandedDevId(merged[0].id);
-        if (merged[0].projects[0]) {
-          setExpandedProjId(merged[0].projects[0].id);
+    const loadAll = () => {
+      Promise.all([
+        fetch('/api/superadmin/hierarchy', { credentials: 'include', headers })
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        fetchPlanOverridesFromDb(),
+      ]).then(([hierRes, dbMap]) => {
+        if (!active) return;
+        setOverrides(dbMap);
+        const baseList: DeveloperHierarchyItem[] =
+          hierRes?.ok && Array.isArray(hierRes.developers) ? hierRes.developers : [];
+        const merged = baseList.map((d) => (dbMap[d.id] ? { ...d, plan: dbMap[d.id].overriddenPlan } : d));
+        setHierarchyData(merged);
+        setLoadingHierarchy(false);
+        if (merged[0]) {
+          setExpandedDevId((prev) => prev || merged[0].id);
+          if (merged[0].projects[0]) {
+            setExpandedProjId((prev) => prev || merged[0].projects[0].id);
+          }
         }
-      }
-    });
+      });
+    };
+    loadAll();
+    const onRefresh = () => loadAll();
+    window.addEventListener('dsos:superadmin-hierarchy-refresh', onRefresh);
     return () => {
       active = false;
+      window.removeEventListener('dsos:superadmin-hierarchy-refresh', onRefresh);
     };
   }, []);
 

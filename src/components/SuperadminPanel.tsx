@@ -111,68 +111,94 @@ export function SuperadminPanel({ onClose, initialTab }: SuperadminPanelProps) {
     ownerPhone: string;
   } | null>(null);
 
-  const handleExecutePreseed = (e: React.FormEvent) => {
+  const handleExecutePreseed = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsGenerating(true);
 
-    const slug = (projectName || 'proyek-baru')
-      .toLowerCase()
-      .trim()
-      .replace(/[^a-z0-9]+/g, '-')
-      .replace(/^-|-$/g, '');
+    try {
+      const token = loadAuthSession()?.token;
+      const res = await fetch('/api/superadmin/preseed-tenant', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          devName,
+          ownerName,
+          ownerPhone,
+          projectName,
+          projectLocation,
+          projectType,
+          totalUnit: Number(totalUnit || 0),
+          priceRange,
+          gpsCoord,
+          description,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.ok) {
+        setToastMessage(json.error || 'Gagal membuat tenant & ekosistem proyek baru di database.');
+        setIsGenerating(false);
+        return;
+      }
 
-    const newProj = saveNewProject({
-      nama: projectName,
-      kode: projectName.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'GMA',
-      tipe: projectType,
-      lokasi: projectLocation,
-      totalUnit: Number(totalUnit),
-      kisaranHarga: priceRange,
-      deskripsi: description,
-      koordinatGps: gpsCoord,
-      radiusKm: 25,
-      katalogFile: `katalog_${slug}.pdf`,
-      pricelistFile: `pricelist_${slug}.xlsx`,
-      generatedOutputs: {
-        suratCinta: true,
-        risetPasar: true,
-        targetPenjualan: true,
-        kalenderKonten: true,
-        playbook: true,
-        ruteHarian: true,
-      },
-    });
+      const persistedProjectId = String(json.projectId || '');
+      const newProj = saveNewProject({
+        nama: projectName,
+        kode: projectName.split(' ').map((w) => w[0]).join('').slice(0, 3).toUpperCase() || 'GMA',
+        tipe: projectType,
+        lokasi: projectLocation,
+        totalUnit: Number(totalUnit),
+        kisaranHarga: priceRange,
+        deskripsi: description,
+        koordinatGps: gpsCoord,
+        radiusKm: 25,
+        katalogFile: `katalog_${persistedProjectId}.pdf`,
+        pricelistFile: `pricelist_${persistedProjectId}.xlsx`,
+        generatedOutputs: {
+          suratCinta: true,
+          risetPasar: true,
+          targetPenjualan: true,
+          kalenderKonten: true,
+          playbook: true,
+          ruteHarian: true,
+        },
+      });
 
-    // Inisialisasi otomatis seluruh generator untuk proyek prospek
-    initProjectLoveLetter(newProj.id, newProj.nama, newProj.lokasi, newProj.tipe);
-    initProjectWebsiteConfig(newProj.id, newProj.nama, newProj);
+      initProjectLoveLetter(newProj.id, newProj.nama, newProj.lokasi, newProj.tipe);
+      initProjectWebsiteConfig(newProj.id, newProj.nama, newProj);
 
-    // Daftarkan sebagai tenant baru di dashboard
-    const newTenant: TenantRecord = {
-      id: `t-${Date.now()}`,
-      name: devName,
-      status: 'DEMO',
-      plan: 'Diamond',
-      projectsCount: 1,
-      totalTokensUsed: 12500,
-      estimatedCostUsd: 0.025,
-      aiMode: 'semi_ai (Pre-seeded VIP)',
-    };
-    setTenants((prev) => [newTenant, ...prev]);
+      const newTenant: TenantRecord = {
+        id: String(json.tenantId),
+        name: devName,
+        status: 'DEMO',
+        plan: 'Gold',
+        projectsCount: 1,
+        totalTokensUsed: 0,
+        estimatedCostUsd: 0,
+        aiMode: 'semi_ai (Pre-seeded VIP)',
+      };
+      setTenants((prev) => [newTenant, ...prev]);
 
-    const origin = typeof window !== 'undefined' ? window.location.origin : '';
-    const magicLink = `${origin}/?project=${newProj.id}&role=DIREKSI`;
-    const cleanSubdomain = (newProj.kode || projectName).toLowerCase().replace(/[^a-z0-9]/g, '');
-    const webPreviewLink = `https://${cleanSubdomain}.developerproperti.glivepro.com`;
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const magicLink = `${origin}/?project=${newProj.id}&role=DIREKSI`;
+      const cleanSubdomain = (newProj.kode || projectName).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const webPreviewLink = `https://${cleanSubdomain}.developerproperti.glivepro.com`;
 
-    const waText = `Yth. ${ownerName} (${devName}),
+      const waText = `Yth. ${ownerName} (${devName}),
 
 Salam hangat dari Tim Developer Sales OS.
 
 Kami telah menginisialisasi sistem operasional & penjualan digital siap pakai khusus untuk proyek Anda: *${projectName}* (${projectLocation}).
 
+Akun Login Owner (Direksi):
+- *Email*: ${json.ownerEmail}
+- *Password Sementara*: ${json.tempPassword}
+
 Aset proyek yang sudah kami siapkan lengkap:
-- *Surat Cinta 99 Keunggulan*: Faktual dari titik koordinat GPS (${gpsCoord})
+- *Surat Cinta 99 Keunggulan*: Faktual dari titik koordinat GPS (${gpsCoord || '-'})
 - *Website Landing Page & KPR*: ${webPreviewLink}
 - *Riset Pasar Radius 25 km & 5 Profil Persona Pembeli*
 - *Target Penjualan 100% Sold Out (${totalUnit} Unit)*
@@ -183,15 +209,20 @@ Bapak/Ibu dapat langsung mencoba dashboard eksekutif proyek Anda di sini:
 
 Semua data telah disesuaikan dengan profil ${projectName}. Anda tinggal memilih paket langganan untuk menghubungkan nomor WhatsApp tim sales dan langsung jualan hari ini!`;
 
-    setPreseedResult({
-      project: newProj,
-      magicLink,
-      whatsappText: waText,
-      ownerPhone,
-    });
+      setPreseedResult({
+        project: newProj,
+        magicLink,
+        whatsappText: waText,
+        ownerPhone,
+      });
 
-    setIsGenerating(false);
-    setToastMessage(`Sukses! Ekosistem proyek ${projectName} (${devName}) berhasil dibuatkan.`);
+      window.dispatchEvent(new CustomEvent('dsos:superadmin-hierarchy-refresh'));
+      setToastMessage(`Sukses! Tenant ${devName} (${json.tenantId}) & proyek ${projectName} tersimpan di database.`);
+    } catch {
+      setToastMessage('Gagal menghubungi server saat membuat tenant baru.');
+    } finally {
+      setIsGenerating(false);
+    }
   };
 
   // POI Curation State

@@ -15292,6 +15292,82 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/superadmin/preseed-tenant' && req.method === 'POST') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Khusus Platform Superadmin.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const devName = String(body.devName || '').trim();
+      const ownerName = String(body.ownerName || '').trim();
+      const ownerPhone = String(body.ownerPhone || '').trim();
+      const projectName = String(body.projectName || '').trim();
+      const projectLocation = String(body.projectLocation || '').trim();
+      const projectType = String(body.projectType || 'Menengah').trim();
+      const totalUnit = Math.max(0, Math.round(Number(body.totalUnit || 0)));
+      const gpsCoord = String(body.gpsCoord || '').trim();
+      if (!devName || !ownerName || !ownerPhone || !projectName || !projectLocation) {
+        sendJson(res, 400, { ok: false, error: 'Nama Developer, Owner, No. WA, Nama Proyek, dan Lokasi wajib diisi.' });
+        return;
+      }
+
+      const tenantId = generateUniqueTenantId(devName);
+      const projectId = await generateUniqueSlug(projectName);
+      const phoneSlug = ownerPhone.replace(/\D/g, '').slice(-8) || Date.now().toString(36);
+      const rawOwnerEmail = String(body.ownerEmail || '').trim().toLowerCase();
+      const ownerEmail = rawOwnerEmail && rawOwnerEmail.includes('@')
+        ? rawOwnerEmail
+        : `owner.${phoneSlug}@${tenantId.replace(/_/g, '')}.dsos.id`;
+      const tempPassword = `Dsos#${crypto.randomBytes(4).toString('hex')}`;
+      const passwordHash = hashPassword(tempPassword);
+      const clusterCoords = gpsCoord
+        ? [{ namaCluster: 'Cluster Utama', koordinat: gpsCoord }]
+        : [];
+
+      await sql.begin(async (tx) => {
+        await tx`
+          INSERT INTO sales_os.tenants (tenant_id, company_name, plan_code, status, is_trial, owner_email, plan_expires_at)
+          VALUES (${tenantId}, ${devName}, 'gold', 'DEMO', true, ${ownerEmail}, NOW() + INTERVAL '14 days')
+        `;
+        await tx`
+          INSERT INTO sales_os.projects_registry (
+            tenant_id, project_id, slug, project_name, developer_name, city, location_label, project_type, total_units, cluster_coords
+          ) VALUES (
+            ${tenantId}, ${projectId}, ${projectId}, ${projectName}, ${devName},
+            ${projectLocation}, ${projectLocation}, ${projectType}, ${totalUnit},
+            ${JSON.stringify(clusterCoords)}::jsonb
+          )
+        `;
+        await tx`
+          INSERT INTO sales_os.app_users (email, name, phone, role, tenant_id, project_id, password_hash, is_active)
+          VALUES (${ownerEmail}, ${ownerName}, ${ownerPhone}, 'DIREKSI', ${tenantId}, ${projectId}, ${passwordHash}, true)
+          ON CONFLICT (email) DO NOTHING
+        `;
+      });
+
+      await fs.mkdir(getIsolatedStorageDir(tenantId, projectId), { recursive: true }).catch(() => {});
+      await recordAuditLog({
+        tenantId,
+        actorEmail: user.email,
+        actorName: user.name,
+        actorRole: user.role,
+        action: 'CREATE',
+        targetEntity: 'TENANT_PRESEED',
+        targetId: tenantId,
+        afterData: { devName, projectName, ownerEmail, projectId, totalUnit },
+      });
+
+      sendJson(res, 201, {
+        ok: true,
+        tenantId,
+        projectId,
+        slug: projectId,
+        ownerEmail,
+        tempPassword,
+      });
+      return;
+    }
+
     // F44: DEDUPLIKASI & MERGE LEAD GANDA (SM / ADMIN)
     if (pathname === '/api/leads/duplicates' && req.method === 'GET') {
       const rows = await sql`
