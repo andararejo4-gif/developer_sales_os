@@ -15141,7 +15141,7 @@ const server = http.createServer(async (req, res) => {
       }
       const [tenantsRows, projectsRows, usersRows] = await Promise.all([
         sql`
-          SELECT tenant_id, company_name, plan_code, status, owner_email, created_at
+          SELECT tenant_id, company_name, plan_code, status, COALESCE(is_trial, false) AS is_trial, owner_email, created_at
           FROM sales_os.tenants
           ORDER BY created_at ASC
         `,
@@ -15178,10 +15178,10 @@ const server = http.createServer(async (req, res) => {
         return 'Diamond';
       };
 
-      const toStatus = (st: unknown): 'AKTIF' | 'DEMO' | 'SUSPENDED' => {
+      const toStatus = (st: unknown, isTrial?: boolean): 'AKTIF' | 'DEMO' | 'SUSPENDED' => {
         const up = String(st || '').toUpperCase();
         if (up === 'SUSPENDED' || up === 'INACTIVE') return 'SUSPENDED';
-        if (up === 'TRIAL' || up === 'DEMO') return 'DEMO';
+        if (up === 'TRIAL' || up === 'DEMO' || isTrial) return 'DEMO';
         return 'AKTIF';
       };
 
@@ -15247,7 +15247,7 @@ const server = http.createServer(async (req, res) => {
           ownerPhone: String(ownerUser?.phone || '-'),
           ownerEmail: String(t.owner_email || ownerUser?.email || '-'),
           plan: toPlan(t.plan_code),
-          status: toStatus(t.status),
+          status: toStatus(t.status, Boolean(t.is_trial)),
           waGatewayStatus: 'CONNECTED' as const,
           projects: mappedProjects,
         };
@@ -15328,7 +15328,7 @@ const server = http.createServer(async (req, res) => {
       await sql.begin(async (tx) => {
         await tx`
           INSERT INTO sales_os.tenants (tenant_id, company_name, plan_code, status, is_trial, owner_email, plan_expires_at)
-          VALUES (${tenantId}, ${devName}, 'gold', 'DEMO', true, ${ownerEmail}, NOW() + INTERVAL '14 days')
+          VALUES (${tenantId}, ${devName}, 'gold', 'ACTIVE', true, ${ownerEmail}, NOW() + INTERVAL '14 days')
         `;
         await tx`
           INSERT INTO sales_os.projects_registry (
