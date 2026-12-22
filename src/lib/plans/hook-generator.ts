@@ -13,7 +13,7 @@ import { PlanCode } from './features-catalog';
 export interface PlanPricingState {
   code: PlanCode;
   name: string;
-  price: number; // e.g. 4900000, 12900000, 39900000
+  price: number; // e.g. 4900000, 9900000, 19900000
   periodMonths: number; // 3 bulan kalender
   projects: number;
   users: number;
@@ -35,7 +35,7 @@ export const CURRENT_PLANS_STATE: Record<PlanCode, PlanPricingState> = {
   platinum: {
     code: 'platinum',
     name: 'Platinum',
-    price: 12900000,
+    price: 9900000,
     periodMonths: 3,
     projects: 3,
     users: 20,
@@ -45,7 +45,7 @@ export const CURRENT_PLANS_STATE: Record<PlanCode, PlanPricingState> = {
   diamond: {
     code: 'diamond',
     name: 'Diamond',
-    price: 39900000,
+    price: 19900000,
     periodMonths: 3,
     projects: 10,
     users: 75,

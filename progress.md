@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-455 | 2026-12-22 | Samakan Harga Paket Landing Page dengan Billing (`4,9jt / 9,9jt / 19,9jt`)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/lib/plans/plans-config.ts`, `src/lib/plans/hook-generator.ts`, `tests/plans-config.test.ts`
+- Alasan/keputusan: Landing page masih menampilkan harga usulan lama (`Rp 12.900.000` Platinum & `Rp 39.900.000` Diamond), sedangkan `/daftar`, `/transaksi`, dan `PLAN_CATALOG_CONFIG` backend memakai `Rp 4.900.000` (Gold), `Rp 9.900.000` (Platinum), dan `Rp 19.900.000` (Diamond). Menyamakan seluruh harga pada `PLANS_CONFIG`, `CURRENT_PLANS_STATE`, dan unit test terkait.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun test tests/plans-config.test.ts` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy frontend jika diminta.
+
 ## P-454 | 2026-12-22 | Sambungkan Dropdown Proyek Default di Kelola User ke Data Real Tenant
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

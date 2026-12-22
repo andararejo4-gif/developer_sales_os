@@ -11,19 +11,19 @@ describe('Config-Driven Plans & Feature Flags (Blueprint v1.2)', () => {
     expect(gold.price_status).toBe('usulan');
     expect(gold.billing_period).toBe('3_bulan_kalender');
 
-    expect(plat.price).toBe(12900000);
+    expect(plat.price).toBe(9900000);
     expect(plat.price_status).toBe('usulan');
 
-    expect(diam.price).toBe(39900000);
+    expect(diam.price).toBe(19900000);
     expect(diam.price_status).toBe('usulan');
     expect(diam.max_active_projects).toBe(10);
     expect(diam.max_sales_users).toBe(75);
 
     expect(getPlanDisplayPrice(gold)).toBe('Rp 4.900.000');
     expect(getPlanDisplayPrice(gold)).not.toContain('/ 3 Bulan');
-    expect(getPlanDisplayPrice(plat)).toBe('Rp 12.900.000');
+    expect(getPlanDisplayPrice(plat)).toBe('Rp 9.900.000');
     expect(getPlanDisplayPrice(plat)).not.toContain('/ 3 Bulan');
-    expect(getPlanDisplayPrice(diam)).toBe('Rp 39.900.000');
+    expect(getPlanDisplayPrice(diam)).toBe('Rp 19.900.000');
     expect(getPlanDisplayPrice(diam)).not.toContain('/ 3 Bulan');
   });
 
