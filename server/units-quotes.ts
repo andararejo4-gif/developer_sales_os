@@ -232,6 +232,21 @@ export async function transitionUnitStatus(params: {
   });
 }
 
+function validateAndClampQuoteParam(
+  value: number | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+  fieldName: string,
+  requirePositive = false
+): number {
+  if (value === undefined) return fallback;
+  if (typeof value !== 'number' || !Number.isFinite(value) || (requirePositive && value <= 0)) {
+    throw new Error(`INVALID_QUOTE_PARAM: ${fieldName} harus angka finite${requirePositive ? ' positif' : ''} (${min}-${max}).`);
+  }
+  return Math.min(Math.max(value, min), max);
+}
+
 export function calculateDeterministicQuote(params: {
   priceCash: number;
   priceKpr: number;
@@ -243,6 +258,17 @@ export function calculateDeterministicQuote(params: {
   tenorYears?: number;
   interestRateAnnual?: number;
 }) {
+  // Validasi awal agar NaN/Infinity/non-positif ditolak pada semua skema
+  if (params.dpPercent !== undefined) {
+    validateAndClampQuoteParam(params.dpPercent, 30, 5, 100, 'dpPercent');
+  }
+  if (params.interestRateAnnual !== undefined) {
+    validateAndClampQuoteParam(params.interestRateAnnual, 6.5, 1, 30, 'interestRateAnnual');
+  }
+  if (params.tenorYears !== undefined) {
+    validateAndClampQuoteParam(params.tenorYears, 15, 1, 30, 'tenorYears', true);
+  }
+
   // Pricelist Desember 2026: harga belum PPN; BPHTB, PPJB, AJB ditanggung developer.
   const unknownComponents = [
     'PPN (harga di pricelist belum termasuk PPN)',
@@ -265,7 +291,7 @@ export function calculateDeterministicQuote(params: {
   if (params.scheme === 'CT12' || params.scheme === 'CT24') {
     const months = params.scheme === 'CT12' ? 12 : 24;
     const price = (params.scheme === 'CT12' ? params.priceCt12 : params.priceCt24) || params.priceCash;
-    const dpPct = params.dpPercent ?? 40;
+    const dpPct = validateAndClampQuoteParam(params.dpPercent, 40, 5, 100, 'dpPercent');
     const dpAmount = Math.round((price * dpPct) / 100);
     const principal = Math.max(0, price - dpAmount);
     const monthly = Math.round(principal / months);
@@ -282,10 +308,10 @@ export function calculateDeterministicQuote(params: {
   }
 
   // KPR
-  const dpPct = params.dpPercent ?? 30;
-  const tenorYears = Math.min(Math.max(params.tenorYears ?? 15, 5), 25);
-  const tenorMonths = tenorYears * 12;
-  const annualRate = params.interestRateAnnual ?? 6.5;
+  const dpPct = validateAndClampQuoteParam(params.dpPercent, 30, 5, 100, 'dpPercent');
+  const tenorYears = validateAndClampQuoteParam(params.tenorYears, 15, 1, 30, 'tenorYears', true);
+  const tenorMonths = Math.round(tenorYears * 12);
+  const annualRate = validateAndClampQuoteParam(params.interestRateAnnual, 6.5, 1, 30, 'interestRateAnnual');
   const dpAmount = Math.round((params.priceKpr * dpPct) / 100);
   const principal = Math.max(0, params.priceKpr - dpAmount);
   const monthlyRate = annualRate / 100 / 12;

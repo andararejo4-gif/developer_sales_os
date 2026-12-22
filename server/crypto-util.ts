@@ -26,9 +26,14 @@ export function decryptText(cipherPayload: string): string {
   const parts = cipherPayload.split('.');
   if (parts.length !== 3) throw new Error('Format payload terenkripsi tidak valid');
   const [ivB64, tagB64, dataB64] = parts;
+  const iv = Buffer.from(ivB64, 'base64');
+  const tag = Buffer.from(tagB64, 'base64');
+  if (iv.length !== 12 || tag.length !== 16) {
+    throw new Error('IV atau authentication tag AES-GCM tidak valid');
+  }
   const key = getKey();
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64'));
-  decipher.setAuthTag(Buffer.from(tagB64, 'base64'));
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
+  decipher.setAuthTag(tag);
   const decrypted = Buffer.concat([
     decipher.update(Buffer.from(dataB64, 'base64')),
     decipher.final(),

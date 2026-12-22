@@ -9,18 +9,22 @@ export function isLandownerRole(role: RoleKey): boolean {
 const LANDOWNER_ALLOWED_GET_PREFIXES = [
   '/api/v2/kso/',
   '/api/profile',
-  '/api/tenant/projects',
 ];
+const LANDOWNER_ALLOWED_EXACT_GET = new Set([
+  '/api/tenant/projects',
+  '/api/auth/me',
+]);
 
 /**
  * RBAC ketat untuk ROLE LANDOWNER (F91-F93):
- * Hanya mengizinkan GET pada portal KSO & profil, serta POST /api/auth/logout.
- * Seluruh endpoint mutasi (POST/PUT/PATCH/DELETE) ditolak dengan HTTP 403 Forbidden.
+ * Hanya mengizinkan GET pada portal KSO, profil, dan daftar proyek KSO (exact match, bukan /documents atau /pipeline-stages),
+ * serta POST /api/auth/logout. Seluruh endpoint mutasi ditolak dengan HTTP 403 Forbidden.
  */
 export function isLandownerRequestAllowed(role: RoleKey, pathname: string, method = 'GET'): boolean {
   if (!isLandownerRole(role)) return true;
   if (method === 'POST' && pathname === '/api/auth/logout') return true;
   if (method !== 'GET') return false;
+  if (LANDOWNER_ALLOWED_EXACT_GET.has(pathname)) return true;
   return LANDOWNER_ALLOWED_GET_PREFIXES.some((prefix) => pathname.startsWith(prefix));
 }
 
@@ -473,11 +477,13 @@ export async function getKsoProjectSiteplan(params: {
       SELECT unit_code, applicant_name, target_bank, status, updated_at
       FROM sales_os.bank_applications
       WHERE tenant_id = ${params.tenantId}
+        AND (project_id = ${params.projectId} OR project_id IS NULL)
     `,
     sql`
       SELECT id, full_name, unit_interest, stage, payment_scheme, owner_se_name
       FROM sales_os.pipeline_leads
       WHERE tenant_id = ${params.tenantId}
+        AND project_id = ${params.projectId}
       ORDER BY updated_at DESC NULLS LAST, created_at DESC
     `.catch(() => []),
   ]);
@@ -677,7 +683,7 @@ export async function getKsoProjectLegalMilestones(params: {
 
 export async function upsertKsoAgreement(input: KsoAgreementInput) {
   const userRows = await sql`
-    SELECT id, role FROM sales_os.app_users
+    SELECT id, role, tenant_id FROM sales_os.app_users
     WHERE LOWER(email) = LOWER(${input.landownerEmail})
     LIMIT 1
   `;
@@ -699,8 +705,11 @@ export async function upsertKsoAgreement(input: KsoAgreementInput) {
     `;
     landownerUserId = String(inserted[0].id);
     accountCreated = true;
-  } else if (String(userRows[0].role) !== 'LANDOWNER') {
-    throw new Error('Email sudah terdaftar dengan role lain. Gunakan email lain untuk akun Pemilik Lahan.');
+  } else if (
+    String(userRows[0].tenant_id || '') !== input.tenantId ||
+    String(userRows[0].role) !== 'LANDOWNER'
+  ) {
+    throw new Error('Email tidak dapat digunakan untuk akun Pemilik Lahan pada tenant ini. Gunakan email lain.');
   }
   const rawRules = input.deductionRules || {};
   const rules = {
@@ -889,6 +898,15 @@ export async function upsertKsoUnitAllocation(params: {
   unitCode: string;
   allocationOwner: 'DEVELOPER' | 'LANDOWNER';
 }) {
+  // Verifikasi kepemilikan agreement_id terhadap tenantId (SEC-005)
+  const agCheck = await sql`
+    SELECT id FROM sales_os.kso_agreements
+    WHERE id = ${params.agreementId}::uuid AND tenant_id = ${params.tenantId}
+    LIMIT 1
+  `;
+  if (!agCheck[0]) {
+    throw new Error('Kontrak KSO tidak ditemukan untuk tenant ini.');
+  }
   const owner = params.allocationOwner === 'LANDOWNER' ? 'LANDOWNER' : 'DEVELOPER';
   const rows = await sql`
     INSERT INTO sales_os.kso_unit_allocations (
@@ -899,6 +917,7 @@ export async function upsertKsoUnitAllocation(params: {
     ON CONFLICT (agreement_id, unit_code) DO UPDATE SET
       allocation_owner = EXCLUDED.allocation_owner,
       updated_at = NOW()
+    WHERE sales_os.kso_unit_allocations.tenant_id = ${params.tenantId}
     RETURNING *
   `;
   return rows[0];
@@ -932,74 +951,6 @@ export async function upsertKsoLegalMilestone(params: {
       document_url = EXCLUDED.document_url,
       document_name = EXCLUDED.document_name,
       updated_by = EXCLUDED.updated_by,
-      updated_at = NOW()
-    RETURNING *
-  `;
-  return rows[0];
-}
-
-export async function revertKsoSettlement(params: {
-  tenantId: string;
-  settlementId: string;
-}) {
-  const deletedRows = await sql`
-    DELETE FROM sales_os.kso_settlements
-    WHERE id = ${params.settlementId}::uuid AND tenant_id = ${params.tenantId}
-    RETURNING *
-  `;
-  const deleted = deletedRows[0];
-  if (!deleted) {
-    throw new Error('Mutasi bagi hasil KSO tidak ditemukan atau sudah dibatalkan.');
-  }
-
-  const projectId = String(deleted.project_id || '');
-  const unitCode = String(deleted.unit_code || '').trim();
-  let nextUnitStatus: 'AVAILABLE' | 'BOOKING' | 'SOLD' = 'AVAILABLE';
-
-  if (projectId && unitCode && unitCode !== '-') {
-    const remaining = await sql`
-      SELECT payment_milestone, disbursement_status
-      FROM sales_os.kso_settlements
-      WHERE tenant_id = ${params.tenantId}
-        AND project_id = ${projectId}
-        AND LOWER(unit_code) = LOWER(${unitCode})
-    `;
-    if (remaining.length > 0) {
-      const hasSold = remaining.some(
-        (r: any) =>
-          String(r.payment_milestone) === 'KPR_DISBURSEMENT' ||
-          String(r.disbursement_status) === 'PAID',
-      );
-      nextUnitStatus = hasSold ? 'SOLD' : 'BOOKING';
-    }
-    await sql`
-      UPDATE sales_os.project_units
-      SET status = ${nextUnitStatus}, updated_at = NOW()
-      WHERE tenant_id = ${params.tenantId}
-        AND project_id = ${projectId}
-        AND LOWER(unit_code) = LOWER(${unitCode})
-    `;
-  }
-
-  return { deleted, nextUnitStatus };
-}
-
-export async function upsertKsoUnitAllocation(params: {
-  tenantId: string;
-  agreementId: string;
-  projectId: string;
-  unitCode: string;
-  allocationOwner: 'DEVELOPER' | 'LANDOWNER';
-}) {
-  const owner = params.allocationOwner === 'LANDOWNER' ? 'LANDOWNER' : 'DEVELOPER';
-  const rows = await sql`
-    INSERT INTO sales_os.kso_unit_allocations (
-      tenant_id, agreement_id, project_id, unit_code, allocation_owner
-    ) VALUES (
-      ${params.tenantId}, ${params.agreementId}::uuid, ${params.projectId}, ${params.unitCode}, ${owner}
-    )
-    ON CONFLICT (agreement_id, unit_code) DO UPDATE SET
-      allocation_owner = EXCLUDED.allocation_owner,
       updated_at = NOW()
     RETURNING *
   `;

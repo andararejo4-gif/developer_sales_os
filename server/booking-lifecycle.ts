@@ -505,50 +505,70 @@ export async function verifyPaymentScheduleItem(params: {
     return { ok: false, error: 'Hanya peran ADMIN atau KEUANGAN yang diizinkan memvalidasi pembayaran.' };
   }
 
-  const existingRows = await sql`
-    SELECT * FROM sales_os.payment_schedules
-    WHERE tenant_id = ${params.tenantId} AND id = ${params.scheduleId}::uuid
-    LIMIT 1
-  `;
-  const existing = existingRows[0];
-  if (!existing) {
-    return { ok: false, error: 'Jadwal pembayaran tidak ditemukan untuk tenant ini.' };
-  }
-
-  const nextPaid =
-    params.decision === 'TERVERIFIKASI'
-      ? Math.max(0, Math.round(Number(params.paidAmountIdr ?? existing.amount_idr ?? 0)))
-      : 0;
   const rejectReason = params.decision === 'PERLU_DICEK_ULANG' ? String(params.rejectReason || '').trim() : null;
   if (params.decision === 'PERLU_DICEK_ULANG' && !rejectReason) {
     return { ok: false, error: 'Alasan wajib diisi saat menandai pembayaran perlu dicek ulang.' };
   }
 
-  const updated = await sql`
-    UPDATE sales_os.payment_schedules
-    SET status = ${params.decision},
-        paid_amount_idr = ${nextPaid},
-        verified_by = ${params.actorEmail},
-        verified_at = NOW(),
-        reject_reason = ${rejectReason},
-        note = COALESCE(NULLIF(${String(params.note || '').trim()}, ''), note),
-        updated_at = NOW()
-    WHERE tenant_id = ${params.tenantId} AND id = ${params.scheduleId}::uuid
-    RETURNING *
-  `;
+  return sql.begin(async (tx: any) => {
+    const existingRows = await tx`
+      SELECT * FROM sales_os.payment_schedules
+      WHERE tenant_id = ${params.tenantId} AND id = ${params.scheduleId}::uuid
+      FOR UPDATE
+    `;
+    const existing = existingRows[0];
+    if (!existing) {
+      return { ok: false, error: 'Jadwal pembayaran tidak ditemukan untuk tenant ini.' };
+    }
 
-  await sql`
-    INSERT INTO sales_os.business_audit_log (
-      tenant_id, actor_email, actor_role, action, resource_type, resource_id, reason, before_json, after_json
-    ) VALUES (
-      ${params.tenantId}, ${params.actorEmail}, ${params.actorRole},
-      ${params.decision === 'TERVERIFIKASI' ? 'PAYMENT_VERIFIED' : 'PAYMENT_FLAGGED_RECHECK'},
-      'payment_schedule', ${params.scheduleId},
-      ${rejectReason || 'Validasi mutasi pembayaran manual'},
-      ${sql.json({ status: existing.status, paid_amount_idr: existing.paid_amount_idr })},
-      ${sql.json({ status: params.decision, paid_amount_idr: nextPaid })}
-    )
-  `;
+    const bookingRows = await tx`
+      SELECT id, status FROM sales_os.bookings
+      WHERE tenant_id = ${params.tenantId} AND id = ${existing.booking_id}::uuid
+      FOR UPDATE
+    `;
+    const booking = bookingRows[0];
+    if (!booking) {
+      return { ok: false, error: 'Booking terkait jadwal pembayaran tidak ditemukan.' };
+    }
+    if (String(booking.status || '').toUpperCase() === 'CANCELLED') {
+      return { ok: false, error: 'Booking sudah dibatalkan (CANCELLED); jadwal pembayaran tidak dapat diverifikasi.' };
+    }
+    if (String(existing.status || '').toUpperCase() === 'TERVERIFIKASI') {
+      return { ok: false, error: 'Jadwal pembayaran sudah TERVERIFIKASI dan tidak dapat diubah kembali.' };
+    }
 
-  return { ok: true, schedule: updated[0] as Record<string, unknown> };
+    const rawPaid = params.paidAmountIdr ?? existing.amount_idr ?? 0;
+    const nextPaid =
+      params.decision === 'TERVERIFIKASI'
+        ? Math.max(0, Math.round(Number.isFinite(Number(rawPaid)) ? Number(rawPaid) : 0))
+        : 0;
+
+    const updated = await tx`
+      UPDATE sales_os.payment_schedules
+      SET status = ${params.decision},
+          paid_amount_idr = ${nextPaid},
+          verified_by = ${params.actorEmail},
+          verified_at = NOW(),
+          reject_reason = ${rejectReason},
+          note = COALESCE(NULLIF(${String(params.note || '').trim()}, ''), note),
+          updated_at = NOW()
+      WHERE tenant_id = ${params.tenantId} AND id = ${params.scheduleId}::uuid
+      RETURNING *
+    `;
+
+    await tx`
+      INSERT INTO sales_os.business_audit_log (
+        tenant_id, actor_email, actor_role, action, resource_type, resource_id, reason, before_json, after_json
+      ) VALUES (
+        ${params.tenantId}, ${params.actorEmail}, ${params.actorRole},
+        ${params.decision === 'TERVERIFIKASI' ? 'PAYMENT_VERIFIED' : 'PAYMENT_FLAGGED_RECHECK'},
+        'payment_schedule', ${params.scheduleId},
+        ${rejectReason || 'Validasi mutasi pembayaran manual'},
+        ${JSON.stringify({ status: existing.status, paid_amount_idr: existing.paid_amount_idr })}::jsonb,
+        ${JSON.stringify({ status: params.decision, paid_amount_idr: nextPaid })}::jsonb
+      )
+    `;
+
+    return { ok: true, schedule: updated[0] as Record<string, unknown> };
+  });
 }

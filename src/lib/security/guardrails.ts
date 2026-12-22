@@ -19,8 +19,98 @@ export function maskPiiForLogs(input: string): string {
     .replace(/(Bearer\s+)[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+\.[A-Za-z0-9\-_]+/gi, '$1[REDACTED_JWT]');
 }
 
+function isBlockedIpv4(host: string): boolean {
+  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
+  if (!ipv4) return false;
+  const [a, b, c, d] = [Number(ipv4[1]), Number(ipv4[2]), Number(ipv4[3]), Number(ipv4[4])];
+  if (a > 255 || b > 255 || c > 255 || d > 255) return true;
+  return (
+    a === 0 ||
+    a === 10 ||
+    a === 127 ||
+    (a === 100 && b >= 64 && b <= 127) || // CGNAT 100.64.0.0/10
+    (a === 169 && b === 254) || // Link-local
+    (a === 172 && b >= 16 && b <= 31) || // RFC1918
+    (a === 192 && b === 168) // RFC1918
+  );
+}
+
+function parseIpv6Groups(raw: string): number[] | null {
+  const cleaned = raw.split('%')[0].toLowerCase();
+  if (!cleaned.includes(':')) return null;
+
+  // Handle embedded IPv4 suffix (e.g. ::ffff:127.0.0.1)
+  let normalized = cleaned;
+  const lastColon = cleaned.lastIndexOf(':');
+  const tail = cleaned.slice(lastColon + 1);
+  if (tail.includes('.')) {
+    const m = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(tail);
+    if (!m) return null;
+    const octets = [Number(m[1]), Number(m[2]), Number(m[3]), Number(m[4])];
+    if (octets.some((o) => o > 255)) return null;
+    const hi = ((octets[0] << 8) | octets[1]).toString(16);
+    const lo = ((octets[2] << 8) | octets[3]).toString(16);
+    normalized = `${cleaned.slice(0, lastColon + 1)}${hi}:${lo}`;
+  }
+
+  const halves = normalized.split('::');
+  if (halves.length > 2) return null;
+
+  const parsePart = (part: string): number[] | null => {
+    if (!part) return [];
+    const tokens = part.split(':');
+    const out: number[] = [];
+    for (const tok of tokens) {
+      if (!/^[0-9a-f]{1,4}$/.test(tok)) return null;
+      out.push(parseInt(tok, 16));
+    }
+    return out;
+  };
+
+  const left = parsePart(halves[0]);
+  const right = halves.length === 2 ? parsePart(halves[1]) : [];
+  if (!left || !right) return null;
+
+  if (halves.length === 1) {
+    return left.length === 8 ? left : null;
+  }
+  const missing = 8 - (left.length + right.length);
+  if (missing < 1) return null;
+  return [...left, ...new Array<number>(missing).fill(0), ...right];
+}
+
+function isBlockedIpv6(bareHost: string): boolean {
+  if (!bareHost.includes(':')) return false;
+  const lower = bareHost.toLowerCase();
+  if (lower === '::1' || lower === '::' || lower.startsWith('::ffff:')) {
+    return true;
+  }
+  const groups = parseIpv6Groups(lower);
+  if (!groups) return true; // Reject malformed IPv6 literals defensively
+
+  const isZeroPrefix5 =
+    groups[0] === 0 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0 && groups[4] === 0;
+  // Unspecified (::) and Loopback (::1 / 0:0:0:0:0:0:0:1)
+  if (isZeroPrefix5 && groups[5] === 0 && groups[6] === 0 && (groups[7] === 0 || groups[7] === 1)) {
+    return true;
+  }
+  // IPv4-mapped IPv6 (::ffff:0:0/96)
+  if (isZeroPrefix5 && groups[5] === 0xffff) {
+    return true;
+  }
+  // ULA fc00::/7 (fc00:: - fdff::)
+  if ((groups[0] & 0xfe00) === 0xfc00) {
+    return true;
+  }
+  // Link-local fe80::/10 (fe80:: - febf::)
+  if ((groups[0] & 0xffc0) === 0xfe80) {
+    return true;
+  }
+  return false;
+}
+
 /**
- * SEC-08: Validasi URL eksternal anti-SSRF
+ * SEC-08 / SEC-040: Validasi URL eksternal anti-SSRF
  */
 export function validateSafeExternalUrl(rawUrl: string): { safe: boolean; reason?: string } {
   let parsed: URL;
@@ -35,30 +125,28 @@ export function validateSafeExternalUrl(rawUrl: string): { safe: boolean; reason
   }
 
   const host = parsed.hostname.toLowerCase();
+  const bareHost = host.startsWith('[') && host.endsWith(']') ? host.slice(1, -1) : host;
+
   if (
-    host === 'localhost' ||
-    host === '::1' ||
-    host === '[::1]' ||
-    host.endsWith('.local') ||
-    host.endsWith('.internal')
+    bareHost === 'localhost' ||
+    bareHost === '0.0.0.0' ||
+    bareHost === '::1' ||
+    bareHost === '0:0:0:0:0:0:0:1' ||
+    bareHost.endsWith('.localhost') ||
+    bareHost.endsWith('.local') ||
+    bareHost.endsWith('.internal')
   ) {
     return { safe: false, reason: 'INTERNAL_HOST_BLOCKED' };
   }
 
-  // Cek IPv4 privat & link-local (127.x, 10.x, 169.254.x, 192.168.x, 172.16-31.x, 0.0.0.0)
-  const ipv4 = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(host);
-  if (ipv4) {
-    const [a, b] = [Number(ipv4[1]), Number(ipv4[2])];
-    if (
-      a === 0 ||
-      a === 10 ||
-      a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 192 && b === 168) ||
-      (a === 172 && b >= 16 && b <= 31)
-    ) {
-      return { safe: false, reason: 'PRIVATE_IP_BLOCKED' };
-    }
+  // Cek IPv4 privat, CGNAT, link-local, loopback & 0.0.0.0/8
+  if (isBlockedIpv4(bareHost)) {
+    return { safe: false, reason: 'PRIVATE_IP_BLOCKED' };
+  }
+
+  // Cek IPv6 loopback, unspecified, IPv4-mapped (::ffff:*), ULA (fc00::/7), link-local (fe80::/10)
+  if (isBlockedIpv6(bareHost)) {
+    return { safe: false, reason: 'PRIVATE_IPV6_BLOCKED' };
   }
 
   return { safe: true };

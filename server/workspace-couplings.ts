@@ -100,6 +100,7 @@ export async function propagateTruthChangeToWorkspaceAssets(params: {
   projectId: string;
   reason: string;
   actorEmail: string;
+  actorRole?: string;
 }) {
   const updated = await sql`
     UPDATE sales_os.tenant_workspace_items
@@ -115,11 +116,12 @@ export async function propagateTruthChangeToWorkspaceAssets(params: {
   await appendAuditLog({
     tenantId: params.tenantId,
     actorEmail: params.actorEmail,
-    actorRole: 'ADMIN',
+    actorRole: String(params.actorRole || '').trim() || 'ADMIN',
     action: 'PROPAGATE_STALE_ASSETS',
     resourceType: 'project_truth',
     resourceId: params.projectId,
-    payload: { affectedCount: updated.length, reason: params.reason },
+    reason: params.reason,
+    after: { affectedCount: updated.length, reason: params.reason },
   });
   return updated;
 }

@@ -574,6 +574,24 @@ export async function createOnboardingCheckout(params: {
     };
   }
 
+  if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+    return { ok: false, error: 'Format email pemilik tidak valid.' };
+  }
+  if (!params.ownerPassword || params.ownerPassword.trim().length < 8) {
+    return { ok: false, error: 'Kata sandi pemilik minimal 8 karakter.' };
+  }
+
+  // Cegah Account Takeover: tolak jika email sudah terdaftar di akun lain
+  const existingOwner = await sql`
+    SELECT id FROM sales_os.app_users WHERE LOWER(email) = ${cleanEmail} LIMIT 1
+  `;
+  if (existingOwner.length > 0) {
+    return {
+      ok: false,
+      error: 'Email tersebut sudah terdaftar pada akun lain. Gunakan email baru atau login dengan akun yang ada.',
+    };
+  }
+
   // Jika sudah ada invoice PENDING sebelumnya untuk sesi ini, pakai ulang agar tidak duplikat
   if (sess.status === 'INVOICED' && sess.invoice_no) {
     const existingInv = await sql`
@@ -695,7 +713,14 @@ export async function finalizeOnboardingAfterPayment(invoiceNo: string) {
   const projectId = String(sess.slug);
   const cleanEmail = String(pending.ownerEmail || inv.created_by || '').trim().toLowerCase();
   const ownerName = String(pending.ownerName || inv.customer_name || 'Admin IT Tim').trim();
-  const passwordHash = pending.passwordHash || hashPassword('Andara2026!');
+  const passwordHash = pending.passwordHash;
+  if (!passwordHash) {
+    return {
+      ok: false,
+      paid: true,
+      error: 'Data kredensial onboarding tidak lengkap. Hubungi tim support untuk aktivasi manual.',
+    };
+  }
   const loveLetterPoints = pending.loveLetterPoints || sess.love_letter_points || [];
   const clusterCoords = pending.clusterCoords || sess.cluster_coords || [];
   const verifiedUnits = (pending.verifiedUnits || sess.extracted_units || []) as OnboardingExtractedUnit[];
@@ -728,16 +753,24 @@ export async function finalizeOnboardingAfterPayment(invoiceNo: string) {
     actorRole: 'SYSTEM',
   }).catch(() => {});
 
-  await sql`
+  const insertedUser = await sql`
     INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
     VALUES (${cleanEmail}, ${ownerName}, 'IT', ${tenantId}, ${projectId}, ${passwordHash}, true)
-    ON CONFLICT (email) DO UPDATE SET
-      tenant_id = EXCLUDED.tenant_id,
-      project_id = EXCLUDED.project_id,
-      password_hash = EXCLUDED.password_hash,
-      role = 'IT',
-      is_active = true
+    ON CONFLICT (email) DO NOTHING
+    RETURNING email, tenant_id
   `;
+  if (insertedUser.length === 0) {
+    const existingAccount = await sql`
+      SELECT tenant_id FROM sales_os.app_users WHERE LOWER(email) = LOWER(${cleanEmail}) LIMIT 1
+    `;
+    if (existingAccount[0] && String(existingAccount[0].tenant_id) !== tenantId) {
+      return {
+        ok: false,
+        paid: true,
+        error: 'Email sudah digunakan oleh akun lain sehingga aktivasi dibatalkan demi keamanan. Hubungi support untuk penyesuaian.',
+      };
+    }
+  }
 
   for (const u of verifiedUnits) {
     await sql`

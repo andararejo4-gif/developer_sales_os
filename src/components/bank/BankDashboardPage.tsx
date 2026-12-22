@@ -613,10 +613,31 @@ export const BankDashboardPage: React.FC = () => {
             </div>
             <div className="relative bg-[#FAF7F2] border border-warmborder rounded-xl p-4 min-h-[280px] flex items-center justify-center overflow-hidden">
               {viewerDoc.fileDataUrl ? (
-                viewerDoc.fileDataUrl.startsWith('data:image/') ? (
+                /^data:image\/(?:png|jpeg|jpg|webp|gif);/i.test(viewerDoc.fileDataUrl) ? (
                   <img src={viewerDoc.fileDataUrl} alt={viewerDoc.fileName} className="max-h-[60vh] object-contain" />
+                ) : viewerDoc.fileDataUrl.startsWith('data:application/pdf') ? (
+                  <iframe
+                    src={viewerDoc.fileDataUrl}
+                    title={viewerDoc.fileName}
+                    sandbox="allow-downloads"
+                    className="w-full h-[60vh] rounded-lg"
+                  />
                 ) : (
-                  <iframe src={viewerDoc.fileDataUrl} title={viewerDoc.fileName} className="w-full h-[60vh] rounded-lg" />
+                  <div className="text-xs text-warmmuted text-center space-y-3 max-w-sm">
+                    <p>
+                      Format berkas <strong>{viewerDoc.fileName}</strong> tidak ditampilkan langsung demi keamanan
+                      pratinjau. Gunakan tombol unduh di bawah untuk memeriksa berkas secara lokal.
+                    </p>
+                    {viewerDoc.fileDataUrl.startsWith('data:') && (
+                      <a
+                        href={viewerDoc.fileDataUrl}
+                        download={viewerDoc.fileName}
+                        className="inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-espresso text-white font-bold hover:bg-espresso/90"
+                      >
+                        Unduh Dokumen ({viewerDoc.fileName})
+                      </a>
+                    )}
+                  </div>
                 )
               ) : (
                 <div className="text-xs text-warmmuted text-center">

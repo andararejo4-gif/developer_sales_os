@@ -83,6 +83,31 @@ export async function setTenantBankFavorite(
   `;
 }
 
+export function isBankRole(role: RoleKey): boolean {
+  return role === 'BANK_ADMIN' || role === 'BANK_STAFF';
+}
+
+const BANK_ALLOWED_EXACT_ROUTES = new Set([
+  'GET /api/auth/me',
+  'POST /api/auth/logout',
+  'GET /api/profile',
+  'PATCH /api/profile',
+  'POST /api/profile/password',
+  'POST /api/profile/totp/setup',
+  'POST /api/profile/totp/enable',
+  'POST /api/profile/totp/disable',
+]);
+
+/**
+ * Default-deny boundary guard untuk akun portal bank (BANK_ADMIN / BANK_STAFF).
+ * Memastikan akun bank tidak pernah bisa mengakses endpoint internal developer.
+ */
+export function isBankRequestAllowed(role: RoleKey, pathname: string, method = 'GET'): boolean {
+  if (!isBankRole(role)) return true;
+  if (BANK_ALLOWED_EXACT_ROUTES.has(`${method} ${pathname}`)) return true;
+  return pathname.startsWith('/api/bank-portal/');
+}
+
 class BankAccountConflict extends Error {}
 
 export async function onboardBankApplication(params: {
@@ -136,7 +161,7 @@ export async function onboardBankApplication(params: {
 
       const users = await tx`
         INSERT INTO sales_os.app_users (email, name, role, tenant_id, project_id, password_hash, is_active)
-        VALUES (${email}, ${params.adminName.trim() || params.name.trim()}, 'BANK_ADMIN', 'platform_banks', 'global', ${hashPassword(params.adminPassword)}, TRUE)
+        VALUES (${email}, ${params.adminName.trim() || params.name.trim()}, 'BANK_ADMIN', ${`bank_${String(bankRows[0].id)}`}, 'global', ${hashPassword(params.adminPassword)}, FALSE)
         ON CONFLICT (email) DO NOTHING
         RETURNING email
       `;
@@ -144,7 +169,7 @@ export async function onboardBankApplication(params: {
 
       const bankUsers = await tx`
         INSERT INTO sales_os.bank_users (bank_id, user_email, role, is_active)
-        VALUES (${bankRows[0].id}::uuid, ${email}, 'BANK_ADMIN', TRUE)
+        VALUES (${bankRows[0].id}::uuid, ${email}, 'BANK_ADMIN', FALSE)
         ON CONFLICT (user_email) DO NOTHING
         RETURNING id
       `;
@@ -162,17 +187,41 @@ export async function verifyBankByPlatformAdmin(params: {
   status: 'VERIFIED' | 'SUSPENDED';
   actorEmail: string;
 }): Promise<{ ok: boolean; bank?: any }> {
-  const rows = await sql`
-    UPDATE sales_os.banks
-    SET verification_status = ${params.status},
-        verified_by = ${params.actorEmail},
-        verified_at = CASE WHEN ${params.status} = 'VERIFIED' THEN NOW() ELSE verified_at END,
-        updated_at = NOW()
-    WHERE id = ${params.bankId}::uuid
-    RETURNING *
-  `;
-  if (!rows[0]) return { ok: false };
-  return { ok: true, bank: rows[0] };
+  return sql.begin(async (tx) => {
+    const rows = await tx`
+      UPDATE sales_os.banks
+      SET verification_status = ${params.status},
+          verified_by = ${params.actorEmail},
+          verified_at = CASE WHEN ${params.status} = 'VERIFIED' THEN NOW() ELSE verified_at END,
+          updated_at = NOW()
+      WHERE id = ${params.bankId}::uuid
+      RETURNING *
+    `;
+    if (!rows[0]) return { ok: false };
+    const active = params.status === 'VERIFIED';
+    const bankEmails = await tx`
+      UPDATE sales_os.bank_users
+      SET is_active = ${active}
+      WHERE bank_id = ${params.bankId}::uuid
+      RETURNING user_email
+    `;
+    for (const row of bankEmails) {
+      const email = String(row.user_email || '').toLowerCase();
+      if (!email) continue;
+      await tx`
+        UPDATE sales_os.app_users
+        SET is_active = ${active}, updated_at = NOW()
+        WHERE LOWER(email) = ${email} AND role IN ('BANK_ADMIN', 'BANK_STAFF')
+      `;
+      if (!active) {
+        await tx`
+          DELETE FROM sales_os.user_sessions
+          WHERE user_id IN (SELECT id FROM sales_os.app_users WHERE LOWER(email) = ${email})
+        `.catch(() => {});
+      }
+    }
+    return { ok: true, bank: rows[0] };
+  });
 }
 
 export async function getTenantAllowedKprDocTypes(tenantId: string): Promise<string[]> {

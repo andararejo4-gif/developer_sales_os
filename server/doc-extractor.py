@@ -10,17 +10,37 @@ import csv
 import json
 import os
 import sys
+import zipfile
 from typing import Any, Dict, List
+
+MAX_EXCEL_UNCOMPRESSED_BYTES = 50 * 1024 * 1024  # 50 MB anti zip-bomb
+MAX_SPREADSHEET_ROWS = 5000
+MAX_PDF_PAGES = 30
+
+
+def _assert_safe_xlsx_zip(file_path: str) -> None:
+    if zipfile.is_zipfile(file_path):
+        total = 0
+        with zipfile.ZipFile(file_path, "r") as zf:
+            for info in zf.infolist():
+                total += info.file_size
+                if total > MAX_EXCEL_UNCOMPRESSED_BYTES:
+                    raise ValueError("Ukuran file Excel setelah dekompresi melebihi batas aman (50 MB).")
 
 
 def extract_excel(file_path: str) -> Dict[str, Any]:
     import openpyxl
 
-    wb = openpyxl.load_workbook(file_path, data_only=True)
+    _assert_safe_xlsx_zip(file_path)
+    wb = openpyxl.load_workbook(file_path, data_only=True, read_only=True)
     pages: List[Dict[str, Any]] = []
-    for idx, sheet_name in enumerate(wb.sheetnames, start=1):
+    for idx, sheet_name in enumerate(wb.sheetnames[:15], start=1):
         ws = wb[sheet_name]
-        rows = list(ws.iter_rows(values_only=True))
+        rows = []
+        for r_idx, r in enumerate(ws.iter_rows(values_only=True)):
+            if r_idx >= MAX_SPREADSHEET_ROWS:
+                break
+            rows.append(r)
         if not rows:
             continue
         md_lines = [f"### Sheet: {sheet_name}"]
@@ -88,7 +108,7 @@ def extract_pdf(file_path: str) -> Dict[str, Any]:
     pages: List[Dict[str, Any]] = []
     ocr_engine = None
 
-    for page_idx in range(len(doc)):
+    for page_idx in range(min(len(doc), MAX_PDF_PAGES)):
         page_num = page_idx + 1
         page = doc[page_idx]
         raw_text = page.get_text("text").strip()
@@ -200,11 +220,16 @@ def _build_structured_sheet(sheet_name: str, raw_rows: List[List[Any]]) -> Dict[
 def extract_excel_structured(file_path: str) -> Dict[str, Any]:
     import openpyxl
 
-    wb = openpyxl.load_workbook(file_path, data_only=True)
+    _assert_safe_xlsx_zip(file_path)
+    wb = openpyxl.load_workbook(file_path, data_only=True, read_only=True)
     sheets: List[Dict[str, Any]] = []
-    for sheet_name in wb.sheetnames:
+    for sheet_name in wb.sheetnames[:15]:
         ws = wb[sheet_name]
-        raw_rows = [list(r) for r in ws.iter_rows(values_only=True)]
+        raw_rows = []
+        for r_idx, r in enumerate(ws.iter_rows(values_only=True)):
+            if r_idx >= MAX_SPREADSHEET_ROWS:
+                break
+            raw_rows.append(list(r))
         sheet_data = _build_structured_sheet(sheet_name, raw_rows)
         if sheet_data["headers"] and sheet_data["totalRows"] > 0:
             sheets.append(sheet_data)
@@ -219,7 +244,11 @@ def extract_csv_structured(file_path: str) -> Dict[str, Any]:
             dialect = csv.Sniffer().sniff(sample, delimiters=",;\t|")
         except csv.Error:
             dialect = csv.excel
-        raw_rows = list(csv.reader(f, dialect))
+        raw_rows = []
+        for r_idx, r in enumerate(csv.reader(f, dialect)):
+            if r_idx >= MAX_SPREADSHEET_ROWS:
+                break
+            raw_rows.append(r)
     sheet_data = _build_structured_sheet("CSV", raw_rows)
     return {"ok": True, "method": "csv_structured", "sheets": [sheet_data] if sheet_data["headers"] else []}
 

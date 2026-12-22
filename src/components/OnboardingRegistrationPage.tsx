@@ -83,6 +83,10 @@ function loadDraft() {
       localStorage.removeItem(ONBOARDING_DRAFT_KEY);
       return null;
     }
+    if (parsed?.formData && typeof parsed.formData === 'object' && 'ownerPassword' in parsed.formData) {
+      const { ownerPassword: _removed, ...restFormData } = parsed.formData;
+      return { ...parsed, formData: restFormData };
+    }
     return parsed;
   } catch {
     return null;
@@ -128,16 +132,28 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
   );
 
   const [formData, setFormData] = useState(
-    initialDraft?.formData || {
-      developerName: '',
-      projectName: '',
-      city: '',
-      province: '',
-      ownerName: 'Admin IT Tim',
-      ownerEmail: '',
-      ownerPassword: '',
-      facilities: 'One gate system, security 24 jam, CCTV kawasan, akses jalan utama',
-    }
+    initialDraft?.formData
+      ? {
+          developerName: '',
+          projectName: '',
+          city: '',
+          province: '',
+          ownerName: 'Admin IT Tim',
+          ownerEmail: '',
+          facilities: 'One gate system, security 24 jam, CCTV kawasan, akses jalan utama',
+          ...initialDraft.formData,
+          ownerPassword: '',
+        }
+      : {
+          developerName: '',
+          projectName: '',
+          city: '',
+          province: '',
+          ownerName: 'Admin IT Tim',
+          ownerEmail: '',
+          ownerPassword: '',
+          facilities: 'One gate system, security 24 jam, CCTV kawasan, akses jalan utama',
+        }
   );
 
   const [clusters, setClusters] = useState<Array<{ name: string; lat: string; lng: string }>>(
@@ -177,6 +193,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
   useEffect(() => {
     if (typeof window === 'undefined') return;
     try {
+      const { ownerPassword: _omittedPassword, ...safeFormData } = formData;
       localStorage.setItem(
         ONBOARDING_DRAFT_KEY,
         JSON.stringify({
@@ -185,7 +202,7 @@ export const OnboardingRegistrationPage: React.FC<OnboardingRegistrationPageProp
           onboardingSessionId,
           pendingInvoiceNo,
           ocrPreview,
-          formData,
+          formData: safeFormData,
           clusters,
           extractedUnits,
           generatedPoints,

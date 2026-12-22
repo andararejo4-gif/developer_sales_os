@@ -2,11 +2,22 @@ import crypto from 'node:crypto';
 import { sql } from './db';
 import { assertCanSendOutreach } from './wa-consent';
 import { THE_PARK_KB_FACTS } from '../src/lib/kb/the-park-facts';
+import { isTheParkProject, resolveProjectAiContext } from './project-knowledge-resolver';
+
+const ALLOWED_APPROVAL_TYPES = new Set([
+  'BANK_WHITELIST',
+  'DISCOUNT_OVERRIDE',
+  'MATERIAL_CHANGE',
+  'PARTNER_SCHEME',
+  'GENERAL',
+] as const);
+
+const MANDATORY_DUAL_APPROVAL_TYPES = new Set(['BANK_WHITELIST', 'MATERIAL_CHANGE']);
 
 // 1. SEC-04 & SEC-13: Server-Side Approval & Dual Approval Out-of-Band
 export async function createApprovalRequest(params: {
   tenantId: string;
-  approvalType: 'BANK_WHITELIST' | 'DISCOUNT_OVERRIDE' | 'MATERIAL_CHANGE' | 'PARTNER_SCHEME';
+  approvalType: 'BANK_WHITELIST' | 'DISCOUNT_OVERRIDE' | 'MATERIAL_CHANGE' | 'PARTNER_SCHEME' | 'GENERAL' | string;
   resourceType: string;
   resourceId: string;
   payload: unknown;
@@ -14,7 +25,12 @@ export async function createApprovalRequest(params: {
   requiresDual?: boolean;
   ttlHours?: number;
 }) {
-  const requiresDual = params.requiresDual ?? params.approvalType === 'BANK_WHITELIST';
+  const rawType = String(params.approvalType || '').trim().toUpperCase();
+  const approvalType = rawType === 'BANK_WHITELIST_CHANGE' ? 'BANK_WHITELIST' : rawType;
+  if (!ALLOWED_APPROVAL_TYPES.has(approvalType as any)) {
+    throw new Error(`INVALID_APPROVAL_TYPE: Tipe approval '${params.approvalType}' tidak termasuk allowlist.`);
+  }
+  const requiresDual = MANDATORY_DUAL_APPROVAL_TYPES.has(approvalType);
   const ttlHours = Math.min(Math.max(params.ttlHours || 24, 1), 168);
   const expiresAt = new Date(Date.now() + ttlHours * 3600 * 1000).toISOString();
 
@@ -22,7 +38,7 @@ export async function createApprovalRequest(params: {
     INSERT INTO sales_os.server_approvals (
       tenant_id, approval_type, resource_type, resource_id, payload_json, requires_dual, requested_by, status, expires_at
     ) VALUES (
-      ${params.tenantId}, ${params.approvalType}, ${params.resourceType}, ${params.resourceId},
+      ${params.tenantId}, ${approvalType}, ${params.resourceType}, ${params.resourceId},
       ${JSON.stringify(params.payload ?? {})}::jsonb, ${requiresDual}, ${params.requestedBy}, 'PENDING', ${expiresAt}::timestamptz
     )
     RETURNING *
@@ -259,6 +275,7 @@ export function evaluateGraceAndExportAccess(params: {
 // 6. F49-BE & UT-07: Grounded FAQ + Disclosure AI + Unknown/Human Escalation
 export function answerFaqGrounded(params: {
   question: string;
+  tenantId?: string;
   projectId?: string;
 }): {
   disclosure: string;
@@ -282,12 +299,19 @@ export function answerFaqGrounded(params: {
     };
   }
 
+  const resolvedTenantId = String(params.tenantId || '').trim() || 'andara_rejo_makmur';
+  const resolvedProjectId =
+    String(params.projectId || '').trim() ||
+    (resolvedTenantId === 'andara_rejo_makmur' ? 'the-park-sukoharjo' : 'default');
+  const projectFacts = isTheParkProject(resolvedTenantId, resolvedProjectId) ? THE_PARK_KB_FACTS : [];
+
   const stopWords = new Set(['apakah', 'yang', 'dengan', 'untuk', 'atau', 'dari', 'pada', 'bisa', 'berapa', 'bagaimana']);
   const words = q
     .replace(/[^a-z0-9\s]/g, ' ')
     .split(/\s+/)
     .filter((w) => w.length >= 4 && !stopWords.has(w));
-  const scored = THE_PARK_KB_FACTS.filter((f) => f.boleh_publik !== false && f.status === 'terverifikasi')
+  const scored = projectFacts
+    .filter((f) => f.boleh_publik !== false && f.status === 'terverifikasi')
     .map((f) => {
       const hay = `${f.key} ${f.value} ${f.category}`.toLowerCase();
       const hits = words.filter((w) => hay.includes(w)).length;
@@ -318,6 +342,64 @@ export function answerFaqGrounded(params: {
       id: s.fact.fact_id,
       title: s.fact.key,
       source: s.fact.source_citation || 'KB Proyek',
+    })),
+  };
+}
+
+export async function answerFaqGroundedWithContext(params: {
+  question: string;
+  tenantId?: string;
+  projectId?: string;
+}): Promise<{
+  disclosure: string;
+  grounded: boolean;
+  isUnknown: boolean;
+  escalateToHuman: boolean;
+  answer: string;
+  sources: Array<{ id: string; title: string; source: string }>;
+}> {
+  const syncResult = answerFaqGrounded(params);
+  if (syncResult.grounded || !syncResult.isUnknown) {
+    return syncResult;
+  }
+
+  const resolvedTenantId = String(params.tenantId || '').trim() || 'andara_rejo_makmur';
+  const ctx = await resolveProjectAiContext(resolvedTenantId, params.projectId);
+  const stopWords = new Set(['apakah', 'yang', 'dengan', 'untuk', 'atau', 'dari', 'pada', 'bisa', 'berapa', 'bagaimana']);
+  const words = String(params.question || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => w.length >= 4 && !stopWords.has(w));
+  const lines = ctx.knowledgeMarkdown
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line.length >= 8 && !line.startsWith('PROFIL PROYEK AKTIF'));
+
+  const matchedLines = lines
+    .map((line, idx) => ({
+      id: `${ctx.projectId}-ctx-${idx + 1}`,
+      line,
+      hits: words.filter((w) => line.toLowerCase().includes(w)).length,
+    }))
+    .filter((x) => x.hits > 0)
+    .sort((a, b) => b.hits - a.hits)
+    .slice(0, 2);
+
+  if (matchedLines.length === 0) {
+    return syncResult;
+  }
+
+  return {
+    disclosure: syncResult.disclosure,
+    grounded: true,
+    isUnknown: false,
+    escalateToHuman: false,
+    answer: matchedLines.map((m) => m.line).join('\n'),
+    sources: matchedLines.map((m) => ({
+      id: m.id,
+      title: ctx.projectName,
+      source: ctx.sourceSummary.join(', ') || 'Project Knowledge Resolver',
     })),
   };
 }

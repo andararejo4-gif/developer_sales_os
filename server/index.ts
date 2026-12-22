@@ -11,6 +11,10 @@ import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import { sql } from './db';
 import {
+  invalidateProjectAiContextCache,
+  resolveProjectAiContext,
+} from './project-knowledge-resolver';
+import {
   ALL_PROJECT_SCENE_ZONES,
   DEFAULT_PROJECT_ID,
   addProjectReferenceAsset,
@@ -18,6 +22,7 @@ import {
   extractVisualDnaFromImage,
   getProjectBrandKit,
   getProjectReferenceAssetById,
+  isProjectOwnedByTenant,
   listProjectReferenceAssets,
   normalizeProjectId,
   resolveProjectFilePath,
@@ -111,6 +116,7 @@ import {
   updateBankSettings,
   verifyBankByPlatformAdmin,
   viewBankSignedDocument,
+  isBankRequestAllowed,
 } from './bank-portal';
 
 const CORE_PROJECT_AI_STAGES = [
@@ -233,6 +239,7 @@ export async function runProjectStagesGeneration(params: {
         updated_at = NOW()
       RETURNING version
     `;
+    invalidateProjectAiContextCache(tenantId, projectId);
     return Number(saved[0]?.version || (versionByStage.get(stageKey) || 0) + 1);
   };
 
@@ -708,10 +715,10 @@ async function getVerifiedCompanyBankAccounts(tenantId: string = 'andara_rejo_ma
         accountHolder: String(r.account_holder),
       }));
     }
-  } catch {
-    // fallback
+  } catch (err) {
+    console.warn('[getVerifiedCompanyBankAccounts] gagal memuat rekening tenant:', err);
   }
-  return [{ bankName: 'BCA', accountNumber: '0158829100', accountHolder: 'PT Andara Rejo Makmur' }];
+  return [];
 }
 
 // ============================================================================
@@ -931,10 +938,14 @@ async function readJsonBody(req: http.IncomingMessage, maxBytes = 25 * 1024 * 10
 }
 
 const ALLOWED_CORS_ORIGINS = new Set([
-  'http://localhost:5173',
-  'http://127.0.0.1:5173',
-  'http://localhost:3040',
-  'http://127.0.0.1:3040',
+  ...(process.env.NODE_ENV !== 'production'
+    ? [
+        'http://localhost:5173',
+        'http://127.0.0.1:5173',
+        'http://localhost:3040',
+        'http://127.0.0.1:3040',
+      ]
+    : []),
   'https://developerproperti.giivepro.com',
   'https://demo.giivepro.com',
   'https://sedemo.giivepro.com',
@@ -2027,13 +2038,21 @@ const server = http.createServer(async (req, res) => {
     // 0. AUTHENTICATION ENDPOINTS (Server-side session + TOTP 2FA, F91)
     if (pathname === '/api/auth/login' && req.method === 'POST') {
       const body = await readJsonBody(req);
-      const clientIp = String(req.socket?.remoteAddress || 'unknown');
-      const emailKey = `${clientIp}:${String(body.email || '').trim().toLowerCase()}`;
+      const forwardedFor = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
+      const realIp = String(req.headers['x-real-ip'] || '').trim();
+      const clientIp = realIp || forwardedFor || String(req.socket?.remoteAddress || 'unknown');
+      const normalizedEmail = String(body.email || '').trim().toLowerCase();
+      const emailKey = `email:${normalizedEmail}`;
       const ipKey = `ip:${clientIp}`;
       const now = Date.now();
+      if (loginFailureTracker.size > 10_000) {
+        for (const [k, v] of loginFailureTracker.entries()) {
+          if (v.resetAt <= now) loginFailureTracker.delete(k);
+        }
+      }
       const recEmail = loginFailureTracker.get(emailKey);
       const recIp = loginFailureTracker.get(ipKey);
-      if ((recEmail && recEmail.resetAt > now && recEmail.count >= 5) || (recIp && recIp.resetAt > now && recIp.count >= 10)) {
+      if ((recEmail && recEmail.resetAt > now && recEmail.count >= 5) || (recIp && recIp.resetAt > now && recIp.count >= 25)) {
         const lockResetAt = Math.max(recEmail?.resetAt || 0, recIp?.resetAt || 0);
         const retryAfterSeconds = Math.max(1, Math.ceil((lockResetAt - now) / 1000));
         sendJson(res, 429, {
@@ -2072,7 +2091,6 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       loginFailureTracker.delete(emailKey);
-      loginFailureTracker.delete(ipKey);
       if (!resAuth.requiresMfa) {
         sendJson(
           res,
@@ -2339,6 +2357,10 @@ const server = http.createServer(async (req, res) => {
       }
       if (!isLandownerRequestAllowed(user.role, pathname, req.method)) {
         sendJson(res, 403, { ok: false, error: 'Akun Pemilik Lahan KSO bersifat Read-Only (hanya baca).' });
+        return;
+      }
+      if (!isBankRequestAllowed(user.role, pathname, req.method)) {
+        sendJson(res, 403, { ok: false, error: 'Akses ditolak untuk akun portal bank.' });
         return;
       }
     }
@@ -3485,6 +3507,10 @@ const server = http.createServer(async (req, res) => {
       }
 
       if (action === 'REMOVE') {
+        if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+          sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi/IT yang dapat menghapus nomor dari suppression list.' });
+          return;
+        }
         await removePhoneFromSuppression(phoneNumber, user.tenantId);
         await recordAuditLog({
           tenantId: user.tenantId,
@@ -3544,12 +3570,16 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/aic/top-up' && req.method === 'POST') {
-      if (user.role !== 'SUPERADMIN_IT' && user.role !== 'DIREKSI' && user.role !== 'SM') {
-        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/Direksi yang dapat melakukan top-up AIC.' });
-        return;
-      }
       const body = await readJsonBody(req);
       const amount = Number(body.amountAic || 1000);
+      if (user.role !== 'SUPERADMIN' && user.role !== 'SUPERADMIN_IT') {
+        sendJson(res, 403, { ok: false, error: 'Top-up AIC manual hanya dapat dilakukan oleh Superadmin Platform/IT. Gunakan checkout invoice pembayaran.' });
+        return;
+      }
+      if (!Number.isSafeInteger(amount) || amount <= 0 || amount > 1_000_000) {
+        sendJson(res, 400, { ok: false, error: 'amountAic harus bilangan bulat positif (1–1.000.000).' });
+        return;
+      }
       const notes = String(body.notes || 'Top-up Kuota AI');
       const targetTenantId = resolveStrictTenantId({
         sessionTenantId: user.tenantId,
@@ -3829,6 +3859,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const lead = existing[0];
+      const isManagerRelease = ['TL', 'SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      const isOwnerRelease = String(lead.owner_se_email || '').trim().toLowerCase() === user.email.trim().toLowerCase();
+      if (!isManagerRelease && !isOwnerRelease) {
+        sendJson(res, 403, { ok: false, error: 'Anda hanya dapat melepas lead milik Anda sendiri ke Lead Pool.' });
+        return;
+      }
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
@@ -3999,6 +4035,12 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const lead = existing[0];
+      const isManagerRelease = ['TL', 'SM', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
+      const isOwnerRelease = String(lead.owner_se_email || '').trim().toLowerCase() === user.email.trim().toLowerCase();
+      if (!isManagerRelease && !isOwnerRelease) {
+        sendJson(res, 403, { ok: false, error: 'Anda hanya dapat melepas lead milik Anda sendiri ke Lead Pool.' });
+        return;
+      }
 
       const updated = await sql`
         UPDATE sales_os.pipeline_leads
@@ -4160,11 +4202,12 @@ const server = http.createServer(async (req, res) => {
       const isWideRole = ['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT'].includes(user.role);
       const isSuperadminAll = user.role === 'SUPERADMIN_IT' && !req.headers['x-tenant-id'];
       const mineOnly = parsedUrl.searchParams.get('mineOnly') === '1';
+      const filterProjectId = String(parsedUrl.searchParams.get('projectId') || '').trim();
       if (!isSuperadminAll && user.tenantId) {
         await distributePoolHMinusOneLeads(user.tenantId).catch(() => 0);
       }
 
-      const leads = isSuperadminAll
+      const rawLeads = isSuperadminAll
         ? await sql`
             SELECT l.*,
               (
@@ -4232,6 +4275,22 @@ const server = http.createServer(async (req, res) => {
               )
             ORDER BY l.created_at DESC
           `;
+      const leads = filterProjectId
+        ? (rawLeads as any[]).filter((l) => String(l.project_id || '') === filterProjectId)
+        : rawLeads;
+
+      // Lookup nama proyek dari projects_registry agar badge proyek di Pipeline selalu akurat
+      const projectRegistryRows = await sql`
+        SELECT project_id, project_name
+        FROM sales_os.projects_registry
+        WHERE tenant_id = ${user.tenantId}
+      `.catch(() => [] as any[]);
+      const projectNameById = new Map<string, string>();
+      for (const pr of projectRegistryRows as any[]) {
+        if (pr.project_id && pr.project_name) {
+          projectNameById.set(String(pr.project_id), String(pr.project_name));
+        }
+      }
 
       // Lookup kode SE & TL dari app_users agar label Pipeline seragam: "nama lead (SE 001 Nefa - TL 001 Nefa)"
       const tenantStaffRows = await sql`
@@ -4267,6 +4326,7 @@ const server = http.createServer(async (req, res) => {
         }
         return {
           ...l,
+          project_name: l.project_id ? projectNameById.get(String(l.project_id)) || null : null,
           call_report: parsedCallReport,
           owner_se_code: String(seUser?.staff_code || ''),
           owner_tl_name: String(tlUser?.name || ''),
@@ -4377,8 +4437,17 @@ const server = http.createServer(async (req, res) => {
         return;
       }
 
-      // Jalankan Analisis AI (9router + Playbook v1.2 Dual-Track)
-      const verifiedBanks = await getVerifiedCompanyBankAccounts(user.tenantId);
+      // Jalankan Analisis AI (9router + Knowledge Terisolasi Per Proyek)
+      const requestedProjectId = String(
+        body.projectId ||
+          req.headers['x-project-id'] ||
+          user.projectId ||
+          (user.tenantId === 'andara_rejo_makmur' ? 'the-park-sukoharjo' : 'default')
+      ).trim();
+      const [verifiedBanks, projectCtx] = await Promise.all([
+        getVerifiedCompanyBankAccounts(user.tenantId),
+        resolveProjectAiContext(user.tenantId, requestedProjectId),
+      ]);
       const aiResult = await analyzeLeadWithAi({
         fullName,
         phoneWa,
@@ -4400,7 +4469,13 @@ const server = http.createServer(async (req, res) => {
         lastSalesMessage,
         interactionCount: 1,
         seName: user.name,
-        companyBankAccounts: verifiedBanks,
+        tenantId: user.tenantId,
+        tenantName: projectCtx.tenantName,
+        projectId: projectCtx.projectId,
+        projectName: projectCtx.projectName,
+        projectLocation: projectCtx.projectLocation,
+        companyBankAccounts: verifiedBanks.length > 0 ? verifiedBanks : projectCtx.verifiedBanks,
+        projectContext: projectCtx,
         isSuppressed,
         waConsent,
       });
@@ -4447,7 +4522,7 @@ const server = http.createServer(async (req, res) => {
 
       const upserted = await sql`
         INSERT INTO sales_os.pipeline_leads (
-          tenant_id, owner_se_email, owner_se_name, full_name, phone_wa, domicile, source, content_code,
+          tenant_id, project_id, owner_se_email, owner_se_name, full_name, phone_wa, domicile, source, content_code,
           stage, validity_status, persona_code, persona_profile,
           bant_b, bant_a, bant_n, bant_t, bant_total, grade,
           cluster_interest, unit_interest, unit_price_idr, payment_scheme,
@@ -4456,6 +4531,7 @@ const server = http.createServer(async (req, res) => {
           lead_quality, spam_reason, is_in_pool, pool_reason, last_activity_at
         ) VALUES (
           ${user.tenantId},
+          ${projectCtx.projectId},
           ${user.email},
           ${user.name},
           ${fullName || `Prospek ${phoneWa.slice(-4)}`},
@@ -4678,6 +4754,16 @@ const server = http.createServer(async (req, res) => {
       let validityStatus = String(prev.validity_status);
       let latestAnalysis = null;
 
+      const nextProjectId = String(
+        body.projectId ||
+          prev.project_id ||
+          req.headers['x-project-id'] ||
+          user.projectId ||
+          (user.tenantId === 'andara_rejo_makmur' ? 'the-park-sukoharjo' : 'default')
+      ).trim();
+      const projectIdChanged =
+        body.projectId !== undefined && nextProjectId !== String(prev.project_id || '');
+
       const stageChanged = body.stage !== undefined && nextStage !== String(prev.stage);
       const unitOrSchemeChanged =
         (body.unitInterest !== undefined && nextUnitInterest !== String(prev.unit_interest)) ||
@@ -4688,6 +4774,7 @@ const server = http.createServer(async (req, res) => {
 
       if (
         body.reanalyze ||
+        projectIdChanged ||
         prev.validity_status === 'PERLU_DILENGKAPI' ||
         stageChanged ||
         unitOrSchemeChanged ||
@@ -4746,7 +4833,10 @@ const server = http.createServer(async (req, res) => {
           return;
         }
 
-        const verifiedBanks = await getVerifiedCompanyBankAccounts(user.tenantId);
+        const [verifiedBanks, projectCtx] = await Promise.all([
+          getVerifiedCompanyBankAccounts(user.tenantId),
+          resolveProjectAiContext(user.tenantId, nextProjectId),
+        ]);
         const aiResult = await analyzeLeadWithAi({
           fullName: nextFullName,
           phoneWa: String(prev.phone_wa),
@@ -4769,9 +4859,15 @@ const server = http.createServer(async (req, res) => {
           interactionCount: Number(prev.interaction_count || 1),
           turns: await getTurns(String(prev.owner_se_email).toLowerCase(), String(prev.phone_wa)).catch(() => []),
           seName: String(prev.owner_se_name || user.name),
+          tenantId: user.tenantId,
+          tenantName: projectCtx.tenantName,
+          projectId: projectCtx.projectId,
+          projectName: projectCtx.projectName,
+          projectLocation: projectCtx.projectLocation,
+          projectContext: projectCtx,
           isReanalyze: Boolean(body.reanalyze),
           previousAnalysis: prevAnalysis,
-          companyBankAccounts: verifiedBanks,
+          companyBankAccounts: verifiedBanks.length > 0 ? verifiedBanks : projectCtx.verifiedBanks,
           isSuppressed,
           waConsent: nextWaConsent,
         });
@@ -4829,7 +4925,8 @@ const server = http.createServer(async (req, res) => {
 
       const updatedRows = await sql`
         UPDATE sales_os.pipeline_leads
-        SET full_name = ${nextFullName},
+        SET project_id = ${nextProjectId},
+            full_name = ${nextFullName},
             domicile = ${nextDomicile},
             source = ${String(body.source ?? prev.source)},
             content_code = ${String(body.contentCode ?? prev.content_code)},
@@ -5327,9 +5424,9 @@ const server = http.createServer(async (req, res) => {
     // Riwayat Jejak Rute Strava-style & Pin Absen/Call/GPS (mendukung 1 SE atau SEMUA SE multi-warna)
     if (pathname === '/api/se/route-history' && req.method === 'GET') {
       const targetDate = String(
-        urlObj.searchParams.get('date') || toWibDateStr(new Date())
+        parsedUrl.searchParams.get('date') || toWibDateStr(new Date())
       ).slice(0, 10);
-      const requestedSe = String(urlObj.searchParams.get('seEmail') || '')
+      const requestedSe = String(parsedUrl.searchParams.get('seEmail') || '')
         .trim()
         .toLowerCase();
       const isAllMode =
@@ -5495,20 +5592,21 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 404, { ok: false, error: 'Foto tidak ditemukan.' });
         return;
       }
-      const match = dataUrl.match(/^data:([^;]+);base64,(.+)$/);
+      const match = dataUrl.match(/^data:(image\/(?:jpeg|jpg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/i);
       if (match) {
-        const mime = match[1] || 'image/jpeg';
-        const buf = Buffer.from(match[2], 'base64');
+        const mime = match[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : match[1].toLowerCase();
+        const buf = Buffer.from(match[2].replace(/\s+/g, ''), 'base64');
         res.writeHead(200, {
           'Content-Type': mime,
           'Content-Length': buf.length,
           'Cache-Control': 'private, max-age=86400',
+          'X-Content-Type-Options': 'nosniff',
+          'Content-Security-Policy': "default-src 'none'; sandbox",
         });
         res.end(buf);
         return;
       }
-      res.writeHead(302, { Location: dataUrl });
-      res.end();
+      sendJson(res, 400, { ok: false, error: 'Format foto tidak valid atau tidak didukung.' });
       return;
     }
 
@@ -5809,12 +5907,17 @@ const server = http.createServer(async (req, res) => {
       const brandKitMatch = pathname.match(/^\/api\/projects\/([^/]+)\/brand-kit$/);
       if (brandKitMatch) {
         const projectId = normalizeProjectId(decodeURIComponent(brandKitMatch[1]));
+        const ownedBrandProject = await isProjectOwnedByTenant(user.tenantId, projectId);
+        if (!ownedBrandProject) {
+          sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+          return;
+        }
         if (req.method === 'GET') {
           const brandKit = await getProjectBrandKit(projectId);
           sendJson(res, 200, {
             ok: true,
             projectId,
-            isDefaultThePark: projectId === DEFAULT_PROJECT_ID,
+            isDefaultThePark: projectId === DEFAULT_PROJECT_ID && user.tenantId === 'andara_rejo_makmur',
             brandKit: {
               ...brandKit,
               logoUrl: brandKit.logoUrl || (brandKit.logoFilePath ? `/api/projects/${encodeURIComponent(projectId)}/brand-kit/logo` : ''),
@@ -5823,9 +5926,14 @@ const server = http.createServer(async (req, res) => {
           return;
         }
         if (req.method === 'PUT') {
+          if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'DIGITAL_MARKETING', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+            sendJson(res, 403, { ok: false, error: 'Hanya Admin/DM/SM/IT/Direksi yang dapat mengubah Brand Kit proyek.' });
+            return;
+          }
           const body = await readJsonBody(req);
           let logoUrl = body.logoUrl !== undefined ? String(body.logoUrl || '') : undefined;
-          let logoFilePath = body.logoFilePath !== undefined ? String(body.logoFilePath || '') : undefined;
+          // SEC-001: Jangan pernah menerima logoFilePath arbitrer dari body JSON klien.
+          let logoFilePath: string | undefined = undefined;
 
           const logoBase64Raw = String(body.logoBase64 || '').trim();
           if (logoBase64Raw) {
@@ -5928,17 +6036,26 @@ const server = http.createServer(async (req, res) => {
       const refMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets$/);
       if (refMatch) {
         const projectId = normalizeProjectId(decodeURIComponent(refMatch[1]));
+        const ownedRefProject = await isProjectOwnedByTenant(user.tenantId, projectId);
+        if (!ownedRefProject) {
+          sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+          return;
+        }
         if (req.method === 'GET') {
           const assets = await listProjectReferenceAssets(projectId);
           sendJson(res, 200, {
             ok: true,
             projectId,
-            isDefaultThePark: projectId === DEFAULT_PROJECT_ID,
+            isDefaultThePark: projectId === DEFAULT_PROJECT_ID && user.tenantId === 'andara_rejo_makmur',
             assets,
           });
           return;
         }
         if (req.method === 'POST') {
+          if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'DIGITAL_MARKETING', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+            sendJson(res, 403, { ok: false, error: 'Hanya Admin/DM/SM/IT/Direksi yang dapat mengunggah aset referensi proyek.' });
+            return;
+          }
           const body = await readJsonBody(req);
           const sceneZone = String(body.sceneZone || '').trim().toUpperCase() as ProjectSceneZone;
           if (!ALL_PROJECT_SCENE_ZONES.includes(sceneZone)) {
@@ -5994,6 +6111,15 @@ const server = http.createServer(async (req, res) => {
       const refItemMatch = pathname.match(/^\/api\/projects\/([^/]+)\/reference-assets\/([^/]+)$/);
       if (refItemMatch) {
         const projectId = normalizeProjectId(decodeURIComponent(refItemMatch[1]));
+        const ownedItemProject = await isProjectOwnedByTenant(user.tenantId, projectId);
+        if (!ownedItemProject) {
+          sendJson(res, 403, { ok: false, error: 'Proyek bukan milik tenant Anda.' });
+          return;
+        }
+        if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'DIGITAL_MARKETING', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+          sendJson(res, 403, { ok: false, error: 'Hanya Admin/DM/SM/IT/Direksi yang dapat mengubah/menghapus aset referensi proyek.' });
+          return;
+        }
         const assetId = decodeURIComponent(refItemMatch[2]);
         if (req.method === 'PATCH') {
           const body = await readJsonBody(req);
@@ -6029,34 +6155,48 @@ const server = http.createServer(async (req, res) => {
 
     // 12. KALENDER KONTEN UNIK PER SE + HERMES MEDIA WORKER -> REAL POSTGRESQL sales_os
     if (pathname.startsWith('/api/se/media/') && req.method === 'GET') {
-      const fileName = path.basename(pathname.replace('/api/se/media/', ''));
-      const filePath = path.join(MEDIA_OUTPUT_DIR, fileName);
-      if (!fsSync.existsSync(filePath)) {
+      const fileName = path.basename(decodeURIComponent(pathname.replace('/api/se/media/', '')));
+      const mediaRoot = path.resolve(MEDIA_OUTPUT_DIR);
+      const filePath = path.resolve(mediaRoot, fileName);
+      if (!filePath.startsWith(mediaRoot + path.sep) || !fsSync.existsSync(filePath)) {
         sendJson(res, 404, { ok: false, error: 'File media tidak ditemukan.' });
         return;
       }
       const stat = await fs.stat(filePath);
       const ext = path.extname(fileName).toLowerCase();
       const contentType =
-        ext === '.mp4' ? 'video/mp4' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : 'image/png';
+        ext === '.mp4' ? 'video/mp4' : ext === '.jpg' || ext === '.jpeg' ? 'image/jpeg' : ext === '.webp' ? 'image/webp' : 'image/png';
       const range = req.headers.range;
       if (range && ext === '.mp4') {
-        const parts = range.replace(/bytes=/, '').split('-');
-        const start = parseInt(parts[0], 10);
-        const end = parts[1] ? parseInt(parts[1], 10) : stat.size - 1;
-        const chunksize = end - start + 1;
+        const match = String(range).match(/^bytes=(\d*)-(\d*)$/);
+        if (!match) {
+          res.writeHead(416, { 'Content-Range': `bytes */${stat.size}`, 'X-Content-Type-Options': 'nosniff' });
+          res.end();
+          return;
+        }
+        const start = match[1] ? parseInt(match[1], 10) : 0;
+        const end = match[2] ? parseInt(match[2], 10) : stat.size - 1;
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || start >= stat.size) {
+          res.writeHead(416, { 'Content-Range': `bytes */${stat.size}`, 'X-Content-Type-Options': 'nosniff' });
+          res.end();
+          return;
+        }
+        const safeEnd = Math.min(end, stat.size - 1);
+        const chunksize = safeEnd - start + 1;
         res.writeHead(206, {
-          'Content-Range': `bytes ${start}-${end}/${stat.size}`,
+          'Content-Range': `bytes ${start}-${safeEnd}/${stat.size}`,
           'Accept-Ranges': 'bytes',
           'Content-Length': chunksize,
           'Content-Type': contentType,
+          'X-Content-Type-Options': 'nosniff',
         });
-        fsSync.createReadStream(filePath, { start, end }).pipe(res);
+        fsSync.createReadStream(filePath, { start, end: safeEnd }).pipe(res);
       } else {
         res.writeHead(200, {
           'Content-Length': stat.size,
           'Content-Type': contentType,
           'Accept-Ranges': 'bytes',
+          'X-Content-Type-Options': 'nosniff',
         });
         fsSync.createReadStream(filePath).pipe(res);
       }
@@ -6455,8 +6595,18 @@ const server = http.createServer(async (req, res) => {
     // =========================================================================
     // ZERNIO SOCIAL MEDIA INTEGRATION (Independen: Official per Proyek vs Pribadi SM/SE)
     // =========================================================================
+    const getSocialStateSecret = (): string => {
+      const secret = process.env.SOCIAL_OAUTH_STATE_SECRET || process.env.WA_ENCRYPTION_SECRET || process.env.SESSION_SECRET;
+      if (!secret) {
+        if (process.env.NODE_ENV === 'production') {
+          throw new Error('SOCIAL_OAUTH_STATE_SECRET / WA_ENCRYPTION_SECRET wajib dikonfigurasi di produksi.');
+        }
+        return 'devos-social-oauth-state-key';
+      }
+      return secret;
+    };
     const signSocialState = (payload: Record<string, unknown>): string => {
-      const secret = process.env.WA_ENCRYPTION_SECRET || process.env.SESSION_SECRET || 'devos-social-oauth-state-key';
+      const secret = getSocialStateSecret();
       const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
       const sig = crypto.createHmac('sha256', secret).update(data).digest('base64url');
       return `${data}.${sig}`;
@@ -6465,7 +6615,7 @@ const server = http.createServer(async (req, res) => {
       const parts = String(token || '').split('.');
       if (parts.length !== 2) return null;
       const [data, sig] = parts;
-      const secret = process.env.WA_ENCRYPTION_SECRET || process.env.SESSION_SECRET || 'devos-social-oauth-state-key';
+      const secret = getSocialStateSecret();
       const expected = crypto.createHmac('sha256', secret).update(data).digest('base64url');
       if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
         return null;
@@ -6660,7 +6810,7 @@ const server = http.createServer(async (req, res) => {
       }
       const seEmail = String(verifiedState.seEmail || '').trim().toLowerCase();
       const platformParam = String(verifiedState.platform || '').toLowerCase();
-      if (!ZERNIO_PLATFORMS.includes(platformParam as ZernioPlatform)) {
+      if (!ZERNIO_PLATFORMS.some((p: any) => String(p?.id || p).toLowerCase() === platformParam)) {
         res.writeHead(400, { 'content-type': 'text/plain; charset=utf-8' });
         res.end('Platform social media tidak valid.');
         return;
@@ -6797,7 +6947,7 @@ const server = http.createServer(async (req, res) => {
         new Set(requestedPlatformsRaw.map((p) => mapCalendarPlatformToZernio(p)))
       );
 
-      const owner = resolveSocialOwner(body.track, body.projectId);
+      const owner = await resolveSocialOwner(body.track, body.projectId);
       const connectedRows = await sql`
         SELECT * FROM sales_os.se_social_accounts
         WHERE se_email = ${owner.ownerKey} AND status = 'CONNECTED'
@@ -6958,7 +7108,7 @@ const server = http.createServer(async (req, res) => {
         canViewTeamOrOfficial &&
         projectIdParam
       ) {
-        const owner = resolveSocialOwner('OFFICIAL', projectIdParam);
+        const owner = await resolveSocialOwner('OFFICIAL', projectIdParam);
         effectiveScope = owner.scope;
         ownerKeys = [owner.ownerKey];
       } else {
@@ -6969,10 +7119,16 @@ const server = http.createServer(async (req, res) => {
       const accRows =
         effectiveScope === 'TEAM'
           ? await sql`
-              SELECT se_email, platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username
-              FROM sales_os.se_social_accounts
-              WHERE status = 'CONNECTED'
-              ORDER BY connected_at ASC
+              SELECT sa.se_email, sa.platform, sa.zernio_key_index, sa.zernio_profile_id, sa.zernio_account_id, sa.account_username
+              FROM sales_os.se_social_accounts sa
+              WHERE sa.status = 'CONNECTED'
+                AND (
+                  sa.se_email LIKE ${`official:${user.tenantId}:%`}
+                  OR LOWER(sa.se_email) IN (
+                    SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+                  )
+                )
+              ORDER BY sa.connected_at ASC
             `
           : await sql`
               SELECT se_email, platform, zernio_key_index, zernio_profile_id, zernio_account_id, account_username
@@ -7003,10 +7159,13 @@ const server = http.createServer(async (req, res) => {
       const slotRows =
         effectiveScope === 'TEAM'
           ? await sql`
-              SELECT se_email, slot_id, title, funnel_stage, format, platform, posted_url, status
-              FROM sales_os.se_content_slots
-              WHERE status = 'SUDAH_POSTING' OR posted_url IS NOT NULL
-              ORDER BY updated_at DESC
+              SELECT cs.se_email, cs.slot_id, cs.title, cs.funnel_stage, cs.format, cs.platform, cs.posted_url, cs.status
+              FROM sales_os.se_content_slots cs
+              WHERE (cs.status = 'SUDAH_POSTING' OR cs.posted_url IS NOT NULL)
+                AND LOWER(cs.se_email) IN (
+                  SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+                )
+              ORDER BY cs.updated_at DESC
               LIMIT 500
             `
           : await sql`
@@ -7031,10 +7190,13 @@ const server = http.createServer(async (req, res) => {
       const logRows =
         effectiveScope === 'TEAM'
           ? await sql`
-              SELECT se_email, se_name, location_label, payload
-              FROM sales_os.se_field_logs
-              WHERE log_type = 'CONTENT_POSTING'
-              ORDER BY created_at DESC
+              SELECT fl.se_email, fl.se_name, fl.location_label, fl.payload
+              FROM sales_os.se_field_logs fl
+              WHERE fl.log_type = 'CONTENT_POSTING'
+                AND LOWER(fl.se_email) IN (
+                  SELECT LOWER(email) FROM sales_os.app_users WHERE tenant_id = ${user.tenantId}
+                )
+              ORDER BY fl.created_at DESC
               LIMIT 500
             `
           : await sql`
@@ -7881,11 +8043,11 @@ const server = http.createServer(async (req, res) => {
           : 'Form Website Publik (Consent v1.0)';
       const inserted = await sql`
         INSERT INTO sales_os.pipeline_leads (
-          tenant_id, owner_se_email, owner_se_name, full_name, phone_wa, source, stage,
+          tenant_id, project_id, owner_se_email, owner_se_name, full_name, phone_wa, source, stage,
           unit_interest, sales_notes, wa_consent, wa_consent_updated_at, lead_quality, last_activity_at,
           creator_code, content_code, persona_code
         ) VALUES (
-          ${targetTenantId}, ${assignedSe}, ${ownerSeName}, ${name}, ${phoneWa}, ${utmSource}, ${leadStage},
+          ${targetTenantId}, ${resolved.projectId}, ${assignedSe}, ${ownerSeName}, ${name}, ${phoneWa}, ${utmSource}, ${leadStage},
           ${unitInterest}, ${salesNotes}, 'OPT_IN', NOW(), 'WARM', NOW(),
           ${creatorCode || null}, ${contentCode || ''}, ${personaCode || 'P1'}
         )
@@ -8042,7 +8204,12 @@ const server = http.createServer(async (req, res) => {
       if (jobs.length === 0) {
         jobs = await scheduleNurtureForLead({ leadId, tenantId: user.tenantId, generateInitialDrafts: false });
       }
-      const recentTurns = await getRecentLeadTurnsForNurture(leadId, 3);
+      const recentTurns = await getRecentLeadTurnsForNurture(
+        leadId,
+        3,
+        user.tenantId,
+        user.role === 'SE' ? user.email : undefined
+      );
       sendJson(res, 200, { ok: true, data: jobs, recentTurns });
       return;
     }
@@ -9900,9 +10067,7 @@ const server = http.createServer(async (req, res) => {
             (
               SELECT json_agg(
                 json_build_object(
-                  'email', se.email,
-                  'name', se.name,
-                  'team_code', se.team_code
+                  'name', se.name
                 )
                 ORDER BY se.name ASC
               )
@@ -9916,6 +10081,7 @@ const server = http.createServer(async (req, res) => {
           ) AS supervisors
         FROM sales_os.tenants t
         WHERE t.status = 'ACTIVE'
+          AND (t.tenant_id = ${user.tenantId} OR t.plan_code IN ('gold', 'platinum', 'diamond'))
         ORDER BY (t.tenant_id = ${user.tenantId}) DESC, t.company_name ASC
       `;
       sendJson(res, 200, {
@@ -10393,6 +10559,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/billing/aic/reserve' && req.method === 'POST') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Operasi ledger AIC internal dibatasi untuk Superadmin.' });
+        return;
+      }
       const body = await readJsonBody(req);
       const result = await reserveAicAtomic({
         tenantId: user.tenantId,
@@ -10408,6 +10578,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/billing/aic/settle' && req.method === 'POST') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Operasi ledger AIC internal dibatasi untuk Superadmin.' });
+        return;
+      }
       const body = await readJsonBody(req);
       const result = await settleAicAtomic({
         tenantId: user.tenantId,
@@ -10419,6 +10593,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/billing/aic/refund' && req.method === 'POST') {
+      if (!['SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Operasi ledger AIC internal dibatasi untuk Superadmin.' });
+        return;
+      }
       const body = await readJsonBody(req);
       const result = await refundAicAtomic({
         tenantId: user.tenantId,
@@ -10431,8 +10609,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/billing/aic/topup' && req.method === 'POST') {
-      if (user.role !== 'SUPERADMIN' && user.role !== 'SUPERADMIN_IT' && user.role !== 'DIREKSI') {
-        sendJson(res, 403, { ok: false, error: 'Hanya Direksi/Superadmin yang berhak top-up AIC.' });
+      if (user.role !== 'SUPERADMIN' && user.role !== 'SUPERADMIN_IT') {
+        sendJson(res, 403, { ok: false, error: 'Top-up AIC manual hanya dapat dilakukan oleh Superadmin Platform/IT. Gunakan checkout invoice pembayaran.' });
         return;
       }
       const body = await readJsonBody(req);
@@ -10472,7 +10650,7 @@ const server = http.createServer(async (req, res) => {
         resourceId: String(body.resourceId || ''),
         payload: (body.payload && typeof body.payload === 'object' ? body.payload : {}) as Record<string, unknown>,
         requestedBy: user.email,
-        requiresDual: Boolean(body.requiresDual),
+        requiresDual: body.requiresDual === true ? true : undefined,
         ttlHours: body.ttlHours !== undefined ? Number(body.ttlHours) : undefined,
       });
       sendJson(res, 201, { ok: true, approval });
@@ -10507,6 +10685,7 @@ const server = http.createServer(async (req, res) => {
               config_json = EXCLUDED.config_json,
               updated_by = EXCLUDED.updated_by,
               updated_at = NOW()
+            WHERE sales_os.partner_scheme_configs.tenant_id = ${user.tenantId}
           `;
           await recordAuditLog({
             tenantId: user.tenantId,
@@ -10538,8 +10717,15 @@ const server = http.createServer(async (req, res) => {
       }
       const updated = await sql`
         UPDATE sales_os.server_approvals
-        SET status = 'REJECTED', approver_1 = ${user.email}, approved_1_at = NOW(), updated_at = NOW()
-        WHERE id = ${approvalId}::uuid AND tenant_id = ${user.tenantId} AND status = 'PENDING'
+        SET status = 'REJECTED',
+            approver_1 = COALESCE(approver_1, ${user.email}),
+            approved_1_at = COALESCE(approved_1_at, NOW()),
+            updated_at = NOW()
+        WHERE id = ${approvalId}::uuid
+          AND tenant_id = ${user.tenantId}
+          AND status IN ('PENDING', 'APPROVED_1')
+          AND LOWER(requested_by) <> LOWER(${user.email})
+          AND (expires_at IS NULL OR expires_at > NOW())
         RETURNING id
       `.catch(() => []);
       if (updated.length === 0) {
@@ -11390,6 +11576,12 @@ const server = http.createServer(async (req, res) => {
         });
         return;
       }
+      if (!stateKey) {
+        if (!['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+          sendJson(res, 403, { ok: false, error: 'Role ini tidak diizinkan membaca seluruh state sekaligus.' });
+          return;
+        }
+      }
       const rows = await sql`
         SELECT state_key, payload, updated_at
         FROM sales_os.app_state_kv
@@ -11415,6 +11607,15 @@ const server = http.createServer(async (req, res) => {
       const stateKey = String(body.key || '').trim();
       if (!stateKey) {
         sendJson(res, 400, { ok: false, error: 'key wajib diisi.' });
+        return;
+      }
+      const isGlobalOrPriceKey =
+        projectId === '__global__' || stateKey.startsWith('devos_units_');
+      if (
+        isGlobalOrPriceKey &&
+        !['ADMIN', 'DIREKSI', 'SM', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)
+      ) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/SM/IT/Direksi yang dapat mengubah state global atau harga unit.' });
         return;
       }
       let cleanPayload: unknown = body.payload ?? null;
@@ -11451,7 +11652,7 @@ const server = http.createServer(async (req, res) => {
       const projectId = String(parsedUrl.searchParams.get('projectId') || user.projectId || 'the-park-sukoharjo');
       const rows = await sql`
         SELECT config_json FROM sales_os.partner_scheme_configs
-        WHERE project_id = ${projectId}
+        WHERE project_id = ${projectId} AND tenant_id = ${user.tenantId}
         LIMIT 1
       `;
       const canApproveScheme = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role);
@@ -11489,6 +11690,7 @@ const server = http.createServer(async (req, res) => {
           config_json = EXCLUDED.config_json,
           updated_by = EXCLUDED.updated_by,
           updated_at = NOW()
+        WHERE sales_os.partner_scheme_configs.tenant_id = ${user.tenantId}
       `;
       await recordAuditLog({
         tenantId: user.tenantId,
@@ -11604,17 +11806,40 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
       const videoUrl = String(body.videoUrl || '').trim();
-      if (!videoUrl || !/^https?:\/\//i.test(videoUrl)) {
-        sendJson(res, 400, { ok: false, error: 'URL video valid (https://...) wajib diisi.' });
+      const isAllowedVideoUrl = (rawUrl: string): boolean => {
+        try {
+          const u = new URL(rawUrl);
+          if (u.protocol !== 'https:' && u.protocol !== 'http:') return false;
+          const h = u.hostname.toLowerCase();
+          return (
+            h === 'youtube.com' ||
+            h === 'www.youtube.com' ||
+            h === 'm.youtube.com' ||
+            h === 'youtu.be' ||
+            h === 'tiktok.com' ||
+            h === 'www.tiktok.com' ||
+            h === 'vm.tiktok.com' ||
+            h === 'vt.tiktok.com' ||
+            h === 'instagram.com' ||
+            h === 'www.instagram.com'
+          );
+        } catch {
+          return false;
+        }
+      };
+      if (!videoUrl || !isAllowedVideoUrl(videoUrl)) {
+        sendJson(res, 400, { ok: false, error: 'URL video harus berasal dari YouTube, TikTok, atau Instagram.' });
         return;
       }
 
       const fetchPublicVideoViews = async (urlStr: string): Promise<{ views: number; status: string }> => {
+        if (!isAllowedVideoUrl(urlStr)) return { views: 0, status: 'PERLU_VERIFIKASI_ADMIN' };
         try {
           const ctrl = new AbortController();
           const timer = setTimeout(() => ctrl.abort(), 7000);
           const resp = await fetch(urlStr, {
             signal: ctrl.signal,
+            redirect: 'manual',
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
               'Accept-Language': 'id-ID,id;q=0.9,en;q=0.8',
@@ -11692,31 +11917,44 @@ const server = http.createServer(async (req, res) => {
         nextViews = Math.max(0, Math.floor(Number(body.viewsCount || 0)));
         nextStatus = 'TERVERIFIKASI';
       } else {
+        let patchUrlOk = false;
         try {
-          const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 7000);
-          const resp = await fetch(String(existing.video_url), {
-            signal: ctrl.signal,
-            headers: {
-              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
-            },
-          });
-          clearTimeout(timer);
-          if (resp.ok) {
-            const html = await resp.text();
-            const m =
-              html.match(/"viewCount"\s*:\s*"(\d+)"/) ||
-              html.match(/itemprop="interactionCount"\s+content="(\d+)"/i) ||
-              html.match(/"playCount"\s*:\s*(\d+)/) ||
-              html.match(/"video_view_count"\s*:\s*(\d+)/) ||
-              html.match(/"play_count"\s*:\s*(\d+)/);
-            if (m?.[1]) {
-              nextViews = Math.max(nextViews, Number(m[1]) || 0);
-              nextStatus = 'TERVERIFIKASI';
-            }
-          }
+          const u = new URL(String(existing.video_url || ''));
+          const h = u.hostname.toLowerCase();
+          patchUrlOk =
+            (u.protocol === 'https:' || u.protocol === 'http:') &&
+            ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be', 'tiktok.com', 'www.tiktok.com', 'vm.tiktok.com', 'vt.tiktok.com', 'instagram.com', 'www.instagram.com'].includes(h);
         } catch {
-          /* biarkan status tetap */
+          patchUrlOk = false;
+        }
+        if (patchUrlOk) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 7000);
+            const resp = await fetch(String(existing.video_url), {
+              signal: ctrl.signal,
+              redirect: 'manual',
+              headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36',
+              },
+            });
+            clearTimeout(timer);
+            if (resp.ok) {
+              const html = await resp.text();
+              const m =
+                html.match(/"viewCount"\s*:\s*"(\d+)"/) ||
+                html.match(/itemprop="interactionCount"\s+content="(\d+)"/i) ||
+                html.match(/"playCount"\s*:\s*(\d+)/) ||
+                html.match(/"video_view_count"\s*:\s*(\d+)/) ||
+                html.match(/"play_count"\s*:\s*(\d+)/);
+              if (m?.[1]) {
+                nextViews = Math.max(nextViews, Number(m[1]) || 0);
+                nextStatus = 'TERVERIFIKASI';
+              }
+            }
+          } catch {
+            /* biarkan status tetap */
+          }
         }
       }
 
@@ -11870,7 +12108,14 @@ const server = http.createServer(async (req, res) => {
       const category = String(body.category || 'Umum').trim().slice(0, 60) || 'Umum';
       const rawName = String(body.fileName || 'berkas').trim();
       const safeName = rawName.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120) || 'berkas';
-      const mimeType = String(body.mimeType || 'application/octet-stream').trim().slice(0, 100);
+      const mimeType = String(body.mimeType || 'application/octet-stream').trim().toLowerCase().slice(0, 100);
+      if (
+        /^(?:text\/html|application\/xhtml\+xml|image\/svg\+xml|application\/javascript|text\/javascript|application\/x-httpd-php)/i.test(mimeType) ||
+        /\.(?:html?|xhtml|svg|js|mjs|cjs|php|phtml|exe|sh|bat)$/i.test(safeName)
+      ) {
+        sendJson(res, 400, { ok: false, error: 'Tipe berkas tidak diizinkan untuk diunggah.' });
+        return;
+      }
       const dataBase64 = String(body.dataBase64 || '').replace(/^data:[^;]+;base64,/, '');
       if (!dataBase64) {
         sendJson(res, 400, { ok: false, error: 'Isi berkas kosong.' });
@@ -11882,10 +12127,10 @@ const server = http.createServer(async (req, res) => {
         return;
       }
       const dir = path.join(process.cwd(), 'storage', 'content-bank', user.tenantId.replace(/[^a-zA-Z0-9_-]/g, '_'));
-      fs.mkdirSync(dir, { recursive: true });
-      const storedFileName = `${Date.now()}_${Math.random().toString(36).slice(2, 8)}_${safeName}`;
+      fsSync.mkdirSync(dir, { recursive: true });
+      const storedFileName = `${Date.now()}_${crypto.randomBytes(4).toString('hex')}_${safeName}`;
       const fullPath = path.join(dir, storedFileName);
-      fs.writeFileSync(fullPath, buf);
+      fsSync.writeFileSync(fullPath, buf);
 
       const inserted = await sql`
         INSERT INTO sales_os.content_bank_files (
@@ -11918,20 +12163,23 @@ const server = http.createServer(async (req, res) => {
         LIMIT 1
       `.catch(() => [] as any[]);
       const row = rows[0];
-      if (!row || !row.storage_path || !fs.existsSync(row.storage_path)) {
+      const tenantStorageRoot = path.resolve(process.cwd(), 'storage', 'content-bank', user.tenantId.replace(/[^a-zA-Z0-9_-]/g, '_'));
+      const resolvedPath = row?.storage_path ? path.resolve(String(row.storage_path)) : '';
+      if (!row || !resolvedPath || !resolvedPath.startsWith(tenantStorageRoot + path.sep) || !fsSync.existsSync(resolvedPath)) {
         sendJson(res, 404, { ok: false, error: 'Berkas tidak ditemukan.' });
         return;
       }
       const safeInlineMimes = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf']);
-      const rowMime = String(row.mime_type || 'application/octet-stream').toLowerCase();
+      const rowMime = String(row.mime_type || 'application/octet-stream').split(';')[0].trim().toLowerCase();
       const disp = safeInlineMimes.has(rowMime) ? 'inline' : 'attachment';
+      const safeDispName = String(row.file_name || 'file').replace(/["'\\\r\n;]/g, '_');
       res.writeHead(200, {
-        'Content-Type': row.mime_type || 'application/octet-stream',
-        'Content-Disposition': `${disp}; filename="${String(row.file_name || 'file').replace(/"/g, '')}"`,
+        'Content-Type': disp === 'inline' ? rowMime : 'application/octet-stream',
+        'Content-Disposition': `${disp}; filename="${safeDispName}"`,
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "sandbox; default-src 'none'",
       });
-      fs.createReadStream(row.storage_path).pipe(res);
+      fsSync.createReadStream(resolvedPath).pipe(res);
       return;
     }
 
@@ -11970,8 +12218,10 @@ const server = http.createServer(async (req, res) => {
         WHERE id = ${id} AND tenant_id = ${user.tenantId}
         RETURNING storage_path
       `.catch(() => [] as any[]);
-      if (rows[0]?.storage_path && fs.existsSync(rows[0].storage_path)) {
-        try { fs.unlinkSync(rows[0].storage_path); } catch { /* abaikan */ }
+      const tenantStorageRootDel = path.resolve(process.cwd(), 'storage', 'content-bank', user.tenantId.replace(/[^a-zA-Z0-9_-]/g, '_'));
+      const resolvedDel = rows[0]?.storage_path ? path.resolve(String(rows[0].storage_path)) : '';
+      if (resolvedDel && resolvedDel.startsWith(tenantStorageRootDel + path.sep) && fsSync.existsSync(resolvedDel)) {
+        try { fsSync.unlinkSync(resolvedDel); } catch { /* abaikan */ }
       }
       sendJson(res, 200, { ok: true });
       return;
@@ -12245,26 +12495,36 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/creators/f104/metrics-webhook' && req.method === 'POST') {
-      const secret = process.env.CREATOR_WEBHOOK_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'devos-creator-metrics-2026');
-      if (!secret) {
+      const secret = process.env.CREATOR_WEBHOOK_SECRET || '';
+      if (!secret && process.env.NODE_ENV === 'production') {
         sendJson(res, 503, { ok: false, error: 'CREATOR_WEBHOOK_SECRET belum dikonfigurasi pada mode produksi.' });
         return;
       }
+      const effectiveSecret = secret || 'devos-creator-metrics-2026';
       const body = await readJsonBody(req);
       const sig = String(req.headers['x-creator-signature'] || '').trim();
       const contentCode = String(body.contentCode || '').trim();
       const rawViews = Math.max(0, Math.round(Number(body.rawViews || 0)));
-      const expected = crypto.createHmac('sha256', secret).update(`${contentCode}:${rawViews}`).digest('hex');
+      const tenantIdPayload = String(body.tenantId || '').trim();
+      const payloadToSign = tenantIdPayload ? `${tenantIdPayload}:${contentCode}:${rawViews}` : `${contentCode}:${rawViews}`;
+      const expected = crypto.createHmac('sha256', effectiveSecret).update(payloadToSign).digest('hex');
       if (!sig || sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
         sendJson(res, 403, { ok: false, error: 'Signature webhook F104 tidak valid.' });
         return;
       }
-      const updated = await sql`
-        UPDATE sales_os.creator_content_metrics
-        SET raw_views = ${rawViews}, updated_at = NOW()
-        WHERE content_code = ${contentCode}
-        RETURNING id, content_code, raw_views
-      `;
+      const updated = tenantIdPayload
+        ? await sql`
+            UPDATE sales_os.creator_content_metrics
+            SET raw_views = ${rawViews}, updated_at = NOW()
+            WHERE content_code = ${contentCode} AND tenant_id = ${tenantIdPayload}
+            RETURNING id, content_code, raw_views
+          `
+        : await sql`
+            UPDATE sales_os.creator_content_metrics
+            SET raw_views = ${rawViews}, updated_at = NOW()
+            WHERE content_code = ${contentCode}
+            RETURNING id, content_code, raw_views
+          `;
       sendJson(res, 200, { ok: true, updated: updated[0] || null });
       return;
     }
@@ -12310,8 +12570,13 @@ const server = http.createServer(async (req, res) => {
           target_url = EXCLUDED.target_url,
           content_code = EXCLUDED.content_code,
           persona_code = EXCLUDED.persona_code
+        WHERE sales_os.smart_links.tenant_id = ${user.tenantId}
         RETURNING *
       `;
+      if (!inserted[0]) {
+        sendJson(res, 409, { ok: false, error: 'Kode shortlink sudah digunakan oleh tenant lain.' });
+        return;
+      }
       sendJson(res, 201, { ok: true, link: inserted[0] });
       return;
     }
@@ -13079,8 +13344,8 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/spkb/documents/payments' && req.method === 'POST') {
-      if (isExternalPartnerRole(user.role) || user.role === 'CLIPPER') {
-        sendJson(res, 403, { ok: false, error: 'SPKB hanya untuk tim internal developer.' });
+      if (!['ADMIN', 'KEUANGAN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Admin/Keuangan/Direksi yang dapat memverifikasi status pembayaran SPKB.' });
         return;
       }
       const body = await readJsonBody(req);
@@ -13252,7 +13517,7 @@ const server = http.createServer(async (req, res) => {
 
     if (pathname === '/api/bookings' && req.method === 'GET') {
       await ensureBookingLifecycleTables();
-      const projectIdFilter = String(url.searchParams.get('projectId') || '').trim();
+      const projectIdFilter = String(parsedUrl.searchParams.get('projectId') || '').trim();
       const bookingRows = projectIdFilter
         ? await sql`
             SELECT b.*, pl.stage AS current_pipeline_stage
@@ -13363,8 +13628,8 @@ const server = http.createServer(async (req, res) => {
     if (pathname === '/api/banks/directory' && req.method === 'GET') {
       const banks = await listPublicBankDirectory({
         tenantId: user.tenantId,
-        bankType: url.searchParams.get('bankType') || undefined,
-        area: url.searchParams.get('area') || undefined,
+        bankType: parsedUrl.searchParams.get('bankType') || undefined,
+        area: parsedUrl.searchParams.get('area') || undefined,
       });
       const enabled = await isBankDashboardEnabled();
       sendJson(res, 200, { ok: true, enabled, banks });
@@ -13384,7 +13649,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/kpr/multi-bank' && req.method === 'GET') {
-      const projectIdFilter = String(url.searchParams.get('projectId') || '').trim();
+      const projectIdFilter = String(parsedUrl.searchParams.get('projectId') || '').trim();
       const apps = projectIdFilter
         ? await sql`
             SELECT ka.*, bk.name AS bank_name, bk.bank_type
@@ -13499,7 +13764,7 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak.' });
         return;
       }
-      const token = String(url.searchParams.get('token') || '').trim();
+      const token = String(parsedUrl.searchParams.get('token') || '').trim();
       if (!token) {
         sendJson(res, 400, { ok: false, error: 'Token dokumen wajib diisi.' });
         return;
@@ -13671,14 +13936,14 @@ const server = http.createServer(async (req, res) => {
         sendJson(res, 403, { ok: false, error: 'Hanya BANK_ADMIN yang dapat membuka blokir tenant.' });
         return;
       }
-      const tenantIdToUnblock = String(url.searchParams.get('tenantId') || '').trim();
+      const tenantIdToUnblock = String(parsedUrl.searchParams.get('tenantId') || '').trim();
       await unblockTenantByBank(bankActor.bankId, tenantIdToUnblock, user.email);
       sendJson(res, 200, { ok: true });
       return;
     }
 
     if (pathname === '/api/platform/kpr-overview' && req.method === 'GET') {
-      if (!['SUPERADMIN_TI', 'SUPERADMIN'].includes(user.role)) {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Akses khusus Admin Platform.' });
         return;
       }
@@ -13688,7 +13953,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (pathname === '/api/platform/kpr-overwrite' && req.method === 'POST') {
-      if (!['SUPERADMIN_TI', 'SUPERADMIN'].includes(user.role)) {
+      if (!['SUPERADMIN_IT', 'SUPERADMIN'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Hanya Superadmin TI yang dapat melakukan overwrite sementara.' });
         return;
       }
@@ -13760,6 +14025,10 @@ const server = http.createServer(async (req, res) => {
       const amountIdr = Number(body.amountIdr || 0);
       if (!Number.isFinite(amountIdr) || amountIdr < 1000) {
         sendJson(res, 400, { ok: false, error: 'Nominal invoice minimal Rp 1.000.' });
+        return;
+      }
+      if (invoiceType === 'AIC_TOPUP' && amountIdr < 25_000) {
+        sendJson(res, 400, { ok: false, error: 'Nominal Top-up AIC minimal Rp 25.000 (100 AIC).' });
         return;
       }
 
@@ -17174,6 +17443,7 @@ const server = http.createServer(async (req, res) => {
         masterMarkdown,
         updatedBy: user.email,
       });
+      invalidateProjectAiContextCache(user.tenantId, projectId);
       sendJson(res, 200, { ok: true, central: saved });
       return;
     }
@@ -17186,6 +17456,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const projectId = String(body.projectId || user.projectId || 'the-park-sukoharjo').trim();
       const central = await rebuildCentralKnowledgeFromDocs(user.tenantId, projectId, user.email);
+      invalidateProjectAiContextCache(user.tenantId, projectId);
       sendJson(res, 200, { ok: true, central });
       return;
     }
@@ -17433,6 +17704,15 @@ async function ensureSeOpsTables(): Promise<void> {
   await sql`
     CREATE INDEX IF NOT EXISTS idx_media_render_queue_project
       ON sales_os.media_render_queue (se_email, project_id, slot_id, status)
+  `;
+  // Migration 0069 mirror: isolasi knowledge AI pipeline_leads per project_id
+  await sql`
+    ALTER TABLE sales_os.pipeline_leads
+      ADD COLUMN IF NOT EXISTS project_id TEXT
+  `;
+  await sql`
+    CREATE INDEX IF NOT EXISTS idx_pipeline_leads_tenant_project
+      ON sales_os.pipeline_leads (tenant_id, project_id, created_at DESC)
   `;
   await sql`
     CREATE TABLE IF NOT EXISTS sales_os.project_reference_assets (

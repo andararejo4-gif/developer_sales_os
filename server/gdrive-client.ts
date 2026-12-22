@@ -98,16 +98,28 @@ export function getGoogleDriveConfig(): DriveConfigStatus {
   };
 }
 
+const DEFAULT_DRIVE_FALLBACK_KEY = 'devos-fallback-drive-key-please-set-env';
+
 function getEncryptionKey(): Buffer {
   ensureDriveEnvLoaded();
   const raw =
     String(process.env.DRIVE_TOKEN_ENCRYPTION_KEY || '').trim() ||
     String(process.env.JWT_SECRET || '').trim() ||
-    'devos-fallback-drive-key-please-set-env';
+    String(process.env.WA_ENCRYPTION_SECRET || '').trim();
+  if (!raw) {
+    if (process.env.NODE_ENV === 'production') {
+      throw new Error('DRIVE_TOKEN_ENCRYPTION_KEY (atau JWT_SECRET/WA_ENCRYPTION_SECRET) wajib dikonfigurasi di produksi.');
+    }
+    return crypto.createHash('sha256').update(DEFAULT_DRIVE_FALLBACK_KEY).digest();
+  }
   if (/^[0-9a-fA-F]{64}$/.test(raw)) {
     return Buffer.from(raw, 'hex');
   }
   return crypto.createHash('sha256').update(raw).digest();
+}
+
+function getOAuthStateKey(): Buffer {
+  return crypto.createHmac('sha256', getEncryptionKey()).update('drive-oauth-state-v1').digest();
 }
 
 export function encryptDriveSecret(plaintext: string): string {
@@ -130,7 +142,10 @@ export function decryptDriveSecret(payload: string): string {
   const iv = Buffer.from(parts[1], 'base64');
   const tag = Buffer.from(parts[2], 'base64');
   const data = Buffer.from(parts[3], 'base64');
-  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+  if (iv.length !== 12 || tag.length !== 16) {
+    throw new Error('IV atau authentication tag AES-GCM tidak valid');
+  }
+  const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv, { authTagLength: 16 });
   decipher.setAuthTag(tag);
   return Buffer.concat([decipher.update(data), decipher.final()]).toString('utf8');
 }
@@ -143,35 +158,51 @@ export interface DriveOAuthStatePayload {
   projectIds: string[];
   reconnectConnectionId?: string;
   returnOrigin?: string;
+  nonce?: string;
   exp: number;
 }
+
+const usedDriveOAuthNonces = new Map<string, number>();
 
 export function signDriveOAuthState(payload: Omit<DriveOAuthStatePayload, 'exp'>): string {
   const full: DriveOAuthStatePayload = {
     ...payload,
+    nonce: crypto.randomBytes(12).toString('hex'),
     exp: Date.now() + 15 * 60 * 1000,
   };
   const encoded = Buffer.from(JSON.stringify(full), 'utf8').toString('base64url');
   const sig = crypto
-    .createHmac('sha256', getEncryptionKey())
+    .createHmac('sha256', getOAuthStateKey())
     .update(encoded)
     .digest('base64url');
   return `${encoded}.${sig}`;
 }
 
-export function verifyDriveOAuthState(stateToken: string): DriveOAuthStatePayload {
+export function verifyDriveOAuthState(stateToken: string, consumeNonce = false): DriveOAuthStatePayload {
   const [encoded, sig] = String(stateToken || '').split('.');
   if (!encoded || !sig) throw new Error('State OAuth tidak valid');
   const expected = crypto
-    .createHmac('sha256', getEncryptionKey())
+    .createHmac('sha256', getOAuthStateKey())
     .update(encoded)
     .digest('base64url');
-  if (!crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expected);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
     throw new Error('Signature state OAuth tidak valid');
   }
   const parsed = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as DriveOAuthStatePayload;
   if (!parsed.exp || parsed.exp < Date.now()) {
     throw new Error('Sesi OAuth sudah kadaluwarsa, silakan ulangi');
+  }
+  if (consumeNonce && parsed.nonce) {
+    const now = Date.now();
+    for (const [k, exp] of usedDriveOAuthNonces.entries()) {
+      if (exp <= now) usedDriveOAuthNonces.delete(k);
+    }
+    if (usedDriveOAuthNonces.has(parsed.nonce)) {
+      throw new Error('State OAuth sudah pernah digunakan, silakan ulangi.');
+    }
+    usedDriveOAuthNonces.set(parsed.nonce, parsed.exp);
   }
   return parsed;
 }
@@ -329,9 +360,10 @@ export async function revokeGoogleDriveToken(encryptedRefreshToken: string): Pro
   try {
     const token = decryptDriveSecret(encryptedRefreshToken);
     if (!token) return;
-    await fetch(`${GOOGLE_OAUTH_REVOKE_URL}?token=${encodeURIComponent(token)}`, {
+    await fetch(GOOGLE_OAUTH_REVOKE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ token }).toString(),
     });
   } catch {
     // Best-effort revoke
@@ -361,7 +393,10 @@ export async function ensureDriveFolder(
   folderName: string,
   parentId?: string
 ): Promise<{ id: string; name: string }> {
-  const safeName = folderName.replace(/'/g, "\\'");
+  const safeName = folderName.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+  if (parentId && !/^[a-zA-Z0-9_-]{8,128}$/.test(parentId)) {
+    throw new Error('Format parentId Google Drive tidak valid.');
+  }
   const parentFilter = parentId ? ` and '${parentId}' in parents` : '';
   const q = `mimeType='application/vnd.google-apps.folder' and name='${safeName}' and trashed=false${parentFilter}`;
   const searchUrl = `${GOOGLE_DRIVE_API_BASE}/files?q=${encodeURIComponent(q)}&fields=files(id,name)&pageSize=1`;

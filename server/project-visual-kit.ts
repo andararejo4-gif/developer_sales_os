@@ -119,10 +119,35 @@ export const DEFAULT_BRAND_KIT: ProjectBrandKit = {
   priceSegment: 'PREMIUM',
 };
 
-/** Path absolut file logo/aset proyek dari path relatif yang tersimpan di DB. */
+const BRAND_PUBLIC_ROOT = path.resolve(process.cwd(), 'public', 'brand');
+
+/**
+ * Path absolut file logo/aset proyek yang WAJIB berada di dalam `public/brand/`.
+ * Menolak path absolut di luar direktori brand dan traversal `../` (SEC-001).
+ */
 export function resolveProjectFilePath(relOrAbsPath: string): string {
-  if (!relOrAbsPath) return '';
-  return path.isAbsolute(relOrAbsPath) ? relOrAbsPath : path.resolve(process.cwd(), relOrAbsPath);
+  const raw = String(relOrAbsPath || '').trim();
+  if (!raw) return '';
+  const resolved = path.isAbsolute(raw) ? path.resolve(raw) : path.resolve(process.cwd(), raw);
+  const rootWithSep = BRAND_PUBLIC_ROOT.endsWith(path.sep) ? BRAND_PUBLIC_ROOT : BRAND_PUBLIC_ROOT + path.sep;
+  if (resolved !== BRAND_PUBLIC_ROOT && !resolved.startsWith(rootWithSep)) {
+    return '';
+  }
+  return resolved;
+}
+
+/** Verifikasi bahwa projectId dimiliki oleh tenantId pada projects_registry (SEC-005). */
+export async function isProjectOwnedByTenant(tenantId: string, projectIdRaw: string): Promise<boolean> {
+  const projectId = normalizeProjectId(projectIdRaw);
+  const cleanTenant = String(tenantId || '').trim();
+  if (!cleanTenant || !projectId) return false;
+  if (projectId === DEFAULT_PROJECT_ID && cleanTenant === 'andara_rejo_makmur') return true;
+  const rows = await sql`
+    SELECT 1 FROM sales_os.projects_registry
+    WHERE tenant_id = ${cleanTenant} AND project_id = ${projectId}
+    LIMIT 1
+  `;
+  return rows.length > 0;
 }
 
 function fallbackBrandKitForProject(projectId: string, registryRow?: Record<string, any>): ProjectBrandKit {
@@ -496,9 +521,14 @@ function parseLoveLetterPoints(raw: unknown): LoveLetterPointRef[] {
     .filter(Boolean) as LoveLetterPointRef[];
 }
 
-export async function resolveProjectVisualContext(projectIdRaw: string): Promise<ProjectVisualContext> {
+export async function resolveProjectVisualContext(
+  projectIdRaw: string,
+  tenantIdRaw?: string | null
+): Promise<ProjectVisualContext> {
   const projectId = normalizeProjectId(projectIdRaw);
-  const isDefaultThePark = projectId === DEFAULT_PROJECT_ID;
+  const tenantId = String(tenantIdRaw || '').trim();
+  const isDefaultThePark =
+    projectId === DEFAULT_PROJECT_ID && (!tenantId || tenantId === 'andara_rejo_makmur');
   const brandKit = await getProjectBrandKit(projectId);
   const assets = await listProjectReferenceAssets(projectId);
 
@@ -537,13 +567,21 @@ export async function resolveProjectVisualContext(projectIdRaw: string): Promise
   let unitTypeSummary = '';
 
   try {
-    const regRows = await sql`
-      SELECT love_letter_points
-      FROM sales_os.projects_registry
-      WHERE project_id = ${projectId}
-      ORDER BY created_at ASC
-      LIMIT 1
-    `;
+    const regRows = tenantId
+      ? await sql`
+          SELECT love_letter_points
+          FROM sales_os.projects_registry
+          WHERE tenant_id = ${tenantId} AND project_id = ${projectId}
+          ORDER BY created_at ASC
+          LIMIT 1
+        `
+      : await sql`
+          SELECT love_letter_points
+          FROM sales_os.projects_registry
+          WHERE project_id = ${projectId}
+          ORDER BY created_at ASC
+          LIMIT 1
+        `;
     loveLetterPoints = parseLoveLetterPoints(regRows[0]?.love_letter_points);
   } catch {
     /* ignore */
@@ -551,13 +589,21 @@ export async function resolveProjectVisualContext(projectIdRaw: string): Promise
 
   if (loveLetterPoints.length === 0) {
     try {
-      const stageRows = await sql`
-        SELECT payload
-        FROM sales_os.project_stage_outputs
-        WHERE project_id = ${projectId} AND stage_key = 'surat_cinta_99'
-        ORDER BY updated_at DESC
-        LIMIT 1
-      `;
+      const stageRows = tenantId
+        ? await sql`
+            SELECT payload
+            FROM sales_os.project_stage_outputs
+            WHERE tenant_id = ${tenantId} AND project_id = ${projectId} AND stage_key = 'surat_cinta_99'
+            ORDER BY updated_at DESC
+            LIMIT 1
+          `
+        : await sql`
+            SELECT payload
+            FROM sales_os.project_stage_outputs
+            WHERE project_id = ${projectId} AND stage_key = 'surat_cinta_99'
+            ORDER BY updated_at DESC
+            LIMIT 1
+          `;
       const payload = stageRows[0]?.payload as Record<string, unknown> | undefined;
       loveLetterPoints = parseLoveLetterPoints(
         payload?.points || payload?.loveLetterPoints || payload?.items || payload
@@ -568,14 +614,23 @@ export async function resolveProjectVisualContext(projectIdRaw: string): Promise
   }
 
   try {
-    const unitRows = await sql`
-      SELECT
-        MIN(COALESCE(NULLIF(price_cash, 0), NULLIF(price_kpr, 0)))::bigint AS min_price,
-        COUNT(*) FILTER (WHERE status = 'available')::int AS available_count,
-        STRING_AGG(DISTINCT NULLIF(TRIM(unit_type), ''), ' / ') AS unit_types
-      FROM sales_os.project_units
-      WHERE project_id = ${projectId}
-    `;
+    const unitRows = tenantId
+      ? await sql`
+          SELECT
+            MIN(COALESCE(NULLIF(price_cash, 0), NULLIF(price_kpr, 0)))::bigint AS min_price,
+            COUNT(*) FILTER (WHERE status = 'available')::int AS available_count,
+            STRING_AGG(DISTINCT NULLIF(TRIM(unit_type), ''), ' / ') AS unit_types
+          FROM sales_os.project_units
+          WHERE tenant_id = ${tenantId} AND project_id = ${projectId}
+        `
+      : await sql`
+          SELECT
+            MIN(COALESCE(NULLIF(price_cash, 0), NULLIF(price_kpr, 0)))::bigint AS min_price,
+            COUNT(*) FILTER (WHERE status = 'available')::int AS available_count,
+            STRING_AGG(DISTINCT NULLIF(TRIM(unit_type), ''), ' / ') AS unit_types
+          FROM sales_os.project_units
+          WHERE project_id = ${projectId}
+        `;
     const row = unitRows[0] as Record<string, any> | undefined;
     if (row?.min_price && Number(row.min_price) > 0) minPriceIdr = Number(row.min_price);
     if (row?.available_count !== undefined) availableUnits = Number(row.available_count || 0);

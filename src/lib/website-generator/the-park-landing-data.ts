@@ -8,6 +8,7 @@ import type {
   InstallmentSimulationResult,
   WebsiteUnitType,
 } from './types';
+import { escapeHtml } from '../security/html-escape';
 
 export function calculateMortgageInstallment(
   input: InstallmentSimulationInput
@@ -120,24 +121,36 @@ export const THE_PARK_DEFAULT_WEBSITE_CONFIG: ProjectWebsiteConfig = {
  * Generates clean standalone HTML for single-page export.
  */
 export function generateStandaloneHtml(config: ProjectWebsiteConfig): string {
+  const safeWaNumber = escapeHtml(String(config.whatsappNumber || '').replace(/[^0-9]/g, ''));
+  const safeSubdomain = escapeHtml(
+    String(config.subdomain || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9-]/g, '')
+  );
+  const safeSiteTitle = escapeHtml(config.siteTitle);
+  const safeHeroHeadline = escapeHtml(config.heroHeadline);
+  const safeHeroSubheadline = escapeHtml(config.heroSubheadline);
+  const safeProjectName = escapeHtml(config.projectName);
+  const safeHeroWaText = escapeHtml(encodeURIComponent(config.whatsappMessage || ''));
+
   const unitsHtml = config.units.map((u) => `
     <div style="background:#fff; border:1px solid #D4C3B3; border-radius:18px; padding:24px; box-shadow:0 4px 12px rgba(0,0,0,0.03);">
-      <span style="font-size:11px; font-weight:800; color:#C86D51; text-transform:uppercase;">${u.cluster}</span>
-      <h3 style="font-size:18px; font-weight:800; color:#3A2E2B; margin:4px 0 8px 0;">${u.name}</h3>
-      <p style="font-size:20px; font-weight:900; color:#526E48; margin:0 0 16px 0;">Mulai Rp ${(u.startingPriceIdr / 1000000).toLocaleString('id-ID')} Juta</p>
+      <span style="font-size:11px; font-weight:800; color:#C86D51; text-transform:uppercase;">${escapeHtml(u.cluster)}</span>
+      <h3 style="font-size:18px; font-weight:800; color:#3A2E2B; margin:4px 0 8px 0;">${escapeHtml(u.name)}</h3>
+      <p style="font-size:20px; font-weight:900; color:#526E48; margin:0 0 16px 0;">Mulai Rp ${escapeHtml((u.startingPriceIdr / 1000000).toLocaleString('id-ID'))} Juta</p>
       <div style="font-size:13px; color:#8C7E72; line-height:1.8;">
-        <p>• Luas Bangunan: <strong>${u.buildingAreaM2} m²</strong> | Luas Tanah: <strong>${u.landAreaM2} m²</strong></p>
-        <p>• Kamar Tidur: <strong>${u.bedrooms}</strong> | Kamar Mandi: <strong>${u.bathrooms}</strong> | Carport: <strong>${u.carports}</strong></p>
-        <p>• ${u.keyFeatures.join(', ')}</p>
+        <p>• Luas Bangunan: <strong>${escapeHtml(u.buildingAreaM2)} m²</strong> | Luas Tanah: <strong>${escapeHtml(u.landAreaM2)} m²</strong></p>
+        <p>• Kamar Tidur: <strong>${escapeHtml(u.bedrooms)}</strong> | Kamar Mandi: <strong>${escapeHtml(u.bathrooms)}</strong> | Carport: <strong>${escapeHtml(u.carports)}</strong></p>
+        <p>• ${escapeHtml(u.keyFeatures.join(', '))}</p>
       </div>
-      <a href="https://wa.me/${config.whatsappNumber}?text=${encodeURIComponent(config.whatsappMessage + ' untuk ' + u.name)}" style="display:block; text-align:center; background:#C86D51; color:#fff; text-decoration:none; padding:12px; border-radius:12px; font-weight:700; font-size:13px; margin-top:16px;">Tanya Unit Ini via WhatsApp &rarr;</a>
+      <a href="https://wa.me/${safeWaNumber}?text=${escapeHtml(encodeURIComponent(config.whatsappMessage + ' untuk ' + u.name))}" style="display:block; text-align:center; background:#C86D51; color:#fff; text-decoration:none; padding:12px; border-radius:12px; font-weight:700; font-size:13px; margin-top:16px;">Tanya Unit Ini via WhatsApp &rarr;</a>
     </div>
   `).join('');
 
   const faqsHtml = config.faqs.map((f) => `
     <div style="background:#fff; border:1px solid #D4C3B3; border-radius:14px; padding:18px; margin-bottom:12px;">
-      <h4 style="font-size:14px; font-weight:800; color:#3A2E2B; margin:0 0 8px 0;">${f.question}</h4>
-      <p style="font-size:13px; color:#554A43; line-height:1.6; margin:0;">${f.answer}</p>
+      <h4 style="font-size:14px; font-weight:800; color:#3A2E2B; margin:0 0 8px 0;">${escapeHtml(f.question)}</h4>
+      <p style="font-size:13px; color:#554A43; line-height:1.6; margin:0;">${escapeHtml(f.answer)}</p>
     </div>
   `).join('');
 
@@ -146,8 +159,8 @@ export function generateStandaloneHtml(config: ProjectWebsiteConfig): string {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>${config.siteTitle}</title>
-  <meta name="description" content="${config.heroSubheadline}">
+  <title>${safeSiteTitle}</title>
+  <meta name="description" content="${safeHeroSubheadline}">
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background:#FBF9F5; color:#3A2E2B; margin:0; padding:0; }
     .container { max-width: 1080px; margin: 0 auto; padding: 24px; }
@@ -158,15 +171,15 @@ export function generateStandaloneHtml(config: ProjectWebsiteConfig): string {
 </head>
 <body>
   <header style="padding:16px 24px; background:#fff; border-bottom:1px solid #D4C3B3; display:flex; justify-content:space-between; align-items:center;">
-    <div style="font-weight:900; font-size:16px; color:#C86D51;">The Park Townhouse</div>
-    <a href="https://wa.me/${config.whatsappNumber}" style="background:#3A2E2B; color:#fff; text-decoration:none; padding:8px 16px; border-radius:10px; font-size:12px; font-weight:700;">WhatsApp Official</a>
+    <div style="font-weight:900; font-size:16px; color:#C86D51;">${safeProjectName}</div>
+    <a href="https://wa.me/${safeWaNumber}" style="background:#3A2E2B; color:#fff; text-decoration:none; padding:8px 16px; border-radius:10px; font-size:12px; font-weight:700;">WhatsApp Official</a>
   </header>
 
   <div class="hero">
     <span style="font-size:12px; font-weight:800; color:#C86D51; letter-spacing:1px; text-transform:uppercase;">Hunian Eksklusif 30 Unit Butik</span>
-    <h1 style="font-size:36px; font-weight:900; color:#3A2E2B; max-width:800px; margin:16px auto;">${config.heroHeadline}</h1>
-    <p style="font-size:16px; color:#8C7E72; max-width:680px; margin:0 auto 30px auto; line-height:1.6;">${config.heroSubheadline}</p>
-    <a href="https://wa.me/${config.whatsappNumber}?text=${encodeURIComponent(config.whatsappMessage)}" class="btn">Konsultasi Unit & Jadwal Survei &rarr;</a>
+    <h1 style="font-size:36px; font-weight:900; color:#3A2E2B; max-width:800px; margin:16px auto;">${safeHeroHeadline}</h1>
+    <p style="font-size:16px; color:#8C7E72; max-width:680px; margin:0 auto 30px auto; line-height:1.6;">${safeHeroSubheadline}</p>
+    <a href="https://wa.me/${safeWaNumber}?text=${safeHeroWaText}" class="btn">Konsultasi Unit & Jadwal Survei &rarr;</a>
   </div>
 
   <div class="container">
@@ -179,9 +192,9 @@ export function generateStandaloneHtml(config: ProjectWebsiteConfig): string {
       <span style="font-size:11px; font-weight:800; color:#C86D51; text-transform:uppercase;">Dokumen Resmi Proyek</span>
       <h3 style="font-size:22px; font-weight:900; color:#3A2E2B; margin:8px 0;">99 Keunggulan Otentik &amp; Surat Cinta Proyek</h3>
       <p style="font-size:13px; color:#8C7E72; max-width:640px; margin:0 auto 20px auto; line-height:1.6;">
-        Setiap jengkal The Park Townhouse dibangun dengan perhitungan matang: kontur tanah tinggi bebas banjir, legalitas SHM pecah, dan akses ring 1 Sukoharjo - Solo Baru.
+        Setiap jengkal ${safeProjectName} dibangun dengan perhitungan matang: kontur tanah tinggi bebas banjir, legalitas SHM pecah, dan akses ring 1 Sukoharjo - Solo Baru.
       </p>
-      <a href="https://${config.subdomain}.developerproperti.giivepro.com" style="display:inline-block; border:1.5px solid #C86D51; color:#C86D51; font-weight:800; font-size:12px; padding:10px 20px; border-radius:12px; text-decoration:none;">Kunjungi Portal Resmi: ${config.subdomain}.developerproperti.giivepro.com &rarr;</a>
+      <a href="https://${safeSubdomain}.developerproperti.giivepro.com" style="display:inline-block; border:1.5px solid #C86D51; color:#C86D51; font-weight:800; font-size:12px; padding:10px 20px; border-radius:12px; text-decoration:none;">Kunjungi Portal Resmi: ${safeSubdomain}.developerproperti.giivepro.com &rarr;</a>
     </div>
 
     <!-- Simulasi Angsuran KPR Bank Rekanan -->
@@ -199,7 +212,7 @@ export function generateStandaloneHtml(config: ProjectWebsiteConfig): string {
     <div>${faqsHtml}</div>
 
     <footer style="margin-top:60px; padding:30px 0; border-top:1px solid #D4C3B3; text-align:center; font-size:12px; color:#8C7E72;">
-      <p>© ${new Date().getFullYear()} ${config.projectName}. Seluruh hak cipta dilindungi undang-undang.</p>
+      <p>© ${new Date().getFullYear()} ${safeProjectName}. Seluruh hak cipta dilindungi undang-undang.</p>
     </footer>
   </div>
 </body>

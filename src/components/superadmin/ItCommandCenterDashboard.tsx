@@ -42,6 +42,44 @@ import { formatRoleDisplay } from '../../lib/ux/labels';
 
 const COMPANY_LEVEL_ROLES = new Set(['DIREKSI', 'ADMIN', 'IT', 'DIGITAL_MARKETING']);
 
+function generateSecurePassword(length = 14): string {
+  const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  const lower = 'abcdefghijkmnopqrstuvwxyz';
+  const digits = '23456789';
+  const symbols = '!@#$%^&*_-+=';
+  const all = upper + lower + digits + symbols;
+
+  const pick = (charset: string): string => {
+    const buf = new Uint32Array(1);
+    const limit = Math.floor(0x100000000 / charset.length) * charset.length;
+    let val = 0;
+    do {
+      window.crypto.getRandomValues(buf);
+      val = buf[0];
+    } while (val >= limit);
+    return charset[val % charset.length];
+  };
+
+  const chars = [pick(upper), pick(lower), pick(digits), pick(symbols)];
+  while (chars.length < length) {
+    chars.push(pick(all));
+  }
+
+  for (let i = chars.length - 1; i > 0; i--) {
+    const buf = new Uint32Array(1);
+    const range = i + 1;
+    const limit = Math.floor(0x100000000 / range) * range;
+    let val = 0;
+    do {
+      window.crypto.getRandomValues(buf);
+      val = buf[0];
+    } while (val >= limit);
+    const j = val % range;
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+  return chars.join('');
+}
+
 interface UserAccountItem {
   id: string;
   name: string;
@@ -121,9 +159,9 @@ export function ItCommandCenterDashboard({
   const [formPhone, setFormPhone] = useState('');
   const [formRole, setFormRole] = useState<RoleKey>('SE');
 
-  const triggerToast = (msg: string) => {
+  const triggerToast = (msg: string, durationMs = 3500) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3500);
+    setTimeout(() => setToastMessage(null), durationMs);
   };
 
   // State Override Paket Langganan untuk IT Internal (PostgreSQL)
@@ -250,7 +288,7 @@ export function ItCommandCenterDashboard({
   };
 
   const handleResetPassword = async (u: UserAccountItem) => {
-    const nextPassword = `Andara${u.role}#2026`;
+    const nextPassword = generateSecurePassword(14);
     try {
       const session = loadAuthSession();
       const res = await fetch('/api/org/users', {
@@ -267,7 +305,7 @@ export function ItCommandCenterDashboard({
         triggerToast(json?.error || `Gagal mereset kata sandi ${u.email} di database.`);
         return;
       }
-      triggerToast(`Kata sandi akun ${u.name} (${u.email}) berhasil di-reset di database ke: ${nextPassword}`);
+      triggerToast(`Kata sandi akun ${u.name} (${u.email}) berhasil di-reset di database ke: ${nextPassword}`, 12000);
     } catch {
       triggerToast('Koneksi gagal saat mereset kata sandi di server.');
     }
@@ -307,6 +345,7 @@ export function ItCommandCenterDashboard({
       ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
     };
 
+    let createdTempPassword: string | null = null;
     if (user) {
       try {
         const res = await fetch('/api/org/users', {
@@ -333,6 +372,7 @@ export function ItCommandCenterDashboard({
         return;
       }
     } else {
+      createdTempPassword = generateSecurePassword(14);
       try {
         const session = loadAuthSession();
         const res = await fetch('/api/org/users', {
@@ -349,7 +389,7 @@ export function ItCommandCenterDashboard({
             role: formRole,
             projectId: projId === 'default' ? undefined : projId,
             tenantId: devId,
-            password: `Andara${formRole}#2026`,
+            password: createdTempPassword,
           }),
         });
         const json = await res.json().catch(() => null);
@@ -428,7 +468,12 @@ export function ItCommandCenterDashboard({
       })
     );
 
-    triggerToast(user ? `Akun ${formName} berhasil diperbarui.` : `Akun baru ${formName} berhasil ditambahkan.`);
+    triggerToast(
+      user
+        ? `Akun ${formName} berhasil diperbarui.`
+        : `Akun baru ${formName} berhasil ditambahkan. Kata sandi sementara: ${createdTempPassword}`,
+      user ? 3500 : 12000
+    );
     setEditingUser(null);
   };
 
