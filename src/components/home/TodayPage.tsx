@@ -290,9 +290,9 @@ export function TodayPage({
         <div className="space-y-4 md:hidden">
           {/* Status Absen ringkas di bawah header hijau */}
           {!hasAttended ? (
-            <section className="rounded-2xl border border-amber-300/85 bg-amber-50/95 px-4 py-3 flex items-center justify-between gap-3 shadow-[0_8px_20px_rgba(14,41,26,0.08)]">
+            <section className="se-attendance-reminder rounded-2xl border px-4 py-3 flex items-center justify-between gap-3 shadow-[0_8px_20px_rgba(14,41,26,0.08)]">
               <div className="flex items-center gap-2.5 min-w-0">
-                <span className="size-9 rounded-xl bg-amber-200/80 text-amber-900 grid place-items-center shrink-0">
+                <span className="se-attendance-reminder-icon size-9 rounded-xl grid place-items-center shrink-0">
                   <Camera className="size-4" aria-hidden="true" />
                 </span>
                 <div className="min-w-0">

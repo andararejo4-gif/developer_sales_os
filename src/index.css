@@ -2733,3 +2733,13 @@ html.dark .simple-pipeline-tabs button, html.dark .simple-pipeline-actions :is(b
 @media (prefers-reduced-motion: reduce) {
   .simple-pipeline-tabs button, .simple-pipeline-actions :is(button, a) { transition: none; }
 }
+
+/* Status absen tetap cerah pada kedua tema agar mudah dibaca. */
+.se-attendance-reminder {
+  background-color: #fffbeb;
+  border-color: #fcd34d;
+}
+.se-attendance-reminder-icon {
+  background-color: #fde68a;
+  color: #78350f;
+}
