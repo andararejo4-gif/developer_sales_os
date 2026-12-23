@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FileSpreadsheet, X } from 'lucide-react';
 import { loadAuthSession, loadImpersonatorBackup } from '../../lib/auth/dummy-accounts';
@@ -39,6 +39,10 @@ export function SeLeadFollowupExportModal({
   const [month, setMonth] = useState(today.slice(0, 7));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [seScope, setSeScope] = useState<'all' | 'pick'>('all');
+  const [availableSe, setAvailableSe] = useState<Array<{ email: string; name: string }>>([]);
+  const [selectedSe, setSelectedSe] = useState<string[]>([]);
+  const [loadingSe, setLoadingSe] = useState(false);
 
   const query = useMemo(() => {
     const params = new URLSearchParams({ period });
@@ -48,12 +52,63 @@ export function SeLeadFollowupExportModal({
       params.set('endDate', endDate);
     }
     if (period === 'monthly') params.set('month', month);
+    if (teamScope && seScope === 'pick' && selectedSe.length > 0) {
+      params.set('seEmails', selectedSe.join(','));
+    }
     return params.toString();
-  }, [period, date, startDate, endDate, month]);
+  }, [period, date, startDate, endDate, month, teamScope, seScope, selectedSe]);
+
+  useEffect(() => {
+    if (!open || !teamScope) return;
+    let cancelled = false;
+    setLoadingSe(true);
+    void fetch(`/api/se/lead-followup-report?period=daily&date=${encodeURIComponent(today)}`, {
+      credentials: 'include',
+      headers: authHeaders(),
+    })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        if (cancelled) return;
+        if (!res.ok || !json.ok) {
+          setError(json.error || 'Gagal memuat daftar SE.');
+          return;
+        }
+        const list = Array.isArray(json.data?.availableSe) ? json.data.availableSe : [];
+        setAvailableSe(
+          list
+            .map((item: { email?: string; name?: string }) => ({
+              email: String(item.email || ''),
+              name: String(item.name || item.email || ''),
+            }))
+            .filter((item: { email: string }) => item.email)
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setError('Tidak dapat memuat daftar SE.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingSe(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, teamScope, today]);
 
   if (!open) return null;
 
+  const toggleSe = (email: string) => {
+    setSelectedSe((prev) =>
+      prev.some((item) => item.toLowerCase() === email.toLowerCase())
+        ? prev.filter((item) => item.toLowerCase() !== email.toLowerCase())
+        : [...prev, email]
+    );
+  };
+
   const runExport = async (format: 'excel' | 'pdf') => {
+    if (teamScope && seScope === 'pick' && selectedSe.length === 0) {
+      setError('Pilih minimal satu SE untuk diekspor.');
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -63,7 +118,18 @@ export function SeLeadFollowupExportModal({
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok || !json.ok) throw new Error(json.error || 'Gagal memuat laporan follow-up.');
-      const payload = { ...(json.data as LeadFollowupExportParams), teamScope };
+      const selectedNames = availableSe
+        .filter((item) => selectedSe.some((email) => email.toLowerCase() === item.email.toLowerCase()))
+        .map((item) => item.name || item.email);
+      const payload = {
+        ...(json.data as LeadFollowupExportParams),
+        teamScope,
+        seScopeLabel: teamScope
+          ? seScope === 'pick'
+            ? selectedNames.join(', ') || selectedSe.join(', ')
+            : 'Semua SE'
+          : undefined,
+      };
       if (format === 'pdf') exportLeadFollowupPdf(payload);
       else exportLeadFollowupExcel(payload);
     } catch (err) {
@@ -89,7 +155,7 @@ export function SeLeadFollowupExportModal({
             </h3>
             <p className="text-xs text-warmmuted mt-1">
               {teamScope
-                ? 'Semua lead tiap SE plus hasil follow-up pada periode terpilih.'
+                ? 'Pilih semua SE atau hanya SE tertentu, lalu ekspor Excel atau PDF.'
                 : 'Semua lead milik Anda plus hasil follow-up pada periode terpilih.'}
             </p>
           </div>
@@ -136,6 +202,53 @@ export function SeLeadFollowupExportModal({
             <span className="text-xs font-bold text-warmmuted">Bulan</span>
             <input type="month" value={month} onChange={(e) => setMonth(e.target.value)} className="w-full min-h-[44px] rounded-xl border border-warmborder px-3" />
           </label>
+        )}
+
+        {teamScope && (
+          <div className="space-y-2">
+            <span className="text-xs font-bold text-warmmuted">Cakupan SE</span>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSeScope('all')}
+                className={`min-h-[40px] rounded-xl text-xs font-bold ${
+                  seScope === 'all' ? 'bg-espresso text-white' : 'bg-sandstone text-espresso'
+                }`}
+              >
+                Semua SE
+              </button>
+              <button
+                type="button"
+                onClick={() => setSeScope('pick')}
+                className={`min-h-[40px] rounded-xl text-xs font-bold ${
+                  seScope === 'pick' ? 'bg-espresso text-white' : 'bg-sandstone text-espresso'
+                }`}
+              >
+                Pilih SE
+              </button>
+            </div>
+            {seScope === 'pick' && (
+              <div className="max-h-40 overflow-y-auto rounded-xl border border-warmborder p-2 space-y-1">
+                {loadingSe && <p className="text-xs text-warmmuted px-1 py-2">Memuat daftar SE...</p>}
+                {!loadingSe && availableSe.length === 0 && (
+                  <p className="text-xs text-warmmuted px-1 py-2">Tidak ada SE aktif di tenant ini.</p>
+                )}
+                {availableSe.map((item) => {
+                  const checked = selectedSe.some((email) => email.toLowerCase() === item.email.toLowerCase());
+                  return (
+                    <label key={item.email} className="flex items-center gap-2 min-h-[36px] px-1 rounded-lg hover:bg-sandstone cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() => toggleSe(item.email)}
+                      />
+                      <span className="text-xs font-semibold text-espresso truncate">{item.name}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         )}
 
         {error && <p className="text-sm font-semibold text-rose-700">{error}</p>}

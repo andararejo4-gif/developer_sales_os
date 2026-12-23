@@ -16,6 +16,7 @@ import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import {
   exportSmDailyReportExcel,
   exportSmDailyReportPdf,
+  scopeSmDailyReportExport,
   type SmSeDetailLead,
   type SmSeDetailPosting,
   type SmTeamSeReportRow,
@@ -82,6 +83,10 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedSe, setExpandedSe] = useState<Record<string, boolean>>({});
+  const [exportFormat, setExportFormat] = useState<'pdf' | 'excel' | null>(null);
+  const [seScope, setSeScope] = useState<'all' | 'pick'>('all');
+  const [selectedSe, setSelectedSe] = useState<string[]>([]);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const toggleSeDetail = (email: string) => {
     setExpandedSe((prev) => ({ ...prev, [email]: !prev[email] }));
@@ -182,8 +187,33 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
       ? formatShortId(startDate)
       : `${formatShortId(startDate)} – ${formatShortId(endDate)}`;
 
-  const handleExport = (format: 'pdf' | 'excel') => {
+  const openExport = (format: 'pdf' | 'excel') => {
     if (!data) return;
+    setExportFormat(format);
+    setSeScope('all');
+    setSelectedSe([]);
+    setExportError(null);
+  };
+
+  const toggleExportSe = (email: string) => {
+    setSelectedSe((prev) =>
+      prev.some((item) => item.toLowerCase() === email.toLowerCase())
+        ? prev.filter((item) => item.toLowerCase() !== email.toLowerCase())
+        : [...prev, email]
+    );
+    setExportError(null);
+  };
+
+  const handleExport = () => {
+    if (!data || !exportFormat) return;
+    if (seScope === 'pick' && selectedSe.length === 0) {
+      setExportError('Pilih minimal satu SE untuk diekspor.');
+      return;
+    }
+    const scoped = seScope === 'pick' ? scopeSmDailyReportExport(data.seReports, selectedSe) : null;
+    const selectedNames = data.seReports
+      .filter((row) => selectedSe.some((email) => email.toLowerCase() === row.seEmail.toLowerCase()))
+      .map((row) => row.seName || row.seEmail);
     const params = {
       projectName,
       smName: data.smSummary.name,
@@ -191,14 +221,16 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
       dateLabel: data.date,
       smActivities: data.smSummary.ownActivities,
       smManualActivities: data.smSummary.manualActivities || [],
-      teamTotals: data.teamTotals,
-      seReports: data.seReports,
+      teamTotals: scoped ? scoped.teamTotals : data.teamTotals,
+      seReports: scoped ? scoped.seReports : data.seReports,
       ownLeads: data.smSummary.ownLeads || [],
       ownPostings: data.smSummary.ownPostings || [],
       smRole: data.smSummary.role,
+      seScopeLabel: seScope === 'pick' ? selectedNames.join(', ') : 'Semua SE',
     };
-    if (format === 'pdf') exportSmDailyReportPdf(params);
+    if (exportFormat === 'pdf') exportSmDailyReportPdf(params);
     else exportSmDailyReportExcel(params);
+    setExportFormat(null);
   };
 
   return (
@@ -346,7 +378,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
           <button
             type="button"
             disabled={!data}
-            onClick={() => handleExport('pdf')}
+            onClick={() => openExport('pdf')}
             className="h-9 px-3 rounded-lg bg-espresso hover:bg-espresso/90 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <Download className="size-3.5" /> Export PDF
@@ -354,7 +386,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
           <button
             type="button"
             disabled={!data}
-            onClick={() => handleExport('excel')}
+            onClick={() => openExport('excel')}
             className="h-9 px-3 rounded-lg bg-terracotta hover:bg-terracotta/90 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <FileSpreadsheet className="size-3.5" /> Export Excel
@@ -649,6 +681,86 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
             onSaved={() => void loadReport()}
           />
         </>
+      )}
+
+      {exportFormat && data && (
+        <div
+          className="fixed inset-0 z-[70] bg-black/60 p-3 sm:p-6 flex items-end sm:items-center justify-center"
+          onClick={() => setExportFormat(null)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="sm-export-scope-title"
+            className="w-full max-w-md bg-white border border-warmborder rounded-[24px] p-5 space-y-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div>
+              <h3 id="sm-export-scope-title" className="text-lg font-extrabold text-espresso">
+                Export {exportFormat === 'pdf' ? 'PDF' : 'Excel'}
+              </h3>
+              <p className="text-xs text-warmmuted mt-1">
+                Pilih semua SE atau hanya SE tertentu untuk dimasukkan ke hasil export.
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setSeScope('all')}
+                className={`min-h-[40px] rounded-xl text-xs font-bold ${
+                  seScope === 'all' ? 'bg-espresso text-white' : 'bg-sandstone text-espresso'
+                }`}
+              >
+                Semua SE
+              </button>
+              <button
+                type="button"
+                onClick={() => setSeScope('pick')}
+                className={`min-h-[40px] rounded-xl text-xs font-bold ${
+                  seScope === 'pick' ? 'bg-espresso text-white' : 'bg-sandstone text-espresso'
+                }`}
+              >
+                Pilih SE
+              </button>
+            </div>
+            {seScope === 'pick' && (
+              <div className="max-h-48 overflow-y-auto rounded-xl border border-warmborder p-2 space-y-1">
+                {data.seReports.length === 0 && (
+                  <p className="text-xs text-warmmuted px-1 py-2">Tidak ada SE pada laporan ini.</p>
+                )}
+                {data.seReports.map((row) => {
+                  const checked = selectedSe.some((email) => email.toLowerCase() === row.seEmail.toLowerCase());
+                  return (
+                    <label
+                      key={row.seEmail}
+                      className="flex items-center gap-2 min-h-[36px] px-1 rounded-lg hover:bg-sandstone cursor-pointer"
+                    >
+                      <input type="checkbox" checked={checked} onChange={() => toggleExportSe(row.seEmail)} />
+                      <span className="text-xs font-semibold text-espresso truncate">{row.seName || row.seEmail}</span>
+                    </label>
+                  );
+                })}
+              </div>
+            )}
+            {exportError && <p className="text-sm font-semibold text-rose-700">{exportError}</p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setExportFormat(null)}
+                className="min-h-[46px] rounded-xl border border-warmborder text-sm font-extrabold text-espresso"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="min-h-[46px] rounded-xl bg-espresso text-white text-sm font-extrabold"
+              >
+                Export {exportFormat === 'pdf' ? 'PDF' : 'Excel'}
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </section>
   );

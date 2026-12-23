@@ -684,26 +684,26 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                 key={lead.id}
                 className="se-clay-card simple-pipeline-surface rounded-[26px] p-4 sm:p-5 space-y-3.5"
               >
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <h2 className="text-lg font-extrabold text-espresso leading-snug">
+                <div className="flex flex-col gap-2.5 min-w-0">
+                  <div className="flex items-start justify-between gap-2.5 min-w-0">
+                    <h2 className="text-lg font-extrabold text-espresso leading-snug break-words min-w-0">
                       {formatLeadDisplayLabel(lead)}
                     </h2>
-                    <p className="text-sm text-warmmuted mt-0.5">
-                      WA: {lead.phone_wa || '-'}
-                      {lead.next_action_date ? ` · Jadwal: ${String(lead.next_action_date).slice(0, 10)}` : ''}
-                    </p>
-                    {canFollowup && (
-                      <div className="mt-2">
-                        <LeadFollowupBadge count={lead.followup_count} nextActionDate={lead.next_action_date} />
-                      </div>
-                    )}
+                    <span
+                      className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-sm font-extrabold shrink-0 whitespace-nowrap ${stageInfo.badgeClass}`}
+                    >
+                      {stageInfo.label}
+                    </span>
                   </div>
-                  <span
-                    className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-sm font-extrabold self-start shrink-0 ${stageInfo.badgeClass}`}
-                  >
-                    {stageInfo.label}
-                  </span>
+                  <p className="text-sm text-warmmuted leading-relaxed">
+                    WA: {lead.phone_wa || '-'}
+                    {lead.next_action_date ? ` · Jadwal: ${String(lead.next_action_date).slice(0, 10)}` : ''}
+                  </p>
+                  {canFollowup && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <LeadFollowupBadge count={lead.followup_count} nextActionDate={lead.next_action_date} />
+                    </div>
+                  )}
                 </div>
 
                 <div className="simple-pipeline-actions grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">

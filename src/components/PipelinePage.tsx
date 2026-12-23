@@ -2526,14 +2526,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                 }`}
               >
                 {/* Baris Ringkas Lead (Selalu Tampil) */}
-                <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 min-w-0">
+                <div className="flex flex-col gap-3 min-w-0">
                   <div
                     onClick={() => toggleLeadDetail(lead.id)}
-                    className="space-y-1.5 cursor-pointer flex-1 min-w-0"
+                    className="space-y-2 cursor-pointer min-w-0"
                   >
-                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    {(needsHandling || lead.is_in_pool || lead.lead_quality === 'JUNK' || lead.wa_consent === 'REVOKED') && (
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {needsHandling && (
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-rose-600 text-white animate-pulse">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wide bg-rose-600 text-white animate-pulse whitespace-nowrap">
                           Perlu Ditangani
                         </span>
                       )}
@@ -2552,9 +2553,12 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                           Berhenti Kontak (Opt-Out)
                         </span>
                       )}
-                      <h3 className="text-sm sm:text-base font-extrabold text-espresso truncate max-w-full">
-                        {lead.full_name}
-                      </h3>
+                    </div>
+                    )}
+                    <h3 className="text-base sm:text-lg font-extrabold text-espresso leading-snug break-words">
+                      {lead.full_name}
+                    </h3>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {isManagerOrAdmin && (
                         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-espresso border border-amber-300 whitespace-nowrap shadow-2xs">
                           <UserCheck className="size-3 text-terracotta" />
@@ -2567,7 +2571,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                       {canUseFollowup && (
                         <LeadFollowupBadge count={lead.followup_count} nextActionDate={lead.next_action_date} />
                       )}
-                      <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-sandstone text-espresso border border-warmborder">
+                      <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-sandstone text-espresso border border-warmborder whitespace-nowrap">
                         {personaDisplayLabel}
                       </span>
                       <span
@@ -2608,40 +2612,40 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                       {(lead.project_name || lead.project_id) && (
                         <span
                           title={`Knowledge AI terisolasi untuk proyek: ${lead.project_name || lead.project_id}`}
-                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700/40"
+                          className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200/80 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700/40 whitespace-nowrap"
                         >
                           Proyek: {lead.project_name || lead.project_id}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] sm:text-xs text-warmmuted truncate">
-                      WA: <strong className="text-espresso">{lead.phone_wa}</strong> ·{' '}
-                      <strong className="text-terracotta">{lead.unit_interest}</strong>
+                    <p className="text-[11px] sm:text-xs text-warmmuted leading-relaxed">
+                      <span className="block sm:inline">WA: <strong className="text-espresso">{lead.phone_wa}</strong></span>
+                      <span className="hidden sm:inline"> · </span>
+                      <span className="block sm:inline"><strong className="text-terracotta">{lead.unit_interest}</strong></span>
                       <span className="hidden sm:inline">
                         {' '}· Domisili: <strong className="text-espresso">{lead.domicile || '-'}</strong> · Sumber: {lead.source} ({(lead.payment_scheme || '').replace(/_/g, ' ')})
                       </span>
                     </p>
                   </div>
 
-                  {/* Kontrol Cepat & Tombol Buka/Tutup Detail (100% Terkandung & 1 Baris di Mobile) */}
-                  <div className="flex flex-col lg:flex-row lg:items-center gap-2 shrink-0 w-full lg:w-auto min-w-0">
+                  <div className="flex flex-col gap-2 min-w-0">
                     <button
                       type="button"
                       onClick={() => setStagePickerLead(lead)}
-                      className={`w-full lg:w-auto min-w-0 max-w-full min-h-[38px] sm:min-h-[42px] px-2.5 sm:px-3 rounded-xl border text-[11px] sm:text-xs font-bold cursor-pointer flex items-center justify-between gap-2 ${stageInfo.colorClass}`}
+                      className={`w-full min-h-[42px] px-3 rounded-xl border text-xs font-bold cursor-pointer flex items-center justify-between gap-2 ${stageInfo.colorClass}`}
                     >
                       <span className="truncate">Tahap: {stageInfo.label}</span>
                       <ChevronDown className="size-3.5 shrink-0 opacity-75" />
                     </button>
 
-                    <div className="flex flex-wrap items-center gap-1.5 w-full lg:w-auto">
+                    <div className="grid grid-cols-4 lg:flex lg:flex-wrap items-stretch gap-1.5 w-full [&>button]:w-full lg:[&>button]:w-auto">
                       {lead.is_in_pool ? (
                         role === 'SE' ? (
                           <button
                             type="button"
                             onClick={() => handleClaimLead(lead.id)}
                             disabled={claimingLeadId === lead.id}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                            className="col-span-2 lg:col-span-1 min-h-[44px] px-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
                           >
                             <span>{claimingLeadId === lead.id ? 'Mengklaim...' : 'Ambil Alih'}</span>
                           </button>
@@ -2652,7 +2656,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                               setReassignTargetLead(lead);
                               setReassignSelectedEmail(availableSeList[0]?.email || '');
                             }}
-                            className="min-h-[44px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
+                            className="col-span-2 lg:col-span-1 min-h-[44px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap shadow-xs"
                           >
                             <Users className="size-3.5" />
                             <span>Tugaskan SE</span>
@@ -2783,19 +2787,22 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                 {isExpanded && (
                   <div className="mt-4 pt-4 border-t border-warmborder space-y-4">
                     {canUseFollowup && (
-                      <div className="p-3 rounded-xl bg-sandstone/60 border border-warmborder flex flex-wrap items-center justify-between gap-2">
-                        <div>
+                      <div className="p-3 rounded-xl bg-sandstone/60 border border-warmborder flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div className="min-w-0">
                           <p className="text-xs font-bold text-espresso">Follow-up Lead</p>
-                          <p className="text-[11px] text-warmmuted">
+                          <p className="text-[11px] text-warmmuted leading-relaxed">
                             {lead.next_action || 'Belum ada rencana'} · {lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : 'belum dijadwalkan'}
+                          </p>
+                          <p className="text-[11px] text-warmmuted mt-0.5">
+                            {Number(lead.followup_count || 0)} hasil tercatat. Buka untuk melihat atau mengedit.
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => setManualFollowupLead(lead)}
-                          className="min-h-[40px] px-3 rounded-xl bg-espresso text-white text-xs font-bold"
+                          className="min-h-[44px] w-full sm:w-auto px-3 rounded-xl bg-espresso text-white text-xs font-bold shrink-0"
                         >
-                          Catat Follow-up
+                          Catat / Edit Follow-up
                         </button>
                       </div>
                     )}

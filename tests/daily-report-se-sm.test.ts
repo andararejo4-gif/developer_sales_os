@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sql } from '../server/db';
-import { exportSmDailyReportPdf } from '../src/lib/exporters/daily-report-exporter';
+import { exportSmDailyReportPdf, scopeSmDailyReportExport } from '../src/lib/exporters/daily-report-exporter';
 
 describe('Daily Report SE/SM, Manual Activity, Photo & Coordinate Suite', () => {
   test('PDF displays lead updates as text rather than executable markup', () => {
@@ -158,5 +158,50 @@ describe('Daily Report SE/SM, Manual Activity, Photo & Coordinate Suite', () => 
     expect(serverSrc).toContain('l.next_action_date');
     expect(serverSrc).toContain('ownLeads');
     expect(serverSrc).toContain('se_content_slots');
+  });
+
+  test('Export SM pilih SE hanya memuat SE terpilih dan totalnya', () => {
+    const rows = [
+      {
+        seName: 'SE Satu',
+        seEmail: 'se1@example.com',
+        checkInAt: '2026-12-23T01:00:00.000Z',
+        checkOutAt: null,
+        gpsCount: 2,
+        latestLocation: 'A',
+        callCount: 3,
+        canvassingContacts: 1,
+        contentPosted: 1,
+        leadsToday: 4,
+        bookingsCount: 1,
+        hambatanBantuan: '',
+      },
+      {
+        seName: 'SE Dua',
+        seEmail: 'se2@example.com',
+        checkInAt: null,
+        checkOutAt: null,
+        gpsCount: 5,
+        latestLocation: 'B',
+        callCount: 7,
+        canvassingContacts: 2,
+        contentPosted: 0,
+        leadsToday: 1,
+        bookingsCount: 0,
+        hambatanBantuan: '',
+      },
+    ];
+    const all = scopeSmDailyReportExport(rows, null);
+    expect(all.seReports).toHaveLength(2);
+    expect(all.teamTotals.totalSe).toBe(2);
+    expect(all.teamTotals.totalCalls).toBe(10);
+
+    const picked = scopeSmDailyReportExport(rows, ['se1@example.com']);
+    expect(picked.seReports.map((row) => row.seEmail)).toEqual(['se1@example.com']);
+    expect(picked.teamTotals.totalSe).toBe(1);
+    expect(picked.teamTotals.checkedInCount).toBe(1);
+    expect(picked.teamTotals.totalGpsLogs).toBe(2);
+    expect(picked.teamTotals.totalCalls).toBe(3);
+    expect(picked.teamTotals.totalLeadsToday).toBe(4);
   });
 });

@@ -441,6 +441,32 @@ export interface SmDailyReportExportParams {
   ownPostings?: SmSeDetailPosting[];
   smRole?: string;
   smStaffCode?: string;
+  seScopeLabel?: string;
+}
+
+export function scopeSmDailyReportExport(
+  seReports: SmTeamSeReportRow[],
+  selectedEmails: string[] | null
+): { seReports: SmTeamSeReportRow[]; teamTotals: SmDailyReportExportParams['teamTotals'] } {
+  const selected = selectedEmails
+    ? new Set(selectedEmails.map((email) => email.trim().toLowerCase()).filter(Boolean))
+    : null;
+  const rows = selected
+    ? seReports.filter((row) => selected.has(String(row.seEmail || '').toLowerCase()))
+    : seReports;
+  return {
+    seReports: rows,
+    teamTotals: {
+      totalSe: rows.length,
+      checkedInCount: rows.filter((row) => Boolean(row.checkInAt)).length,
+      totalGpsLogs: rows.reduce((sum, row) => sum + row.gpsCount, 0),
+      totalCalls: rows.reduce((sum, row) => sum + row.callCount, 0),
+      totalCanvassing: rows.reduce((sum, row) => sum + row.canvassingContacts, 0),
+      totalContentPosted: rows.reduce((sum, row) => sum + row.contentPosted, 0),
+      totalLeadsToday: rows.reduce((sum, row) => sum + row.leadsToday, 0),
+      totalBookingsToday: rows.reduce((sum, row) => sum + row.bookingsCount, 0),
+    },
+  };
 }
 
 const ANDARA_DETAIL_HEADERS = [
@@ -722,6 +748,7 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body>
     <h2>${isSeOnly ? 'LAPORAN HARIAN SALES EXECUTIVE (DETAIL AKTIVITAS)' : 'LAPORAN HARIAN SALES MANAGER & TIM SE'} — ${escapeHtml(params.projectName)}</h2>
     <p><strong>${isSeOnly ? 'Sales Executive' : 'Sales Manager'}:</strong> ${escapeHtml(params.smName)} (${escapeHtml(params.smEmail)}) | <strong>Tanggal:</strong> ${escapeHtml(params.dateLabel)}</p>
+    ${!isSeOnly && params.seScopeLabel ? `<p><strong>Cakupan SE:</strong> ${escapeHtml(params.seScopeLabel)}</p>` : ''}
     <p>${isSeOnly ? '' : `<strong>Aktivitas SM Hari Ini:</strong> ${params.smActivities.length} aksi tercatat | <strong>Total SE:</strong> ${params.teamTotals.totalSe} | `}<strong>Absen Hadir:</strong> ${params.teamTotals.checkedInCount} | <strong>GPS:</strong> ${params.teamTotals.totalGpsLogs} | <strong>Call:</strong> ${params.teamTotals.totalCalls} | <strong>Leads:</strong> ${params.teamTotals.totalLeadsToday} | <strong>Booking:</strong> ${params.teamTotals.totalBookingsToday}</p>
     <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:12px;">
       <thead><tr style="background:#112236;color:#FFFFFF;">
@@ -1027,6 +1054,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
   </div>
   <div class="meta-strip">
     <div><div class="meta-label">TANGGAL LAPORAN</div><div class="meta-val">${escapeHtml(params.dateLabel)}</div></div>
+    ${!isSeOnly && params.seScopeLabel ? `<div><div class="meta-label">CAKUPAN SE</div><div class="meta-val">${escapeHtml(params.seScopeLabel)}</div></div>` : ''}
     <div><div class="meta-label">${isSeOnly ? 'SALES EXECUTIVE' : 'SALES MANAGER'}</div><div class="meta-val">${escapeHtml(params.smName)}</div></div>
     <div><div class="meta-label">${isSeOnly ? 'ABSENSI &amp; GPS' : 'TIM SE AKTIF'}</div><div class="meta-val">${isSeOnly ? `${escapeHtml(params.teamTotals.totalGpsLogs)} GPS • ${escapeHtml(params.teamTotals.totalCalls)} Call` : `${escapeHtml(params.teamTotals.checkedInCount)} / ${escapeHtml(params.teamTotals.totalSe)} Hadir`}</div></div>
     <div><div class="meta-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'LEAD &amp; BOOKING TIM'}</div><div class="meta-val">${escapeHtml(params.teamTotals.totalLeadsToday)} Lead • ${escapeHtml(params.teamTotals.totalBookingsToday)} Booking</div></div>

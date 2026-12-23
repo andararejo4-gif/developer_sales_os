@@ -38,6 +38,16 @@ function toWibDateStr(d: Date | string = new Date()): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(dateObj);
 }
 
+function toDateOnly(value: unknown): string {
+  if (!value) return '';
+  if (value instanceof Date && !Number.isNaN(value.getTime())) return toWibDateStr(value);
+  const raw = String(value);
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const parsed = new Date(raw);
+  if (!Number.isNaN(parsed.getTime())) return toWibDateStr(parsed);
+  return raw.slice(0, 10);
+}
+
 function mapFollowup(row: any): LeadFollowupRow {
   return {
     id: String(row.id),
@@ -47,7 +57,7 @@ function mapFollowup(row: any): LeadFollowupRow {
     seName: String(row.se_name || ''),
     responseText: String(row.response_text || ''),
     nextPlan: String(row.next_plan || ''),
-    nextFollowupDate: String(row.next_followup_date || '').slice(0, 10),
+    nextFollowupDate: toDateOnly(row.next_followup_date),
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : '',
   };
 }
@@ -179,6 +189,84 @@ export async function createLeadFollowup(
   };
 }
 
+export async function updateLeadFollowup(
+  actor: FollowupActor,
+  leadId: string,
+  followupId: string,
+  input: { responseText?: unknown; nextPlan?: unknown; nextFollowupDate?: unknown }
+): Promise<{ followup: LeadFollowupRow; lead: { id: string; stage: string; nextAction: string; nextActionDate: string } }> {
+  assertFollowupActor(actor);
+  const responseText = String(input.responseText || '').trim();
+  const nextPlan = String(input.nextPlan || '').trim();
+  const nextFollowupDate = String(input.nextFollowupDate || '').trim();
+  if (!responseText) throw new FollowupHttpError(400, 'Hasil atau respons follow-up wajib diisi.');
+  if (!nextPlan) throw new FollowupHttpError(400, 'Rencana setelah follow-up wajib diisi.');
+  if (!isValidPipelineDate(nextFollowupDate)) {
+    throw new FollowupHttpError(400, 'Tanggal follow-up berikutnya tidak valid.');
+  }
+
+  const lead = await loadAccessibleLead(actor, leadId);
+  const existing = await sql`
+    SELECT *
+    FROM sales_os.lead_followups
+    WHERE id = ${followupId}
+      AND lead_id = ${leadId}
+      AND tenant_id = ${actor.tenantId}
+    LIMIT 1
+  `;
+  if (!existing[0]) throw new FollowupHttpError(404, 'Data follow-up tidak ditemukan.');
+
+  const updated = await sql`
+    UPDATE sales_os.lead_followups
+    SET response_text = ${responseText},
+        next_plan = ${nextPlan},
+        next_followup_date = ${nextFollowupDate}::date
+    WHERE id = ${followupId}
+      AND lead_id = ${leadId}
+      AND tenant_id = ${actor.tenantId}
+    RETURNING *
+  `;
+
+  const latest = await sql`
+    SELECT id
+    FROM sales_os.lead_followups
+    WHERE tenant_id = ${actor.tenantId}
+      AND lead_id = ${leadId}
+    ORDER BY created_at DESC
+    LIMIT 1
+  `;
+  const isLatest = String(latest[0]?.id || '') === String(followupId);
+  if (isLatest) {
+    await sql`
+      UPDATE sales_os.pipeline_leads
+      SET next_action = ${nextPlan},
+          next_action_date = ${nextFollowupDate}::date,
+          last_activity_at = NOW(),
+          updated_at = NOW()
+      WHERE id = ${leadId}
+        AND tenant_id = ${actor.tenantId}
+    `;
+  }
+
+  const leadAfter = await sql`
+    SELECT stage, next_action, next_action_date::text AS next_action_date
+    FROM sales_os.pipeline_leads
+    WHERE id = ${leadId}
+      AND tenant_id = ${actor.tenantId}
+    LIMIT 1
+  `;
+
+  return {
+    followup: mapFollowup(updated[0]),
+    lead: {
+      id: String(lead.id),
+      stage: String(leadAfter[0]?.stage || lead.stage),
+      nextAction: String(leadAfter[0]?.next_action || nextPlan),
+      nextActionDate: toDateOnly(leadAfter[0]?.next_action_date || nextFollowupDate),
+    },
+  };
+}
+
 export async function attachFollowupStats<T extends { id?: unknown }>(
   tenantId: string,
   leads: T[]
@@ -255,20 +343,47 @@ export function resolveFollowupPeriod(params: {
   return { period, startDate, endDate, dateLabel: month };
 }
 
+export function parseFollowupSeEmails(raw?: string | null): string[] | null {
+  if (raw == null) return null;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return [];
+  return [...new Set(trimmed.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean))];
+}
+
+export async function listTenantFollowupSe(tenantId: string): Promise<Array<{ email: string; name: string }>> {
+  const rows = await sql`
+    SELECT email, name
+    FROM sales_os.app_users
+    WHERE tenant_id = ${tenantId}
+      AND role = 'SE'
+      AND is_active = TRUE
+    ORDER BY name ASC
+  `;
+  return (rows as any[]).map((row) => ({
+    email: String(row.email || ''),
+    name: String(row.name || row.email || ''),
+  }));
+}
+
 export async function listFollowupsInRange(params: {
   tenantId: string;
   startDate: string;
   endDate: string;
   ownerSeEmail?: string;
+  ownerSeEmails?: string[];
 }) {
+  const selected = (params.ownerSeEmails || [])
+    .map((item) => String(item || '').trim().toLowerCase())
+    .filter(Boolean);
   const owner = String(params.ownerSeEmail || '').trim().toLowerCase();
-  const rows = owner
+  const owners = selected.length > 0 ? selected : owner ? [owner] : [];
+  const rows = owners.length > 0
     ? await sql`
         SELECT f.*, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.stage
         FROM sales_os.lead_followups f
         JOIN sales_os.pipeline_leads l ON l.id = f.lead_id
         WHERE f.tenant_id = ${params.tenantId}
-          AND LOWER(l.owner_se_email) = ${owner}
+          AND LOWER(l.owner_se_email) IN ${sql(owners)}
           AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${params.startDate}::date
           AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${params.endDate}::date
         ORDER BY f.created_at ASC
@@ -300,21 +415,45 @@ export async function buildSeLeadFollowupReport(
     startDate?: string | null;
     endDate?: string | null;
     month?: string | null;
+    seEmails?: string | null;
   }
 ) {
   assertFollowupActor(actor);
   const range = resolveFollowupPeriod(query);
   const manager = isFollowupManagerRole(actor.role);
+  const availableSe = manager ? await listTenantFollowupSe(actor.tenantId) : [];
+  const requested = manager ? parseFollowupSeEmails(query.seEmails) : null;
+  if (manager && requested && requested.length === 0) {
+    throw new FollowupHttpError(400, 'Pilih minimal satu SE untuk diekspor.');
+  }
+  if (manager && requested) {
+    const allowed = new Set(availableSe.map((item) => item.email.toLowerCase()));
+    if (requested.some((email) => !allowed.has(email))) {
+      throw new FollowupHttpError(400, 'SE tidak ditemukan di tenant ini.');
+    }
+  }
+  const selectedOwners = manager && requested ? requested : null;
   const leads = manager
-    ? await sql`
-        SELECT id, full_name, phone_wa, domicile, source, content_code, stage, validity_status,
-               grade, bant_total, cluster_interest, unit_interest, unit_price_idr, payment_scheme,
-               sales_notes, next_action, next_action_date, created_at, updated_at,
-               owner_se_email, owner_se_name
-        FROM sales_os.pipeline_leads
-        WHERE tenant_id = ${actor.tenantId}
-        ORDER BY owner_se_name ASC, created_at DESC
-      `
+    ? selectedOwners
+      ? await sql`
+          SELECT id, full_name, phone_wa, domicile, source, content_code, stage, validity_status,
+                 grade, bant_total, cluster_interest, unit_interest, unit_price_idr, payment_scheme,
+                 sales_notes, next_action, next_action_date, created_at, updated_at,
+                 owner_se_email, owner_se_name
+          FROM sales_os.pipeline_leads
+          WHERE tenant_id = ${actor.tenantId}
+            AND LOWER(owner_se_email) IN ${sql(selectedOwners)}
+          ORDER BY owner_se_name ASC, created_at DESC
+        `
+      : await sql`
+          SELECT id, full_name, phone_wa, domicile, source, content_code, stage, validity_status,
+                 grade, bant_total, cluster_interest, unit_interest, unit_price_idr, payment_scheme,
+                 sales_notes, next_action, next_action_date, created_at, updated_at,
+                 owner_se_email, owner_se_name
+          FROM sales_os.pipeline_leads
+          WHERE tenant_id = ${actor.tenantId}
+          ORDER BY owner_se_name ASC, created_at DESC
+        `
     : await sql`
         SELECT id, full_name, phone_wa, domicile, source, content_code, stage, validity_status,
                grade, bant_total, cluster_interest, unit_interest, unit_price_idr, payment_scheme,
@@ -330,6 +469,7 @@ export async function buildSeLeadFollowupReport(
     startDate: range.startDate,
     endDate: range.endDate,
     ownerSeEmail: manager ? undefined : actor.email,
+    ownerSeEmails: selectedOwners || undefined,
   });
   const byLead = new Map<string, LeadFollowupRow[]>();
   for (const mapped of followups) {
@@ -345,6 +485,8 @@ export async function buildSeLeadFollowupReport(
     startDate: range.startDate,
     endDate: range.endDate,
     dateLabel: range.dateLabel,
+    availableSe,
+    selectedSeEmails: selectedOwners || [],
     leads: leads.map((lead: any) => ({
       id: String(lead.id),
       fullName: String(lead.full_name || ''),
@@ -362,7 +504,7 @@ export async function buildSeLeadFollowupReport(
       paymentScheme: String(lead.payment_scheme || ''),
       salesNotes: String(lead.sales_notes || ''),
       nextAction: String(lead.next_action || ''),
-      nextActionDate: lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : '',
+      nextActionDate: toDateOnly(lead.next_action_date),
       createdAt: lead.created_at ? new Date(lead.created_at).toISOString() : '',
       ownerSeEmail: String(lead.owner_se_email || ''),
       ownerSeName: String(lead.owner_se_name || ''),

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { CalendarCheck2, X } from 'lucide-react';
+import { CalendarCheck2, Pencil, X } from 'lucide-react';
 import { loadAuthSession, loadImpersonatorBackup } from '../../lib/auth/dummy-accounts';
 
 export type LeadFollowupItem = {
@@ -49,7 +49,7 @@ export function LeadFollowupBadge({
   const due = Boolean(next && next <= today);
   return (
     <span
-      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border ${
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold border whitespace-nowrap shrink-0 ${
         due ? 'bg-rose-50 text-rose-800 border-rose-300' : 'bg-emerald-50 text-emerald-800 border-emerald-200'
       }`}
     >
@@ -80,6 +80,10 @@ export function LeadFollowupModal({
   const [responseText, setResponseText] = useState('');
   const [nextPlan, setNextPlan] = useState('');
   const [nextFollowupDate, setNextFollowupDate] = useState(defaultNextDate);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editResponse, setEditResponse] = useState('');
+  const [editPlan, setEditPlan] = useState('');
+  const [editDate, setEditDate] = useState('');
 
   const loadHistory = useCallback(async () => {
     setLoading(true);
@@ -104,6 +108,7 @@ export function LeadFollowupModal({
     setResponseText('');
     setNextPlan('');
     setNextFollowupDate(defaultNextDate());
+    setEditingId(null);
     void loadHistory();
   }, [open, loadHistory]);
 
@@ -127,6 +132,44 @@ export function LeadFollowupModal({
       onSaved?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Gagal menyimpan follow-up.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const startEdit = (item: LeadFollowupItem) => {
+    setEditingId(item.id);
+    setEditResponse(item.responseText);
+    setEditPlan(item.nextPlan);
+    setEditDate(String(item.nextFollowupDate || '').slice(0, 10));
+    setError(null);
+  };
+
+  const handleUpdate = async () => {
+    if (!editingId) return;
+    setSaving(true);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/pipeline/leads/${encodeURIComponent(leadId)}/followups/${encodeURIComponent(editingId)}`,
+        {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: authHeaders(),
+          body: JSON.stringify({
+            responseText: editResponse,
+            nextPlan: editPlan,
+            nextFollowupDate: editDate,
+          }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json.ok) throw new Error(json.error || 'Gagal mengubah follow-up.');
+      setEditingId(null);
+      await loadHistory();
+      onSaved?.();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Gagal mengubah follow-up.');
     } finally {
       setSaving(false);
     }
@@ -211,14 +254,77 @@ export function LeadFollowupModal({
           ) : (
             <ul className="space-y-2">
               {items.map((item) => (
-                <li key={item.id} className="rounded-xl border border-warmborder p-3">
-                  <p className="text-[11px] font-bold text-warmmuted">
-                    {formatWhen(item.createdAt)}
-                    {item.seName || item.seEmail ? ` · ${item.seName || item.seEmail}` : ''}
-                  </p>
-                  <p className="text-sm text-espresso mt-1">{item.responseText}</p>
-                  <p className="text-xs text-warmmuted mt-1">Rencana: {item.nextPlan}</p>
-                  <p className="text-xs text-warmmuted">Berikutnya: {item.nextFollowupDate}</p>
+                <li key={item.id} className="rounded-xl border border-warmborder p-3 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-[11px] font-bold text-warmmuted min-w-0">
+                      {formatWhen(item.createdAt)}
+                      {item.seName || item.seEmail ? ` · ${item.seName || item.seEmail}` : ''}
+                    </p>
+                    {editingId !== item.id && (
+                      <button
+                        type="button"
+                        onClick={() => startEdit(item)}
+                        className="min-h-[36px] px-2.5 rounded-lg border border-warmborder bg-sandstone text-espresso text-[11px] font-bold inline-flex items-center gap-1 shrink-0"
+                      >
+                        <Pencil className="size-3.5" aria-hidden="true" />
+                        Edit
+                      </button>
+                    )}
+                  </div>
+                  {editingId === item.id ? (
+                    <div className="space-y-2">
+                      <label className="block space-y-1">
+                        <span className="text-xs font-bold text-warmmuted">Hasil / respons follow-up</span>
+                        <textarea
+                          value={editResponse}
+                          onChange={(e) => setEditResponse(e.target.value)}
+                          rows={3}
+                          className="w-full rounded-xl border border-warmborder px-3 py-2 text-sm text-espresso"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-bold text-warmmuted">Rencana setelahnya</span>
+                        <textarea
+                          value={editPlan}
+                          onChange={(e) => setEditPlan(e.target.value)}
+                          rows={2}
+                          className="w-full rounded-xl border border-warmborder px-3 py-2 text-sm text-espresso"
+                        />
+                      </label>
+                      <label className="block space-y-1">
+                        <span className="text-xs font-bold text-warmmuted">Tanggal follow-up berikutnya</span>
+                        <input
+                          type="date"
+                          value={editDate}
+                          onChange={(e) => setEditDate(e.target.value)}
+                          className="w-full min-h-[44px] rounded-xl border border-warmborder px-3 text-sm text-espresso"
+                        />
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="min-h-[44px] rounded-xl border border-warmborder text-sm font-bold text-espresso"
+                        >
+                          Batal
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => void handleUpdate()}
+                          className="min-h-[44px] rounded-xl bg-espresso text-white text-sm font-extrabold disabled:opacity-50"
+                        >
+                          {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <p className="text-sm text-espresso">{item.responseText}</p>
+                      <p className="text-xs text-warmmuted">Rencana: {item.nextPlan}</p>
+                      <p className="text-xs text-warmmuted">Berikutnya: {item.nextFollowupDate}</p>
+                    </>
+                  )}
                 </li>
               ))}
             </ul>

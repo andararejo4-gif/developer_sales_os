@@ -633,6 +633,7 @@ import {
   ensureLeadFollowupsTable,
   listFollowupsInRange,
   listLeadFollowups,
+  updateLeadFollowup,
 } from './lead-followups';
 import { getTurns, getTurnsForLeads } from './wa-conversation';
 import { isOptOutMessage } from './wa-consent';
@@ -4043,6 +4044,29 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    const followupItemMatch = pathname.match(/^\/api\/pipeline\/leads\/([0-9a-fA-F-]+)\/followups\/([0-9a-fA-F-]+)$/);
+    if (followupItemMatch && req.method === 'PATCH') {
+      const leadId = followupItemMatch[1];
+      const followupId = followupItemMatch[2];
+      const actor = { email: user.email, name: user.name, role: user.role, tenantId: user.tenantId };
+      try {
+        const body = await readJsonBody(req);
+        const saved = await updateLeadFollowup(actor, leadId, followupId, {
+          responseText: body.responseText ?? body.response_text,
+          nextPlan: body.nextPlan ?? body.next_plan,
+          nextFollowupDate: body.nextFollowupDate ?? body.next_followup_date,
+        });
+        sendJson(res, 200, { ok: true, ...saved });
+        return;
+      } catch (err) {
+        if (err instanceof FollowupHttpError) {
+          sendJson(res, err.status, { ok: false, error: err.message });
+          return;
+        }
+        throw err;
+      }
+    }
+
     if (pathname === '/api/se/lead-followup-report' && req.method === 'GET') {
       try {
         const report = await buildSeLeadFollowupReport(
@@ -4053,6 +4077,7 @@ const server = http.createServer(async (req, res) => {
             startDate: parsedUrl.searchParams.get('startDate'),
             endDate: parsedUrl.searchParams.get('endDate'),
             month: parsedUrl.searchParams.get('month'),
+            seEmails: parsedUrl.searchParams.get('seEmails'),
           }
         );
         sendJson(res, 200, { ok: true, data: report });

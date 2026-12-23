@@ -39,6 +39,7 @@ export type LeadFollowupExportParams = {
   dateLabel: string;
   leads: LeadFollowupExportLead[];
   teamScope?: boolean;
+  seScopeLabel?: string;
 };
 
 function formatWhen(iso: string): string {
@@ -101,7 +102,8 @@ export function exportLeadFollowupExcel(params: LeadFollowupExportParams): void 
 <body>
   <h2 style="font-family:Arial,sans-serif;margin-bottom:4px;">${params.teamScope ? 'LAPORAN FOLLOW-UP LEAD TIM SALES' : 'LAPORAN FOLLOW-UP LEAD SALES EXECUTIVE'}</h2>
   <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0;"><strong>${params.teamScope ? 'Sales Manager' : 'Sales Executive'}:</strong> ${escapeHtml(params.seName)} (${escapeHtml(params.seEmail)})</p>
-  <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0 12px;"><strong>Periode:</strong> ${escapeHtml(periodLabel(params.period))} · ${escapeHtml(params.dateLabel)}</p>
+  <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0;"><strong>Periode:</strong> ${escapeHtml(periodLabel(params.period))} · ${escapeHtml(params.dateLabel)}</p>
+  ${params.seScopeLabel ? `<p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0 12px;"><strong>Cakupan SE:</strong> ${escapeHtml(params.seScopeLabel)}</p>` : '<p style="margin:0 0 12px;"></p>'}
   <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px;width:100%;">
     <thead>
       <tr style="background:#2C1E16;color:#FFFFFF;">
@@ -148,6 +150,7 @@ export function exportLeadFollowupPdf(params: LeadFollowupExportParams): void {
   <h1>${params.teamScope ? 'Laporan Follow-up Lead Tim Sales' : 'Laporan Follow-up Lead Sales Executive'}</h1>
   <p><strong>${params.teamScope ? 'Sales Manager' : 'Sales Executive'}:</strong> ${escapeHtml(params.seName)} (${escapeHtml(params.seEmail)})</p>
   <p><strong>Periode:</strong> ${escapeHtml(periodLabel(params.period))} · ${escapeHtml(params.dateLabel)}</p>
+  ${params.seScopeLabel ? `<p><strong>Cakupan SE:</strong> ${escapeHtml(params.seScopeLabel)}</p>` : ''}
   <table>
     <thead>
       <tr>

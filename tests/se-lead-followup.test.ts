@@ -8,6 +8,7 @@ import {
   ensureLeadFollowupsTable,
   listFollowupsInRange,
   listLeadFollowups,
+  updateLeadFollowup,
 } from '../server/lead-followups';
 import { exportSmDailyReportPdf } from '../src/lib/exporters/daily-report-exporter';
 
@@ -206,6 +207,38 @@ describe('Follow-up lead SE/SM dan laporan', () => {
     expect(smReport.leads.find((lead) => lead.id === leadA1)?.followups.some((f) => f.responseText === 'Customer minta brosur')).toBe(true);
     expect(smReport.leads.find((lead) => lead.id === leadA2)?.followups.some((f) => f.responseText === 'SM follow-up lead SE A2')).toBe(true);
     expect(smReport.leads.some((lead) => lead.id === leadB1)).toBe(false);
+    expect(smReport.availableSe.map((item) => item.email.toLowerCase()).sort()).toEqual(
+      [seA1, seA2].map((email) => email.toLowerCase()).sort()
+    );
+
+    const picked = await buildSeLeadFollowupReport(sm, { period: 'daily', date: today, seEmails: seA1 });
+    expect(picked.leads.every((lead) => lead.ownerSeEmail.toLowerCase() === seA1.toLowerCase())).toBe(true);
+    expect(picked.leads.some((lead) => lead.id === leadA1)).toBe(true);
+    expect(picked.leads.some((lead) => lead.id === leadA2)).toBe(false);
+    expect(picked.leads.find((lead) => lead.id === leadA1)?.followups.some((f) => f.responseText === 'Customer minta brosur')).toBe(true);
+
+    try {
+      await buildSeLeadFollowupReport(sm, { period: 'daily', date: today, seEmails: '' });
+      throw new Error('Pilih SE kosong seharusnya 400');
+    } catch (err) {
+      expect(err).toBeInstanceOf(FollowupHttpError);
+      expect((err as FollowupHttpError).status).toBe(400);
+    }
+
+    try {
+      await buildSeLeadFollowupReport(sm, { period: 'daily', date: today, seEmails: seB1 });
+      throw new Error('SE tenant lain seharusnya 400');
+    } catch (err) {
+      expect(err).toBeInstanceOf(FollowupHttpError);
+      expect((err as FollowupHttpError).status).toBe(400);
+    }
+
+    const seIgnoresFilter = await buildSeLeadFollowupReport(se1, {
+      period: 'daily',
+      date: today,
+      seEmails: seA2,
+    });
+    expect(seIgnoresFilter.leads.every((lead) => lead.ownerSeEmail.toLowerCase() === seA1.toLowerCase())).toBe(true);
   });
 
   test('PDF laporan SM memuat hasil follow-up tiap SE', () => {
@@ -324,5 +357,67 @@ describe('Follow-up lead SE/SM dan laporan', () => {
       if (originalWindow) Object.defineProperty(globalThis, 'window', originalWindow);
       else Reflect.deleteProperty(globalThis, 'window');
     }
+  });
+
+  test('edit hasil follow-up tercatat, isolasi SE, dan sinkron rencana terbaru', async () => {
+    await ensureLeadFollowupsTable();
+    const tenant = `fu-edit-${stamp}`;
+    const seEmail = `se.edit.${stamp}@fu-edit.test`;
+    const otherEmail = `se.other.${stamp}@fu-edit.test`;
+    createdEmails.push(seEmail, otherEmail);
+    await insertUser({ email: seEmail, name: 'SE Edit', role: 'SE', tenantId: tenant });
+    await insertUser({ email: otherEmail, name: 'SE Other', role: 'SE', tenantId: tenant });
+    const leadId = await insertLead({
+      tenantId: tenant,
+      seEmail,
+      seName: 'SE Edit',
+      phone: `0814${stamp}`.slice(0, 15),
+      name: 'Lead Edit',
+    });
+    const se = actor(seEmail, 'SE Edit', 'SE', tenant);
+    const other = actor(otherEmail, 'SE Other', 'SE', tenant);
+    const firstDate = todayWib();
+    const first = await createLeadFollowup(se, leadId, {
+      responseText: 'Hasil awal',
+      nextPlan: 'Rencana awal',
+      nextFollowupDate: firstDate,
+    });
+    const second = await createLeadFollowup(se, leadId, {
+      responseText: 'Hasil kedua',
+      nextPlan: 'Rencana kedua',
+      nextFollowupDate: firstDate,
+    });
+
+    const editedOld = await updateLeadFollowup(se, leadId, first.followup.id, {
+      responseText: 'Hasil awal dikoreksi',
+      nextPlan: 'Rencana lama dikoreksi',
+      nextFollowupDate: firstDate,
+    });
+    expect(editedOld.followup.responseText).toBe('Hasil awal dikoreksi');
+    expect(editedOld.lead.nextAction).toBe('Rencana kedua');
+
+    const nextDate = firstDate;
+    const editedLatest = await updateLeadFollowup(se, leadId, second.followup.id, {
+      responseText: 'Hasil kedua dikoreksi',
+      nextPlan: 'Rencana kedua dikoreksi',
+      nextFollowupDate: nextDate,
+    });
+    expect(editedLatest.followup.responseText).toBe('Hasil kedua dikoreksi');
+    expect(editedLatest.lead.nextAction).toBe('Rencana kedua dikoreksi');
+
+    try {
+      await updateLeadFollowup(other, leadId, second.followup.id, {
+        responseText: 'Tidak boleh',
+        nextPlan: 'Tidak boleh',
+        nextFollowupDate: nextDate,
+      });
+      throw new Error('SE lain seharusnya 403');
+    } catch (err) {
+      expect(err).toBeInstanceOf(FollowupHttpError);
+      expect((err as FollowupHttpError).status).toBe(403);
+    }
+
+    await sql`DELETE FROM sales_os.lead_followups WHERE tenant_id = ${tenant}`;
+    await sql`DELETE FROM sales_os.pipeline_leads WHERE tenant_id = ${tenant}`;
   });
 });
