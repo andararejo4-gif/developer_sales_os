@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-495 | 2026-12-23 | Rollback deploy production ke backup main Alexander
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `/var/www/developer-sales-os` dan `/home/Hades01/developer-sales-os-api/dist-server.mjs` dipulihkan dari `backup-deploy-20261223-175150` (`web-core.tgz`, `dist-server.mjs.bak`); restart PM2 `developer-sales-os-api`
+- Alasan/keputusan: user minta kembalikan ke deploy sebelumnya dan deploy kembali `main` yang di-push Alexander
+- Verifikasi: `api_health=200`, web=200, asset publik `index-lz5E5Yhc.js`=200, hash `dist-server.mjs`=`7b6b10fd...`
+- Berikutnya: -
+- Catatan: P-493 (deploy IT-kantor) dibatalkan di production; backup P-493 tetap ada
+
 ## P-493 | 2026-12-23 | Deploy branch IT-kantor ke production (web + API)
 - Oleh: Alexander (lokal)
 - Status: selesai, live
