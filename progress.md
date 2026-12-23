@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-492 | 2026-12-23 | Tarik DB server baru ke lokal + terapkan perubahan Salman/fikaaal/6 lead ke production
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: DB lokal `sales_os` di-restore penuh dari dump production `contabo-vps` (`sales_os@127.0.0.1:5433`), lalu dikembalikan data lokal yang belum ada di server (2 akun partner, customer_accounts/links/sessions, 1 lead nefa VISITED, 113 app_state_kv, 6 analisis AI, 1 project_unit, 2 se_daily_notes, link bank/WA, nefa.team_leader_email, Salman SE + team_code `SE-BA22CF`, fikaaal terhapus); DB production di-update: hapus `fikaaal@developersalesos.com`, `aweabece@gmail.com` TL->SE (`SE-BA22CF`), nefa.team_leader_email=`aweabece@gmail.com`, insert 6 lead Salman (`griya-andara-jomboran-klaten`, sumber Sosial Media, 13 Des).
+- Alasan/keputusan: user minta tarik data DB server baru agar lead baru masuk lokal, dengan data lokal penting dipertahankan, lalu perubahan yang sama diterapkan ke server.
+- Verifikasi: lokal leads=293 (Salman 6), users=45, customer_accounts=1; production leads=292 (Salman 6), users=43; fikaaal tidak ada di keduanya; Salman role SE; nefa team_leader_email terisi. Backup: `backups/local_sales_os_pre_sync_20261223.dump`, `backups/sales_os_prod_20261223.sql.gz`.
+- Berikutnya: -
+
 ## P-491 | 2026-12-23 | Pindahkan Kartu Tim & Kode SE ke Tab Dashboard Mode Lanjutan
 - Oleh: Alexander (lokal)
 - Status: selesai (push branch IT-kantor; tanpa deploy)
