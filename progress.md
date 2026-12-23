@@ -15,11 +15,11 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 ## P-469 | 2026-12-23 | Ganti logo/favicon ke mark Developer Sales OS baru
 - Oleh: Alexander (lokal)
 - Status: selesai, live
-- Ubah: `public/icon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, `public/pwa-192.png`, `public/pwa-512.png`, `public/pwa-maskable-512.png`, `vite.config.ts`, `make_icons.py`; sekaligus commit seluruh perubahan pending di working tree.
-- Alasan/keputusan: logo diperbarui sesuai asset baru `Gemini_Generated_Image_13b3b0e6d978a857.png`; favicon.ico hanya mark D, icon.svg full logo, icon persegi lainnya menggunakan mark D.
-- Verifikasi: `bun run build` lulus; `bun build server/index.ts --target=node --outfile=dist-server.mjs` + `node --check dist-server.mjs` OK; `bun test` 471 pass / 12 fail / 1 error (kegagalan terkait DB/environment lokal, bukan logo); commit `4b4f325` pushed ke `main`; deploy ke `hades:/var/www/developer-sales-os` + `dist-server.mjs` reload PM2; API health `127.0.0.1:3040/api/health` 200; aset favicon/icon/PWA ter-deploy.
+- Ubah: `public/icon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, `public/pwa-192.png`, `public/pwa-512.png`, `public/pwa-maskable-512.png`, `public/brand/d-mark.svg`, `vite.config.ts`, `make_icons.py`; `index.html`, `src/App.tsx`, `src/components/v3/RailNavV3.tsx`; sekaligus commit seluruh perubahan pending di working tree.
+- Alasan/keputusan: logo diperbarui sesuai asset baru `Gemini_Generated_Image_13b3b0e6d978a857.png`; favicon.ico dan icon persegi pakai mark D crop ketat; icon.svg full logo; semua inisial/logo lama di loader, sidebar, dan nav diganti ke mark D.
+- Verifikasi: `bun run build` lulus; `bun build server/index.ts --target=node --outfile=dist-server.mjs` + `node --check dist-server.mjs` OK; `bun test` 471 pass / 12 fail / 1 error (kegagalan terkait DB/environment lokal); commit `4b4f325` & follow-up `0b97efb` pushed ke `main`; deploy ulang ke `hades:/var/www/developer-sales-os` + `dist-server.mjs` reload PM2; API health 200; loader & nav sudah pakai `/brand/d-mark.svg`.
 - Berikutnya: -
-- Catatan: 12 tes yang gagal terkait DB/environment lokal; service API online setelah deploy.
+- Catatan: 12 tes yang gagal terkait DB/environment lokal; service API online setelah deploy. Hard-refresh browser untuk membersihkan cache PWA lama.
 
 ## P-468 | 2026-12-23 | Pertahankan kartu pengingat absen tetap cerah
 - Oleh: Alexander (lokal)
