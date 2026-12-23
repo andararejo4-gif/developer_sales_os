@@ -4464,6 +4464,9 @@ export default function App() {
                       Buka
                     </span>
                   </button>
+
+                  {/* Tim & Kode SE di tab Dashboard (mode lanjutan) */}
+                  <OrgTeamCodeCard role="SE" collapsible />
                 </>
               )}
 
@@ -4602,10 +4605,7 @@ export default function App() {
                   {/* 2. Rincian Laporan Harian (langsung di bawah Scorecard, di luar Detail) */}
                   <SeDailyReportDetailPanel projectName={activeProject.nama} />
 
-                  {/* 3. Tim & Kode SE (di atas Keluhan, desain menarik + collapsible) */}
-                  <OrgTeamCodeCard role="SE" collapsible />
-
-                  {/* 4. Keluhan & Hambatan Hari Ini (2x2 preset grid, tanpa tumpuk 1 kolom) */}
+                  {/* 3. Keluhan & Hambatan Hari Ini (2x2 preset grid, tanpa tumpuk 1 kolom) */}
                   {(() => {
                     const rawNote = complaintItem?.catatan || '';
                     const isLoadingPlaceholder = rawNote.trim().toLowerCase().startsWith('memuat data real');

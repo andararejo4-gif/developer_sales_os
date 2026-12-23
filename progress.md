@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-491 | 2026-12-23 | Pindahkan Kartu Tim & Kode SE ke Tab Dashboard Mode Lanjutan
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum commit/push)
+- Ubah: `src/App.tsx` (pindahkan `OrgTeamCodeCard role=SE` dari tab Laporan Harian ke tab Dashboard SE mode lanjutan)
+- Alasan/keputusan: kartu sebelumnya hanya tampil di mode sederhana dan tab Laporan Harian; sekarang ikut tampil di tab Dashboard
+- Verifikasi: `rtk bun run typecheck`
+- Berikutnya: commit/push bila diminta
+
 ## P-490 | 2026-12-23 | Merge `origin/main` ke `IT-kantor` + pulihkan `server/index.ts` terpotong
 - Oleh: Alexander (lokal, branch IT-kantor)
 - Status: selesai (push branch IT-kantor; tanpa deploy)
