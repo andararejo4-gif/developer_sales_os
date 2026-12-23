@@ -1,3 +1,7 @@
+## hermes monitoring | dicari 2026-12-23
+- P-473: Monitoring Incident Fase 1–3 live di `hades:/opt/hermes-dashboard/` — selesai.
+- P-468: Hermes Fase 3 RBAC/2FA/backup — selesai live.
+
 ## hermes | dicari 2026-12-12
 - P-255 (main): Kunci global `flow-api` (`FLOW_PAUSED=true`, `FLOW_ALLOW_PUBLIC=false`), `HERMES_MEDIA_PAUSED=true`, fix `reference_count`, polish poster QC 10/10 — selesai (live di `hades`).
 - P-213: Panel Live Monitor Cloudphone di Hermes (`hades:/opt/hermes-dashboard/cloudphone.py` + `cloudphone.js`, live di `https://hermes.giivepro.com/#/cloudphone`) — selesai.
@@ -18,3 +22,11 @@
 ## surat cinta the park | dicari 2026-12-23
 - P-385: viewer 99 poin, stage DB versi 4 berisi 83 poin pada 18 Desember.
 - P-314: perbaikan parsing payload stage; laporan saat itu menyebut 99 poin tersimpan, belum membuktikan riwayat data proyek yang sama.
+
+## pembaruan 2026-12-23 | dicari 2026-12-23
+- 15 entri: P-456, P-460–P-472 (P-468 dobel; P-457–P-459 tanggal 2026-12-22).
+- P-472 OpenCode 9Router GiivePro Qwen36 — selesai; P-471 loader rumah + favicon D — selesai live.
+- P-470 docs DB (kredensial, jangan commit) — selesai; P-469 logo mark D — selesai live.
+- P-468 absen cerah — sebagian live; P-468 Hermes Fase 3 RBAC/2FA/backup — selesai live.
+- P-467 wizard+popup — sebagian; P-461–P-466 mode sederhana — sebagian, mayoritas live.
+- P-460 sinkron IT kantor + FieldOps SE — selesai lokal; P-456 bubble sidebar — selesai lokal tanpa push.

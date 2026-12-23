@@ -3,6 +3,24 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-473 | 2026-12-23 | Hermes Monitoring Incident Fase 1–3
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `hades:/opt/hermes-dashboard/` (`security_monitor.py`, `monitoring.py`, `system.py`, `app.py`, `cloudflare_monitor.py`, `notify.py`, `heartbeat.py`, `static/js/pages/logs.js`, `observability.js`); collector Nginx; format log IP/path; timer `hermes-heartbeat`. Backup `/home/Hades01/backups/hermes-monitoring-p473-20261223/`.
+- Alasan/keputusan: meja insiden default trafik publik + geo/ASN; probe Postgres 5433; expected-down `phone-01`/`proxy-01`/`andarasales`; sampel edge; heartbeat publik; notifikasi Telegram jika env ada, else outbox lokal.
+- Verifikasi: `py_compile` + `node --check`; health 200; API unauth 401; smoke publik 150 req / hidden local; Top attacker `195.178.110.210` Andorra AS48090; Postgres 5433 terbuka; layanan 26/26; heartbeat HTTP 200; browser `#/logs` + `#/observability`.
+- Berikutnya: isi `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` di env Hermes jika notifikasi Telegram diinginkan.
+- Catatan: cache-bust `20261223p473`; hard-refresh jika UI lama. Jangan tampilkan token Cloudflare/`.env`.
+
+## P-472 | 2026-12-23 | Integrasi provider 9Router GiivePro di OpenCode
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `~/.config/opencode/opencode.json` (tambah provider `9router-giivepro`, model `q36/qwen3.6-35b-a3b` `Qwen36 Local` limit context 16384/output 4096, agent `qwen-local` yang deny skill); backup `.bak-9router-giivepro-20261223`.
+- Alasan/keputusan: user minta API `https://9router.giivepro.com/v1` hanya untuk Qwen36 Local; provider lama `9router` dipertahankan. Agent minimal perlu karena system prompt default OpenCode ~105k token vs ctx server 16k.
+- Verifikasi: chat completion HTTP 200 (`OK`); `opencode models` menampilkan model; `opencode run --agent qwen-local "Reply with exactly: OK"` membalas `OK` (walau sempat retry 503/504 karena model lokal lambat).
+- Berikutnya: -
+- Catatan: gunakan agent `qwen-local` (bukan build default) untuk Qwen36 Local; agent `build` akan gagal exceed context. Model lambat/502-504 kadang muncul.
+
 ## P-471 | 2026-12-23 | Kembalikan animasi loader rumah & favicon D penuh
 - Oleh: Alexander (lokal)
 - Status: selesai, live
