@@ -2262,7 +2262,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                       className="w-full h-9 px-3 rounded-lg border border-warmborder bg-white text-espresso font-semibold"
                     />
                     <span className="text-[10px] text-warmmuted mt-0.5 block">
-                      Rekomendasi: 1,5% – 2,5% (Default: 1,75%)
+                      Rekomendasi: 1,5% – 2,5% (Default: 1,5%)
                     </span>
                   </div>
                   <div>

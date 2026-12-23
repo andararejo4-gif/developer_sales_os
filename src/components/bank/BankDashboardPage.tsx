@@ -336,8 +336,8 @@ export const BankDashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-espresso">
-      <header className="bg-white border-b border-warmborder px-4 py-3 sticky top-0 z-10">
+    <div className="forest-role-theme se-role-theme min-h-screen se-console-canvas text-espresso font-sans antialiased">
+      <header className="se-dashboard-desktop-header bg-white border-b border-warmborder px-4 py-3 sticky top-0 z-10">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <Landmark className="size-5 text-terracotta" />
@@ -354,7 +354,7 @@ export const BankDashboardPage: React.FC = () => {
             <button
               type="button"
               onClick={() => void loadData()}
-              className="px-3 py-1.5 rounded-xl border border-warmborder text-xs font-bold hover:bg-cream cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl border border-warmborder text-xs font-bold hover:bg-sandstone cursor-pointer inline-flex items-center gap-1.5"
             >
               <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
               <span>Muat Ulang</span>
@@ -365,7 +365,7 @@ export const BankDashboardPage: React.FC = () => {
                 clearAuthSession();
                 window.location.href = '/login';
               }}
-              className="px-3 py-1.5 rounded-xl border border-warmborder text-xs font-bold hover:bg-cream cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl border border-warmborder text-xs font-bold hover:bg-sandstone cursor-pointer inline-flex items-center gap-1.5"
             >
               <LogOut className="size-3.5" />
               <span>Keluar</span>
@@ -440,8 +440,8 @@ export const BankDashboardPage: React.FC = () => {
                     key={app.id}
                     type="button"
                     onClick={() => setSelectedAppId(app.id)}
-                    className={`w-full text-left p-4 hover:bg-[#FAF7F2] cursor-pointer transition-colors ${
-                      selectedApp?.id === app.id ? 'bg-[#FAF7F2] border-l-4 border-l-terracotta' : ''
+                    className={`w-full text-left p-4 hover:bg-sandstone cursor-pointer transition-colors ${
+                      selectedApp?.id === app.id ? 'bg-sandstone border-l-4 border-l-terracotta' : ''
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
@@ -511,7 +511,7 @@ export const BankDashboardPage: React.FC = () => {
                           await loadData();
                         }
                       }}
-                      className="px-2.5 py-1.5 rounded-xl bg-cream border border-warmborder text-xs font-bold cursor-pointer"
+                      className="px-2.5 py-1.5 rounded-xl bg-sandstone border border-warmborder text-xs font-bold cursor-pointer"
                     >
                       <option value="Tahap KPR">Tahap KPR</option>
                       <option value="Verifikasi Dokumen">Verifikasi Dokumen</option>
@@ -531,7 +531,7 @@ export const BankDashboardPage: React.FC = () => {
                   {selectedApp.documents.map((doc) => (
                     <div
                       key={doc.id}
-                      className="p-3 rounded-xl border border-warmborder bg-[#FAF7F2] flex flex-wrap items-center justify-between gap-2.5 text-xs"
+                      className="p-3 rounded-xl border border-warmborder bg-sandstone flex flex-wrap items-center justify-between gap-2.5 text-xs"
                     >
                       <div className="space-y-0.5">
                         <div className="font-bold text-espresso flex items-center gap-1.5">
@@ -553,7 +553,7 @@ export const BankDashboardPage: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void openDocument(doc.signed_token)}
-                          className="px-2.5 py-1.5 rounded-lg border border-warmborder bg-white text-[11px] font-bold hover:bg-cream cursor-pointer inline-flex items-center gap-1"
+                          className="px-2.5 py-1.5 rounded-lg border border-warmborder bg-white text-[11px] font-bold hover:bg-sandstone cursor-pointer inline-flex items-center gap-1"
                         >
                           <Eye className="size-3.5" />
                           <span>Lihat</span>
@@ -606,12 +606,12 @@ export const BankDashboardPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setViewerDoc(null)}
-                className="p-1.5 rounded-lg hover:bg-cream cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-sandstone cursor-pointer"
               >
                 <X className="size-4" />
               </button>
             </div>
-            <div className="relative bg-[#FAF7F2] border border-warmborder rounded-xl p-4 min-h-[280px] flex items-center justify-center overflow-hidden">
+            <div className="relative bg-sandstone border border-warmborder rounded-xl p-4 min-h-[280px] flex items-center justify-center overflow-hidden">
               {viewerDoc.fileDataUrl ? (
                 /^data:image\/(?:png|jpeg|jpg|webp|gif);/i.test(viewerDoc.fileDataUrl) ? (
                   <img src={viewerDoc.fileDataUrl} alt={viewerDoc.fileName} className="max-h-[60vh] object-contain" />

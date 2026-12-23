@@ -163,7 +163,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   : mode === "signup"
                   ? "Khusus perusahaan/developer properti baru & kuesioner tim"
                   : mode === "partner_signup"
-                  ? "Pendaftaran khusus Sales Partner (1,75%) & Referral Partner (0,5%) — terpisah dari developer"
+                  ? "Pendaftaran khusus Sales Partner (1,5%) & Referral Partner (0,5%) — terpisah dari developer"
                   : "Perlindungan tambahan yang Anda aktifkan di Profil"}
               </p>
             </div>
@@ -534,7 +534,7 @@ export const LoginModal: React.FC<LoginModalProps> = ({
                   >
                     <span className="text-xs font-extrabold block">Sales Partner</span>
                     <span className={`text-[10px] block mt-0.5 ${partnerRole === 'SALES_PARTNER' ? 'text-white/80' : 'text-warmmuted'}`}>
-                      Komisi 1,75% · Jual aktif lintas proyek
+                      Komisi 1,5% · Jual aktif lintas proyek
                     </span>
                   </button>
                   <button

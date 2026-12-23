@@ -1341,7 +1341,7 @@ export default function App() {
       );
     if (!uxPrefsReady || !authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (!simpleLayoutActive) return;
-    if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING') && activeView === 'today') {
+    if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING' || role === 'REFERRAL_PARTNER') && activeView === 'today') {
       setActiveView('dashboard');
       navigateToView('dashboard');
       return;

@@ -3,6 +3,62 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-478 | 2026-12-23 | Merge `origin/main` ke `IT-kantor` (Main Acuan, Lokal Pembaruan)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: merge commit `076b376` (`origin/main` `42d7a24` -> `IT-kantor`); konflik `src/App.tsx` (cabang `IT` dan `LANDOWNER` digabung) dan `progress.md` (entri main dipertahankan, entri lokal dinomori ulang P-472..P-477).
+- Alasan/keputusan: `main` dijadikan acuan; pembaruan lokal (tema bank/pembeli, login mitra, tab mitra, nav referral partner, login DB lokal) dipertahankan di atas `main`.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Cek visual lokal; push hanya jika diminta.
+
+## P-477 | 2026-12-23 | Hilangkan Menu Beranda untuk Referral Partner & Arahkan Root ke Dashboard
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/lib/ux/nav-config.ts`, `src/App.tsx`
+- Alasan/keputusan: Menu `Beranda` (`today`) pada tampilan sederhana `REFERRAL_PARTNER` menampilkan error "Data belum bisa dimuat". Menu `Beranda` dihapus dari daftar navigasi role tersebut, dan saat role membuka `/` (`today`) otomatis dialihkan ke `dashboard` (Portal Referral).
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Cek visual login ulang `anita.wijaya92@gmail.com` di `/`; menu pertama menjadi `Portal Referral`.
+
+## P-476 | 2026-12-23 | Samakan Tema Dashboard Pembeli dengan Tema Dashboard SE
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/portal/CustomerPortalPage.tsx`
+- Alasan/keputusan: Tampilan `/portal` masih memakai latar warm hardcoded (`bg-[#FAF7F2]`, `bg-cream`). Root kini dibungkus `forest-role-theme se-role-theme` + `se-console-canvas`, header memakai `se-dashboard-desktop-header`, dan warna hardcoded diganti `bg-sandstone` mengikuti tema hijau SE.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Cek visual `/portal` di browser lokal, lalu push & deploy jika diminta.
+
+## P-475 | 2026-12-23 | Perbaiki Login Mitra `anita.wijaya92@gmail.com` dan `dimas.property.solo@gmail.com` di DB Lokal
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal)
+- Ubah: DB lokal `sales_os.app_users` (2 baris akun mitra ditambahkan kembali).
+- Alasan/keputusan: Akun tidak ditemukan di `sales_os.app_users` DB lokal (kemungkinan hilang saat reset/pull DB); kode login `startLogin` sudah benar. Baris akun `REFERRAL_PARTNER` (Ibu Anita Wijaya) dan `SALES_PARTNER` (Dimas Anggoro) dipulihkan dan password lokalnya diselaraskan ke kredensial mitra yang dipakai pengguna (lihat chat; tidak disimpan di repo). Tidak ada perubahan kode.
+- Verifikasi: `POST http://127.0.0.1:3040/api/auth/login` untuk kedua akun mengembalikan `ok: true`, role `REFERRAL_PARTNER` / `SALES_PARTNER`, `requiresMfa: false`.
+- Berikutnya: Login ulang di `/portal` tab `Tim / Bank`; jangan deploy DB lokal ini ke server.
+
+## P-474 | 2026-12-23 | Samakan Tema Dashboard Bank dengan Tema Dashboard SE (Tanpa Sidebar)
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/bank/BankDashboardPage.tsx`, `src/components/bank/BankSettingsAndSummaryPanel.tsx`
+- Alasan/keputusan: Dashboard `/bank` memakai tema warm terracotta sendiri. Root tampilan terautentikasi kini dibungkus `forest-role-theme se-role-theme` + `se-console-canvas` dan header memakai `se-dashboard-desktop-header`, sehingga variabel warna (hijau Botanical Forest), kartu glassy/clay, dan latar otomatis mengikuti dashboard SE tanpa menambah sidebar. Warna hardcoded `#FAF7F2`/`bg-cream` diganti `bg-sandstone` agar mengikuti tema.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Cek visual `/bank` di browser lokal, lalu push & deploy jika diminta.
+
+## P-473 | 2026-12-23 | Tampilkan Pendaftaran Mitra (Sales Partner / Referral) di Halaman Login
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/auth/LoginPage.tsx`, `src/components/LoginModal.tsx`, `src/components/ReferralProgramPage.tsx`
+- Alasan/keputusan: Halaman `/login` sebelumnya hanya punya tab `Tim / Bank` dan `Pembeli` sehingga pendaftaran mitra yang ada di `LoginModal` hilang. Menambahkan tab `Mitra` berisi form pendaftaran Sales Partner/Referral Partner (memakai `registerPartnerWithServer`) serta tautan `Daftar Mitra (SP / Referral)` di bawah form login staf. Tab bisa dibuka langsung via `/login?tab=mitra` atau `/login#mitra`; login mitra memakai tab `Tim / Bank`. Teks komisi Sales Partner diselaraskan ke `1,5%`.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Uji manual di `/login?tab=mitra`, lalu push & deploy jika diminta.
+
+## P-472 | 2026-12-23 | Sesuaikan Menu Mode Sederhana & Bottom Dock Mobile untuk Role `IT`
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/lib/ux/nav-config.ts`, `src/components/mobile/MobileBottomNav.tsx`, `src/App.tsx`
+- Alasan/keputusan: Role `IT` di Mode Sederhana dan Mobile Bottom Dock sebelumnya disamakan dengan `ADMIN` (`Beranda`, `Pricelist`, `Brosur`). Memisahkan konfigurasi `IT` agar di Mode Sederhana menampilkan `Dashboard IT` (Saldo AIC, Knowledge AI, Permission, Audit Log), `Pengguna`, `Tagihan & Pembayaran`, `Pipeline`, serta Bottom Dock Mobile `Dashboard IT | Pengguna | Unit | Lainnya`.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy frontend jika diminta.
+
 ## P-471 | 2026-12-23 | Kembalikan animasi loader rumah & favicon D penuh
 - Oleh: Alexander (lokal)
 - Status: selesai, live

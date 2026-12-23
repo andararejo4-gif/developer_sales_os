@@ -121,7 +121,7 @@ export function getUxNavForRole(role: string): UxRoleNav {
       };
     case 'REFERRAL_PARTNER':
       return {
-        main: [ITEM.today, ITEM.portalReferral, ITEM.brosur, ITEM.pricelist, ITEM.keunggulan, ITEM.guide],
+        main: [ITEM.portalReferral, ITEM.brosur, ITEM.pricelist, ITEM.keunggulan, ITEM.guide],
         more: [],
       };
     case 'CLIPPER':

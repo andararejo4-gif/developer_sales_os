@@ -150,7 +150,7 @@ export const BankSettingsAndSummaryPanel: React.FC<{
               <button
                 type="button"
                 onClick={() => setShowAdminTab((v) => !v)}
-                className="px-2.5 py-1.5 rounded-xl border border-warmborder text-xs font-bold hover:bg-cream cursor-pointer inline-flex items-center gap-1"
+                className="px-2.5 py-1.5 rounded-xl border border-warmborder text-xs font-bold hover:bg-sandstone cursor-pointer inline-flex items-center gap-1"
               >
                 <Settings2 className="size-3.5" />
                 <span>{showAdminTab ? 'Tutup' : 'Pengaturan'}</span>
@@ -217,7 +217,7 @@ export const BankSettingsAndSummaryPanel: React.FC<{
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
               {staff.map((st) => (
-                <div key={st.id} className="p-2.5 rounded-xl bg-[#FAF7F2] border border-warmborder flex justify-between">
+                <div key={st.id} className="p-2.5 rounded-xl bg-sandstone border border-warmborder flex justify-between">
                   <div>
                     <div className="font-bold">{st.name || st.user_email}</div>
                     <div className="text-[11px] text-warmmuted">{st.user_email}</div>

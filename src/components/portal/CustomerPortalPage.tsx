@@ -283,8 +283,8 @@ export const CustomerPortalPage: React.FC = () => {
   const unreadReminders = reminders.filter((r) => !r.is_read);
 
   return (
-    <div className="min-h-screen bg-[#FAF7F2] text-espresso">
-      <header className="bg-white border-b border-warmborder px-4 py-3 sticky top-0 z-10">
+    <div className="forest-role-theme se-role-theme min-h-screen se-console-canvas text-espresso font-sans antialiased">
+      <header className="se-dashboard-desktop-header bg-white border-b border-warmborder px-4 py-3 sticky top-0 z-10">
         <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
           <div>
             <div className="text-[11px] font-bold uppercase tracking-wider text-terracotta">
@@ -296,14 +296,14 @@ export const CustomerPortalPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <div className="relative px-2.5 py-1.5 rounded-xl border border-warmborder bg-[#FAF7F2] inline-flex items-center gap-1 text-xs font-bold">
+            <div className="relative px-2.5 py-1.5 rounded-xl border border-warmborder bg-sandstone inline-flex items-center gap-1 text-xs font-bold">
               <Bell className="size-3.5 text-terracotta" />
               <span>{unreadReminders.length}</span>
             </div>
             <button
               type="button"
               onClick={() => void loadPortalData()}
-              className="p-2 rounded-xl border border-warmborder hover:bg-[#FAF7F2] cursor-pointer"
+              className="p-2 rounded-xl border border-warmborder hover:bg-sandstone cursor-pointer"
               title="Muat Ulang"
             >
               <RefreshCw className={`size-4 ${loading ? 'animate-spin' : ''}`} />
@@ -311,7 +311,7 @@ export const CustomerPortalPage: React.FC = () => {
             <button
               type="button"
               onClick={logout}
-              className="px-3 py-1.5 rounded-xl border border-warmborder text-xs font-bold text-espresso hover:bg-[#FAF7F2] cursor-pointer inline-flex items-center gap-1.5"
+              className="px-3 py-1.5 rounded-xl border border-warmborder text-xs font-bold text-espresso hover:bg-sandstone cursor-pointer inline-flex items-center gap-1.5"
             >
               <LogOut className="size-3.5" />
               <span>Keluar</span>
@@ -546,7 +546,7 @@ export const CustomerPortalPage: React.FC = () => {
 
                   {/* Ringkasan Harga & Sisa Kewajiban */}
                   <div className="grid grid-cols-3 gap-2.5 text-xs">
-                    <div className="p-2.5 rounded-xl bg-[#FAF7F2] border border-warmborder/70">
+                    <div className="p-2.5 rounded-xl bg-sandstone border border-warmborder/70">
                       <div className="text-[10px] text-warmmuted uppercase font-bold">Harga Unit</div>
                       <div className="font-extrabold text-espresso mt-0.5">{formatIdr(totalPrice)}</div>
                     </div>
@@ -597,7 +597,7 @@ export const CustomerPortalPage: React.FC = () => {
                       return (
                         <div
                           key={s.id}
-                          className="p-3 rounded-xl bg-[#FAF7F2] border border-warmborder/80 flex flex-wrap items-center justify-between gap-2.5 text-xs"
+                          className="p-3 rounded-xl bg-sandstone border border-warmborder/80 flex flex-wrap items-center justify-between gap-2.5 text-xs"
                         >
                           <div className="space-y-0.5">
                             <div className="font-bold text-espresso">{s.item_label}</div>
@@ -623,7 +623,7 @@ export const CustomerPortalPage: React.FC = () => {
                             </div>
 
                             {canUpload && (
-                              <label className="px-2.5 py-1.5 rounded-xl border border-warmborder bg-white text-[11px] font-bold text-espresso hover:bg-cream cursor-pointer inline-flex items-center gap-1">
+                              <label className="px-2.5 py-1.5 rounded-xl border border-warmborder bg-white text-[11px] font-bold text-espresso hover:bg-sandstone cursor-pointer inline-flex items-center gap-1">
                                 <Upload className="size-3.5 text-terracotta" />
                                 <span>{busyId === `proof:${s.id}` ? 'Mengunggah...' : 'Unggah Bukti'}</span>
                                 <input
@@ -656,7 +656,7 @@ export const CustomerPortalPage: React.FC = () => {
                         {b.officialBankAccounts.map((acc, idx) => (
                           <div
                             key={`${acc.account_number}-${idx}`}
-                            className="p-2.5 rounded-lg bg-[#FAF7F2] border border-warmborder/70 flex items-center justify-between gap-2 text-xs"
+                            className="p-2.5 rounded-lg bg-sandstone border border-warmborder/70 flex items-center justify-between gap-2 text-xs"
                           >
                             <div>
                               <div className="font-bold text-espresso">{acc.bank_name}</div>
@@ -669,7 +669,7 @@ export const CustomerPortalPage: React.FC = () => {
                                 void navigator.clipboard?.writeText(acc.account_number);
                                 setFeedback(`Nomor rekening ${acc.bank_name} (${acc.account_number}) disalin.`);
                               }}
-                              className="p-1.5 rounded-lg border border-warmborder bg-white hover:bg-cream cursor-pointer"
+                              className="p-1.5 rounded-lg border border-warmborder bg-white hover:bg-sandstone cursor-pointer"
                               title="Salin nomor rekening"
                             >
                               <Copy className="size-3.5" />

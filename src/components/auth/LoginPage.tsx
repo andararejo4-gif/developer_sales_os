@@ -12,9 +12,12 @@ import {
   Mail,
   Phone,
   ShieldCheck,
+  User,
+  UserPlus,
 } from 'lucide-react';
 import {
   loginWithServer,
+  registerPartnerWithServer,
   verifyMfaWithServer,
   type MfaChallenge,
 } from '../../lib/auth/dummy-accounts';
@@ -33,7 +36,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onSuccessStaffLogin,
   onSuccessCustomerLogin,
 }) => {
-  const [tab, setTab] = useState<'staff' | 'customer'>(initialTab);
+  const [tab, setTab] = useState<'staff' | 'customer' | 'mitra'>(() => {
+    if (typeof window !== 'undefined') {
+      const param = new URLSearchParams(window.location.search).get('tab');
+      if (param === 'mitra' || param === 'customer' || param === 'staff') return param;
+      if (window.location.hash === '#mitra') return 'mitra';
+    }
+    return initialTab;
+  });
 
   // Staff / Developer / Platform login
   const [email, setEmail] = useState('');
@@ -54,6 +64,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
   // Customer login (nomor HP tanpa OTP sementara)
   const [phone, setPhone] = useState('');
+
+  // Partner signup (Sales Partner / Referral Partner)
+  const [partnerRole, setPartnerRole] = useState<'SALES_PARTNER' | 'REFERRAL_PARTNER'>('SALES_PARTNER');
+  const [partnerName, setPartnerName] = useState('');
+  const [partnerEmail, setPartnerEmail] = useState('');
+  const [partnerPhone, setPartnerPhone] = useState('');
+  const [partnerPassword, setPartnerPassword] = useState('');
+  const [partnerSeCode, setPartnerSeCode] = useState('');
+  const [showPartnerPassword, setShowPartnerPassword] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -169,6 +188,33 @@ export const LoginPage: React.FC<LoginPageProps> = ({
     }
   };
 
+  const handlePartnerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setErrorMsg(null);
+    setBusy(true);
+    try {
+      const result = await registerPartnerWithServer({
+        partnerRole,
+        name: partnerName,
+        email: partnerEmail,
+        phone: partnerPhone,
+        password: partnerPassword,
+        seTeamCode: partnerSeCode.trim() || undefined,
+      });
+      if (!result.ok) {
+        setErrorMsg(result.error);
+        return;
+      }
+      if (onSuccessStaffLogin) {
+        onSuccessStaffLogin(result.session.role);
+      } else {
+        window.location.href = '/';
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <div className="auth-clay-root min-h-dvh text-[#0b2a1f] flex flex-col">
       {/* Top Bar */}
@@ -241,14 +287,16 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#476357] mt-1.5">
                 {tab === 'staff'
                   ? 'Masuk dengan akun tim developer, mitra bank, atau admin IT.'
-                  : 'Masukkan nomor telepon atau WhatsApp yang terdaftar pada pemesanan.'}
+                  : tab === 'customer'
+                  ? 'Masukkan nomor telepon atau WhatsApp yang terdaftar pada pemesanan.'
+                  : 'Daftar sebagai Sales Partner atau Referral Partner — terpisah dari akun developer.'}
               </p>
             </div>
 
             <div
               role="tablist"
               aria-label="Jenis akun"
-              className="auth-clay-soft grid grid-cols-2 gap-1.5 p-1.5 rounded-[16px] mb-6"
+              className="auth-clay-soft grid grid-cols-3 gap-1.5 p-1.5 rounded-[16px] mb-6"
             >
               <button
                 type="button"
@@ -287,6 +335,25 @@ export const LoginPage: React.FC<LoginPageProps> = ({
               >
                 <Phone className="size-4" strokeWidth={1.75} aria-hidden="true" />
                 <span>Pembeli</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                id="login-tab-mitra"
+                aria-selected={tab === 'mitra'}
+                aria-controls="login-panel-mitra"
+                onClick={() => {
+                  setTab('mitra');
+                  setErrorMsg(null);
+                }}
+                className={`min-h-[44px] px-3 rounded-[12px] text-[13px] font-medium inline-flex items-center justify-center gap-2 transition-colors ${
+                  tab === 'mitra'
+                    ? 'auth-clay-tab-active'
+                    : 'text-[#486357] hover:text-[#0b4a36]'
+                }`}
+              >
+                <UserPlus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                <span>Mitra</span>
               </button>
             </div>
 
@@ -397,6 +464,17 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                     >
                       Daftar Developer
                     </a>
+                    {' · '}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTab('mitra');
+                        setErrorMsg(null);
+                      }}
+                      className="inline-block py-1 font-semibold text-[#8a5a12] hover:underline underline-offset-2"
+                    >
+                      Daftar Mitra (SP / Referral)
+                    </button>
                   </div>
                   <div>
                     <a
@@ -551,6 +629,211 @@ export const LoginPage: React.FC<LoginPageProps> = ({
                   )}
                   <span>{busy ? 'Mencari Pesanan...' : 'Masuk Portal Pembeli'}</span>
                 </button>
+              </form>
+            )}
+
+            {tab === 'mitra' && (
+              <form
+                id="login-panel-mitra"
+                role="tabpanel"
+                aria-labelledby="login-tab-mitra"
+                onSubmit={handlePartnerSubmit}
+                className="space-y-4"
+              >
+                <div className="auth-clay-soft rounded-[14px] p-3.5 space-y-2.5">
+                  <span className="block text-[12px] font-semibold text-[#17392b]">
+                    Pilih jenis kemitraan *
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPartnerRole('SALES_PARTNER')}
+                      className={`p-3 rounded-[12px] border text-left transition-colors ${
+                        partnerRole === 'SALES_PARTNER'
+                          ? 'bg-[#0b4a36] text-white border-[#0b4a36]'
+                          : 'bg-white text-[#17392b] border-[#d6e5dd] hover:border-[#0b4a36]'
+                      }`}
+                    >
+                      <span className="text-[13px] font-semibold block">Sales Partner</span>
+                      <span
+                        className={`text-[11px] block mt-0.5 ${
+                          partnerRole === 'SALES_PARTNER' ? 'text-white/80' : 'text-[#476357]'
+                        }`}
+                      >
+                        Komisi 1,5% · Jual aktif lintas proyek
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPartnerRole('REFERRAL_PARTNER')}
+                      className={`p-3 rounded-[12px] border text-left transition-colors ${
+                        partnerRole === 'REFERRAL_PARTNER'
+                          ? 'bg-[#0b4a36] text-white border-[#0b4a36]'
+                          : 'bg-white text-[#17392b] border-[#d6e5dd] hover:border-[#0b4a36]'
+                      }`}
+                    >
+                      <span className="text-[13px] font-semibold block">Referral Partner</span>
+                      <span
+                        className={`text-[11px] block mt-0.5 ${
+                          partnerRole === 'REFERRAL_PARTNER' ? 'text-white/80' : 'text-[#476357]'
+                        }`}
+                      >
+                        Komisi 0,5% · Titip kenalan / relasi
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="partner-name" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
+                    Nama lengkap
+                  </label>
+                  <div className="relative">
+                    <User
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="partner-name"
+                      type="text"
+                      required
+                      value={partnerName}
+                      onChange={(e) => setPartnerName(e.target.value)}
+                      placeholder="Contoh: Abdul Aziz"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="partner-email" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
+                    Email login
+                  </label>
+                  <div className="relative">
+                    <Mail
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="partner-email"
+                      type="email"
+                      required
+                      autoComplete="email"
+                      value={partnerEmail}
+                      onChange={(e) => setPartnerEmail(e.target.value)}
+                      placeholder="nama@email.com"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="partner-phone" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
+                    No. WhatsApp aktif
+                  </label>
+                  <div className="relative">
+                    <Phone
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="partner-phone"
+                      type="tel"
+                      required
+                      autoComplete="tel"
+                      value={partnerPhone}
+                      onChange={(e) => setPartnerPhone(e.target.value)}
+                      placeholder="08123456789"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-4 text-[15px]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="partner-password" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
+                    Kata sandi baru (min. 8 karakter)
+                  </label>
+                  <div className="relative">
+                    <Lock
+                      className="size-4 text-[#5e786c] absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none"
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="partner-password"
+                      type={showPartnerPassword ? 'text' : 'password'}
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={partnerPassword}
+                      onChange={(e) => setPartnerPassword(e.target.value)}
+                      placeholder="Minimal 8 karakter"
+                      className="auth-clay-input w-full min-h-[50px] pl-11 pr-12 text-[15px]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPartnerPassword((v) => !v)}
+                      aria-label={showPartnerPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                      className="absolute right-1 top-1/2 -translate-y-1/2 size-11 grid place-items-center rounded-[12px] text-[#476357] hover:text-[#0b4a36] hover:bg-[#eef6f2] transition-colors"
+                    >
+                      {showPartnerPassword ? (
+                        <EyeOff className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      ) : (
+                        <Eye className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div>
+                  <label htmlFor="partner-se-code" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
+                    Kode SE Pembina (opsional)
+                  </label>
+                  <input
+                    id="partner-se-code"
+                    type="text"
+                    value={partnerSeCode}
+                    onChange={(e) => setPartnerSeCode(e.target.value.toUpperCase())}
+                    placeholder="Contoh: SE-55201A (kosongkan jika belum ada)"
+                    className="auth-clay-input w-full min-h-[50px] px-4 font-mono text-[15px]"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={busy}
+                  className="auth-clay-btn w-full min-h-[50px] text-[15px] font-medium inline-flex items-center justify-center gap-2"
+                >
+                  {busy ? (
+                    <Loader2 className="size-4 animate-spin" strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <UserPlus className="size-4" strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>
+                    {busy
+                      ? 'Mendaftarkan Akun Mitra...'
+                      : partnerRole === 'SALES_PARTNER'
+                      ? 'Daftar Sebagai Sales Partner'
+                      : 'Daftar Sebagai Referral Partner'}
+                  </span>
+                </button>
+
+                <div className="pt-5 border-t border-[#e1ece6] text-center text-[13px] text-[#476357]">
+                  Sudah punya akun mitra? Masuk lewat tab Tim / Bank —{' '}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTab('staff');
+                      setErrorMsg(null);
+                    }}
+                    className="inline-block py-1 font-semibold text-[#0d5e43] underline-offset-2 hover:underline"
+                  >
+                    Masuk di sini
+                  </button>
+                </div>
               </form>
             )}
           </section>
