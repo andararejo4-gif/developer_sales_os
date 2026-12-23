@@ -3853,7 +3853,7 @@ export default function App() {
           )}
 
           {activeView === 'lapangan' &&
-            (simpleLayoutActive && ['SE', 'TL'].includes(role) ? (
+            (simpleLayoutActive && role === 'TL' ? (
               <SimpleAttendancePage
                 projectId={activeProject.id}
                 projectName={activeProject.nama}
