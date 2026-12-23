@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-471 | 2026-12-23 | Kembalikan animasi loader rumah & favicon D penuh
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `index.html` (loader kembali ke SVG rumah animasi), `make_icons.py` + `public/favicon.ico` (ICO multi-size 16/32/48, mark D penuh tanpa margin), `.gitignore` (keluarkan `docs/DATABASE_INTEGRATION_GUIDE.md` dari tracking).
+- Alasan/keputusan: user menolak loader diganti logo; favicon tab harus hanya D dan besar.
+- Verifikasi: `bun run build` lulus; favicon.ico 3 image 16/32/48 (7044 bytes); deploy frontend ke `hades:/var/www/developer-sales-os` (backup `backup-deploy-20261223-112045/web-dist.tgz`); index server memuat `build-walls` dan tanpa `d-mark.svg`; API health 200; commit `b87fd45` & `b220337` pushed ke `main`.
+- Berikutnya: -
+- Catatan: `docs/DATABASE_INTEGRATION_GUIDE.md` masih ada di riwayat git lama (`0b97efb`) dan berisi kredensial; pertimbangkan rotasi kredensial / rewrite history.
+
 ## P-470 | 2026-12-23 | Dokumentasi panduan integrasi database sales_os
 - Oleh: Alexander (lokal)
 - Status: selesai
