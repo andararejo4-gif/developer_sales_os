@@ -7186,6 +7186,10 @@ export default function App() {
               ? activeView === 'today' || activeView === 'kinerja_se' || activeView === 'komisi' || activeView === 'pipeline'
                 ? activeView
                 : 'lainnya'
+              : role === 'IT'
+              ? activeView === 'dashboard' || activeView === 'org_users' || activeView === 'unit_park'
+                ? activeView
+                : 'lainnya'
               : activeView === 'today' || activeView === 'pipeline' || activeView === 'kb' || activeView === 'pricelist' || activeView === 'surat_cinta'
               ? activeView
               : 'lainnya'
