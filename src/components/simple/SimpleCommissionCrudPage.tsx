@@ -336,7 +336,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
       )}
 
       {/* Card Khusus: Komisi Mitra / Sales Partner & Referral (Di Luar Pagu 3,5%) */}
-      <section className="bg-white border-2 border-terracotta/40 rounded-2xl p-5 space-y-4">
+      <section className="se-clay-card rounded-[24px] p-5 space-y-4">
         <div>
           <p className="text-xs font-extrabold uppercase tracking-wider text-terracotta">
             Card Khusus · Di Luar Pagu Internal {String(capPercent).replace('.', ',')}%

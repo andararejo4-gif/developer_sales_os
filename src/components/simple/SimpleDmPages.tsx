@@ -325,7 +325,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
                 onClick={() => setCategory(cat)}
                 className={`min-h-[44px] px-3.5 rounded-xl border-2 text-sm font-bold ${
                   category === cat
-                    ? 'border-terracotta bg-amber-50 text-terracotta'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                     : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                 }`}
               >
@@ -494,7 +494,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
         >
           <form
             onSubmit={handleSaveEditFile}
-            className="w-full max-w-md bg-white rounded-3xl border-2 border-warmborder p-5 space-y-4"
+            className="w-full max-w-md se-clay-card rounded-[28px] max-h-[90dvh] overflow-y-auto p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">

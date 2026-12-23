@@ -1044,7 +1044,7 @@ export function TodayPage({
     const totalTeam = summary.teamAttendanceList.length;
     return (
       <div className="space-y-5 pb-8">
-        <header className="bg-white border-2 border-warmborder rounded-2xl p-5 flex items-center justify-between gap-3">
+        <header className="se-clay-card rounded-[24px] p-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-bold text-terracotta">Beranda Team Leader</p>
             <h1 className="text-xl sm:text-2xl font-extrabold text-espresso mt-0.5 truncate">
@@ -1078,7 +1078,7 @@ export function TodayPage({
           </section>
         )}
 
-        <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+        <section className="se-clay-card rounded-[24px] p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Users className="size-5 text-terracotta shrink-0" aria-hidden="true" />
@@ -1145,7 +1145,7 @@ export function TodayPage({
           <button
             type="button"
             onClick={() => onNavigate('pipeline')}
-            className="min-h-[54px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold flex items-center justify-center gap-2"
+            className="min-h-[54px] px-5 rounded-2xl se-clay-cta text-white text-base font-extrabold flex items-center justify-center gap-2"
           >
             <Users className="size-5" aria-hidden="true" />
             <span>Buka Pipeline Tim</span>
@@ -1172,7 +1172,7 @@ export function TodayPage({
     const totalTeam = summary.teamAttendanceList.length;
     return (
       <div className="space-y-5 pb-8">
-        <header className="bg-white border-2 border-warmborder rounded-2xl p-5 flex items-center justify-between gap-3">
+        <header className="se-clay-card rounded-[24px] p-5 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="text-sm font-bold text-terracotta">Dasbor Ringkas Sales Manager</p>
             <h1 className="text-xl sm:text-2xl font-extrabold text-espresso mt-0.5 truncate">
@@ -1192,17 +1192,17 @@ export function TodayPage({
 
         {/* 1. PERFORMA TIM & KOMISI RINGKAS */}
         <section aria-label="Performa dan Komisi" className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="bg-white border-2 border-warmborder rounded-2xl p-5">
+          <div className="se-clay-card rounded-[24px] p-5">
             <p className="text-sm font-bold text-warmmuted">Lead Baru Hari Ini</p>
             <p className="text-3xl font-extrabold text-espresso tabular-nums mt-1">{summary.leadsAddedToday}</p>
             <p className="text-sm text-warmmuted mt-1">{summary.dueFollowupCount} tindak lanjut jatuh tempo</p>
           </div>
-          <div className="bg-white border-2 border-warmborder rounded-2xl p-5">
+          <div className="se-clay-card rounded-[24px] p-5">
             <p className="text-sm font-bold text-warmmuted">Booking / Akad Aktif</p>
             <p className="text-3xl font-extrabold text-espresso tabular-nums mt-1">{summary.myBookingsCount}</p>
             <p className="text-sm text-warmmuted mt-1">{summary.needResponseCount} lead butuh respons</p>
           </div>
-          <div className="bg-white border-2 border-warmborder rounded-2xl p-5 flex flex-col justify-between gap-3">
+          <div className="se-clay-card rounded-[24px] p-5 flex flex-col justify-between gap-3">
             <div>
               <p className="text-sm font-bold text-warmmuted">Pagu Komisi Perusahaan</p>
               <p className="text-3xl font-extrabold text-terracotta tabular-nums mt-1">
@@ -1221,7 +1221,7 @@ export function TodayPage({
         </section>
 
         {/* 2. ABSEN TIM BESERTA FOTO DAN JAM */}
-        <section aria-labelledby="sm-absen-heading" className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+        <section aria-labelledby="sm-absen-heading" className="se-clay-card rounded-[24px] p-5 space-y-4">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <Clock className="size-5 text-terracotta shrink-0" aria-hidden="true" />
@@ -1320,7 +1320,7 @@ export function TodayPage({
             className="fixed inset-0 z-50 bg-black/70 p-4 grid place-items-center"
             onClick={() => setPreviewPhoto(null)}
           >
-            <div className="bg-white rounded-2xl max-w-md w-full p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <div className="se-clay-card rounded-[24px] max-w-md w-full p-4 space-y-3" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <p className="text-base font-extrabold text-espresso">{previewPhoto.name}</p>
@@ -1356,7 +1356,7 @@ export function TodayPage({
 
   return (
     <div className="space-y-6 pb-8">
-      <div className="bg-white border-2 border-warmborder rounded-2xl p-5 sm:p-6">
+      <div className="se-clay-card rounded-[24px] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="min-w-0">
             <span className="text-sm font-extrabold text-terracotta">Beranda {plainRole(role)}</span>

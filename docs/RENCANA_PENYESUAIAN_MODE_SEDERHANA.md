@@ -44,6 +44,8 @@ Status: audit kode lintas role dan pengamatan live SE; pemeriksaan visual role l
 
 ## Hasil pemeriksaan kode lintas role
 
+Pemeriksaan lanjutan: beranda TL, SM dan role lain memakai `TodayPage` dan `TaskCard`; permukaan ringkasan diselaraskan dengan clay dan target sentuh aksi tugas diperbesar. Indikator dock diperbaiki untuk Rute SE, portal Landowner dan halaman yang berada di Lainnya. Pilihan aktif pada halaman sederhana diselaraskan ke warna hijau; dialog Bank Konten dibatasi tingginya agar bisa discroll. Audit ini berbasis kode dan bukan bukti visual seluruh kombinasi role, tema dan kondisi data.
+
 | Cakupan | Komponen dan pola yang ditemukan | Arah penyesuaian |
 | --- | --- | --- |
 | Semua role sederhana | Shell `forest-role-theme` dipasang di `App.tsx`; dock dan sheet mobile dipakai bersama. CSS forest juga mengubah warna beberapa kelas umum pada light/dark. | Utamakan perbaikan di komponen halaman; periksa selector global sebelum menambah styling agar mode lanjutan tidak berubah. |

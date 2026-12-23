@@ -7178,7 +7178,11 @@ export default function App() {
               ? activeView === 'kalender'
                 ? 'kalender'
                 : 'dashboard'
-              : role === 'SE' || role === 'TL'
+              : role === 'SE'
+              ? activeView === 'today' || activeView === 'rute' || activeView === 'lapangan' || activeView === 'pipeline'
+                ? activeView
+                : 'lainnya'
+              : role === 'TL'
               ? activeView === 'today' || activeView === 'lapangan' || activeView === 'pipeline' || activeView === 'kinerja_se'
                 ? activeView
                 : 'lainnya'
@@ -7186,6 +7190,8 @@ export default function App() {
               ? activeView === 'today' || activeView === 'kinerja_se' || activeView === 'komisi' || activeView === 'pipeline'
                 ? activeView
                 : 'lainnya'
+              : role === 'LANDOWNER' && activeView === 'dashboard'
+              ? 'today'
               : activeView === 'today' || activeView === 'pipeline' || activeView === 'kb' || activeView === 'pricelist' || activeView === 'surat_cinta'
               ? activeView
               : 'lainnya'
@@ -7236,10 +7242,14 @@ export default function App() {
           simpleLayoutActive
             ? role === 'DIGITAL_MARKETING'
               ? false
-              : role === 'SE' || role === 'TL'
+              : role === 'SE'
+              ? !['today', 'rute', 'lapangan', 'pipeline'].includes(activeView)
+              : role === 'TL'
               ? !['today', 'lapangan', 'pipeline', 'kinerja_se'].includes(activeView)
               : role === 'SM'
               ? !['today', 'kinerja_se', 'komisi', 'pipeline'].includes(activeView)
+              : role === 'LANDOWNER' && activeView === 'dashboard'
+              ? false
               : !['today', 'pipeline', 'kb', 'pricelist', 'surat_cinta'].includes(activeView)
             : role === 'SUPERADMIN_IT'
             ? activeView !== 'dashboard' && activeView !== 'org_users'

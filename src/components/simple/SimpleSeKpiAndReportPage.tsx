@@ -232,7 +232,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
             onClick={() => setTab('kpi')}
             className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               tab === 'kpi'
-                ? 'border-terracotta bg-amber-50 text-terracotta'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
             }`}
           >
@@ -245,7 +245,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
             onClick={() => setTab('laporan')}
             className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               tab === 'laporan'
-                ? 'border-terracotta bg-amber-50 text-terracotta'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
             }`}
           >
@@ -270,7 +270,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                     onClick={() => setChannel(ch)}
                     className={`min-h-[48px] px-3 rounded-xl border-2 text-sm font-bold ${
                       channel === ch
-                        ? 'border-terracotta bg-amber-50 text-terracotta'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                     }`}
                   >

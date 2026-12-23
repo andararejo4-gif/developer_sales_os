@@ -23,7 +23,7 @@ const TONE_STYLES: Record<TaskTone, { wrap: string; badge: string; icon: typeof 
     icon: Clock,
   },
   info: {
-    wrap: 'border-warmborder bg-white',
+    wrap: 'se-clay-tile',
     badge: 'bg-sandstone text-espresso',
     icon: CheckCircle2,
   },
@@ -35,7 +35,7 @@ export function TaskCard({ title, hint, count, ctaLabel, tone, onAction }: TaskC
   const isEmpty = count <= 0;
 
   return (
-    <div className={`rounded-2xl border p-4 shadow-2xs flex flex-col gap-3 ${isEmpty ? 'border-warmborder bg-white' : style.wrap}`}>
+    <div className={`rounded-2xl border p-4 shadow-2xs flex flex-col gap-3 ${isEmpty ? 'se-clay-tile' : style.wrap}`}>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-sm font-bold text-espresso">{title}</p>
@@ -51,7 +51,7 @@ export function TaskCard({ title, hint, count, ctaLabel, tone, onAction }: TaskC
         <button
           type="button"
           onClick={onAction}
-          className="self-start h-9 px-3.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-espresso/90 cursor-pointer"
+          className="self-start min-h-[44px] px-3.5 rounded-xl bg-espresso text-white text-xs font-semibold flex items-center gap-1.5 hover:bg-espresso/90 cursor-pointer"
         >
           {ctaLabel}
           <ArrowRight className="size-3.5" />

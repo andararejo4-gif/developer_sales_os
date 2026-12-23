@@ -222,7 +222,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
                     onClick={() => setSource(src)}
                     className={`min-h-[48px] px-3 rounded-xl border-2 text-sm font-bold text-center transition-colors ${
                       source === src
-                        ? 'border-terracotta bg-amber-50 text-terracotta'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                     }`}
                   >
@@ -300,7 +300,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
                       onClick={() => setNextActionDate(val)}
                       className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-bold ${
                         nextActionDate === val
-                          ? 'border-terracotta bg-amber-50 text-terracotta'
+                          ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                           : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                       }`}
                     >
@@ -328,7 +328,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
                     onClick={() => setPaymentScheme(sch)}
                     className={`min-h-[48px] px-3 rounded-xl border-2 text-sm font-bold ${
                       paymentScheme === sch
-                        ? 'border-terracotta bg-amber-50 text-terracotta'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                     }`}
                   >

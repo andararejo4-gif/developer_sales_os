@@ -66,7 +66,7 @@ const STAGE_META: { code: string; label: string; badgeClass: string }[] = [
   { code: 'CONTACTED', label: 'Sudah Dihubungi', badgeClass: 'bg-amber-100 text-amber-900 border-amber-300' },
   { code: 'QUALIFIED', label: 'Minat Serius', badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
   { code: 'VISIT_SCHEDULED', label: 'Jadwal Survei', badgeClass: 'bg-orange-100 text-orange-900 border-orange-300' },
-  { code: 'VISITED', label: 'Sudah Survei', badgeClass: 'bg-teal-100 text-teal-900 border-teal-300' },
+  { code: 'VISITED', label: 'Sudah Survei', badgeClass: 'bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-900 dark:text-teal-100 dark:border-teal-700' },
   { code: 'BOOKING', label: 'Booking Fee', badgeClass: 'bg-lime-100 text-olive border-lime-400' },
   { code: 'DP_KPR_PROCESS', label: 'Proses DP / KPR', badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-400' },
   { code: 'PPJB_AKAD', label: 'PPJB / Akad', badgeClass: 'bg-emerald-200 text-emerald-950 border-emerald-500' },
@@ -629,7 +629,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             onClick={() => setActiveTab('pipeline')}
             className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               activeTab === 'pipeline'
-                ? 'border-terracotta bg-amber-50 text-terracotta'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
             }`}
           >
@@ -642,7 +642,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             onClick={() => setActiveTab('followup')}
             className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold inline-flex items-center justify-center gap-2 ${
               activeTab === 'followup'
-                ? 'border-terracotta bg-amber-50 text-terracotta'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
             }`}
           >
@@ -732,7 +732,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                   <button
                     type="button"
                     onClick={() => setDetailLead(lead)}
-                    className="min-h-[48px] px-3 rounded-xl border-2 border-terracotta bg-amber-50 text-terracotta text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-amber-100/70"
+                    className="min-h-[48px] px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-amber-100/70"
                   >
                     <Eye className="size-4 shrink-0" aria-hidden="true" />
                     <span>Detail</span>
@@ -1221,7 +1221,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           onClick={() => setMovingLead(null)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-3xl border-2 border-warmborder max-h-[85dvh] overflow-y-auto p-5 space-y-4"
+            className="w-full max-w-md se-clay-card rounded-[28px] max-h-[85dvh] overflow-y-auto p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -1252,7 +1252,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                     onClick={() => void handleChangeStage(movingLead, s.code)}
                     className={`w-full min-h-[50px] px-4 rounded-xl border-2 text-left text-base font-extrabold flex items-center justify-between ${
                       isCurrent
-                        ? 'border-terracotta bg-amber-50 text-terracotta'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                     }`}
                   >
