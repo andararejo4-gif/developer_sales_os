@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="id" translate="no" class="notranslate">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="google" content="notranslate" />
+    <meta name="theme-color" content="#B45309" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="DevSalesOS" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta name="google-site-verification" content="3BXTFaXJogEyByWBAz_-Zf7-cL2c7SvE9rB82JNxR8Q" />
+    <meta name="description" content="Developer Sales OS — Platform SaaS Operasional Penjualan, CRM Prospek, Manajemen Proyek, dan Bank Konten Google Drive untuk Pengembang Properti." />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <title>Developer Sales OS</title>
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('devos_theme');
+          var hasAuth = !!localStorage.getItem('devos_auth_session_v1');
+          var isPublic = /^\/(daftar|checkout|p)(\/|$)/.test(window.location.pathname);
+          if ((t === 'dark' || t === '"dark"') && hasAuth && !isPublic) {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-sandstone text-espresso font-sans antialiased" translate="no">
+    <div id="root"></div>
+    <noscript>
+      <main style="max-width:760px;margin:40px auto;padding:24px;font-family:system-ui,sans-serif;line-height:1.6;">
+        <h1>Developer Sales OS</h1>
+        <p>Platform SaaS operasional penjualan, CRM prospek, katalog unit, laporan tim, dan Bank Konten media berbasis Google Drive untuk perusahaan pengembang properti.</p>
+        <p>
+          <a href="/privacy-policy">Privacy Policy / Kebijakan Privasi</a> &middot;
+          <a href="/terms-of-service">Terms of Service / Syarat &amp; Ketentuan</a>
+        </p>
+      </main>
+    </noscript>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

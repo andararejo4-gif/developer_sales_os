@@ -4,6 +4,7 @@
 // ============================================================================
 
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Users,
   Plus,
@@ -469,7 +470,8 @@ export function CrmPipelineView({
         </div>
 
         {/* Modal Detail Lead */}
-        {selectedLead && (
+        {selectedLead && createPortal(
+          <div className="forest-role-theme">
           <div className="fixed inset-0 z-60 bg-espresso/70 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-6 border border-warmborder max-w-lg w-full shadow-2xl space-y-4 animate-in zoom-in-95">
               <div className="flex items-center justify-between border-b border-warmborder pb-3">
@@ -545,10 +547,12 @@ export function CrmPipelineView({
               </div>
             </div>
           </div>
+          </div>, document.body
         )}
 
         {/* Modal Tambah Lead Baru */}
-        {showAddLeadModal && (
+        {showAddLeadModal && createPortal(
+          <div className="forest-role-theme">
           <div className="fixed inset-0 z-60 bg-espresso/70 backdrop-blur-sm flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-6 border border-warmborder max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95">
               <div className="flex items-center justify-between border-b border-warmborder pb-3">
@@ -681,6 +685,7 @@ export function CrmPipelineView({
               </form>
             </div>
           </div>
+          </div>, document.body
         )}
 
         {/* Toast */}

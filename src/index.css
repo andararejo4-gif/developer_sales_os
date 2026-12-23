@@ -1004,7 +1004,7 @@ html.dark .glassy-portal-tooltip {
 
 :is(.se-role-theme, .forest-role-theme) #dashboard-scroll-container {
   background-color: #f5faf6;
-  contain: layout style;
+  contain: style;
 }
 
 /* ============================================================================
@@ -2620,11 +2620,9 @@ html.dark .se-urgency-body .text-rose-700 { color: #ffe0e5 !important; }
 @keyframes dsosPageEnter {
   0% {
     opacity: 0;
-    transform: translateY(14px) scale(0.992);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
@@ -2742,4 +2740,13 @@ html.dark .simple-pipeline-tabs button, html.dark .simple-pipeline-actions :is(b
 .se-attendance-reminder-icon {
   background-color: #fde68a;
   color: #78350f;
+}
+
+@keyframes simpleWizardStepIn {
+  from { opacity: 0; transform: translateX(14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+.simple-wizard-step { animation: simpleWizardStepIn 180ms ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .simple-wizard-step { animation: none; }
 }

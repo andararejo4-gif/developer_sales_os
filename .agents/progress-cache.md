@@ -9,3 +9,12 @@
 - P-213: Uji Mobile Proxy 4G HP fisik (Redmi Note 10S `gost` -> USB `adb forward` -> `ssh -R 10800` -> `proxy-bridge.py` -> `redroid-internal-net` -> `proxy-01` `sing-box` TUN `rmnet_data0` kill-switch -> `phone-01` Headless-Lite `540x960 @10fps`), panel Hermes Cloudphone, playbook `ig_playbook.py` (`uiautomator2` ~14-17 dtk); `phone-01` & `proxy-01` di-stop aman — selesai (siap cek *trust* akun `ur_loverinnn` 10-11+ Des & lanjut playbook/scale).
 - P-202: Blueprint Arsitektur v2.0 100 Cloudphone + Stateless Video Clipper (`docs/cloudphone/arsitektur-server-100-cloudphone-contabo.md`, Contabo VPS 8 vs VPS 12) — selesai.
 - P-201: Audit Cloudphone `hades` (`phone-01..05` Redroid 11) & uji live otomasi IG `phone-01` — selesai.
+
+## se-mobile-absen-gps-call | dicari 2026-12-22
+- P-434: label bottom nav SE diganti dari Absen & Call menjadi Absen; perubahan tercatat lokal, bukan penghapusan tab GPS/Call pada FieldOpsModal.
+- P-015: halaman Operasional Lapangan sebelumnya memuat Absensi GPS, Tracking GPS, Log Panggilan, dan AI Guide.
+- Bukti kode saat ini: mode sederhana SE membuka SimpleAttendancePage yang hanya absensi; mode advanced membuka FieldOpsModal yang menyediakan tab Absensi, GPS & Foto, Log Call. Default UX mode simple.
+
+## surat cinta the park | dicari 2026-12-23
+- P-385: viewer 99 poin, stage DB versi 4 berisi 83 poin pada 18 Desember.
+- P-314: perbaikan parsing payload stage; laporan saat itu menyebut 99 poin tersimpan, belum membuktikan riwayat data proyek yang sama.

@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import { sql } from './db';
+import { isValidPipelineDate } from './pipeline-date';
 import {
   invalidateProjectAiContextCache,
   resolveProjectAiContext,
@@ -4389,6 +4390,11 @@ const server = http.createServer(async (req, res) => {
       const paymentScheme = String(body.paymentScheme || 'KPR');
       const salesNotes = String(body.salesNotes || '').trim();
       const nextAction = String(body.nextAction || '').trim();
+      const nextActionDate = body.nextActionDate == null || body.nextActionDate === '' ? null : String(body.nextActionDate);
+      if (nextActionDate && !isValidPipelineDate(nextActionDate)) {
+        sendJson(res, 400, { ok: false, error: 'Tanggal tindak lanjut tidak valid.' });
+        return;
+      }
 
       const bantEval = evaluatePlaybookBant(
         Number(body.bantB ?? 1),
@@ -4533,7 +4539,7 @@ const server = http.createServer(async (req, res) => {
           bant_b, bant_a, bant_n, bant_t, bant_total, grade,
           cluster_interest, unit_interest, unit_price_idr, payment_scheme,
           written_offer_sent, booking_fee_paid, dp_or_sp3k_verified, appointment_at, visited_at,
-          sales_notes, next_action, lead_origin, last_customer_message, last_sales_message, interaction_count,
+          sales_notes, next_action, next_action_date, lead_origin, last_customer_message, last_sales_message, interaction_count,
           lead_quality, spam_reason, is_in_pool, pool_reason, last_activity_at
         ) VALUES (
           ${user.tenantId},
@@ -4566,6 +4572,7 @@ const server = http.createServer(async (req, res) => {
           ${initialVisitedAt},
           ${salesNotes},
           ${nextAction || aiResult.rekomendasi[0] || finalBant.seAction},
+          ${nextActionDate},
           ${leadOrigin},
           ${lastCustomerMessage},
           ${lastSalesMessage},
@@ -4602,6 +4609,7 @@ const server = http.createServer(async (req, res) => {
           visited_at = COALESCE(sales_os.pipeline_leads.visited_at, EXCLUDED.visited_at),
           sales_notes = EXCLUDED.sales_notes,
           next_action = EXCLUDED.next_action,
+          next_action_date = COALESCE(EXCLUDED.next_action_date, sales_os.pipeline_leads.next_action_date),
           lead_origin = EXCLUDED.lead_origin,
           lead_quality = EXCLUDED.lead_quality,
           spam_reason = EXCLUDED.spam_reason,
@@ -4695,6 +4703,11 @@ const server = http.createServer(async (req, res) => {
       }
 
       const nextStage = String(body.stage ?? prev.stage) as PipelineStageCode;
+      const nextActionDate = body.nextActionDate === undefined ? prev.next_action_date : body.nextActionDate === null || body.nextActionDate === '' ? null : String(body.nextActionDate);
+      if (typeof nextActionDate === 'string' && !isValidPipelineDate(nextActionDate)) {
+        sendJson(res, 400, { ok: false, error: 'Tanggal tindak lanjut tidak valid.' });
+        return;
+      }
       const nextLostReason = body.lostReason !== undefined ? String(body.lostReason) : prev.lost_reason;
 
       if (nextStage === 'CLOSED_LOST' && !nextLostReason) {
@@ -4957,6 +4970,7 @@ const server = http.createServer(async (req, res) => {
             visited_at = ${visitedAt},
             sales_notes = ${nextNotes},
             next_action = ${String(body.nextAction ?? prev.next_action)},
+            next_action_date = ${nextActionDate},
             last_sales_message = ${nextLastSalesMessage},
             lost_reason = ${nextLostReason || null},
             updated_at = NOW()

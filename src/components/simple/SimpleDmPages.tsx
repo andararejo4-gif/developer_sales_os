@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Download,
@@ -484,7 +485,8 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
         </div>
       )}
 
-      {editingFile && (
+      {editingFile && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -555,6 +557,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
             </div>
           </form>
         </div>
+        </div>, document.body
       )}
     </div>
   );

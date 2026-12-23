@@ -6,6 +6,7 @@
 // ============================================================================
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { usePageLoading } from './ui/WorkspaceLoading';
 import { PageErrorState } from './ui/PageStateView';
 import {
@@ -960,9 +961,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     setFormBantTSelect(String(lead.bant_t));
     setFormNotes(lead.sales_notes);
     setIsLeadFormOpen(true);
-    requestAnimationFrame(() => {
-      document.getElementById(`lead-edit-form-${lead.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
   };
 
   const handleSaveLead = async (e: React.FormEvent) => {
@@ -1371,10 +1369,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     effectiveBantA,
     effectiveBantN,
     effectiveBantT
-  );
-
-  const isEditingVisibleLead = Boolean(
-    isLeadFormOpen && editingLeadId && filteredLeads.some((l) => l.id === editingLeadId)
   );
 
   const renderLeadFormSection = () => (
@@ -2244,8 +2238,13 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       </section>
       )}
 
-      {/* Form Input Lead Baru (Otomatis di Atas jika Bukan Edit Lead di Daftar) */}
-      {isLeadFormOpen && !isEditingVisibleLead && renderLeadFormSection()}
+      {isLeadFormOpen && createPortal(
+        <div className="forest-role-theme fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={editingLeadId ? 'Edit lead' : 'Input lead baru'}>
+          <div className="se-sheet-up w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-[28px]">
+            {renderLeadFormSection()}
+          </div>
+        </div>, document.body
+      )}
 
       {/* Filter Tahap & Pencarian */}
       <div className="bg-white border border-warmborder rounded-2xl p-4 space-y-3">
@@ -2726,13 +2725,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                     </div>
                   </div>
                 </div>
-
-                {/* Form Edit & Lengkapi Data Lead Inline di Dalam Kartu Lead */}
-                {isLeadFormOpen && editingLeadId === lead.id && (
-                  <div id={`lead-edit-form-${lead.id}`} className="mt-4 pt-4 border-t border-warmborder">
-                    {renderLeadFormSection()}
-                  </div>
-                )}
 
                 {/* Panel Detail Lead (Hanya Muncul Saat User Klik Tombol Detail) */}
                 {isExpanded && (

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRightLeft,
   CalendarCheck2,
@@ -825,7 +826,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
       )}
 
       {/* MODAL DETAIL LEAD (Data Real & Lengkap + Aksi Edit & Hapus) */}
-      {detailLead && (
+      {detailLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -959,10 +961,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       {/* MODAL EDIT LEAD */}
-      {editingLead && (
+      {editingLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -1172,10 +1176,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </form>
         </div>
+        </div>, document.body
       )}
 
       {/* MODAL KONFIRMASI HAPUS LEAD */}
-      {confirmDeleteLead && (
+      {confirmDeleteLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -1210,10 +1216,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       {/* MODAL PINDAH TAHAP */}
-      {movingLead && (
+      {movingLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -1265,6 +1273,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       <SimpleLeadWizardModal
