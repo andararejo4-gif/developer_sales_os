@@ -33,6 +33,7 @@ export interface UxRoleNav {
 
 const ITEM: Record<string, UxNavItem> = {
   today: { id: 'today', label: 'Beranda', view: 'today', icon: 'home' },
+  itDashboard: { id: 'it-dashboard', label: 'Dashboard IT', view: 'dashboard', icon: 'home' },
   dasborSm: { id: 'dasbor-sm', label: 'Dasbor', view: 'today', icon: 'home' },
   leads: { id: 'leads', label: 'Pipeline', view: 'pipeline', icon: 'users' },
   leadsTeam: { id: 'leads-team', label: 'Pipeline Tim', view: 'pipeline', icon: 'users' },
@@ -94,10 +95,14 @@ export function getUxNavForRole(role: string): UxRoleNav {
         more: [ITEM.contentBank, ITEM.leadsTeam, ITEM.approvals, ITEM.product, ITEM.files, ITEM.kso, ITEM.settings],
       };
     case 'ADMIN':
-    case 'IT':
       return {
         main: [ITEM.today, ITEM.files, ITEM.payments, ITEM.units, ITEM.users],
         more: [ITEM.contentBank, ITEM.approvals, ITEM.kso, ITEM.product, ITEM.partner, ITEM.vault, ITEM.kprBank, ITEM.controlTower, ITEM.settings],
+      };
+    case 'IT':
+      return {
+        main: [ITEM.itDashboard, ITEM.users, ITEM.transaksi, ITEM.leads],
+        more: [ITEM.today, ITEM.units, ITEM.approvals, ITEM.settings, ITEM.guide],
       };
     case 'DIREKSI':
       return {
@@ -116,7 +121,7 @@ export function getUxNavForRole(role: string): UxRoleNav {
       };
     case 'REFERRAL_PARTNER':
       return {
-        main: [ITEM.today, ITEM.portalReferral, ITEM.brosur, ITEM.pricelist, ITEM.keunggulan, ITEM.guide],
+        main: [ITEM.portalReferral, ITEM.brosur, ITEM.pricelist, ITEM.keunggulan, ITEM.guide],
         more: [],
       };
     case 'CLIPPER':

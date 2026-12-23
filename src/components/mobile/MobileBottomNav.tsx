@@ -199,8 +199,13 @@ const SIMPLE_NAV_BY_ROLE: Record<string, { id: MobileNavTab; label: string; icon
     { id: 'kb', label: 'Brosur', icon: Database },
     { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
   ],
+  IT: [
+    { id: 'dashboard', label: 'Dashboard IT', icon: LayoutDashboard },
+    { id: 'org_users', label: 'Pengguna', icon: Users },
+    { id: 'unit_park', label: 'Unit', icon: Layers },
+    { id: 'lainnya', label: 'Lainnya', icon: LayoutGrid },
+  ],
 };
-SIMPLE_NAV_BY_ROLE.IT = SIMPLE_NAV_BY_ROLE.ADMIN;
 SIMPLE_NAV_BY_ROLE.DIREKSI = SIMPLE_NAV_BY_ROLE.ADMIN;
 SIMPLE_NAV_BY_ROLE.SUPERADMIN = SIMPLE_NAV_BY_ROLE.ADMIN;
 SIMPLE_NAV_BY_ROLE.SUPERADMIN_IT = SIMPLE_NAV_BY_ROLE.ADMIN;

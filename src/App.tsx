@@ -1341,7 +1341,7 @@ export default function App() {
       );
     if (!uxPrefsReady || !authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (!simpleLayoutActive) return;
-    if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING') && activeView === 'today') {
+    if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING' || role === 'REFERRAL_PARTNER') && activeView === 'today') {
       setActiveView('dashboard');
       navigateToView('dashboard');
       return;
@@ -7194,6 +7194,10 @@ export default function App() {
                 : 'lainnya'
               : role === 'SM'
               ? activeView === 'today' || activeView === 'kinerja_se' || activeView === 'komisi' || activeView === 'pipeline'
+                ? activeView
+                : 'lainnya'
+              : role === 'IT'
+              ? activeView === 'dashboard' || activeView === 'org_users' || activeView === 'unit_park'
                 ? activeView
                 : 'lainnya'
               : role === 'LANDOWNER' && activeView === 'dashboard'

@@ -270,14 +270,14 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
   if (h5Reminder) {
     return (
       <div className="se-urgency-overlay fixed inset-0 z-60 flex items-end sm:items-center justify-center p-0 sm:p-4">
-        <div role="dialog" aria-modal="true" aria-label="Pengingat mendekati batas waktu" className="se-urgency-card se-urgency-amber bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
+        <div role="dialog" aria-modal="true" aria-label="Pengingat mendekati batas waktu" className="se-urgency-card se-urgency-green bg-white rounded-t-3xl sm:rounded-3xl w-full sm:max-w-md overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
           <div className="se-urgency-header px-5 py-4 text-white flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="size-9 rounded-xl bg-amber-400 text-espresso grid place-items-center shrink-0">
+              <div className="size-9 rounded-xl bg-emerald-400/20 border border-emerald-300/30 text-emerald-100 grid place-items-center shrink-0">
                 <Clock className="size-4" />
               </div>
               <div className="min-w-0">
-                <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-300">
+                <span className="text-[10px] font-extrabold uppercase tracking-wider text-emerald-200">
                   Pengingat {h5Reminder.badge}
                 </span>
                 <h3 className="text-sm font-extrabold leading-snug">{h5Reminder.title}</h3>
@@ -302,7 +302,7 @@ export const SeGuidedTourModal: React.FC<SeGuidedTourModalProps> = ({
               {h5Reminder.recommendations.slice(0, 2).map((r, idx) => (
                 <span
                   key={idx}
-                  className="px-2.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-[11px] font-bold text-espresso inline-flex items-center gap-1.5"
+                  className="px-2.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-espresso inline-flex items-center gap-1.5"
                 >
                   <CheckCircle2 className="size-3 text-terracotta shrink-0" />
                   <span>{r}</span>
