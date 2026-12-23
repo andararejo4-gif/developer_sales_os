@@ -1290,7 +1290,7 @@ export function FieldOpsModal({
                           </span>
                         </div>
                         <p className="text-[11px] text-[#DCECE1] mt-0.5">
-                          Pantau posisi koordinat live seluruh SE binaan di peta radar dan pergerakan kanvasing mereka.
+                          Pantau posisi koordinat live seluruh SE tenant di peta radar dan pergerakan kanvasing mereka.
                         </p>
                       </div>
                     </div>
@@ -1675,11 +1675,11 @@ export function FieldOpsModal({
                     </div>
                     <div>
                       <h4 className="text-sm font-extrabold text-white flex items-center gap-2">
-                        Live Radar GPS Tim SE Binaan
+                        Live Radar GPS Tim SE Tenant
                         <span className="size-2 rounded-full bg-emerald-400 animate-ping inline-block" />
                       </h4>
                       <p className="text-[11px] text-stone-300">
-                        Posisi real-time tim SE di bawah naungan {activeUserName} ({userProfile?.roleLabel || userRole}) · {effectiveProjectName}
+                        Posisi real-time seluruh SE tenant {effectiveProjectName} · {activeUserName} ({userProfile?.roleLabel || userRole})
                       </p>
                     </div>
                   </div>

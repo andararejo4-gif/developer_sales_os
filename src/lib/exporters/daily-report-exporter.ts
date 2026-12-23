@@ -307,6 +307,21 @@ export interface SmSeLeadUpdate {
   createdAt: string;
 }
 
+export interface SmSeLeadFollowup {
+  id?: string;
+  leadId?: string;
+  leadName?: string;
+  phoneWa?: string;
+  stage?: string;
+  responseText: string;
+  nextPlan: string;
+  nextFollowupDate: string;
+  createdAt: string;
+  recordedBy?: string;
+  ownerSeName?: string;
+  ownerSeEmail?: string;
+}
+
 export interface SmSeDetailLead {
   id?: string;
   fullName: string;
@@ -333,6 +348,7 @@ export interface SmSeDetailLead {
   nextAction?: string;
   nextActionDate?: string;
   updates?: SmSeLeadUpdate[];
+  followups?: SmSeLeadFollowup[];
 }
 
 export interface SmSeDetailPosting {
@@ -354,6 +370,7 @@ export interface SmSeDetailPayload {
     createdAt: string;
   }>;
   leads: SmSeDetailLead[];
+  followups?: SmSeLeadFollowup[];
   postings?: SmSeDetailPosting[];
   dailyNotes: Array<{
     reportDate: string;
@@ -478,6 +495,37 @@ function formatShortWib(value?: string | null): string {
 
 type SmSeDetailRow = { ts: number; cells: string[] };
 
+function formatLeadFollowups(lead: SmSeDetailLead): string {
+  const items = lead.followups || [];
+  if (items.length === 0) return '';
+  return items
+    .map((item, idx) => {
+      const when = formatShortWib(item.createdAt);
+      const by = item.recordedBy ? ` · ${item.recordedBy}` : '';
+      return `${idx + 1}. [${when}${by}] ${item.responseText} | Rencana: ${item.nextPlan} | Berikutnya: ${item.nextFollowupDate || '-'}`;
+    })
+    .join('\n');
+}
+
+function collectSeFollowups(report: SmTeamSeReportRow): SmSeLeadFollowup[] {
+  if (report.details?.followups && report.details.followups.length > 0) return report.details.followups;
+  const fromLeads: SmSeLeadFollowup[] = [];
+  for (const lead of report.details?.leads || []) {
+    for (const item of lead.followups || []) {
+      fromLeads.push({
+        ...item,
+        leadId: item.leadId || lead.id,
+        leadName: item.leadName || lead.fullName,
+        phoneWa: item.phoneWa || lead.phone,
+        stage: item.stage || lead.stage,
+        ownerSeName: item.ownerSeName || report.seName,
+        ownerSeEmail: item.ownerSeEmail || report.seEmail,
+      });
+    }
+  }
+  return fromLeads;
+}
+
 function buildLeadDetailRow(lead: SmSeDetailLead): SmSeDetailRow {
   const role = dashText(lead.ownerRole || 'SE');
   const staffName = dashText(lead.ownerName || lead.ownerEmail);
@@ -487,10 +535,14 @@ function buildLeadDetailRow(lead: SmSeDetailLead): SmSeDetailRow {
     tl === '-' ? 'belum ditetapkan' : tl
   })`;
   const updates = lead.updates || [];
+  const followupText = formatLeadFollowups(lead);
   const update1 = updates[0] ? `[${formatShortWib(updates[0].createdAt)}] ${updates[0].summary}` : '-';
   const update2 = updates[1] ? `[${formatShortWib(updates[1].createdAt)}] ${updates[1].summary}` : '-';
   const activityAt = lead.activityAt || lead.createdAt;
   const ts = new Date(activityAt).getTime();
+  const notes = [dashText(lead.notes) === '-' ? '' : dashText(lead.notes), followupText ? `Follow-up:\n${followupText}` : '']
+    .filter(Boolean)
+    .join('\n');
   return {
     ts: Number.isNaN(ts) ? 0 : ts,
     cells: [
@@ -509,7 +561,7 @@ function buildLeadDetailRow(lead: SmSeDetailLead): SmSeDetailRow {
       dashText(lead.projectName || lead.projectId),
       dashText(lead.unitInterest),
       dashText(lead.paymentScheme),
-      dashText(lead.notes),
+      notes || '-',
       dashText(lead.nextAction),
       dashText(lead.nextActionDate),
       '-',
@@ -641,6 +693,31 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
     )
     .join('');
 
+  const followupRowsHtml = params.seReports
+    .flatMap((r) => {
+      const items = collectSeFollowups(r);
+      if (items.length === 0) {
+        return [
+          `<tr>
+            <td style="border:1px solid #d1d5db;padding:5px;">${escapeHtml(r.seName)}</td>
+            <td colspan="6" style="border:1px solid #d1d5db;padding:5px;text-align:center;color:#64748b;">Tidak ada follow-up pada periode ini.</td>
+          </tr>`,
+        ];
+      }
+      return items.map(
+        (item) => `<tr>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(r.seName)}</td>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(item.leadName || '-')}<br/>${escapeHtml(item.phoneWa || '-')}</td>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(formatWibDateTime(item.createdAt))}</td>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(item.responseText)}</td>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(item.nextPlan)}</td>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(item.nextFollowupDate || '-')}</td>
+            <td style="border:1px solid #d1d5db;padding:5px;vertical-align:top;">${escapeHtml(item.recordedBy || '-')}</td>
+          </tr>`
+      );
+    })
+    .join('');
+
   const isSeOnly = params.reportMode === 'se';
   const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body>
     <h2>${isSeOnly ? 'LAPORAN HARIAN SALES EXECUTIVE (DETAIL AKTIVITAS)' : 'LAPORAN HARIAN SALES MANAGER & TIM SE'} — ${escapeHtml(params.projectName)}</h2>
@@ -676,6 +753,19 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
     <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:11px;">
       <thead><tr style="background:#2C1E16;color:#FFFFFF;">${detailHeadHtml}</tr></thead>
       <tbody>${detailRowsHtml || '<tr><td colspan="22" style="border:1px solid #d1d5db;padding:6px;text-align:center;">Belum ada detail lead/posting pada periode ini.</td></tr>'}</tbody>
+    </table>
+    <h3 style="margin-top:16px;">HASIL FOLLOW-UP LEAD PER SALES EXECUTIVE</h3>
+    <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:11px;">
+      <thead><tr style="background:#0F3D2E;color:#FFFFFF;">
+        <th style="border:1px solid #0F3D2E;padding:6px;">Nama SE</th>
+        <th style="border:1px solid #0F3D2E;padding:6px;">Lead</th>
+        <th style="border:1px solid #0F3D2E;padding:6px;">Waktu (WIB)</th>
+        <th style="border:1px solid #0F3D2E;padding:6px;">Hasil Follow-up</th>
+        <th style="border:1px solid #0F3D2E;padding:6px;">Rencana</th>
+        <th style="border:1px solid #0F3D2E;padding:6px;">Tgl Berikutnya</th>
+        <th style="border:1px solid #0F3D2E;padding:6px;">Dicatat oleh</th>
+      </tr></thead>
+      <tbody>${followupRowsHtml}</tbody>
     </table>
   </body></html>`;
 
@@ -729,6 +819,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
       const notes = r.details?.dailyNotes || [];
       const logs = r.details?.fieldLogs || [];
       const leads = r.details?.leads || [];
+      const followups = collectSeFollowups(r);
 
       const notesHtml =
         notes.length === 0
@@ -785,13 +876,18 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
                 const updates = (ld.updates || [])
                   .map((u) => `[${escapeHtml(formatShortWib(u.createdAt))}] ${escapeHtml(u.summary)}`)
                   .join('<br/>');
+                const followupHtml = formatLeadFollowups(ld)
+                  .split('\n')
+                  .filter(Boolean)
+                  .map((line) => escapeHtml(line))
+                  .join('<br/>');
                 return `
           <tr>
             <td><strong>${escapeHtml(ld.fullName)}</strong><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.phone))} · ${escapeHtml(dashText(ld.address))}</span></td>
             <td>${escapeHtml(dashText(ld.unitInterest))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.paymentScheme))}</span></td>
             <td>${escapeHtml(dashText(ld.source))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.stage))} · BANT ${escapeHtml(ld.bantTotal)}</span></td>
             <td>${escapeHtml(ownerLabel)}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.projectName || ld.projectId))}</span></td>
-            <td>${escapeHtml(dashText(ld.notes))}${updates ? `<br/><span style="font-size:6.8pt;color:#475569;">${updates}</span>` : ''}</td>
+            <td>${escapeHtml(dashText(ld.notes))}${updates ? `<br/><span style="font-size:6.8pt;color:#475569;">${updates}</span>` : ''}${followupHtml ? `<br/><span style="font-size:6.8pt;color:#0F3D2E;">${followupHtml}</span>` : ''}</td>
             <td>${escapeHtml(dashText(ld.nextAction))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.nextActionDate))}</span></td>
           </tr>`;
               })
@@ -857,6 +953,27 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
         <table>
           <thead><tr><th>Waktu</th><th>Kanal</th><th>Judul / Keterangan</th><th>Tautan</th></tr></thead>
           <tbody>${postingsHtml}</tbody>
+        </table>
+        <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">F. Hasil Follow-up Lead (${followups.length})</div>
+        <table>
+          <thead><tr><th>Waktu</th><th>Lead</th><th>Hasil Follow-up</th><th>Rencana</th><th>Tgl Berikutnya</th><th>Dicatat oleh</th></tr></thead>
+          <tbody>${
+            followups.length === 0
+              ? '<tr><td colspan="6" style="text-align:center;color:#64748B;">Tidak ada follow-up pada periode ini.</td></tr>'
+              : followups
+                  .map(
+                    (item) => `
+          <tr>
+            <td>${escapeHtml(formatWibDateTime(item.createdAt))}</td>
+            <td>${escapeHtml(item.leadName || '-')}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(item.phoneWa || '-')}</span></td>
+            <td>${escapeHtml(item.responseText)}</td>
+            <td>${escapeHtml(item.nextPlan)}</td>
+            <td>${escapeHtml(item.nextFollowupDate || '-')}</td>
+            <td>${escapeHtml(item.recordedBy || '-')}</td>
+          </tr>`
+                  )
+                  .join('')
+          }</tbody>
         </table>
       </div>`;
     })

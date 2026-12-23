@@ -38,6 +38,8 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import { FollowupScheduleTab } from './pipeline/FollowupScheduleTab';
+import { LeadFollowupBadge, LeadFollowupModal } from './pipeline/LeadFollowupPanel';
+import { SeLeadFollowupExportModal } from './pipeline/SeLeadFollowupExportModal';
 import { CustomDropdown } from './ui/CustomDropdown';
 import { TaskInboxTab } from './pipeline/TaskInboxTab';
 import { BuyerPackModal } from './pipeline/BuyerPackModal';
@@ -88,6 +90,9 @@ export interface PipelineLeadRecord {
   dp_or_sp3k_verified: boolean;
   sales_notes: string;
   next_action: string;
+  next_action_date?: string | null;
+  followup_count?: number;
+  last_followup_at?: string | null;
   lead_origin?: 'MANUAL' | 'WA_BAILEYS';
   project_id?: string | null;
   project_name?: string | null;
@@ -268,6 +273,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     return initialFilter || getQueryParam('tab') || loadPersistedState<string>(`devos_pipeline_filter_${user.email}`, 'ALL');
   });
   const [followupTargetLeadId, setFollowupTargetLeadId] = useState<string | null>(null);
+  const [manualFollowupLead, setManualFollowupLead] = useState<PipelineLeadRecord | null>(null);
+  const [followupExportOpen, setFollowupExportOpen] = useState(false);
   const followupSectionRef = useRef<HTMLDivElement | null>(null);
   const [buyerPackTargetLead, setBuyerPackTargetLead] = useState<PipelineLeadRecord | null>(null);
   const [spkbTargetLead, setSpkbTargetLead] = useState<SpkbLeadInput | null>(null);
@@ -294,6 +301,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [releasingLeadId, setReleasingLeadId] = useState<string | null>(null);
 
   const isManagerOrAdmin = ['TL', 'SM', 'ADMIN', 'DIREKSI', 'IT'].includes(role);
+  const canUseFollowup = role === 'SE' || role === 'SM';
 
   const availableSeList = useMemo(() => {
     const list: Array<{ email: string; name: string }> = [
@@ -1940,6 +1948,17 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             </>
           )}
 
+          {canUseFollowup && (
+            <button
+              type="button"
+              onClick={() => setFollowupExportOpen(true)}
+              className="min-h-[40px] px-3.5 py-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-[#0B3D2E] border border-emerald-300 text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            >
+              <FileSpreadsheet className="size-4 shrink-0" />
+              <span>Export Laporan</span>
+            </button>
+          )}
+
           {!isSalesPartner && onOpenEscalation && ['SE', 'TL', 'SM', 'ADMIN', 'IT'].includes(role) && (
             <button
               type="button"
@@ -2524,6 +2543,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                       <span className="px-2 py-0.5 rounded-full text-[11px] sm:text-xs font-extrabold bg-amber-50 text-terracotta border border-amber-200 whitespace-nowrap">
                         BANT {lead.bant_total}/12 · {lead.grade}
                       </span>
+                      {canUseFollowup && (
+                        <LeadFollowupBadge count={lead.followup_count} nextActionDate={lead.next_action_date} />
+                      )}
                       <span className="hidden sm:inline-block px-2.5 py-0.5 rounded-full text-xs font-bold bg-sandstone text-espresso border border-warmborder">
                         {personaDisplayLabel}
                       </span>
@@ -2676,6 +2698,16 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                           </button>
                         )}
 
+                      {canUseFollowup && (
+                        <button
+                          type="button"
+                          onClick={() => setManualFollowupLead(lead)}
+                          className="min-h-[44px] px-2 sm:px-3 rounded-xl bg-espresso text-white text-[11px] sm:text-xs font-bold inline-flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap"
+                        >
+                          Follow-up
+                        </button>
+                      )}
+
                       <button
                         type="button"
                         onClick={() => toggleLeadDetail(lead.id)}
@@ -2729,6 +2761,23 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
                 {/* Panel Detail Lead (Hanya Muncul Saat User Klik Tombol Detail) */}
                 {isExpanded && (
                   <div className="mt-4 pt-4 border-t border-warmborder space-y-4">
+                    {canUseFollowup && (
+                      <div className="p-3 rounded-xl bg-sandstone/60 border border-warmborder flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="text-xs font-bold text-espresso">Follow-up Lead</p>
+                          <p className="text-[11px] text-warmmuted">
+                            {lead.next_action || 'Belum ada rencana'} · {lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : 'belum dijadwalkan'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setManualFollowupLead(lead)}
+                          className="min-h-[40px] px-3 rounded-xl bg-espresso text-white text-xs font-bold"
+                        >
+                          Catat Follow-up
+                        </button>
+                      </div>
+                    )}
                     {/* Banner Feedback AI jika Lead Kurang Jelas */}
                     {isUnclear && lead.lead_origin === 'WA_BAILEYS' && (
                       // Lead dari chat tidak dilengkapi lewat formulir: info digali pelan-pelan lewat balasan berikutnya.
@@ -3533,6 +3582,25 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         userRole={role}
         userName={user.name}
       />
+
+      {manualFollowupLead && (
+        <LeadFollowupModal
+          leadId={manualFollowupLead.id}
+          leadName={manualFollowupLead.full_name}
+          open={Boolean(manualFollowupLead)}
+          onClose={() => setManualFollowupLead(null)}
+          onSaved={() => {
+            void fetchPipelineAndWa(false);
+          }}
+        />
+      )}
+      {canUseFollowup && (
+        <SeLeadFollowupExportModal
+          open={followupExportOpen}
+          onClose={() => setFollowupExportOpen(false)}
+          teamScope={role === 'SM'}
+        />
+      )}
 
       {toast && (
         <div className="fixed bottom-20 md:bottom-6 right-4 z-50 bg-espresso text-white text-xs font-semibold px-4 py-2.5 rounded-xl shadow-lg">

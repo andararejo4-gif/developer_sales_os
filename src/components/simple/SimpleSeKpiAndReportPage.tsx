@@ -18,6 +18,7 @@ import {
 import { loadAuthSession } from '../../lib/auth/dummy-accounts';
 import { PageEmptyState, PageErrorState, PageLoadingState } from '../ui/PageStateView';
 import { CustomDropdown } from '../ui/CustomDropdown';
+import { SeDailyReportDetailPanel } from '../SeDailyReportDetailPanel';
 
 interface SimpleSeKpiAndReportPageProps {
   projectId: string;
@@ -526,6 +527,8 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                   </ul>
                 )}
               </section>
+
+              <SeDailyReportDetailPanel projectName={projectName} />
 
               {/* Aksi Utama: Salin Laporan WA + Preview Collapsible */}
               <section className="se-clay-card rounded-[24px] p-5 space-y-3">

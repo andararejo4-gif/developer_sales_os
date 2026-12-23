@@ -156,6 +156,7 @@ export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ pr
   const myReport = data?.seReports?.[0] || null;
   const logs = myReport?.details?.fieldLogs || [];
   const leads = myReport?.details?.leads || [];
+  const followups = myReport?.details?.followups || [];
   const notes = myReport?.details?.dailyNotes || [];
 
   const handleExport = (mode: 'pdf' | 'excel') => {
@@ -457,6 +458,34 @@ export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ pr
                           RTL: {ld.nextAction || '-'} {ld.nextActionDate ? `(${ld.nextActionDate})` : ''}
                         </div>
                       )}
+                      {(ld.followups || []).map((fu) => (
+                        <div key={fu.id || fu.createdAt} className="text-[11px] text-olive mt-1">
+                          Follow-up: {fu.responseText} · Rencana: {fu.nextPlan} · Berikutnya: {fu.nextFollowupDate || '-'}
+                        </div>
+                      ))}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="bg-sandstone/25 rounded-xl border border-warmborder p-3">
+              <div className="font-bold text-espresso mb-2">Hasil Follow-up Lead ({followups.length})</div>
+              {followups.length === 0 ? (
+                <p className="text-warmmuted">Belum ada follow-up pada periode ini.</p>
+              ) : (
+                <ul className="space-y-1.5 max-h-56 overflow-y-auto pr-1">
+                  {followups.map((fu, idx) => (
+                    <li key={fu.id || idx} className="bg-white rounded-lg border border-warmborder/60 p-2">
+                      <div className="font-bold text-espresso">
+                        {fu.leadName || '-'} <span className="text-olive">({fu.stage || '-'})</span>
+                      </div>
+                      <div className="text-[11px] text-warmmuted">
+                        {fu.createdAt ? new Date(fu.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'}
+                        {fu.recordedBy ? ` · ${fu.recordedBy}` : ''}
+                      </div>
+                      <div className="text-[11px] text-warmmuted">Hasil: {fu.responseText}</div>
+                      <div className="text-[11px] text-warmmuted">Rencana: {fu.nextPlan} · Berikutnya: {fu.nextFollowupDate || '-'}</div>
                     </li>
                   ))}
                 </ul>

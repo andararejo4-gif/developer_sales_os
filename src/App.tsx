@@ -1,7 +1,6 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AfterPageLoad, beginPageLoad, PageFallback } from './components/ui/WorkspaceLoading';
 import { hydrateAllRemoteState } from './lib/db/remote-state';
-import { loadSeTeamList } from './lib/auth/se-management';
 import type { ItAdminSection } from './components/superadmin/ItCommandCenterDashboard';
 import {
   RoleNotificationBell,
@@ -56,6 +55,7 @@ import {
   exportDailyReportPdf,
 } from './lib/exporters/daily-report-exporter';
 const SmDailyReportPanel = lazy(() => import('./components/SmDailyReportPanel').then((m) => ({ default: m.SmDailyReportPanel })));
+const SmSeKpiBoard = lazy(() => import('./components/sm/SmSeKpiBoard').then((m) => ({ default: m.SmSeKpiBoard })));
 const SeDailyReportDetailPanel = lazy(() => import('./components/SeDailyReportDetailPanel').then((m) => ({ default: m.SeDailyReportDetailPanel })));
 const PermissionMatrixPanel = lazy(() => import('./components/superadmin/PermissionMatrixPanel').then((m) => ({ default: m.PermissionMatrixPanel })));
 import { PlaybookDailyChecklist } from './components/PlaybookDailyChecklist';
@@ -203,7 +203,6 @@ import {
   type PeriodKey,
   type ReportItem,
   type RoleKey,
-  type SePerformance,
   type UnitProperty,
 } from './data';
 
@@ -727,7 +726,6 @@ export default function App() {
   // Manajemen Akun SE Inhouse (Hanya untuk SM dan Admin; diisi dari API / realSummary, tanpa fallback dummy)
   const [isAddSeModalOpen, setIsAddSeModalOpen] = useState(false);
   const [selectedAdminBooking, setSelectedAdminBooking] = useState<Record<string, any> | null>(null);
-  const [seTeamState, setSeTeamState] = useState<SePerformance[]>([]);
 
   // Nama tenant perusahaan aktif untuk IT Developer & Brosur/99 Keunggulan
   const [activeDeveloperName, setActiveDeveloperName] = useState<string>('');
@@ -2313,7 +2311,7 @@ export default function App() {
               }`}
             >
               <Users className="size-4 shrink-0" />
-              <span>Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE</span>
+              <span>Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0} SE</span>
             </button>
             <button
               type="button"
@@ -3782,7 +3780,7 @@ export default function App() {
                 if (activeProject.tipe === 'Menengah') return 550000000;
                 return 900000000;
               })()}
-              seHeadcount={Math.max(1, Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length)}
+              seHeadcount={Math.max(1, Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0)}
               userRole={role}
               onScenarioChange={(newScenario) => {
                 setActiveScenario(newScenario);
@@ -4937,7 +4935,7 @@ export default function App() {
                     <p className="text-[11px] text-[#4F6B59] mt-0.5">Evaluasi target harian tim</p>
                   </div>
                   <span className="px-2.5 py-1 rounded-full bg-[#ECFDF3] text-[#15803D] border border-[#16A34A]/25 text-xs font-extrabold shrink-0">
-                    {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : seTeamState).length} SE
+                    {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : []).length} SE
                   </span>
                 </button>
                 <button
@@ -4973,7 +4971,7 @@ export default function App() {
                     </span>
                   </div>
                   <p className="text-xs text-[#DCECE1] mt-1.5 leading-relaxed">
-                    Ringkasan eksekutif penjualan {units.length} unit ({activeProject.nama}), supervisi kinerja tim SE binaan, dan monitoring pipeline WhatsApp AI.
+                    Ringkasan eksekutif penjualan {units.length} unit ({activeProject.nama}), supervisi kinerja seluruh SE tenant, dan monitoring pipeline WhatsApp AI.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -5005,12 +5003,12 @@ export default function App() {
                     onClick={() => openView('kinerja_se')}
                     className="px-4 py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso text-xs font-semibold flex items-center gap-2 cursor-pointer shrink-0"
                   >
-                    <Users className="size-4 text-terracotta" /> Pantau {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE
+                    <Users className="size-4 text-terracotta" /> Pantau {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0} SE
                   </button>
                 </div>
               </div>
 
-              {/* Laporan Harian Terpadu SM + Seluruh SE Binaan */}
+              {/* Laporan Harian Terpadu SM + Seluruh SE Tenant */}
               <SmDailyReportPanel projectName={activeProject.nama} />
 
               {/* KPI Cards Ringkasan Eksekutif SM */}
@@ -5024,9 +5022,9 @@ export default function App() {
                 </div>
 
                 <div className="bg-white border border-warmborder rounded-2xl p-5 shadow-sm">
-                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Tim SE Binaan</p>
+                  <p className="text-xs text-warmmuted uppercase font-bold tracking-wider">Tim SE Tenant</p>
                   <p className="text-2xl font-extrabold text-espresso mt-1">
-                    {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} Orang Aktif
+                    {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0} Orang Aktif
                   </p>
                   <p className="text-[11px] text-olive font-semibold mt-1">Zona A, C, dan D</p>
                 </div>
@@ -5079,7 +5077,7 @@ export default function App() {
                       <Users className="size-5 text-olive" />
                     </div>
                     <h3 className="text-base font-bold text-espresso mt-3">
-                      Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE Binaan
+                      Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0} SE Tenant
                     </h3>
                     <p className="text-xs text-warmmuted mt-1">
                       Supervisi real-time personil SE: kepatuhan SLA respons pesan, jumlah lead &amp; prospek, jadwal kunjungan, rekap laporan harian 18.00, serta total poin scorecard.
@@ -5090,7 +5088,7 @@ export default function App() {
                     className="mt-5 w-full py-2.5 rounded-xl bg-sandstone hover:bg-warmborder text-espresso font-bold text-xs flex items-center justify-center gap-2 cursor-pointer transition-colors"
                   >
                     <span>
-                      Buka Halaman Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} SE
+                      Buka Halaman Pantau Kinerja {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0} SE
                     </span>
                     <ArrowRight className="size-4" />
                   </button>
@@ -5388,7 +5386,7 @@ export default function App() {
                         Laporan Kinerja Tim SE &amp; Sales Manager — {activeProject.nama}
                       </h2>
                       <p className="text-xs text-warmmuted mt-1">
-                        Rekap harian &amp; rentang tanggal performa seluruh SE binaan, aktivitas SM, kunjungan lapangan, dan capaian booking/closing.
+                        Rekap harian &amp; rentang tanggal performa seluruh SE tenant, aktivitas SM, kunjungan lapangan, dan capaian booking/closing.
                       </p>
                     </div>
                     <button
@@ -5400,43 +5398,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  {(() => {
-                    const list = Array.isArray(realSummary?.seTeamPerformance)
-                      ? realSummary.seTeamPerformance
-                      : seTeamState;
-                    const totalLead = list.reduce((a: number, s: any) => a + Number(s.leadMasuk || 0), 0);
-                    const totalKunjungan = list.reduce((a: number, s: any) => a + Number(s.kunjunganLokasi || 0), 0);
-                    const totalBooking = list.reduce((a: number, s: any) => a + Number(s.booking || 0), 0);
-                    const avgScore =
-                      list.length > 0
-                        ? Math.round(
-                            list.reduce((a: number, s: any) => a + Number(s.scorecardPoin || 0), 0) /
-                              list.length,
-                          )
-                        : 0;
-                    return (
-                      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                        <div className="bg-white border border-warmborder rounded-2xl p-4">
-                          <p className="text-[11px] font-bold text-warmmuted uppercase">SE Aktif Binaan</p>
-                          <p className="text-2xl font-extrabold text-espresso mt-1 tabular-nums">{list.length} Orang</p>
-                        </div>
-                        <div className="bg-white border border-warmborder rounded-2xl p-4">
-                          <p className="text-[11px] font-bold text-warmmuted uppercase">Total Lead Tim</p>
-                          <p className="text-2xl font-extrabold text-terracotta mt-1 tabular-nums">{totalLead}</p>
-                        </div>
-                        <div className="bg-white border border-warmborder rounded-2xl p-4">
-                          <p className="text-[11px] font-bold text-warmmuted uppercase">Kunjungan &amp; Booking</p>
-                          <p className="text-2xl font-extrabold text-olive mt-1 tabular-nums">
-                            {totalKunjungan} / {totalBooking}
-                          </p>
-                        </div>
-                        <div className="bg-white border border-warmborder rounded-2xl p-4">
-                          <p className="text-[11px] font-bold text-warmmuted uppercase">Rata-rata Scorecard</p>
-                          <p className="text-2xl font-extrabold text-espresso mt-1 tabular-nums">{avgScore} Poin</p>
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  <SmSeKpiBoard projectName={activeProject.nama} />
 
                   <SmDailyReportPanel projectName={activeProject.nama} />
                 </div>
@@ -5498,10 +5460,10 @@ export default function App() {
                     <span className="text-xs font-bold px-2 py-0.5 rounded bg-olive text-white">
                       Supervisi Tim
                     </span>
-                    <h2 className="text-lg font-bold text-espresso">Pemantauan Kinerja Tim SE Binaan SM</h2>
+                    <h2 className="text-lg font-bold text-espresso">Pemantauan Kinerja Tim SE Tenant</h2>
                   </div>
                   <p className="text-xs text-warmmuted mt-1">
-                    Supervisi real-time {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length} Sales Executive in-house: SLA respons pesan (≤5 menit), pipeline lead, kunjungan lapangan, closing booking, dan rekap scorecard Playbook §6.4.
+                    Supervisi real-time {Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0} Sales Executive di tenant ini: SLA respons pesan (≤5 menit), pipeline lead, kunjungan lapangan, closing booking, dan rekap scorecard Playbook §6.4.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -5533,8 +5495,10 @@ export default function App() {
 
               {role === 'SM' && <OrgTeamCodeCard role="SM" />}
 
+              <SmSeKpiBoard projectName={activeProject.nama} />
+
               {/* SM Pantau Tim SE Table Section */}
-              <section id="tim-se" className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm">
+              <section id="tim-se" className="bg-white border border-warmborder rounded-2xl overflow-hidden shadow-sm hidden">
                 <div className="p-5 border-b border-warmborder flex flex-wrap items-center justify-between gap-3">
                   <div>
                     <h3 className="text-base font-bold text-espresso">Performa Real-Time &amp; Kepatuhan SLA</h3>
@@ -5544,7 +5508,7 @@ export default function App() {
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-sandstone text-espresso">
-                      Tim {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : seTeamState).length} SE Aktif
+                      Tim {(Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance : []).length} SE Aktif
                     </span>
                     {(role === 'SM' || role === 'ADMIN') && (
                       <button
@@ -5579,7 +5543,7 @@ export default function App() {
                       {(() => {
                         const rows = Array.isArray(realSummary?.seTeamPerformance)
                           ? realSummary.seTeamPerformance
-                          : seTeamState;
+                          : [];
                         if (rows.length === 0) {
                           return (
                             <tr>
@@ -5997,7 +5961,7 @@ export default function App() {
                       onClick={() => openView('kinerja_se')}
                       className="px-3.5 py-2 rounded-xl bg-olive hover:bg-olive/90 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-2xs"
                     >
-                      <Users className="size-3.5" /> Tim SE ({Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : seTeamState.length})
+                      <Users className="size-3.5" /> Tim SE ({Array.isArray(realSummary?.seTeamPerformance) ? realSummary.seTeamPerformance.length : 0})
                     </button>
                     <button
                       type="button"
@@ -7728,7 +7692,6 @@ export default function App() {
         isOpen={isAddSeModalOpen}
         onClose={() => setIsAddSeModalOpen(false)}
         onSuccess={(nama) => {
-          setSeTeamState(loadSeTeamList(activeProjectId));
           setToast(`Akun SE ${nama} berhasil dibuat & aktif. Password default: AndaraSE#2026`);
         }}
         projectId={activeProjectId}
