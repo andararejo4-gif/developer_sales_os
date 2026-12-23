@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-456 | 2026-12-23 | Perbaiki Bubble Aktif Sidebar Melayang saat Accordion `Lainnya` Tertutup
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (lokal; tanpa push & deploy)
+- Ubah: `src/components/shell/GlassySidebarNavHost.tsx`
+- Alasan/keputusan: Saat menu aktif berada di dalam `.glassy-accordion[data-open="false"]` (`Lainnya` tertutup), tombol anak tetap memiliki `offsetHeight > 0` di dalam grid `0fr`, sehingga `glassy-active-pill` tetap digambar dan melayang di bawah `Mode Lanjutan` (dan `left` hardcoded `16px` tidak sejajar dengan item nested `.glassy-tree-branch`). Menambahkan `isButtonHiddenInAccordion` untuk menyembunyikan pill saat accordion tertutup, menghitung `left` relatif dari `getBoundingClientRect()`, serta sinkronisasi ulang saat `transitionend`.
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy frontend jika diminta.
+
 ## P-455 | 2026-12-22 | Samakan Harga Paket Landing Page dengan Billing (`4,9jt / 9,9jt / 19,9jt`)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)

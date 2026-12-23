@@ -59,6 +59,13 @@ function getOffsetTopWithin(el: HTMLElement, ancestor: HTMLElement): number {
   return top;
 }
 
+function isButtonHiddenInAccordion(btn: HTMLButtonElement): boolean {
+  const accordion = btn.closest('.glassy-accordion') as HTMLElement | null;
+  if (!accordion) return false;
+  if (accordion.getAttribute('data-open') !== 'true') return true;
+  return accordion.getBoundingClientRect().height < 8;
+}
+
 function measureButtonRelative(
   btn: HTMLButtonElement,
   host: HTMLElement,
@@ -77,10 +84,13 @@ function measureButtonRelative(
       visible: true,
     };
   }
+  const hostRect = host.getBoundingClientRect();
+  const btnRect = btn.getBoundingClientRect();
+  const left = hostRect.width > 0 ? Math.max(12, Math.round(btnRect.left - hostRect.left)) : 16;
   return {
     top,
     height,
-    left: 16,
+    left,
     width: Math.max(44, btn.offsetWidth),
     visible: true,
   };
@@ -113,7 +123,7 @@ export function GlassySidebarNavHost({
     });
 
     const activeBtn = findActiveButton(host);
-    if (!activeBtn) {
+    if (!activeBtn || isButtonHiddenInAccordion(activeBtn)) {
       setActivePill((prev) => (prev.visible ? { ...prev, visible: false } : prev));
       return;
     }
@@ -163,10 +173,13 @@ export function GlassySidebarNavHost({
       attributeFilter: ['class', 'aria-current', 'aria-expanded', 'data-open'],
       childList: true,
     });
+    const onTransitionEnd = () => scheduleSync();
+    host.addEventListener('transitionend', onTransitionEnd);
     return () => {
       if (rafId) window.cancelAnimationFrame(rafId);
       ro.disconnect();
       mo.disconnect();
+      host.removeEventListener('transitionend', onTransitionEnd);
     };
   }, [syncActivePill]);
 
