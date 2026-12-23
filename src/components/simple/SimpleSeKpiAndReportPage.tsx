@@ -219,7 +219,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
 
   return (
     <div className="max-w-2xl mx-auto space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+      <header className="se-clay-card rounded-[24px] p-5 space-y-3">
         <div>
           <p className="text-sm font-bold text-terracotta">KPI & Laporan Otomatis</p>
           <h1 className="text-2xl font-extrabold text-espresso mt-0.5">Aktivitas Harian SE</h1>
@@ -230,7 +230,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
             role="tab"
             aria-selected={tab === 'kpi'}
             onClick={() => setTab('kpi')}
-            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold ${
+            className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               tab === 'kpi'
                 ? 'border-terracotta bg-amber-50 text-terracotta'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
@@ -243,7 +243,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
             role="tab"
             aria-selected={tab === 'laporan'}
             onClick={() => setTab('laporan')}
-            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold ${
+            className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               tab === 'laporan'
                 ? 'border-terracotta bg-amber-50 text-terracotta'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
@@ -258,7 +258,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
 
       {tab === 'kpi' && (
         <div className="space-y-5">
-          <form onSubmit={handleAddPosting} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+          <form onSubmit={handleAddPosting} className="se-clay-card rounded-[24px] p-5 space-y-4">
             <h2 className="text-lg font-extrabold text-espresso">Tambah Link Posting (Satu per Satu)</h2>
             <div className="space-y-2">
               <span className="block text-base font-bold text-espresso">Pilih Kanal</span>
@@ -297,14 +297,14 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
             <button
               type="submit"
               disabled={saving}
-              className="w-full min-h-[54px] px-6 rounded-2xl bg-terracotta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
+              className="w-full min-h-[54px] px-6 rounded-2xl se-clay-cta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
             >
               <Plus className="size-5" aria-hidden="true" />
               <span>{saving ? 'Menyimpan...' : 'Simpan Posting'}</span>
             </button>
           </form>
 
-          <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+          <section className="se-clay-card rounded-[24px] p-5 space-y-3">
             <h2 className="text-base font-extrabold text-espresso">Daftar Posting Hari Ini ({postings.length})</h2>
             {postings.length === 0 ? (
               <PageEmptyState
@@ -339,7 +339,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                             <button
                               type="button"
                               onClick={() => handleSaveEditPosting(item.id)}
-                              className="min-h-[44px] px-4 rounded-xl bg-terracotta text-white text-sm font-extrabold"
+                              className="min-h-[44px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold"
                             >
                               Simpan Perubahan
                             </button>
@@ -406,7 +406,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
           ) : (
             <div className="space-y-4">
               {/* Kartu Identitas Laporan & Status Absen */}
-              <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+              <section className="se-clay-card rounded-[24px] p-5 space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
                     <p className="text-sm font-bold text-terracotta">{todayLabel}</p>
@@ -466,7 +466,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-white border-2 border-warmborder p-4 flex items-center justify-between">
+                  <div className="se-clay-tile rounded-2xl p-4 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <CalendarClock className="size-5 text-rose-700 shrink-0" aria-hidden="true" />
                       <span className="text-sm font-bold text-espresso">Jatuh Tempo Tersisa</span>
@@ -476,7 +476,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                     </span>
                   </div>
 
-                  <div className="rounded-2xl bg-white border-2 border-warmborder p-4 flex items-center justify-between">
+                  <div className="se-clay-tile rounded-2xl p-4 flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
                       <Home className="size-5 text-olive shrink-0" aria-hidden="true" />
                       <span className="text-sm font-bold text-espresso">Booking Aktif</span>
@@ -489,7 +489,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
               </section>
 
               {/* Rincian Link Posting dalam Laporan */}
-              <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+              <section className="se-clay-card rounded-[24px] p-5 space-y-3">
                 <div className="flex items-center justify-between">
                   <h3 className="text-base font-extrabold text-espresso">Bukti Posting Hari Ini ({postings.length})</h3>
                   <button
@@ -528,7 +528,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
               </section>
 
               {/* Aksi Utama: Salin Laporan WA + Preview Collapsible */}
-              <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+              <section className="se-clay-card rounded-[24px] p-5 space-y-3">
                 <button
                   type="button"
                   onClick={() => void handleCopyReport()}

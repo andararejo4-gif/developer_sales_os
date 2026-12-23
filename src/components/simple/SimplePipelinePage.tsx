@@ -571,7 +571,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
 
   return (
     <div className="space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+      <header className="se-clay-card rounded-[24px] p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-terracotta">
@@ -605,7 +605,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex-1 sm:flex-none min-h-[50px] px-5 rounded-xl bg-terracotta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+              className="min-h-[50px] px-4 rounded-xl se-clay-cta text-white text-sm whitespace-nowrap font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
             >
               <Plus className="size-5" aria-hidden="true" />
               <span>Input Lead Baru</span>
@@ -627,7 +627,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             role="tab"
             aria-selected={activeTab === 'pipeline'}
             onClick={() => setActiveTab('pipeline')}
-            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold ${
+            className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               activeTab === 'pipeline'
                 ? 'border-terracotta bg-amber-50 text-terracotta'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
@@ -640,7 +640,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             role="tab"
             aria-selected={activeTab === 'followup'}
             onClick={() => setActiveTab('followup')}
-            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold inline-flex items-center justify-center gap-2 ${
+            className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold inline-flex items-center justify-center gap-2 ${
               activeTab === 'followup'
                 ? 'border-terracotta bg-amber-50 text-terracotta'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
@@ -709,7 +709,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             return (
               <article
                 key={lead.id}
-                className="bg-white border-2 border-warmborder rounded-2xl p-4 sm:p-5 space-y-3.5"
+                className="se-clay-card rounded-[24px] p-4 sm:p-5 space-y-3.5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                   <div className="min-w-0">
@@ -779,7 +779,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             { title: 'Akan Datang', items: followupGroups.upcoming, urgent: false },
             { title: 'Belum Ada Tanggal Rencana', items: followupGroups.unscheduled, urgent: false },
           ].map((group) => (
-            <section key={group.title} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+            <section key={group.title} className="se-clay-card rounded-[24px] p-5 space-y-3">
               <h2 className={`text-base font-extrabold ${group.urgent ? 'text-rose-800' : 'text-espresso'}`}>
                 {group.title} ({group.items.length})
               </h2>
@@ -833,7 +833,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           onClick={() => setDetailLead(null)}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-3xl border-2 border-warmborder max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
+            className="w-full max-w-lg se-clay-card rounded-[28px] max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -909,7 +909,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <button
                 type="button"
                 onClick={() => openEditModal(detailLead)}
-                className="min-h-[50px] px-4 rounded-xl bg-terracotta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+                className="min-h-[50px] px-4 rounded-xl se-clay-cta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
               >
                 <Pencil className="size-4" aria-hidden="true" />
                 <span>Edit Lead</span>
@@ -971,7 +971,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
         >
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-lg bg-white rounded-3xl border-2 border-warmborder max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
+            className="w-full max-w-lg se-clay-card rounded-[28px] max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -1164,7 +1164,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <button
                 type="submit"
                 disabled={updatingId === editingLead.id}
-                className="flex-1 min-h-[52px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                className="flex-1 min-h-[52px] px-5 rounded-2xl se-clay-cta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 {updatingId === editingLead.id ? 'Menyimpan...' : 'Simpan Perubahan'}
               </button>

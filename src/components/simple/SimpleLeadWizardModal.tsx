@@ -153,7 +153,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="w-full max-w-lg bg-white rounded-3xl border-2 border-warmborder max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
+        className="w-full max-w-lg se-clay-card rounded-[28px] max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">
@@ -236,7 +236,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
               <button
                 type="button"
                 onClick={handleNextStep}
-                className="flex-1 min-h-[54px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold hover:opacity-95"
+                className="flex-1 min-h-[54px] px-5 rounded-2xl se-clay-cta text-white text-base font-extrabold hover:opacity-95"
               >
                 Lanjut (Opsional)
               </button>
@@ -365,7 +365,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
                 type="button"
                 disabled={saving}
                 onClick={() => void handleSave()}
-                className="flex-1 min-h-[54px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50"
+                className="flex-1 min-h-[54px] px-5 rounded-2xl se-clay-cta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50"
               >
                 {saving ? 'Menyimpan...' : 'Simpan Lead'}
               </button>
@@ -388,7 +388,7 @@ export const SimpleLeadWizardModal: React.FC<SimpleLeadWizardModalProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full min-h-[54px] px-6 rounded-2xl bg-terracotta text-white text-base font-extrabold"
+                className="w-full min-h-[54px] px-6 rounded-2xl se-clay-cta text-white text-base font-extrabold"
               >
                 Lanjut ke Pipeline
               </button>

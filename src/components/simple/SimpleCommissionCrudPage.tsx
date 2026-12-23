@@ -212,7 +212,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
 
   return (
     <div className="max-w-3xl mx-auto space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <header className="se-clay-card rounded-[24px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-terracotta">Pengelolaan Komisi (CRUD)</p>
           <h1 className="text-2xl font-extrabold text-espresso mt-0.5">{projectName}</h1>
@@ -257,7 +257,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
               Math.round((r.sePercent - partnerRates.salesPartner) * 100) / 100
             );
             return (
-              <section key={r.id} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+              <section key={r.id} className="se-clay-card rounded-[24px] p-5 space-y-4">
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex-1 min-w-0">
                     <label htmlFor={`comm-label-${r.id}`} className="block text-sm font-bold text-warmmuted mb-1">
@@ -408,7 +408,7 @@ export const SimpleCommissionCrudPage: React.FC<SimpleCommissionCrudPageProps> =
           type="button"
           disabled={saving}
           onClick={() => void handleSave()}
-          className="w-full min-h-[56px] px-6 rounded-2xl bg-terracotta text-white text-lg font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
+          className="w-full min-h-[56px] px-6 rounded-2xl se-clay-cta text-white text-lg font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95 disabled:opacity-50"
         >
           <Save className="size-5" aria-hidden="true" />
           <span>{saving ? 'Menyimpan Perubahan...' : 'Simpan Pengaturan Komisi'}</span>
