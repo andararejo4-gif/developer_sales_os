@@ -3018,8 +3018,8 @@ export default function App() {
         <div className="shrink-0 pt-4 pb-3 px-4 border-b border-emerald-900/10 dark:border-emerald-300/15 min-h-0">
           {/* Logo & OS Header — locked to left spine */}
           <div className="flex items-center pb-3 border-b border-emerald-900/10 dark:border-emerald-300/15">
-            <div className="size-11 rounded-full grid place-items-center font-extrabold text-sm shrink-0 glassy-clay-orb">
-              OS
+            <div className="size-11 rounded-full grid place-items-center shrink-0 overflow-hidden glassy-clay-orb">
+              <img src="/brand/d-mark.svg" alt="" className="w-full h-full object-contain p-1" aria-hidden="true" />
             </div>
             <div className="min-w-0 pl-3 glassy-inline-label">
               <p className="font-extrabold text-sm tracking-tight text-espresso truncate">Developer Sales OS</p>

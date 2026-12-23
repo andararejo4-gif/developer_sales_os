@@ -1,23 +1,65 @@
 from PIL import Image
 import base64
+import io
 import os
 
 SRC = r"C:\Users\user\Downloads\Gemini_Generated_Image_13b3b0e6d978a857.png"
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "public")
+BRAND = os.path.join(OUT, "brand")
 
 
-def save_ico(src_img: Image.Image, path: str, sizes=(16, 32, 48)):
-    frames = [src_img.resize((s, s), Image.LANCZOS) for s in sizes]
+def tight_d_mark(img: Image.Image, region_right: int = 560) -> Image.Image:
+    """Crop the D mark (left of the wordmark) as a tight square with transparent padding."""
+    w, h = img.size
+    region = img.crop((0, 0, min(region_right, w), h))
+    rp = region.load()
+    xs, ys = [], []
+    rw, rh = region.size
+    for x in range(rw):
+        for y in range(rh):
+            r, g, b, a = rp[x, y]
+            if a > 10 and g > 80 and g > r + 20 and g > b + 20:
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        bbox = region.getbbox()
+        if bbox is None:
+            bbox = (0, 0, rw, rh)
+        minx, miny, maxx, maxy = bbox
+    else:
+        minx, miny, maxx, maxy = min(xs), min(ys), max(xs), max(ys)
+    pad = 8
+    minx = max(0, minx - pad)
+    miny = max(0, miny - pad)
+    maxx = min(rw, maxx + pad)
+    maxy = min(rh, maxy + pad)
+    d = img.crop((minx, miny, maxx, maxy))
+    sw, sh = d.size
+    side = max(sw, sh)
+    canvas = Image.new("RGBA", (side, side), (0, 0, 0, 0))
+    canvas.paste(d, ((side - sw) // 2, (side - sh) // 2), d)
+    return canvas
+
+
+def save_icon(d_img: Image.Image, size: int, path: str, margin: float = 0.04):
+    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    inner = int(round(size * (1 - 2 * margin)))
+    resized = d_img.resize((inner, inner), Image.LANCZOS)
+    canvas.paste(resized, ((size - inner) // 2, (size - inner) // 2), resized)
+    canvas.save(path)
+    print(f"Generated {path} {size}x{size} (margin {margin})")
+
+
+def save_ico(d_img: Image.Image, path: str, sizes=(16, 32, 48), margin: float = 0.04):
+    frames = []
+    for s in sizes:
+        canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+        inner = int(round(s * (1 - 2 * margin)))
+        resized = d_img.resize((inner, inner), Image.LANCZOS)
+        canvas.paste(resized, ((s - inner) // 2, (s - inner) // 2), resized)
+        frames.append(canvas)
     frames[0].save(path, format="ICO", sizes=[(s, s) for s in sizes])
     print(f"Generated {path} {sizes}")
-
-
-def save_png(src_img: Image.Image, size: int, path: str):
-    canvas = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-    resized = src_img.resize((size, size), Image.LANCZOS)
-    canvas.paste(resized, (0, 0), resized)
-    canvas.save(path)
-    print(f"Generated {path} {size}x{size}")
 
 
 def main():
@@ -27,18 +69,13 @@ def main():
     w, h = img.size
     print(f"Source: {w}x{h} {img.mode}")
 
-    # --- Full logo for SVG favicon (landscape, max 512px wide) ---
+    # --- Full logo for SVG favicon (landscape) ---
     svg_width = 512
     svg_height = int(round(h * svg_width / w))
     full_small = img.resize((svg_width, svg_height), Image.LANCZOS)
-
-    png_bytes = io.BytesIO() if False else None  # placeholder removed below
-    import io
-
     buf = io.BytesIO()
     full_small.save(buf, format="PNG")
     b64 = base64.b64encode(buf.getvalue()).decode("ascii")
-
     svg = (
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {svg_width} {svg_height}" '
         f'role="img" aria-label="Developer Sales OS">'
@@ -49,26 +86,33 @@ def main():
         f.write(svg)
     print(f"Generated icon.svg ({svg_width}x{svg_height})")
 
-    # --- D-only square crop (left mark only, centered vertically) ---
-    d_size = 525
-    y_offset = (h - d_size) // 2
-    d_img = img.crop((0, y_offset, d_size, y_offset + d_size))
+    # --- Tight D mark ---
+    d = tight_d_mark(img)
+    print(f"D mark tight: {d.size}")
 
-    save_png(d_img, 180, os.path.join(OUT, "apple-touch-icon.png"))
-    save_png(d_img, 192, os.path.join(OUT, "pwa-192.png"))
-    save_png(d_img, 512, os.path.join(OUT, "pwa-512.png"))
+    # D mark SVG (square) for inline UI use
+    os.makedirs(BRAND, exist_ok=True)
+    d_svg_img = d.resize((256, 256), Image.LANCZOS)
+    buf2 = io.BytesIO()
+    d_svg_img.save(buf2, format="PNG")
+    b64d = base64.b64encode(buf2.getvalue()).decode("ascii")
+    d_svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" '
+        'role="img" aria-label="Developer Sales OS mark">'
+        f'<image width="256" height="256" href="data:image/png;base64,{b64d}"/></svg>'
+    )
+    with open(os.path.join(BRAND, "d-mark.svg"), "w", encoding="utf-8") as f:
+        f.write(d_svg)
+    print("Generated brand/d-mark.svg")
 
-    # Maskable: D centered at 80% safe zone
-    mask = Image.new("RGBA", (512, 512), (0, 0, 0, 0))
-    safe = int(round(512 * 0.8))
-    d_safe = d_img.resize((safe, safe), Image.LANCZOS)
-    offset = (512 - safe) // 2
-    mask.paste(d_safe, (offset, offset), d_safe)
-    mask.save(os.path.join(OUT, "pwa-maskable-512.png"))
-    print("Generated pwa-maskable-512.png (80% safe zone)")
-
-    # Favicon ICO (D only, multi-resolution)
-    save_ico(d_img, os.path.join(OUT, "favicon.ico"))
+    # Square icons (D tight, small margin)
+    save_icon(d, 180, os.path.join(OUT, "apple-touch-icon.png"))
+    save_icon(d, 192, os.path.join(OUT, "pwa-192.png"))
+    save_icon(d, 512, os.path.join(OUT, "pwa-512.png"))
+    # Maskable: 80% safe zone
+    save_icon(d, 512, os.path.join(OUT, "pwa-maskable-512.png"), margin=0.10)
+    # Favicon ICO
+    save_ico(d, os.path.join(OUT, "favicon.ico"))
 
 
 if __name__ == "__main__":
