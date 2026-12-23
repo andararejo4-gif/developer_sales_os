@@ -3,23 +3,32 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-484 | 2026-12-23 | Sinkron IT-kantor, push main, deploy KPI + follow-up
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: merge `origin/IT-kantor` (`cac6abd`) ke `main`; commit `1d8dc5a` + `a4b4ba3`; push `origin/main`; deploy frontend `/var/www/developer-sales-os` + `dist-server.mjs`; migrasi `0070`/`0071` di DB produksi.
+- Alasan/keputusan: tarik penyesuaian IT-kantor (login Mitra, tema bank/pembeli, nav IT, H-5 hijau) tanpa menimpa KPI SM tenant-wide dan follow-up lead SE/SM.
+- Verifikasi: tes 11 pass; typecheck+build; `origin/main`=`a4b4ba3`; health 200; login live tab Mitra; aset `SmSeKpiBoard` + `SeLeadFollowupExportModal` 200; unauth KPI/follow-up 401.
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261223-p483/` (`web-dist.tgz`, `dist-server.mjs.bak`, `sales_os.dump`). Konflik hanya `progress.md`. Jangan commit `.tmp-*`.
+
 ## P-483 | 2026-12-23 | Follow-up lead SE/SM + laporan
 - Oleh: Alexander (lokal)
-- Status: selesai
+- Status: selesai, live
 - Ubah: `db/migrations/0071_lead_followups.sql`, `server/lead-followups.ts`, `server/index.ts`, pipeline SE/SM, panel laporan SE/SM, exporter harian + follow-up, `tests/se-lead-followup.test.ts`
 - Alasan/keputusan: follow-up per lead untuk SE dan SM; hasil masuk laporan harian/mingguan/bulanan SE dan SM per pemilik lead.
 - Verifikasi: `bun test tests/se-lead-followup.test.ts tests/daily-report-se-sm.test.ts` 7 pass; typecheck+build lulus; browser SM pipeline follow-up + dashboard laporan Raka berisi hasil follow-up.
-- Berikutnya: deploy/push jika diminta. Login SE lokal kena MFA, UI SE belum diulang di browser sesi ini.
-- Catatan: ID lama P-475. API 3040 di-restart. Jangan commit `.tmp-*`. Tenant Andara lokal 1 SE aktif.
+- Berikutnya: -
+- Catatan: ID lama P-475. Live via P-484. Jangan commit `.tmp-*`. Tenant Andara lokal 1 SE aktif.
 
 ## P-482 | 2026-12-23 | KPI SM seluruh SE tenant + isolasi
 - Oleh: Alexander (lokal)
-- Status: selesai
+- Status: selesai, live
 - Ubah: `db/migrations/0070_se_ops_tenant_id.sql`, `server/se-kpi.ts`, `server/index.ts`, `server/auth.ts`, `src/components/sm/SmSeKpiBoard.tsx`, `src/App.tsx`, `src/components/SmDailyReportPanel.tsx`, `src/components/FieldOpsModal.tsx`, `tests/sm-se-kpi-tenant-isolation.test.ts`
 - Alasan/keputusan: SM melihat KPI lengkap semua SE aktif di tenant-nya (bukan hanya binaan); isolasi antar tenant. Kelola user SM tetap binaan.
 - Verifikasi: `bun test tests/sm-se-kpi-tenant-isolation.test.ts` 4 pass; `bun run build` + `typecheck` lulus; browser SM `/kinerja-se` papan 1 SE, drill-down Raka 7 scorecard + 13 item, tab laporan/tim/absen/gps.
-- Berikutnya: deploy/push jika diminta. Tenant Andara lokal hanya 1 SE aktif.
-- Catatan: ID lama P-474. Migrasi 0070 sudah diaplikasikan lokal. Jangan commit `.tmp-hermes-p473/`.
+- Berikutnya: -
+- Catatan: ID lama P-474. Live via P-484. Migrasi 0070 sudah di produksi. Jangan commit `.tmp-hermes-p473/`.
 
 ## P-481 | 2026-12-23 | Hermes Monitoring Incident Fase 1–3
 - Oleh: Alexander (lokal)
