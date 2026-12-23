@@ -1104,10 +1104,10 @@ export function FieldOpsModal({
             </div>
             <div className="min-w-0">
               <h2 className="se-display text-base sm:text-lg font-extrabold text-[#0E291A] leading-snug">
-                Operasional Lapangan SE &amp; AI Guide
+                {hideAiGuide ? 'Operasional Lapangan SE' : 'Operasional Lapangan SE & AI Guide'}
               </h2>
               <p className="text-xs text-[#4F6B59] mt-0.5 leading-relaxed">
-                {effectiveProjectName} · Absensi, Tracking GPS, Log Panggilan &amp; Panduan AI
+                {effectiveProjectName} · Absensi, Tracking GPS, Log Panggilan{hideAiGuide ? '' : ' & Panduan AI'}
               </p>
             </div>
           </div>

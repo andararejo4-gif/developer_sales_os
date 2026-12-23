@@ -1042,6 +1042,8 @@ export default function App() {
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') || '' : ''
   );
   const [uxPrefs, setUxPrefs] = useState<UxPrefs>(() => loadUxPrefs());
+  const [uxPrefsReady, setUxPrefsReady] = useState(false);
+  const uxPrefsChangedRef = useRef(false);
   const [showSuperadminModal, setShowSuperadminModal] = useState<boolean>(false);
 
   // Common UI states
@@ -1320,7 +1322,9 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     void fetchUxPrefs().then((remote) => {
-      if (alive && remote) setUxPrefs(remote);
+      if (!alive) return;
+      if (remote && !uxPrefsChangedRef.current) setUxPrefs(remote);
+      setUxPrefsReady(true);
     });
     return () => {
       alive = false;
@@ -1335,7 +1339,7 @@ export default function App() {
       /^\/(daftar|checkout|p|login|portal|bank|privacy-policy|kebijakan-privasi|terms|terms-of-service|terms-and-conditions|syarat-ketentuan)(\/|$)/.test(
         window.location.pathname
       );
-    if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
+    if (!uxPrefsReady || !authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (!simpleLayoutActive) return;
     if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING') && activeView === 'today') {
       setActiveView('dashboard');
@@ -1347,7 +1351,7 @@ export default function App() {
       setActiveView('today');
       navigateToView('today');
     }
-  }, [simpleLayoutActive, activeView, role, authSession, viewMode]);
+  }, [uxPrefsReady, simpleLayoutActive, activeView, role, authSession, viewMode]);
 
   // Peran di luar cakupan (mitra, pemilik lahan, dll) tetap memakai dashboard lama.
   useEffect(() => {
@@ -1356,13 +1360,13 @@ export default function App() {
       /^\/(daftar|checkout|p|login|portal|bank|privacy-policy|kebijakan-privasi|terms|terms-of-service|terms-and-conditions|syarat-ketentuan)(\/|$)/.test(
         window.location.pathname
       );
-    if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
+    if (!uxPrefsReady || !authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (simpleLayoutActive) return;
     if (['today', 'guide', 'product', 'files', 'settings'].includes(activeView)) {
       setActiveView('dashboard');
       navigateToView('dashboard');
     }
-  }, [simpleLayoutActive, activeView, authSession, viewMode]);
+  }, [uxPrefsReady, simpleLayoutActive, activeView, authSession, viewMode]);
 
   useEffect(() => {
     saveUnitsForProject(activeProjectId, units);
@@ -1991,6 +1995,7 @@ export default function App() {
   };
 
   const handleUxModeChange = (mode: UxMode) => {
+    uxPrefsChangedRef.current = true;
     const next = { ...uxPrefs, mode };
     setUxPrefs(next);
     void persistUxPrefs(next);
@@ -1998,6 +2003,7 @@ export default function App() {
   };
 
   const handleToggleSetupStep = (stepId: SetupStepId, done: boolean) => {
+    uxPrefsChangedRef.current = true;
     const next = { ...uxPrefs, setup: { ...uxPrefs.setup, [stepId]: done } };
     setUxPrefs(next);
     void persistUxPrefs(next);
