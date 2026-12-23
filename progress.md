@@ -3,23 +3,32 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-494 | 2026-12-23 | Sinkron IT-kantor, push main, deploy P-492/P-493
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: fast-forward `origin/IT-kantor` (`ea55bea`) ke `main`; commit `44d9d21`; push `origin/main`; deploy frontend `/var/www/developer-sales-os` + `dist-server.mjs`.
+- Alasan/keputusan: tarik penyesuaian IT-kantor (Tanggal Follow Up, Kode SE, laporan TL, partner wajib Kode SE) tanpa menimpa kartu/edit follow-up dan export SM pilih SE.
+- Verifikasi: tes 13 pass; typecheck+build; `origin/main`=`44d9d21`; health 200; login live tab Mitra; aset `index-lz5E5Yhc.js`, `SeLeadFollowupExportModal-BuCzqVfP.js`, `SmDailyReportPanel-BCFmSgUu.js` 200; unauth follow-up 401; bundle live berisi `Pilih SE`.
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261223-p493/` (`web-dist.tgz`, `dist-server.mjs.bak`). Konflik hanya `progress.md`. Tidak ubah DB produksi (P-487–P-489 data lokal). Jangan commit `.tmp-*`.
+
 ## P-493 | 2026-12-23 | Export SM: Semua SE atau Pilih SE
 - Oleh: Alexander (lokal)
-- Status: selesai lokal
+- Status: selesai, live
 - Ubah: `server/lead-followups.ts`, `server/index.ts`, `src/components/pipeline/SeLeadFollowupExportModal.tsx`, `src/components/SmDailyReportPanel.tsx`, `src/lib/exporters/lead-followup-exporter.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/se-lead-followup.test.ts`, `tests/daily-report-se-sm.test.ts`
 - Alasan/keputusan: SM saat export Excel/PDF memilih Semua SE (perilaku lama) atau Pilih SE; hanya SE terpilih masuk hasil. Filter follow-up di API `seEmails`; laporan harian difilter di klien.
 - Verifikasi: `bun test tests/se-lead-followup.test.ts tests/daily-report-se-sm.test.ts` 9 pass; typecheck lulus; browser SM: modal pipeline + dashboard punya Semua SE/Pilih SE; tanpa centang ditolak; pilih Raka kirim `seEmails`; Excel semua SE dan PDF pilih SE berisi Raka + follow-up.
-- Berikutnya: deploy/push jika diminta.
-- Catatan: ID lama P-486. Belum live. Tenant Andara lokal 1 SE aktif; isolasi multi-SE di tes fixture. Jangan commit `.tmp-*`.
+- Berikutnya: -
+- Catatan: ID lama P-486. Live via P-494. Tenant Andara lokal 1 SE aktif; isolasi multi-SE di tes fixture. Jangan commit `.tmp-*`.
 
 ## P-492 | 2026-12-23 | Rapikan kartu lead + edit hasil follow-up
 - Oleh: Alexander (lokal)
-- Status: selesai lokal
+- Status: selesai, live
 - Ubah: `src/components/PipelinePage.tsx`, `src/components/simple/SimplePipelinePage.tsx`, `src/components/pipeline/LeadFollowupPanel.tsx`, `server/lead-followups.ts`, `server/index.ts`, `tests/se-lead-followup.test.ts`
 - Alasan/keputusan: kartu list lead ditata ulang (nama, badge nowrap, aksi grid mobile); tiap riwayat follow-up bisa diedit via `PATCH /api/pipeline/leads/:id/followups/:followupId`. Edit follow-up terbaru ikut sinkron `next_action`.
 - Verifikasi: `bun test tests/se-lead-followup.test.ts` 3 pass; typecheck lulus; browser SM lokal: badge tidak wrap, aksi desktop 1 baris, mobile 4 kolom tanpa overflow; edit hasil follow-up tersimpan lalu dikembalikan.
-- Berikutnya: deploy/push jika diminta.
-- Catatan: ID lama P-485. Perubahan belum live. API lokal 3040 di-restart. Screenshot browser gagal karena jendela Grok Build tersembunyi; verifikasi lewat snapshot + ukuran elemen.
+- Berikutnya: -
+- Catatan: ID lama P-485. Live via P-494. API lokal 3040 di-restart. Screenshot browser gagal karena jendela Grok Build tersembunyi; verifikasi lewat snapshot + ukuran elemen.
 
 ## P-491 | 2026-12-23 | Pindahkan Kartu Tim & Kode SE ke Tab Dashboard Mode Lanjutan
 - Oleh: Alexander (lokal)
