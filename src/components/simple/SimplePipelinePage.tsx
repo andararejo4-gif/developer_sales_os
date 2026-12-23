@@ -13,7 +13,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  RefreshCw,
   Search,
   ShieldAlert,
   Trash2,
@@ -581,12 +580,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               Daftar Prospek ({filteredLeads.length})
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-stretch gap-2 sm:justify-end">
             {onOpenEscalation && ['SE', 'TL', 'SM', 'ADMIN', 'IT'].includes(role) && (
               <button
                 type="button"
                 onClick={onOpenEscalation}
-                className="min-h-[50px] px-4 rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-800 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-amber-100 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl border border-amber-300 bg-amber-50 text-amber-800 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
               >
                 <ShieldAlert className="size-4" aria-hidden="true" />
                 <span>Eskalasi</span>
@@ -596,7 +595,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <button
                 type="button"
                 onClick={onOpenExcelImport}
-                className="min-h-[50px] px-4 rounded-xl border-2 border-emerald-300 bg-emerald-50 text-[#0B3D2E] dark:text-emerald-200 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-emerald-100 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl border border-emerald-300 bg-emerald-50 text-[#0B3D2E] dark:text-emerald-200 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-emerald-100 cursor-pointer whitespace-nowrap"
               >
                 <FileSpreadsheet className="size-4" aria-hidden="true" />
                 <span>Impor Excel</span>
@@ -605,18 +604,10 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="min-h-[50px] px-4 rounded-xl se-clay-cta text-white text-sm whitespace-nowrap font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+              className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl se-clay-cta text-white text-sm whitespace-nowrap font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
             >
               <Plus className="size-5" aria-hidden="true" />
-              <span>Input Lead Baru</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void loadLeads()}
-              aria-label="Muat ulang daftar pipeline"
-              className="min-h-[50px] min-w-[50px] rounded-xl border-2 border-warmborder bg-white text-espresso grid place-items-center hover:bg-sandstone shrink-0"
-            >
-              <RefreshCw className={`size-5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>Tambah Lead</span>
             </button>
           </div>
         </div>
@@ -779,28 +770,38 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             { title: 'Akan Datang', items: followupGroups.upcoming, urgent: false },
             { title: 'Belum Ada Tanggal Rencana', items: followupGroups.unscheduled, urgent: false },
           ].map((group) => (
-            <section key={group.title} className="se-clay-card rounded-[24px] p-5 space-y-3">
-              <h2 className={`text-base font-extrabold ${group.urgent ? 'text-rose-800' : 'text-espresso'}`}>
-                {group.title} ({group.items.length})
-              </h2>
+            <section key={group.title} className="se-clay-card simple-pipeline-surface rounded-[26px] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${group.urgent ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                  <CalendarCheck2 className="size-5" aria-hidden="true" />
+                </span>
+                <h2 className={`min-w-0 flex-1 text-base font-extrabold leading-snug ${group.urgent ? 'text-rose-800' : 'text-espresso'}`}>
+                  {group.title}
+                </h2>
+                <span className="grid min-w-8 h-8 place-items-center rounded-full bg-white/75 px-2 text-sm font-extrabold text-espresso dark:bg-white/10" aria-label={`${group.items.length} prospek`}>
+                  {group.items.length}
+                </span>
+              </div>
               {group.items.length === 0 ? (
                 <p className="text-sm text-warmmuted">Tidak ada daftar di kelompok ini.</p>
               ) : (
-                <ul className="divide-y divide-warmborder">
+                <ul className="space-y-2.5">
                   {group.items.map((lead) => (
-                    <li key={lead.id} className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <li key={lead.id} className="se-clay-tile rounded-[20px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-base font-bold text-espresso">{formatLeadDisplayLabel(lead)}</p>
-                        <p className="text-sm text-warmmuted mt-0.5">
-                          Rencana: {lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : 'Belum dijadwalkan'} ·{' '}
-                          {getStageMeta(lead.stage).label}
+                        <p className="text-sm text-warmmuted mt-1 leading-snug">
+                          {lead.next_action_date ? `Rencana: ${String(lead.next_action_date).slice(0, 10)}` : 'Belum dijadwalkan'}
                         </p>
+                        <span className={`inline-flex mt-2 rounded-full border px-2.5 py-1 text-xs font-bold ${getStageMeta(lead.stage).badgeClass}`}>
+                          {getStageMeta(lead.stage).label}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="simple-pipeline-actions grid grid-cols-2 sm:flex gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => setDetailLead(lead)}
-                          className="min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-bold hover:bg-sandstone"
+                          className="min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-white text-espresso text-sm font-bold hover:bg-sandstone"
                         >
                           Detail
                         </button>
@@ -808,7 +809,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                           type="button"
                           disabled={updatingId === lead.id}
                           onClick={() => void handleCompleteFollowup(lead)}
-                          className="min-h-[48px] px-4 rounded-xl bg-olive text-white text-sm font-extrabold inline-flex items-center gap-1.5 hover:opacity-95 disabled:opacity-50"
+                          className="min-h-[44px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50"
                         >
                           <CheckCircle2 className="size-4" aria-hidden="true" />
                           <span>{updatingId === lead.id ? 'Menyimpan...' : 'Selesai'}</span>
