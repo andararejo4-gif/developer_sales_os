@@ -570,8 +570,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   }, [filteredLeads, todayIso, tomorrowIso]);
 
   return (
-    <div className="space-y-5 pb-8">
-      <header className="se-clay-card rounded-[24px] p-5 space-y-4">
+    <div className="simple-pipeline space-y-5 pb-8">
+      <header className="se-clay-card simple-pipeline-surface rounded-[28px] p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-terracotta">
@@ -621,7 +621,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           </div>
         </div>
 
-        <div role="tablist" aria-label="Mode tampilan Pipeline" className="grid grid-cols-2 gap-2.5">
+        <div role="tablist" aria-label="Mode tampilan Pipeline" className="simple-pipeline-tabs grid grid-cols-2 gap-1.5 rounded-[20px] p-1.5">
           <button
             type="button"
             role="tab"
@@ -709,7 +709,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             return (
               <article
                 key={lead.id}
-                className="se-clay-card rounded-[24px] p-4 sm:p-5 space-y-3.5"
+                className="se-clay-card simple-pipeline-surface rounded-[26px] p-4 sm:p-5 space-y-3.5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                   <div className="min-w-0">
@@ -728,7 +728,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                <div className="simple-pipeline-actions grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setDetailLead(lead)}
