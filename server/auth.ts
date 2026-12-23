@@ -960,7 +960,7 @@ export async function listTenantUsers(
   tenantId: string,
   actor?: { role: string; email: string }
 ) {
-  const isSmScoped = actor?.role === 'SM';
+  const isSmScoped = actor?.role === 'SM' || actor?.role === 'SALES_MANAGER';
   const rows = isSmScoped
     ? await sql`
         SELECT id, email, name, role, tenant_id, project_id, phone, supervisor_email, is_active, totp_enabled, created_at

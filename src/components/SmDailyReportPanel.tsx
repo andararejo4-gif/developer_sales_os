@@ -210,7 +210,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
               Laporan Terpadu SM + Tim SE
             </span>
             <h3 className="text-base font-extrabold text-espresso">
-              Laporan Harian SM &amp; Seluruh SE Binaan
+              Laporan Harian SM &amp; Seluruh SE Tenant
             </h3>
           </div>
           <p className="text-xs text-warmmuted mt-1">
@@ -430,6 +430,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                     const isOpen = expandedSe[se.seEmail] ?? data.seReports.length === 1;
                     const logs = se.details?.fieldLogs || [];
                     const leads = se.details?.leads || [];
+                    const followups = se.details?.followups || [];
                     const notes = se.details?.dailyNotes || [];
                     return (
                       <React.Fragment key={se.seEmail}>
@@ -578,11 +579,42 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                                               RTL: {ld.nextAction || '-'} {ld.nextActionDate ? `(${ld.nextActionDate})` : ''}
                                             </div>
                                           )}
+                                          {(ld.followups || []).map((fu) => (
+                                            <div key={fu.id || fu.createdAt} className="text-[10px] text-olive mt-0.5">
+                                              Follow-up: {fu.responseText} · Rencana: {fu.nextPlan} · Berikutnya: {fu.nextFollowupDate || '-'}
+                                            </div>
+                                          ))}
                                         </li>
                                       ))}
                                     </ul>
                                   )}
                                 </div>
+                              </div>
+                              <div className="mt-2.5 bg-white rounded-xl border border-warmborder p-2.5 text-[11px]">
+                                <div className="font-bold text-espresso mb-1">
+                                  Hasil Follow-up {se.seName} ({followups.length})
+                                </div>
+                                {followups.length === 0 ? (
+                                  <p className="text-warmmuted">Belum ada follow-up pada periode ini.</p>
+                                ) : (
+                                  <ul className="space-y-1 max-h-44 overflow-y-auto pr-1">
+                                    {followups.map((fu, idx) => (
+                                      <li key={fu.id || idx} className="border-b border-warmborder/50 pb-1 last:border-0">
+                                        <div className="font-semibold text-espresso">
+                                          {fu.leadName || '-'} <span className="text-olive">({fu.stage || '-'})</span>
+                                        </div>
+                                        <div className="text-[10px] text-warmmuted">
+                                          {fu.createdAt ? new Date(fu.createdAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'}
+                                          {fu.recordedBy ? ` · ${fu.recordedBy}` : ''}
+                                        </div>
+                                        <div className="text-[10px] text-warmmuted">Hasil: {fu.responseText}</div>
+                                        <div className="text-[10px] text-warmmuted">
+                                          Rencana: {fu.nextPlan} · Berikutnya: {fu.nextFollowupDate || '-'}
+                                        </div>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
                               </div>
                               {(se.details?.manualActivities?.length || 0) > 0 && (
                                 <div className="mt-2.5 bg-white rounded-xl border border-warmborder p-2.5 text-[11px]">

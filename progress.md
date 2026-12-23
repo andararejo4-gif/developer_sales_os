@@ -3,14 +3,23 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-484 | 2026-12-23 | Hapus akun fikaaal, Salman jadi SE, TL tanpa laporan diri sendiri
+## P-490 | 2026-12-23 | Merge `origin/main` ke `IT-kantor` + pulihkan `server/index.ts` terpotong
+- Oleh: Alexander (lokal, branch IT-kantor)
+- Status: selesai (push branch IT-kantor; tanpa deploy)
+- Ubah: merge `origin/main` (`3425b2c`) ke `IT-kantor`; `server/index.ts` ambil versi main (pulihkan ~6,9rb baris yang terpotong `... [truncated for diff preview]` di `bac4f42`) + tambah cabang daily-report TL; `src/components/PipelinePage.tsx` gabung field follow-up main + input Tanggal Follow Up lokal; `src/App.tsx`/`server/auth.ts` auto-merge (KPI SM tenant-wide + laporan TL + Kode SE wajib tetap ada); `progress.md` entri lokal dinomori ulang P-485..P-489.
+- Alasan/keputusan: main acuan; pembaruan lokal yang belum ada di main dipertahankan (Tanggal Follow Up, kartu Kode SE di Beranda SE, SmDailyReportPanel TL, Kode SE wajib, TL daily-report hanya SE binaan).
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK · `rtk bun test tests/se-lead-followup.test.ts tests/sm-se-kpi-tenant-isolation.test.ts` 6 pass
+- Berikutnya: -
+- Catatan: `server/index.ts` di `bac4f42` rusak/terpotong; jangan kembalikan versi lama.
+
+## P-489 | 2026-12-23 | Hapus akun fikaaal, Salman jadi SE, TL tanpa laporan diri sendiri
 - Oleh: Alexander (lokal)
 - Status: selesai (lokal; belum diterapkan di production)
 - Ubah: DB lokal app_users aweabece@gmail.com role TL->SE (kode 011, 6 lead tetap); akun fikaaal@developersalesos.com sudah tidak ada saat dihapus; `server/index.ts` daily-report TL kembali hanya SE binaan (tanpa diri sendiri)
 - Verifikasi: `rtk bun run typecheck`; SELECT role Salman = SE
 - Berikutnya: terapkan hapus fikaaal & role Salman di production bila diminta
 
-## P-483 | 2026-12-23 | Cegah data bocor antar developer + Laporan TL = diri sendiri & tim
+## P-488 | 2026-12-23 | Cegah data bocor antar developer + Laporan TL = diri sendiri & tim
 - Oleh: Alexander (lokal)
 - Status: sebagian (lokal; akun fikaaal@developersalesos.com belum dipindah, menunggu keputusan)
 - Ubah: `server/auth.ts` (registerPartnerAccount tidak lagi default ke tenant andara_rejo_makmur; Kode SE wajib), `LoginPage.tsx`/`LoginModal.tsx` (label wajib), `server/index.ts` (daily-report TL = dirinya + SE dengan team_leader_email=TL); DB lokal nefa.team_leader_email=aweabece@gmail.com
@@ -18,7 +27,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `rtk bun run typecheck`; SELECT tim TL OK
 - Berikutnya: putuskan nasib akun fikaaal; samakan team_leader_email di production
 
-## P-482 | 2026-12-23 | Lead Salman (TL) + Laporan Harian di Dashboard TL
+## P-487 | 2026-12-23 | Lead Salman (TL) + Laporan Harian di Dashboard TL
 - Oleh: Alexander (lokal)
 - Status: selesai (lokal; belum push/deploy)
 - Ubah: DB lokal `pipeline_leads` +6 lead (owner aweabece@gmail.com / Salman TL, proyek griya-andara-jomboran-klaten, sumber Sosial Media, tgl 13 Des); `src/App.tsx` (SmDailyReportPanel di dashboard TL); `server/index.ts` (daily-report untuk TL hanya SE binaan team_leader_email)
@@ -26,7 +35,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `rtk bun run typecheck`; SELECT 6 lead OK
 - Berikutnya: insert ke production bila diminta
 
-## P-481 | 2026-12-23 | Kartu Tim & Kode SE juga di Mode Sederhana (Beranda SE)
+## P-486 | 2026-12-23 | Kartu Tim & Kode SE juga di Mode Sederhana (Beranda SE)
 - Oleh: Alexander (lokal)
 - Status: selesai (lokal; belum push/deploy)
 - Ubah: `src/components/home/TodayPage.tsx` (render `OrgTeamCodeCard role=SE` di akhir Beranda SE mobile+desktop)
@@ -34,13 +43,49 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Verifikasi: `rtk bun run typecheck`
 - Berikutnya: -
 
-## P-480 | 2026-12-23 | Kolom "Tanggal Follow Up" di Form Lead Pipeline
+## P-485 | 2026-12-23 | Kolom "Tanggal Follow Up" di Form Lead Pipeline
 - Oleh: Alexander (lokal)
 - Status: selesai (lokal; belum push/deploy)
 - Ubah: `src/components/PipelinePage.tsx` (input date `Tanggal Follow Up`, state + draft tersimpan, isi saat edit, kirim `nextActionDate` ke POST/PATCH; tipe `next_action_date`)
 - Alasan/keputusan: backend & kolom DB `pipeline_leads.next_action_date` sudah ada, hanya UI yang belum ada; tanpa migrasi
 - Verifikasi: `rtk bun run typecheck` OK
 - Berikutnya: -
+
+## P-484 | 2026-12-23 | Sinkron IT-kantor, push main, deploy KPI + follow-up
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: merge `origin/IT-kantor` (`cac6abd`) ke `main`; commit `1d8dc5a` + `a4b4ba3`; push `origin/main`; deploy frontend `/var/www/developer-sales-os` + `dist-server.mjs`; migrasi `0070`/`0071` di DB produksi.
+- Alasan/keputusan: tarik penyesuaian IT-kantor (login Mitra, tema bank/pembeli, nav IT, H-5 hijau) tanpa menimpa KPI SM tenant-wide dan follow-up lead SE/SM.
+- Verifikasi: tes 11 pass; typecheck+build; `origin/main`=`a4b4ba3`; health 200; login live tab Mitra; aset `SmSeKpiBoard` + `SeLeadFollowupExportModal` 200; unauth KPI/follow-up 401.
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261223-p483/` (`web-dist.tgz`, `dist-server.mjs.bak`, `sales_os.dump`). Konflik hanya `progress.md`. Jangan commit `.tmp-*`.
+
+## P-483 | 2026-12-23 | Follow-up lead SE/SM + laporan
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `db/migrations/0071_lead_followups.sql`, `server/lead-followups.ts`, `server/index.ts`, pipeline SE/SM, panel laporan SE/SM, exporter harian + follow-up, `tests/se-lead-followup.test.ts`
+- Alasan/keputusan: follow-up per lead untuk SE dan SM; hasil masuk laporan harian/mingguan/bulanan SE dan SM per pemilik lead.
+- Verifikasi: `bun test tests/se-lead-followup.test.ts tests/daily-report-se-sm.test.ts` 7 pass; typecheck+build lulus; browser SM pipeline follow-up + dashboard laporan Raka berisi hasil follow-up.
+- Berikutnya: -
+- Catatan: ID lama P-475. Live via P-484. Jangan commit `.tmp-*`. Tenant Andara lokal 1 SE aktif.
+
+## P-482 | 2026-12-23 | KPI SM seluruh SE tenant + isolasi
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `db/migrations/0070_se_ops_tenant_id.sql`, `server/se-kpi.ts`, `server/index.ts`, `server/auth.ts`, `src/components/sm/SmSeKpiBoard.tsx`, `src/App.tsx`, `src/components/SmDailyReportPanel.tsx`, `src/components/FieldOpsModal.tsx`, `tests/sm-se-kpi-tenant-isolation.test.ts`
+- Alasan/keputusan: SM melihat KPI lengkap semua SE aktif di tenant-nya (bukan hanya binaan); isolasi antar tenant. Kelola user SM tetap binaan.
+- Verifikasi: `bun test tests/sm-se-kpi-tenant-isolation.test.ts` 4 pass; `bun run build` + `typecheck` lulus; browser SM `/kinerja-se` papan 1 SE, drill-down Raka 7 scorecard + 13 item, tab laporan/tim/absen/gps.
+- Berikutnya: -
+- Catatan: ID lama P-474. Live via P-484. Migrasi 0070 sudah di produksi. Jangan commit `.tmp-hermes-p473/`.
+
+## P-481 | 2026-12-23 | Hermes Monitoring Incident Fase 1–3
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `hades:/opt/hermes-dashboard/` (`security_monitor.py`, `monitoring.py`, `system.py`, `app.py`, `cloudflare_monitor.py`, `notify.py`, `heartbeat.py`, `static/js/pages/logs.js`, `observability.js`); collector Nginx; format log IP/path; timer `hermes-heartbeat`. Backup `/home/Hades01/backups/hermes-monitoring-p473-20261223/`.
+- Alasan/keputusan: meja insiden default trafik publik + geo/ASN; probe Postgres 5433; expected-down `phone-01`/`proxy-01`/`andarasales`; sampel edge; heartbeat publik; notifikasi Telegram jika env ada, else outbox lokal.
+- Verifikasi: `py_compile` + `node --check`; health 200; API unauth 401; smoke publik 150 req / hidden local; Top attacker `195.178.110.210` Andorra AS48090; Postgres 5433 terbuka; layanan 26/26; heartbeat HTTP 200; browser `#/logs` + `#/observability`.
+- Berikutnya: isi `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` di env Hermes jika notifikasi Telegram diinginkan.
+- Catatan: ID lama P-473 di main; dinomori ulang agar unik setelah sinkron IT-kantor. Cache-bust `20261223p473`. Jangan tampilkan token Cloudflare/`.env`.
 
 ## P-479 | 2026-12-23 | Ubah Tema Warna Modal Pengingat H-5 Menit dari Coklat (`amber`) ke Hijau DSOS
 - Oleh: Saya (cerberus/IT-kantor)
@@ -105,6 +150,15 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Alasan/keputusan: Role `IT` di Mode Sederhana dan Mobile Bottom Dock sebelumnya disamakan dengan `ADMIN` (`Beranda`, `Pricelist`, `Brosur`). Memisahkan konfigurasi `IT` agar di Mode Sederhana menampilkan `Dashboard IT` (Saldo AIC, Knowledge AI, Permission, Audit Log), `Pengguna`, `Tagihan & Pembayaran`, `Pipeline`, serta Bottom Dock Mobile `Dashboard IT | Pengguna | Unit | Lainnya`.
 - Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
 - Berikutnya: Push & deploy frontend jika diminta.
+
+## P-480 | 2026-12-23 | Integrasi provider 9Router GiivePro di OpenCode
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `~/.config/opencode/opencode.json` (tambah provider `9router-giivepro`, model `q36/qwen3.6-35b-a3b` `Qwen36 Local` limit context 16384/output 4096, agent `qwen-local` yang deny skill); backup `.bak-9router-giivepro-20261223`.
+- Alasan/keputusan: user minta API `https://9router.giivepro.com/v1` hanya untuk Qwen36 Local; provider lama `9router` dipertahankan. Agent minimal perlu karena system prompt default OpenCode ~105k token vs ctx server 16k.
+- Verifikasi: chat completion HTTP 200 (`OK`); `opencode models` menampilkan model; `opencode run --agent qwen-local "Reply with exactly: OK"` membalas `OK` (walau sempat retry 503/504 karena model lokal lambat).
+- Berikutnya: -
+- Catatan: ID lama P-472 di main; dinomori ulang agar unik setelah sinkron IT-kantor. Gunakan agent `qwen-local`.
 
 ## P-471 | 2026-12-23 | Kembalikan animasi loader rumah & favicon D penuh
 - Oleh: Alexander (lokal)

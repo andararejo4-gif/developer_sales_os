@@ -4,7 +4,6 @@ import {
   ArrowRightLeft,
   CalendarCheck2,
   Check,
-  CheckCircle2,
   Copy,
   Eye,
   FileSpreadsheet,
@@ -26,6 +25,8 @@ import { PageEmptyState, PageErrorState } from '../ui/PageStateView';
 import { usePageLoading } from '../ui/WorkspaceLoading';
 import { CustomDropdown } from '../ui/CustomDropdown';
 import { SimpleLeadWizardModal } from './SimpleLeadWizardModal';
+import { LeadFollowupBadge, LeadFollowupModal } from '../pipeline/LeadFollowupPanel';
+import { SeLeadFollowupExportModal } from '../pipeline/SeLeadFollowupExportModal';
 
 interface SimpleLeadItem {
   id: string;
@@ -50,6 +51,8 @@ interface SimpleLeadItem {
   sales_notes?: string;
   created_at?: string;
   updated_at?: string;
+  followup_count?: number;
+  last_followup_at?: string | null;
 }
 
 interface SimplePipelinePageProps {
@@ -161,6 +164,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     salesNotes: '',
   });
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<SimpleLeadItem | null>(null);
+  const [followupLead, setFollowupLead] = useState<SimpleLeadItem | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
   const [isRecordingNotes, setIsRecordingNotes] = useState(false);
   const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
@@ -278,6 +283,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
 
   const normalizedRole = String(role || '').toUpperCase();
   const isSeOnly = normalizedRole === 'SE';
+  const canFollowup = isSeOnly || normalizedRole === 'SM';
   const isTeamRole = ['TL', 'SM', 'SALES_MANAGER', 'ADMIN', 'DIREKSI', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(
     normalizedRole
   );
@@ -516,43 +522,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     }
   };
 
-  const handleCompleteFollowup = async (lead: SimpleLeadItem) => {
-    setUpdatingId(lead.id);
-    const nextDate = new Date();
-    nextDate.setDate(nextDate.getDate() + 3);
-    const nextIso = nextDate.toISOString().slice(0, 10);
-    try {
-      const session = loadAuthSession();
-      const res = await fetch(`/api/pipeline/leads/${encodeURIComponent(lead.id)}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
-        },
-        body: JSON.stringify({
-          nextActionDate: nextIso,
-          nextAction: `Sudah dihubungi, tindak lanjut berikutnya ${nextIso}`,
-          ...(lead.stage === 'NEW' ? { stage: 'CONTACTED' } : {}),
-        }),
-      });
-      if (!res.ok) throw new Error('Gagal memperbarui checklist.');
-      setLeads((prev) =>
-        prev.map((item) =>
-          item.id === lead.id
-            ? {
-                ...item,
-                next_action_date: nextIso,
-                stage: item.stage === 'NEW' ? 'CONTACTED' : item.stage,
-              }
-            : item
-        )
-      );
-    } catch {
-      setError('Gagal menandai tindak lanjut selesai. Coba lagi.');
-    } finally {
-      setUpdatingId(null);
-    }
+  const openFollowup = (lead: SimpleLeadItem) => {
+    setFollowupLead(lead);
   };
 
   const todayIso = new Date().toISOString().slice(0, 10);
@@ -600,6 +571,16 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               >
                 <FileSpreadsheet className="size-4" aria-hidden="true" />
                 <span>Impor Excel</span>
+              </button>
+            )}
+            {canFollowup && (
+              <button
+                type="button"
+                onClick={() => setExportOpen(true)}
+                className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl border-2 border-emerald-700 bg-emerald-50 text-emerald-900 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-emerald-100"
+              >
+                <FileSpreadsheet className="size-4" aria-hidden="true" />
+                <span>Export Laporan</span>
               </button>
             )}
             <button
@@ -712,6 +693,11 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                       WA: {lead.phone_wa || '-'}
                       {lead.next_action_date ? ` · Jadwal: ${String(lead.next_action_date).slice(0, 10)}` : ''}
                     </p>
+                    {canFollowup && (
+                      <div className="mt-2">
+                        <LeadFollowupBadge count={lead.followup_count} nextActionDate={lead.next_action_date} />
+                      </div>
+                    )}
                   </div>
                   <span
                     className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-sm font-extrabold self-start shrink-0 ${stageInfo.badgeClass}`}
@@ -721,6 +707,16 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                 </div>
 
                 <div className="simple-pipeline-actions grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                  {canFollowup && (
+                    <button
+                      type="button"
+                      onClick={() => openFollowup(lead)}
+                      className="min-h-[48px] px-3 rounded-xl bg-espresso text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-95"
+                    >
+                      <CalendarCheck2 className="size-4 shrink-0" aria-hidden="true" />
+                      <span>Follow-up</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setDetailLead(lead)}
@@ -797,6 +793,11 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                         <span className={`inline-flex mt-2 rounded-full border px-2.5 py-1 text-xs font-bold ${getStageMeta(lead.stage).badgeClass}`}>
                           {getStageMeta(lead.stage).label}
                         </span>
+                        {canFollowup && (
+                          <div className="mt-2">
+                            <LeadFollowupBadge count={lead.followup_count} nextActionDate={lead.next_action_date} />
+                          </div>
+                        )}
                       </div>
                       <div className="simple-pipeline-actions grid grid-cols-2 sm:flex gap-2 shrink-0">
                         <button
@@ -806,15 +807,24 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                         >
                           Detail
                         </button>
-                        <button
-                          type="button"
-                          disabled={updatingId === lead.id}
-                          onClick={() => void handleCompleteFollowup(lead)}
-                          className="min-h-[44px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="size-4" aria-hidden="true" />
-                          <span>{updatingId === lead.id ? 'Menyimpan...' : 'Selesai'}</span>
-                        </button>
+                        {canFollowup ? (
+                          <button
+                            type="button"
+                            onClick={() => openFollowup(lead)}
+                            className="min-h-[44px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-95"
+                          >
+                            <CalendarCheck2 className="size-4" aria-hidden="true" />
+                            <span>Follow-up</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setDetailLead(lead)}
+                            className="min-h-[44px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold"
+                          >
+                            Buka
+                          </button>
+                        )}
                       </div>
                     </li>
                   ))}
@@ -889,6 +899,11 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                 <dd className="text-base font-extrabold text-espresso mt-0.5">
                   {detailLead.next_action_date ? String(detailLead.next_action_date).slice(0, 10) : 'Belum dijadwalkan'}
                 </dd>
+                {canFollowup && (
+                  <div className="mt-2">
+                    <LeadFollowupBadge count={detailLead.followup_count} nextActionDate={detailLead.next_action_date} />
+                  </div>
+                )}
               </div>
               <div className="rounded-xl bg-sandstone/60 p-3.5">
                 <dt className="font-bold text-warmmuted">Domisili & Grade</dt>
@@ -909,6 +924,16 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </dl>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
+              {canFollowup && (
+                <button
+                  type="button"
+                  onClick={() => openFollowup(detailLead)}
+                  className="col-span-2 min-h-[50px] px-4 rounded-xl bg-espresso text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+                >
+                  <CalendarCheck2 className="size-4" aria-hidden="true" />
+                  <span>Follow-up</span>
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => openEditModal(detailLead)}
@@ -962,6 +987,21 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           </div>
         </div>
         </div>, document.body
+      )}
+
+      {followupLead && (
+        <LeadFollowupModal
+          leadId={followupLead.id}
+          leadName={formatLeadDisplayLabel(followupLead)}
+          open={Boolean(followupLead)}
+          onClose={() => setFollowupLead(null)}
+          onSaved={() => {
+            void loadLeads();
+          }}
+        />
+      )}
+      {canFollowup && (
+        <SeLeadFollowupExportModal open={exportOpen} onClose={() => setExportOpen(false)} teamScope={!isSeOnly} />
       )}
 
       {/* MODAL EDIT LEAD */}
