@@ -3,14 +3,23 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-470 | 2026-12-23 | Dokumentasi panduan integrasi database sales_os
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `docs/DATABASE_INTEGRATION_GUIDE.md` (baru) berisi panduan koneksi, konfigurasi, daftar 113 tabel, dan schema lengkap `sales_os`.
+- Alasan/keputusan: permintaan user untuk integrasi CRUD dari project lain (format diubah ke Markdown).
+- Verifikasi: ekstraksi read-only langsung dari PostgreSQL 17.12 live di `hades` (`127.0.0.1:5433`, 113 tabel, 1.437 kolom, 120 MB); file MD 3.438 baris.
+- Berikutnya: -
+- Catatan: file berisi kredensial DB produksi, JANGAN di-commit ke Git; tidak ada perubahan skema/data DB.
+
 ## P-469 | 2026-12-23 | Ganti logo/favicon ke mark Developer Sales OS baru
 - Oleh: Alexander (lokal)
-- Status: sebagian
+- Status: selesai, live
 - Ubah: `public/icon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, `public/pwa-192.png`, `public/pwa-512.png`, `public/pwa-maskable-512.png`, `vite.config.ts`, `make_icons.py`; sekaligus commit seluruh perubahan pending di working tree.
 - Alasan/keputusan: logo diperbarui sesuai asset baru `Gemini_Generated_Image_13b3b0e6d978a857.png`; favicon.ico hanya mark D, icon.svg full logo, icon persegi lainnya menggunakan mark D.
-- Verifikasi: `bun run build` lulus; `bun build server/index.ts --target=node --outfile=dist-server.mjs` + `node --check dist-server.mjs` OK; `bun test` 471 pass / 12 fail / 1 error (kegagalan terkait DB/environment lokal, bukan logo).
-- Berikutnya: push `main`, deploy frontend+backend ke `hades`, verifikasi favicon/tab/PWA dan service API.
-- Catatan: 12 tes yang gagal sudah ada sebelum perubahan logo; pantau service API setelah deploy backend.
+- Verifikasi: `bun run build` lulus; `bun build server/index.ts --target=node --outfile=dist-server.mjs` + `node --check dist-server.mjs` OK; `bun test` 471 pass / 12 fail / 1 error (kegagalan terkait DB/environment lokal, bukan logo); commit `4b4f325` pushed ke `main`; deploy ke `hades:/var/www/developer-sales-os` + `dist-server.mjs` reload PM2; API health `127.0.0.1:3040/api/health` 200; aset favicon/icon/PWA ter-deploy.
+- Berikutnya: -
+- Catatan: 12 tes yang gagal terkait DB/environment lokal; service API online setelah deploy.
 
 ## P-468 | 2026-12-23 | Pertahankan kartu pengingat absen tetap cerah
 - Oleh: Alexander (lokal)
