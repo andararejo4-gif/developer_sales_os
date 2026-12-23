@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-479 | 2026-12-23 | Ubah Tema Warna Modal Pengingat H-5 Menit dari Coklat (`amber`) ke Hijau DSOS
+- Oleh: Saya (cerberus/IT-kantor)
+- Status: selesai (push branch IT-kantor; tanpa deploy)
+- Ubah: `src/components/se/SeGuidedTour.tsx`
+- Alasan/keputusan: Modal `h5Reminder` (`Pengingat H-5 Menit`) sebelumnya memakai `se-urgency-amber` (`#654412` coklat & `#fff8e9` krem) sehingga terlihat coklat keluar dari tema hijau DSOS. Mengubahnya ke `se-urgency-green` beserta aksen hijau (`emerald`).
+- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
+- Berikutnya: Push & deploy frontend jika diminta.
+
 ## P-478 | 2026-12-23 | Merge `origin/main` ke `IT-kantor` (Main Acuan, Lokal Pembaruan)
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (lokal; tanpa push & deploy)
