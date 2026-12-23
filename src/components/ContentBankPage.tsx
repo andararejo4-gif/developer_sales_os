@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   FolderOpen,
   Upload,
@@ -949,7 +950,8 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
       )}
 
       {/* UPLOAD MODAL */}
-      {showUploadModal && (
+      {showUploadModal && createPortal(
+        <div className="forest-role-theme">
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4">
           <div className="max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-2xl border border-warmborder bg-white p-5 sm:rounded-2xl">
             <div className="flex items-center justify-between border-b border-warmborder pb-3">
@@ -1074,10 +1076,12 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       {/* DRIVE CONNECTION SETTINGS MODAL */}
-      {showDriveModal && (
+      {showDriveModal && createPortal(
+        <div className="forest-role-theme">
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4">
           <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-t-2xl border border-warmborder bg-white p-5 sm:rounded-2xl">
             <div className="flex items-start justify-between gap-3 border-b border-warmborder pb-3">
@@ -1339,6 +1343,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       {/* PREVIEW MODAL */}
@@ -1402,7 +1407,8 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
       )}
 
       {/* EDIT ITEM MODAL */}
-      {editItem && (
+      {editItem && createPortal(
+        <div className="forest-role-theme">
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 p-0 sm:items-center sm:p-4">
           <div className="max-h-[92dvh] w-full max-w-md overflow-y-auto rounded-t-2xl border border-warmborder bg-white p-5 text-xs sm:rounded-2xl">
             <div className="flex items-center justify-between border-b border-warmborder pb-3">
@@ -1488,6 +1494,7 @@ export const ContentBankPage: React.FC<ContentBankPageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
     </div>
   );

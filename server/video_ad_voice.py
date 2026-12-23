@@ -14,6 +14,8 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -21,7 +23,12 @@ import uuid
 
 ROOT = Path('/opt/hermes-dashboard/data/video-ad-voice')
 MODEL = 'gemini-3.8-flash-tts'
-ALLOWED_MODELS = (MODEL, 'gemini-3.8-flash-lite-tts')
+EDGE_MODEL = 'edge-tts'
+EDGE_VOICE = 'id-ID-GadisNeural'
+EDGE_RATE = '-8%'
+EDGE_VENDOR = Path('/opt/hermes-dashboard/vendor')
+ALLOWED_MODELS = (MODEL, 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview', EDGE_MODEL)
+STYLE_MODELS = (MODEL, 'gemini-3.8-flash-lite-tts')
 VOICE = 'Aoede'
 STYLE = (
     'An elegant, warm adult woman speaking natural Indonesian. Refined premium property '
@@ -35,22 +42,28 @@ class VoiceQuotaError(RuntimeError):
     """Kuota harian model TTS habis; model tidak boleh diganti di tengah video."""
 
 
+def voice_for(model):
+    return EDGE_VOICE if model == EDGE_MODEL else VOICE
+
+
 def _validate(text, voice, model):
     if not isinstance(text, str) or not text.strip() or len(text) > 5000:
         raise ValueError('Naskah harus berisi 1–5000 karakter.')
-    if voice != VOICE:
-        raise ValueError('Suara narasi utama adalah Aoede.')
     if model not in ALLOWED_MODELS:
         raise ValueError('Model narasi tidak dikenali.')
+    if voice != voice_for(model):
+        raise ValueError(f'Suara narasi untuk {model} adalah {voice_for(model)}.')
 
 
-async def generate_narration(text, *, voice=VOICE, model=MODEL, use_cache=True):
+async def generate_narration(text, *, voice=None, model=MODEL, use_cache=True):
+    voice = voice_for(model) if voice is None else voice
     _validate(text, voice, model)
     return await asyncio.to_thread(_synthesize, text, voice, model, use_cache)
 
 
-async def generate_batch(texts, *, voice=VOICE, model=MODEL):
+async def generate_batch(texts, *, voice=None, model=MODEL):
     """Buat semua narasi satu video dengan model dan suara yang sama."""
+    voice = voice_for(model) if voice is None else voice
     if not isinstance(texts, (list, tuple)) or not texts:
         raise ValueError('Daftar naskah narasi tidak boleh kosong.')
     for text in texts:
@@ -141,22 +154,54 @@ def _cached(text, voice, model):
     return None
 
 
-def _synthesize(text, voice, model, use_cache=True):
-    _validate(text, voice, model)
-    if use_cache:
-        cached = _cached(text, voice, model)
-        if cached is not None:
-            return cached
+def _daily_quota(body):
+    lowered = body.lower()
+    if 'per day' in lowered or 'perday' in lowered:
+        return True
+    try:
+        details = json.loads(body).get('error', {}).get('details', [])
+    except (ValueError, AttributeError):
+        return False
+    if not isinstance(details, list):
+        return False
+    for item in details:
+        if not isinstance(item, dict):
+            continue
+        violations = item.get('violations')
+        for violation in violations if isinstance(violations, list) else []:
+            if isinstance(violation, dict) and 'perday' in str(violation.get('quotaId', '')).lower():
+                return True
+    return False
+
+
+def _retry_delay(exc, body, attempt):
+    try:
+        details = json.loads(body).get('error', {}).get('details', [])
+        for item in details:
+            if isinstance(item, dict) and str(item.get('@type', '')).endswith('RetryInfo'):
+                raw = str(item.get('retryDelay', '')).strip().lower().rstrip('s')
+                if raw:
+                    return float(raw)
+    except (ValueError, AttributeError, TypeError):
+        pass
+    retry_after = exc.headers.get('Retry-After') if exc.headers else None
+    try:
+        return float(retry_after)
+    except (TypeError, ValueError):
+        return 20.0 * (attempt + 1)
+
+
+def _gemini_audio(text, voice, model):
     api_key = os.environ.get('GEMINI_API_KEY')
     if not api_key:
         raise RuntimeError('GEMINI_API_KEY belum diatur pada env Hermes.')
+    part = {'text': text}
+    if model in STYLE_MODELS:
+        part['speech_metadata'] = {'style': STYLE}
     request_body = {
         'contents': [{
             'role': 'user',
-            'parts': [{
-                'text': text,
-                'speech_metadata': {'style': STYLE},
-            }],
+            'parts': [part],
         }],
         'generationConfig': {
             'responseModalities': ['AUDIO'],
@@ -172,7 +217,8 @@ def _synthesize(text, voice, model, use_cache=True):
     result = None
     last_code = None
     quota = False
-    for attempt in range(4):
+    attempts = 5
+    for attempt in range(attempts):
         try:
             with urllib.request.urlopen(request, timeout=90) as response:
                 result = json.loads(response.read())
@@ -183,22 +229,20 @@ def _synthesize(text, voice, model, use_cache=True):
                 body = exc.read().decode('utf-8', 'replace')
             except Exception:
                 body = ''
-            lowered = body.lower()
-            if exc.code == 429 and any(marker in lowered for marker in ('per day', 'free_tier', 'daily')):
+            if exc.code == 429 and _daily_quota(body):
                 quota = True
                 break
             if exc.code in (400, 404):
                 break
-            if exc.code in (429, 503) and attempt < 3:
-                retry_after = exc.headers.get('Retry-After') if exc.headers else None
-                try:
-                    delay = float(retry_after)
-                except (TypeError, ValueError):
-                    delay = 15.0 * (attempt + 1)
+            if exc.code in (429, 503) and attempt < attempts - 1:
+                delay = _retry_delay(exc, body, attempt)
                 time.sleep(min(max(delay, 5.0), 90.0))
                 continue
             break
         except (urllib.error.URLError, TimeoutError):
+            if attempt < 2:
+                time.sleep(5.0 * (attempt + 1))
+                continue
             raise RuntimeError('Gemini TTS tidak dapat dijangkau atau melewati batas waktu.') from None
     if quota:
         raise VoiceQuotaError(
@@ -216,8 +260,75 @@ def _synthesize(text, voice, model, use_cache=True):
         audio_data = base64.b64decode(part['data'], validate=True)
     except (KeyError, IndexError, StopIteration, TypeError, ValueError):
         raise RuntimeError('Respons Gemini TTS tidak berisi audio yang valid.') from None
-    if part.get('mimeType') != 'audio/wav' or not audio_data.startswith(b'RIFF') or audio_data[8:12] != b'WAVE':
-        raise RuntimeError('Gemini TTS mengembalikan format audio yang tidak didukung.')
+    mime = str(part.get('mimeType') or '')
+    if mime != 'audio/wav' or not audio_data.startswith(b'RIFF') or audio_data[8:12] != b'WAVE':
+        command = ['ffmpeg', '-hide_banner', '-loglevel', 'error']
+        lowered = mime.lower()
+        if lowered.startswith('audio/l16') or lowered.startswith('audio/pcm') or lowered.startswith('audio/raw'):
+            rate = 24000
+            for token in mime.split(';'):
+                key, _, value = token.strip().partition('=')
+                if key.lower() == 'rate' and value.isdigit():
+                    rate = int(value)
+            command += ['-f', 's16le', '-ar', str(rate), '-ac', '1']
+        command += ['-i', 'pipe:0', '-c:a', 'pcm_s16le']
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / 'converted.wav'
+            command += [str(target)]
+            try:
+                converted = subprocess.run(command, input=audio_data, capture_output=True, timeout=30)
+            except (OSError, subprocess.SubprocessError):
+                raise RuntimeError('Audio Gemini TTS tidak dapat dikonversi ke WAV.') from None
+            if converted.returncode or not target.is_file():
+                raise RuntimeError(f'Audio Gemini TTS tidak dapat dikonversi ke WAV ({mime or "tanpa mime"}).')
+            audio_data = target.read_bytes()
+        if not audio_data.startswith(b'RIFF') or audio_data[8:12] != b'WAVE':
+            raise RuntimeError('Audio Gemini TTS tidak dapat dikonversi ke WAV.')
+    return audio_data
+
+
+def _edge_audio(text):
+    with tempfile.TemporaryDirectory() as tmp:
+        media = Path(tmp) / 'speech.mp3'
+        wav = Path(tmp) / 'speech.wav'
+        env = dict(os.environ)
+        env['PYTHONPATH'] = str(EDGE_VENDOR) + (os.pathsep + env['PYTHONPATH'] if env.get('PYTHONPATH') else '')
+        try:
+            speech = subprocess.run(
+                [sys.executable, '-m', 'edge_tts', '--voice', EDGE_VOICE, f'--rate={EDGE_RATE}',
+                 '--text', text, '--write-media', str(media)],
+                capture_output=True, timeout=90, env=env,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise RuntimeError('TTS gratis edge-tts tidak dapat dijalankan.') from None
+        if speech.returncode or not media.is_file():
+            raise RuntimeError('TTS gratis edge-tts gagal membuat narasi.')
+        try:
+            converted = subprocess.run(
+                ['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', str(media),
+                 '-ac', '1', '-ar', '24000', '-c:a', 'pcm_s16le', str(wav)],
+                capture_output=True, timeout=30,
+            )
+        except (OSError, subprocess.SubprocessError):
+            raise RuntimeError('Audio edge-tts tidak dapat dikonversi ke WAV.') from None
+        if converted.returncode or not wav.is_file():
+            raise RuntimeError('Audio edge-tts tidak dapat dikonversi ke WAV.')
+        audio_data = wav.read_bytes()
+    if not audio_data.startswith(b'RIFF') or audio_data[8:12] != b'WAVE':
+        raise RuntimeError('Audio edge-tts tidak dapat dikonversi ke WAV.')
+    return audio_data
+
+
+def _synthesize(text, voice, model, use_cache=True):
+    _validate(text, voice, model)
+    if use_cache:
+        cached = _cached(text, voice, model)
+        if cached is not None:
+            return cached
+    if model == EDGE_MODEL:
+        audio_data = _edge_audio(text)
+    else:
+        audio_data = _gemini_audio(text, voice, model)
 
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     job_id = str(uuid.uuid4())
@@ -233,7 +344,7 @@ def _synthesize(text, voice, model, use_cache=True):
         duration = _probe_duration(audio)
         loudness = _loudness(audio)
         if loudness is not None and loudness['max_db'] < -50:
-            raise RuntimeError('Audio narasi Gemini TTS senyap atau rusak.')
+            raise RuntimeError('Audio narasi TTS senyap atau rusak.')
         with subtitle.open('x', encoding='utf-8') as output:
             os.chmod(subtitle, 0o600)
             output.write(f'1\n00:00:00,000 --> {_timestamp(round(duration * 1000))}\n{text.strip()}\n\n')

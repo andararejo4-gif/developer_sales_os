@@ -526,14 +526,17 @@ def _verified_images(job, cdp):
                 raise RuntimeError('Prompt dipakai lebih dari satu pekerjaan; unduh manual di VNC.')
     turns = _conversation(cdp)
     matched = [t for t in turns if _fingerprint(_normalize_prompt(t['prompt'])) == job['prompt_hash']]
-    if len(matched) != 1:
-        raise RuntimeError('Prompt di percakapan tidak unik atau tidak ditemukan; unduh manual di VNC.')
-    if not matched[0].get('completed'):
+    if not matched:
+        raise RuntimeError('Prompt di percakapan tidak ditemukan; unduh manual di VNC.')
+    completed = [t for t in matched if t.get('completed')]
+    if not completed:
         raise RuntimeError('Pernyataan bahwa gambar selesai belum terdeteksi; periksa VNC.')
-    images = [v for v in matched[0]['images'] if _fingerprint(v['src']) not in job['baseline']]
+    if len(completed) != 1:
+        raise RuntimeError('Lebih dari satu hasil selesai untuk prompt ini; unduh manual di VNC.')
+    images = [v for v in completed[0]['images'] if _fingerprint(v['src']) not in job['baseline']]
     if not images:
         raise RuntimeError('Hasil gambar baru belum tersedia.')
-    return matched[0], images
+    return completed[0], images
 
 
 def _output_token(image):
@@ -586,18 +589,21 @@ def _download_output(job_id, index=None, token=None):
                 raise RuntimeError('Sumber gambar Flow tidak dikenali; unduh manual di VNC.')
             result = cdp.evaluate('''(async () => {
               const src = %s, expectedPrompt = %s, expectedImages = %s, limit = 20 * 1024 * 1024;
-              let matching = false, prompts = 0, found = [], completed = false;
+              let matching = false, prompts = 0, found = [], completedCount = 0;
               for (const row of document.querySelectorAll('flow-chat-scroller .message-row')) {
                 const prompt = row.querySelector('.user-bubble flow-structured-prompt-text .prompt-text');
                 if (prompt) { matching = prompt.innerText.replace(/\\s+/g, ' ').trim() === expectedPrompt; if (matching) prompts++; }
                 else if (matching && row.querySelector('.agent-bubble')) {
-                  if (/\\b(?:gambar|foto)\\b[^\\n]*\\bsudah (?:selesai dibuat|siap)\\b|\\b(?:images?|photos?|pictures?)\\b[^\\n]*\\b(?:is|are)\\s+ready\\b/i.test(row.innerText)) completed = true;
-                  for (const e of row.querySelectorAll('flow-a2ui-multiple-choice flow-a2ui-image-option img.image-thumbnail'))
-                    if (e.getClientRects().length && e.naturalWidth && e.naturalHeight)
-                      found.push({src:e.currentSrc || e.src, alt:e.alt || ''});
+                  if (/\\b(?:gambar|foto)\\b[^\\n]*\\bsudah (?:selesai dibuat|siap)\\b|\\b(?:images?|photos?|pictures?)\\b[^\\n]*\\b(?:is|are)\\s+ready\\b/i.test(row.innerText)) {
+                    completedCount++;
+                    found = [];
+                    for (const e of row.querySelectorAll('flow-a2ui-multiple-choice flow-a2ui-image-option img.image-thumbnail'))
+                      if (e.getClientRects().length && e.naturalWidth && e.naturalHeight)
+                        found.push({src:e.currentSrc || e.src, alt:e.alt || ''});
+                  }
                 }
               }
-              if (prompts !== 1 || !completed || JSON.stringify(found) !== JSON.stringify(expectedImages)) throw Error('result changed');
+              if (!prompts || completedCount !== 1 || JSON.stringify(found) !== JSON.stringify(expectedImages)) throw Error('result changed');
               const fullSrc = src.replace(/=s\\d+(-rw)?$/, '=s0');
               let response = null, usedFull = false;
               if (fullSrc !== src) {

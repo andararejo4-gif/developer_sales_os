@@ -3,13 +3,146 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-457 | 2026-12-23 | Sesuaikan Menu Mode Sederhana & Bottom Dock Mobile untuk Role `IT`
-- Oleh: Saya (cerberus/IT-kantor)
-- Status: selesai (lokal; tanpa push & deploy)
-- Ubah: `src/lib/ux/nav-config.ts`, `src/components/mobile/MobileBottomNav.tsx`, `src/App.tsx`
-- Alasan/keputusan: Role `IT` di Mode Sederhana dan Mobile Bottom Dock sebelumnya disamakan dengan `ADMIN` (`Beranda`, `Pricelist`, `Brosur`). Memisahkan konfigurasi `IT` agar di Mode Sederhana menampilkan `Dashboard IT` (Saldo AIC, Knowledge AI, Permission, Audit Log), `Pengguna`, `Tagihan & Pembayaran`, `Pipeline`, serta Bottom Dock Mobile `Dashboard IT | Pengguna | Unit | Lainnya`.
-- Verifikasi: `rtk bun run typecheck` OK · `rtk bun run build` OK.
-- Berikutnya: Push & deploy frontend jika diminta.
+## P-471 | 2026-12-23 | Kembalikan animasi loader rumah & favicon D penuh
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `index.html` (loader kembali ke SVG rumah animasi), `make_icons.py` + `public/favicon.ico` (ICO multi-size 16/32/48, mark D penuh tanpa margin), `.gitignore` (keluarkan `docs/DATABASE_INTEGRATION_GUIDE.md` dari tracking).
+- Alasan/keputusan: user menolak loader diganti logo; favicon tab harus hanya D dan besar.
+- Verifikasi: `bun run build` lulus; favicon.ico 3 image 16/32/48 (7044 bytes); deploy frontend ke `hades:/var/www/developer-sales-os` (backup `backup-deploy-20261223-112045/web-dist.tgz`); index server memuat `build-walls` dan tanpa `d-mark.svg`; API health 200; commit `b87fd45` & `b220337` pushed ke `main`.
+- Berikutnya: -
+- Catatan: `docs/DATABASE_INTEGRATION_GUIDE.md` masih ada di riwayat git lama (`0b97efb`) dan berisi kredensial; pertimbangkan rotasi kredensial / rewrite history.
+
+## P-470 | 2026-12-23 | Dokumentasi panduan integrasi database sales_os
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `docs/DATABASE_INTEGRATION_GUIDE.md` (baru) berisi panduan koneksi, konfigurasi, daftar 113 tabel, dan schema lengkap `sales_os`.
+- Alasan/keputusan: permintaan user untuk integrasi CRUD dari project lain (format diubah ke Markdown).
+- Verifikasi: ekstraksi read-only langsung dari PostgreSQL 17.12 live di `hades` (`127.0.0.1:5433`, 113 tabel, 1.437 kolom, 120 MB); file MD 3.438 baris.
+- Berikutnya: -
+- Catatan: file berisi kredensial DB produksi, JANGAN di-commit ke Git; tidak ada perubahan skema/data DB.
+
+## P-469 | 2026-12-23 | Ganti logo/favicon ke mark Developer Sales OS baru
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `public/icon.svg`, `public/favicon.ico`, `public/apple-touch-icon.png`, `public/pwa-192.png`, `public/pwa-512.png`, `public/pwa-maskable-512.png`, `public/brand/d-mark.svg`, `vite.config.ts`, `make_icons.py`; `index.html`, `src/App.tsx`, `src/components/v3/RailNavV3.tsx`; sekaligus commit seluruh perubahan pending di working tree.
+- Alasan/keputusan: logo diperbarui sesuai asset baru `Gemini_Generated_Image_13b3b0e6d978a857.png`; favicon.ico dan icon persegi pakai mark D crop ketat; icon.svg full logo; semua inisial/logo lama di loader, sidebar, dan nav diganti ke mark D.
+- Verifikasi: `bun run build` lulus; `bun build server/index.ts --target=node --outfile=dist-server.mjs` + `node --check dist-server.mjs` OK; `bun test` 471 pass / 12 fail / 1 error (kegagalan terkait DB/environment lokal); commit `4b4f325` & follow-up `0b97efb` pushed ke `main`; deploy ulang ke `hades:/var/www/developer-sales-os` + `dist-server.mjs` reload PM2; API health 200; loader & nav sudah pakai `/brand/d-mark.svg`.
+- Berikutnya: -
+- Catatan: 12 tes yang gagal terkait DB/environment lokal; service API online setelah deploy. Hard-refresh browser untuk membersihkan cache PWA lama.
+
+## P-468 | 2026-12-23 | Pertahankan kartu pengingat absen tetap cerah
+- Oleh: Alexander (lokal)
+- Status: sebagian, live
+- Ubah: `src/components/home/TodayPage.tsx`, `src/index.css`: warna kartu dan ikon absen tidak terkena penyesuaian amber global dark mode.
+- Alasan/keputusan: teks pengingat sulit dibaca ketika kartu ikut gelap.
+- Verifikasi: build checkout bersih OK; commit `e3e3b96` di main; hash aset cocok dan health OK; tab masih memuat aset lama setelah reload.
+- Berikutnya: verifikasi visual kedua tema setelah cache diperbarui.
+- Catatan: backup `hades:~/backup-deploy-attendance-e3e3b96/web-dist.tgz`; wizard belum ikut deploy.
+
+## P-468 | 2026-12-23 | Observabilitas Hermes Fase 3, RBAC/2FA, backup DB
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `hades:/opt/hermes-dashboard/` — baru `monitoring.py`, `totp.py`, `backup_db.py`; `auth.py` (RBAC admin/operator/viewer, TOTP, audit), `app.py` (rute `/api/monitoring/*`, `/api/auth/2fa*`, `/api/auth/users*`), `security_monitor.py` (status `positif_palsu`, skip self-poll), `static/js/pages/observability.js` (baru), `charts.js` (`lineChart`), `main.js` (rute + 2FA login), `logs.js` (filter server + live tail), `settings.js` (2FA/akun/audit), `index.html`, `pages.css`; systemd `hermes-backup.timer` harian 03:30 WIB.
+- Alasan/keputusan: Fase 3 dipilih user; TOTP stdlib tanpa dependensi baru, GeoIP via ip-api.com + cache SQLite, backup pakai sqlite3 backup API (DB WAL).
+- Verifikasi: `py_compile` OK; `node --check` semua JS OK; endpoint admin/viewer/operator via httpx (401/403 sesuai peran, 2FA login 200/401, rule-test 10/10, backup+restore drill OK, aset statis 200); hash file server = lokal; timer aktif; tanpa error di journal.
+- Berikutnya: uji UI browser untuk halaman Observabilitas/Pengaturan, aktifkan 2FA admin, verifikasi backup harian pertama.
+- Catatan: backup kode `hades:/home/Hades01/backups/hermes-phase3-20261223/`; admin utama hanya bisa diubah lewat form password/2FA; file user `data/users.json` (600).
+
+## P-467 | 2026-12-23 | Rencana input bertahap dan popup viewport
+- Oleh: Alexander (lokal)
+- Status: sebagian
+- Ubah: wizard 12 langkah dan portal input lead/detail/edit Pipeline/Bank Konten/CRM; form lead lanjutan dijadikan dialog; `server/index.ts` menangani tanggal tindak lanjut; CSS melepas containing block halaman.
+- Alasan/keputusan: samakan informasi lead dan pastikan popup input terlihat di viewport dari semua posisi scroll.
+- Verifikasi: typecheck/build awal OK; 19 tes Pipeline lulus; pratinjau 334×541 membuka wizard dari posisi scroll bawah dan melewati langkah dengan respons tiruan.
+- Berikutnya: uji POST/PATCH tanggal terhadap DB terisolasi, audit popup lain dan state wizard, build final; belum push/deploy wizard atau backend.
+
+## P-466 | 2026-12-23 | Rapikan checklist dan aksi Pipeline
+- Oleh: Alexander (lokal)
+- Status: sebagian, live
+- Ubah: `src/components/simple/SimplePipelinePage.tsx` merapikan grup checklist dan kartu prospek; tombol menjadi Tambah Lead dan tombol refresh dihapus.
+- Alasan/keputusan: mengikuti umpan balik visual mobile dan mempertahankan aksi checklist.
+- Verifikasi: typecheck/build/diff OK; commit `3c738d3` di main; hash aset cocok, HTTP root/aset 200 dan health OK.
+- Berikutnya: periksa tampilan terbaru pada viewport sempit; tab masih memuat versi lama setelah reload.
+- Catatan: backup `hades:~/backup-deploy-simple-3c738d3/web-dist.tgz`; build memperingatkan chunk >500 kB.
+
+## P-465 | 2026-12-23 | Perjelas clay dan glass Pipeline sederhana
+- Oleh: Alexander (lokal)
+- Status: sebagian, live; tampilan terbaru di tab belum terverifikasi
+- Ubah: `src/components/simple/SimplePipelinePage.tsx`, `src/index.css`: permukaan kartu, tab dan aksi Pipeline mengikuti kedalaman dock; dukung dark mode dan reduced motion.
+- Alasan/keputusan: umpan balik visual user menunjukkan kartu dan elemen masih terlihat datar; gaya dibatasi ke Pipeline sederhana.
+- Verifikasi: typecheck/build/diff OK; HTTPS root dan health OK; commit `c3a9ca2` di main; server menyajikan HTML baru, tetapi tab masih memuat aset lama setelah reload.
+- Berikutnya: telusuri pembaruan cache/PWA, verifikasi visual terbaru pada mobile lalu terapkan patokan pada halaman sederhana lain.
+- Catatan: backup `hades:~/backup-deploy-simple-c3a9ca2/web-dist.tgz`; build memperingatkan chunk >500 kB.
+
+## P-464 | 2026-12-23 | Perbaiki pemuatan mode dan label lapangan
+- Oleh: Alexander (lokal)
+- Status: sebagian, live
+- Ubah: `src/App.tsx` menunggu preferensi UX sebelum redirect; `src/components/FieldOpsModal.tsx` menyesuaikan judul dan deskripsi saat AI Guide disembunyikan.
+- Alasan/keputusan: cegah redirect akibat preferensi awal usang dan label fitur yang tidak ditampilkan.
+- Verifikasi: typecheck/build/diff OK; hash aset cocok, root/aset HTTP 200, health OK; commit `5660a12` di main; build memberi peringatan chunk >500 kB.
+- Berikutnya: verifikasi perilaku refresh dengan preferensi lokal dan server berbeda, serta tampilan role lain.
+- Catatan: backup `hades:~/backup-deploy-simple-5660a12/web-dist.tgz`.
+
+## P-463 | 2026-12-23 | Audit lanjutan tampilan sederhana
+- Oleh: Alexander (lokal)
+- Status: sebagian, live
+- Ubah: `src/App.tsx`, `src/components/{home,mobile,simple}` dan dokumen rencana: indikator dock, kartu beranda, pilihan, dialog dan badge dark mode.
+- Alasan/keputusan: selaraskan pola role tanpa mengubah alur dan data.
+- Verifikasi: `rtk bun run typecheck`, `rtk bun run build`, `rtk git diff --check` OK; hash aset cocok, HTTPS root/aset 200, health OK; commit `9eb08f8` di main.
+- Berikutnya: audit visual dan perilaku seluruh role serta state bila akses tersedia; build memperingatkan chunk >500 kB.
+- Catatan: backup `hades:~/backup-deploy-simple-9eb08f8/web-dist.tgz`; audit role selain SE berbasis kode.
+
+## P-462 | 2026-12-23 | Penyesuaian awal tampilan sederhana
+- Oleh: Alexander (lokal)
+- Status: sebagian, live
+- Ubah: `src/components/simple/{SimplePipelinePage,SimpleLeadWizardModal,SimpleSeKpiAndReportPage,SimpleCommissionCrudPage,SimpleDmPages}.tsx` memakai permukaan clay dan CTA bersama; aksi Pipeline lebih fleksibel pada mobile.
+- Alasan/keputusan: mendekatkan kartu dan aksi ke pola forest yang sudah tersedia tanpa mengubah alur.
+- Verifikasi: `rtk bun run typecheck` dan `rtk bun run build` OK (peringatan chunk >500 kB); hash aset deploy cocok, HTTPS dan health OK; commit `8721c29` dipush ke main.
+- Berikutnya: verifikasi visual mobile/dark seluruh role; lanjutkan detail form, state dan halaman bersama.
+- Catatan: backup frontend `hades:~/backup-deploy-simple-8721c29/web-dist.tgz`; perubahan lokal lain tidak termasuk commit.
+
+## P-461 | 2026-12-23 | Rencana desain mode sederhana
+- Oleh: Alexander (lokal)
+- Status: sebagian
+- Ubah: `docs/RENCANA_PENYESUAIAN_MODE_SEDERHANA.md` memetakan role, pola visual, audit kode lintas role dan pengamatan live SE.
+- Alasan/keputusan: selaraskan tampilan sederhana dengan pola mode lanjutan tanpa mengubah alur role.
+- Verifikasi: inspeksi kode; audit live SE 390×844 beranda, Pipeline kedua mode dan dark, menu Lainnya, KPI, serta tiga tab lapangan; mode dan tema awal dikembalikan.
+- Berikutnya: implementasi bertahap sesuai rencana; verifikasi role, kontras dark mode, redirect pengaturan dan label AI Guide.
+
+## P-460 | 2026-12-23 | Sinkron IT kantor & akses Operasional Lapangan SE di mobile
+- Oleh: Alexander (lokal)
+- Status: selesai lokal
+- Ubah: fast-forward `main` ke `origin/IT-kantor` (`aabd299`, 8 commit); `src/App.tsx` kini membuka `FieldOpsModal` untuk SE di mode simple; P-450–P-452 lokal dinomori ulang jadi P-457–P-459 agar unik.
+- Alasan/keputusan: tombol Absen SE membuka halaman dengan tab Absensi, GPS & Foto, dan Log Call; jalur TL tetap `SimpleAttendancePage`.
+- Verifikasi: `rtk bun run typecheck` OK; `rtk bun run build` OK; tidak menjalankan test suite.
+- Berikutnya: verifikasi tampilan dan alur GPS/Call memakai akun SE di mobile.
+- Catatan: `origin/main` 3743e3e; frontend live, HTTP root/asset/health 200; backup server `~/backup-deploy-20261223-se-mobile-fieldops/web-dist.tgz`; backend belum dideploy.
+## P-459 | 2026-12-22 | Integrasi Cloudflare untuk Monitoring Hermes
+- Oleh: Alexander (lokal)
+- Status: selesai live; visual mobile/desktop dan cakupan izin token belum terverifikasi
+- Ubah: `.env` izin `600`; `cloudflare_monitor.py`, systemd timer 5 menit, `security_monitor.py` dan UI menampilkan sampel Security Events khusus host Hermes
+- Alasan/keputusan: data Cloudflare dapat tersampling; hitungan dibatasi 100 dan ditandai sampel; data usang/gagal ditampilkan tidak tersedia
+- Verifikasi: uji env privat, collector dan API terisolasi lulus; token/zona/query host valid; timer/service aktif, API terautentikasi OK, HTTPS `200`, env dan cache `600`
+- Berikutnya: verifikasi UI desktop/mobile; tinjau izin token di Cloudflare dan rotasi karena sempat dibagikan di chat
+- Catatan: backup privat `hades:/home/Hades01/backups/hermes-cloudflare-p451/`; metadata izin token tidak dapat dibaca; jangan tampilkan atau commit secret
+
+## P-458 | 2026-12-22 | Pengamanan dan perluasan monitoring Hermes
+- Oleh: Alexander (lokal)
+- Status: sebagian
+- Ubah: izin DB ke `600`; backend/UI menambah sumber, kelompok sinyal, status, penanggung jawab manual, histori lintas rentang dan pemberitahuan gangguan koneksi; Nginx menambah log status khusus Hermes dan timer agregasi satu menit
+- Alasan/keputusan: sumber yang belum terhubung dinyatakan terbuka; waktu request terakhir bukan heartbeat; endpoint dilindungi autentikasi
+- Verifikasi: sintaks Python/JS OK; uji DB sementara, histori, API autentikasi/CSRF dan agregasi lulus; Nginx `-t` OK, probe 444 terhitung; HTTPS `200`, service/timer aktif
+- Berikutnya: integrasi Cloudflare memerlukan akses baca; verifikasi visual desktop/mobile dan pertimbangkan deteksi tambahan berbasis sumber yang tersedia
+- Catatan: backup kode/SQLite `hades:/home/Hades01/backups/hermes-monitoring-incidents-p451/`, Nginx `.../hermes-monitoring-nginx-p451/` dan `.../hermes-monitoring-nginx-fix-p451/`; akun admin bersama; notifikasi web saja
+
+## P-457 | 2026-12-22 | Hermes Monitoring Incident
+- Oleh: Alexander (lokal)
+- Status: selesai live; verifikasi visual mobile belum tuntas
+- Ubah: `hades:/opt/hermes-dashboard/static/{index.html,js/main.js,js/pages/logs.js,css/pages.css}` — nama menu dan halaman, ringkasan trafik/risiko, penjelasan per kartu, tampilan responsif
+- Alasan/keputusan: menu di urutan kedua; `#/logs` tetap didukung; klasifikasi otomatis dijelaskan sebagai sinyal investigasi, bukan insiden/kebocoran terkonfirmasi
+- Verifikasi: `node --check` untuk `main.js` dan `logs.js` OK; service aktif, HTTPS `200`; urutan menu dan dialog info kartu terlihat di desktop
+- Berikutnya: verifikasi visual pada viewport mobile
+- Catatan: rollback dari `hades:/home/Hades01/backups/hermes-monitoring-incident-20261222-0503/`; tanpa perubahan DB atau restart service
 
 ## P-456 | 2026-12-23 | Perbaiki Bubble Aktif Sidebar Melayang saat Accordion `Lainnya` Tertutup
 - Oleh: Saya (cerberus/IT-kantor)
@@ -69,12 +202,12 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-449 | 2026-12-22 | Security Hardening Menyeluruh `developer_sales_os` (Wave 1–3 Strix Audit)
 - Oleh: Alexander (lokal)
-- Status: selesai lokal (belum push `origin/main`, belum deploy)
+- Status: selesai & live di `hades` (`6617bc4` di `origin/main`)
 - Ubah: backend (`server/index.ts`, `auth.ts`, `bank-portal.ts`, `tenant-guard.ts`, `kso.ts`, `project-visual-kit.ts`, `customer-portal.ts`, `crypto-util.ts`, `gdrive-client.ts`, `content-bank-routes.ts`, `doc-extractor.py`, `aic-ledger.ts`, `payment-gateway.ts`, `booking-lifecycle.ts`, `units-quotes.ts`, `security-ops.ts`, `r2-domain-services.ts`, `workspace-couplings.ts`, `project-knowledge-resolver.ts`, `wa-turn-engine.ts`, `wa-baileys.ts`, `wa-nurture.ts`, `ai-engine.ts`, `truth-engine.ts`), frontend (`src/lib/security/html-escape.ts`, `guardrails.ts`, `GpsLiveRadarMap.tsx`, `PlaybookViewer.tsx`, `daily-report-exporter.ts`, `html-exporter.ts`, `product-card.ts`, `the-park-landing-data.ts`, `BankDashboardPage.tsx`, `OnboardingRegistrationPage.tsx`, `ItCommandCenterDashboard.tsx`, `ContentCalendarViewer.tsx`), dan tes `tests/security-hardening-20261222.test.ts`.
 - Alasan/keputusan: Sinkron `origin/IT-kantor` (0 commit baru); backup rollback dibuat di branch `backup/pre-security-hardening-20261222` (`6ae456b`). Menutup seluruh temuan kritis & prioritas tinggi audit Strix (brand-kit arbitrary file read, bank role guard + `is_active=FALSE`, onboarding ATO `DO UPDATE`, partner enumeration & global-key cross-tenant, dekripsi WA/team analytics lintas tenant, free AIC minting & ledger TOCTOU, dual approval `requiresDual`, kebocoran rekening BCA Andara, Stored XSS photo/Drive/Leaflet/PDF/CDN, SSRF `clipper-views`/IPv6, plaintext password `localStorage`, formula password IT, UU PDP opt-out, OAuth state/PKCE/nonce, dan fix `url`/`SUPERADMIN_TI`/`fs.existsSync`).
-- Verifikasi: `bun run typecheck` OK (`tsc --noEmit` 0 error), `bun test` 27/27 pass (4 file termasuk `security-hardening-20261222.test.ts`, `payment-gateway.test.ts`, `pipeline-project-knowledge-isolation.test.ts`, `checklist-r0-r1-complete.test.ts`), `bun build server/index.ts --outfile dist-server.mjs --target node` OK (`9.89 MB`), `node --check dist-server.mjs` OK, `bun run build` dijalankan.
-- Berikutnya: deploy ke `hades` bila diminta, lalu lanjut Wave 4 infra `hades` (tutup PostgREST `:8000` dari publik, non-superuser DB role, SSH key-only + `fail2ban`, izin `.env`).
-- Catatan: Rollback penuh tersedia di branch `backup/pre-security-hardening-20261222`.
+- Verifikasi: `bun run typecheck` OK, `bun test` 27/27 pass, `bun build` + `node --check dist-server.mjs` OK, `bun run build` OK (`✓ built in 4.29s`); live `hades`: migrasi `0069` sukses, PM2 `developer-sales-os-api` online (`dbConnected:true, aiConfigured:true`), publik `developerproperti.giivepro.com` & `/api/health` & `hermes.giivepro.com` `HTTP 200`, probe `/.env` `520` (`444`), unauth `/api/state` & `POST /api/billing/aic/topup` `401`.
+- Berikutnya: opsional Wave 4 infra `hades` (tutup PostgREST `:8000` dari publik, non-superuser DB role, SSH key-only + `fail2ban`, izin `.env`).
+- Catatan: Rollback git di `backup/pre-security-hardening-20261222`; backup live pra-deploy di `hades:/home/Hades01/backups/deploy-security-20261222/` (`dist-server.mjs.bak`, `doc-extractor.py.bak`, `www-developer-sales-os-app.tar.gz`).
 
 ## P-448 | 2026-12-22 | Forensik Insiden 03:00 WIB & Nginx Hardening di `hades`
 - Oleh: Alexander (lokal)

@@ -71,8 +71,8 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
           {/* Brand */}
           <a href="/" className="flex items-center gap-2.5 min-h-[44px] shrink-0">
-            <div className="size-8 rounded-lg bg-[#0B3D2E] text-[#C6F432] grid place-items-center font-display-v3 font-extrabold text-xs tracking-tight shrink-0">
-              GP
+            <div className="size-8 rounded-lg bg-[#0B3D2E] grid place-items-center shrink-0 overflow-hidden">
+              <img src="/brand/d-mark.svg" alt="" className="w-full h-full object-contain p-0.5" aria-hidden="true" />
             </div>
             <div className="flex items-baseline gap-2">
               <span className="font-display-v3 font-extrabold text-sm lg:text-base text-[#0B3D2E] tracking-tight whitespace-nowrap">
@@ -160,8 +160,8 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
       {/* ========================================================= */}
       <header className="flex sm:hidden sticky top-0 z-[1000] bg-white border-b border-[#CFE1D5] px-4 h-14 items-center justify-between gap-2">
         <a href="/" className="flex items-center gap-2 min-h-[44px] min-w-0">
-          <div className="size-8 rounded-lg bg-[#0B3D2E] text-[#C6F432] grid place-items-center font-display-v3 font-extrabold text-xs shrink-0">
-            GP
+          <div className="size-8 rounded-lg bg-[#0B3D2E] grid place-items-center shrink-0 overflow-hidden">
+            <img src="/brand/d-mark.svg" alt="" className="w-full h-full object-contain p-0.5" aria-hidden="true" />
           </div>
           <span className="font-display-v3 font-extrabold text-sm text-[#0B3D2E] truncate">
             Developer Sales OS

@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   ArrowRightLeft,
   CalendarCheck2,
@@ -13,7 +14,6 @@ import {
   Pencil,
   Phone,
   Plus,
-  RefreshCw,
   Search,
   ShieldAlert,
   Trash2,
@@ -66,7 +66,7 @@ const STAGE_META: { code: string; label: string; badgeClass: string }[] = [
   { code: 'CONTACTED', label: 'Sudah Dihubungi', badgeClass: 'bg-amber-100 text-amber-900 border-amber-300' },
   { code: 'QUALIFIED', label: 'Minat Serius', badgeClass: 'bg-indigo-100 text-indigo-900 border-indigo-300' },
   { code: 'VISIT_SCHEDULED', label: 'Jadwal Survei', badgeClass: 'bg-orange-100 text-orange-900 border-orange-300' },
-  { code: 'VISITED', label: 'Sudah Survei', badgeClass: 'bg-teal-100 text-teal-900 border-teal-300' },
+  { code: 'VISITED', label: 'Sudah Survei', badgeClass: 'bg-teal-100 text-teal-900 border-teal-300 dark:bg-teal-900 dark:text-teal-100 dark:border-teal-700' },
   { code: 'BOOKING', label: 'Booking Fee', badgeClass: 'bg-lime-100 text-olive border-lime-400' },
   { code: 'DP_KPR_PROCESS', label: 'Proses DP / KPR', badgeClass: 'bg-emerald-100 text-emerald-900 border-emerald-400' },
   { code: 'PPJB_AKAD', label: 'PPJB / Akad', badgeClass: 'bg-emerald-200 text-emerald-950 border-emerald-500' },
@@ -570,8 +570,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   }, [filteredLeads, todayIso, tomorrowIso]);
 
   return (
-    <div className="space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+    <div className="simple-pipeline space-y-5 pb-8">
+      <header className="se-clay-card simple-pipeline-surface rounded-[28px] p-5 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <p className="text-sm font-bold text-terracotta">
@@ -581,12 +581,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               Daftar Prospek ({filteredLeads.length})
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-stretch gap-2 sm:justify-end">
             {onOpenEscalation && ['SE', 'TL', 'SM', 'ADMIN', 'IT'].includes(role) && (
               <button
                 type="button"
                 onClick={onOpenEscalation}
-                className="min-h-[50px] px-4 rounded-xl border-2 border-amber-300 bg-amber-50 text-amber-800 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-amber-100 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl border border-amber-300 bg-amber-50 text-amber-800 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-amber-100 cursor-pointer whitespace-nowrap"
               >
                 <ShieldAlert className="size-4" aria-hidden="true" />
                 <span>Eskalasi</span>
@@ -596,7 +596,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <button
                 type="button"
                 onClick={onOpenExcelImport}
-                className="min-h-[50px] px-4 rounded-xl border-2 border-emerald-300 bg-emerald-50 text-[#0B3D2E] dark:text-emerald-200 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-emerald-100 cursor-pointer"
+                className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl border border-emerald-300 bg-emerald-50 text-[#0B3D2E] dark:text-emerald-200 text-sm font-extrabold inline-flex items-center justify-center gap-2 hover:bg-emerald-100 cursor-pointer whitespace-nowrap"
               >
                 <FileSpreadsheet className="size-4" aria-hidden="true" />
                 <span>Impor Excel</span>
@@ -605,31 +605,23 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             <button
               type="button"
               onClick={() => setShowAddModal(true)}
-              className="flex-1 sm:flex-none min-h-[50px] px-5 rounded-xl bg-terracotta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+              className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl se-clay-cta text-white text-sm whitespace-nowrap font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
             >
               <Plus className="size-5" aria-hidden="true" />
-              <span>Input Lead Baru</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => void loadLeads()}
-              aria-label="Muat ulang daftar pipeline"
-              className="min-h-[50px] min-w-[50px] rounded-xl border-2 border-warmborder bg-white text-espresso grid place-items-center hover:bg-sandstone shrink-0"
-            >
-              <RefreshCw className={`size-5 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+              <span>Tambah Lead</span>
             </button>
           </div>
         </div>
 
-        <div role="tablist" aria-label="Mode tampilan Pipeline" className="grid grid-cols-2 gap-2.5">
+        <div role="tablist" aria-label="Mode tampilan Pipeline" className="simple-pipeline-tabs grid grid-cols-2 gap-1.5 rounded-[20px] p-1.5">
           <button
             type="button"
             role="tab"
             aria-selected={activeTab === 'pipeline'}
             onClick={() => setActiveTab('pipeline')}
-            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold ${
+            className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold ${
               activeTab === 'pipeline'
-                ? 'border-terracotta bg-amber-50 text-terracotta'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
             }`}
           >
@@ -640,9 +632,9 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             role="tab"
             aria-selected={activeTab === 'followup'}
             onClick={() => setActiveTab('followup')}
-            className={`min-h-[48px] px-4 rounded-xl border-2 text-base font-extrabold inline-flex items-center justify-center gap-2 ${
+            className={`min-h-[48px] px-2 rounded-xl border-2 text-sm font-extrabold inline-flex items-center justify-center gap-2 ${
               activeTab === 'followup'
-                ? 'border-terracotta bg-amber-50 text-terracotta'
+                ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                 : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
             }`}
           >
@@ -709,7 +701,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             return (
               <article
                 key={lead.id}
-                className="bg-white border-2 border-warmborder rounded-2xl p-4 sm:p-5 space-y-3.5"
+                className="se-clay-card simple-pipeline-surface rounded-[26px] p-4 sm:p-5 space-y-3.5"
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
                   <div className="min-w-0">
@@ -728,11 +720,11 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+                <div className="simple-pipeline-actions grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
                   <button
                     type="button"
                     onClick={() => setDetailLead(lead)}
-                    className="min-h-[48px] px-3 rounded-xl border-2 border-terracotta bg-amber-50 text-terracotta text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-amber-100/70"
+                    className="min-h-[48px] px-3 rounded-xl border-2 border-emerald-600 bg-emerald-50 text-emerald-800 text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:bg-amber-100/70"
                   >
                     <Eye className="size-4 shrink-0" aria-hidden="true" />
                     <span>Detail</span>
@@ -779,28 +771,38 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             { title: 'Akan Datang', items: followupGroups.upcoming, urgent: false },
             { title: 'Belum Ada Tanggal Rencana', items: followupGroups.unscheduled, urgent: false },
           ].map((group) => (
-            <section key={group.title} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
-              <h2 className={`text-base font-extrabold ${group.urgent ? 'text-rose-800' : 'text-espresso'}`}>
-                {group.title} ({group.items.length})
-              </h2>
+            <section key={group.title} className="se-clay-card simple-pipeline-surface rounded-[26px] p-4 sm:p-5 space-y-4">
+              <div className="flex items-center gap-3">
+                <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${group.urgent ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
+                  <CalendarCheck2 className="size-5" aria-hidden="true" />
+                </span>
+                <h2 className={`min-w-0 flex-1 text-base font-extrabold leading-snug ${group.urgent ? 'text-rose-800' : 'text-espresso'}`}>
+                  {group.title}
+                </h2>
+                <span className="grid min-w-8 h-8 place-items-center rounded-full bg-white/75 px-2 text-sm font-extrabold text-espresso dark:bg-white/10" aria-label={`${group.items.length} prospek`}>
+                  {group.items.length}
+                </span>
+              </div>
               {group.items.length === 0 ? (
                 <p className="text-sm text-warmmuted">Tidak ada daftar di kelompok ini.</p>
               ) : (
-                <ul className="divide-y divide-warmborder">
+                <ul className="space-y-2.5">
                   {group.items.map((lead) => (
-                    <li key={lead.id} className="py-3 first:pt-0 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <li key={lead.id} className="se-clay-tile rounded-[20px] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="min-w-0">
                         <p className="text-base font-bold text-espresso">{formatLeadDisplayLabel(lead)}</p>
-                        <p className="text-sm text-warmmuted mt-0.5">
-                          Rencana: {lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : 'Belum dijadwalkan'} ·{' '}
-                          {getStageMeta(lead.stage).label}
+                        <p className="text-sm text-warmmuted mt-1 leading-snug">
+                          {lead.next_action_date ? `Rencana: ${String(lead.next_action_date).slice(0, 10)}` : 'Belum dijadwalkan'}
                         </p>
+                        <span className={`inline-flex mt-2 rounded-full border px-2.5 py-1 text-xs font-bold ${getStageMeta(lead.stage).badgeClass}`}>
+                          {getStageMeta(lead.stage).label}
+                        </span>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
+                      <div className="simple-pipeline-actions grid grid-cols-2 sm:flex gap-2 shrink-0">
                         <button
                           type="button"
                           onClick={() => setDetailLead(lead)}
-                          className="min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-espresso text-sm font-bold hover:bg-sandstone"
+                          className="min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-white text-espresso text-sm font-bold hover:bg-sandstone"
                         >
                           Detail
                         </button>
@@ -808,7 +810,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                           type="button"
                           disabled={updatingId === lead.id}
                           onClick={() => void handleCompleteFollowup(lead)}
-                          className="min-h-[48px] px-4 rounded-xl bg-olive text-white text-sm font-extrabold inline-flex items-center gap-1.5 hover:opacity-95 disabled:opacity-50"
+                          className="min-h-[44px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 hover:opacity-95 disabled:opacity-50"
                         >
                           <CheckCircle2 className="size-4" aria-hidden="true" />
                           <span>{updatingId === lead.id ? 'Menyimpan...' : 'Selesai'}</span>
@@ -824,7 +826,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
       )}
 
       {/* MODAL DETAIL LEAD (Data Real & Lengkap + Aksi Edit & Hapus) */}
-      {detailLead && (
+      {detailLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -833,7 +836,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           onClick={() => setDetailLead(null)}
         >
           <div
-            className="w-full max-w-lg bg-white rounded-3xl border-2 border-warmborder max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
+            className="w-full max-w-lg se-clay-card rounded-[28px] max-h-[90dvh] overflow-y-auto p-5 sm:p-6 space-y-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -909,7 +912,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <button
                 type="button"
                 onClick={() => openEditModal(detailLead)}
-                className="min-h-[50px] px-4 rounded-xl bg-terracotta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+                className="min-h-[50px] px-4 rounded-xl se-clay-cta text-white text-base font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
               >
                 <Pencil className="size-4" aria-hidden="true" />
                 <span>Edit Lead</span>
@@ -958,10 +961,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       {/* MODAL EDIT LEAD */}
-      {editingLead && (
+      {editingLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -971,7 +976,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
         >
           <form
             onSubmit={handleSaveEdit}
-            className="w-full max-w-lg bg-white rounded-3xl border-2 border-warmborder max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
+            className="w-full max-w-lg se-clay-card rounded-[28px] max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -1164,17 +1169,19 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <button
                 type="submit"
                 disabled={updatingId === editingLead.id}
-                className="flex-1 min-h-[52px] px-5 rounded-2xl bg-terracotta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50 cursor-pointer"
+                className="flex-1 min-h-[52px] px-5 rounded-2xl se-clay-cta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50 cursor-pointer"
               >
                 {updatingId === editingLead.id ? 'Menyimpan...' : 'Simpan Perubahan'}
               </button>
             </div>
           </form>
         </div>
+        </div>, document.body
       )}
 
       {/* MODAL KONFIRMASI HAPUS LEAD */}
-      {confirmDeleteLead && (
+      {confirmDeleteLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -1209,10 +1216,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       {/* MODAL PINDAH TAHAP */}
-      {movingLead && (
+      {movingLead && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -1221,7 +1230,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           onClick={() => setMovingLead(null)}
         >
           <div
-            className="w-full max-w-md bg-white rounded-3xl border-2 border-warmborder max-h-[85dvh] overflow-y-auto p-5 space-y-4"
+            className="w-full max-w-md se-clay-card rounded-[28px] max-h-[85dvh] overflow-y-auto p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-2">
@@ -1252,7 +1261,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                     onClick={() => void handleChangeStage(movingLead, s.code)}
                     className={`w-full min-h-[50px] px-4 rounded-xl border-2 text-left text-base font-extrabold flex items-center justify-between ${
                       isCurrent
-                        ? 'border-terracotta bg-amber-50 text-terracotta'
+                        ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                         : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                     }`}
                   >
@@ -1264,6 +1273,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             </div>
           </div>
         </div>
+        </div>, document.body
       )}
 
       <SimpleLeadWizardModal

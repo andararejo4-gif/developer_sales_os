@@ -318,15 +318,16 @@ async def _run(job):
     plan = job['plan']
     directory = _directory(job['id'])
     tts_model = plan.get('ttsModel') or voice.MODEL
+    tts_voice = voice.voice_for(tts_model)
     job['state'] = 'running'
-    job['tts'] = {'model': tts_model, 'voice': voice.VOICE}
-    job['message'] = 'Membuat narasi Aoede sebelum render Flow.'
+    job['tts'] = {'model': tts_model, 'voice': tts_voice}
+    job['message'] = f'Membuat narasi {tts_voice} sebelum render Flow.'
     _save(job)
     audio = []
     total = 0
     for index, scene in enumerate(plan['scenes']):
         _check_pause()
-        _update(job, index, 'running', f'Membuat narasi {voice.VOICE} ({tts_model}).')
+        _update(job, index, 'running', f'Membuat narasi {tts_voice} ({tts_model}).')
         narration = await voice.generate_narration(scene['narration'], model=tts_model)
         path = composer._input_file(narration['audio_path'])
         duration = await asyncio.to_thread(composer._wav_duration, path)
@@ -467,7 +468,8 @@ async def start(plan, confirm_paid):
         job_id = uuid.uuid4().hex
         _directory(job_id).mkdir(mode=0o700)
         job = {'id': job_id, 'state': 'queued', 'message': 'Produksi dalam antrean.', 'plan': clean,
-               'tts': {'model': clean.get('ttsModel') or voice.MODEL, 'voice': voice.VOICE},
+               'tts': {'model': clean.get('ttsModel') or voice.MODEL,
+                       'voice': voice.voice_for(clean.get('ttsModel') or voice.MODEL)},
                'scenes': [{'index': i + 1, 'state': 'queued', 'message': 'Menunggu produksi.'} for i in range(len(clean['scenes']))]}
         _save(job)
         thread = threading.Thread(target=_worker, args=(job, handle), daemon=True)

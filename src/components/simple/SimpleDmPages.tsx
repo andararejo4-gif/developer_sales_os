@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   CheckCircle2,
   Download,
@@ -61,7 +62,7 @@ export const SimpleDmSocialAnalyticsPage: React.FC<SimpleDmSocialAnalyticsProps>
 
   return (
     <div className="space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <header className="se-clay-card rounded-[24px] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <p className="text-sm font-bold text-terracotta">Digital Marketing</p>
           <h1 className="text-2xl font-extrabold text-espresso mt-0.5">Analitik Sosmed</h1>
@@ -71,7 +72,7 @@ export const SimpleDmSocialAnalyticsPage: React.FC<SimpleDmSocialAnalyticsProps>
           <button
             type="button"
             onClick={onGoToBank}
-            className="min-h-[48px] px-4 rounded-xl bg-terracotta text-white text-sm font-extrabold inline-flex items-center gap-2"
+            className="min-h-[48px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold inline-flex items-center gap-2"
           >
             <FolderOpen className="size-4" aria-hidden="true" />
             <span>Buka Bank Konten</span>
@@ -97,7 +98,7 @@ export const SimpleDmSocialAnalyticsPage: React.FC<SimpleDmSocialAnalyticsProps>
           </div>
         ) : (
           tasks.map((t) => (
-            <div key={t.id} className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-1.5">
+            <div key={t.id} className="se-clay-card rounded-[24px] p-5 space-y-1.5">
               <div className="flex items-center gap-2 text-terracotta">
                 <TrendingUp className="size-4 shrink-0" aria-hidden="true" />
                 <p className="text-sm font-extrabold">{t.title}</p>
@@ -109,7 +110,7 @@ export const SimpleDmSocialAnalyticsPage: React.FC<SimpleDmSocialAnalyticsProps>
         )}
       </section>
 
-      <section className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+      <section className="se-clay-card rounded-[24px] p-5 space-y-3">
         <h2 className="text-base font-extrabold text-espresso">Akun Sosmed Terhubung ({accounts.length})</h2>
         {accounts.length === 0 ? (
           <p className="text-base text-warmmuted">
@@ -308,7 +309,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
 
   return (
     <div className="space-y-5 pb-8">
-      <header className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-4">
+      <header className="se-clay-card rounded-[24px] p-5 space-y-4">
         <div>
           <p className="text-sm font-bold text-terracotta">Digital Marketing</p>
           <h1 className="text-2xl font-extrabold text-espresso mt-0.5">Bank Konten ({files.length})</h1>
@@ -325,7 +326,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
                 onClick={() => setCategory(cat)}
                 className={`min-h-[44px] px-3.5 rounded-xl border-2 text-sm font-bold ${
                   category === cat
-                    ? 'border-terracotta bg-amber-50 text-terracotta'
+                    ? 'border-emerald-600 bg-emerald-50 text-emerald-800'
                     : 'border-warmborder bg-white text-espresso hover:bg-sandstone'
                 }`}
               >
@@ -357,7 +358,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
 
       {/* Indikator Progres Multi-File Upload */}
       {queue.length > 0 && (
-        <section aria-label="Progres Unggah Berkas" className="bg-white border-2 border-warmborder rounded-2xl p-5 space-y-3">
+        <section aria-label="Progres Unggah Berkas" className="se-clay-card rounded-[24px] p-5 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-extrabold text-espresso">
               Progres Unggah: {doneCount} dari {totalQueue} berkas selesai ({overallPct}%)
@@ -427,7 +428,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
           {files.map((f) => {
             const isImage = String(f.mime_type || '').startsWith('image/');
             return (
-              <article key={f.id} className="bg-white border-2 border-warmborder rounded-2xl overflow-hidden flex flex-col">
+              <article key={f.id} className="se-clay-card rounded-[24px] overflow-hidden flex flex-col">
                 <div className="aspect-video bg-sandstone grid place-items-center overflow-hidden">
                   {isImage && f.public_url ? (
                     <img src={f.public_url} alt={f.file_name} className="size-full object-cover" />
@@ -484,7 +485,8 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
         </div>
       )}
 
-      {editingFile && (
+      {editingFile && createPortal(
+        <div className="forest-role-theme">
         <div
           role="dialog"
           aria-modal="true"
@@ -494,7 +496,7 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
         >
           <form
             onSubmit={handleSaveEditFile}
-            className="w-full max-w-md bg-white rounded-3xl border-2 border-warmborder p-5 space-y-4"
+            className="w-full max-w-md se-clay-card rounded-[28px] max-h-[90dvh] overflow-y-auto p-5 space-y-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between">
@@ -548,13 +550,14 @@ export const SimpleDmContentBankPage: React.FC<{ projectId: string; projectName:
               </button>
               <button
                 type="submit"
-                className="flex-1 min-h-[48px] px-4 rounded-xl bg-terracotta text-white text-sm font-extrabold"
+                className="flex-1 min-h-[48px] px-4 rounded-xl se-clay-cta text-white text-sm font-extrabold"
               >
                 Simpan Perubahan
               </button>
             </div>
           </form>
         </div>
+        </div>, document.body
       )}
     </div>
   );

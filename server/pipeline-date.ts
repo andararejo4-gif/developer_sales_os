@@ -1,0 +1,6 @@
+/** Tanggal DATE PostgreSQL dalam format ISO tanpa waktu. */
+export function isValidPipelineDate(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000-')) return false;
+  const timestamp = Date.parse(`${value}T00:00:00Z`);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}

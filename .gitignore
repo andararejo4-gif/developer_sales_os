@@ -14,3 +14,4 @@ android/build
 android/app/build
 android/app/src/main/assets/public
 android/capacitor-cordova-android-plugins/build
+docs/DATABASE_INTEGRATION_GUIDE.md

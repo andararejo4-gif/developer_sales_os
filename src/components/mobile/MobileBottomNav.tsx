@@ -240,11 +240,14 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       : navItems.length === 4
       ? 'grid-cols-4'
       : 'grid-cols-5';
-  const activeIndex = navItems.findIndex((item) =>
+  const matchedIndex = navItems.findIndex((item) =>
     item.id === 'lainnya'
       ? isMoreOpen || isOtherViewActive
       : !isMoreOpen && !isOtherViewActive && activeTab === item.id
   );
+  const activeIndex = matchedIndex >= 0 || !simpleMode
+    ? matchedIndex
+    : navItems.findIndex((item) => item.id === 'lainnya');
   const centerIndex = navItems.length === 5 ? 2 : -1;
   const hasCenterHighlight = centerIndex >= 0 && navItems[centerIndex]?.id === 'pipeline';
   const isCenterActive = hasCenterHighlight && activeIndex === centerIndex;

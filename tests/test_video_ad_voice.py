@@ -30,9 +30,10 @@ class FakeResponse:
         return False
 
 
-def audio_payload():
-    data = base64.b64encode(WAV_HEADER).decode('ascii')
-    return {'candidates': [{'content': {'parts': [{'inlineData': {'mimeType': 'audio/wav', 'data': data}}]}}]}
+def audio_payload(mime='audio/wav', data=None):
+    if data is None:
+        data = base64.b64encode(WAV_HEADER).decode('ascii')
+    return {'candidates': [{'content': {'parts': [{'inlineData': {'mimeType': mime, 'data': data}}]}}]}
 
 
 class VoiceTest(unittest.TestCase):
@@ -65,6 +66,26 @@ class VoiceTest(unittest.TestCase):
         self.assertEqual(len(requests), 1)
         self.assertIn('gemini-3.8-flash-tts', requests[0])
         self.assertNotIn('lite', requests[0])
+
+    def test_transient_rate_limit_retries_same_model_instead_of_quota_error(self):
+        calls = []
+        sleeps = []
+        rpm_body = json.dumps({'error': {
+            'message': 'Quota exceeded for metric: generativelanguage.googleapis.com/generate_content_free_tier_requests',
+            'details': [{'@type': 'type.googleapis.com/google.rpc.RetryInfo', 'retryDelay': '7s'}],
+        }}).encode('utf-8')
+        def flaky(request, timeout=90):
+            calls.append(request.full_url)
+            if len(calls) == 1:
+                raise urllib.error.HTTPError(request.full_url, 429, 'Too Many Requests', {}, io.BytesIO(rpm_body))
+            return FakeResponse(audio_payload())
+        with patch.object(voice.urllib.request, 'urlopen', side_effect=flaky), \
+             patch.object(voice.time, 'sleep', side_effect=sleeps.append):
+            result = asyncio.run(voice.generate_narration('Pulang terasa tenang.', model='gemini-3.8-flash-lite-tts'))
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(result['model'], 'gemini-3.8-flash-lite-tts')
+        self.assertFalse(result['cached'])
+        self.assertEqual(sleeps, [7.0])
 
     def test_cache_is_profiled_by_model_voice_style_and_ignores_legacy(self):
         calls = []
@@ -109,6 +130,60 @@ class VoiceTest(unittest.TestCase):
             meta = json.loads((Path(item['audio_path']).parent / 'meta.json').read_text(encoding='utf-8'))
             self.assertEqual(meta['model'], 'gemini-3.8-flash-lite-tts')
             self.assertEqual(meta['voice'], 'Aoede')
+
+    def test_preview_model_allowed_and_profiled(self):
+        calls = []
+        def ok(request, timeout=90):
+            calls.append((request.full_url, json.loads(request.data.decode('utf-8'))))
+            return FakeResponse(audio_payload())
+        with patch.object(voice.urllib.request, 'urlopen', side_effect=ok):
+            result = asyncio.run(voice.generate_narration(
+                'Pulang terasa tenang.', model='gemini-3.1-flash-tts-preview'))
+        self.assertEqual(len(calls), 1)
+        self.assertIn('gemini-3.1-flash-tts-preview', calls[0][0])
+        self.assertNotIn('speech_metadata', calls[0][1]['contents'][0]['parts'][0])
+        self.assertEqual(result['model'], 'gemini-3.1-flash-tts-preview')
+        meta = json.loads((Path(result['audio_path']).parent / 'meta.json').read_text(encoding='utf-8'))
+        self.assertEqual(meta['model'], 'gemini-3.1-flash-tts-preview')
+
+    def test_pcm_response_converted_to_wav(self):
+        pcm = base64.b64encode(b'\x00\x01' * 100).decode('ascii')
+        def fake_run(command, **kwargs):
+            Path(command[-1]).write_bytes(WAV_HEADER + b'data')
+            return type('Result', (), {'returncode': 0, 'stdout': b''})()
+        with patch.object(voice.urllib.request, 'urlopen',
+                          return_value=FakeResponse(audio_payload('audio/L16;codec=pcm;rate=24000', pcm))), \
+             patch.object(voice.subprocess, 'run', side_effect=fake_run) as run:
+            result = asyncio.run(voice.generate_narration('Pulang terasa tenang.', model='gemini-3.1-flash-tts-preview'))
+        self.assertEqual(result['model'], 'gemini-3.1-flash-tts-preview')
+        command = run.call_args.args[0]
+        self.assertIn('24000', command)
+        self.assertIn('pipe:0', command)
+        self.assertEqual(command[command.index('pipe:0') - 1], '-i')
+        self.assertTrue(Path(result['audio_path']).read_bytes().startswith(b'RIFF'))
+
+    def test_edge_tts_free_model_uses_own_voice_and_cache(self):
+        commands = []
+        def fake_run(command, **kwargs):
+            commands.append(command)
+            if 'edge_tts' in command:
+                Path(command[command.index('--write-media') + 1]).write_bytes(b'ID3fake')
+            else:
+                Path(command[-1]).write_bytes(WAV_HEADER + b'data')
+            return type('Result', (), {'returncode': 0, 'stdout': b''})()
+        with patch.object(voice.subprocess, 'run', side_effect=fake_run):
+            first = asyncio.run(voice.generate_narration('Pulang terasa tenang.', model='edge-tts'))
+            again = asyncio.run(voice.generate_narration('Pulang terasa tenang.', model='edge-tts'))
+        self.assertEqual(first['model'], 'edge-tts')
+        self.assertEqual(first['voice'], 'id-ID-GadisNeural')
+        self.assertFalse(first['cached'])
+        self.assertTrue(again['cached'])
+        self.assertEqual(len(commands), 2)
+        self.assertIn('--voice', commands[0])
+        self.assertIn('id-ID-GadisNeural', commands[0])
+        self.assertIn('--rate=-8%', commands[0])
+        with self.assertRaises(ValueError):
+            asyncio.run(voice.generate_narration('Pulang terasa tenang.', model='edge-tts', voice='Aoede'))
 
     def test_silent_audio_and_unknown_model_rejected(self):
         with patch.object(voice, '_loudness', return_value={'mean_db': -91.0, 'max_db': -91.0}), \

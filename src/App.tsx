@@ -1042,6 +1042,8 @@ export default function App() {
     typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') || '' : ''
   );
   const [uxPrefs, setUxPrefs] = useState<UxPrefs>(() => loadUxPrefs());
+  const [uxPrefsReady, setUxPrefsReady] = useState(false);
+  const uxPrefsChangedRef = useRef(false);
   const [showSuperadminModal, setShowSuperadminModal] = useState<boolean>(false);
 
   // Common UI states
@@ -1320,7 +1322,9 @@ export default function App() {
   useEffect(() => {
     let alive = true;
     void fetchUxPrefs().then((remote) => {
-      if (alive && remote) setUxPrefs(remote);
+      if (!alive) return;
+      if (remote && !uxPrefsChangedRef.current) setUxPrefs(remote);
+      setUxPrefsReady(true);
     });
     return () => {
       alive = false;
@@ -1335,7 +1339,7 @@ export default function App() {
       /^\/(daftar|checkout|p|login|portal|bank|privacy-policy|kebijakan-privasi|terms|terms-of-service|terms-and-conditions|syarat-ketentuan)(\/|$)/.test(
         window.location.pathname
       );
-    if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
+    if (!uxPrefsReady || !authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (!simpleLayoutActive) return;
     if ((role === 'LANDOWNER' || role === 'DIGITAL_MARKETING') && activeView === 'today') {
       setActiveView('dashboard');
@@ -1347,7 +1351,7 @@ export default function App() {
       setActiveView('today');
       navigateToView('today');
     }
-  }, [simpleLayoutActive, activeView, role, authSession, viewMode]);
+  }, [uxPrefsReady, simpleLayoutActive, activeView, role, authSession, viewMode]);
 
   // Peran di luar cakupan (mitra, pemilik lahan, dll) tetap memakai dashboard lama.
   useEffect(() => {
@@ -1356,13 +1360,13 @@ export default function App() {
       /^\/(daftar|checkout|p|login|portal|bank|privacy-policy|kebijakan-privasi|terms|terms-of-service|terms-and-conditions|syarat-ketentuan)(\/|$)/.test(
         window.location.pathname
       );
-    if (!authSession || viewMode === 'homepage' || isStandalonePublic) return;
+    if (!uxPrefsReady || !authSession || viewMode === 'homepage' || isStandalonePublic) return;
     if (simpleLayoutActive) return;
     if (['today', 'guide', 'product', 'files', 'settings'].includes(activeView)) {
       setActiveView('dashboard');
       navigateToView('dashboard');
     }
-  }, [simpleLayoutActive, activeView, authSession, viewMode]);
+  }, [uxPrefsReady, simpleLayoutActive, activeView, authSession, viewMode]);
 
   useEffect(() => {
     saveUnitsForProject(activeProjectId, units);
@@ -1991,6 +1995,7 @@ export default function App() {
   };
 
   const handleUxModeChange = (mode: UxMode) => {
+    uxPrefsChangedRef.current = true;
     const next = { ...uxPrefs, mode };
     setUxPrefs(next);
     void persistUxPrefs(next);
@@ -1998,6 +2003,7 @@ export default function App() {
   };
 
   const handleToggleSetupStep = (stepId: SetupStepId, done: boolean) => {
+    uxPrefsChangedRef.current = true;
     const next = { ...uxPrefs, setup: { ...uxPrefs.setup, [stepId]: done } };
     setUxPrefs(next);
     void persistUxPrefs(next);
@@ -3012,8 +3018,8 @@ export default function App() {
         <div className="shrink-0 pt-4 pb-3 px-4 border-b border-emerald-900/10 dark:border-emerald-300/15 min-h-0">
           {/* Logo & OS Header — locked to left spine */}
           <div className="flex items-center pb-3 border-b border-emerald-900/10 dark:border-emerald-300/15">
-            <div className="size-11 rounded-full grid place-items-center font-extrabold text-sm shrink-0 glassy-clay-orb">
-              OS
+            <div className="size-11 rounded-full grid place-items-center shrink-0 overflow-hidden glassy-clay-orb">
+              <img src="/brand/d-mark.svg" alt="" className="w-full h-full object-contain p-1" aria-hidden="true" />
             </div>
             <div className="min-w-0 pl-3 glassy-inline-label">
               <p className="font-extrabold text-sm tracking-tight text-espresso truncate">Developer Sales OS</p>
@@ -3853,7 +3859,7 @@ export default function App() {
           )}
 
           {activeView === 'lapangan' &&
-            (simpleLayoutActive && ['SE', 'TL'].includes(role) ? (
+            (simpleLayoutActive && role === 'TL' ? (
               <SimpleAttendancePage
                 projectId={activeProject.id}
                 projectName={activeProject.nama}
@@ -7178,7 +7184,11 @@ export default function App() {
               ? activeView === 'kalender'
                 ? 'kalender'
                 : 'dashboard'
-              : role === 'SE' || role === 'TL'
+              : role === 'SE'
+              ? activeView === 'today' || activeView === 'rute' || activeView === 'lapangan' || activeView === 'pipeline'
+                ? activeView
+                : 'lainnya'
+              : role === 'TL'
               ? activeView === 'today' || activeView === 'lapangan' || activeView === 'pipeline' || activeView === 'kinerja_se'
                 ? activeView
                 : 'lainnya'
@@ -7190,6 +7200,8 @@ export default function App() {
               ? activeView === 'dashboard' || activeView === 'org_users' || activeView === 'unit_park'
                 ? activeView
                 : 'lainnya'
+              : role === 'LANDOWNER' && activeView === 'dashboard'
+              ? 'today'
               : activeView === 'today' || activeView === 'pipeline' || activeView === 'kb' || activeView === 'pricelist' || activeView === 'surat_cinta'
               ? activeView
               : 'lainnya'
@@ -7240,10 +7252,14 @@ export default function App() {
           simpleLayoutActive
             ? role === 'DIGITAL_MARKETING'
               ? false
-              : role === 'SE' || role === 'TL'
+              : role === 'SE'
+              ? !['today', 'rute', 'lapangan', 'pipeline'].includes(activeView)
+              : role === 'TL'
               ? !['today', 'lapangan', 'pipeline', 'kinerja_se'].includes(activeView)
               : role === 'SM'
               ? !['today', 'kinerja_se', 'komisi', 'pipeline'].includes(activeView)
+              : role === 'LANDOWNER' && activeView === 'dashboard'
+              ? false
               : !['today', 'pipeline', 'kb', 'pricelist', 'surat_cinta'].includes(activeView)
             : role === 'SUPERADMIN_IT'
             ? activeView !== 'dashboard' && activeView !== 'org_users'
