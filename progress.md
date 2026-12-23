@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-493 | 2026-12-23 | Deploy branch IT-kantor ke production (web + API)
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `/var/www/developer-sales-os` (`index.html`, `assets` hasil build `index-U8j3MSLH.js`, `sw.js`, `workbox-5910460b.js`, `manifest.webmanifest`) dan `/home/Hades01/developer-sales-os-api/dist-server.mjs`; restart PM2 `developer-sales-os-api`
+- Alasan/keputusan: lanjutkan next move setelah push branch: fitur Tanggal Follow Up, Kode SE Pembina wajib, kartu Tim & Kode SE, laporan harian TL ikut live
+- Verifikasi: `rtk bun run build` OK; `rtk bun test tests/pipeline-date.test.ts tests/daily-report-se-sm.test.ts tests/se-lead-followup.test.ts tests/sm-se-kpi-tenant-isolation.test.ts` 13 pass; `bun test` penuh 484 pass/5 fail/1 error (isu lama/backup); `api_health=200`, web=200, asset baru=200; marker fitur ada di bundle; DB prod sudah sinkron (Salman SE, 6 lead, fikaaal tidak ada)
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backup-deploy-20261223-175150/` (`web-core.tgz`, `dist-server.mjs.bak`)
+
 ## P-492 | 2026-12-23 | Tarik DB server baru ke lokal + terapkan perubahan Salman/fikaaal/6 lead ke production
 - Oleh: Alexander (lokal)
 - Status: selesai
