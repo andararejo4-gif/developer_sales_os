@@ -88,6 +88,7 @@ export interface PipelineLeadRecord {
   dp_or_sp3k_verified: boolean;
   sales_notes: string;
   next_action: string;
+  next_action_date?: string | null;
   lead_origin?: 'MANUAL' | 'WA_BAILEYS';
   project_id?: string | null;
   project_name?: string | null;
@@ -513,6 +514,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [formNotes, setFormNotes] = useState(() =>
     loadPersistedState(`devos_pl_notes_${user.email}`, '')
   );
+  const [formFollowUpDate, setFormFollowUpDate] = useState(() =>
+    loadPersistedState(`devos_pl_fu_date_${user.email}`, '')
+  );
   const [isRecordingNotes, setIsRecordingNotes] = useState(false);
   const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
   const [leadReportCopied, setLeadReportCopied] = useState(false);
@@ -682,6 +686,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     savePersistedState(`devos_pl_bt_cus_${user.email}`, formBantTCustomText);
     savePersistedState(`devos_pl_bt_sc_${user.email}`, formBantTCustomScore);
     savePersistedState(`devos_pl_notes_${user.email}`, formNotes);
+    savePersistedState(`devos_pl_fu_date_${user.email}`, formFollowUpDate);
     savePersistedState(`devos_pl_drafts_${user.email}`, customDrafts);
   }, [
     user.email,
@@ -716,6 +721,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     formBantTCustomText,
     formBantTCustomScore,
     formNotes,
+    formFollowUpDate,
     customDrafts,
   ]);
 
@@ -911,6 +917,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     setFormBantTCustomText('');
     setFormBantTCustomScore(1);
     setFormNotes('');
+    setFormFollowUpDate('');
     setShowPersonaDrawer(false);
   };
 
@@ -960,6 +967,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     setFormBantNSelect(String(lead.bant_n));
     setFormBantTSelect(String(lead.bant_t));
     setFormNotes(lead.sales_notes);
+    setFormFollowUpDate(lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : '');
     setIsLeadFormOpen(true);
   };
 
@@ -1026,6 +1034,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         bantN: effectiveBantN,
         bantT: effectiveBantT,
         salesNotes: enrichedNotes,
+        nextActionDate: formFollowUpDate || null,
         reanalyze: true,
       };
 
@@ -1825,6 +1834,19 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             onChange={(e) => setFormNotes(e.target.value)}
             placeholder="Contoh: Pasangan keluarga muda ASN & swasta (penghasilan gabungan Rp18 jt/bln), saat ini mengontrak di Sukoharjo. Mencari rumah 3 kamar tipe Gold, tertarik Nagoya B.02 Rp650 jt dengan KPR, berencana survei Sabtu pagi bersama istri."
             className="w-full min-h-[112px] resize-y p-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none leading-relaxed"
+          />
+        </div>
+
+        <div className="max-w-xs">
+          <label htmlFor="lead-follow-up-date" className="block text-xs font-bold text-espresso mb-1.5">
+            Tanggal Follow Up
+          </label>
+          <input
+            id="lead-follow-up-date"
+            type="date"
+            value={formFollowUpDate}
+            onChange={(e) => setFormFollowUpDate(e.target.value)}
+            className="w-full min-h-[44px] px-3 rounded-xl border border-warmborder text-xs focus:border-terracotta focus:outline-none"
           />
         </div>
 

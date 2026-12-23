@@ -790,14 +790,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                 <div>
                   <label htmlFor="partner-se-code" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
-                    Kode SE Pembina (opsional)
+                    Kode SE Pembina
                   </label>
                   <input
                     id="partner-se-code"
                     type="text"
                     value={partnerSeCode}
                     onChange={(e) => setPartnerSeCode(e.target.value.toUpperCase())}
-                    placeholder="Contoh: SE-55201A (kosongkan jika belum ada)"
+                    placeholder="Contoh: SE-55201A (dari SE pembina Anda)"
+                    required
                     className="auth-clay-input w-full min-h-[50px] px-4 font-mono text-[15px]"
                   />
                 </div>

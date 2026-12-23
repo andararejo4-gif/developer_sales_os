@@ -18,6 +18,7 @@ import type { DashboardView } from '../../lib/navigation/router';
 import { plainRole } from '../../lib/ux/labels';
 import { formatLeadDisplayLabel } from '../../lib/pipeline/lead-label';
 import { PageEmptyState, PageErrorState } from '../ui/PageStateView';
+import { OrgTeamCodeCard } from '../OrgTeamCodeCard';
 import { usePageLoading } from '../ui/WorkspaceLoading';
 import { TaskCard, type TaskTone } from './TaskCard';
 
@@ -1031,6 +1032,10 @@ export function TodayPage({
               </div>
             </section>
           </div>
+        </div>
+
+        <div className="mt-4 md:mt-6">
+          <OrgTeamCodeCard role="SE" collapsible />
         </div>
       </div>
     );

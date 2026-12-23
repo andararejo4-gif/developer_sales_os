@@ -3,6 +3,45 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-484 | 2026-12-23 | Hapus akun fikaaal, Salman jadi SE, TL tanpa laporan diri sendiri
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum diterapkan di production)
+- Ubah: DB lokal app_users aweabece@gmail.com role TL->SE (kode 011, 6 lead tetap); akun fikaaal@developersalesos.com sudah tidak ada saat dihapus; `server/index.ts` daily-report TL kembali hanya SE binaan (tanpa diri sendiri)
+- Verifikasi: `rtk bun run typecheck`; SELECT role Salman = SE
+- Berikutnya: terapkan hapus fikaaal & role Salman di production bila diminta
+
+## P-483 | 2026-12-23 | Cegah data bocor antar developer + Laporan TL = diri sendiri & tim
+- Oleh: Alexander (lokal)
+- Status: sebagian (lokal; akun fikaaal@developersalesos.com belum dipindah, menunggu keputusan)
+- Ubah: `server/auth.ts` (registerPartnerAccount tidak lagi default ke tenant andara_rejo_makmur; Kode SE wajib), `LoginPage.tsx`/`LoginModal.tsx` (label wajib), `server/index.ts` (daily-report TL = dirinya + SE dengan team_leader_email=TL); DB lokal nefa.team_leader_email=aweabece@gmail.com
+- Alasan/keputusan: fikaaal tercatat di tenant andara_rejo_makmur (data, bukan query lintas tenant); Salman TL tim: nefa, arendaaji, ahlulkarim72, taufikaretno
+- Verifikasi: `rtk bun run typecheck`; SELECT tim TL OK
+- Berikutnya: putuskan nasib akun fikaaal; samakan team_leader_email di production
+
+## P-482 | 2026-12-23 | Lead Salman (TL) + Laporan Harian di Dashboard TL
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum push/deploy)
+- Ubah: DB lokal `pipeline_leads` +6 lead (owner aweabece@gmail.com / Salman TL, proyek griya-andara-jomboran-klaten, sumber Sosial Media, tgl 13 Des); `src/App.tsx` (SmDailyReportPanel di dashboard TL); `server/index.ts` (daily-report untuk TL hanya SE binaan team_leader_email)
+- Alasan/keputusan: 3 nama '-' diberi nama Prospek <4 digit akhir>; nomor dinormalisasi 62...
+- Verifikasi: `rtk bun run typecheck`; SELECT 6 lead OK
+- Berikutnya: insert ke production bila diminta
+
+## P-481 | 2026-12-23 | Kartu Tim & Kode SE juga di Mode Sederhana (Beranda SE)
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum push/deploy)
+- Ubah: `src/components/home/TodayPage.tsx` (render `OrgTeamCodeCard role=SE` di akhir Beranda SE mobile+desktop)
+- Alasan/keputusan: sebelumnya kartu hanya di Dashboard SE mode lanjutan (App.tsx) dan SM
+- Verifikasi: `rtk bun run typecheck`
+- Berikutnya: -
+
+## P-480 | 2026-12-23 | Kolom "Tanggal Follow Up" di Form Lead Pipeline
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum push/deploy)
+- Ubah: `src/components/PipelinePage.tsx` (input date `Tanggal Follow Up`, state + draft tersimpan, isi saat edit, kirim `nextActionDate` ke POST/PATCH; tipe `next_action_date`)
+- Alasan/keputusan: backend & kolom DB `pipeline_leads.next_action_date` sudah ada, hanya UI yang belum ada; tanpa migrasi
+- Verifikasi: `rtk bun run typecheck` OK
+- Berikutnya: -
+
 ## P-479 | 2026-12-23 | Ubah Tema Warna Modal Pengingat H-5 Menit dari Coklat (`amber`) ke Hijau DSOS
 - Oleh: Saya (cerberus/IT-kantor)
 - Status: selesai (push branch IT-kantor; tanpa deploy)

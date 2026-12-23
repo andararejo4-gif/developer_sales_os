@@ -473,7 +473,11 @@ export async function registerPartnerAccount(
     return { ok: false, error: 'Email sudah terdaftar. Silakan masuk.' };
   }
 
-  let tenantId = 'andara_rejo_makmur';
+  if (!seCode) {
+    return { ok: false, error: 'Kode SE Pembina wajib diisi agar akun masuk ke tim developer yang benar.' };
+  }
+
+  let tenantId = '';
   let projectId = 'the-park-sukoharjo';
   let supervisorSeEmail: string | null = null;
 

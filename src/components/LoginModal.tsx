@@ -633,13 +633,14 @@ export const LoginModal: React.FC<LoginModalProps> = ({
 
               <div>
                 <label className="text-xs font-bold text-espresso block mb-1">
-                  Kode SE Pembina (Opsional)
+                  Kode SE Pembina
                 </label>
                 <input
                   type="text"
                   value={partnerSeCode}
                   onChange={(e) => setPartnerSeCode(e.target.value.toUpperCase())}
-                  placeholder="Contoh: SE-55201A (kosongkan jika belum ada)"
+                  placeholder="Contoh: SE-55201A (dari SE pembina Anda)"
+                  required
                   className="w-full h-10 px-3 rounded-xl border border-warmborder text-xs font-mono font-medium text-espresso bg-sandstone/40 focus:outline-none focus:ring-2 focus:ring-terracotta/40"
                 />
               </div>

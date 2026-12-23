@@ -4743,6 +4743,9 @@ export default function App() {
                 </div>
               </div>
 
+              {/* Laporan Harian Terpadu TL + SE Binaan (sama seperti SM) */}
+              <SmDailyReportPanel projectName={activeProject.nama} />
+
               {/* Radar Speed to Lead ≤ 5 Menit */}
               <section id="live-sla" className="se-clay-card rounded-[24px] overflow-hidden">
                 <div className="p-5 border-b border-warmborder flex flex-wrap items-center justify-between gap-3">
