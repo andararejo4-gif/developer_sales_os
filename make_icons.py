@@ -51,14 +51,14 @@ def save_icon(d_img: Image.Image, size: int, path: str, margin: float = 0.04):
 
 
 def save_ico(d_img: Image.Image, path: str, sizes=(16, 32, 48), margin: float = 0.04):
-    frames = []
-    for s in sizes:
-        canvas = Image.new("RGBA", (s, s), (0, 0, 0, 0))
-        inner = int(round(s * (1 - 2 * margin)))
-        resized = d_img.resize((inner, inner), Image.LANCZOS)
-        canvas.paste(resized, ((s - inner) // 2, (s - inner) // 2), resized)
-        frames.append(canvas)
-    frames[0].save(path, format="ICO", sizes=[(s, s) for s in sizes])
+    # Pillow's ICO writer resizes the base image to each requested size,
+    # so the base must be larger than the biggest target.
+    base_size = 256
+    canvas = Image.new("RGBA", (base_size, base_size), (0, 0, 0, 0))
+    inner = int(round(base_size * (1 - 2 * margin)))
+    resized = d_img.resize((inner, inner), Image.LANCZOS)
+    canvas.paste(resized, ((base_size - inner) // 2, (base_size - inner) // 2), resized)
+    canvas.save(path, format="ICO", sizes=[(s, s) for s in sizes])
     print(f"Generated {path} {sizes}")
 
 
@@ -112,7 +112,7 @@ def main():
     # Maskable: 80% safe zone
     save_icon(d, 512, os.path.join(OUT, "pwa-maskable-512.png"), margin=0.10)
     # Favicon ICO
-    save_ico(d, os.path.join(OUT, "favicon.ico"))
+    save_ico(d, os.path.join(OUT, "favicon.ico"), margin=0.0)
 
 
 if __name__ == "__main__":
