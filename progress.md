@@ -5,7 +5,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-491 | 2026-12-23 | Pindahkan Kartu Tim & Kode SE ke Tab Dashboard Mode Lanjutan
 - Oleh: Alexander (lokal)
-- Status: selesai (lokal; belum commit/push)
+- Status: selesai (push branch IT-kantor; tanpa deploy)
 - Ubah: `src/App.tsx` (pindahkan `OrgTeamCodeCard role=SE` dari tab Laporan Harian ke tab Dashboard SE mode lanjutan)
 - Alasan/keputusan: kartu sebelumnya hanya tampil di mode sederhana dan tab Laporan Harian; sekarang ikut tampil di tab Dashboard
 - Verifikasi: `rtk bun run typecheck`
