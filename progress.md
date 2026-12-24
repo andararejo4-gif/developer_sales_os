@@ -3,9 +3,18 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-511 | 2026-12-24 | Push main + IT-kantor dan deploy kunci SE/modal SM ke produksi
+- Oleh: Saya (lokal)
+- Status: selesai, live
+- Ubah: push `origin/main` & `origin/IT-kantor` `7f1d5a6`; frontend `/var/www/developer-sales-os` (`index-WSC_9S8s.js`, `SmDailyReportPanel-7DsYS4ql.js`, `index-BrrEu8--.css`); API `dist-server.mjs` (sha256 `59881a11...`) restart PM2 `developer-sales-os-api`
+- Alasan/keputusan: rilis P-508–P-510 (modal export center, kunci UI SE tanpa SM, kartu SM stacked)
+- Verifikasi: typecheck+build lulus; 19 tes pass; hash API cocok; `/api/health` 200 `dbConnected:true`; `/`, `/login`, aset baru 200; bundle memuat `Pilih Sales Manager`; PM2 online
+- Berikutnya: reload/hard-refresh browser untuk cek modal; UAT SE tanpa SM
+- Catatan: backup `contabo-vps:/home/Hades01/backups/deploy-20261224-p511/` (`web-dist.tgz`, `dist-server.mjs.bak`). Jangan commit `.tmp-*`. Tidak ada migrasi DB.
+
 ## P-510 | 2026-12-24 | Perbaiki overflow kartu SM di modal gate SE
 - Oleh: Saya (lokal)
-- Status: selesai lokal; belum commit/push
+- Status: selesai, live via P-511
 - Ubah: `src/components/OrgTeamCodeCard.tsx` (prop `stacked` membuat layout & form vertikal penuh); `src/App.tsx` (pakai `stacked` di modal pilih SM)
 - Alasan/keputusan: breakpoint `lg` viewport membuat kartu tetap 2 kolom di dalam modal sempit sehingga input/Gabung SM keluar card dan memunculkan scroll horizontal
 - Verifikasi: `rtk bun run typecheck` lulus
@@ -14,7 +23,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-509 | 2026-12-24 | Kunci UI SE belum terhubung SM + modal pilih SM
 - Oleh: Saya (lokal)
-- Status: selesai lokal; belum commit/push
+- Status: selesai, live via P-511
 - Ubah: `src/App.tsx` (gate `openView`, mobile tab, sidebar item, CTA Input Lead; sidebar abu-abu via `GlassySidebarNavHost`; modal pilih SM berisi `OrgTeamCodeCard`); `src/components/PipelinePage.tsx` dan `src/components/simple/SimplePipelinePage.tsx` (tombol Input/Tambah Lead abu-abu + klik buka modal; form modal ditutup saat terkunci)
 - Alasan/keputusan: backend sudah menolak write SE tanpa SM (403 `SE_SUPERVISOR_REQUIRED`), tetapi UI masih membuka form/tombol; gate di frontend mencegah kebingungan dan memberi jalur langsung memilih SM
 - Verifikasi: `rtk bun run typecheck` lulus; `rtk bun test tests/se-supervisor-link.test.ts tests/daily-report-se-sm.test.ts` 10 pass; `rtk bun run build` lulus
@@ -23,7 +32,7 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-508 | 2026-12-24 | Modal export SM diportal ke body agar center viewport
 - Oleh: Saya (lokal)
-- Status: selesai lokal; belum commit/push
+- Status: selesai, live via P-511
 - Ubah: `src/components/SmDailyReportPanel.tsx` (modal export PDF/Excel pakai `createPortal(..., document.body)`)
 - Alasan/keputusan: ancestor ber-transform membuat `fixed` relatif ke konten yang di-scroll; overlay hanya menutup area konten dan modal turun ke bawah
 - Verifikasi: `rtk bun run typecheck` lulus
