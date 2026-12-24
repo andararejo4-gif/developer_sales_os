@@ -25,6 +25,7 @@ import {
   ManualDailyActivityBox,
   type ManualDailyActivityItem,
 } from './ManualDailyActivityBox';
+import { SmDailySeKpiCharts } from './sm/SmDailySeKpiCharts';
 
 interface SmDailyReportResponse {
   ok: boolean;
@@ -434,6 +435,15 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
               </span>
             </div>
           </div>
+
+          <SmDailySeKpiCharts
+            seReports={data.seReports}
+            dateLabel={
+              data.startDate === data.endDate
+                ? formatShortId(data.startDate)
+                : `${formatShortId(data.startDate)} – ${formatShortId(data.endDate)}`
+            }
+          />
 
           <div className="overflow-x-auto border border-warmborder rounded-xl">
             <table className="w-full text-xs text-left border-collapse">

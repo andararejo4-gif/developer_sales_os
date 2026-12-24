@@ -1,3 +1,17 @@
+## follow-up lead SE/SM + export + deploy | dicari 2026-12-23
+- P-482: KPI SM seluruh SE tenant + isolasi — selesai, live via P-484.
+- P-483: Follow-up lead SE/SM + laporan harian/mingguan/bulanan — selesai, live via P-484.
+- P-484: Sinkron IT-kantor, push main, deploy KPI + follow-up — selesai, live.
+- P-492: Rapikan kartu lead + edit hasil follow-up — selesai, live via P-494.
+- P-493: Export SM Semua SE / Pilih SE — selesai, live via P-494.
+- P-494: Sinkron IT-kantor baru, push main, deploy P-492/P-493 — selesai, live.
+- P-498: Grafik KPI tiap SE di laporan harian SM — selesai lokal, belum deploy.
+
+## IT-kantor sinkron 2026-12-24 | dicari 2026-12-24
+- origin/IT-kantor `ea2d504` hanya catatan progress; merge `44796a0`.
+- ID kantor P-492/P-493/P-495 dinomori ulang P-495/P-496/P-497.
+- P-495 DB Salman/fikaaal, P-496 deploy IT-kantor, P-497 rollback ke main Alexander.
+
 ## hermes monitoring | dicari 2026-12-23
 - P-473: Monitoring Incident Fase 1–3 live di `hades:/opt/hermes-dashboard/` — selesai.
 - P-468: Hermes Fase 3 RBAC/2FA/backup — selesai live.

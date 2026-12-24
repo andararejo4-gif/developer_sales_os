@@ -404,9 +404,12 @@ export interface SmTeamSeReportRow {
   gpsCount: number;
   latestLocation: string;
   callCount: number;
+  connectedCallCount?: number;
   canvassingContacts: number;
   contentPosted: number;
   leadsToday: number;
+  qualifiedCount?: number;
+  visitsCount?: number;
   bookingsCount: number;
   hambatanBantuan: string;
   details?: SmSeDetailPayload;
