@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { pickSeKpiForPeriod, resolveSeKpiPeriod } from '../server/se-kpi';
 import { exportSmDailyReportPdf, type SmTeamSeReportRow } from '../src/lib/exporters/daily-report-exporter';
 import {
   buildSmDailySeKpiCards,
@@ -118,15 +119,28 @@ describe('SM daily SE KPI charts', () => {
       seEmail: 'ahlulkarim72@gmail.com',
       callCount: 4,
       leadsToday: 1,
-      scorecardPoin: 30,
-      scorecardKategori: 'Tahap Awal / Perlu Akselerasi (< 60 Poin)',
+      scorecardPoin: 16.7,
+      scorecardKategori: 'Perlu Akselerasi Hari Ini',
+      kpiPeriod: 'harian',
+      kpiLabel: 'Harian',
+      kpiPoin: 16.7,
+      kpiKategori: 'Perlu Akselerasi Hari Ini',
+      kpiRows: [
+        {
+          komponen: 'Lead baru valid (sumber + kode konten)',
+          bobot: '8.3%',
+          target: '8 lead',
+          capaian: '6 lead',
+          poin: '6.3',
+        },
+      ],
       scorecardRows: [
         {
-          komponen: 'Booking (Closing Awal Rp5 Juta)',
-          bobot: '35%',
-          target: '2 unit',
-          capaian: '0 unit (0%)',
-          poin: '0.0',
+          komponen: 'Lead baru valid (sumber + kode konten)',
+          bobot: '8.3%',
+          target: '8 lead',
+          capaian: '6 lead',
+          poin: '6.3',
         },
       ],
     });
@@ -163,8 +177,39 @@ describe('SM daily SE KPI charts', () => {
     expect(pointA).toBeGreaterThan(chartAt);
     expect(html).toContain(renderSmDailySeKpiChartHtml(se));
     expect(html).toContain('>4</span>');
-    expect(html).toContain('KPI resmi 30/100');
-    expect(html).toContain('Booking (Closing Awal Rp5 Juta)');
-    expect(html.indexOf('KPI resmi 30/100')).toBeLessThan(pointA);
+    expect(html).toContain('KPI Harian 16.7/100');
+    expect(html).toContain('Lead baru valid (sumber + kode konten)');
+    expect(html.indexOf('KPI Harian 16.7/100')).toBeLessThan(pointA);
+  });
+});
+
+describe('SE KPI period for report export', () => {
+  test('one day is daily, up to 7 days weekly, longer monthly', () => {
+    expect(resolveSeKpiPeriod('2026-12-24', '2026-12-24')).toBe('harian');
+    expect(resolveSeKpiPeriod('2026-12-18', '2026-12-24')).toBe('minggu');
+    expect(resolveSeKpiPeriod('2026-12-01', '2026-12-24')).toBe('bulan');
+  });
+
+  test('daily pick uses harian score and 13-item rows, not monthly scorecard', () => {
+    const picked = pickSeKpiForPeriod(
+      {
+        periods: {
+          harian: { score: 16.7, tier: 'Perlu Akselerasi Hari Ini' },
+          minggu: { score: 40, tier: 'Tahap Awal Minggu Ini', leadsCount: 10, qualifiedCount: 2, bookingsCount: 0 },
+        },
+        metrics: { visitsCount: 1, bookingsCount: 0 },
+        scorecard: { totalPoints: 19.5, category: 'Tahap Awal', rows: [{ komponen: 'Booking', bobot: '35%', target: '2', capaian: '0', poin: '0' }] },
+        dailyReportItems: [
+          { item: '1. Lead baru valid (sumber + kode konten)', target: '8 lead', targetNum: 8, realisasi: '6 lead', realisasiNum: 6 },
+          { item: '13. Hambatan', target: 'Catatan', targetNum: null, realisasi: '-' },
+        ],
+      } as any,
+      'harian'
+    );
+    expect(picked.kpiPoin).toBe(16.7);
+    expect(picked.kpiLabel).toBe('Harian');
+    expect(picked.kpiRows).toHaveLength(1);
+    expect(picked.kpiRows[0]?.capaian).toBe('6 lead');
+    expect(picked.kpiPoin).not.toBe(19.5);
   });
 });

@@ -48,6 +48,9 @@ export interface DailyReportExportParams {
   seName: string;
   seEmail: string;
   dateLabel: string;
+  kpiPeriodLabel?: string;
+  kpiScore?: number;
+  kpiCategory?: string;
   scorecardTotal: number;
   scorecardCategory: string;
   scorecardPeriodLabel?: string;
@@ -81,8 +84,22 @@ function renderScorecardRowsHtml(rows: ScorecardRowExport[], heading: string): s
     </table>`;
 }
 
+function seExportKpiScore(params: DailyReportExportParams): number {
+  const kpi = Number(params.kpiScore);
+  if (Number.isFinite(kpi)) return kpi;
+  return Number(params.scorecardTotal) || 0;
+}
+
+function seExportKpiCategory(params: DailyReportExportParams): string {
+  return String(params.kpiCategory ?? params.scorecardCategory ?? '');
+}
+
+function seExportKpiLabel(params: DailyReportExportParams): string {
+  return String(params.kpiPeriodLabel || 'Harian');
+}
+
 export function exportDailyReportExcel(params: DailyReportExportParams): void {
-  const scoreLabel = params.scorecardPeriodLabel ? `Scorecard ${params.scorecardPeriodLabel}` : 'Scorecard Bulanan';
+  const scoreLabel = params.scorecardPeriodLabel || seExportKpiLabel(params);
   const rowsHtml = params.items
     .map(
       (r, idx) => `
@@ -105,7 +122,7 @@ export function exportDailyReportExcel(params: DailyReportExportParams): void {
   <h2 style="font-family:Arial,sans-serif;margin-bottom:4px;">LAPORAN HARIAN SALES EXECUTIVE (13 ITEM PLAYBOOK)</h2>
   <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0;"><strong>Proyek:</strong> ${escapeHtml(params.projectName)}</p>
   <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0;"><strong>Sales Executive:</strong> ${escapeHtml(params.seName)} (${escapeHtml(params.seEmail)})</p>
-  <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0 12px;"><strong>Tanggal:</strong> ${escapeHtml(params.dateLabel)} | <strong>${escapeHtml(scoreLabel)}:</strong> ${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} Poin (${escapeHtml(params.scorecardCategory)})</p>
+  <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0 12px;"><strong>Tanggal:</strong> ${escapeHtml(params.dateLabel)} | <strong>KPI ${escapeHtml(seExportKpiLabel(params))}:</strong> ${escapeHtml(formatOfficialKpiScore(seExportKpiScore(params)))}/100 (${escapeHtml(seExportKpiCategory(params))})</p>
   <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px;width:100%;">
     <thead>
       <tr style="background:#2C1E16;color:#FFFFFF;">
@@ -144,8 +161,11 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
   const hambatanItem = params.items.find((r) => r.id === 13);
   const hitPct = Math.round((hitCount / totalItems) * 100);
   const progressPct = Math.min(100, Math.round(((hitCount + nearCount + activeCount) / totalItems) * 100));
-  const scorecardPct = Math.min(100, Math.max(0, Number(params.scorecardTotal) || 0));
-  const scoreLabel = params.scorecardPeriodLabel ? `Scorecard ${params.scorecardPeriodLabel}` : 'Scorecard Bulanan';
+  const scorecardPct = Math.min(100, Math.max(0, seExportKpiScore(params)));
+  const kpiLabel = seExportKpiLabel(params);
+  const kpiScoreText = formatOfficialKpiScore(seExportKpiScore(params));
+  const kpiCategoryText = seExportKpiCategory(params);
+  const scoreLabel = params.scorecardPeriodLabel || kpiLabel;
 
   const statusBadge = (label: string) => {
     const l = label.toLowerCase();
@@ -240,7 +260,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     <div><div class="meta-label">HARI / TANGGAL</div><div class="meta-val">${escapeHtml(params.dateLabel)}</div></div>
     <div><div class="meta-label">PROYEK AKTIF</div><div class="meta-val">${escapeHtml(params.projectName)}</div></div>
     <div><div class="meta-label">SALES EXECUTIVE</div><div class="meta-val">${escapeHtml(params.seName)}</div></div>
-    <div><div class="meta-label">${escapeHtml(scoreLabel.toUpperCase())}</div><div class="meta-val">${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} Poin</div></div>
+    <div><div class="meta-label">KPI ${escapeHtml(kpiLabel).toUpperCase()}</div><div class="meta-val">${escapeHtml(kpiScoreText)}/100</div></div>
   </div>
 
   <div class="sec-header">
@@ -260,9 +280,9 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
       <div class="kpi-sub">${nearCount} mendekati • ${activeCount} berjalan</div>
     </div>
     <div class="kpi-card blue">
-      <div class="kpi-label">${escapeHtml(scoreLabel.toUpperCase())}</div>
-      <div class="kpi-val">${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} Poin</div>
-      <div class="kpi-sub">${escapeHtml(params.scorecardCategory)}</div>
+      <div class="kpi-label">KPI ${escapeHtml(kpiLabel).toUpperCase()}</div>
+      <div class="kpi-val">${escapeHtml(kpiScoreText)}/100</div>
+      <div class="kpi-sub">${escapeHtml(kpiCategoryText)}</div>
     </div>
     <div class="kpi-card green">
       <div class="kpi-label">EMAIL AKUN SE</div>
@@ -272,7 +292,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
   </div>
 
   <div class="viz-panel">
-    <div class="viz-title">Visualisasi Progres Aktivitas &amp; Scorecard Harian</div>
+    <div class="viz-title">Visualisasi Progres Aktivitas &amp; KPI Harian</div>
     <div class="bar-row">
       <div class="bar-label">Item Tercapai Penuh</div>
       <div class="bar-track"><div class="bar-fill green" style="width:${hitPct}%;"></div></div>
@@ -284,9 +304,9 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
       <div class="bar-val">${progressPct}% aktif</div>
     </div>
     <div class="bar-row">
-      <div class="bar-label">${escapeHtml(scoreLabel)}</div>
+      <div class="bar-label">KPI ${escapeHtml(kpiLabel)}</div>
       <div class="bar-track neutral"><div class="bar-fill blue" style="width:${scorecardPct}%;"></div></div>
-      <div class="bar-val">${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} / 100 Poin</div>
+      <div class="bar-val">${escapeHtml(kpiScoreText)} / 100</div>
     </div>
   </div>
 
@@ -464,6 +484,18 @@ export interface SmTeamSeReportRow {
   hambatanBantuan: string;
   scorecardPoin?: number;
   scorecardKategori?: string;
+  kpiPeriod?: 'harian' | 'minggu' | 'bulan';
+  kpiLabel?: string;
+  kpiPoin?: number;
+  kpiKategori?: string;
+  kpiRows?: Array<{
+    komponen: string;
+    bobot: string;
+    target: string;
+    capaian: string;
+    poin: string;
+    note?: string;
+  }>;
   kpiQualifiedCount?: number;
   kpiVisitsCount?: number;
   kpiBookingsCount?: number;
@@ -850,7 +882,7 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
     <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:12px;">
       <thead><tr style="background:#112236;color:#FFFFFF;">
         <th style="border:1px solid #112236;padding:6px;">Sales Executive</th>
-        <th style="border:1px solid #112236;padding:6px;">KPI resmi /100</th>
+        <th style="border:1px solid #112236;padding:6px;">KPI ${escapeHtml(params.seReports[0]?.kpiLabel || 'Harian')} /100</th>
         ${SM_DAILY_SE_KPI_METRICS.map((metric) => `<th style="border:1px solid #112236;padding:6px;">${metric.label}</th>`).join('')}
       </tr></thead>
       <tbody>${params.seReports
@@ -858,7 +890,7 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
           const values = seDailyKpiValues(r);
           return `<tr>
             <td style="border:1px solid #d1d5db;padding:6px;">${escapeHtml(r.seName)} (${escapeHtml(r.seEmail)})</td>
-            <td style="border:1px solid #d1d5db;padding:6px;text-align:center;font-weight:700;">${escapeHtml(formatOfficialKpiScore(r.scorecardPoin))}</td>
+            <td style="border:1px solid #d1d5db;padding:6px;text-align:center;font-weight:700;">${escapeHtml(formatOfficialKpiScore(r.kpiPoin ?? r.scorecardPoin))}</td>
             ${SM_DAILY_SE_KPI_METRICS.map((metric) => `<td style="border:1px solid #d1d5db;padding:6px;text-align:center;">${values[metric.key]}</td>`).join('')}
           </tr>`;
         })

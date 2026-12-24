@@ -1448,15 +1448,28 @@ export default function App() {
     hotCount: seRealData?.metrics?.hotProspectsCount ?? 0,
     warmCount: seRealData?.metrics?.warmProspectsCount ?? 0,
     bookingsCount: seRealData?.metrics?.bookingsCount ?? 0,
-    score: realScorecardTotal,
+    score:
+      period === 'harian'
+        ? Number(seRealData?.periods?.harian?.score ?? 0)
+        : period === 'minggu'
+        ? Number(seRealData?.periods?.minggu?.score ?? 0)
+        : realScorecardTotal,
     maxScore: 100,
-    tier: realScorecardCategory,
+    tier:
+      period === 'harian'
+        ? String(seRealData?.periods?.harian?.tier ?? 'Belum Ada Aktivitas Hari Ini')
+        : period === 'minggu'
+        ? String(seRealData?.periods?.minggu?.tier ?? 'Belum Ada Aktivitas Minggu Ini')
+        : realScorecardCategory,
     meta: `${seRealData?.metrics?.totalValidLeadsCount ?? 0} Lead Valid · ${seRealData?.metrics?.qualifiedProspectsCount ?? 0} Prospek BANT ≥ 7 · ${seRealData?.metrics?.bookingsCount ?? 0} Booking`,
   };
   const activePeriodScore = Number(activePeriodData.score ?? realScorecardTotal);
   const activePeriodCategory = String(activePeriodData.tier ?? realScorecardCategory);
   const activePeriodRows: any[] = activePeriodData.rows ?? realScorecardRows;
   const activePeriodLabel = period === 'harian' ? 'Harian' : period === 'minggu' ? 'Mingguan' : 'Bulanan';
+
+  const realDailyKpiScore = Number(seRealData?.periods?.harian?.score ?? 0);
+  const realDailyKpiTier = String(seRealData?.periods?.harian?.tier ?? 'Belum Ada Aktivitas Hari Ini');
 
   const realDashOffset = Math.max(
     0,
@@ -1676,6 +1689,8 @@ export default function App() {
     });
     const hambatanItem = items.find((r) => r.id === 13);
 
+    let exportDailyScore = realDailyKpiScore;
+    let exportDailyTier = realDailyKpiTier;
     try {
       const res = await fetch('/api/se/daily-activity', {
         method: 'POST',
@@ -1694,6 +1709,8 @@ export default function App() {
         const json = await res.json();
         if (json.ok && json.data) {
           setSeRealData(json.data);
+          exportDailyScore = Number(json.data?.periods?.harian?.score ?? exportDailyScore);
+          exportDailyTier = String(json.data?.periods?.harian?.tier ?? exportDailyTier);
         }
       }
     } catch {
@@ -1705,8 +1722,11 @@ export default function App() {
       seName: user.name,
       seEmail: user.email,
       dateLabel: todayShort,
-      scorecardTotal: activePeriodScore,
-      scorecardCategory: activePeriodCategory,
+      kpiPeriodLabel: activePeriodLabel,
+      kpiScore: period === 'harian' ? exportDailyScore : activePeriodScore,
+      kpiCategory: period === 'harian' ? exportDailyTier : activePeriodCategory,
+      scorecardTotal: period === 'harian' ? exportDailyScore : activePeriodScore,
+      scorecardCategory: period === 'harian' ? exportDailyTier : activePeriodCategory,
       scorecardPeriodLabel: activePeriodLabel,
       scorecardRows: activePeriodRows,
       items: items.map((r) => {
@@ -3680,8 +3700,10 @@ export default function App() {
               seKpi={
                 role === 'SE'
                   ? {
-                      scorecardTotal: realScorecardTotal,
-                      scorecardCategory: realScorecardCategory,
+                      dailyKpiScore: realDailyKpiScore,
+                      dailyKpiTier: realDailyKpiTier,
+                      scorecardTotal: Number(seRealData?.periods?.harian?.score ?? 0),
+                      scorecardCategory: String(seRealData?.periods?.harian?.tier ?? 'Belum Ada Aktivitas Hari Ini'),
                       qualifiedProspectsCount: seRealData?.metrics?.qualifiedProspectsCount,
                       hotProspectsCount: seRealData?.metrics?.hotProspectsCount,
                       warmProspectsCount: seRealData?.metrics?.warmProspectsCount,

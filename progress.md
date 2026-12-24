@@ -3,26 +3,35 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
-## P-506 | 2026-12-24 | SE wajib terhubung ke SM + auto-link saat SM membuat SE
+## P-507 | 2026-12-24 | Merge origin/main + SE wajib terhubung ke SM
 - Oleh: Saya (lokal)
-- Status: selesai, push branch `IT-kantor`; belum deploy
-- Ubah: `server/auth.ts` (`getSeSupervisorLinkStatus`, validasi SM aktif di `createTenantUser`, `supervisorConnected` di `getOrCreateTeamCode`); `server/index.ts` (guard 403 semua write SE non-GET kecuali join/unlink/auth/profile); `src/App.tsx` (banner + kartu gabung SM hanya saat SE belum terhubung; fallback `supervisorConnected` ke `supervisorEmail`); `src/components/AddSeModal.tsx`, `src/components/OrgUserManagementPage.tsx` (pilihan SM supervisor wajib untuk non-SM); `src/components/OrgTeamCodeCard.tsx` (copy peringatan unlink); `tests/se-supervisor-link.test.ts`
-- Alasan/keputusan: SM supervisor SE; SE tanpa SM aktif tidak boleh input lead/aktivitas/laporan; SM pembuat akun otomatis jadi supervisor
-- Verifikasi: `rtk bun run typecheck` lulus; `rtk bun test tests/se-supervisor-link.test.ts tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 23 pass; `rtk bun run build` lulus
-- Berikutnya: restart API lokal; SE lama tanpa `supervisor_email` perlu di-invite SM / di-link ulang; push bila diminta
-- Catatan: push `origin/IT-kantor` `33b6b29` (termasuk perubahan export P-505); test baru memakai DB lokal
+- Status: selesai merge lokal; belum push/deploy
+- Ubah: `server/auth.ts` (`getSeSupervisorLinkStatus`, validasi SM aktif di `createTenantUser`, `supervisorConnected` di `getOrCreateTeamCode`); `server/index.ts` (guard 403 write SE non-GET kecuali join/unlink/auth/profile; tambahan main KPI period dipertahankan); `src/App.tsx` (banner SE hanya saat belum terhubung; export gabung KPI period main + scorecard periode lokal); `src/components/AddSeModal.tsx`, `src/components/OrgUserManagementPage.tsx`, `src/components/OrgTeamCodeCard.tsx`; `src/lib/exporters/daily-report-exporter.ts` (KPI period main + tabel komponen scorecard periode); `tests/se-supervisor-link.test.ts`
+- Alasan/keputusan: acuan utama `origin/main` (P-506 KPI laporan/export); pembaruan lokal P-505 export periode dan aturan SE-SM diterapkan di atasnya
+- Verifikasi: konflik `progress.md`, `src/App.tsx`, `src/lib/exporters/daily-report-exporter.ts` diselesaikan; `rtk bun run typecheck` lulus; `rtk bun test tests/se-supervisor-link.test.ts tests/se-kpi-period.test.ts tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 28 pass; `rtk bun run build` lulus
+- Berikutnya: push merge ke `origin/IT-kantor` bila diminta; restart API lokal; SE lama tanpa `supervisor_email` perlu di-link ke SM
+- Catatan: ID lokal P-506 digeser ke P-507 karena main sudah memakai P-506; perubahan lokal 33b6b29 tetap ada di atas main
+
+## P-506 | 2026-12-24 | KPI laporan/export ikut periode harian
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `server/se-kpi.ts`, `server/index.ts`, `src/App.tsx`, `src/components/home/TodayPage.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`, `tests/se-kpi-period.test.ts`; push `origin/main` `1720ed4`; frontend `/var/www/developer-sales-os` (`index-DQOPzEr6.js`, `SmDailyReportPanel-BxJaaQTl.js`, `TodayPage-B5ccHHT2.js`); API `dist-server.mjs`.
+- Alasan/keputusan: laporan/export harian memakai KPI harian, bukan scorecard bulanan. Rentang 2–7 hari = mingguan; lebih panjang = bulanan. Sinkron IT-kantor `f01ec2d` (P-505).
+- Verifikasi: tes 19 pass; typecheck+build lulus; lokal Raka `KPI Harian 5.5` = dashboard; 7 hari `2.8`; bulan `5`; mobile 390 tanpa overflow; publik `/`, `/login`, `/api/health` 200; aset baru 200; bundle live berisi `KPI Harian`; API live berisi `kpiPeriod`.
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261224-p506/`. Login SE lokal kena 2FA. Jangan commit `.tmp-*`.
 
 ## P-505 | 2026-12-24 | Samakan skor scorecard Laporan Harian dengan Dashboard per periode
-- Oleh: Saya (lokal)
-- Status: selesai, push branch `IT-kantor` `33b6b29`; belum deploy
-- Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis; export modal + detail mengirim skor/kategori/rows periode aktif); `src/components/SeDailyReportDetailPanel.tsx` (terima `scorecardSummary`); `src/lib/exporters/daily-report-exporter.ts` (label periode + tabel komponen scorecard di Excel/PDF SE)
-- Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard dan hasil export selalu menampilkan skor bulanan 7.4
-- Verifikasi: merge `origin/main` fast-forward ke `0703c8c` (konflik `progress.md` diselesaikan); `rtk bun run typecheck` lulus; `rtk bun test tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 19 pass; `rtk bun run build` lulus
-- Berikutnya: restart API lokal agar `periods.*.rows` terbaca; push bila diminta
-- Catatan: push sebelumnya `origin/IT-kantor` `07adf69`; perubahan export belum di-commit; P-496 lama dari IT-kantor dinomori ulang P-504 karena main sudah memakai P-496
+- Oleh: IT-kantor
+- Status: selesai, live via P-506
+- Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis)
+- Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard selalu menampilkan skor bulanan.
+- Verifikasi: dari IT-kantor typecheck+tes+build lulus; setelah merge, baris harian memakai `realisasiNum`.
+- Berikutnya: -
+- Catatan: push `origin/IT-kantor` `07adf69`/`f01ec2d`.
 
 ## P-504 | 2026-12-24 | Reassign + pindah proyek 11 lead Andara ke Arenda, Ahlul, Taufika (DB produksi)
-- Oleh: Saya (lokal)
+- Oleh: IT-kantor
 - Status: selesai
 - Ubah: DB `sales_os` di `contabo-vps` (`pipeline_leads` 11 baris milik Ferry Kurniawan/`proj-the-park-01`: 3 ke Arenda Aji, 6 ke Ahlul Karim, 2 ke Taufika Retno; `project_id` mengikuti proyek lead di DB `andara`; `activity_audit_logs` +11 `REASSIGN`)
 - Alasan/keputusan: lead lama `andara` sudah ada di `sales_os` via WA Inbound (Ferry) sehingga tidak masuk sebagai milik pemilik aslinya; user minta reassign + pindah proyek
@@ -32,12 +41,12 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-503 | 2026-12-24 | Samakan KPI SE + modal export HP
 - Oleh: Alexander (lokal)
-- Status: selesai lokal, belum deploy
-- Ubah: `server/index.ts`, `server/se-kpi.ts`, `src/components/home/TodayPage.tsx`, `src/App.tsx`, `src/components/SmDailyReportPanel.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/components/pipeline/SeLeadFollowupExportModal.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`
-- Alasan/keputusan: skor KPI tidak dibulatkan ke bilangan bulat; mode sederhana memakai angka dashboard; laporan SM menampilkan indikator dashboard yang sama. Modal export HP dinaikkan agar tombol Export bisa diklik.
-- Verifikasi: tes 14 pass; typecheck lulus; lokal Raka laporan SM = dashboard (skor 5, BANT 1); modal Export PDF HP tombol terlihat dan bisa diklik. Produksi Nefa: dashboard BANT 24 / lead hari ini 6; beranda sederhana sebelumnya 0/3 dan skor 20 karena pembulatan 19.5.
-- Berikutnya: deploy + push bila diminta.
-- Catatan: login SE lokal kena 2FA, UI SE lokal tidak dibuka. Jangan commit `.tmp-*`.
+- Status: selesai, live
+- Ubah: `server/index.ts`, `server/se-kpi.ts`, `src/components/home/TodayPage.tsx`, `src/App.tsx`, `src/components/SmDailyReportPanel.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/components/pipeline/SeLeadFollowupExportModal.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`; push `origin/main` `0703c8c`; frontend `/var/www/developer-sales-os` (`index-DEwmZsta.js`, `SmDailyReportPanel-BEBdRYG6.js`, `TodayPage-D_MuFxPS.js`); API `dist-server.mjs`.
+- Alasan/keputusan: skor KPI tidak dibulatkan ke bilangan bulat; mode sederhana memakai angka dashboard; laporan SM menampilkan indikator dashboard yang sama. Modal export HP dinaikkan agar tombol Export bisa diklik. IT-kantor `ea2d504` sudah di main.
+- Verifikasi: tes 14 pass; typecheck+build lulus; lokal Raka laporan SM = dashboard; modal Export PDF HP bisa diklik; publik `/`, `/login`, `/api/health` 200; aset baru 200; bundle live berisi `Lead hari ini`; API live berisi `kpiQualifiedCount`.
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261224-p503/`. Jangan commit `.tmp-*`.
 
 ## P-502 | 2026-12-24 | KPI resmi 0-100 + rincian scorecard di laporan harian SM
 - Oleh: Alexander (lokal)
