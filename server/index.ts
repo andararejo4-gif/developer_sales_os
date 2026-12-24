@@ -11048,6 +11048,20 @@ const server = http.createServer(async (req, res) => {
         };
       });
 
+      const seReportsWithScore = isSeEndpoint
+        ? seReports
+        : await Promise.all(
+            seReports.map(async (report: any) => {
+              const kpi = await buildRealSeDashboardData(report.seEmail, report.seName, user.tenantId);
+              return {
+                ...report,
+                scorecardPoin: kpi.scorecard.totalPoints,
+                scorecardKategori: kpi.scorecard.category,
+                scorecardRows: kpi.scorecard.rows,
+              };
+            })
+          );
+
       const smManualActivities = manualActivities
         .filter((m: any) => String(m.user_email || '').toLowerCase() === user.email.toLowerCase())
         .map((m: any) => ({
@@ -11093,7 +11107,7 @@ const server = http.createServer(async (req, res) => {
               },
             }),
         teamTotals,
-        seReports,
+        seReports: seReportsWithScore,
       });
       return;
     }

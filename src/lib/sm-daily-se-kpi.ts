@@ -1,3 +1,4 @@
+import { escapeHtml } from './security/html-escape';
 import type { SmTeamSeReportRow } from './exporters/daily-report-exporter';
 
 export const SM_DAILY_SE_KPI_METRICS = [
@@ -79,4 +80,68 @@ export function smDailySeKpiMaxima(cards: SmDailySeKpiCard[]): SmDailySeKpiValue
 export function kpiBarPercent(value: number, max: number): number {
   if (max <= 0 || value <= 0) return 0;
   return Math.max(6, Math.round((value / max) * 100));
+}
+
+export function seDailyKpiOwnMax(values: SmDailySeKpiValues): number {
+  return SM_DAILY_SE_KPI_METRICS.reduce((max, metric) => Math.max(max, values[metric.key]), 0);
+}
+
+export function formatOfficialKpiScore(score: number | undefined): string {
+  const value = Number(score);
+  if (!Number.isFinite(value)) return '0.0';
+  return value.toFixed(1);
+}
+
+export function renderSmDailySeKpiChartHtml(se: SmTeamSeReportRow): string {
+  const values = seDailyKpiValues(se);
+  const max = seDailyKpiOwnMax(values);
+  const bars = SM_DAILY_SE_KPI_METRICS.map((metric) => {
+    const value = values[metric.key];
+    const pct = kpiBarPercent(value, max);
+    return `<div style="display:flex;align-items:center;gap:6px;margin:0 0 3px 0;">
+      <span style="width:72px;color:#475569;">${metric.label}</span>
+      <span style="flex:1;height:7px;background:#E2E8F0;border-radius:99px;overflow:hidden;">
+        <span style="display:block;height:7px;width:${pct}%;background:#0F8B5D;border-radius:99px;"></span>
+      </span>
+      <span style="width:28px;text-align:right;font-weight:700;color:#112236;">${value}</span>
+    </div>`;
+  }).join('');
+  const rows = se.scorecardRows || [];
+  const scoreHtml =
+    se.scorecardPoin == null
+      ? ''
+      : `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;">
+          <span style="font-size:8pt;font-weight:800;color:#112236;">KPI resmi ${escapeHtml(formatOfficialKpiScore(se.scorecardPoin))}/100</span>
+          <span style="font-size:7pt;color:#475569;">${escapeHtml(se.scorecardKategori || '')}</span>
+        </div>
+        <table style="width:100%;border-collapse:collapse;font-size:6.8pt;margin-bottom:6px;">
+          <thead><tr>
+            <th style="text-align:left;border:1px solid #CBD5E1;padding:3px;background:#112236;color:#fff;">Komponen</th>
+            <th style="border:1px solid #CBD5E1;padding:3px;background:#112236;color:#fff;">Bobot</th>
+            <th style="text-align:left;border:1px solid #CBD5E1;padding:3px;background:#112236;color:#fff;">Target</th>
+            <th style="text-align:left;border:1px solid #CBD5E1;padding:3px;background:#112236;color:#fff;">Capaian</th>
+            <th style="border:1px solid #CBD5E1;padding:3px;background:#112236;color:#fff;">Poin</th>
+          </tr></thead>
+          <tbody>${
+            rows.length === 0
+              ? '<tr><td colspan="5" style="border:1px solid #CBD5E1;padding:3px;text-align:center;color:#64748B;">Rincian scorecard belum tersedia.</td></tr>'
+              : rows
+                  .map(
+                    (row) => `<tr>
+              <td style="border:1px solid #CBD5E1;padding:3px;">${escapeHtml(row.komponen)}</td>
+              <td style="border:1px solid #CBD5E1;padding:3px;text-align:center;">${escapeHtml(row.bobot)}</td>
+              <td style="border:1px solid #CBD5E1;padding:3px;">${escapeHtml(row.target)}</td>
+              <td style="border:1px solid #CBD5E1;padding:3px;">${escapeHtml(row.capaian)}</td>
+              <td style="border:1px solid #CBD5E1;padding:3px;text-align:right;font-weight:700;">${escapeHtml(row.poin)}</td>
+            </tr>`
+                  )
+                  .join('')
+          }</tbody>
+        </table>`;
+  return `<div style="margin:6px 0 8px 0;padding:6px 8px;border:1px solid #E2E8F0;border-radius:3px;background:#F8FAFC;">
+    <div style="font-size:7.4pt;font-weight:700;color:#112236;margin-bottom:4px;">Grafik KPI</div>
+    ${scoreHtml}
+    <div style="font-size:6.8pt;color:#64748B;margin-bottom:3px;">Capaian periode laporan</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 14px;">${bars}</div>
+  </div>`;
 }

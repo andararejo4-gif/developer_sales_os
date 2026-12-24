@@ -25,7 +25,7 @@ import {
   ManualDailyActivityBox,
   type ManualDailyActivityItem,
 } from './ManualDailyActivityBox';
-import { SmDailySeKpiCharts } from './sm/SmDailySeKpiCharts';
+import { SmDailySeKpiCard } from './sm/SmDailySeKpiCharts';
 
 interface SmDailyReportResponse {
   ok: boolean;
@@ -436,15 +436,6 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
             </div>
           </div>
 
-          <SmDailySeKpiCharts
-            seReports={data.seReports}
-            dateLabel={
-              data.startDate === data.endDate
-                ? formatShortId(data.startDate)
-                : `${formatShortId(data.startDate)} – ${formatShortId(data.endDate)}`
-            }
-          />
-
           <div className="overflow-x-auto border border-warmborder rounded-xl">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
@@ -520,10 +511,19 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                         {isOpen && (
                           <tr className="bg-sandstone/25">
                             <td colSpan={9} className="p-3">
+                              <div className="mb-2.5 space-y-2">
+                                <div className="text-[11px] font-bold text-espresso">
+                                  {se.seName}{' '}
+                                  <span className="font-medium text-warmmuted">
+                                    ({se.seEmail}) — {logs.length} log lapangan · {leads.length} lead · {notes.length} catatan harian · {se.details?.manualActivities?.length || 0} aktivitas kantor · {se.details?.postings?.length || 0} posting
+                                  </span>
+                                </div>
+                                <SmDailySeKpiCard se={se} />
+                              </div>
                               <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 text-[11px]">
                                 <div className="bg-white rounded-xl border border-warmborder p-2.5">
                                   <div className="font-bold text-espresso mb-1.5">
-                                    Catatan Harian Playbook ({notes.length})
+                                    A. Catatan Harian Playbook ({notes.length})
                                   </div>
                                   {notes.length === 0 ? (
                                     <p className="text-warmmuted">Belum ada catatan harian.</p>

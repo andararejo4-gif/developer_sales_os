@@ -3,6 +3,7 @@
 // ============================================================================
 
 import { escapeHtml } from '../security/html-escape';
+import { formatOfficialKpiScore, renderSmDailySeKpiChartHtml, seDailyKpiValues, SM_DAILY_SE_KPI_METRICS } from '../sm-daily-se-kpi';
 
 const SAFE_PHOTO_DATA_URL_RE = /^data:image\/(?:jpeg|jpg|png|webp);base64,[A-Za-z0-9+/=]+$/i;
 const SAFE_FIELD_LOG_PATH_RE = /^\/api\/se\/field-logs\/[A-Za-z0-9_-]+(?:\/[A-Za-z0-9._-]+)*$/;
@@ -412,6 +413,16 @@ export interface SmTeamSeReportRow {
   visitsCount?: number;
   bookingsCount: number;
   hambatanBantuan: string;
+  scorecardPoin?: number;
+  scorecardKategori?: string;
+  scorecardRows?: Array<{
+    komponen: string;
+    bobot: string;
+    target: string;
+    capaian: string;
+    poin: string;
+    note?: string;
+  }>;
   details?: SmSeDetailPayload;
 }
 
@@ -768,6 +779,28 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
       </tr></thead>
       <tbody>${seRowsHtml}</tbody>
     </table>
+    ${
+      isSeOnly
+        ? ''
+        : `<h3 style="margin-top:16px;">GRAFIK KPI PER SE</h3>
+    <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:12px;">
+      <thead><tr style="background:#112236;color:#FFFFFF;">
+        <th style="border:1px solid #112236;padding:6px;">Sales Executive</th>
+        <th style="border:1px solid #112236;padding:6px;">KPI resmi /100</th>
+        ${SM_DAILY_SE_KPI_METRICS.map((metric) => `<th style="border:1px solid #112236;padding:6px;">${metric.label}</th>`).join('')}
+      </tr></thead>
+      <tbody>${params.seReports
+        .map((r) => {
+          const values = seDailyKpiValues(r);
+          return `<tr>
+            <td style="border:1px solid #d1d5db;padding:6px;">${escapeHtml(r.seName)} (${escapeHtml(r.seEmail)})</td>
+            <td style="border:1px solid #d1d5db;padding:6px;text-align:center;font-weight:700;">${escapeHtml(formatOfficialKpiScore(r.scorecardPoin))}</td>
+            ${SM_DAILY_SE_KPI_METRICS.map((metric) => `<td style="border:1px solid #d1d5db;padding:6px;text-align:center;">${values[metric.key]}</td>`).join('')}
+          </tr>`;
+        })
+        .join('')}</tbody>
+    </table>`
+    }
     <h3 style="margin-top:16px;">RINCIAN AKTIVITAS DETAIL PER SE (ABSEN, GPS, CALL &amp; KANTOR)</h3>
     <table style="border-collapse:collapse;width:100%;font-family:Arial,sans-serif;font-size:12px;">
       <thead><tr style="background:#1E293B;color:#FFFFFF;">
@@ -959,6 +992,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
         <div style="font-weight:800;color:#112236;font-size:8.6pt;margin-bottom:6px;border-bottom:1px solid #E2E8F0;padding-bottom:4px;">
           ${escapeHtml(r.seName)} <span style="font-weight:400;color:#64748B;font-size:7.6pt;">(${escapeHtml(r.seEmail)}) — ${logs.length} log lapangan · ${leads.length} lead · ${notes.length} catatan harian · ${manuals.length} aktivitas kantor · ${postings.length} posting</span>
         </div>
+        ${isSeOnly ? '' : renderSmDailySeKpiChartHtml(r)}
         <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">A. Catatan Harian Playbook (Call, Canvassing, Konten &amp; Hambatan)</div>
         <table>
           <thead><tr><th>Tanggal</th><th>Telepon</th><th>Canvassing</th><th>Konten</th><th>Hambatan</th></tr></thead>
