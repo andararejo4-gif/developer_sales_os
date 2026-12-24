@@ -235,6 +235,11 @@ export default function App() {
     loadAuthSession() ? 'dashboard' : 'homepage'
   );
   const [role, setRole] = useState<RoleKey>(() => loadAuthSession()?.role ?? 'SE');
+  const [seSupervisorStatus, setSeSupervisorStatus] = useState<{
+    connected: boolean;
+    supervisorName: string | null;
+  } | null>(null);
+  const [seSupervisorRefreshTick, setSeSupervisorRefreshTick] = useState(0);
 
   // Sinkronkan role & profil sesi terbaru dari PostgreSQL (/api/auth/me) agar perubahan role di DB langsung berlaku tanpa harus logout manual
   useEffect(() => {
@@ -287,6 +292,43 @@ export default function App() {
       window.removeEventListener('focus', onFocus);
     };
   }, [authSession?.token, authSession?.email, authSession?.role]);
+  useEffect(() => {
+    if (!authSession?.token || role !== 'SE') {
+      setSeSupervisorStatus(null);
+      return;
+    }
+    let cancelled = false;
+    const loadSupervisorStatus = () => {
+      const activeImp = isImpersonating();
+      const headers: HeadersInit = {
+        Authorization: `Bearer ${authSession.token}`,
+        ...(activeImp && authSession.tenantId ? { 'X-Impersonate-Tenant': authSession.tenantId } : {}),
+        ...(activeImp && authSession.email ? { 'X-Impersonate-Email': authSession.email } : {}),
+      };
+      void fetch('/api/org/team-code', { credentials: 'include', headers })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (cancelled || !json?.ok) return;
+          setSeSupervisorStatus({
+            connected:
+              json.supervisorConnected !== undefined
+                ? Boolean(json.supervisorConnected)
+                : Boolean(json.supervisorEmail),
+            supervisorName: json.supervisorName ? String(json.supervisorName) : null,
+          });
+        })
+        .catch(() => {});
+    };
+    loadSupervisorStatus();
+    const onFocus = () => {
+      if (document.visibilityState === 'visible') loadSupervisorStatus();
+    };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [authSession?.token, authSession?.tenantId, authSession?.email, role, seSupervisorRefreshTick]);
   const baseRoleUser = USERS_BY_ROLE[role] || USERS_BY_ROLE.SE;
   const user = useMemo(
     () => ({
@@ -1381,7 +1423,7 @@ export default function App() {
   const realScorecardCategory =
     seRealData?.scorecard?.category ?? 'Belum Ada Aktivitas Tercatat (0.0 Poin)';
 
-  const activePeriodData = seRealData?.periods?.[period] ?? {
+  const activePeriodData: any = seRealData?.periods?.[period] ?? {
     title: (PERIODS[period] ?? PERIODS.harian).label,
     leadCardTitle:
       period === 'harian'
@@ -1411,6 +1453,10 @@ export default function App() {
     tier: realScorecardCategory,
     meta: `${seRealData?.metrics?.totalValidLeadsCount ?? 0} Lead Valid · ${seRealData?.metrics?.qualifiedProspectsCount ?? 0} Prospek BANT ≥ 7 · ${seRealData?.metrics?.bookingsCount ?? 0} Booking`,
   };
+  const activePeriodScore = Number(activePeriodData.score ?? realScorecardTotal);
+  const activePeriodCategory = String(activePeriodData.tier ?? realScorecardCategory);
+  const activePeriodRows: any[] = activePeriodData.rows ?? realScorecardRows;
+  const activePeriodLabel = period === 'harian' ? 'Harian' : period === 'minggu' ? 'Mingguan' : 'Bulanan';
 
   const realDashOffset = Math.max(
     0,
@@ -1659,8 +1705,10 @@ export default function App() {
       seName: user.name,
       seEmail: user.email,
       dateLabel: todayShort,
-      scorecardTotal: realScorecardTotal,
-      scorecardCategory: realScorecardCategory,
+      scorecardTotal: activePeriodScore,
+      scorecardCategory: activePeriodCategory,
+      scorecardPeriodLabel: activePeriodLabel,
+      scorecardRows: activePeriodRows,
       items: items.map((r) => {
         const st = evalStatus(r);
         return {
@@ -3308,6 +3356,21 @@ export default function App() {
           </div>
         )}
 
+        {role === 'SE' && seSupervisorStatus && !seSupervisorStatus.connected && (
+          <div className="mx-4 md:mx-6 lg:mx-8 mt-3 rounded-2xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-950 space-y-3 shadow-sm">
+            <div>
+              <p className="text-sm font-extrabold">Akun SE belum terhubung ke Sales Manager (SM)</p>
+              <p className="text-xs mt-0.5 leading-relaxed">
+                SM adalah supervisor Anda. Semua input lead, aktivitas, absen, dan laporan dikunci sampai akun terhubung ke SM yang aktif. Masukkan kode SM atau pilih SM di bawah, atau minta SM mengundang kode SE Anda.
+              </p>
+            </div>
+            <OrgTeamCodeCard
+              role="SE"
+              onLinked={() => setSeSupervisorRefreshTick((v) => v + 1)}
+            />
+          </div>
+        )}
+
         {/* Header Desktop */}
         <header className="se-dashboard-desktop-header hidden md:flex items-center justify-between gap-3 px-4 lg:px-8 py-3.5 lg:py-5 bg-white border-b border-warmborder sticky top-0 z-20">
           <div className="min-w-0 flex-1">
@@ -4147,10 +4210,10 @@ export default function App() {
             const firstName = (user.name || 'Sales').trim().split(/\s+/)[0];
             const remainingItems = Math.max(0, totalTargetItems - hits);
             const currentHour = new Date().getHours();
-            const activeScore = Number(activePeriodData.score ?? realScorecardTotal);
-            const activeScoreCategory = activePeriodData.tier ?? realScorecardCategory;
-            const activeScoreRows: any[] = activePeriodData.rows ?? realScorecardRows;
-            const periodLabel = period === 'harian' ? 'Harian' : period === 'minggu' ? 'Mingguan' : 'Bulanan';
+            const activeScore = activePeriodScore;
+            const activeScoreCategory = activePeriodCategory;
+            const activeScoreRows = activePeriodRows;
+            const periodLabel = activePeriodLabel;
             const scorecardStatusLabel =
               period === 'harian'
                 ? remainingItems === 0
@@ -4649,7 +4712,15 @@ export default function App() {
                   </section>
 
                   {/* 2. Rincian Laporan Harian (langsung di bawah Scorecard, di luar Detail) */}
-                  <SeDailyReportDetailPanel projectName={activeProject.nama} />
+                  <SeDailyReportDetailPanel
+                    projectName={activeProject.nama}
+                    scorecardSummary={{
+                      periodLabel: activePeriodLabel,
+                      total: activePeriodScore,
+                      category: activePeriodCategory,
+                      rows: activePeriodRows,
+                    }}
+                  />
 
                   {/* 3. Keluhan & Hambatan Hari Ini (2x2 preset grid, tanpa tumpuk 1 kolom) */}
                   {(() => {

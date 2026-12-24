@@ -93,6 +93,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   const [role, setRole] = useState('SE');
   const [userProjectId, setUserProjectId] = useState(projectId);
   const [password, setPassword] = useState('');
+  const [supervisorEmail, setSupervisorEmail] = useState('');
 
   // State edit inline
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -108,8 +109,15 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
   const [archivedUsers, setArchivedUsers] = useState<
     Array<{ id: string; email: string; name: string; role: string; projectId: string; deletedAt: string; deletedBy: string }>
   >([]);
-  const isPlatformSuperadmin = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(
-    String(loadAuthSession()?.role || '').toUpperCase()
+  const actorRole = String(loadAuthSession()?.role || '').toUpperCase();
+  const isSmActor = actorRole === 'SM';
+  const isPlatformSuperadmin = ['SUPERADMIN', 'SUPERADMIN_IT'].includes(actorRole);
+  const smOptions = useMemo(
+    () =>
+      users
+        .filter((u) => String(u.role || '').toUpperCase() === 'SM' && u.isActive)
+        .map((u) => ({ email: u.email, name: u.name || u.email })),
+    [users]
   );
   const [tenantsList, setTenantsList] = useState<
     Array<{ id: string; companyName: string; projects: Array<{ id: string; name: string }> }>
@@ -228,6 +236,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
           role,
           password,
           projectId: userProjectId.trim() || projectId,
+          ...(role === 'SE' && !isSmActor && supervisorEmail ? { supervisorEmail } : {}),
           ...(isPlatformSuperadmin && formTenantId ? { tenantId: formTenantId } : {}),
         }),
       });
@@ -241,6 +250,7 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
       setEmail('');
       setPhone('');
       setPassword('');
+      setSupervisorEmail('');
       setShowAddForm(false);
       setSuccessMsg(`Akun ${json.user.name} (${json.user.role}) berhasil ditambahkan.`);
     } catch {
@@ -566,6 +576,36 @@ export const OrgUserManagementPage: React.FC<OrgUserManagementPageProps> = ({
                 ))}
               </select>
             </div>
+            {role === 'SE' && !isSmActor && (
+              <div>
+                <label className="font-bold text-espresso block mb-1">SM Supervisor * (wajib)</label>
+                <select
+                  required
+                  value={supervisorEmail}
+                  onChange={(e) => setSupervisorEmail(e.target.value)}
+                  className="w-full h-10 px-3 rounded-xl border border-warmborder bg-sandstone text-espresso font-bold"
+                >
+                  <option value="">Pilih SM supervisor...</option>
+                  {smOptions.map((sm) => (
+                    <option key={sm.email} value={sm.email}>
+                      {sm.name} ({sm.email})
+                    </option>
+                  ))}
+                </select>
+                {smOptions.length === 0 && (
+                  <p className="text-[11px] text-rose-700 mt-1">
+                    Belum ada SM aktif di tenant ini. Buat atau aktifkan SM dulu.
+                  </p>
+                )}
+              </div>
+            )}
+            {role === 'SE' && isSmActor && (
+              <div className="flex items-end">
+                <p className="text-[11px] font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2 w-full">
+                  SE otomatis terhubung ke akun SM Anda sebagai supervisor.
+                </p>
+              </div>
+            )}
             <div>
               <label className="font-bold text-espresso block mb-1">No. WhatsApp</label>
               <input

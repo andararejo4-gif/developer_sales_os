@@ -14,6 +14,7 @@ import { loadAuthSession } from '../lib/auth/dummy-accounts';
 import {
   exportSmDailyReportExcel,
   exportSmDailyReportPdf,
+  type SeScorecardSummary,
   type SmTeamSeReportRow,
 } from '../lib/exporters/daily-report-exporter';
 import { ManualDailyActivityBox } from './ManualDailyActivityBox';
@@ -47,7 +48,10 @@ function formatShortId(iso: string): string {
   return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ projectName }) => {
+export const SeDailyReportDetailPanel: React.FC<{
+  projectName: string;
+  scorecardSummary?: SeScorecardSummary;
+}> = ({ projectName, scorecardSummary }) => {
   const todayWib = useMemo(
     () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }),
     []
@@ -170,6 +174,7 @@ export const SeDailyReportDetailPanel: React.FC<{ projectName: string }> = ({ pr
       smActivities: [],
       teamTotals: data.teamTotals,
       seReports: data.seReports,
+      scorecardSummary,
     };
     if (mode === 'pdf') exportSmDailyReportPdf(payload);
     else exportSmDailyReportExcel(payload);

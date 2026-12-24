@@ -125,7 +125,7 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
         : `Peringatan: Anda akan berpindah ke SM ${params.nextSmName || params.nextSmEmail}. Lanjutkan?`
       : role === 'SM'
       ? `Peringatan: Anda akan melepas SE ${params.seName || params.seEmail} dari tim Anda. Lanjutkan?`
-      : `Peringatan: Anda akan memutus tautan dari SM ${supervisorName || supervisorEmail}. Anda perlu bergabung ke SM lain setelahnya. Lanjutkan?`;
+      : `Peringatan: Anda akan memutus tautan dari SM ${supervisorName || supervisorEmail}. Semua input akan dikunci sampai Anda bergabung ke SM lagi. Lanjutkan?`;
 
     if (!window.confirm(confirmMsg)) return;
 

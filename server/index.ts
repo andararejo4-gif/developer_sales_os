@@ -547,6 +547,7 @@ import {
   enableUserTotp,
   ensureAuthTablesAndSeeds,
   getOrCreateTeamCode,
+  getSeSupervisorLinkStatus,
   getUserProfile,
   hashPassword,
   linkSmSeByCode,
@@ -1687,6 +1688,25 @@ const server = http.createServer(async (req, res) => {
       if (!isBankRequestAllowed(user.role, pathname, req.method)) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak untuk akun portal bank.' });
         return;
+      }
+      if (user.role === 'SE' && !['GET', 'HEAD', 'OPTIONS'].includes(String(req.method || 'GET'))) {
+        const isSeLinkOrProfileWrite =
+          pathname.startsWith('/api/auth/') ||
+          pathname.startsWith('/api/profile/') ||
+          pathname === '/api/org/join-sm' ||
+          pathname === '/api/org/unlink-sm';
+        if (!isSeLinkOrProfileWrite) {
+          const supervisorStatus = await getSeSupervisorLinkStatus(user.tenantId, user.email);
+          if (!supervisorStatus.connected) {
+            sendJson(res, 403, {
+              ok: false,
+              code: 'SE_SUPERVISOR_REQUIRED',
+              error:
+                'Akun SE belum terhubung ke Sales Manager (SM). Semua input dikunci sampai akun terhubung ke SM. Gabung ke SM dengan kode SM atau minta SM mengundang kode SE Anda.',
+            });
+            return;
+          }
+        }
       }
     }
 

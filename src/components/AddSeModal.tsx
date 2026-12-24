@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { UserPlus, X, Mail, Phone, Lock, MapPin, Target, ShieldCheck } from 'lucide-react';
 import { addNewSeInhouse } from '../lib/auth/se-management';
 import { loadAuthSession } from '../lib/auth/dummy-accounts';
@@ -24,6 +24,36 @@ export const AddSeModal: React.FC<AddSeModalProps> = ({
   const [targetNetSales, setTargetNetSales] = useState(2);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [supervisorEmail, setSupervisorEmail] = useState('');
+  const [smOptions, setSmOptions] = useState<Array<{ email: string; name: string }>>([]);
+  const session = loadAuthSession();
+  const isSmActor = String(session?.role || '').toUpperCase() === 'SM';
+
+  useEffect(() => {
+    if (!isOpen || !session?.token || isSmActor) return;
+    let cancelled = false;
+    fetch('/api/org/users', {
+      credentials: 'include',
+      headers: { Authorization: `Bearer ${session.token}` },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (cancelled || !json?.ok || !Array.isArray(json.users)) return;
+        const options = json.users
+          .filter(
+            (u: any) =>
+              String(u.role || '').toUpperCase() === 'SM' &&
+              Boolean(u.isActive)
+          )
+          .map((u: any) => ({ email: String(u.email), name: String(u.name || u.email) }));
+        setSmOptions(options);
+        if (options.length === 1) setSupervisorEmail(options[0].email);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, session?.token, isSmActor]);
 
   if (!isOpen) return null;
 
@@ -49,6 +79,7 @@ export const AddSeModal: React.FC<AddSeModalProps> = ({
             role: 'SE',
             password,
             projectId,
+            ...(!isSmActor && supervisorEmail ? { supervisorEmail } : {}),
           }),
         });
         const json = await res.json().catch(() => ({}));
@@ -208,6 +239,34 @@ export const AddSeModal: React.FC<AddSeModalProps> = ({
               </div>
             </div>
           </div>
+
+          {isSmActor ? (
+            <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900">
+              Akun SE ini otomatis terhubung ke akun SM Anda ({session?.email || '-'}) sebagai supervisor.
+            </div>
+          ) : (
+            <div>
+              <label className="font-bold text-espresso block mb-1">SM Supervisor * (wajib)</label>
+              <select
+                required
+                value={supervisorEmail}
+                onChange={(e) => setSupervisorEmail(e.target.value)}
+                className="w-full h-9 px-3 rounded-xl border border-warmborder bg-sandstone/30 text-espresso font-bold focus:border-terracotta focus:outline-none"
+              >
+                <option value="">Pilih SM supervisor...</option>
+                {smOptions.map((sm) => (
+                  <option key={sm.email} value={sm.email}>
+                    {sm.name} ({sm.email})
+                  </option>
+                ))}
+              </select>
+              {smOptions.length === 0 && (
+                <p className="text-[11px] text-rose-700 mt-1">
+                  Belum ada akun SM aktif. Buat atau aktifkan SM terlebih dahulu agar akun SE bisa terhubung.
+                </p>
+              )}
+            </div>
+          )}
 
           <div className="p-3 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-900 flex items-start gap-2">
             <ShieldCheck className="size-4 text-terracotta shrink-0 mt-0.5" />

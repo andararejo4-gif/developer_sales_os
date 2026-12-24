@@ -1005,21 +1005,57 @@ export function generateTeamCode(role: string): string {
   return `${cleanRole}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
 }
 
+export async function getSeSupervisorLinkStatus(tenantId: string, email: string): Promise<{
+  connected: boolean;
+  supervisorEmail: string;
+  supervisorName: string | null;
+}> {
+  const rows = await sql`
+    SELECT LOWER(COALESCE(se.supervisor_email, '')) AS supervisor_email,
+           m.id AS supervisor_id,
+           m.name AS supervisor_name
+    FROM sales_os.app_users se
+    LEFT JOIN sales_os.app_users m
+      ON m.tenant_id = se.tenant_id
+     AND LOWER(m.email) = LOWER(COALESCE(se.supervisor_email, ''))
+     AND m.role = 'SM'
+     AND m.is_active = TRUE
+     AND m.deleted_at IS NULL
+    WHERE se.tenant_id = ${tenantId}
+      AND LOWER(se.email) = LOWER(${email})
+      AND se.role = 'SE'
+      AND se.deleted_at IS NULL
+    LIMIT 1
+  `;
+  const row = rows[0];
+  const linked = Boolean(row?.supervisor_id) && Boolean(row?.supervisor_email);
+  return {
+    connected: linked,
+    supervisorEmail: linked ? String(row.supervisor_email) : '',
+    supervisorName: linked && row?.supervisor_name ? String(row.supervisor_name) : null,
+  };
+}
+
 export async function getOrCreateTeamCode(actor: AuthenticatedUser): Promise<{
   teamCode: string;
   supervisorEmail: string;
   supervisorName: string | null;
+  supervisorConnected: boolean;
   seMembers: Array<{ email: string; name: string; teamCode: string }>;
   otherSms: Array<{ email: string; name: string; teamCode: string }>;
   availableSms: Array<{ email: string; name: string; teamCode: string }>;
 }> {
   const rows = await sql`
     SELECT u.id, u.role, u.team_code, u.supervisor_email,
+           m.id AS supervisor_id,
            m.name AS supervisor_name
     FROM sales_os.app_users u
     LEFT JOIN sales_os.app_users m
       ON m.tenant_id = u.tenant_id
      AND LOWER(m.email) = LOWER(COALESCE(u.supervisor_email, ''))
+     AND m.role = 'SM'
+     AND m.is_active = TRUE
+     AND m.deleted_at IS NULL
     WHERE u.tenant_id = ${actor.tenantId}
       AND LOWER(u.email) = LOWER(${actor.email})
     LIMIT 1
@@ -1091,10 +1127,12 @@ export async function getOrCreateTeamCode(actor: AuthenticatedUser): Promise<{
     }));
   }
 
+  const supervisorConnected = actor.role === 'SE' ? Boolean(row?.supervisor_id) : false;
   return {
     teamCode,
-    supervisorEmail: String(row?.supervisor_email || ''),
-    supervisorName: row?.supervisor_name ? String(row.supervisor_name) : null,
+    supervisorEmail: supervisorConnected ? String(row?.supervisor_email || '').toLowerCase() : '',
+    supervisorName: supervisorConnected && row?.supervisor_name ? String(row.supervisor_name) : null,
+    supervisorConnected,
     seMembers,
     otherSms,
     availableSms,
@@ -1286,10 +1324,36 @@ export async function createTenantUser(
 
   const passwordHash = hashPassword(password);
   const projectId = String(params.projectId || actor.projectId || 'the-park-sukoharjo').trim();
-  const supervisorEmail =
-    actor.role === 'SM'
-      ? actor.email.toLowerCase()
-      : String(params.supervisorEmail || '').trim().toLowerCase();
+  let supervisorEmail = String(params.supervisorEmail || '').trim().toLowerCase();
+  if (role === 'SE') {
+    if (actor.role === 'SM') {
+      supervisorEmail = actor.email.toLowerCase();
+    } else {
+      if (!supervisorEmail) {
+        return {
+          ok: false as const,
+          error: 'Akun SE wajib terhubung ke Sales Manager (SM). Pilih SM supervisor terlebih dahulu.',
+        };
+      }
+      const smRows = await sql`
+        SELECT id FROM sales_os.app_users
+        WHERE tenant_id = ${actor.tenantId}
+          AND LOWER(email) = ${supervisorEmail}
+          AND role = 'SM'
+          AND is_active = TRUE
+          AND deleted_at IS NULL
+        LIMIT 1
+      `;
+      if (smRows.length === 0) {
+        return {
+          ok: false as const,
+          error: 'SM supervisor tidak ditemukan atau nonaktif di perusahaan ini.',
+        };
+      }
+    }
+  } else if (actor.role === 'SM') {
+    supervisorEmail = actor.email.toLowerCase();
+  }
   const supervisorSeEmail =
     role === 'SALES_PARTNER' || role === 'REFERRAL_PARTNER'
       ? actor.role === 'SE'
