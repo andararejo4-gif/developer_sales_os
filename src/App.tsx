@@ -4147,11 +4147,31 @@ export default function App() {
             const firstName = (user.name || 'Sales').trim().split(/\s+/)[0];
             const remainingItems = Math.max(0, totalTargetItems - hits);
             const currentHour = new Date().getHours();
-            const scorecardTone = realScorecardTotal >= 80 ? 'success' : realScorecardTotal >= 40 ? 'warning' : 'critical';
-            const scStroke = realScorecardTotal >= 80 ? '#86EFAC' : realScorecardTotal >= 40 ? '#FBBF24' : '#FCA5A5';
+            const activeScore = Number(activePeriodData.score ?? realScorecardTotal);
+            const activeScoreCategory = activePeriodData.tier ?? realScorecardCategory;
+            const activeScoreRows: any[] = activePeriodData.rows ?? realScorecardRows;
+            const periodLabel = period === 'harian' ? 'Harian' : period === 'minggu' ? 'Mingguan' : 'Bulanan';
+            const scorecardStatusLabel =
+              period === 'harian'
+                ? remainingItems === 0
+                  ? 'Target Harian Selesai'
+                  : 'Batas 18.00 WIB'
+                : period === 'minggu'
+                ? '7 Hari Terakhir'
+                : 'Bulan Ini';
+            const scorecardStatusDetail =
+              period === 'harian' ? `${hits}/${totalTargetItems} item terisi` : activePeriodData.meta;
+            const scorecardStatusDesc =
+              period === 'harian'
+                ? remainingItems === 0
+                  ? 'Semua item laporan otomatis & manual hari ini sudah terpenuhi.'
+                  : `${remainingItems} item harian belum tercapai. Tekan Detail untuk mengecek mana yang sudah dan belum terisi.`
+                : `Skor ${periodLabel.toLowerCase()} sama dengan kartu dashboard untuk periode yang dipilih.`;
+            const scorecardTone = activeScore >= 80 ? 'success' : activeScore >= 40 ? 'warning' : 'critical';
+            const scStroke = activeScore >= 80 ? '#86EFAC' : activeScore >= 40 ? '#FBBF24' : '#FCA5A5';
             const scRadius = 40;
             const scCirc = 2 * Math.PI * scRadius;
-            const scOffset = scCirc * (1 - Math.min(100, Math.max(0, realScorecardTotal)) / 100);
+            const scOffset = scCirc * (1 - Math.min(100, Math.max(0, activeScore)) / 100);
             const deadlineTone =
               remainingItems === 0 ? 'success' : currentHour >= 17 ? 'critical' : currentHour >= 15 ? 'warning' : 'neutral';
             const complaintItem = items.find((r) => r.id === 13);
@@ -4167,7 +4187,7 @@ export default function App() {
                   <p className="text-xs sm:text-sm font-medium text-[#DCFCE7] md:text-[#4F6B59] dark:md:text-[#9CB4A3] mt-0.5">
                     {seDashboardTab === 'dashboard'
                       ? 'Semangat kejar target dan jaga SLA balas hari ini.'
-                      : 'Ringkasan scorecard bulanan & catatan keluhan hari ini.'}
+                      : 'Ringkasan scorecard & catatan keluhan hari ini.'}
                   </p>
                 </div>
 
@@ -4271,7 +4291,7 @@ export default function App() {
                       </div>
 
                       <p className="text-xs text-white/80 pt-3 border-t border-white/15">
-                        Scorecard Bulanan Real: <strong className="text-white tabular-nums"><SeAnimNumber value={Number(realScorecardTotal || 0)} decimals={Number.isInteger(Number(realScorecardTotal || 0)) ? 0 : 1} resetKey={period} /> Poin ({realScorecardCategory})</strong>
+                        Scorecard {periodLabel}: <strong className="text-white tabular-nums"><SeAnimNumber value={Number(activeScore || 0)} decimals={Number.isInteger(Number(activeScore || 0)) ? 0 : 1} resetKey={period} /> Poin ({activeScoreCategory})</strong>
                       </p>
                     </div>
 
@@ -4459,7 +4479,7 @@ export default function App() {
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-warmmuted">Scorecard &amp; Laporan Harian</p>
                       <p className="text-sm font-extrabold text-espresso mt-0.5 tabular-nums">
-                        <SeAnimNumber value={Number(realScorecardTotal || 0)} decimals={Number.isInteger(Number(realScorecardTotal || 0)) ? 0 : 1} resetKey={period} /> Poin · <SeAnimNumber value={hits} resetKey={period} />/{totalTargetItems} target tercapai
+                        <SeAnimNumber value={Number(activeScore || 0)} decimals={Number.isInteger(Number(activeScore || 0)) ? 0 : 1} resetKey={period} /> Poin · <SeAnimNumber value={hits} resetKey={period} />/{totalTargetItems} target tercapai
                       </p>
                     </div>
                     <span className="min-h-[40px] px-4 rounded-full bg-[#143321] text-white text-xs font-bold inline-flex items-center shrink-0">
@@ -4483,23 +4503,45 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#86EFAC]">
-                          Scorecard Bulanan
+                          Scorecard {periodLabel}
                         </p>
                         <p className="text-xs text-white/80 mt-0.5">
-                          Evaluasi berbobot SOP Playbook §6.4
+                          {period === 'harian'
+                            ? 'Progres 12 item laporan harian hari ini'
+                            : period === 'minggu'
+                            ? 'Evaluasi 4 komponen KPI 7 hari terakhir'
+                            : 'Evaluasi berbobot SOP Playbook §6.4'}
                         </p>
                       </div>
-                      <span
-                        className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
-                          scorecardTone === 'success'
-                            ? 'bg-[#C6F3D5] text-[#0E291A]'
-                            : scorecardTone === 'warning'
-                            ? 'bg-[#FDE68A] text-[#78350F]'
-                            : 'bg-[#FECACA] text-[#7F1D1D]'
-                        }`}
-                      >
-                        {realScorecardCategory}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <div className="inline-flex rounded-full bg-white/12 p-0.5">
+                          {(['harian', 'minggu', 'bulan'] as PeriodKey[]).map((pr) => (
+                            <button
+                              key={pr}
+                              type="button"
+                              onClick={() => setPeriod(pr)}
+                              className={`min-h-[32px] md:min-h-0 px-3 py-1 md:px-2.5 md:py-1 text-xs rounded-full transition-all cursor-pointer ${
+                                period === pr
+                                  ? 'bg-[#C6F3D5] text-[#0E291A] font-extrabold shadow-xs'
+                                  : 'text-white/85 font-medium hover:text-white'
+                              }`}
+                            >
+                              {pr.charAt(0).toUpperCase() + pr.slice(1)}
+                            </button>
+                          ))}
+                        </div>
+                        <span
+                          className={`px-3 py-1 rounded-full text-[11px] font-extrabold ${
+                            scorecardTone === 'success'
+                              ? 'bg-[#C6F3D5] text-[#0E291A]'
+                              : scorecardTone === 'warning'
+                              ? 'bg-[#FDE68A] text-[#78350F]'
+                              : 'bg-[#FECACA] text-[#7F1D1D]'
+                          }`}
+                        >
+                          {activeScoreCategory}
+                        </span>
+                      </div>
                     </div>
 
                     {/* Glass Score Panel (Elemen Glass #2 di layar ini, selaras R-10) */}
@@ -4522,7 +4564,7 @@ export default function App() {
                         </svg>
                         <div className="absolute inset-0 flex flex-col items-center justify-center">
                           <span className="se-display text-2xl font-extrabold tabular-nums text-white leading-none">
-                            {realScorecardTotal}
+                            {activeScore}
                           </span>
                           <span className="text-[10px] font-semibold text-white/75 mt-1">/ 100</span>
                         </div>
@@ -4532,7 +4574,9 @@ export default function App() {
                         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
                           <span
                             className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
-                              remainingItems === 0
+                              period !== 'harian'
+                                ? 'bg-white/18 text-white'
+                                : remainingItems === 0
                                 ? 'bg-[#C6F3D5] text-[#0E291A]'
                                 : deadlineTone === 'critical'
                                 ? 'bg-[#DC2626] text-white'
@@ -4541,23 +4585,21 @@ export default function App() {
                                 : 'bg-white/18 text-white'
                             }`}
                           >
-                            {remainingItems === 0 ? 'Target Harian Selesai' : 'Batas 18.00 WIB'}
+                            {scorecardStatusLabel}
                           </span>
                           <span className="text-xs font-semibold text-[#DCFCE7] tabular-nums">
-                            {hits}/{totalTargetItems} item terisi
+                            {scorecardStatusDetail}
                           </span>
                         </div>
                         <p className="text-xs leading-relaxed text-white/85">
-                          {remainingItems === 0
-                            ? 'Semua item laporan otomatis & manual hari ini sudah terpenuhi.'
-                            : `${remainingItems} item harian belum tercapai. Tekan Detail untuk mengecek mana yang sudah dan belum terisi.`}
+                          {scorecardStatusDesc}
                         </p>
                       </div>
                     </div>
 
-                    {/* Ringkasan 7 Komponen Scorecard (Compact Mini Meters) */}
+                    {/* Ringkasan Komponen Scorecard (Compact Mini Meters) */}
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2">
-                      {realScorecardRows.map((s: any) => {
+                      {activeScoreRows.map((s: any) => {
                         const bobotMax = parseFloat(String(s.bobot).replace(/[^0-9.]/g, '')) || 10;
                         const poinVal = parseFloat(String(s.poin).replace(/[^0-9.]/g, '')) || 0;
                         const pct = Math.min(100, Math.round((poinVal / Math.max(1, bobotMax)) * 100));
@@ -4589,9 +4631,11 @@ export default function App() {
                         className="min-h-[46px] px-4 rounded-full bg-[#C6F3D5] hover:bg-white text-[#0E291A] dark:text-[#0A1A11] text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition active:scale-[0.98] cursor-pointer"
                       >
                         <span>Detail</span>
-                        <span className="px-1.5 py-0.5 rounded-full bg-[#143321] text-white text-[10px] font-black tabular-nums">
-                          {hits}/{totalTargetItems}
-                        </span>
+                        {period === 'harian' && (
+                          <span className="px-1.5 py-0.5 rounded-full bg-[#143321] text-white text-[10px] font-black tabular-nums">
+                            {hits}/{totalTargetItems}
+                          </span>
+                        )}
                       </button>
                       <button
                         type="button"
