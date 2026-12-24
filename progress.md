@@ -3,13 +3,22 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-499 | 2026-12-24 | Push main dan deploy grafik KPI laporan harian SM
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: push `origin/main` `c78f8c4`; frontend `/var/www/developer-sales-os` (`index-CpFq5CL_.js`, `SmDailyReportPanel-sq25NPjZ.js`); API `dist-server.mjs` di-restart.
+- Alasan/keputusan: grafik KPI tiap SE di laporan harian SM ikut live. IT-kantor `ea2d504` sudah ada di main sebelum push.
+- Verifikasi: tes 11 pass; typecheck+build lulus; `origin/main`=`c78f8c4`; health 200; aset publik `index-CpFq5CL_.js` dan `SmDailyReportPanel-sq25NPjZ.js` 200; bundle berisi `Grafik KPI tiap SE`.
+- Berikutnya: export grafik bila diminta.
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261224-p498/`. Health pertama 000 karena API baru boot; retry 200. Tidak ada migrasi. Jangan commit `.tmp-*`.
+
 ## P-498 | 2026-12-24 | Grafik KPI tiap SE di laporan harian SM
 - Oleh: Alexander (lokal)
-- Status: selesai lokal, belum deploy
+- Status: selesai, live via P-499
 - Ubah: merge `origin/IT-kantor` (`ea2d504`) ke `main` (`44796a0`); catatan kantor dinomori P-495..P-497; `src/components/SmDailyReportPanel.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`
 - Alasan/keputusan: SM melihat grafik KPI tiap SE di laporan harian sesuai periode filter; batang CSS tanpa library baru; export grafik ditunda sesuai permintaan.
 - Verifikasi: `rtk bun test tests/sm-daily-se-kpi.test.ts tests/daily-report-se-sm.test.ts` 8 pass; typecheck lulus; browser SM lokal dashboard + `kinerja-se?tab=laporan`: grafik Raka, periode 1–24 Des Lead/Prospek/Follow-up = 1; mobile 390 tanpa overflow; dialog Export PDF Semua SE/Pilih SE tetap ada.
-- Berikutnya: export grafik bila diminta; deploy/push bila diminta.
+- Berikutnya: export grafik bila diminta.
 - Catatan: tenant Andara lokal 1 SE aktif. Jangan commit `.tmp-*`. Tidak ubah DB produksi.
 
 ## P-497 | 2026-12-23 | Rollback deploy production ke backup main Alexander

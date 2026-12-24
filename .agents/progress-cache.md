@@ -5,7 +5,8 @@
 - P-492: Rapikan kartu lead + edit hasil follow-up — selesai, live via P-494.
 - P-493: Export SM Semua SE / Pilih SE — selesai, live via P-494.
 - P-494: Sinkron IT-kantor baru, push main, deploy P-492/P-493 — selesai, live.
-- P-498: Grafik KPI tiap SE di laporan harian SM — selesai lokal, belum deploy.
+- P-498: Grafik KPI tiap SE di laporan harian SM — selesai, live via P-499.
+- P-499: Push main `c78f8c4` dan deploy grafik KPI — selesai, live.
 
 ## IT-kantor sinkron 2026-12-24 | dicari 2026-12-24
 - origin/IT-kantor `ea2d504` hanya catatan progress; merge `44796a0`.
