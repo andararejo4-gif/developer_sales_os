@@ -603,6 +603,56 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       ? 'Tahap Awal Minggu Ini'
       : 'Belum Ada Aktivitas Minggu Ini';
 
+  const dailyRowWeight = dailyTrackableItems.length > 0 ? 100 / dailyTrackableItems.length : 0;
+  const dailyScorecardRows = dailyTrackableItems.map((item) => {
+    const val = Number(item.realisasi) || 0;
+    const tgt = Number(item.targetNum) || 1;
+    const ratio = Math.min(1, val / tgt);
+    return {
+      komponen: item.item.replace(/^\d+\.\s*/, ''),
+      bobot: `${dailyRowWeight.toFixed(1)}%`,
+      target: item.target,
+      capaian: `${item.realisasi} / ${item.target}`,
+      poin: (ratio * dailyRowWeight).toFixed(1),
+      note: item.catatan || '',
+    };
+  });
+
+  const weeklyScorecardRows = [
+    {
+      komponen: 'Lead Valid Minggu Ini (7 Hari)',
+      bobot: '35%',
+      target: '48 lead',
+      capaian: `${leadsWeekValid.length} lead (${Math.round(weeklyLeadRatio * 100)}%)`,
+      poin: (weeklyLeadRatio * 35).toFixed(1),
+      note: '7 hari terakhir (WIB)',
+    },
+    {
+      komponen: 'Prospek Terkualifikasi (BANT ≥ 7)',
+      bobot: '25%',
+      target: '12 prospek',
+      capaian: `${qualifiedWeek.length} prospek (${Math.round(weeklyQualRatio * 100)}%)`,
+      poin: (weeklyQualRatio * 25).toFixed(1),
+      note: 'Sumber: Lead Valid minggu ini dengan BANT ≥ 7',
+    },
+    {
+      komponen: 'Kunjungan Lokasi / Video-Call Tour',
+      bobot: '20%',
+      target: '4 kunjungan',
+      capaian: `${visits.length} kunjungan (${Math.round(weeklyVisitRatio * 100)}%)`,
+      poin: (weeklyVisitRatio * 20).toFixed(1),
+      note: 'Sumber: Pipeline tahap Visited',
+    },
+    {
+      komponen: 'Booking (Closing Awal Rp5 Juta)',
+      bobot: '20%',
+      target: '1 unit',
+      capaian: `${bookings.length} unit (${Math.round(weeklyBookingRatio * 100)}%)`,
+      poin: (weeklyBookingRatio * 20).toFixed(1),
+      note: 'Sumber: Pipeline tahap Booking',
+    },
+  ];
+
   // Ringkasan per Periode (Harian, Minggu, Bulan) agar tombol switch di Kartu KPI berfungsi real
   const periods = {
     harian: {
@@ -621,6 +671,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       maxScore: 100,
       tier: dailyTier,
       meta: `${leadsTodayValid.length} Baru Hari Ini (${validLeads.length} Aktif) · ${qualifiedProspects.length} Prospek BANT ≥ 7 · ${bookings.length} Booking`,
+      rows: dailyScorecardRows,
     },
     minggu: {
       title: 'Skor KPI Mingguan (7 Hari)',
@@ -636,6 +687,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       maxScore: 100,
       tier: weeklyTier,
       meta: `${leadsWeekValid.length} Lead Minggu Ini · ${qualifiedWeek.length} Prospek BANT ≥ 7 · ${bookings.length} Booking`,
+      rows: weeklyScorecardRows,
     },
     bulan: {
       title: 'Skor KPI Bulanan',
@@ -651,6 +703,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       maxScore: 100,
       tier: scorecardCategory,
       meta: `${leadsMonthValid.length} Lead Bulan Ini · ${qualifiedMonth.length} Prospek BANT ≥ 7 · ${bookings.length} Booking`,
+      rows: scorecardRows,
     },
   };
 

@@ -3,6 +3,24 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-505 | 2026-12-24 | Samakan skor scorecard Laporan Harian dengan Dashboard per periode
+- Oleh: Saya (lokal)
+- Status: selesai, push branch `IT-kantor`; belum deploy
+- Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis)
+- Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard selalu menampilkan skor bulanan 7.4
+- Verifikasi: merge `origin/main` fast-forward ke `0703c8c` (konflik `progress.md` diselesaikan); `rtk bun run typecheck` lulus; `rtk bun test tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 19 pass; `rtk bun run build` lulus
+- Berikutnya: deploy bila diminta
+- Catatan: push `origin/IT-kantor` `07adf69`; P-496 lama dari IT-kantor dinomori ulang P-504 karena main sudah memakai P-496
+
+## P-504 | 2026-12-24 | Reassign + pindah proyek 11 lead Andara ke Arenda, Ahlul, Taufika (DB produksi)
+- Oleh: Saya (lokal)
+- Status: selesai
+- Ubah: DB `sales_os` di `contabo-vps` (`pipeline_leads` 11 baris milik Ferry Kurniawan/`proj-the-park-01`: 3 ke Arenda Aji, 6 ke Ahlul Karim, 2 ke Taufika Retno; `project_id` mengikuti proyek lead di DB `andara`; `activity_audit_logs` +11 `REASSIGN`)
+- Alasan/keputusan: lead lama `andara` sudah ada di `sales_os` via WA Inbound (Ferry) sehingga tidak masuk sebagai milik pemilik aslinya; user minta reassign + pindah proyek
+- Verifikasi: backup `contabo-vps:/home/Hades01/backups/pipeline_leads_pre_reassign_arenda_ahlul_taufika_20261224.dump` (sha256 `03e78bc4...`); transaksi 11 update + 11 audit sukses; cek hasil Arenda 4, Ahlul 6, Taufika 2, Salman/aweabece 6, Ferry 38; `is_in_pool=false`
+- Berikutnya: -
+- Catatan: `full_name`, `source`, `lead_origin`, `stage`, riwayat WA tidak diubah; `project_id` berupa slug; Salman/aweabece tidak disentuh (0 lead di `andara`, 6 sudah ada di `sales_os`)
+
 ## P-503 | 2026-12-24 | Samakan KPI SE + modal export HP
 - Oleh: Alexander (lokal)
 - Status: selesai, live
