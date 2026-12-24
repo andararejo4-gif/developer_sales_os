@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-503 | 2026-12-24 | Samakan KPI SE + modal export HP
+- Oleh: Alexander (lokal)
+- Status: selesai lokal, belum deploy
+- Ubah: `server/index.ts`, `server/se-kpi.ts`, `src/components/home/TodayPage.tsx`, `src/App.tsx`, `src/components/SmDailyReportPanel.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/components/pipeline/SeLeadFollowupExportModal.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`
+- Alasan/keputusan: skor KPI tidak dibulatkan ke bilangan bulat; mode sederhana memakai angka dashboard; laporan SM menampilkan indikator dashboard yang sama. Modal export HP dinaikkan agar tombol Export bisa diklik.
+- Verifikasi: tes 14 pass; typecheck lulus; lokal Raka laporan SM = dashboard (skor 5, BANT 1); modal Export PDF HP tombol terlihat dan bisa diklik. Produksi Nefa: dashboard BANT 24 / lead hari ini 6; beranda sederhana sebelumnya 0/3 dan skor 20 karena pembulatan 19.5.
+- Berikutnya: deploy + push bila diminta.
+- Catatan: login SE lokal kena 2FA, UI SE lokal tidak dibuka. Jangan commit `.tmp-*`.
+
 ## P-502 | 2026-12-24 | KPI resmi 0-100 + rincian scorecard di laporan harian SM
 - Oleh: Alexander (lokal)
 - Status: selesai, live

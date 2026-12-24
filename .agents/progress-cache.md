@@ -10,6 +10,7 @@
 - P-500: Grafik KPI dipindah ke bawah ringkasan tiap SE, di atas poin A — selesai, live via P-501.
 - P-501: Deploy frontend P-500 — live; belum commit/push saat itu.
 - P-502: KPI resmi 0-100 + rincian 7 komponen scorecard di laporan harian SM — selesai, live; push `58f55f0`.
+- P-503: Samakan KPI SE tanpa pembulatan + modal export HP — selesai lokal, belum deploy.
 
 ## IT-kantor sinkron 2026-12-24 | dicari 2026-12-24
 - origin/IT-kantor `ea2d504` hanya catatan progress; merge `44796a0`.
