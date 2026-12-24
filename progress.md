@@ -3,6 +3,33 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-497 | 2026-12-23 | Rollback deploy production ke backup main Alexander
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `/var/www/developer-sales-os` dan `/home/Hades01/developer-sales-os-api/dist-server.mjs` dipulihkan dari `backup-deploy-20261223-175150` (`web-core.tgz`, `dist-server.mjs.bak`); restart PM2 `developer-sales-os-api`
+- Alasan/keputusan: user minta kembalikan ke deploy sebelumnya dan deploy kembali `main` yang di-push Alexander
+- Verifikasi: `api_health=200`, web=200, asset publik `index-lz5E5Yhc.js`=200, hash `dist-server.mjs`=`7b6b10fd...`
+- Berikutnya: -
+- Catatan: ID asal IT-kantor P-495. P-496 (deploy IT-kantor) dibatalkan di production; backup P-496 tetap ada
+
+## P-496 | 2026-12-23 | Deploy branch IT-kantor ke production (web + API)
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: `/var/www/developer-sales-os` (`index.html`, `assets` hasil build `index-U8j3MSLH.js`, `sw.js`, `workbox-5910460b.js`, `manifest.webmanifest`) dan `/home/Hades01/developer-sales-os-api/dist-server.mjs`; restart PM2 `developer-sales-os-api`
+- Alasan/keputusan: lanjutkan next move setelah push branch: fitur Tanggal Follow Up, Kode SE Pembina wajib, kartu Tim & Kode SE, laporan harian TL ikut live
+- Verifikasi: `rtk bun run build` OK; `rtk bun test tests/pipeline-date.test.ts tests/daily-report-se-sm.test.ts tests/se-lead-followup.test.ts tests/sm-se-kpi-tenant-isolation.test.ts` 13 pass; `bun test` penuh 484 pass/5 fail/1 error (isu lama/backup); `api_health=200`, web=200, asset baru=200; marker fitur ada di bundle; DB prod sudah sinkron (Salman SE, 6 lead, fikaaal tidak ada)
+- Berikutnya: -
+- Catatan: ID asal IT-kantor P-493. Backup `hades:/home/Hades01/backup-deploy-20261223-175150/` (`web-core.tgz`, `dist-server.mjs.bak`). Rollback tercatat di P-497.
+
+## P-495 | 2026-12-23 | Tarik DB server baru ke lokal + terapkan perubahan Salman/fikaaal/6 lead ke production
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: DB lokal `sales_os` di-restore penuh dari dump production `contabo-vps` (`sales_os@127.0.0.1:5433`), lalu dikembalikan data lokal yang belum ada di server (2 akun partner, customer_accounts/links/sessions, 1 lead nefa VISITED, 113 app_state_kv, 6 analisis AI, 1 project_unit, 2 se_daily_notes, link bank/WA, nefa.team_leader_email, Salman SE + team_code `SE-BA22CF`, fikaaal terhapus); DB production di-update: hapus `fikaaal@developersalesos.com`, `aweabece@gmail.com` TL->SE (`SE-BA22CF`), nefa.team_leader_email=`aweabece@gmail.com`, insert 6 lead Salman (`griya-andara-jomboran-klaten`, sumber Sosial Media, 13 Des).
+- Alasan/keputusan: user minta tarik data DB server baru agar lead baru masuk lokal, dengan data lokal penting dipertahankan, lalu perubahan yang sama diterapkan ke server.
+- Verifikasi: lokal leads=293 (Salman 6), users=45, customer_accounts=1; production leads=292 (Salman 6), users=43; fikaaal tidak ada di keduanya; Salman role SE; nefa team_leader_email terisi. Backup: `backups/local_sales_os_pre_sync_20261223.dump`, `backups/sales_os_prod_20261223.sql.gz`.
+- Berikutnya: -
+- Catatan: ID asal IT-kantor P-492.
+
 ## P-494 | 2026-12-23 | Sinkron IT-kantor, push main, deploy P-492/P-493
 - Oleh: Alexander (lokal)
 - Status: selesai, live
