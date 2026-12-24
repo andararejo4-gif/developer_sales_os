@@ -3,6 +3,33 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-502 | 2026-12-24 | KPI resmi 0-100 + rincian scorecard di laporan harian SM
+- Oleh: Alexander (lokal)
+- Status: sebagian
+- Ubah: `server/index.ts` (lampirkan `scorecardPoin`/`scorecardKategori`/`scorecardRows` dari `buildRealSeDashboardData`); `src/components/sm/SmDailySeKpiCharts.tsx`; `src/lib/sm-daily-se-kpi.ts`; `src/lib/exporters/daily-report-exporter.ts`; `tests/sm-daily-se-kpi.test.ts`
+- Alasan/keputusan: laporan harian SM menampilkan skor KPI resmi Playbook §6.4 per SE beserta 7 komponen, bukan hanya batang aktivitas periode. Rumus tetap dari scorecard SE yang sudah ada.
+- Verifikasi: tes 13 pass; browser SM lokal Raka `5.0/100` sama dengan papan KPI; 7 komponen + batang periode di bawah ringkasan dan di atas poin A; dashboard sama; mobile 390 tanpa overflow horizontal.
+- Berikutnya: commit, push `main`, deploy frontend + API.
+- Catatan: skor tidak di-clamp ke 100 karena scorecard resmi bisa >100. Jangan commit `.tmp-*`.
+
+## P-501 | 2026-12-24 | Deploy grafik KPI di bawah ringkasan tiap SE
+- Oleh: Alexander (lokal)
+- Status: selesai, live
+- Ubah: frontend `/var/www/developer-sales-os` (`index-D2W2hehs.js`, `SmDailyReportPanel-Z-eA1bsg.js`). API tidak diubah.
+- Alasan/keputusan: user minta deploy penempatan grafik KPI P-500. Push `main` tidak diminta.
+- Verifikasi: tes 9 pass; build lulus; publik `/`, `/login`, `/api/health` 200; aset `index-D2W2hehs.js` dan `SmDailyReportPanel-Z-eA1bsg.js` 200; bundle live berisi `log lapangan` dan `A. Catatan Harian Playbook`.
+- Berikutnya: commit/push bersama P-502.
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261224-p500/`. Perubahan P-500 masih lokal saat P-501. Jangan commit `.tmp-*`.
+
+## P-500 | 2026-12-24 | Pindah grafik KPI ke bawah ringkasan tiap SE
+- Oleh: Alexander (lokal)
+- Status: selesai, live via P-501
+- Ubah: `src/components/SmDailyReportPanel.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`
+- Alasan/keputusan: grafik KPI tiap SE ditaruh di bawah baris nama/email/hitungan dan di atas poin A, baik di layar maupun PDF SM. Excel SM dapat tabel KPI per SE.
+- Verifikasi: `rtk bun test tests/sm-daily-se-kpi.test.ts tests/daily-report-se-sm.test.ts` 9 pass; typecheck lulus; browser SM lokal: urutan ringkasan → Grafik KPI → A. Catatan Harian; periode 1–24 Des Lead/Prospek/Follow-up = 1; dashboard sama; mobile 390 tanpa overflow.
+- Berikutnya: commit/push bila diminta.
+- Catatan: blok grafik tim di atas tabel dihapus. Laporan SE-only tidak diubah. Jangan commit `.tmp-*`.
+
 ## P-499 | 2026-12-24 | Push main dan deploy grafik KPI laporan harian SM
 - Oleh: Alexander (lokal)
 - Status: selesai, live
