@@ -7,9 +7,10 @@ interface OrgTeamCodeCardProps {
   role: 'SM' | 'SE';
   onLinked?: () => void;
   collapsible?: boolean;
+  stacked?: boolean;
 }
 
-export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked, collapsible = false }) => {
+export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked, collapsible = false, stacked = false }) => {
   const [expanded, setExpanded] = useState(!collapsible);
   const [teamCode, setTeamCode] = useState('');
   const [supervisorEmail, setSupervisorEmail] = useState('');
@@ -241,7 +242,7 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
           </button>
         </div>
       )}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div className={`flex flex-col justify-between gap-4 ${stacked ? '' : 'lg:flex-row lg:items-center'}`}>
         <div className="flex items-start gap-3">
           <div className="size-10 rounded-xl bg-amber-50 border border-amber-200 text-terracotta grid place-items-center shrink-0">
             <KeyRound className="size-5" />
@@ -290,7 +291,7 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
                   value=""
                   ariaLabel="Pilih atau pindah SM"
                   placeholder={supervisorEmail ? 'Pindah ke SM lain...' : 'Pilih SM di Tenant...'}
-                  className="w-full sm:w-52"
+                  className={stacked ? 'w-full' : 'w-full sm:w-52'}
                   options={availableSms
                     .filter((s) => s.email.toLowerCase() !== supervisorEmail.toLowerCase())
                     .map((s) => ({
@@ -309,13 +310,13 @@ export const OrgTeamCodeCard: React.FC<OrgTeamCodeCardProps> = ({ role, onLinked
           </div>
         </div>
 
-        <form onSubmit={handleSubmit} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full lg:w-auto">
+        <form onSubmit={handleSubmit} className={`flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full ${stacked ? '' : 'lg:w-auto'}`}>
           <input
             type="text"
             value={inputCode}
             onChange={(e) => setInputCode(e.target.value.toUpperCase())}
             placeholder={role === 'SM' ? 'Kode SE (cth: SE-A1B2C3)' : 'Kode SM (cth: SM-A1B2C3)'}
-            className="min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-[#F5FAF6] text-xs font-mono font-bold text-espresso uppercase focus:border-[#15803D] focus:outline-none w-full sm:w-52"
+            className={`min-h-[44px] px-3.5 rounded-xl border border-warmborder bg-[#F5FAF6] text-xs font-mono font-bold text-espresso uppercase focus:border-[#15803D] focus:outline-none w-full ${stacked ? 'sm:flex-1 sm:min-w-0' : 'sm:w-52'}`}
           />
           <button
             type="submit"

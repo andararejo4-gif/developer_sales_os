@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Calendar,
   ChevronDown,
@@ -693,7 +694,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
         </>
       )}
 
-      {exportFormat && data && (
+      {exportFormat && data && createPortal(
         <div
           className="fixed inset-0 z-[70] bg-black/60 px-3 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 flex items-start sm:items-center justify-center overflow-y-auto"
           onClick={() => setExportFormat(null)}
@@ -770,7 +771,8 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </section>
   );

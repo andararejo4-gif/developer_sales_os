@@ -1,4 +1,5 @@
 import { Suspense, lazy, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AfterPageLoad, beginPageLoad, PageFallback } from './components/ui/WorkspaceLoading';
 import { hydrateAllRemoteState } from './lib/db/remote-state';
 import type { ItAdminSection } from './components/superadmin/ItCommandCenterDashboard';
@@ -240,6 +241,8 @@ export default function App() {
     supervisorName: string | null;
   } | null>(null);
   const [seSupervisorRefreshTick, setSeSupervisorRefreshTick] = useState(0);
+  const [seSupervisorGateOpen, setSeSupervisorGateOpen] = useState(false);
+  const seSupervisorLocked = role === 'SE' && seSupervisorStatus?.connected === false;
 
   // Sinkronkan role & profil sesi terbaru dari PostgreSQL (/api/auth/me) agar perubahan role di DB langsung berlaku tanpa harus logout manual
   useEffect(() => {
@@ -329,6 +332,9 @@ export default function App() {
       window.removeEventListener('focus', onFocus);
     };
   }, [authSession?.token, authSession?.tenantId, authSession?.email, role, seSupervisorRefreshTick]);
+  useEffect(() => {
+    if (!seSupervisorLocked) setSeSupervisorGateOpen(false);
+  }, [seSupervisorLocked]);
   const baseRoleUser = USERS_BY_ROLE[role] || USERS_BY_ROLE.SE;
   const user = useMemo(
     () => ({
@@ -2048,6 +2054,10 @@ export default function App() {
     new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(num);
 
   const openView = (view: DashboardView, tab?: string) => {
+    if (seSupervisorLocked) {
+      setSeSupervisorGateOpen(true);
+      return;
+    }
     setActiveView(view);
     setActiveTab(tab || '');
     if (view === 'dashboard') {
@@ -2120,6 +2130,10 @@ export default function App() {
   };
 
   const handleMobileTabSelect = (tab: MobileNavTab) => {
+    if (seSupervisorLocked) {
+      setSeSupervisorGateOpen(true);
+      return;
+    }
     if (tab === 'lainnya') {
       setIsMobileMoreOpen((prev) => !prev);
       return;
@@ -2237,6 +2251,11 @@ export default function App() {
 
   const renderSidebarNav = (onItemClick?: () => void) => {
     const handleItemClick = (action?: () => void) => {
+      if (seSupervisorLocked) {
+        setSeSupervisorGateOpen(true);
+        if (onItemClick) onItemClick();
+        return;
+      }
       if (action) action();
       if (onItemClick) onItemClick();
     };
@@ -3187,8 +3206,11 @@ export default function App() {
             <button
               onClick={() => openView('pipeline', 'new')}
               aria-label="Input Lead Baru"
-              title="Input Lead & Pipeline"
-              className="mt-3 glassy-cta-btn text-xs font-bold flex items-center cursor-pointer"
+              aria-disabled={seSupervisorLocked ? 'true' : undefined}
+              title={seSupervisorLocked ? 'Pilih SM terlebih dahulu' : 'Input Lead & Pipeline'}
+              className={`mt-3 glassy-cta-btn text-xs font-bold flex items-center cursor-pointer ${
+                seSupervisorLocked ? 'opacity-40 saturate-0 cursor-not-allowed' : ''
+              }`}
             >
               <span className="w-11 h-11 shrink-0 grid place-items-center">
                 <Plus className="size-4 text-[#9bf6bc]" aria-hidden="true" />
@@ -3256,6 +3278,7 @@ export default function App() {
         {/* Scrollable Navigation List with Gliding Clay+Glass Active/Hover Pills & Portal Tooltips */}
         <GlassySidebarNavHost
           collapsed={sidebarCollapsed}
+          locked={seSupervisorLocked}
           activeKey={`${activeView}:${activeTab || ''}:${activeSection || ''}:${role}:${simpleLayoutActive}`}
         >
           {simpleLayoutActive ? (
@@ -3265,7 +3288,13 @@ export default function App() {
               activeTab={activeTab}
               collapsed={sidebarCollapsed}
               onNavigate={(view, tab) => openView(view, tab)}
-              onOpenAdvanced={() => handleUxModeChange('advanced')}
+              onOpenAdvanced={() => {
+                if (seSupervisorLocked) {
+                  setSeSupervisorGateOpen(true);
+                  return;
+                }
+                handleUxModeChange('advanced');
+              }}
               onOpenSuperAdmin={isPlatformSuperadmin ? () => setShowSuperadminModal(true) : undefined}
             />
           ) : (
@@ -3788,6 +3817,8 @@ export default function App() {
                 projectName={activeProject.nama}
                 units={units}
                 initialTab={activeTab}
+                leadInputLocked={seSupervisorLocked}
+                onLeadInputLocked={() => setSeSupervisorGateOpen(true)}
                 onOpenExcelImport={() => setExcelMigrationPreset('leads')}
                 onOpenEscalation={() => setShowEscalationModal(true)}
               />
@@ -3796,6 +3827,8 @@ export default function App() {
                 user={user}
                 role={role}
                 initialFilter={pipelineTargetFilter}
+                leadInputLocked={seSupervisorLocked}
+                onLeadInputLocked={() => setSeSupervisorGateOpen(true)}
                 onDataChanged={fetchSeRealDashboard}
                 onOpenExcelImport={() => setExcelMigrationPreset('leads')}
                 onOpenEscalation={() => setShowEscalationModal(true)}
@@ -7278,6 +7311,49 @@ export default function App() {
             }}
           />
         </Suspense>
+      )}
+
+      {seSupervisorLocked && seSupervisorGateOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[100] bg-black/60 p-4 flex items-center justify-center overflow-y-auto"
+          onClick={() => setSeSupervisorGateOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="se-supervisor-gate-title"
+            className="w-full max-w-lg max-h-[88dvh] overflow-y-auto bg-white border border-warmborder rounded-[24px] p-5 space-y-4 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="se-supervisor-gate-title" className="text-lg font-extrabold text-espresso">
+                  Pilih Sales Manager (SM) dulu
+                </h3>
+                <p className="text-xs text-warmmuted mt-1 leading-relaxed">
+                  Akun SE belum terhubung ke SM. Menu dan input lead dikunci sampai Anda memilih SM atau memasukkan kode SM.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSeSupervisorGateOpen(false)}
+                aria-label="Tutup"
+                className="size-10 rounded-xl border border-warmborder grid place-items-center shrink-0 cursor-pointer hover:bg-sandstone"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+            <OrgTeamCodeCard
+              role="SE"
+              stacked
+              onLinked={() => {
+                setSeSupervisorRefreshTick((v) => v + 1);
+                setSeSupervisorGateOpen(false);
+              }}
+            />
+          </div>
+        </div>,
+        document.body
       )}
 
       {/* Mobile Bottom Navigation & Popup Sheet "Lainnya" */}

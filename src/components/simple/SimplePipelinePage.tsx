@@ -60,6 +60,8 @@ interface SimplePipelinePageProps {
   projectName: string;
   units?: UnitProperty[];
   initialTab?: string;
+  leadInputLocked?: boolean;
+  onLeadInputLocked?: () => void;
   onOpenExcelImport?: () => void;
   onOpenEscalation?: () => void;
 }
@@ -134,6 +136,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   projectName,
   units = [],
   initialTab,
+  leadInputLocked = false,
+  onLeadInputLocked,
   onOpenExcelImport,
   onOpenEscalation,
 }) => {
@@ -146,7 +150,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState<string>(initialTab === 'BOOKING' ? 'BOOKING' : 'ALL');
   const [seFilter, setSeFilter] = useState<string>('ALL');
-  const [showAddModal, setShowAddModal] = useState(initialTab === 'new');
+  const [showAddModal, setShowAddModal] = useState(initialTab === 'new' && !leadInputLocked);
   const [movingLead, setMovingLead] = useState<SimpleLeadItem | null>(null);
   const [detailLead, setDetailLead] = useState<SimpleLeadItem | null>(null);
   const [editingLead, setEditingLead] = useState<SimpleLeadItem | null>(null);
@@ -320,13 +324,17 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   }, [loadLeads]);
 
   useEffect(() => {
-    if (initialTab === 'new') setShowAddModal(true);
+    if (initialTab === 'new' && !leadInputLocked) setShowAddModal(true);
     if (initialTab === 'followup') setActiveTab('followup');
     if (initialTab === 'BOOKING') {
       setActiveTab('pipeline');
       setStageFilter('BOOKING');
     }
-  }, [initialTab]);
+  }, [initialTab, leadInputLocked]);
+
+  useEffect(() => {
+    if (leadInputLocked && showAddModal) setShowAddModal(false);
+  }, [leadInputLocked, showAddModal]);
 
   useEffect(() => {
     if (!movingLead && !detailLead && !editingLead && !confirmDeleteLead) return;
@@ -585,8 +593,20 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
             )}
             <button
               type="button"
-              onClick={() => setShowAddModal(true)}
-              className="flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl se-clay-cta text-white text-sm whitespace-nowrap font-extrabold inline-flex items-center justify-center gap-2 hover:opacity-95"
+              aria-disabled={leadInputLocked ? 'true' : undefined}
+              title={leadInputLocked ? 'Pilih SM terlebih dahulu' : undefined}
+              onClick={() => {
+                if (leadInputLocked) {
+                  onLeadInputLocked?.();
+                  return;
+                }
+                setShowAddModal(true);
+              }}
+              className={`flex-1 sm:flex-none min-h-[48px] px-3 rounded-2xl text-sm whitespace-nowrap font-extrabold inline-flex items-center justify-center gap-2 ${
+                leadInputLocked
+                  ? 'bg-stone-300 text-stone-500 cursor-not-allowed'
+                  : 'se-clay-cta text-white hover:opacity-95'
+              }`}
             >
               <Plus className="size-5" aria-hidden="true" />
               <span>Tambah Lead</span>
@@ -672,7 +692,13 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           title="Belum ada lead yang cocok"
           description="Tambahkan lead baru pertama Anda dengan 2 langkah singkat, atau ubah filter pencarian di atas."
           actionLabel="Input Lead Baru"
-          onAction={() => setShowAddModal(true)}
+          onAction={() => {
+            if (leadInputLocked) {
+              onLeadInputLocked?.();
+              return;
+            }
+            setShowAddModal(true);
+          }}
         />
       ) : activeTab === 'pipeline' ? (
         <div className="space-y-3">
@@ -1317,7 +1343,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
       )}
 
       <SimpleLeadWizardModal
-        isOpen={showAddModal}
+        isOpen={showAddModal && !leadInputLocked}
         projectName={projectName}
         units={units}
         onClose={() => setShowAddModal(false)}

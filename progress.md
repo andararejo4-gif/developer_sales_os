@@ -3,6 +3,33 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-510 | 2026-12-24 | Perbaiki overflow kartu SM di modal gate SE
+- Oleh: Saya (lokal)
+- Status: selesai lokal; belum commit/push
+- Ubah: `src/components/OrgTeamCodeCard.tsx` (prop `stacked` membuat layout & form vertikal penuh); `src/App.tsx` (pakai `stacked` di modal pilih SM)
+- Alasan/keputusan: breakpoint `lg` viewport membuat kartu tetap 2 kolom di dalam modal sempit sehingga input/Gabung SM keluar card dan memunculkan scroll horizontal
+- Verifikasi: `rtk bun run typecheck` lulus
+- Berikutnya: cek visual modal gate SE di desktop
+- Catatan: -
+
+## P-509 | 2026-12-24 | Kunci UI SE belum terhubung SM + modal pilih SM
+- Oleh: Saya (lokal)
+- Status: selesai lokal; belum commit/push
+- Ubah: `src/App.tsx` (gate `openView`, mobile tab, sidebar item, CTA Input Lead; sidebar abu-abu via `GlassySidebarNavHost`; modal pilih SM berisi `OrgTeamCodeCard`); `src/components/PipelinePage.tsx` dan `src/components/simple/SimplePipelinePage.tsx` (tombol Input/Tambah Lead abu-abu + klik buka modal; form modal ditutup saat terkunci)
+- Alasan/keputusan: backend sudah menolak write SE tanpa SM (403 `SE_SUPERVISOR_REQUIRED`), tetapi UI masih membuka form/tombol; gate di frontend mencegah kebingungan dan memberi jalur langsung memilih SM
+- Verifikasi: `rtk bun run typecheck` lulus; `rtk bun test tests/se-supervisor-link.test.ts tests/daily-report-se-sm.test.ts` 10 pass; `rtk bun run build` lulus
+- Berikutnya: uji klik sidebar/Input Lead sebagai SE tanpa SM; pastikan API lokal memakai kode guard terbaru
+- Catatan: status linked tetap dari `/api/org/team-code`; saat `supervisorConnected` false UI terkunci
+
+## P-508 | 2026-12-24 | Modal export SM diportal ke body agar center viewport
+- Oleh: Saya (lokal)
+- Status: selesai lokal; belum commit/push
+- Ubah: `src/components/SmDailyReportPanel.tsx` (modal export PDF/Excel pakai `createPortal(..., document.body)`)
+- Alasan/keputusan: ancestor ber-transform membuat `fixed` relatif ke konten yang di-scroll; overlay hanya menutup area konten dan modal turun ke bawah
+- Verifikasi: `rtk bun run typecheck` lulus
+- Berikutnya: cek visual modal Export PDF di tengah viewport saat halaman di-scroll
+- Catatan: -
+
 ## P-507 | 2026-12-24 | Merge origin/main + SE wajib terhubung ke SM
 - Oleh: Saya (lokal)
 - Status: selesai merge lokal; belum push/deploy

@@ -9,6 +9,7 @@ import {
 interface GlassySidebarNavHostProps {
   collapsed: boolean;
   activeKey: string;
+  locked?: boolean;
   children: ReactNode;
 }
 
@@ -99,6 +100,7 @@ function measureButtonRelative(
 export function GlassySidebarNavHost({
   collapsed,
   activeKey,
+  locked = false,
   children,
 }: GlassySidebarNavHostProps) {
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -307,7 +309,9 @@ export function GlassySidebarNavHost({
       onFocus={handleFocus}
       onBlur={handleLeave}
       onScroll={handleScroll}
-      className="glassy-nav-scroll relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar py-3 px-4 focus:outline-none overscroll-contain"
+      className={`glassy-nav-scroll relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden no-scrollbar py-3 px-4 focus:outline-none overscroll-contain ${
+        locked ? 'opacity-40 saturate-0' : ''
+      }`}
     >
       {/* Gliding Hover Frosted-Glass Pill */}
       <div

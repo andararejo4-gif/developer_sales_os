@@ -161,6 +161,8 @@ interface PipelinePageProps {
   user: UserProfile;
   role: RoleKey;
   initialFilter?: string;
+  leadInputLocked?: boolean;
+  onLeadInputLocked?: () => void;
   onDataChanged?: () => void;
   onOpenExcelImport?: () => void;
   onOpenEscalation?: () => void;
@@ -237,6 +239,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   user,
   role,
   initialFilter,
+  leadInputLocked = false,
+  onLeadInputLocked,
   onDataChanged,
   onOpenExcelImport,
   onOpenEscalation,
@@ -283,11 +287,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     if (!initialFilter) return;
     if (initialFilter === 'new') {
       setActiveFilter('ALL');
-      setIsLeadFormOpen(true);
+      if (!leadInputLocked) setIsLeadFormOpen(true);
     } else {
       setActiveFilter(initialFilter);
     }
-  }, [initialFilter]);
+  }, [initialFilter, leadInputLocked]);
   const [searchQuery, setSearchQuery] = useState<string>(() =>
     loadPersistedState<string>(`devos_pipeline_search_${user.email}`, '')
   );
@@ -417,6 +421,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [isLeadFormOpen, setIsLeadFormOpen] = useState<boolean>(() =>
     loadPersistedState<boolean>(`devos_pipeline_form_open_${user.email}`, false)
   );
+  useEffect(() => {
+    if (leadInputLocked && isLeadFormOpen) setIsLeadFormOpen(false);
+  }, [leadInputLocked, isLeadFormOpen]);
   const [editingLeadId, setEditingLeadId] = useState<string | null>(() =>
     loadPersistedState<string | null>(`devos_pipeline_edit_id_${user.email}`, null)
   );
@@ -2005,11 +2012,21 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           {!isSalesPartner && (
           <button
             type="button"
+            aria-disabled={leadInputLocked ? 'true' : undefined}
+            title={leadInputLocked ? 'Pilih SM terlebih dahulu' : undefined}
             onClick={() => {
+              if (leadInputLocked) {
+                onLeadInputLocked?.();
+                return;
+              }
               resetForm();
               setIsLeadFormOpen(true);
             }}
-            className="min-h-[40px] px-3.5 py-2 rounded-xl bg-terracotta hover:bg-terracotta/90 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer shadow-xs shrink-0"
+            className={`min-h-[40px] px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 ${
+              leadInputLocked
+                ? 'bg-stone-300 text-stone-500 cursor-not-allowed shadow-none'
+                : 'bg-terracotta hover:bg-terracotta/90 text-white cursor-pointer shadow-xs'
+            }`}
           >
             <Plus className="size-4 shrink-0" />
             <span>Input Lead Baru</span>
@@ -2278,7 +2295,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       </section>
       )}
 
-      {isLeadFormOpen && createPortal(
+      {isLeadFormOpen && !leadInputLocked && createPortal(
         <div className="forest-role-theme fixed inset-0 z-[80] flex items-end justify-center bg-black/60 p-3 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={editingLeadId ? 'Edit lead' : 'Input lead baru'}>
           <div className="se-sheet-up w-full max-w-3xl max-h-[92dvh] overflow-y-auto rounded-[28px]">
             {renderLeadFormSection()}
@@ -2437,11 +2454,21 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           </p>
           <button
             type="button"
+            aria-disabled={leadInputLocked ? 'true' : undefined}
+            title={leadInputLocked ? 'Pilih SM terlebih dahulu' : undefined}
             onClick={() => {
+              if (leadInputLocked) {
+                onLeadInputLocked?.();
+                return;
+              }
               resetForm();
               setIsLeadFormOpen(true);
             }}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-terracotta text-white text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer"
+            className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 ${
+              leadInputLocked
+                ? 'bg-stone-300 text-stone-500 cursor-not-allowed'
+                : 'bg-terracotta text-white cursor-pointer'
+            }`}
           >
             <Plus className="size-4" />
             <span>Input Lead Pertama Anda</span>
