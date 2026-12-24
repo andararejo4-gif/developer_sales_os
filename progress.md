@@ -5,16 +5,16 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-506 | 2026-12-24 | SE wajib terhubung ke SM + auto-link saat SM membuat SE
 - Oleh: Saya (lokal)
-- Status: selesai lokal; belum commit/push/deploy
+- Status: selesai, push branch `IT-kantor`; belum deploy
 - Ubah: `server/auth.ts` (`getSeSupervisorLinkStatus`, validasi SM aktif di `createTenantUser`, `supervisorConnected` di `getOrCreateTeamCode`); `server/index.ts` (guard 403 semua write SE non-GET kecuali join/unlink/auth/profile); `src/App.tsx` (banner + kartu gabung SM hanya saat SE belum terhubung; fallback `supervisorConnected` ke `supervisorEmail`); `src/components/AddSeModal.tsx`, `src/components/OrgUserManagementPage.tsx` (pilihan SM supervisor wajib untuk non-SM); `src/components/OrgTeamCodeCard.tsx` (copy peringatan unlink); `tests/se-supervisor-link.test.ts`
 - Alasan/keputusan: SM supervisor SE; SE tanpa SM aktif tidak boleh input lead/aktivitas/laporan; SM pembuat akun otomatis jadi supervisor
 - Verifikasi: `rtk bun run typecheck` lulus; `rtk bun test tests/se-supervisor-link.test.ts tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 23 pass; `rtk bun run build` lulus
 - Berikutnya: restart API lokal; SE lama tanpa `supervisor_email` perlu di-invite SM / di-link ulang; push bila diminta
-- Catatan: perubahan P-505 export belum di-commit; test baru memakai DB lokal
+- Catatan: push `origin/IT-kantor` `33b6b29` (termasuk perubahan export P-505); test baru memakai DB lokal
 
 ## P-505 | 2026-12-24 | Samakan skor scorecard Laporan Harian dengan Dashboard per periode
 - Oleh: Saya (lokal)
-- Status: sebagian selesai lokal; export sudah ikut periode, belum push/deploy
+- Status: selesai, push branch `IT-kantor` `33b6b29`; belum deploy
 - Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis; export modal + detail mengirim skor/kategori/rows periode aktif); `src/components/SeDailyReportDetailPanel.tsx` (terima `scorecardSummary`); `src/lib/exporters/daily-report-exporter.ts` (label periode + tabel komponen scorecard di Excel/PDF SE)
 - Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard dan hasil export selalu menampilkan skor bulanan 7.4
 - Verifikasi: merge `origin/main` fast-forward ke `0703c8c` (konflik `progress.md` diselesaikan); `rtk bun run typecheck` lulus; `rtk bun test tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 19 pass; `rtk bun run build` lulus
