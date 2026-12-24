@@ -5,12 +5,12 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-505 | 2026-12-24 | Samakan skor scorecard Laporan Harian dengan Dashboard per periode
 - Oleh: Saya (lokal)
-- Status: selesai lokal, belum deploy
+- Status: selesai, push branch `IT-kantor`; belum deploy
 - Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis)
 - Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard selalu menampilkan skor bulanan 7.4
 - Verifikasi: merge `origin/main` fast-forward ke `0703c8c` (konflik `progress.md` diselesaikan); `rtk bun run typecheck` lulus; `rtk bun test tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 19 pass; `rtk bun run build` lulus
-- Berikutnya: deploy + push bila diminta
-- Catatan: `progress.md` lokal di-commit belum; P-496 lama dari IT-kantor dinomori ulang P-504 karena main sudah memakai P-496
+- Berikutnya: deploy bila diminta
+- Catatan: push `origin/IT-kantor` `07adf69`; P-496 lama dari IT-kantor dinomori ulang P-504 karena main sudah memakai P-496
 
 ## P-504 | 2026-12-24 | Reassign + pindah proyek 11 lead Andara ke Arenda, Ahlul, Taufika (DB produksi)
 - Oleh: Saya (lokal)
