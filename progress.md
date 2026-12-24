@@ -5,12 +5,12 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-502 | 2026-12-24 | KPI resmi 0-100 + rincian scorecard di laporan harian SM
 - Oleh: Alexander (lokal)
-- Status: sebagian
-- Ubah: `server/index.ts` (lampirkan `scorecardPoin`/`scorecardKategori`/`scorecardRows` dari `buildRealSeDashboardData`); `src/components/sm/SmDailySeKpiCharts.tsx`; `src/lib/sm-daily-se-kpi.ts`; `src/lib/exporters/daily-report-exporter.ts`; `tests/sm-daily-se-kpi.test.ts`
-- Alasan/keputusan: laporan harian SM menampilkan skor KPI resmi Playbook §6.4 per SE beserta 7 komponen, bukan hanya batang aktivitas periode. Rumus tetap dari scorecard SE yang sudah ada.
-- Verifikasi: tes 13 pass; browser SM lokal Raka `5.0/100` sama dengan papan KPI; 7 komponen + batang periode di bawah ringkasan dan di atas poin A; dashboard sama; mobile 390 tanpa overflow horizontal.
-- Berikutnya: commit, push `main`, deploy frontend + API.
-- Catatan: skor tidak di-clamp ke 100 karena scorecard resmi bisa >100. Jangan commit `.tmp-*`.
+- Status: selesai, live
+- Ubah: `server/index.ts` (lampirkan `scorecardPoin`/`scorecardKategori`/`scorecardRows` dari `buildRealSeDashboardData`); `src/components/sm/SmDailySeKpiCharts.tsx`; `src/lib/sm-daily-se-kpi.ts`; `src/lib/exporters/daily-report-exporter.ts`; `tests/sm-daily-se-kpi.test.ts`; push `origin/main` `58f55f0`; frontend `/var/www/developer-sales-os` (`index-Y8fBZzxb.js`, `SmDailyReportPanel-DeXjH70s.js`); API `dist-server.mjs`.
+- Alasan/keputusan: laporan harian SM menampilkan skor KPI resmi Playbook §6.4 per SE beserta 7 komponen, bukan hanya batang aktivitas periode. Rumus tetap dari scorecard SE yang sudah ada. IT-kantor `ea2d504` sudah di main.
+- Verifikasi: tes 13 pass; typecheck+build lulus; browser SM lokal Raka `5.0/100` sama papan KPI; 7 komponen di bawah ringkasan dan di atas poin A; dashboard sama; mobile 390 tanpa overflow horizontal; publik `/`, `/login`, `/api/health` 200; aset baru 200; bundle live berisi `KPI resmi`; API live berisi `scorecardPoin`.
+- Berikutnya: -
+- Catatan: skor tidak di-clamp ke 100 karena scorecard resmi bisa >100. Backup `hades:/home/Hades01/backups/deploy-20261224-p502/`. Jangan commit `.tmp-*`.
 
 ## P-501 | 2026-12-24 | Deploy grafik KPI di bawah ringkasan tiap SE
 - Oleh: Alexander (lokal)
