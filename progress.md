@@ -5,16 +5,16 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 
 ## P-506 | 2026-12-24 | KPI laporan/export ikut periode harian
 - Oleh: Alexander (lokal)
-- Status: selesai lokal, siap push/deploy
-- Ubah: `server/se-kpi.ts`, `server/index.ts`, `src/App.tsx`, `src/components/home/TodayPage.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`, `tests/se-kpi-period.test.ts`
+- Status: selesai, live
+- Ubah: `server/se-kpi.ts`, `server/index.ts`, `src/App.tsx`, `src/components/home/TodayPage.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`, `tests/se-kpi-period.test.ts`; push `origin/main` `1720ed4`; frontend `/var/www/developer-sales-os` (`index-DQOPzEr6.js`, `SmDailyReportPanel-BxJaaQTl.js`, `TodayPage-B5ccHHT2.js`); API `dist-server.mjs`.
 - Alasan/keputusan: laporan/export harian memakai KPI harian, bukan scorecard bulanan. Rentang 2–7 hari = mingguan; lebih panjang = bulanan. Sinkron IT-kantor `f01ec2d` (P-505).
-- Verifikasi: tes 19 pass; typecheck lulus; lokal Raka hari ini `KPI Harian 5.5` = dashboard; 7 hari `2.8`; bulan `5`; mobile 390 tanpa overflow.
-- Berikutnya: push `main` + deploy.
-- Catatan: login SE lokal kena 2FA. Jangan commit `.tmp-*`.
+- Verifikasi: tes 19 pass; typecheck+build lulus; lokal Raka `KPI Harian 5.5` = dashboard; 7 hari `2.8`; bulan `5`; mobile 390 tanpa overflow; publik `/`, `/login`, `/api/health` 200; aset baru 200; bundle live berisi `KPI Harian`; API live berisi `kpiPeriod`.
+- Berikutnya: -
+- Catatan: backup `hades:/home/Hades01/backups/deploy-20261224-p506/`. Login SE lokal kena 2FA. Jangan commit `.tmp-*`.
 
 ## P-505 | 2026-12-24 | Samakan skor scorecard Laporan Harian dengan Dashboard per periode
 - Oleh: IT-kantor
-- Status: selesai, masuk main via merge; deploy bersama P-506
+- Status: selesai, live via P-506
 - Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis)
 - Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard selalu menampilkan skor bulanan.
 - Verifikasi: dari IT-kantor typecheck+tes+build lulus; setelah merge, baris harian memakai `realisasiNum`.

@@ -12,8 +12,8 @@
 - P-502: KPI resmi 0-100 + rincian 7 komponen scorecard di laporan harian SM — selesai, live; push `58f55f0`.
 - P-503: Samakan KPI SE tanpa pembulatan + modal export HP — selesai, live; push `0703c8c`.
 - P-504: Reassign 11 lead Andara ke Arenda/Ahlul/Taufika (IT-kantor) — selesai.
-- P-505: Scorecard Laporan Harian SE ikut periode dashboard (IT-kantor) — merge main, deploy bersama P-506.
-- P-506: KPI laporan/export ikut periode harian/mingguan/bulanan — selesai lokal, siap push/deploy.
+- P-505: Scorecard Laporan Harian SE ikut periode dashboard (IT-kantor) — selesai, live via P-506.
+- P-506: KPI laporan/export ikut periode harian/mingguan/bulanan — selesai, live; push `1720ed4`.
 
 ## IT-kantor sinkron 2026-12-24 | dicari 2026-12-24
 - origin/IT-kantor `f01ec2d` = P-505 scorecard periode + P-504 reassign lead; merge ke main sebelum deploy P-506.
