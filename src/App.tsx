@@ -3633,6 +3633,8 @@ export default function App() {
                       bookingsCount: seRealData?.metrics?.bookingsCount,
                       netSalesCount: seRealData?.metrics?.netSalesCount,
                       needsCompletionLeadsCount: seRealData?.metrics?.needsCompletionLeadsCount,
+                      leadsTodayCount: seRealData?.metrics?.leadsTodayValidCount,
+                      leadsDailyTarget: seRealData?.periods?.harian?.leadsTarget ?? 8,
                     }
                   : undefined
               }
@@ -6888,8 +6890,8 @@ export default function App() {
 
       {/* Modal Pilihan Export Laporan Harian SE (PDF / Excel) */}
       {isExportReportModalOpen && (
-        <div className="fixed inset-0 z-60 bg-espresso/60 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
-          <div className="bg-white rounded-t-3xl sm:rounded-3xl border border-warmborder w-full sm:max-w-md shadow-2xl overflow-hidden animate-in slide-in-from-bottom-4 sm:zoom-in-95">
+        <div className="fixed inset-0 z-60 bg-espresso/60 backdrop-blur-xs flex items-start sm:items-center justify-center px-3 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl border border-warmborder w-full sm:max-w-md max-h-[min(78dvh,640px)] overflow-y-auto shadow-2xl mt-1 sm:mt-0">
             <div className="px-5 py-4 bg-sandstone border-b border-warmborder flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-extrabold text-espresso">Export Laporan Harian</h3>

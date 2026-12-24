@@ -60,7 +60,7 @@ export function exportDailyReportExcel(params: DailyReportExportParams): void {
   <h2 style="font-family:Arial,sans-serif;margin-bottom:4px;">LAPORAN HARIAN SALES EXECUTIVE (13 ITEM PLAYBOOK)</h2>
   <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0;"><strong>Proyek:</strong> ${escapeHtml(params.projectName)}</p>
   <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0;"><strong>Sales Executive:</strong> ${escapeHtml(params.seName)} (${escapeHtml(params.seEmail)})</p>
-  <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0 12px;"><strong>Tanggal:</strong> ${escapeHtml(params.dateLabel)} | <strong>Scorecard Bulanan:</strong> ${params.scorecardTotal} Poin (${escapeHtml(params.scorecardCategory)})</p>
+  <p style="font-family:Arial,sans-serif;font-size:12px;margin:2px 0 12px;"><strong>Tanggal:</strong> ${escapeHtml(params.dateLabel)} | <strong>Scorecard Bulanan:</strong> ${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} Poin (${escapeHtml(params.scorecardCategory)})</p>
   <table style="border-collapse:collapse;font-family:Arial,sans-serif;font-size:12px;width:100%;">
     <thead>
       <tr style="background:#2C1E16;color:#FFFFFF;">
@@ -98,7 +98,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
   const hambatanItem = params.items.find((r) => r.id === 13);
   const hitPct = Math.round((hitCount / totalItems) * 100);
   const progressPct = Math.min(100, Math.round(((hitCount + nearCount + activeCount) / totalItems) * 100));
-  const scorecardPct = Math.min(100, Math.max(0, Math.round(params.scorecardTotal)));
+  const scorecardPct = Math.min(100, Math.max(0, Number(params.scorecardTotal) || 0));
 
   const statusBadge = (label: string) => {
     const l = label.toLowerCase();
@@ -193,7 +193,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     <div><div class="meta-label">HARI / TANGGAL</div><div class="meta-val">${escapeHtml(params.dateLabel)}</div></div>
     <div><div class="meta-label">PROYEK AKTIF</div><div class="meta-val">${escapeHtml(params.projectName)}</div></div>
     <div><div class="meta-label">SALES EXECUTIVE</div><div class="meta-val">${escapeHtml(params.seName)}</div></div>
-    <div><div class="meta-label">SCORECARD BULANAN</div><div class="meta-val">${escapeHtml(params.scorecardTotal)} Poin</div></div>
+    <div><div class="meta-label">SCORECARD BULANAN</div><div class="meta-val">${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} Poin</div></div>
   </div>
 
   <div class="sec-header">
@@ -214,7 +214,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     </div>
     <div class="kpi-card blue">
       <div class="kpi-label">SCORECARD BULANAN</div>
-      <div class="kpi-val">${escapeHtml(params.scorecardTotal)} Poin</div>
+      <div class="kpi-val">${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} Poin</div>
       <div class="kpi-sub">${escapeHtml(params.scorecardCategory)}</div>
     </div>
     <div class="kpi-card green">
@@ -239,7 +239,7 @@ export function exportDailyReportPdf(params: DailyReportExportParams): void {
     <div class="bar-row">
       <div class="bar-label">Scorecard Bulanan</div>
       <div class="bar-track neutral"><div class="bar-fill blue" style="width:${scorecardPct}%;"></div></div>
-      <div class="bar-val">${escapeHtml(params.scorecardTotal)} / 100 Poin</div>
+      <div class="bar-val">${escapeHtml(formatOfficialKpiScore(params.scorecardTotal))} / 100 Poin</div>
     </div>
   </div>
 
@@ -415,6 +415,12 @@ export interface SmTeamSeReportRow {
   hambatanBantuan: string;
   scorecardPoin?: number;
   scorecardKategori?: string;
+  kpiQualifiedCount?: number;
+  kpiVisitsCount?: number;
+  kpiBookingsCount?: number;
+  kpiNetSalesCount?: number;
+  kpiLeadsToday?: number;
+  kpiWaSla?: number;
   scorecardRows?: Array<{
     komponen: string;
     bobot: string;

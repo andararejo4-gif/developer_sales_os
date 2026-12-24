@@ -43,6 +43,33 @@ export const SmDailySeKpiCard: React.FC<{ se: SmTeamSeReportRow }> = ({ se }) =>
         </div>
       </div>
 
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-1.5 text-[10px]">
+        <div className="rounded-lg bg-sandstone/60 px-2 py-1.5">
+          <div className="text-warmmuted">BANT ≥ 7</div>
+          <div className="font-extrabold text-espresso tabular-nums">{se.kpiQualifiedCount ?? '—'}</div>
+        </div>
+        <div className="rounded-lg bg-sandstone/60 px-2 py-1.5">
+          <div className="text-warmmuted">Kunjungan</div>
+          <div className="font-extrabold text-espresso tabular-nums">{se.kpiVisitsCount ?? '—'}</div>
+        </div>
+        <div className="rounded-lg bg-sandstone/60 px-2 py-1.5">
+          <div className="text-warmmuted">Booking</div>
+          <div className="font-extrabold text-espresso tabular-nums">{se.kpiBookingsCount ?? '—'}</div>
+        </div>
+        <div className="rounded-lg bg-sandstone/60 px-2 py-1.5">
+          <div className="text-warmmuted">Net Sales</div>
+          <div className="font-extrabold text-espresso tabular-nums">{se.kpiNetSalesCount ?? '—'}</div>
+        </div>
+        <div className="rounded-lg bg-sandstone/60 px-2 py-1.5">
+          <div className="text-warmmuted">Lead hari ini</div>
+          <div className="font-extrabold text-espresso tabular-nums">{se.kpiLeadsToday ?? '—'}</div>
+        </div>
+        <div className="rounded-lg bg-sandstone/60 px-2 py-1.5">
+          <div className="text-warmmuted">WA SLA</div>
+          <div className="font-extrabold text-espresso tabular-nums">{se.kpiWaSla == null ? '—' : `${se.kpiWaSla}%`}</div>
+        </div>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-[10px] text-left border-collapse">
           <thead>

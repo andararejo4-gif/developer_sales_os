@@ -624,6 +624,9 @@ import {
   buildSmSeKpiDetail,
   canViewTenantSeKpis,
   isSalesManagerRole,
+  isSeBookingLead,
+  isSeQualifiedLead,
+  isSeVisitLead,
 } from './se-kpi';
 import {
   FollowupHttpError,
@@ -8848,7 +8851,7 @@ const server = http.createServer(async (req, res) => {
         : scopedLeads;
 
       const countBy = (rows: any[], predicate: (row: any) => boolean) => rows.filter(predicate).length;
-      const todayIso = new Date().toISOString().slice(0, 10);
+      const todayIso = toWibDateStr(new Date());
 
       const needResponse = countBy(
         scopedLeads,
@@ -8862,7 +8865,7 @@ const server = http.createServer(async (req, res) => {
         (l: any) =>
           !bookingStages.includes(String(l.stage)) &&
           Boolean(l.next_action_date) &&
-          String(l.next_action_date).slice(0, 10) <= todayIso
+          toWibDateStr(l.next_action_date) <= todayIso
       );
       const myBookings = countBy(scopedLeads, (l: any) => bookingStages.includes(String(l.stage)));
       const teamNeedResponse = countBy(
@@ -9104,7 +9107,7 @@ const server = http.createServer(async (req, res) => {
           (l: any) =>
             !bookingStages.includes(String(l.stage)) &&
             Boolean(l.next_action_date) &&
-            String(l.next_action_date).slice(0, 10) <= todayIso
+            toWibDateStr(l.next_action_date) <= todayIso
         )
         .slice(0, 6)
         .map((l: any) => {
@@ -9125,7 +9128,7 @@ const server = http.createServer(async (req, res) => {
           };
         });
       const leadsAddedToday = scopedLeads.filter(
-        (l: any) => l.created_at && String(l.created_at).slice(0, 10) === todayIso
+        (l: any) => l.created_at && toWibDateStr(l.created_at) === todayIso
       ).length;
       const commissionCapPercent = Number((commRuleRows as any[])[0]?.cap_pct || 3.5);
 
@@ -10712,7 +10715,7 @@ const server = http.createServer(async (req, res) => {
         restrictToSelfSe
           ? sql`
               SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
-                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
+                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.visited_at, l.last_activity_at, l.created_at, l.updated_at,
                      l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
                      u.role AS owner_role, u.name AS owner_name,
                      COALESCE(to_jsonb(u)->>'staff_code', '') AS owner_staff_code,
@@ -10738,7 +10741,7 @@ const server = http.createServer(async (req, res) => {
             `
           : sql`
               SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
-                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.last_activity_at, l.created_at, l.updated_at,
+                     l.source, l.stage, l.bant_total, l.booking_fee_paid, l.visited_at, l.last_activity_at, l.created_at, l.updated_at,
                      l.project_id, l.unit_interest, l.payment_scheme, l.sales_notes, l.next_action, l.next_action_date,
                      u.role AS owner_role, u.name AS owner_name,
                      COALESCE(to_jsonb(u)->>'staff_code', '') AS owner_staff_code,
@@ -10968,13 +10971,9 @@ const server = http.createServer(async (req, res) => {
           const d = toWibDateStr(new Date(l.created_at));
           return d >= startDate && d <= endDate;
         }).length;
-        const qualifiedCount = myLeads.filter((l: any) => Number(l.bant_total || 0) >= 7).length;
-        const visitsCount = myLeads.filter((l: any) => String(l.stage || '').toUpperCase() === 'VISITED').length;
-        const bookingsCount = myLeads.filter(
-          (l: any) =>
-            Boolean(l.booking_fee_paid) ||
-            ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(String(l.stage || '').toUpperCase())
-        ).length;
+        const qualifiedCount = myLeads.filter((l: any) => isSeQualifiedLead(l)).length;
+        const visitsCount = myLeads.filter((l: any) => isSeVisitLead(l)).length;
+        const bookingsCount = myLeads.filter((l: any) => isSeBookingLead(l)).length;
 
         const dialCount = Number(note.dial_count || 0) + callLogs.length;
         const connectedCallCount = Number(note.connected_call_count || 0);
@@ -11058,6 +11057,12 @@ const server = http.createServer(async (req, res) => {
                 scorecardPoin: kpi.scorecard.totalPoints,
                 scorecardKategori: kpi.scorecard.category,
                 scorecardRows: kpi.scorecard.rows,
+                kpiQualifiedCount: kpi.metrics.qualifiedProspectsCount,
+                kpiVisitsCount: kpi.metrics.visitsCount,
+                kpiBookingsCount: kpi.metrics.bookingsCount,
+                kpiNetSalesCount: kpi.metrics.netSalesCount,
+                kpiLeadsToday: kpi.metrics.leadsTodayValidCount,
+                kpiWaSla: kpi.metrics.waSlaCompliancePercent,
               };
             })
           );

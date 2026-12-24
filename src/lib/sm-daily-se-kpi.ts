@@ -88,8 +88,8 @@ export function seDailyKpiOwnMax(values: SmDailySeKpiValues): number {
 
 export function formatOfficialKpiScore(score: number | undefined): string {
   const value = Number(score);
-  if (!Number.isFinite(value)) return '0.0';
-  return value.toFixed(1);
+  if (!Number.isFinite(value)) return '0';
+  return Number.isInteger(value) ? String(value) : String(value);
 }
 
 export function renderSmDailySeKpiChartHtml(se: SmTeamSeReportRow): string {
@@ -137,7 +137,10 @@ export function renderSmDailySeKpiChartHtml(se: SmTeamSeReportRow): string {
                   )
                   .join('')
           }</tbody>
-        </table>`;
+        </table>
+        <div style="font-size:6.8pt;color:#112236;margin:0 0 6px 0;">
+          Indikator dashboard: BANT ≥ 7 ${escapeHtml(se.kpiQualifiedCount ?? '—')} · Kunjungan ${escapeHtml(se.kpiVisitsCount ?? '—')} · Booking ${escapeHtml(se.kpiBookingsCount ?? '—')} · Net Sales ${escapeHtml(se.kpiNetSalesCount ?? '—')} · Lead hari ini ${escapeHtml(se.kpiLeadsToday ?? '—')} · WA SLA ${escapeHtml(se.kpiWaSla == null ? '—' : `${se.kpiWaSla}%`)}
+        </div>`;
   return `<div style="margin:6px 0 8px 0;padding:6px 8px;border:1px solid #E2E8F0;border-radius:3px;background:#F8FAFC;">
     <div style="font-size:7.4pt;font-weight:700;color:#112236;margin-bottom:4px;">Grafik KPI</div>
     ${scoreHtml}

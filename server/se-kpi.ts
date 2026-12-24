@@ -2,6 +2,25 @@ import { sql } from './db';
 import { getWaStatusForSe } from './wa-baileys';
 import { getWibClock } from './content-media-worker';
 
+const QUALIFIED_STAGES = ['QUALIFIED', 'APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
+const VISIT_STAGES = ['VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
+const BOOKING_STAGES = ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'];
+
+export function isSeQualifiedLead(lead: { bant_total?: unknown; stage?: unknown }): boolean {
+  return (
+    Number(lead.bant_total) >= 7 ||
+    QUALIFIED_STAGES.includes(String(lead.stage || ''))
+  );
+}
+
+export function isSeVisitLead(lead: { visited_at?: unknown; stage?: unknown }): boolean {
+  return Boolean(lead.visited_at) || VISIT_STAGES.includes(String(lead.stage || ''));
+}
+
+export function isSeBookingLead(lead: { booking_fee_paid?: unknown; stage?: unknown }): boolean {
+  return Boolean(lead.booking_fee_paid) || BOOKING_STAGES.includes(String(lead.stage || '').toUpperCase());
+}
+
 export function toWibDateStr(d: Date | string = new Date()): string {
   const dateObj = typeof d === 'string' ? new Date(d) : d;
   if (Number.isNaN(dateObj.getTime())) {
@@ -75,16 +94,10 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
   const leadsWeekValid = validLeads.filter((l) => getLeadWibDate(l) >= weekStartStr);
   const leadsMonthValid = validLeads.filter((l) => getLeadWibDate(l).startsWith(monthPrefix));
 
-  const isQualifiedLead = (l: any) =>
-    Number(l.bant_total) >= 7 ||
-    ['QUALIFIED', 'APPOINTMENT', 'VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(
-      String(l.stage)
-    );
-
-  const qualifiedProspects = validLeads.filter(isQualifiedLead);
-  const qualifiedToday = leadsTodayValid.filter(isQualifiedLead);
-  const qualifiedWeek = leadsWeekValid.filter(isQualifiedLead);
-  const qualifiedMonth = leadsMonthValid.filter(isQualifiedLead);
+  const qualifiedProspects = validLeads.filter(isSeQualifiedLead);
+  const qualifiedToday = leadsTodayValid.filter(isSeQualifiedLead);
+  const qualifiedWeek = leadsWeekValid.filter(isSeQualifiedLead);
+  const qualifiedMonth = leadsMonthValid.filter(isSeQualifiedLead);
 
   const appointments = validLeads.filter(
     (l) =>
@@ -94,11 +107,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       )
   );
 
-  const visits = validLeads.filter(
-    (l) =>
-      Boolean(l.visited_at) ||
-      ['VISITED', 'HOT_NEGOTIATION', 'BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(String(l.stage))
-  );
+  const visits = validLeads.filter(isSeVisitLead);
 
   const writtenOffers = validLeads.filter(
     (l) =>
@@ -118,11 +127,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       (String(l.grade) === 'B' || Number(l.bant_total) >= 7)
   );
 
-  const bookings = validLeads.filter(
-    (l) =>
-      Boolean(l.booking_fee_paid) ||
-      ['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(String(l.stage))
-  );
+  const bookings = validLeads.filter(isSeBookingLead);
 
   const netSales = validLeads.filter(
     (l) => Boolean(l.dp_or_sp3k_verified) || String(l.stage) === 'PPJB_AKAD'

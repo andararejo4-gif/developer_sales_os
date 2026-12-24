@@ -85,6 +85,8 @@ export interface SeKpiSummary {
   bookingsCount?: number;
   netSalesCount?: number;
   needsCompletionLeadsCount?: number;
+  leadsTodayCount?: number;
+  leadsDailyTarget?: number;
 }
 
 interface TodayPageProps {
@@ -194,10 +196,13 @@ export function TodayPage({
   // Tablet/Desktop: Hero Gelap + Glass Radial Gauge + 4 KPI + Split 7:5
   // =========================================================================
   if (isSe && summary) {
-    const progressPct = Math.min(100, Math.round((summary.leadsAddedToday / Math.max(1, summary.targetLeadsDaily)) * 100));
+    const leadsToday = seKpi?.leadsTodayCount ?? summary.leadsAddedToday;
+    const leadsTarget = seKpi?.leadsDailyTarget ?? summary.targetLeadsDaily;
+    const progressPct = Math.min(100, (leadsToday / Math.max(1, leadsTarget)) * 100);
     const hasAttended = Boolean(summary.myAttendance);
     const firstName = (userName || 'Sales').trim().split(/\s+/)[0];
-    const scorecardScore = Math.max(0, Math.min(100, Math.round(seKpi?.scorecardTotal ?? 0)));
+    const scorecardScore = Number.isFinite(Number(seKpi?.scorecardTotal)) ? Number(seKpi?.scorecardTotal) : 0;
+    const scorecardText = Number.isInteger(scorecardScore) ? String(scorecardScore) : String(scorecardScore);
     const scorecardLabel = seKpi?.scorecardCategory || 'Aktif';
     const qualifiedCount = seKpi?.qualifiedProspectsCount ?? 0;
     const hotCount = seKpi?.hotProspectsCount ?? 0;
@@ -281,7 +286,7 @@ export function TodayPage({
 
     const ringRadius = 38;
     const ringCircumference = 2 * Math.PI * ringRadius;
-    const gaugePct = scorecardScore > 0 ? scorecardScore : progressPct;
+    const gaugePct = scorecardScore > 0 ? Math.min(100, Math.max(0, scorecardScore)) : progressPct;
     const ringOffset = ringCircumference * (1 - gaugePct / 100);
     const ringStroke = gaugePct >= 80 ? '#86EFAC' : gaugePct >= 45 ? '#FBBF24' : '#FCA5A5';
 
@@ -346,8 +351,8 @@ export function TodayPage({
                 </button>
                 <div className="mt-2.5">
                   <p className="se-display text-[24px] font-extrabold leading-none tracking-tight tabular-nums text-espresso">
-                    {summary.leadsAddedToday}
-                    <span className="text-sm font-semibold text-warmmuted">/{summary.targetLeadsDaily}</span>
+                    {leadsToday}
+                    <span className="text-sm font-semibold text-warmmuted">/{leadsTarget}</span>
                   </p>
                   <div
                     className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-[#EBF4EE] dark:bg-white/10"
@@ -423,7 +428,7 @@ export function TodayPage({
               </div>
               <div className="mt-1.5 flex items-baseline gap-1">
                 <span className="se-display text-2xl font-extrabold tracking-tight tabular-nums text-espresso">
-                  {scorecardScore}
+                  {scorecardText}
                 </span>
                 <span className="text-xs font-medium text-warmmuted">/100 pt</span>
               </div>
@@ -733,7 +738,7 @@ export function TodayPage({
                   {sapaan}, {firstName}
                 </h1>
                 <p className="text-sm text-[#E2F5E8]/90">
-                  {projectName} · Target hari ini {summary.leadsAddedToday}/{summary.targetLeadsDaily} lead baru, {summary.dueFollowupCount} tugas jatuh tempo.
+                  {projectName} · Target hari ini {leadsToday}/{leadsTarget} lead baru, {summary.dueFollowupCount} tugas jatuh tempo.
                 </p>
                 <div className="flex flex-wrap gap-2.5 pt-1">
                   <button
@@ -788,7 +793,7 @@ export function TodayPage({
                   <p className="font-extrabold text-white">
                     {scorecardScore > 0 ? 'Skor Bulanan' : 'Target Harian'}
                   </p>
-                  <p>{scorecardScore > 0 ? `${scorecardScore}/100 Poin (${scorecardLabel})` : `${summary.leadsAddedToday}/${summary.targetLeadsDaily} Lead`}</p>
+                  <p>{scorecardScore > 0 ? `${scorecardText}/100 Poin (${scorecardLabel})` : `${leadsToday}/${leadsTarget} Lead`}</p>
                   <p className="text-[#BBF7D0]">{qualifiedCount} BANT &ge; 7 · {hotCount} Hot</p>
                 </div>
               </div>
@@ -810,8 +815,8 @@ export function TodayPage({
                 </span>
               </div>
               <p className="se-display mt-3 text-3xl font-extrabold tabular-nums text-espresso">
-                {summary.leadsAddedToday}
-                <span className="ml-1 text-base font-medium text-warmmuted">/ {summary.targetLeadsDaily}</span>
+                {leadsToday}
+                <span className="ml-1 text-base font-medium text-warmmuted">/ {leadsTarget}</span>
               </p>
               <p className={`mt-1 text-xs font-semibold ${summary.needResponseCount > 0 ? 'text-[#B45309] dark:text-amber-300' : 'text-warmmuted'}`}>
                 {summary.needResponseCount} butuh respons

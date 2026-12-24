@@ -140,12 +140,12 @@ export function SeLeadFollowupExportModal({
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-[70] bg-black/60 p-3 sm:p-6 flex items-end sm:items-center justify-center" onClick={onClose}>
+    <div className="fixed inset-0 z-[70] bg-black/60 px-3 pt-4 pb-[calc(6.5rem+env(safe-area-inset-bottom))] sm:p-6 flex items-start sm:items-center justify-center overflow-y-auto" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="se-followup-export-title"
-        className="w-full max-w-md bg-white border border-warmborder rounded-[24px] p-5 space-y-4"
+        className="w-full max-w-md max-h-[min(78dvh,640px)] overflow-y-auto bg-white border border-warmborder rounded-[24px] p-5 space-y-4 mt-1 sm:mt-0"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3">

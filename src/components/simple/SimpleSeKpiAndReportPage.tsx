@@ -86,15 +86,20 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
   const loadSummary = useCallback(async () => {
     setReportLoading(true);
     try {
-      const res = await fetch(`/api/today-tasks?projectId=${encodeURIComponent(projectId)}`);
+      const [res, dashRes] = await Promise.all([
+        fetch(`/api/today-tasks?projectId=${encodeURIComponent(projectId)}`),
+        fetch('/api/se/dashboard'),
+      ]);
       const json = await res.json().catch(() => ({}));
+      const dash = await dashRes.json().catch(() => ({}));
       if (res.ok && json?.simpleSummary) {
+        const dashData = dash?.data || dash;
         setReportData({
           attendanceTime: json.simpleSummary.myAttendance?.checkInAt || null,
-          leadsToday: Number(json.simpleSummary.leadsAddedToday || 0),
-          targetLeadsDaily: Number(json.simpleSummary.targetLeadsDaily || 3),
+          leadsToday: Number(dashData?.metrics?.leadsTodayValidCount ?? json.simpleSummary.leadsAddedToday ?? 0),
+          targetLeadsDaily: Number(dashData?.periods?.harian?.leadsTarget ?? json.simpleSummary.targetLeadsDaily ?? 8),
           dueFollowupCount: Number(json.simpleSummary.dueFollowupCount || 0),
-          bookingsCount: Number(json.simpleSummary.myBookingsCount || 0),
+          bookingsCount: Number(dashData?.metrics?.bookingsCount ?? json.simpleSummary.myBookingsCount ?? 0),
         });
       }
     } finally {
@@ -189,7 +194,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
 
   const leadsPct = Math.min(
     100,
-    Math.round(((reportData?.leadsToday ?? 0) / Math.max(1, reportData?.targetLeadsDaily ?? 3)) * 100)
+    ((reportData?.leadsToday ?? 0) / Math.max(1, reportData?.targetLeadsDaily ?? 8)) * 100
   );
   const postingTarget = 3;
   const postingPct = Math.min(100, Math.round((postings.length / postingTarget) * 100));
@@ -438,7 +443,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
                       </span>
                       <span className="text-2xl font-extrabold text-espresso tabular-nums">
                         {reportData?.leadsToday ?? 0}
-                        <span className="text-sm font-semibold text-warmmuted"> / {reportData?.targetLeadsDaily ?? 3}</span>
+                        <span className="text-sm font-semibold text-warmmuted"> / {reportData?.targetLeadsDaily ?? 8}</span>
                       </span>
                     </div>
                     <div className="h-2.5 rounded-full bg-white overflow-hidden">

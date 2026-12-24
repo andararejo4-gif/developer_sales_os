@@ -3,6 +3,7 @@ import { exportSmDailyReportPdf, type SmTeamSeReportRow } from '../src/lib/expor
 import {
   buildSmDailySeKpiCards,
   kpiBarPercent,
+  formatOfficialKpiScore,
   renderSmDailySeKpiChartHtml,
   seDailyKpiValues,
   smDailySeKpiMaxima,
@@ -73,6 +74,11 @@ describe('SM daily SE KPI charts', () => {
       bookings: 1,
       followups: 1,
     });
+  });
+
+  test('official KPI score keeps the exact dashboard value without integer rounding', () => {
+    expect(formatOfficialKpiScore(19.5)).toBe('19.5');
+    expect(formatOfficialKpiScore(20)).toBe('20');
   });
 
   test('team maxima compare SEs on the same scale', () => {
@@ -157,8 +163,8 @@ describe('SM daily SE KPI charts', () => {
     expect(pointA).toBeGreaterThan(chartAt);
     expect(html).toContain(renderSmDailySeKpiChartHtml(se));
     expect(html).toContain('>4</span>');
-    expect(html).toContain('KPI resmi 30.0/100');
+    expect(html).toContain('KPI resmi 30/100');
     expect(html).toContain('Booking (Closing Awal Rp5 Juta)');
-    expect(html.indexOf('KPI resmi 30.0/100')).toBeLessThan(pointA);
+    expect(html.indexOf('KPI resmi 30/100')).toBeLessThan(pointA);
   });
 });
