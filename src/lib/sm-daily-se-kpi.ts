@@ -30,6 +30,24 @@ function n(value: unknown): number {
   return Number.isFinite(num) && num > 0 ? num : 0;
 }
 
+export function seReportKpiScore(se: SmTeamSeReportRow): number | undefined {
+  if (se.kpiPoin != null) return Number(se.kpiPoin);
+  if (se.scorecardPoin != null) return Number(se.scorecardPoin);
+  return undefined;
+}
+
+export function seReportKpiTier(se: SmTeamSeReportRow): string {
+  return String(se.kpiKategori ?? se.scorecardKategori ?? '');
+}
+
+export function seReportKpiLabel(se: SmTeamSeReportRow): string {
+  return String(se.kpiLabel ?? 'Harian');
+}
+
+export function seReportKpiRows(se: SmTeamSeReportRow) {
+  return se.kpiRows ?? se.scorecardRows ?? [];
+}
+
 export function seDailyKpiValues(se: SmTeamSeReportRow): SmDailySeKpiValues {
   return {
     call: n(se.callCount),
@@ -106,13 +124,15 @@ export function renderSmDailySeKpiChartHtml(se: SmTeamSeReportRow): string {
       <span style="width:28px;text-align:right;font-weight:700;color:#112236;">${value}</span>
     </div>`;
   }).join('');
-  const rows = se.scorecardRows || [];
+  const rows = seReportKpiRows(se);
+  const kpiLabel = seReportKpiLabel(se);
+  const kpiScore = seReportKpiScore(se);
   const scoreHtml =
-    se.scorecardPoin == null
+    kpiScore == null
       ? ''
       : `<div style="display:flex;justify-content:space-between;gap:8px;margin-bottom:4px;">
-          <span style="font-size:8pt;font-weight:800;color:#112236;">KPI resmi ${escapeHtml(formatOfficialKpiScore(se.scorecardPoin))}/100</span>
-          <span style="font-size:7pt;color:#475569;">${escapeHtml(se.scorecardKategori || '')}</span>
+          <span style="font-size:8pt;font-weight:800;color:#112236;">KPI ${escapeHtml(kpiLabel)} ${escapeHtml(formatOfficialKpiScore(kpiScore))}/100</span>
+          <span style="font-size:7pt;color:#475569;">${escapeHtml(seReportKpiTier(se))}</span>
         </div>
         <table style="width:100%;border-collapse:collapse;font-size:6.8pt;margin-bottom:6px;">
           <thead><tr>
@@ -124,7 +144,7 @@ export function renderSmDailySeKpiChartHtml(se: SmTeamSeReportRow): string {
           </tr></thead>
           <tbody>${
             rows.length === 0
-              ? '<tr><td colspan="5" style="border:1px solid #CBD5E1;padding:3px;text-align:center;color:#64748B;">Rincian scorecard belum tersedia.</td></tr>'
+              ? '<tr><td colspan="5" style="border:1px solid #CBD5E1;padding:3px;text-align:center;color:#64748B;">Rincian KPI belum tersedia.</td></tr>'
               : rows
                   .map(
                     (row) => `<tr>

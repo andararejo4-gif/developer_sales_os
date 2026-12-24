@@ -69,6 +69,8 @@ interface SimpleSummary {
 }
 
 export interface SeKpiSummary {
+  dailyKpiScore?: number;
+  dailyKpiTier?: string;
   scorecardTotal?: number;
   scorecardCategory?: string;
   qualifiedProspectsCount?: number;
@@ -201,9 +203,11 @@ export function TodayPage({
     const progressPct = Math.min(100, (leadsToday / Math.max(1, leadsTarget)) * 100);
     const hasAttended = Boolean(summary.myAttendance);
     const firstName = (userName || 'Sales').trim().split(/\s+/)[0];
-    const scorecardScore = Number.isFinite(Number(seKpi?.scorecardTotal)) ? Number(seKpi?.scorecardTotal) : 0;
+    const scorecardScore = Number.isFinite(Number(seKpi?.dailyKpiScore ?? seKpi?.scorecardTotal))
+      ? Number(seKpi?.dailyKpiScore ?? seKpi?.scorecardTotal)
+      : 0;
     const scorecardText = Number.isInteger(scorecardScore) ? String(scorecardScore) : String(scorecardScore);
-    const scorecardLabel = seKpi?.scorecardCategory || 'Aktif';
+    const scorecardLabel = seKpi?.dailyKpiTier || seKpi?.scorecardCategory || 'Aktif';
     const qualifiedCount = seKpi?.qualifiedProspectsCount ?? 0;
     const hotCount = seKpi?.hotProspectsCount ?? 0;
     const waTotal = seKpi?.totalWaInteractions ?? 0;
@@ -418,11 +422,11 @@ export function TodayPage({
               className="se-clay-tile flex flex-col justify-between rounded-[20px] p-3.5 text-left transition active:scale-[0.98] cursor-pointer"
             >
               <div className="flex items-center justify-between gap-1.5">
-                <span className="truncate text-[11px] font-semibold text-warmmuted">Skor Bulanan</span>
+                <span className="truncate text-[11px] font-semibold text-warmmuted">Skor Harian</span>
                 <span
                   aria-hidden="true"
                   className={`h-2.5 w-2.5 shrink-0 rounded-full ${
-                    scorecardScore >= 80 ? 'bg-[#16A34A]' : scorecardScore >= 40 ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
+                    scorecardScore >= 85 ? 'bg-[#16A34A]' : scorecardScore >= 50 ? 'bg-[#F59E0B]' : 'bg-[#DC2626]'
                   }`}
                 />
               </div>
@@ -430,10 +434,10 @@ export function TodayPage({
                 <span className="se-display text-2xl font-extrabold tracking-tight tabular-nums text-espresso">
                   {scorecardText}
                 </span>
-                <span className="text-xs font-medium text-warmmuted">/100 pt</span>
+                <span className="text-xs font-medium text-warmmuted">/100</span>
               </div>
               <span className={`mt-0.5 truncate text-[11px] font-semibold ${
-                scorecardScore >= 80 ? 'text-[#15803D] dark:text-[#86EFAC]' : scorecardScore >= 40 ? 'text-[#B45309] dark:text-amber-300' : 'text-[#B91C1C] dark:text-rose-300'
+                scorecardScore >= 85 ? 'text-[#15803D] dark:text-[#86EFAC]' : scorecardScore >= 50 ? 'text-[#B45309] dark:text-amber-300' : 'text-[#B91C1C] dark:text-rose-300'
               }`}>
                 {scorecardLabel}
               </span>
@@ -791,9 +795,9 @@ export function TodayPage({
                 </div>
                 <div className="space-y-1 text-xs text-[#E2F5E8]">
                   <p className="font-extrabold text-white">
-                    {scorecardScore > 0 ? 'Skor Bulanan' : 'Target Harian'}
+                    {scorecardScore > 0 ? 'Skor Harian' : 'Target Harian'}
                   </p>
-                  <p>{scorecardScore > 0 ? `${scorecardText}/100 Poin (${scorecardLabel})` : `${leadsToday}/${leadsTarget} Lead`}</p>
+                  <p>{scorecardScore > 0 ? `${scorecardText}/100 (${scorecardLabel})` : `${leadsToday}/${leadsTarget} Lead`}</p>
                   <p className="text-[#BBF7D0]">{qualifiedCount} BANT &ge; 7 · {hotCount} Hot</p>
                 </div>
               </div>

@@ -3,17 +3,26 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-506 | 2026-12-24 | KPI laporan/export ikut periode harian
+- Oleh: Alexander (lokal)
+- Status: selesai lokal, siap push/deploy
+- Ubah: `server/se-kpi.ts`, `server/index.ts`, `src/App.tsx`, `src/components/home/TodayPage.tsx`, `src/components/sm/SmDailySeKpiCharts.tsx`, `src/lib/sm-daily-se-kpi.ts`, `src/lib/exporters/daily-report-exporter.ts`, `tests/sm-daily-se-kpi.test.ts`, `tests/se-kpi-period.test.ts`
+- Alasan/keputusan: laporan/export harian memakai KPI harian, bukan scorecard bulanan. Rentang 2–7 hari = mingguan; lebih panjang = bulanan. Sinkron IT-kantor `f01ec2d` (P-505).
+- Verifikasi: tes 19 pass; typecheck lulus; lokal Raka hari ini `KPI Harian 5.5` = dashboard; 7 hari `2.8`; bulan `5`; mobile 390 tanpa overflow.
+- Berikutnya: push `main` + deploy.
+- Catatan: login SE lokal kena 2FA. Jangan commit `.tmp-*`.
+
 ## P-505 | 2026-12-24 | Samakan skor scorecard Laporan Harian dengan Dashboard per periode
-- Oleh: Saya (lokal)
-- Status: selesai, push branch `IT-kantor`; belum deploy
+- Oleh: IT-kantor
+- Status: selesai, masuk main via merge; deploy bersama P-506
 - Ubah: `server/se-kpi.ts` (tambah `rows` scorecard Harian/Mingguan/Bulanan di `periods`); `src/App.tsx` (skor, kategori, dan komponen scorecard di tab Laporan Harian mengikuti `period`; toggle Harian/Minggu/Bulan ditambah di kartu Scorecard; label dashboard dinamis)
-- Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard selalu menampilkan skor bulanan 7.4
-- Verifikasi: merge `origin/main` fast-forward ke `0703c8c` (konflik `progress.md` diselesaikan); `rtk bun run typecheck` lulus; `rtk bun test tests/daily-report-se-sm.test.ts tests/sm-se-kpi-tenant-isolation.test.ts tests/sm-daily-se-kpi.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 19 pass; `rtk bun run build` lulus
-- Berikutnya: deploy bila diminta
-- Catatan: push `origin/IT-kantor` `07adf69`; P-496 lama dari IT-kantor dinomori ulang P-504 karena main sudah memakai P-496
+- Alasan/keputusan: Dashboard menampilkan skor KPI sesuai pilihan periode, sedangkan kartu scorecard selalu menampilkan skor bulanan.
+- Verifikasi: dari IT-kantor typecheck+tes+build lulus; setelah merge, baris harian memakai `realisasiNum`.
+- Berikutnya: -
+- Catatan: push `origin/IT-kantor` `07adf69`/`f01ec2d`.
 
 ## P-504 | 2026-12-24 | Reassign + pindah proyek 11 lead Andara ke Arenda, Ahlul, Taufika (DB produksi)
-- Oleh: Saya (lokal)
+- Oleh: IT-kantor
 - Status: selesai
 - Ubah: DB `sales_os` di `contabo-vps` (`pipeline_leads` 11 baris milik Ferry Kurniawan/`proj-the-park-01`: 3 ke Arenda Aji, 6 ke Ahlul Karim, 2 ke Taufika Retno; `project_id` mengikuti proyek lead di DB `andara`; `activity_audit_logs` +11 `REASSIGN`)
 - Alasan/keputusan: lead lama `andara` sudah ada di `sales_os` via WA Inbound (Ferry) sehingga tidak masuk sebagai milik pemilik aslinya; user minta reassign + pindah proyek

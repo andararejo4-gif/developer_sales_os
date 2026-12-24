@@ -6,6 +6,10 @@ import {
   kpiBarPercent,
   seDailyKpiOwnMax,
   seDailyKpiValues,
+  seReportKpiLabel,
+  seReportKpiRows,
+  seReportKpiScore,
+  seReportKpiTier,
   type SmDailySeKpiKey,
 } from '../../lib/sm-daily-se-kpi';
 
@@ -25,21 +29,22 @@ const METRIC_TONE: Record<SmDailySeKpiKey, string> = {
 export const SmDailySeKpiCard: React.FC<{ se: SmTeamSeReportRow }> = ({ se }) => {
   const values = seDailyKpiValues(se);
   const max = seDailyKpiOwnMax(values);
-  const score = formatOfficialKpiScore(se.scorecardPoin);
-  const rows = se.scorecardRows || [];
+  const kpiLabel = seReportKpiLabel(se);
+  const score = formatOfficialKpiScore(seReportKpiScore(se));
+  const rows = seReportKpiRows(se);
 
   return (
     <div className="rounded-xl border border-warmborder bg-white p-2.5 space-y-2.5">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <div className="text-[11px] font-bold text-espresso">KPI resmi</div>
+          <div className="text-[11px] font-bold text-espresso">KPI {kpiLabel}</div>
           <div className="text-lg font-extrabold text-espresso tabular-nums leading-none mt-0.5">
             {score}
             <span className="text-xs font-bold text-warmmuted">/100</span>
           </div>
         </div>
         <div className="text-[10px] font-semibold text-warmmuted text-right max-w-[70%]">
-          {se.scorecardKategori || 'Scorecard bulanan Playbook §6.4'}
+          {seReportKpiTier(se) || `Skor KPI ${kpiLabel.toLowerCase()} (13 item Playbook)`}
         </div>
       </div>
 
@@ -85,7 +90,7 @@ export const SmDailySeKpiCard: React.FC<{ se: SmTeamSeReportRow }> = ({ se }) =>
             {rows.length === 0 ? (
               <tr>
                 <td colSpan={5} className="py-1.5 text-warmmuted">
-                  Rincian scorecard belum tersedia.
+                  Rincian KPI belum tersedia.
                 </td>
               </tr>
             ) : (

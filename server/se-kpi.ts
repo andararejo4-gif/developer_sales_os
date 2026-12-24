@@ -21,6 +21,124 @@ export function isSeBookingLead(lead: { booking_fee_paid?: unknown; stage?: unkn
   return Boolean(lead.booking_fee_paid) || BOOKING_STAGES.includes(String(lead.stage || '').toUpperCase());
 }
 
+export type SeKpiPeriodKey = 'harian' | 'minggu' | 'bulan';
+
+export function resolveSeKpiPeriod(startDate: string, endDate: string): SeKpiPeriodKey {
+  if (startDate === endDate) return 'harian';
+  const start = Date.parse(`${startDate}T00:00:00Z`);
+  const end = Date.parse(`${endDate}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end)) return 'harian';
+  const days = Math.round((end - start) / 86400000) + 1;
+  if (days <= 7) return 'minggu';
+  return 'bulan';
+}
+
+export function kpiPeriodLabel(periodKey: SeKpiPeriodKey): string {
+  if (periodKey === 'harian') return 'Harian';
+  if (periodKey === 'minggu') return 'Mingguan';
+  return 'Bulanan';
+}
+
+export type SeKpiReportRow = {
+  komponen: string;
+  bobot: string;
+  target: string;
+  capaian: string;
+  poin: string;
+  note?: string;
+};
+
+type SeDashboardPayload = Awaited<ReturnType<typeof buildRealSeDashboardData>>;
+
+export function pickSeKpiForPeriod(data: SeDashboardPayload, periodKey: SeKpiPeriodKey) {
+  const kpiLabel = kpiPeriodLabel(periodKey);
+
+  if (periodKey === 'harian') {
+    const period = data.periods.harian;
+    const trackable = data.dailyReportItems.filter(
+      (item) => item.targetNum !== null && Number(item.targetNum) > 0
+    );
+    const share = trackable.length > 0 ? 100 / trackable.length : 0;
+    const kpiRows: SeKpiReportRow[] = trackable.map((item) => {
+      const val = Number((item as { realisasiNum?: number }).realisasiNum ?? item.realisasi) || 0;
+      const tgt = Number(item.targetNum) || 1;
+      const ratio = Math.min(1, val / tgt);
+      const bobotPct = share > 0 ? `${share.toFixed(1)}%` : '—';
+      return {
+        komponen: String(item.item).replace(/^\d+\.\s*/, ''),
+        bobot: bobotPct,
+        target: String(item.target),
+        capaian: String(item.realisasi),
+        poin: (ratio * share).toFixed(1),
+      };
+    });
+    return {
+      kpiPeriod: periodKey,
+      kpiLabel,
+      kpiPoin: Number(period.score),
+      kpiKategori: String(period.tier),
+      kpiRows,
+    };
+  }
+
+  if (periodKey === 'minggu') {
+    const period = data.periods.minggu;
+    const leads = Number(period.leadsCount);
+    const qualified = Number(period.qualifiedCount);
+    const visits = Number(data.metrics.visitsCount);
+    const bookings = Number(period.bookingsCount);
+    const leadRatio = Math.min(1, leads / 48);
+    const qualRatio = Math.min(1, qualified / 12);
+    const visitRatio = Math.min(1, visits / 4);
+    const bookingRatio = Math.min(1, bookings / 1);
+    const kpiRows: SeKpiReportRow[] = [
+      {
+        komponen: 'Lead Valid (7 Hari)',
+        bobot: '35%',
+        target: '48 lead',
+        capaian: `${leads} lead (${Math.round(leadRatio * 100)}%)`,
+        poin: (leadRatio * 35).toFixed(1),
+      },
+      {
+        komponen: 'Prospek BANT ≥ 7',
+        bobot: '25%',
+        target: '12 prospek',
+        capaian: `${qualified} prospek (${Math.round(qualRatio * 100)}%)`,
+        poin: (qualRatio * 25).toFixed(1),
+      },
+      {
+        komponen: 'Kunjungan Lokasi / Tour',
+        bobot: '20%',
+        target: '4 kunjungan',
+        capaian: `${visits} kunjungan (${Math.round(visitRatio * 100)}%)`,
+        poin: (visitRatio * 20).toFixed(1),
+      },
+      {
+        komponen: 'Booking (Rp5 jt)',
+        bobot: '20%',
+        target: '1 booking',
+        capaian: `${bookings} booking (${Math.round(bookingRatio * 100)}%)`,
+        poin: (bookingRatio * 20).toFixed(1),
+      },
+    ];
+    return {
+      kpiPeriod: periodKey,
+      kpiLabel,
+      kpiPoin: Number(period.score),
+      kpiKategori: String(period.tier),
+      kpiRows,
+    };
+  }
+
+  return {
+    kpiPeriod: periodKey,
+    kpiLabel,
+    kpiPoin: Number(data.scorecard.totalPoints),
+    kpiKategori: String(data.scorecard.category),
+    kpiRows: data.scorecard.rows as SeKpiReportRow[],
+  };
+}
+
 export function toWibDateStr(d: Date | string = new Date()): string {
   const dateObj = typeof d === 'string' ? new Date(d) : d;
   if (Number.isNaN(dateObj.getTime())) {
@@ -403,6 +521,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '1. Lead baru valid (sumber + kode konten)',
       target: '8 lead',
       targetNum: 8,
+      realisasiNum: leadsTodayValid.length,
       realisasi:
         leadsTodayValid.length > 0
           ? `${leadsTodayValid.length} lead`
@@ -419,6 +538,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '2. Dial / percakapan telepon tersambung',
       target: '30 / 12',
       targetNum: 30,
+      realisasiNum: Number(daily.dial_count || 0),
       realisasi: `${Number(daily.dial_count || 0)} / ${Number(daily.connected_call_count || 0)}`,
       catatan: itemNotes['2'] || 'Klik tombol + untuk mencatat panggilan telepon hari ini',
     },
@@ -428,6 +548,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '3. Chat WA personal / follow-up (Baileys)',
       target: '50 / 20',
       targetNum: 50,
+      realisasiNum: totalWaChats,
       realisasi: `${totalWaChats} / ${effectiveWaOutbound}`,
       catatan:
         itemNotes['3'] ||
@@ -439,6 +560,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '4. Canvassing: kontak / brosur / lead berizin',
       target: '30 / 50 / 5',
       targetNum: 30,
+      realisasiNum: totalCanvassingContacts,
       realisasi: `${totalCanvassingContacts} / ${totalCanvassingBrochures} / ${totalCanvassingLeads}`,
       catatan:
         itemNotes['4'] ||
@@ -450,6 +572,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '5. Posting pribadi: Reel / WA Status / Story',
       target: '1 / 5 / 3',
       targetNum: 9,
+      realisasiNum: totalPostingToday,
       realisasi: `${totalPostedReels} / ${totalPostedWaStatus} / ${totalPostedStories}`,
       catatan:
         itemNotes['5'] ||
@@ -461,6 +584,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '6. Prospek baru terkualifikasi (BANT ≥ 7/12)',
       target: '2 prospek',
       targetNum: 2,
+      realisasiNum: qualifiedProspects.length,
       realisasi: String(qualifiedProspects.length),
       catatan:
         itemNotes['6'] ||
@@ -477,6 +601,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '7. Appointment dibuat (janji tanggal & jam pasti)',
       target: '1 janji',
       targetNum: 1,
+      realisasiNum: appointments.length,
       realisasi: String(appointments.length),
       catatan:
         itemNotes['7'] ||
@@ -490,6 +615,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '8. Kunjungan lokasi / video-call tour hari ini',
       target: '1 kunjungan',
       targetNum: 1,
+      realisasiNum: visits.length,
       realisasi: String(visits.length),
       catatan:
         itemNotes['8'] ||
@@ -503,6 +629,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '9. Penawaran / simulasi tertulis terkirim',
       target: '2 penawaran',
       targetNum: 2,
+      realisasiNum: writtenOffers.length,
       realisasi: String(writtenOffers.length),
       catatan:
         itemNotes['9'] ||
@@ -516,6 +643,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '10. Hot prospek (BANT ≥ 10/12 · Grade A)',
       target: '2 hot',
       targetNum: 2,
+      realisasiNum: hotProspects.length,
       realisasi: String(hotProspects.length),
       catatan:
         itemNotes['10'] ||
@@ -531,6 +659,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '11. Booking (Rp5 jt) / proses dokumen KPR',
       target: '1 booking',
       targetNum: 1,
+      realisasiNum: bookings.length,
       realisasi: String(bookings.length),
       catatan:
         itemNotes['11'] ||
@@ -544,6 +673,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       item: '12. Nama referral diperoleh',
       target: '1 nama',
       targetNum: 1,
+      realisasiNum: referrals.length,
       realisasi: String(referrals.length),
       catatan:
         itemNotes['12'] ||
@@ -565,7 +695,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
   // Hitung Skor KPI Harian & Mingguan secara terpisah agar switch Harian / Minggu / Bulan akurat
   const dailyTrackableItems = dailyReportItems.filter((item) => item.targetNum !== null && item.targetNum > 0);
   const dailyProgressSum = dailyTrackableItems.reduce((sum, item) => {
-    const val = Number(item.realisasi) || 0;
+    const val = Number(item.realisasiNum ?? item.realisasi) || 0;
     const tgt = Number(item.targetNum) || 1;
     return sum + Math.min(1, val / tgt);
   }, 0);
@@ -605,7 +735,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
 
   const dailyRowWeight = dailyTrackableItems.length > 0 ? 100 / dailyTrackableItems.length : 0;
   const dailyScorecardRows = dailyTrackableItems.map((item) => {
-    const val = Number(item.realisasi) || 0;
+    const val = Number(item.realisasiNum ?? item.realisasi) || 0;
     const tgt = Number(item.targetNum) || 1;
     const ratio = Math.min(1, val / tgt);
     return {

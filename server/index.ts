@@ -627,6 +627,8 @@ import {
   isSeBookingLead,
   isSeQualifiedLead,
   isSeVisitLead,
+  pickSeKpiForPeriod,
+  resolveSeKpiPeriod,
 } from './se-kpi';
 import {
   FollowupHttpError,
@@ -11047,16 +11049,23 @@ const server = http.createServer(async (req, res) => {
         };
       });
 
+      const reportKpiPeriod = resolveSeKpiPeriod(startDate, endDate);
       const seReportsWithScore = isSeEndpoint
         ? seReports
         : await Promise.all(
             seReports.map(async (report: any) => {
               const kpi = await buildRealSeDashboardData(report.seEmail, report.seName, user.tenantId);
+              const periodKpi = pickSeKpiForPeriod(kpi, reportKpiPeriod);
               return {
                 ...report,
-                scorecardPoin: kpi.scorecard.totalPoints,
-                scorecardKategori: kpi.scorecard.category,
-                scorecardRows: kpi.scorecard.rows,
+                kpiPeriod: periodKpi.kpiPeriod,
+                kpiLabel: periodKpi.kpiLabel,
+                kpiPoin: periodKpi.kpiPoin,
+                kpiKategori: periodKpi.kpiKategori,
+                kpiRows: periodKpi.kpiRows,
+                scorecardPoin: periodKpi.kpiPoin,
+                scorecardKategori: periodKpi.kpiKategori,
+                scorecardRows: periodKpi.kpiRows,
                 kpiQualifiedCount: kpi.metrics.qualifiedProspectsCount,
                 kpiVisitsCount: kpi.metrics.visitsCount,
                 kpiBookingsCount: kpi.metrics.bookingsCount,
@@ -11092,6 +11101,7 @@ const server = http.createServer(async (req, res) => {
         ok: true,
         startDate,
         endDate,
+        kpiPeriod: isSeEndpoint ? undefined : reportKpiPeriod,
         date: startDate === endDate ? startDate : `${startDate} s.d. ${endDate}`,
         ...(isSeEndpoint
           ? {}
