@@ -4145,7 +4145,7 @@ const server = http.createServer(async (req, res) => {
         `;
         isSupervisedPartnerLead = supCheck.length > 0;
       }
-      if (prev.owner_se_email !== user.email && !isSupervisedPartnerLead && !['TL', 'SM', 'DIREKSI'].includes(user.role)) {
+      if (prev.owner_se_email !== user.email && !isSupervisedPartnerLead && !['TL', 'SM', 'DIREKSI', 'ADMIN', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
         sendJson(res, 403, { ok: false, error: 'Akses ditolak: Lead ini milik SE lain.' });
         return;
       }
@@ -4230,6 +4230,23 @@ const server = http.createServer(async (req, res) => {
       ).trim();
       const projectIdChanged =
         body.projectId !== undefined && nextProjectId !== String(prev.project_id || '');
+      if (projectIdChanged) {
+        if (String(prev.project_id || '') !== 'belum-ditentukan') {
+          sendJson(res, 400, { ok: false, error: 'Proyek lead ini tidak dapat diubah.' });
+          return;
+        }
+        const validProjectRows = await sql`
+          SELECT project_id FROM sales_os.projects_registry
+          WHERE tenant_id = ${user.tenantId}
+            AND project_id = ${nextProjectId}
+            AND project_id <> 'belum-ditentukan'
+          LIMIT 1
+        `;
+        if (validProjectRows.length === 0) {
+          sendJson(res, 400, { ok: false, error: 'Proyek yang dipilih tidak ditemukan.' });
+          return;
+        }
+      }
 
       const stageChanged = body.stage !== undefined && nextStage !== String(prev.stage);
       const unitOrSchemeChanged =

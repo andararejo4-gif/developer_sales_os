@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-512 | 2026-12-25 | Impor lead Excel ke DB lokal + produksi, dropdown proyek lead pool & deploy
+- Oleh: Saya (lokal)
+- Status: selesai, live (uji UI browser belum karena Chrome DevTools tidak aktif)
+- Ubah: `server/index.ts` (PATCH proyek hanya dari `belum-ditentukan`, validasi registry tenant, role guard diperluas); `src/components/PipelinePage.tsx`, `src/components/simple/SimplePipelinePage.tsx` (dropdown proyek lead pool + payload PATCH); `scripts/import_excel_leads.py`, `scripts/import_excel_leads_local.ts`, `data/import/excel_leads_dry_run.json`; DB lokal & produksi `sales_os` (+445 lead masing-masing, total produksi `743` termasuk `235` `belum-ditentukan`, registry `belum-ditentukan`); deploy VPS `/var/www/developer-sales-os` (`PipelinePage-CE96ULnD.js`, `SimplePipelinePage-BTbYTTZH.js`) + `dist-server.mjs` (sha256 `007c68c0...`) & restart PM2 `developer-sales-os-api`
+- Alasan/keputusan: 495 baris (CC 229 + CRM 266) → 2 HP invalid ditolak, 3 duplikat digabung, 490 HP valid unik, 45 overlap DB → 445 lead baru; 396 pool (235 proyek belum ditentukan), 49 assigned (41 Baskoro, 8 Parti); `next_action_date=NULL`, `wa_consent='PENDING'`, metadata di `persona_profile.import_meta`
+- Verifikasi: self-test Python OK; lokal & produksi masing-masing +445 lead (`0` conflict/duplikat HP baru); `rtk bun run typecheck` + `rtk bun run build` lulus; `rtk bun test tests/se-supervisor-link.test.ts tests/pipeline-date.test.ts tests/se-lead-followup.test.ts` 9 pass; API lokal port 3040 E2E (`GET /api/tenant/projects` 7 proyek, `GET /api/pipeline/leads` 737 total / 235 `belum-ditentukan`, `PATCH` invalid 400 / valid 200 / terkunci 400) lulus; live `https://developerproperti.giivepro.com/api/health` 200 `dbConnected:true`, `/` 200, PM2 online
+- Berikutnya: reload/hard-refresh browser untuk cek dropdown lead pool `belum-ditentukan` di produksi
+- Catatan: backup produksi sebelum impor/deploy tersimpan di `backups/pipeline-leads-andara_rejo_makmur-before-excel-import-20261225082507.json` & VPS `/home/Hades01/backups/deploy-20261225-p512-hades/` (`web-dist.tgz`, `dist-server.mjs.bak`)
+
 ## P-511 | 2026-12-24 | Push main + IT-kantor dan deploy kunci SE/modal SM ke produksi
 - Oleh: Saya (lokal)
 - Status: selesai, live

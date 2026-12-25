@@ -53,6 +53,8 @@ interface SimpleLeadItem {
   updated_at?: string;
   followup_count?: number;
   last_followup_at?: string | null;
+  project_id?: string | null;
+  project_name?: string | null;
 }
 
 interface SimplePipelinePageProps {
@@ -155,6 +157,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const [detailLead, setDetailLead] = useState<SimpleLeadItem | null>(null);
   const [editingLead, setEditingLead] = useState<SimpleLeadItem | null>(null);
   const [editDraft, setEditDraft] = useState({
+    projectId: '',
     fullName: '',
     phoneWa: '',
     domicile: '',
@@ -168,6 +171,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     salesNotes: '',
   });
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<SimpleLeadItem | null>(null);
+  const [projects, setProjects] = useState<Array<{ project_id: string; project_name: string }>>([]);
   const [followupLead, setFollowupLead] = useState<SimpleLeadItem | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -324,6 +328,28 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   }, [loadLeads]);
 
   useEffect(() => {
+    const session = loadAuthSession();
+    let cancelled = false;
+    fetch('/api/tenant/projects', {
+      credentials: 'include',
+      headers: session?.token ? { Authorization: `Bearer ${session.token}` } : {},
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((json) => {
+        if (cancelled || !Array.isArray(json?.projects)) return;
+        setProjects(
+          json.projects.filter(
+            (p: { project_id?: string }) => p.project_id && p.project_id !== 'belum-ditentukan'
+          )
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
     if (initialTab === 'new' && !leadInputLocked) setShowAddModal(true);
     if (initialTab === 'followup') setActiveTab('followup');
     if (initialTab === 'BOOKING') {
@@ -356,6 +382,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     const matched = findMatchingUnit(units, lead.unit_interest, lead.cluster_interest);
     const scheme = lead.payment_scheme || PAYMENT_SCHEMES[0];
     setEditDraft({
+      projectId: '',
       fullName: lead.full_name || '',
       phoneWa: lead.phone_wa || '',
       domicile: lead.domicile || '',
@@ -418,6 +445,10 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
           ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
         },
         body: JSON.stringify({
+          projectId:
+            editingLead.project_id === 'belum-ditentukan'
+              ? editDraft.projectId || undefined
+              : undefined,
           fullName: editDraft.fullName.trim(),
           phoneWa: editDraft.phoneWa.trim(),
           domicile: editDraft.domicile.trim(),
@@ -447,6 +478,10 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                 payment_scheme: editDraft.paymentScheme,
                 next_action_date: editDraft.nextActionDate || null,
                 sales_notes: editDraft.salesNotes.trim(),
+                project_id: editDraft.projectId || item.project_id,
+                project_name:
+                  projects.find((p) => p.project_id === editDraft.projectId)?.project_name ||
+                  item.project_name,
                 updated_at: new Date().toISOString(),
               }
             : item
@@ -1100,6 +1135,26 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
                   />
                 </div>
               </div>
+              {editingLead.project_id === 'belum-ditentukan' && (
+                <div>
+                  <label className="block text-sm font-bold text-espresso mb-1">
+                    Proyek Lead (pilih bila sudah pasti)
+                  </label>
+                  <CustomDropdown
+                    ariaLabel="Pilih Proyek Lead"
+                    value={editDraft.projectId}
+                    onChange={(val) => setEditDraft((p) => ({ ...p, projectId: val }))}
+                    triggerClassName="min-h-[48px] text-sm"
+                    options={[
+                      { value: '', label: 'Belum ditentukan' },
+                      ...projects.map((project) => ({
+                        value: project.project_id,
+                        label: project.project_name,
+                      })),
+                    ]}
+                  />
+                </div>
+              )}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-sm font-bold text-espresso mb-1">

@@ -531,6 +531,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [formFollowUpDate, setFormFollowUpDate] = useState(() =>
     loadPersistedState(`devos_pl_fu_date_${user.email}`, '')
   );
+  const [formProjectId, setFormProjectId] = useState('');
+  const [projects, setProjects] = useState<Array<{ project_id: string; project_name: string }>>([]);
   const [isRecordingNotes, setIsRecordingNotes] = useState(false);
   const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
   const [leadReportCopied, setLeadReportCopied] = useState(false);
@@ -753,6 +755,24 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     [user.email, role]
   );
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/tenant/projects', { headers: apiHeaders })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (cancelled || !Array.isArray(data?.projects)) return;
+        setProjects(
+          data.projects.filter(
+            (p: { project_id?: string }) => p.project_id && p.project_id !== 'belum-ditentukan'
+          )
+        );
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [apiHeaders]);
+
   const applyIncomingLeadsWithSkeletonCheck = useCallback((fetchedLeads: PipelineLeadRecord[], isInitial = false) => {
     setLeads(fetchedLeads);
     const prevMap = prevLeadMsgMapRef.current;
@@ -932,11 +952,13 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     setFormBantTCustomScore(1);
     setFormNotes('');
     setFormFollowUpDate('');
+    setFormProjectId('');
     setShowPersonaDrawer(false);
   };
 
   const openEditLead = (lead: PipelineLeadRecord) => {
     setEditingLeadId(lead.id);
+    setFormProjectId('');
     setFormName(lead.full_name);
     setFormPhone(lead.phone_wa);
     setFormDomicile(lead.domicile);
@@ -1032,7 +1054,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       const activeProjectId =
         editingLeadRecord?.project_id || loadSavedProjectId() || undefined;
       const payload = {
-        projectId: activeProjectId,
+        projectId:
+          editingLeadRecord?.project_id === 'belum-ditentukan'
+            ? formProjectId || undefined
+            : activeProjectId,
         fullName: formName,
         phoneWa: formPhone,
         domicile: formDomicile,
@@ -1393,6 +1418,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     effectiveBantN,
     effectiveBantT
   );
+  const editingLeadRecordForForm = editingLeadId
+    ? leads.find((l) => l.id === editingLeadId) || null
+    : null;
+  const needsProjectChoice = editingLeadRecordForForm?.project_id === 'belum-ditentukan';
 
   const renderLeadFormSection = () => (
     <section className="bg-white border-2 border-terracotta/40 rounded-2xl p-4 sm:p-6 space-y-4">
@@ -1455,6 +1484,30 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             />
           </div>
         </div>
+
+        {needsProjectChoice && (
+          <div className="p-3 rounded-xl border border-amber-300 bg-amber-50/60 space-y-1.5">
+            <label className="block text-xs font-bold text-espresso">
+              Proyek Lead (pilih bila sudah pasti)
+            </label>
+            <CustomDropdown
+              ariaLabel="Pilih Proyek Lead"
+              value={formProjectId}
+              onChange={setFormProjectId}
+              triggerClassName="min-h-[44px] text-xs"
+              options={[
+                { value: '', label: 'Belum ditentukan' },
+                ...projects.map((project) => ({
+                  value: project.project_id,
+                  label: project.project_name,
+                })),
+              ]}
+            />
+            <p className="text-[11px] text-warmmuted">
+              Biarkan kosong bila proyek belum pasti. Lead tetap tersimpan di pool sampai ada kepastian proyek.
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
           {/* Dropdown Sumber Lead + Pilihan Lainnya */}
