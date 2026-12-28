@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-514 | 2026-12-28 | Pisahkan Lead Pool dari tab Semua di PipelinePage
+- Oleh: Retr0desk (lokal)
+- Status: selesai, live (push branch `IT-kantor` + deploy)
+- Ubah: `src/components/PipelinePage.tsx` (filter tab `ALL` mengecualikan `is_in_pool`; counter `allTabCount` pada label tab `Semua (...)` hanya menghitung lead non-JUNK & non-pool; lead pool hanya muncul di tab `LEAD_POOL`)
+- Alasan/keputusan: agar tab `Semua` hanya memuat prospek aktif non-pool dan tidak bercampur dengan ratusan lead di `Lead Pool`
+- Verifikasi: `rtk bun run typecheck`
+- Berikutnya: push & deploy bila diminta
+
 ## P-513 | 2026-12-28 | Optimasi performa global PipelinePage & SimplePipelinePage (anti-lag 600+ lead)
 - Oleh: Retr0desk (lokal)
 - Status: selesai, live (push branch `IT-kantor` + deploy)

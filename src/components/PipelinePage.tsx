@@ -1384,8 +1384,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       else if (activeFilter === 'LEAD_POOL' && !l.is_in_pool) return false;
       else if (activeFilter === 'DEV26_QUARANTINE' && l.lead_quality !== 'JUNK') return false;
       else if (activeFilter === 'ALL') {
-        // Jangan tampilkan lead spam / junk di tab ALL utama
-        if (l.lead_quality === 'JUNK') return false;
+        // Jangan tampilkan lead spam/junk maupun Lead Pool di tab ALL utama
+        if (l.lead_quality === 'JUNK' || l.is_in_pool) return false;
       }
       else if (
         activeFilter !== 'ALL' &&
@@ -1434,7 +1434,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     let hotCount = 0;
     let leadPoolCount = 0;
     let junkCount = 0;
-    let nonJunkCount = 0;
+    let allTabCount = 0;
     const stageCounts: Record<string, number> = {};
 
     for (const l of leads) {
@@ -1450,7 +1450,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       if (l.lead_quality === 'JUNK') {
         junkCount++;
       } else {
-        nonJunkCount++;
+        if (!l.is_in_pool) allTabCount++;
         stageCounts[l.stage] = (stageCounts[l.stage] || 0) + 1;
       }
     }
@@ -1463,7 +1463,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       hotCount,
       leadPoolCount,
       junkCount,
-      nonJunkCount,
+      allTabCount,
       stageCounts,
     };
   }, [leads]);
@@ -1476,7 +1476,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     hotCount,
     leadPoolCount,
     junkCount,
-    nonJunkCount,
+    allTabCount,
     stageCounts,
   } = leadStats;
 
@@ -2491,7 +2491,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x pb-1">
           {[
-            { id: 'ALL', label: `Semua (${nonJunkCount})`, isUrgentTab: false, count: 0 },
+            { id: 'ALL', label: `Semua (${allTabCount})`, isUrgentTab: false, count: 0 },
             { id: 'TASK_INBOX', label: 'Task Inbox & Aksi', isUrgentTab: false, count: 0 },
             { id: 'FOLLOWUP', label: 'Jadwal Follow-Up AI', isUrgentTab: false, count: 0 },
             {
