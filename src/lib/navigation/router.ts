@@ -189,7 +189,12 @@ export function savePersistedState<T>(key: string, value: T): void {
   } catch {
     /* abaikan jika storage penuh atau tidak tersedia */
   }
-  if (key.startsWith('devos_') && key !== 'devos_auth_session_v1') {
+  if (
+    key.startsWith('devos_') &&
+    key !== 'devos_auth_session_v1' &&
+    !key.startsWith('devos_pl_') &&
+    !key.startsWith('devos_pipeline_')
+  ) {
     void saveRemoteState(key, value);
   }
 }

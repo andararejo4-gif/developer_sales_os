@@ -1,5 +1,10 @@
 const AUTH_STORAGE_KEY = 'devos_auth_session_v1';
 export const REMOTE_STATE_HYDRATED_EVENT = 'devos:remote-state-hydrated';
+let remoteWriteBlockedUntil = 0;
+
+function isTransientLocalDraftKey(key: string): boolean {
+  return key.startsWith('devos_pl_') || key.startsWith('devos_pipeline_');
+}
 
 function getAuthToken(): string | null {
   if (typeof window === 'undefined' || !window.localStorage) return null;
@@ -40,6 +45,8 @@ export async function saveRemoteState<T>(
   projectId = '__global__'
 ): Promise<boolean> {
   if (typeof window === 'undefined' || typeof fetch !== 'function') return false;
+  if (isTransientLocalDraftKey(key)) return false;
+  if (Date.now() < remoteWriteBlockedUntil) return false;
   const token = getAuthToken();
   if (!token) return false;
   try {
@@ -51,6 +58,10 @@ export async function saveRemoteState<T>(
       },
       body: JSON.stringify({ key, projectId, payload }),
     });
+    if (res.status === 401 || res.status === 403) {
+      remoteWriteBlockedUntil = Date.now() + 60_000;
+      return false;
+    }
     return res.ok;
   } catch {
     return false;
@@ -106,6 +117,7 @@ export async function hydrateAllRemoteState(
 
       // 2. Backfill any existing devos_* browser localStorage keys that are not yet in PostgreSQL DB
       for (let i = 0; i < window.localStorage.length; i++) {
+        if (Date.now() < remoteWriteBlockedUntil) break;
         const localKey = window.localStorage.key(i);
         if (
           !localKey ||
@@ -114,6 +126,7 @@ export async function hydrateAllRemoteState(
           localKey === 'devos_theme' ||
           localKey === 'devos_active_project_id_v1' ||
           localKey === 'devos_registration_draft_v1' ||
+          isTransientLocalDraftKey(localKey) ||
           Object.prototype.hasOwnProperty.call(data.items, localKey)
         ) {
           continue;
@@ -127,7 +140,8 @@ export async function hydrateAllRemoteState(
           } catch {
             parsedVal = rawVal;
           }
-          void saveRemoteState(localKey, parsedVal, projectId);
+          const ok = await saveRemoteState(localKey, parsedVal, projectId);
+          if (!ok && Date.now() < remoteWriteBlockedUntil) break;
         } catch {
           /* abaikan */
         }

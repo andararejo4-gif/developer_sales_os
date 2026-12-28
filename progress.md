@@ -3,6 +3,30 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-517 | 2026-12-28 | Hentikan spam `PUT /api/state` 403 untuk draft form & state lokal
+- Oleh: Retr0desk (lokal)
+- Status: selesai, live (push branch `IT-kantor` + deploy bersama `P-516`)
+- Ubah: `src/lib/navigation/router.ts` (kecualikan `devos_pl_*` & `devos_pipeline_*` dari `saveRemoteState`); `src/lib/db/remote-state.ts` (lewati key draft sementara saat `saveRemoteState`/`hydrateAllRemoteState` backfill, & tambah cooldown 60s bila server balas 401/403)
+- Alasan/keputusan: console menunjukkan ratusan `PUT /api/state 403 (Forbidden)` karena akun SE tanpa SM memicu guard 403 pada setiap `savePersistedState`/backfill saat mengetik atau memuat halaman
+- Verifikasi: `rtk bun run typecheck`
+- Berikutnya: push & deploy P-516 + P-517 bila diminta
+
+## P-516 | 2026-12-28 | Isolasi PipelineLeadFormModal (0% re-render PipelinePage saat mengetik + hapus blur modal)
+- Oleh: Retr0desk (lokal)
+- Status: selesai, live (push branch `IT-kantor` + deploy bersama `P-517`)
+- Ubah: `src/components/pipeline/PipelineLeadFormModal.tsx` (baru, `React.memo`, menampung state form input/edit lead, debounce draft `350ms`, & nonaktifkan `backdropFilter` pada `<section>` modal); `src/components/PipelinePage.tsx` (hapus state & render form inline, pakai `<PipelineLeadFormModal />`, memo `showToast`/`handleCloseLeadForm`/`handleLeadFormSaved`)
+- Alasan/keputusan: sebelumnya mengetik 1 huruf di modal Input Lead Baru tetap memicu re-render seluruh komponen `PipelinePage` (header, KPI, WA, 19 tab, 20 kartu) + re-blur `backdrop-filter: blur(14px)` pada overlay modal
+- Verifikasi: `rtk bun run typecheck` + `rtk bun run build` + `rtk bun test tests/pipeline-date.test.ts`
+- Berikutnya: push & deploy bila diminta, lalu uji ketik di akun Nefa `/pipeline?tab=new`
+
+## P-516 | 2026-12-28 | Isolasi PipelineLeadFormModal (0% re-render PipelinePage saat mengetik + hapus blur modal)
+- Oleh: Retr0desk (lokal)
+- Status: selesai, live (push branch `IT-kantor` + deploy bersama `P-517`)
+- Ubah: `src/components/pipeline/PipelineLeadFormModal.tsx` (baru, `React.memo`, menampung state form input/edit lead, debounce draft `350ms`, & nonaktifkan `backdropFilter` pada `<section>` modal); `src/components/PipelinePage.tsx` (hapus state & render form inline, pakai `<PipelineLeadFormModal />`, memo `showToast`/`handleCloseLeadForm`/`handleLeadFormSaved`)
+- Alasan/keputusan: sebelumnya mengetik 1 huruf di modal Input Lead Baru tetap memicu re-render seluruh komponen `PipelinePage` (header, KPI, WA, 19 tab, 20 kartu) + re-blur `backdrop-filter: blur(14px)` pada overlay modal
+- Verifikasi: `rtk bun run typecheck` + `rtk bun run build` + `rtk bun test tests/pipeline-date.test.ts`
+- Berikutnya: push & deploy bila diminta, lalu uji ketik di akun Nefa `/pipeline?tab=new`
+
 ## P-515 | 2026-12-28 | Ubah batas tampil awal Pipeline menjadi 20 prospek per halaman
 - Oleh: Retr0desk (lokal)
 - Status: selesai, live (push branch `IT-kantor` + deploy)
