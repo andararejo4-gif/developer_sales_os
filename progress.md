@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-515 | 2026-12-28 | Ubah batas tampil awal Pipeline menjadi 20 prospek per halaman
+- Oleh: Retr0desk (lokal)
+- Status: selesai, live (push branch `IT-kantor` + deploy)
+- Ubah: `src/components/PipelinePage.tsx`, `src/components/simple/SimplePipelinePage.tsx` (ubah `visibleLeadCount` awal & increment dari `40` menjadi `20`, label `Muat 20 lagi`)
+- Alasan/keputusan: permintaan user agar daftar tampil ringkas 20 kartu saja per batch
+- Verifikasi: `rtk bun run typecheck`
+- Berikutnya: push & deploy bila diminta
+
 ## P-514 | 2026-12-28 | Pisahkan Lead Pool dari tab Semua di PipelinePage
 - Oleh: Retr0desk (lokal)
 - Status: selesai, live (push branch `IT-kantor` + deploy)

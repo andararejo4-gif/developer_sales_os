@@ -151,7 +151,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const deferredSearch = useDeferredValue(search);
-  const [visibleLeadCount, setVisibleLeadCount] = useState(40);
+  const [visibleLeadCount, setVisibleLeadCount] = useState(20);
   const [stageFilter, setStageFilter] = useState<string>(initialTab === 'BOOKING' ? 'BOOKING' : 'ALL');
   const [seFilter, setSeFilter] = useState<string>('ALL');
   const [showAddModal, setShowAddModal] = useState(initialTab === 'new' && !leadInputLocked);
@@ -531,7 +531,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   }, [leads]);
 
   useEffect(() => {
-    setVisibleLeadCount(40);
+    setVisibleLeadCount(20);
   }, [activeTab, deferredSearch, stageFilter, seFilter]);
 
   const filteredLeads = useMemo(() => {
@@ -839,10 +839,10 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setVisibleLeadCount((prev) => prev + 40)}
+                  onClick={() => setVisibleLeadCount((prev) => prev + 20)}
                   className="min-h-[40px] px-4 py-2 rounded-xl bg-espresso text-white font-bold cursor-pointer hover:opacity-90"
                 >
-                  Muat 40 lagi (sisa {filteredLeads.length - visibleLeadCount})
+                  Muat 20 lagi (sisa {filteredLeads.length - visibleLeads.length})
                 </button>
                 <button
                   type="button"

@@ -531,7 +531,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [formFollowUpDate, setFormFollowUpDate] = useState(() =>
     loadPersistedState(`devos_pl_fu_date_${user.email}`, '')
   );
-  const [visibleLeadCount, setVisibleLeadCount] = useState(40);
+  const [visibleLeadCount, setVisibleLeadCount] = useState(20);
   const [formProjectId, setFormProjectId] = useState('');
   const [projects, setProjects] = useState<Array<{ project_id: string; project_name: string }>>([]);
   const [isRecordingNotes, setIsRecordingNotes] = useState(false);
@@ -674,7 +674,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   useEffect(() => {
-    setVisibleLeadCount(40);
+    setVisibleLeadCount(20);
   }, [activeFilter, deferredSearchQuery, selectedSeEmail]);
 
   useEffect(() => {
@@ -3539,10 +3539,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setVisibleLeadCount((prev) => prev + 40)}
+                  onClick={() => setVisibleLeadCount((prev) => prev + 20)}
                   className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-espresso text-white font-bold cursor-pointer hover:opacity-90"
                 >
-                  Muat 40 lagi (sisa {filteredLeads.length - visibleLeads.length})
+                  Muat 20 lagi (sisa {filteredLeads.length - visibleLeads.length})
                 </button>
                 <button
                   type="button"
