@@ -5,7 +5,7 @@
 // WhatsApp Bubble Message Preview, & Integrasi WA Baileys Terisolasi Per SE
 // ============================================================================
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePageLoading } from './ui/WorkspaceLoading';
 import { PageErrorState } from './ui/PageStateView';
@@ -531,6 +531,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [formFollowUpDate, setFormFollowUpDate] = useState(() =>
     loadPersistedState(`devos_pl_fu_date_${user.email}`, '')
   );
+  const [visibleLeadCount, setVisibleLeadCount] = useState(40);
   const [formProjectId, setFormProjectId] = useState('');
   const [projects, setProjects] = useState<Array<{ project_id: string; project_name: string }>>([]);
   const [isRecordingNotes, setIsRecordingNotes] = useState(false);
@@ -670,43 +671,57 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     savePersistedState(`devos_pipeline_filter_${user.email}`, activeFilter);
   }, [activeFilter, user.email]);
 
+  const deferredSearchQuery = useDeferredValue(searchQuery);
+
+  useEffect(() => {
+    setVisibleLeadCount(40);
+  }, [activeFilter, deferredSearchQuery, selectedSeEmail]);
+
   useEffect(() => {
     savePersistedState(`devos_pl_expanded_${user.email}`, expandedLeadIds);
-    savePersistedState(`devos_pipeline_search_${user.email}`, searchQuery);
-    savePersistedState(`devos_pipeline_form_open_${user.email}`, isLeadFormOpen);
-    savePersistedState(`devos_pipeline_edit_id_${user.email}`, editingLeadId);
-    savePersistedState(`devos_pipeline_persona_open_${user.email}`, showPersonaDrawer);
-    savePersistedState(`devos_pl_name_${user.email}`, formName);
-    savePersistedState(`devos_pl_phone_${user.email}`, formPhone);
-    savePersistedState(`devos_pl_dom_${user.email}`, formDomicile);
-    savePersistedState(`devos_pl_src_sel_${user.email}`, formSourceSelect);
-    savePersistedState(`devos_pl_src_cus_${user.email}`, formSourceCustom);
-    savePersistedState(`devos_pl_code_${user.email}`, formCode);
-    savePersistedState(`devos_pl_stage_${user.email}`, formStage);
-    savePersistedState(`devos_pl_unit_sel_${user.email}`, formUnitSelect);
-    savePersistedState(`devos_pl_unit_cus_${user.email}`, formUnitCustom);
-    savePersistedState(`devos_pl_pay_sel_${user.email}`, formPaymentSelect);
-    savePersistedState(`devos_pl_pay_cus_${user.email}`, formPaymentCustom);
-    savePersistedState(`devos_pl_pcode_${user.email}`, formPersonaCode);
-    savePersistedState(`devos_pl_pprof_${user.email}`, formPersonaProfile);
-    savePersistedState(`devos_pl_bb_sel_${user.email}`, formBantBSelect);
-    savePersistedState(`devos_pl_bb_cus_${user.email}`, formBantBCustomText);
-    savePersistedState(`devos_pl_bb_sc_${user.email}`, formBantBCustomScore);
-    savePersistedState(`devos_pl_ba_sel_${user.email}`, formBantASelect);
-    savePersistedState(`devos_pl_ba_cus_${user.email}`, formBantACustomText);
-    savePersistedState(`devos_pl_ba_sc_${user.email}`, formBantACustomScore);
-    savePersistedState(`devos_pl_bn_sel_${user.email}`, formBantNSelect);
-    savePersistedState(`devos_pl_bn_cus_${user.email}`, formBantNCustomText);
-    savePersistedState(`devos_pl_bn_sc_${user.email}`, formBantNCustomScore);
-    savePersistedState(`devos_pl_bt_sel_${user.email}`, formBantTSelect);
-    savePersistedState(`devos_pl_bt_cus_${user.email}`, formBantTCustomText);
-    savePersistedState(`devos_pl_bt_sc_${user.email}`, formBantTCustomScore);
-    savePersistedState(`devos_pl_notes_${user.email}`, formNotes);
-    savePersistedState(`devos_pl_fu_date_${user.email}`, formFollowUpDate);
+  }, [user.email, expandedLeadIds]);
+
+  useEffect(() => {
     savePersistedState(`devos_pl_drafts_${user.email}`, customDrafts);
+  }, [user.email, customDrafts]);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      savePersistedState(`devos_pipeline_search_${user.email}`, searchQuery);
+      savePersistedState(`devos_pipeline_form_open_${user.email}`, isLeadFormOpen);
+      savePersistedState(`devos_pipeline_edit_id_${user.email}`, editingLeadId);
+      savePersistedState(`devos_pipeline_persona_open_${user.email}`, showPersonaDrawer);
+      savePersistedState(`devos_pl_name_${user.email}`, formName);
+      savePersistedState(`devos_pl_phone_${user.email}`, formPhone);
+      savePersistedState(`devos_pl_dom_${user.email}`, formDomicile);
+      savePersistedState(`devos_pl_src_sel_${user.email}`, formSourceSelect);
+      savePersistedState(`devos_pl_src_cus_${user.email}`, formSourceCustom);
+      savePersistedState(`devos_pl_code_${user.email}`, formCode);
+      savePersistedState(`devos_pl_stage_${user.email}`, formStage);
+      savePersistedState(`devos_pl_unit_sel_${user.email}`, formUnitSelect);
+      savePersistedState(`devos_pl_unit_cus_${user.email}`, formUnitCustom);
+      savePersistedState(`devos_pl_pay_sel_${user.email}`, formPaymentSelect);
+      savePersistedState(`devos_pl_pay_cus_${user.email}`, formPaymentCustom);
+      savePersistedState(`devos_pl_pcode_${user.email}`, formPersonaCode);
+      savePersistedState(`devos_pl_pprof_${user.email}`, formPersonaProfile);
+      savePersistedState(`devos_pl_bb_sel_${user.email}`, formBantBSelect);
+      savePersistedState(`devos_pl_bb_cus_${user.email}`, formBantBCustomText);
+      savePersistedState(`devos_pl_bb_sc_${user.email}`, formBantBCustomScore);
+      savePersistedState(`devos_pl_ba_sel_${user.email}`, formBantASelect);
+      savePersistedState(`devos_pl_ba_cus_${user.email}`, formBantACustomText);
+      savePersistedState(`devos_pl_ba_sc_${user.email}`, formBantACustomScore);
+      savePersistedState(`devos_pl_bn_sel_${user.email}`, formBantNSelect);
+      savePersistedState(`devos_pl_bn_cus_${user.email}`, formBantNCustomText);
+      savePersistedState(`devos_pl_bn_sc_${user.email}`, formBantNCustomScore);
+      savePersistedState(`devos_pl_bt_sel_${user.email}`, formBantTSelect);
+      savePersistedState(`devos_pl_bt_cus_${user.email}`, formBantTCustomText);
+      savePersistedState(`devos_pl_bt_sc_${user.email}`, formBantTCustomScore);
+      savePersistedState(`devos_pl_notes_${user.email}`, formNotes);
+      savePersistedState(`devos_pl_fu_date_${user.email}`, formFollowUpDate);
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [
     user.email,
-    expandedLeadIds,
     searchQuery,
     isLeadFormOpen,
     editingLeadId,
@@ -738,7 +753,6 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     formBantTCustomScore,
     formNotes,
     formFollowUpDate,
-    customDrafts,
   ]);
 
   const showToast = (msg: string) => {
@@ -853,13 +867,16 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   }, [fetchPipelineAndWa]);
 
   // Auto-polling real-time saat menunggu scan QR / sedang sinkronisasi maupun saat WA sudah terhubung
+  // Jeda saat form modal input/edit terbuka agar mengetik tidak terganggu re-render ratusan lead
   useEffect(() => {
+    if (isLeadFormOpen) return;
     const status = waStatus?.status;
     const anyAnalyzing = leads.some((l) => l.is_ai_analyzing);
     if ((!status || status === 'DISCONNECTED') && !anyAnalyzing) return;
 
     const intervalMs = anyAnalyzing ? 1500 : 2500;
     const timer = setInterval(async () => {
+      if (typeof document !== 'undefined' && document.hidden) return;
       try {
         const [waRes, leadsRes] = await Promise.all([
           isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }),
@@ -909,7 +926,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     }, intervalMs);
 
     return () => clearInterval(timer);
-  }, [waStatus, leads, apiHeaders, onDataChanged, applyIncomingLeadsWithSkeletonCheck]);
+  }, [isLeadFormOpen, waStatus, leads, apiHeaders, onDataChanged, applyIncomingLeadsWithSkeletonCheck]);
 
   const toggleLeadDetail = (leadId: string) => {
     setExpandedLeadIds((prev) => ({
@@ -1383,8 +1400,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         return false;
       }
 
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
+      if (deferredSearchQuery.trim()) {
+        const q = deferredSearchQuery.toLowerCase();
         const match =
           l.full_name.toLowerCase().includes(q) ||
           l.phone_wa.toLowerCase().includes(q) ||
@@ -1402,15 +1419,66 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       const bUrgent = isLeadNeedsHandling(b) ? 1 : 0;
       return bUrgent - aUrgent;
     });
-  }, [leads, activeFilter, searchQuery, selectedSeEmail]);
+  }, [leads, activeFilter, deferredSearchQuery, selectedSeEmail]);
 
-  const needsHandlingCount = leads.filter(isLeadNeedsHandling).length;
-  const validCount = leads.filter((l) => l.validity_status === 'VALID').length;
-  const unclearCount = leads.filter((l) => l.validity_status === 'PERLU_DILENGKAPI').length;
-  const qualifiedCount = leads.filter((l) => l.validity_status === 'VALID' && l.bant_total >= 7).length;
-  const hotCount = leads.filter((l) => l.validity_status === 'VALID' && (l.grade === 'A' || l.stage === 'HOT_NEGOTIATION')).length;
-  const leadPoolCount = leads.filter((l) => l.is_in_pool).length;
-  const junkCount = leads.filter((l) => l.lead_quality === 'JUNK').length;
+  const visibleLeads = useMemo(
+    () => filteredLeads.slice(0, visibleLeadCount),
+    [filteredLeads, visibleLeadCount]
+  );
+
+  const leadStats = useMemo(() => {
+    let needsHandlingCount = 0;
+    let validCount = 0;
+    let unclearCount = 0;
+    let qualifiedCount = 0;
+    let hotCount = 0;
+    let leadPoolCount = 0;
+    let junkCount = 0;
+    let nonJunkCount = 0;
+    const stageCounts: Record<string, number> = {};
+
+    for (const l of leads) {
+      if (isLeadNeedsHandling(l)) needsHandlingCount++;
+      if (l.validity_status === 'VALID') {
+        validCount++;
+        if (l.bant_total >= 7) qualifiedCount++;
+        if (l.grade === 'A' || l.stage === 'HOT_NEGOTIATION') hotCount++;
+      } else if (l.validity_status === 'PERLU_DILENGKAPI') {
+        unclearCount++;
+      }
+      if (l.is_in_pool) leadPoolCount++;
+      if (l.lead_quality === 'JUNK') {
+        junkCount++;
+      } else {
+        nonJunkCount++;
+        stageCounts[l.stage] = (stageCounts[l.stage] || 0) + 1;
+      }
+    }
+
+    return {
+      needsHandlingCount,
+      validCount,
+      unclearCount,
+      qualifiedCount,
+      hotCount,
+      leadPoolCount,
+      junkCount,
+      nonJunkCount,
+      stageCounts,
+    };
+  }, [leads]);
+
+  const {
+    needsHandlingCount,
+    validCount,
+    unclearCount,
+    qualifiedCount,
+    hotCount,
+    leadPoolCount,
+    junkCount,
+    nonJunkCount,
+    stageCounts,
+  } = leadStats;
 
   const previewBant = evaluatePlaybookBant(
     effectiveBantB,
@@ -2423,7 +2491,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
 
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar snap-x pb-1">
           {[
-            { id: 'ALL', label: `Semua (${leads.filter((l) => l.lead_quality !== 'JUNK').length})`, isUrgentTab: false, count: 0 },
+            { id: 'ALL', label: `Semua (${nonJunkCount})`, isUrgentTab: false, count: 0 },
             { id: 'TASK_INBOX', label: 'Task Inbox & Aksi', isUrgentTab: false, count: 0 },
             { id: 'FOLLOWUP', label: 'Jadwal Follow-Up AI', isUrgentTab: false, count: 0 },
             {
@@ -2443,7 +2511,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             { id: 'GRADE_B', label: `Warm Grade B (${qualifiedCount})`, isUrgentTab: false, count: 0 },
             ...PLAYBOOK_PIPELINE_STAGES.map((st) => ({
               id: st.code,
-              label: `${st.shortLabel} (${leads.filter((l) => l.stage === st.code && l.lead_quality !== 'JUNK').length})`,
+              label: `${st.shortLabel} (${stageCounts[st.code] || 0})`,
               isUrgentTab: false,
               count: 0,
             })),
@@ -2529,7 +2597,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredLeads.map((lead) => {
+          {visibleLeads.map((lead) => {
             const analysis = lead.latest_analysis;
             const personaInfo =
               PLAYBOOK_BUYER_PERSONAS[lead.persona_code] || PLAYBOOK_BUYER_PERSONAS.P1;
@@ -3462,6 +3530,30 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
               </article>
             );
           })}
+          {filteredLeads.length > visibleLeadCount && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warmborder bg-white px-4 py-3 text-xs">
+              <span className="text-warmmuted font-medium">
+                Menampilkan <strong className="text-espresso">{visibleLeads.length}</strong> dari{' '}
+                <strong className="text-espresso">{filteredLeads.length}</strong> prospek
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLeadCount((prev) => prev + 40)}
+                  className="min-h-[38px] px-3.5 py-1.5 rounded-xl bg-espresso text-white font-bold cursor-pointer hover:opacity-90"
+                >
+                  Muat 40 lagi (sisa {filteredLeads.length - visibleLeads.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLeadCount(filteredLeads.length)}
+                  className="min-h-[38px] px-3 py-1.5 rounded-xl bg-sandstone text-espresso border border-warmborder font-bold cursor-pointer hover:bg-warmborder"
+                >
+                  Tampilkan Semua
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -3,6 +3,14 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-513 | 2026-12-28 | Optimasi performa global PipelinePage & SimplePipelinePage (anti-lag 600+ lead)
+- Oleh: Retr0desk (lokal)
+- Status: selesai, live (push branch `IT-kantor` + deploy)
+- Ubah: `src/components/PipelinePage.tsx` (jeda polling WA/leads saat modal input terbuka & tab hidden, memo `leadStats` sekali loop pengganti 15+ `leads.filter`, debounce 300ms simpan draft `localStorage`, `useDeferredValue(searchQuery)`, pagination render `visibleLeadCount=40` + tombol Muat 40 lagi/Tampilkan Semua); `src/components/simple/SimplePipelinePage.tsx` (`useDeferredValue(search)`, pagination `visibleLeadCount=40` + tombol Muat 40 lagi/Tampilkan Semua)
+- Alasan/keputusan: akun Nefa (600+ lead) lag parah saat mengetik di modal Input Lead Baru karena setiap ketikan me-render 600+ kartu di DOM, polling penuh `GET /api/pipeline/leads` tiap 2,5 detik, dan 31x `localStorage.setItem` sinkron per keystroke
+- Verifikasi: `rtk bun run typecheck` lulus; `rtk bun run build` lulus (`4.84s`, `PipelinePage-Btan04Xz.js`, `SimplePipelinePage-BKbrydkI.js`); `rtk bun test tests/pipeline-date.test.ts` 2 pass
+- Berikutnya: push & deploy ke produksi bila diminta, lalu cek mengetik di akun Nefa `/pipeline?tab=new`
+
 ## P-512 | 2026-12-25 | Impor lead Excel ke DB lokal + produksi, dropdown proyek lead pool & deploy
 - Oleh: Saya (lokal)
 - Status: selesai, live (uji UI browser belum karena Chrome DevTools tidak aktif)

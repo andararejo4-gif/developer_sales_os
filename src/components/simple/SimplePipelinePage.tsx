@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRightLeft,
@@ -150,6 +150,8 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const deferredSearch = useDeferredValue(search);
+  const [visibleLeadCount, setVisibleLeadCount] = useState(40);
   const [stageFilter, setStageFilter] = useState<string>(initialTab === 'BOOKING' ? 'BOOKING' : 'ALL');
   const [seFilter, setSeFilter] = useState<string>('ALL');
   const [showAddModal, setShowAddModal] = useState(initialTab === 'new' && !leadInputLocked);
@@ -528,8 +530,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     return Array.from(map.entries());
   }, [leads]);
 
+  useEffect(() => {
+    setVisibleLeadCount(40);
+  }, [activeTab, deferredSearch, stageFilter, seFilter]);
+
   const filteredLeads = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return leads.filter((l) => {
       if (stageFilter !== 'ALL' && l.stage !== stageFilter) return false;
       if (seFilter !== 'ALL' && String(l.owner_se_email || '').toLowerCase() !== seFilter) return false;
@@ -537,7 +543,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
       const label = formatLeadDisplayLabel(l).toLowerCase();
       return label.includes(q) || String(l.phone_wa || '').toLowerCase().includes(q);
     });
-  }, [leads, search, stageFilter, seFilter]);
+  }, [leads, deferredSearch, stageFilter, seFilter]);
+
+  const visibleLeads = useMemo(
+    () => filteredLeads.slice(0, visibleLeadCount),
+    [filteredLeads, visibleLeadCount]
+  );
 
   const handleChangeStage = async (lead: SimpleLeadItem, nextStage: string) => {
     setUpdatingId(lead.id);
@@ -737,7 +748,7 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
         />
       ) : activeTab === 'pipeline' ? (
         <div className="space-y-3">
-          {filteredLeads.map((lead) => {
+          {visibleLeads.map((lead) => {
             const stageInfo = getStageMeta(lead.stage);
             const waNumber = normalizeWaPhone(lead.phone_wa);
             return (
@@ -819,6 +830,30 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
               </article>
             );
           })}
+          {filteredLeads.length > visibleLeadCount && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-warmborder bg-white px-4 py-3 text-xs">
+              <span className="text-warmmuted font-medium">
+                Menampilkan <strong className="text-espresso">{visibleLeads.length}</strong> dari{' '}
+                <strong className="text-espresso">{filteredLeads.length}</strong> prospek
+              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setVisibleLeadCount((prev) => prev + 40)}
+                  className="min-h-[40px] px-4 py-2 rounded-xl bg-espresso text-white font-bold cursor-pointer hover:opacity-90"
+                >
+                  Muat 40 lagi (sisa {filteredLeads.length - visibleLeadCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVisibleLeadCount(filteredLeads.length)}
+                  className="min-h-[40px] px-3 py-2 rounded-xl bg-sandstone text-espresso border border-warmborder font-bold cursor-pointer hover:bg-warmborder"
+                >
+                  Tampilkan Semua
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-5">
