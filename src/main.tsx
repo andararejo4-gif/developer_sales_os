@@ -17,7 +17,12 @@ import { registerSW } from 'virtual:pwa-register'
 import { LoadingHandoff, PageFallback } from './components/ui/WorkspaceLoading'
 
 installAuthFetchInterceptor()
-registerSW({ immediate: true })
+const updateSW = registerSW({
+  immediate: true,
+  onNeedRefresh() {
+    window.dispatchEvent(new CustomEvent('dsos:sw-update-available', { detail: { updateSW } }))
+  },
+})
 
 // Ekstensi penerjemah browser (mis. Google Translate) dapat memindahkan/membungkus
 // text node milik React dengan elemen lain. Saat React melepas atau menyisipkan node

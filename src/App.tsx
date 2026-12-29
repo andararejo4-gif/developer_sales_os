@@ -1321,6 +1321,7 @@ export default function App() {
     if (!authSession) return;
     const refresh = () => {
       if (document.visibilityState !== 'visible') return;
+      if (document.querySelector('[role="dialog"]')) return;
       if (role === 'SE') void fetchSeRealDashboard(false);
       else void fetchRealPermissionsAndSummary();
     };

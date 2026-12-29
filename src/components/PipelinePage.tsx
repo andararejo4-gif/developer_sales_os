@@ -140,6 +140,7 @@ interface WaStatusData {
   qrDataUrl: string | null;
   phoneNumber: string | null;
   lastConnectedAt: string | null;
+  lastError?: string | null;
   metrics: {
     totalInboundMessages: number;
     totalOutboundMessages: number;
@@ -600,8 +601,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             `WhatsApp SE berhasil terhubung (${nextWa.phoneNumber || 'Aktif'})! Pesan masuk akan otomatis ditangkap & dianalisis AI.`
           );
           if (onDataChanged) onDataChanged();
-        } else if (prevStatus === 'CONNECTED' && nextWa.status === 'DISCONNECTED') {
-          showToast('Peringatan: Koneksi WhatsApp SE terdiskonek! Silakan hubungkan kembali.');
+        } else if (prevStatus !== 'DISCONNECTED' && nextWa.status === 'DISCONNECTED') {
+          showToast(
+            nextWa.lastError ||
+              'Peringatan: Koneksi WhatsApp SE terdiskonek! Silakan hubungkan kembali.'
+          );
           if (onDataChanged) onDataChanged();
         } else if (
           nextWa.status === 'CONNECTED' &&

@@ -1250,15 +1250,18 @@ export async function startBaileysForSe(
       const rawJid = sock.user?.id || '';
       const connectedPhone = normalizePhoneWa(rawJid);
 
-      // Verifikasi isolasi 1 Nomor WA = 1 Akun SE
+      // Verifikasi isolasi 1 Nomor WA = 1 Akun SE (hanya blokir jika masih CONNECTED aktif di akun lain)
       if (connectedPhone) {
         const conflict = await sql`
           SELECT se_email FROM sales_os.se_wa_sessions
-          WHERE phone_number = ${connectedPhone} AND se_email <> ${normalizedEmail}
+          WHERE phone_number = ${connectedPhone}
+            AND se_email <> ${normalizedEmail}
+            AND status = 'CONNECTED'
           LIMIT 1
         `;
         if (conflict.length > 0) {
-          // Tolak koneksi karena nomor sudah dipakai akun SE lain
+          // Tolak koneksi karena nomor masih aktif dipakai akun SE lain
+          instance.lastError = `Nomor WhatsApp ${connectedPhone} masih terhubung aktif di akun ${String(conflict[0].se_email)}. Putuskan koneksi di akun tersebut terlebih dahulu.`;
           await sock.logout().catch(() => {});
           instance.status = 'DISCONNECTED';
           instance.qrDataUrl = null;
@@ -1270,6 +1273,14 @@ export async function startBaileysForSe(
           `;
           return;
         }
+        // Lepaskan klaim nomor dari sesi lama yang sudah DISCONNECTED agar bisa dipakai ulang
+        await sql`
+          UPDATE sales_os.se_wa_sessions
+          SET phone_number = NULL
+          WHERE phone_number = ${connectedPhone}
+            AND se_email <> ${normalizedEmail}
+            AND status <> 'CONNECTED'
+        `;
       }
 
       instance.status = 'CONNECTED';
@@ -1311,7 +1322,11 @@ export async function startBaileysForSe(
 
       instance.status = 'DISCONNECTED';
       instance.qrDataUrl = null;
-      instance.lastError = code ? `Koneksi WhatsApp terputus (kode ${code}${errMsg ? `: ${errMsg}` : ''}).` : errMsg || null;
+      if (!instance.lastError) {
+        instance.lastError = code
+          ? `Koneksi WhatsApp terputus (kode ${code}${errMsg ? `: ${errMsg}` : ''}).`
+          : errMsg || null;
+      }
 
       await sql`
         UPDATE sales_os.se_wa_sessions
