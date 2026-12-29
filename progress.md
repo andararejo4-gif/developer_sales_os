@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-529 | 2026-12-29 | Luruskan `project_id` 7 Lead yang Salah Proyek di DB Produksi
+- Oleh: Retr0desk (lokal + VPS DB)
+- Status: selesai (diterapkan di DB produksi)
+- Ubah: `db/migrations/0074_fix_lead_project_ids.sql` (pindahkan `Pak Didit` (`ahlulkarim72@gmail.com`) & `Pak Mamarudin` (`arendaaji@gmail.com`) → `griya-andara-tegalyoso-klaten`; `Endih` (`taufikaretno@gmail.com`), `Iswahyudie`, `Hayinako`, `Rustini` → `green-gumulan-klaten`; `Mita` → `puri-alam-gayamprit-klaten`)
+- Verifikasi: migrasi `0074` di DB produksi (`UPDATE 2`, `UPDATE 4`, `UPDATE 1` — total 7 baris terverifikasi cocok dengan `unit_interest`)
+- Berikutnya: -
+
 ## P-528 | 2026-12-29 | Isolasi Data Lead Pipeline & Reset State Laporan Per Proyek Aktif
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS, menunggu UAT ganti proyek)
