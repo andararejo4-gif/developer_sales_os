@@ -376,15 +376,45 @@ export function parseFollowupSeEmails(raw?: string | null): string[] | null {
   return [...new Set(trimmed.split(',').map((item) => item.trim().toLowerCase()).filter(Boolean))];
 }
 
-export async function listTenantFollowupSe(tenantId: string): Promise<Array<{ email: string; name: string }>> {
-  const rows = await sql`
-    SELECT email, name
-    FROM sales_os.app_users
-    WHERE tenant_id = ${tenantId}
-      AND role = 'SE'
-      AND is_active = TRUE
-    ORDER BY name ASC
-  `;
+export function expandReportProjectIds(rawProjectId?: string | null): string[] | null {
+  const trimmed = String(rawProjectId || '').trim();
+  if (!trimmed || trimmed.toLowerCase() === 'all') return null;
+  if (trimmed === 'the-park-sukoharjo' || trimmed === 'proj-the-park-01') {
+    return ['the-park-sukoharjo', 'proj-the-park-01'];
+  }
+  return [trimmed];
+}
+
+export async function listTenantFollowupSe(
+  tenantId: string,
+  projectIds?: string[] | null
+): Promise<Array<{ email: string; name: string }>> {
+  const rows = projectIds && projectIds.length > 0
+    ? await sql`
+        SELECT email, name
+        FROM sales_os.app_users
+        WHERE tenant_id = ${tenantId}
+          AND role = 'SE'
+          AND is_active = TRUE
+          AND (
+            project_id IN ${sql(projectIds)}
+            OR EXISTS (
+              SELECT 1 FROM sales_os.pipeline_leads pl
+              WHERE pl.tenant_id = ${tenantId}
+                AND LOWER(pl.owner_se_email) = LOWER(app_users.email)
+                AND pl.project_id IN ${sql(projectIds)}
+            )
+          )
+        ORDER BY name ASC
+      `
+    : await sql`
+        SELECT email, name
+        FROM sales_os.app_users
+        WHERE tenant_id = ${tenantId}
+          AND role = 'SE'
+          AND is_active = TRUE
+        ORDER BY name ASC
+      `;
   return (rows as any[]).map((row) => ({
     email: String(row.email || ''),
     name: String(row.name || row.email || ''),
@@ -397,12 +427,16 @@ export async function listFollowupsInRange(params: {
   endDate: string;
   ownerSeEmail?: string;
   ownerSeEmails?: string[];
+  projectIds?: string[] | null;
 }) {
   const selected = (params.ownerSeEmails || [])
     .map((item) => String(item || '').trim().toLowerCase())
     .filter(Boolean);
   const owner = String(params.ownerSeEmail || '').trim().toLowerCase();
   const owners = selected.length > 0 ? selected : owner ? [owner] : [];
+  const projFilter = params.projectIds && params.projectIds.length > 0
+    ? sql`AND l.project_id IN ${sql(params.projectIds)}`
+    : sql``;
   const rows = owners.length > 0
     ? await sql`
         SELECT f.*, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.stage
@@ -410,6 +444,7 @@ export async function listFollowupsInRange(params: {
         JOIN sales_os.pipeline_leads l ON l.id = f.lead_id
         WHERE f.tenant_id = ${params.tenantId}
           AND LOWER(l.owner_se_email) IN ${sql(owners)}
+          ${projFilter}
           AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${params.startDate}::date
           AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${params.endDate}::date
         ORDER BY f.created_at ASC
@@ -419,6 +454,7 @@ export async function listFollowupsInRange(params: {
         FROM sales_os.lead_followups f
         JOIN sales_os.pipeline_leads l ON l.id = f.lead_id
         WHERE f.tenant_id = ${params.tenantId}
+          ${projFilter}
           AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${params.startDate}::date
           AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${params.endDate}::date
         ORDER BY f.created_at ASC
@@ -442,12 +478,15 @@ export async function buildSeLeadFollowupReport(
     endDate?: string | null;
     month?: string | null;
     seEmails?: string | null;
+    projectId?: string | null;
   }
 ) {
   assertFollowupActor(actor);
   const range = resolveFollowupPeriod(query);
+  const projectIds = expandReportProjectIds(query.projectId);
+  const projLeadFilter = projectIds && projectIds.length > 0 ? sql`AND project_id IN ${sql(projectIds)}` : sql``;
   const manager = isFollowupManagerRole(actor.role);
-  const availableSe = manager ? await listTenantFollowupSe(actor.tenantId) : [];
+  const availableSe = manager ? await listTenantFollowupSe(actor.tenantId, projectIds) : [];
   const requested = manager ? parseFollowupSeEmails(query.seEmails) : null;
   if (manager && requested && requested.length === 0) {
     throw new FollowupHttpError(400, 'Pilih minimal satu SE untuk diekspor.');
@@ -469,6 +508,7 @@ export async function buildSeLeadFollowupReport(
           FROM sales_os.pipeline_leads
           WHERE tenant_id = ${actor.tenantId}
             AND COALESCE(validity_status, 'VALID') = 'VALID'
+            ${projLeadFilter}
             AND LOWER(owner_se_email) IN ${sql(selectedOwners)}
             AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
             AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
@@ -482,6 +522,7 @@ export async function buildSeLeadFollowupReport(
           FROM sales_os.pipeline_leads
           WHERE tenant_id = ${actor.tenantId}
             AND COALESCE(validity_status, 'VALID') = 'VALID'
+            ${projLeadFilter}
             AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
             AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
           ORDER BY owner_se_name ASC, created_at DESC
@@ -494,6 +535,7 @@ export async function buildSeLeadFollowupReport(
         FROM sales_os.pipeline_leads
         WHERE tenant_id = ${actor.tenantId}
           AND COALESCE(validity_status, 'VALID') = 'VALID'
+          ${projLeadFilter}
           AND LOWER(owner_se_email) = LOWER(${actor.email})
           AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
           AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
@@ -505,6 +547,7 @@ export async function buildSeLeadFollowupReport(
     endDate: range.endDate,
     ownerSeEmail: manager ? undefined : actor.email,
     ownerSeEmails: selectedOwners || undefined,
+    projectIds,
   });
   const byLead = new Map<string, LeadFollowupRow[]>();
   for (const mapped of followups) {

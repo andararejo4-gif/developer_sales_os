@@ -2793,6 +2793,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           open={followupExportOpen}
           onClose={() => setFollowupExportOpen(false)}
           teamScope={role === 'SM'}
+          projectId={loadSavedProjectId() || undefined}
         />
       )}
 

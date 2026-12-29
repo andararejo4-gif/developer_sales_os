@@ -637,6 +637,7 @@ import {
   buildSeLeadFollowupReport,
   createLeadFollowup,
   ensureLeadFollowupsTable,
+  expandReportProjectIds,
   listFollowupsInRange,
   listLeadFollowups,
   updateLeadFollowup,
@@ -4128,6 +4129,7 @@ const server = http.createServer(async (req, res) => {
             endDate: parsedUrl.searchParams.get('endDate'),
             month: parsedUrl.searchParams.get('month'),
             seEmails: parsedUrl.searchParams.get('seEmails'),
+            projectId: parsedUrl.searchParams.get('projectId'),
           }
         );
         sendJson(res, 200, { ok: true, data: report });
@@ -10739,6 +10741,24 @@ const server = http.createServer(async (req, res) => {
       const rawEnd = String(parsedUrl.searchParams.get('endDate') || rawStart).slice(0, 10);
       const [startDate, endDate] = rawStart <= rawEnd ? [rawStart, rawEnd] : [rawEnd, rawStart];
       const restrictToSelfSe = isSeEndpoint && user.role === 'SE';
+      const projectIds = expandReportProjectIds(parsedUrl.searchParams.get('projectId'));
+      const projUserFilter = projectIds && projectIds.length > 0
+        ? sql`AND (
+            project_id IN ${sql(projectIds)}
+            OR EXISTS (
+              SELECT 1 FROM sales_os.pipeline_leads pl
+              WHERE pl.tenant_id = ${user.tenantId}
+                AND LOWER(pl.owner_se_email) = LOWER(app_users.email)
+                AND pl.project_id IN ${sql(projectIds)}
+            )
+          )`
+        : sql``;
+      const projLeadFilter = projectIds && projectIds.length > 0
+        ? sql`AND l.project_id IN ${sql(projectIds)}`
+        : sql``;
+      const projDirectLeadFilter = projectIds && projectIds.length > 0
+        ? sql`AND project_id IN ${sql(projectIds)}`
+        : sql``;
 
       await sql`
         CREATE TABLE IF NOT EXISTS sales_os.daily_manual_activities (
@@ -10776,6 +10796,7 @@ const server = http.createServer(async (req, res) => {
                 AND role = 'SE'
                 AND is_active = TRUE
                 AND LOWER(COALESCE(team_leader_email, '')) = LOWER(${user.email})
+                ${projUserFilter}
               ORDER BY name ASC
             `
           : sql`
@@ -10786,6 +10807,7 @@ const server = http.createServer(async (req, res) => {
               WHERE tenant_id = ${user.tenantId}
                 AND role = 'SE'
                 AND is_active = TRUE
+                ${projUserFilter}
               ORDER BY name ASC
             `,
         restrictToSelfSe
@@ -10847,6 +10869,7 @@ const server = http.createServer(async (req, res) => {
               WHERE l.tenant_id = ${user.tenantId}
                 AND LOWER(l.owner_se_email) = LOWER(${user.email})
                 AND COALESCE(l.validity_status, 'VALID') = 'VALID'
+                ${projLeadFilter}
                 AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date
                 AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
               ORDER BY l.created_at ASC
@@ -10870,6 +10893,7 @@ const server = http.createServer(async (req, res) => {
                 ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
               WHERE l.tenant_id = ${user.tenantId}
                 AND COALESCE(l.validity_status, 'VALID') = 'VALID'
+                ${projLeadFilter}
                 AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date
                 AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
               ORDER BY l.created_at ASC
@@ -10948,6 +10972,7 @@ const server = http.createServer(async (req, res) => {
         startDate,
         endDate,
         ownerSeEmail: restrictToSelfSe ? user.email : undefined,
+        projectIds,
       });
       await ensureSalesReportTables();
       const targetsConfig = await getTenantSalesTargets(user.tenantId);
@@ -10965,6 +10990,7 @@ const server = http.createServer(async (req, res) => {
                 FROM sales_os.pipeline_leads
                 WHERE tenant_id = ${user.tenantId}
                   AND COALESCE(validity_status, 'VALID') = 'VALID'
+                  ${projDirectLeadFilter}
                   AND LOWER(owner_se_email) IN ${sql(visibleSeEmails)}
                   AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${monthStartDate}::date
                   AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
@@ -10974,6 +11000,7 @@ const server = http.createServer(async (req, res) => {
                 SELECT id, LOWER(owner_se_email) AS se_email, owner_se_name, full_name, phone_wa, stage, source, next_action, next_action_date
                 FROM sales_os.pipeline_leads
                 WHERE tenant_id = ${user.tenantId}
+                  ${projDirectLeadFilter}
                   AND LOWER(owner_se_email) IN ${sql(visibleSeEmails)}
                   AND next_action_date IS NOT NULL
                   AND next_action_date <= ${todayWib}::date
@@ -10992,6 +11019,7 @@ const server = http.createServer(async (req, res) => {
                 FROM sales_os.lead_followups f
                 JOIN sales_os.pipeline_leads l ON l.id = f.lead_id
                 WHERE f.tenant_id = ${user.tenantId}
+                  ${projLeadFilter}
                   AND LOWER(l.owner_se_email) IN ${sql(visibleSeEmails)}
                   AND f.scheduled_date IS NOT NULL
                   AND f.completed_at IS NOT NULL

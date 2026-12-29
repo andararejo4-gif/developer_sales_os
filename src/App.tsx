@@ -4771,6 +4771,7 @@ export default function App() {
                   {/* 2. Rincian Laporan Harian (langsung di bawah Scorecard, di luar Detail) */}
                   <SeDailyReportDetailPanel
                     projectName={activeProject.nama}
+                    projectId={activeProject.id}
                     scorecardSummary={{
                       periodLabel: activePeriodLabel,
                       total: activePeriodScore,
@@ -4916,7 +4917,7 @@ export default function App() {
               </div>
 
               {/* Laporan Harian Terpadu TL + SE Binaan (sama seperti SM) */}
-              <SmDailyReportPanel projectName={activeProject.nama} />
+              <SmDailyReportPanel projectName={activeProject.nama} projectId={activeProject.id} />
 
               {/* Radar Speed to Lead ≤ 5 Menit */}
               <section id="live-sla" className="se-clay-card rounded-[24px] overflow-hidden">
@@ -5186,7 +5187,7 @@ export default function App() {
               </div>
 
               {/* Laporan Harian Terpadu SM + Seluruh SE Tenant */}
-              <SmDailyReportPanel projectName={activeProject.nama} />
+              <SmDailyReportPanel projectName={activeProject.nama} projectId={activeProject.id} />
 
               {/* KPI Cards Ringkasan Eksekutif SM */}
               <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
@@ -5577,7 +5578,7 @@ export default function App() {
 
                   <SmSeKpiBoard projectName={activeProject.nama} />
 
-                  <SmDailyReportPanel projectName={activeProject.nama} />
+                  <SmDailyReportPanel projectName={activeProject.nama} projectId={activeProject.id} />
                 </div>
               ) : (
                 <>

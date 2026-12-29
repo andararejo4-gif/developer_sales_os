@@ -93,7 +93,7 @@ function formatShortId(iso: string): string {
   return dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectName }) => {
+export const SmDailyReportPanel: React.FC<{ projectName: string; projectId?: string }> = ({ projectName, projectId }) => {
   const todayWib = useMemo(
     () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }),
     []
@@ -139,7 +139,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
     try {
       const s = loadAuthSession();
       const res = await fetch(
-        `/api/sm/daily-report?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+        `/api/sm/daily-report?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`,
         {
           credentials: 'include',
           headers: {
@@ -158,7 +158,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
     } finally {
       setLoading(false);
     }
-  }, [startDate, endDate]);
+  }, [startDate, endDate, projectId]);
 
   useEffect(() => {
     void loadReport();

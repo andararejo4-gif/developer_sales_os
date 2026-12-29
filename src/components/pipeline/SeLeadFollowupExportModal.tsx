@@ -26,10 +26,12 @@ export function SeLeadFollowupExportModal({
   open,
   onClose,
   teamScope = false,
+  projectId,
 }: {
   open: boolean;
   onClose: () => void;
   teamScope?: boolean;
+  projectId?: string;
 }) {
   const today = todayWib();
   const [period, setPeriod] = useState<'daily' | 'weekly' | 'monthly'>('daily');
@@ -55,14 +57,17 @@ export function SeLeadFollowupExportModal({
     if (teamScope && seScope === 'pick' && selectedSe.length > 0) {
       params.set('seEmails', selectedSe.join(','));
     }
+    if (projectId) {
+      params.set('projectId', projectId);
+    }
     return params.toString();
-  }, [period, date, startDate, endDate, month, teamScope, seScope, selectedSe]);
+  }, [period, date, startDate, endDate, month, teamScope, seScope, selectedSe, projectId]);
 
   useEffect(() => {
     if (!open || !teamScope) return;
     let cancelled = false;
     setLoadingSe(true);
-    void fetch(`/api/se/lead-followup-report?period=daily&date=${encodeURIComponent(today)}`, {
+    void fetch(`/api/se/lead-followup-report?period=daily&date=${encodeURIComponent(today)}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`, {
       credentials: 'include',
       headers: authHeaders(),
     })
@@ -92,7 +97,7 @@ export function SeLeadFollowupExportModal({
     return () => {
       cancelled = true;
     };
-  }, [open, teamScope, today]);
+  }, [open, teamScope, today, projectId]);
 
   if (!open) return null;
 

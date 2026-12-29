@@ -69,8 +69,9 @@ function formatShortId(iso: string): string {
 
 export const SeDailyReportDetailPanel: React.FC<{
   projectName: string;
+  projectId?: string;
   scorecardSummary?: SeScorecardSummary;
-}> = ({ projectName, scorecardSummary }) => {
+}> = ({ projectName, projectId, scorecardSummary }) => {
   const todayWib = useMemo(
     () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' }),
     []
@@ -107,7 +108,7 @@ export const SeDailyReportDetailPanel: React.FC<{
     try {
       const s = loadAuthSession();
       const res = await fetch(
-        `/api/se/daily-report?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+        `/api/se/daily-report?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}${projectId ? `&projectId=${encodeURIComponent(projectId)}` : ''}`,
         {
           credentials: 'include',
           headers: {
@@ -126,7 +127,7 @@ export const SeDailyReportDetailPanel: React.FC<{
     } finally {
       setLoading(false);
     }
-  }, [startDate, endDate]);
+  }, [startDate, endDate, projectId]);
 
   useEffect(() => {
     void loadReport();

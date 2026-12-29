@@ -3,13 +3,20 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-527 | 2026-12-29 | Isolasi Laporan Dashboard SM/SE & Export Follow-up Pipeline Per Proyek Aktif
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS, menunggu validasi UAT perpindahan proyek)
+- Ubah: `server/lead-followups.ts` (tambah `expandReportProjectIds` dengan alias `the-park-sukoharjo` ↔ `proj-the-park-01`, filter `listTenantFollowupSe`, `listFollowupsInRange`, & `buildSeLeadFollowupReport` berdasarkan `projectId`); `server/index.ts` (`/api/sm/daily-report`, `/api/se/daily-report`, `/api/se/lead-followup-report`: filter `seUsers`, `leadsInRange`, `followupsInRange`, `monthDailyRows`, `openScheduledRows`, `followupComplianceRows` per `projectId`); `src/components/SmDailyReportPanel.tsx`, `src/components/SeDailyReportDetailPanel.tsx`, `src/components/pipeline/SeLeadFollowupExportModal.tsx`, `src/components/PipelinePage.tsx`, `src/App.tsx` (kirim `projectId` aktif ke endpoint laporan & reload otomatis saat ganti proyek)
+- Verifikasi: `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit` & `vite build` lulus (`SmDailyReportPanel-OheqdHqn.js`, `index-DjzxHTmb.js`); deploy VPS + PM2 `online` (PID `58235`), `/api/health` 200, `/` 200, aset baru 200
+- Berikutnya: user hard-refresh browser (`Ctrl+Shift+R`), pindah proyek ke **Green Gumulan**, dan pastikan hanya SE/lead Green Gumulan (Joko, Sari, Taufika Retno) yang tampil tanpa Nefa
+
 ## P-526 | 2026-12-29 | Daftar Lead Laporan Hanya Lead Masuk Periode (Total Daftar = Kartu Lead)
 - Oleh: Retr0desk (lokal + VPS)
-- Status: sebagian (server live di VPS, menunggu validasi UAT user; label rekap status belum diubah)
+- Status: selesai (live di VPS; UAT dicek langsung oleh user 2026-12-29; label rekap status belum diubah)
 - Ubah: `server/index.ts` (`/api/sm/daily-report` & `/api/se/daily-report`: query lead hanya `created_at` dalam `startDate..endDate`, tidak lagi ikut `last_activity_at`); `server/lead-followups.ts` (`buildSeLeadFollowupReport`: filter lead sama, `created_at` dalam periode, tanpa OR `last_activity_at`/follow-up)
 - Alasan/keputusan: daftar `111` memuat 5 lead November yang aktif lagi di Desember (mis. Vica 07/11, Alex 07/11, Diding 24/11) sehingga beda dengan kartu `Lead 106`; lead November harus tetap di November
 - Verifikasi: `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit` lulus; bundle server deploy VPS, PM2 `online` (PID `40908`), `/api/health` 200; commit `89f212b` di `IT-kantor`
-- Berikutnya: UAT laporan Bulanan Desember Nefa (daftar, kartu Lead, rekap status sama-sama 106); usulan ubah judul rekap menjadi "Status Pipeline Saat Ini (dari lead masuk periode)" karena `New 102` = jumlah lead yang tahapnya masih NEW, bukan lead baru
+- Berikutnya: UAT selesai (dicek langsung oleh user). Opsional: ubah judul rekap status menjadi "Status Pipeline Saat Ini (dari lead masuk periode)" karena `New 102` = jumlah lead yang tahapnya masih NEW, bukan lead baru
 - Catatan: lead lama yang baru di-follow-up di periode ini tidak muncul di daftar lead periode itu; aktivitas follow-up tetap tercatat di laporan follow-up. Commit `adc5a1b` sempat menghapus 138 entri lama progress.md karena file lokal terpotong; dipulihkan dari `89f212b`
 
 ## P-525 | 2026-12-29 | Beri Label "(dummy)" di Belakang Nama Akun Dummy Bawaan
