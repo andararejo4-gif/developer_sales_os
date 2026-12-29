@@ -568,7 +568,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const anyAnalyzing = leads.some((l) => l.is_ai_analyzing);
     if ((!status || status === 'DISCONNECTED') && !anyAnalyzing) return;
 
-    const intervalMs = anyAnalyzing ? 1500 : 6000;
+    const isPairing = status === 'CONNECTING' || status === 'QR_READY';
+    const intervalMs = anyAnalyzing || isPairing ? 1500 : 6000;
     const timer = setInterval(async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       try {
@@ -768,16 +769,22 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         headers: apiHeaders,
         body: JSON.stringify({ forceFresh }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         setWaStatus(data.data);
         if (data.data?.status === 'CONNECTED') {
           showToast(`WhatsApp SE sudah terhubung (${data.data.phoneNumber || 'Aktif'})!`);
           if (onDataChanged) onDataChanged();
+        } else if (data.data?.lastError) {
+          showToast(data.data.lastError);
         } else {
           showToast('Sesi Baileys disiapkan untuk akun Anda. Silakan pindai QR WhatsApp.');
         }
+      } else {
+        showToast(data?.error || 'Gagal menyambungkan WhatsApp Baileys.');
       }
+    } catch {
+      showToast('Tidak dapat terhubung ke server WhatsApp.');
     } finally {
       setSubmitting(false);
     }

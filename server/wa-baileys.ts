@@ -38,6 +38,7 @@ interface ActiveWaInstance {
   qrDataUrl: string | null;
   phoneNumber: string | null;
   reconnectAttempts?: number;
+  lastError?: string | null;
 }
 
 const instances = new Map<string, ActiveWaInstance>();
@@ -1187,6 +1188,7 @@ export async function startBaileysForSe(
     qrDataUrl: null,
     phoneNumber: null,
     reconnectAttempts,
+    lastError: null,
   };
   instances.set(normalizedEmail, instance);
 
@@ -1288,10 +1290,14 @@ export async function startBaileysForSe(
 
     if (connection === 'close') {
       const code = (lastDisconnect?.error as any)?.output?.statusCode;
+      const errMsg = String((lastDisconnect?.error as any)?.message || '');
       const attempts = Number(instance.reconnectAttempts || 0);
       const isFatalDisconnect =
         code === DisconnectReason.loggedOut || code === 401 || code === 403 || code === 405;
       const shouldReconnect = !isFatalDisconnect && attempts < 3;
+      console.warn(
+        `[WA Baileys] close se=${normalizedEmail} code=${code ?? 'unknown'} attempts=${attempts} fatal=${isFatalDisconnect} msg=${errMsg}`
+      );
 
       if (shouldReconnect) {
         instance.status = 'CONNECTING';
@@ -1305,6 +1311,7 @@ export async function startBaileysForSe(
 
       instance.status = 'DISCONNECTED';
       instance.qrDataUrl = null;
+      instance.lastError = code ? `Koneksi WhatsApp terputus (kode ${code}${errMsg ? `: ${errMsg}` : ''}).` : errMsg || null;
 
       await sql`
         UPDATE sales_os.se_wa_sessions
@@ -1399,7 +1406,7 @@ export async function startBaileysForSe(
 
   // Tunggu sebentar hingga QR siap (maks 4 detik) agar respons pertama langsung berisi QR bila tersedia
   for (let i = 0; i < 16; i++) {
-    if (instance.qrDataUrl || instance.status === 'CONNECTED') break;
+    if (instance.qrDataUrl || instance.status === 'CONNECTED' || instance.status === 'DISCONNECTED') break;
     await new Promise((r) => setTimeout(r, 250));
   }
 
@@ -1541,6 +1548,7 @@ export async function getWaStatusForSe(seEmail: string, seName: string) {
     qrDataUrl: inst?.qrDataUrl || dbSession?.qr_data_url || null,
     phoneNumber: inst?.phoneNumber || dbSession?.phone_number || null,
     lastConnectedAt: dbSession?.last_connected_at || null,
+    lastError: inst?.lastError || null,
     metrics: {
       totalInboundMessages: Number(m.total_inbound_messages || 0),
       totalOutboundMessages: Number(m.total_outbound_messages || 0),
