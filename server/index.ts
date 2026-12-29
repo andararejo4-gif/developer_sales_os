@@ -10847,10 +10847,6 @@ const server = http.createServer(async (req, res) => {
               WHERE l.tenant_id = ${user.tenantId}
                 AND LOWER(l.owner_se_email) = LOWER(${user.email})
                 AND COALESCE(l.validity_status, 'VALID') = 'VALID'
-                AND (
-                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                )
               ORDER BY l.created_at ASC
             `
           : sql`
@@ -10872,10 +10868,6 @@ const server = http.createServer(async (req, res) => {
                 ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
               WHERE l.tenant_id = ${user.tenantId}
                 AND COALESCE(l.validity_status, 'VALID') = 'VALID'
-                AND (
-                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                )
               ORDER BY l.created_at ASC
             `,
         restrictToSelfSe
@@ -11101,7 +11093,9 @@ const server = http.createServer(async (req, res) => {
 
       const mapLeadDetail = (l: any) => {
         const createdDate = l.created_at ? toWibDateStr(new Date(l.created_at)) : '';
+        const lastActivityDate = l.last_activity_at ? toWibDateStr(new Date(l.last_activity_at)) : '';
         const isNewInRange = Boolean(createdDate) && createdDate >= startDate && createdDate <= endDate;
+        const isUpdatedInRange = Boolean(lastActivityDate) && lastActivityDate >= startDate && lastActivityDate <= endDate;
         const tlLabel = l.tl_name
           ? `${String(l.tl_name)}${l.tl_staff_code ? ` (${String(l.tl_staff_code)})` : ''}`
           : String(l.team_leader_email || '');
@@ -11117,7 +11111,9 @@ const server = http.createServer(async (req, res) => {
           createdAt: String(l.created_at || ''),
           updatedAt: String(l.updated_at || ''),
           lastActivityAt: String(l.last_activity_at || ''),
-          activityKind: isNewInRange ? 'Prospek masuk' : 'Update Prospek',
+          isNewInRange,
+          isInPeriod: isNewInRange || isUpdatedInRange,
+          activityKind: isNewInRange ? 'Prospek masuk' : isUpdatedInRange ? 'Update Prospek' : 'Database / Import',
           activityAt: String(isNewInRange ? (l.created_at || '') : (l.last_activity_at || l.updated_at || l.created_at || '')),
           ownerName: String(l.owner_name || l.owner_se_name || ''),
           ownerEmail: String(l.owner_se_email || ''),
@@ -11210,6 +11206,8 @@ const server = http.createServer(async (req, res) => {
           const d = toWibDateStr(new Date(l.created_at));
           return d >= startDate && d <= endDate;
         }).length;
+        const totalDatabaseLeads = myLeads.length;
+        const importedOrPriorLeadsCount = Math.max(0, totalDatabaseLeads - newLeadsCount);
         const qualifiedCount = myLeads.filter((l: any) => isSeQualifiedLead(l)).length;
         const visitsCount = myLeads.filter((l: any) => isSeVisitLead(l)).length;
         const bookingsCount = myLeads.filter((l: any) => isSeBookingLead(l)).length;
@@ -11240,6 +11238,8 @@ const server = http.createServer(async (req, res) => {
           canvassingLeads: Number(note.canvassing_leads || 0),
           contentPosted,
           leadsToday: newLeadsCount,
+          totalDatabaseLeads,
+          importedOrPriorLeadsCount,
           qualifiedCount,
           visitsCount,
           bookingsCount,
@@ -11422,6 +11422,8 @@ const server = http.createServer(async (req, res) => {
         totalCanvassing: seReports.reduce((acc: number, r: any) => acc + r.canvassingContacts, 0),
         totalContentPosted: seReports.reduce((acc: number, r: any) => acc + r.contentPosted, 0),
         totalLeadsToday: seReports.reduce((acc: number, r: any) => acc + r.leadsToday, 0),
+        totalDatabaseLeads: seReports.reduce((acc: number, r: any) => acc + (r.totalDatabaseLeads || 0), 0),
+        totalImportedOrPriorLeads: seReports.reduce((acc: number, r: any) => acc + (r.importedOrPriorLeadsCount || 0), 0),
         totalBookingsToday: seReports.reduce((acc: number, r: any) => acc + r.bookingsCount, 0),
         totalClosing: seReportsWithMetrics.reduce((acc: number, r: any) => acc + (r.closingCount || 0), 0),
         totalOverdueFollowups: seReportsWithMetrics.reduce((acc: number, r: any) => acc + (r.overdueFollowups?.length || 0), 0),

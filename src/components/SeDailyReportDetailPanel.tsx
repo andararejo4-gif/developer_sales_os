@@ -46,6 +46,8 @@ interface SeDailyReportResponse {
     totalCanvassing: number;
     totalContentPosted: number;
     totalLeadsToday: number;
+    totalDatabaseLeads?: number;
+    totalImportedOrPriorLeads?: number;
     totalBookingsToday: number;
     totalClosing?: number;
     totalOverdueFollowups?: number;
@@ -397,7 +399,7 @@ export const SeDailyReportDetailPanel: React.FC<{
                   : `${myReport.leadsToday} Lead`}
               </span>
               <span className="text-[10px] text-warmmuted block">
-                Akum. kurang bln: {myReport.monthlyCarryOver?.accumulatedDeficit ?? 0} · {myReport.bookingsCount} Book / {myReport.closingCount ?? 0} Closing
+                Akum. kurang bln: {myReport.monthlyCarryOver?.accumulatedDeficit ?? 0} · DB Pipeline: {myReport.totalDatabaseLeads ?? leads.length} · {myReport.bookingsCount} Book / {myReport.closingCount ?? 0} Closing
               </span>
             </div>
           </div>

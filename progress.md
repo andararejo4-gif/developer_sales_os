@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-522 | 2026-12-29 | Sinkronkan Database Lead Dashboard SM & SE dengan Pipeline (Termasuk Data Import)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS, menunggu validasi UAT user)
+- Ubah: `server/index.ts` (`/api/sm/daily-report` & `/api/se/daily-report` ambil seluruh lead `VALID` milik SE termasuk data import/lintas periode untuk `details.leads` & `statusRecap`, sambil menjaga `leadsToday`/`totalLeadsToday` tetap menghitung lead baru periode untuk KPI target; tambah `totalDatabaseLeads`, `importedOrPriorLeadsCount`, `isNewInRange`, `isInPeriod`, `activityKind`); `src/components/SmDailyReportPanel.tsx`, `src/components/SeDailyReportDetailPanel.tsx`, `src/lib/exporters/daily-report-exporter.ts` (tampilkan `DB Pipeline` & badge `Database / Import`)
+- Verifikasi: `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `rtk bun x tsc --noEmit` & `vite build` lulus (`SmDailyReportPanel-O_v61k_7.js`, `index-DJdtXzd_.js`); deploy VPS + PM2 `online` (PID `35359`); `/api/health` 200 (`dbConnected:true`), `/` memuat `index-DJdtXzd_.js`
+- Berikutnya: validasi UAT oleh user pada laporan Dashboard SM & PDF untuk akun Nefa vs Pipeline
+
 ## P-521 | 2026-12-29 | Fase 5 Deploy VPS, Sampel Laporan 3 Periode, & Siap UAT
 - Oleh: Retr0desk (lokal + VPS)
 - Status: sebagian (live di VPS, menunggu validasi UAT user; investigasi selisih ~100 lead Nefa selesai)

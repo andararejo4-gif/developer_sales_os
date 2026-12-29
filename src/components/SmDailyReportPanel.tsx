@@ -72,6 +72,8 @@ interface SmDailyReportResponse {
     totalCanvassing: number;
     totalContentPosted: number;
     totalLeadsToday: number;
+    totalDatabaseLeads?: number;
+    totalImportedOrPriorLeads?: number;
     totalBookingsToday: number;
     totalClosing?: number;
     totalOverdueFollowups?: number;
@@ -463,7 +465,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
               </span>
               {data.teamTargetAchievement && (
                 <span className="text-[10px] text-warmmuted block">
-                  Selisih: {data.teamTargetAchievement.diff >= 0 ? `+${data.teamTargetAchievement.diff}` : data.teamTargetAchievement.diff} · Akum. kurang bulan ini: {data.teamTotals.totalAccumulatedDeficit ?? 0}
+                  Selisih: {data.teamTargetAchievement.diff >= 0 ? `+${data.teamTargetAchievement.diff}` : data.teamTargetAchievement.diff} · Akum. kurang bln: {data.teamTotals.totalAccumulatedDeficit ?? 0} · Total DB: {data.teamTotals.totalDatabaseLeads ?? data.teamTotals.totalLeadsToday}
                 </span>
               )}
             </div>
@@ -572,6 +574,9 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                                 {se.targetAchievement.percentage}% · Kurang bln: {se.monthlyCarryOver?.accumulatedDeficit ?? 0}
                               </div>
                             )}
+                            <div className="text-[10px] font-medium text-espresso/80">
+                              DB Pipeline: {se.totalDatabaseLeads ?? leads.length}
+                            </div>
                           </td>
                           <td className="py-2.5 px-3 text-center font-bold text-espresso">
                             <div>{se.bookingsCount} / {se.closingCount ?? 0}</div>
@@ -599,7 +604,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                                 <div className="text-[11px] font-bold text-espresso">
                                   {se.seName}{' '}
                                   <span className="font-medium text-warmmuted">
-                                    ({se.seEmail}) — {logs.length} log lapangan · {leads.length} lead · {notes.length} catatan harian · {se.details?.manualActivities?.length || 0} aktivitas kantor · {se.details?.postings?.length || 0} posting
+                                    ({se.seEmail}) — {logs.length} log lapangan · {leads.length} lead DB ({se.leadsToday} baru periode) · {notes.length} catatan harian · {se.details?.manualActivities?.length || 0} aktivitas kantor · {se.details?.postings?.length || 0} posting
                                   </span>
                                 </div>
                                 <SmDailySeKpiCard se={se} />
@@ -685,8 +690,13 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                                     <ul className="space-y-1 max-h-44 overflow-y-auto pr-1">
                                       {leads.map((ld, idx) => (
                                         <li key={ld.id || idx} className="border-b border-warmborder/50 pb-1 last:border-0">
-                                          <div className="font-semibold text-espresso">
-                                            {ld.fullName} · <span className="text-olive">Pipeline: {ld.stage}</span>
+                                          <div className="font-semibold text-espresso flex flex-wrap items-center gap-1">
+                                            <span>{ld.fullName} · <span className="text-olive">Pipeline: {ld.stage}</span></span>
+                                            {ld.activityKind === 'Database / Import' && (
+                                              <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[9px] font-semibold">
+                                                Database / Import
+                                              </span>
+                                            )}
                                           </div>
                                           <div className="text-[10px] text-warmmuted">
                                             Tgl Masuk: {ld.createdAt ? new Date(ld.createdAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'} · Sumber: {ld.source} · BANT {ld.bantTotal}

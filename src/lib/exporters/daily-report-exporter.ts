@@ -551,6 +551,8 @@ export interface SmTeamSeReportRow {
   canvassingContacts: number;
   contentPosted: number;
   leadsToday: number;
+  totalDatabaseLeads?: number;
+  importedOrPriorLeadsCount?: number;
   qualifiedCount?: number;
   visitsCount?: number;
   bookingsCount: number;
@@ -616,6 +618,8 @@ export interface SmDailyReportExportParams {
     totalCanvassing: number;
     totalContentPosted: number;
     totalLeadsToday: number;
+    totalDatabaseLeads?: number;
+    totalImportedOrPriorLeads?: number;
     totalBookingsToday: number;
     totalClosing?: number;
     totalOverdueFollowups?: number;
@@ -1065,7 +1069,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
         <td style="text-align:center;">${r.checkInAt ? escapeHtml(new Date(r.checkInAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })) + ' WIB' : '<span style="color:#B91C1C;">Belum</span>'}</td>
         <td><strong>${escapeHtml(r.gpsCount)} titik</strong><br/><span style="font-size:7pt;color:#475569;">${escapeHtml(r.latestLocation || '-')}</span></td>
         <td style="text-align:center;font-weight:700;">${escapeHtml(r.callCount)} / ${escapeHtml(r.canvassingContacts)}</td>
-        <td style="text-align:center;font-weight:700;color:#0F8B5D;">${escapeHtml(targetStr)}<br/><span style="font-size:6.8pt;color:#475569;">Selisih: ${escapeHtml(diffStr)} · Akum. kurang: ${escapeHtml(carryDef)}</span></td>
+        <td style="text-align:center;font-weight:700;color:#0F8B5D;">${escapeHtml(targetStr)}<br/><span style="font-size:6.8pt;color:#475569;">Selisih: ${escapeHtml(diffStr)} · Akum. kurang: ${escapeHtml(carryDef)} · DB: ${escapeHtml(r.totalDatabaseLeads ?? r.details?.leads?.length ?? r.leadsToday)}</span></td>
         <td style="text-align:center;">${escapeHtml(fuPct)}${overdueCount > 0 ? `<br/><span style="color:#B91C1C;font-weight:700;">${overdueCount} Perlu Ditangani</span>` : ''}</td>
         <td style="text-align:center;font-weight:700;color:#112236;">${escapeHtml(r.bookingsCount)} / ${escapeHtml(r.closingCount ?? 0)}</td>
       </tr>`;
@@ -1167,7 +1171,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
                   !['PPJB_AKAD', 'CLOSED_LOST'].includes(String(ld.stage || '').toUpperCase());
                 return `
           <tr>
-            <td style="white-space:nowrap;">${escapeHtml(formatShortWib(ld.createdAt))}</td>
+            <td style="white-space:nowrap;">${escapeHtml(formatShortWib(ld.createdAt))}${ld.activityKind === 'Database / Import' ? '<br/><span style="display:inline-block;margin-top:2px;padding:1px 4px;border-radius:3px;background:#FEF3C7;color:#92400E;font-size:6.3pt;font-weight:700;">Database / Import</span>' : ''}</td>
             <td><strong>${escapeHtml(ld.fullName)}</strong><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.phone))} · ${escapeHtml(dashText(ld.address))}</span><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(ownerLabel)} · ${escapeHtml(dashText(ld.projectName || ld.projectId))}</span></td>
             <td>${escapeHtml(dashText(ld.unitInterest))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.paymentScheme))}</span></td>
             <td>${escapeHtml(dashText(ld.source))}</td>
@@ -1337,11 +1341,11 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
     ${!isSeOnly && params.seScopeLabel ? `<div><div class="meta-label">CAKUPAN SE</div><div class="meta-val">${escapeHtml(params.seScopeLabel)}</div></div>` : ''}
     <div><div class="meta-label">${isSeOnly ? 'SALES EXECUTIVE' : 'SALES MANAGER'}</div><div class="meta-val">${escapeHtml(params.smName)}</div></div>
     <div><div class="meta-label">${isSeOnly ? 'ABSENSI &amp; GPS' : 'TIM SE AKTIF'}</div><div class="meta-val">${isSeOnly ? `${escapeHtml(params.teamTotals.totalGpsLogs)} GPS • ${escapeHtml(params.teamTotals.totalCalls)} Call` : `${escapeHtml(params.teamTotals.checkedInCount)} / ${escapeHtml(params.teamTotals.totalSe)} Hadir`}</div></div>
-    <div><div class="meta-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'LEAD &amp; BOOKING TIM'}</div><div class="meta-val">${escapeHtml(params.teamTotals.totalLeadsToday)} Lead • ${escapeHtml(params.teamTotals.totalBookingsToday)} Booking</div></div>
+    <div><div class="meta-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'LEAD &amp; BOOKING TIM'}</div><div class="meta-val">${escapeHtml(params.teamTotals.totalLeadsToday)} Baru / ${escapeHtml(params.teamTotals.totalDatabaseLeads ?? params.teamTotals.totalLeadsToday)} Total DB • ${escapeHtml(params.teamTotals.totalBookingsToday)} Booking</div></div>
   </div>
   <div class="sec-header"><span class="sec-num">01</span><span class="sec-title">${isSeOnly ? `RINGKASAN KINERJA ${periodTitle} SE` : `RINGKASAN KINERJA ${periodTitle} TIM (SM + SELURUH SE)`}</span></div>
   <div class="kpi-grid">
-    <div class="kpi-card"><div class="kpi-label">CAPAIAN TARGET LEAD</div><div class="kpi-val">${escapeHtml(params.teamTargetAchievement ? `${params.teamTargetAchievement.actual}/${params.teamTargetAchievement.target}` : `${params.teamTotals.totalLeadsToday}`)}</div><div class="kpi-sub">${escapeHtml(params.teamTargetAchievement ? `${params.teamTargetAchievement.percentage}% · Selisih ${params.teamTargetAchievement.diff >= 0 ? `+${params.teamTargetAchievement.diff}` : params.teamTargetAchievement.diff} · Akum. kurang ${params.teamTotals.totalAccumulatedDeficit ?? 0}` : 'Target vs Realisasi')}</div></div>
+    <div class="kpi-card"><div class="kpi-label">CAPAIAN TARGET LEAD</div><div class="kpi-val">${escapeHtml(params.teamTargetAchievement ? `${params.teamTargetAchievement.actual}/${params.teamTargetAchievement.target}` : `${params.teamTotals.totalLeadsToday}`)}</div><div class="kpi-sub">${escapeHtml(params.teamTargetAchievement ? `${params.teamTargetAchievement.percentage}% · Selisih ${params.teamTargetAchievement.diff >= 0 ? `+${params.teamTargetAchievement.diff}` : params.teamTargetAchievement.diff} · Akum. kurang ${params.teamTotals.totalAccumulatedDeficit ?? 0} · Total DB ${params.teamTotals.totalDatabaseLeads ?? params.teamTotals.totalLeadsToday}` : 'Target vs Realisasi')}</div></div>
     <div class="kpi-card gold"><div class="kpi-label">KEPATUHAN FOLLOW-UP</div><div class="kpi-val">${escapeHtml(params.teamFollowupKpi?.compliancePercent !== null && params.teamFollowupKpi?.compliancePercent !== undefined ? `${params.teamFollowupKpi.compliancePercent}%` : '—')}</div><div class="kpi-sub">${escapeHtml(params.teamFollowupKpi ? `${params.teamFollowupKpi.onTimeCount}/${params.teamFollowupKpi.totalDueCount} tepat waktu · ${params.teamTotals.totalOverdueFollowups ?? 0} Perlu Ditangani` : 'Belum ada jadwal jatuh tempo')}</div></div>
     <div class="kpi-card blue"><div class="kpi-label">CANVASSING &amp; KONTEN</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalCanvassing)} / ${escapeHtml(params.teamTotals.totalContentPosted)}</div><div class="kpi-sub">Kontak lapangan &amp; posting</div></div>
     <div class="kpi-card green"><div class="kpi-label">BOOKING &amp; CLOSING</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalBookingsToday)} / ${escapeHtml(params.teamTotals.totalClosing ?? 0)}</div><div class="kpi-sub">${escapeHtml(params.teamTotals.checkedInCount)}/${escapeHtml(params.teamTotals.totalSe)} SE hadir · ${escapeHtml(params.teamTotals.totalCalls)} Call</div></div>
