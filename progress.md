@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-530 | 2026-12-29 | Isolasi Modal & Form Input/Edit Lead untuk Mode Sederhana, Referral Partner, & Sales Partner
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `src/components/simple/SimpleEditLeadModal.tsx` (baru, `React.memo`, isolasi state edit lead, voice note, & salin laporan WA dari `SimplePipelinePage`); `src/components/simple/SimplePipelinePage.tsx` (pakai `<SimpleEditLeadModal />`); `src/components/referral/ReferralAddForm.tsx` (baru, `React.memo`, isolasi state form pendaftaran Referral Partner & Sales Partner dari `ReferralProgramPage`); `src/components/ReferralProgramPage.tsx` (pakai `<ReferralAddForm />` & hapus `backdrop-blur-xs` pada modal konfigurasi)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`SimplePipelinePage-D6A-O82b.js`, `ReferralProgramPage-JLOy7A-J.js`, `index-DQfohZPn.js`); deploy VPS `/` `200`, aset baru `200`
+- Berikutnya: -
+
 ## P-529 | 2026-12-29 | Luruskan `project_id` 7 Lead yang Salah Proyek di DB Produksi
 - Oleh: Retr0desk (lokal + VPS DB)
 - Status: selesai (diterapkan di DB produksi)

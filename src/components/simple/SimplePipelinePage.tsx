@@ -1,4 +1,4 @@
-import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   ArrowRightLeft,
@@ -8,8 +8,6 @@ import {
   Eye,
   FileSpreadsheet,
   MessageCircle,
-  Mic,
-  MicOff,
   Pencil,
   Phone,
   Plus,
@@ -25,6 +23,7 @@ import { PageEmptyState, PageErrorState } from '../ui/PageStateView';
 import { usePageLoading } from '../ui/WorkspaceLoading';
 import { CustomDropdown } from '../ui/CustomDropdown';
 import { SimpleLeadWizardModal } from './SimpleLeadWizardModal';
+import { SimpleEditLeadModal } from './SimpleEditLeadModal';
 import { LeadFollowupBadge, LeadFollowupModal } from '../pipeline/LeadFollowupPanel';
 import { SeLeadFollowupExportModal } from '../pipeline/SeLeadFollowupExportModal';
 
@@ -158,90 +157,12 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
   const [movingLead, setMovingLead] = useState<SimpleLeadItem | null>(null);
   const [detailLead, setDetailLead] = useState<SimpleLeadItem | null>(null);
   const [editingLead, setEditingLead] = useState<SimpleLeadItem | null>(null);
-  const [editDraft, setEditDraft] = useState({
-    projectId: '',
-    fullName: '',
-    phoneWa: '',
-    domicile: '',
-    source: '',
-    selectedUnitId: '',
-    clusterInterest: '',
-    unitInterest: '',
-    unitPriceIdr: 0,
-    paymentScheme: '',
-    nextActionDate: '',
-    salesNotes: '',
-  });
   const [confirmDeleteLead, setConfirmDeleteLead] = useState<SimpleLeadItem | null>(null);
   const [projects, setProjects] = useState<Array<{ project_id: string; project_name: string }>>([]);
   const [followupLead, setFollowupLead] = useState<SimpleLeadItem | null>(null);
   const [exportOpen, setExportOpen] = useState(false);
   const [updatingId, setUpdatingId] = useState<string | null>(null);
-  const [isRecordingNotes, setIsRecordingNotes] = useState(false);
-  const [voiceNoteError, setVoiceNoteError] = useState<string | null>(null);
   const [waReportCopied, setWaReportCopied] = useState(false);
-  const notesRecognitionRef = useRef<any>(null);
-
-  const stopVoiceRecording = useCallback(() => {
-    try {
-      notesRecognitionRef.current?.stop?.();
-    } catch {
-      /* abaikan */
-    }
-    notesRecognitionRef.current = null;
-    setIsRecordingNotes(false);
-  }, []);
-
-  useEffect(() => () => stopVoiceRecording(), [stopVoiceRecording]);
-
-  const toggleNotesVoiceRecording = () => {
-    if (isRecordingNotes) {
-      stopVoiceRecording();
-      return;
-    }
-    setVoiceNoteError(null);
-    const w = window as unknown as { SpeechRecognition?: any; webkitSpeechRecognition?: any };
-    const SpeechRec = w.SpeechRecognition || w.webkitSpeechRecognition;
-    if (!SpeechRec) {
-      setVoiceNoteError('Browser tidak mendukung rekam suara otomatis. Gunakan Chrome/Edge atau ketik langsung.');
-      return;
-    }
-    try {
-      const rec = new SpeechRec();
-      rec.lang = 'id-ID';
-      rec.continuous = true;
-      rec.interimResults = false;
-      rec.onresult = (ev: any) => {
-        const parts: string[] = [];
-        for (let i = ev.resultIndex ?? 0; i < (ev.results?.length || 0); i++) {
-          const t = String(ev.results[i]?.[0]?.transcript || '').trim();
-          if (t) parts.push(t);
-        }
-        const chunk = parts.join(' ').trim();
-        if (chunk) {
-          setEditDraft((prev) => ({
-            ...prev,
-            salesNotes: prev.salesNotes.trim() ? `${prev.salesNotes.trim()}\n${chunk}` : chunk,
-          }));
-        }
-      };
-      rec.onerror = (ev: any) => {
-        setVoiceNoteError(
-          ev?.error === 'not-allowed'
-            ? 'Izin mikrofon ditolak. Aktifkan izin mikrofon di browser.'
-            : 'Rekam suara terhenti. Silakan coba lagi.'
-        );
-        setIsRecordingNotes(false);
-      };
-      rec.onend = () => setIsRecordingNotes(false);
-      notesRecognitionRef.current = rec;
-      rec.start();
-      setIsRecordingNotes(true);
-    } catch {
-      setVoiceNoteError('Gagal memulai mikrofon.');
-      setIsRecordingNotes(false);
-    }
-  };
 
   const copyLeadWaReport = async (payload: {
     fullName: string;
@@ -378,124 +299,48 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
     return () => window.removeEventListener('keydown', onKey);
   }, [movingLead, detailLead, editingLead, confirmDeleteLead]);
 
-  const openEditModal = (lead: SimpleLeadItem) => {
+  const openEditModal = useCallback((lead: SimpleLeadItem) => {
     setDetailLead(null);
     setEditingLead(lead);
-    const matched = findMatchingUnit(units, lead.unit_interest, lead.cluster_interest);
-    const scheme = lead.payment_scheme || PAYMENT_SCHEMES[0];
-    setEditDraft({
-      projectId: '',
-      fullName: lead.full_name || '',
-      phoneWa: lead.phone_wa || '',
-      domicile: lead.domicile || '',
-      source: lead.source || LEAD_SOURCES[0],
-      selectedUnitId: matched?.id || '',
-      clusterInterest: matched ? matched.cluster : lead.cluster_interest || projectName,
-      unitInterest: matched ? `${matched.cluster} ${matched.namaUnit}` : lead.unit_interest || '',
-      unitPriceIdr: matched ? resolveUnitPriceByScheme(matched, scheme) : Number(lead.unit_price_idr || 0),
-      paymentScheme: scheme,
-      nextActionDate: lead.next_action_date ? String(lead.next_action_date).slice(0, 10) : '',
-      salesNotes: lead.sales_notes || '',
-    });
-  };
+  }, []);
 
-  const handleSelectEditUnit = (unitId: string) => {
-    const chosen = units.find((u) => u.id === unitId);
-    if (!chosen) {
-      setEditDraft((p) => ({
-        ...p,
-        selectedUnitId: '',
-        unitInterest: '',
-        unitPriceIdr: 0,
-      }));
-      return;
-    }
-    setEditDraft((p) => ({
-      ...p,
-      selectedUnitId: chosen.id,
-      clusterInterest: chosen.cluster,
-      unitInterest: `${chosen.cluster} ${chosen.namaUnit}`,
-      unitPriceIdr: resolveUnitPriceByScheme(chosen, p.paymentScheme),
-    }));
-  };
+  const handleCloseEditModal = useCallback(() => {
+    setEditingLead(null);
+  }, []);
 
-  const handleChangeEditScheme = (scheme: string) => {
-    const chosen = units.find((u) => u.id === editDraft.selectedUnitId);
-    setEditDraft((p) => ({
-      ...p,
-      paymentScheme: scheme,
-      unitPriceIdr: chosen ? resolveUnitPriceByScheme(chosen, scheme) : p.unitPriceIdr,
-    }));
-  };
-
-  const handleSaveEdit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingLead) return;
-    if (!editDraft.fullName.trim()) {
-      setError('Nama prospek wajib diisi.');
-      return;
-    }
-    setUpdatingId(editingLead.id);
-    setError(null);
-    try {
-      const session = loadAuthSession();
-      const res = await fetch(`/api/pipeline/leads/${encodeURIComponent(editingLead.id)}`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
-        },
-        body: JSON.stringify({
-          projectId:
-            editingLead.project_id === 'belum-ditentukan'
-              ? editDraft.projectId || undefined
-              : undefined,
-          fullName: editDraft.fullName.trim(),
-          phoneWa: editDraft.phoneWa.trim(),
-          domicile: editDraft.domicile.trim(),
-          source: editDraft.source,
-          clusterInterest: editDraft.clusterInterest.trim(),
-          unitInterest: editDraft.unitInterest.trim(),
-          unitPriceIdr: Number(editDraft.unitPriceIdr || 0),
-          paymentScheme: editDraft.paymentScheme,
-          nextActionDate: editDraft.nextActionDate || null,
-          salesNotes: editDraft.salesNotes.trim(),
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.ok) throw new Error(json?.error || 'Gagal menyimpan perubahan lead.');
+  const handleSavedEditModal = useCallback(
+    (updated: {
+      id: string;
+      full_name: string;
+      phone_wa: string;
+      domicile: string;
+      source: string;
+      cluster_interest: string;
+      unit_interest: string;
+      unit_price_idr: number;
+      payment_scheme: string;
+      next_action_date: string | null;
+      sales_notes: string;
+      project_id?: string;
+      project_name?: string;
+    }) => {
       setLeads((prev) =>
         prev.map((item) =>
-          item.id === editingLead.id
+          item.id === updated.id
             ? {
                 ...item,
-                full_name: editDraft.fullName.trim(),
-                phone_wa: editDraft.phoneWa.trim(),
-                domicile: editDraft.domicile.trim(),
-                source: editDraft.source,
-                cluster_interest: editDraft.clusterInterest.trim(),
-                unit_interest: editDraft.unitInterest.trim(),
-                unit_price_idr: Number(editDraft.unitPriceIdr || 0),
-                payment_scheme: editDraft.paymentScheme,
-                next_action_date: editDraft.nextActionDate || null,
-                sales_notes: editDraft.salesNotes.trim(),
-                project_id: editDraft.projectId || item.project_id,
-                project_name:
-                  projects.find((p) => p.project_id === editDraft.projectId)?.project_name ||
-                  item.project_name,
+                ...updated,
+                project_id: updated.project_id || item.project_id,
+                project_name: updated.project_name || item.project_name,
                 updated_at: new Date().toISOString(),
               }
             : item
         )
       );
       setEditingLead(null);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Gagal memperbarui lead.');
-    } finally {
-      setUpdatingId(null);
-    }
-  };
+    },
+    []
+  );
 
   const handleDeleteLead = async (lead: SimpleLeadItem) => {
     setUpdatingId(lead.id);
@@ -1100,240 +945,21 @@ export const SimplePipelinePage: React.FC<SimplePipelinePageProps> = ({
         <SeLeadFollowupExportModal open={exportOpen} onClose={() => setExportOpen(false)} teamScope={!isSeOnly} />
       )}
 
-      {/* MODAL EDIT LEAD */}
-      {editingLead && createPortal(
-        <div className="forest-role-theme">
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Edit data lead"
-          className="fixed inset-0 z-50 bg-black/60 p-3 sm:p-6 flex items-end sm:items-center justify-center"
-          onClick={() => setEditingLead(null)}
-        >
-          <form
-            onSubmit={handleSaveEdit}
-            className="w-full max-w-lg se-clay-card rounded-[28px] max-h-[92dvh] overflow-y-auto p-5 sm:p-6 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-sm font-bold text-terracotta">Ubah Data Prospek</p>
-                <h3 className="text-xl font-extrabold text-espresso mt-0.5">Edit Lead</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingLead(null)}
-                aria-label="Tutup form edit"
-                className="size-11 rounded-xl border-2 border-warmborder grid place-items-center text-espresso shrink-0"
-              >
-                <X className="size-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              <div>
-                <label htmlFor="edit-lead-name" className="block text-sm font-bold text-espresso mb-1">
-                  Nama Prospek (Wajib)
-                </label>
-                <input
-                  id="edit-lead-name"
-                  type="text"
-                  required
-                  value={editDraft.fullName}
-                  onChange={(e) => setEditDraft((p) => ({ ...p, fullName: e.target.value }))}
-                  className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                />
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="edit-lead-wa" className="block text-sm font-bold text-espresso mb-1">
-                    Nomor WhatsApp
-                  </label>
-                  <input
-                    id="edit-lead-wa"
-                    type="tel"
-                    value={editDraft.phoneWa}
-                    onChange={(e) => setEditDraft((p) => ({ ...p, phoneWa: e.target.value }))}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="edit-lead-domicile" className="block text-sm font-bold text-espresso mb-1">
-                    Domisili
-                  </label>
-                  <input
-                    id="edit-lead-domicile"
-                    type="text"
-                    value={editDraft.domicile}
-                    onChange={(e) => setEditDraft((p) => ({ ...p, domicile: e.target.value }))}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                  />
-                </div>
-              </div>
-              {editingLead.project_id === 'belum-ditentukan' && (
-                <div>
-                  <label className="block text-sm font-bold text-espresso mb-1">
-                    Proyek Lead (pilih bila sudah pasti)
-                  </label>
-                  <CustomDropdown
-                    ariaLabel="Pilih Proyek Lead"
-                    value={editDraft.projectId}
-                    onChange={(val) => setEditDraft((p) => ({ ...p, projectId: val }))}
-                    triggerClassName="min-h-[48px] text-sm"
-                    options={[
-                      { value: '', label: 'Belum ditentukan' },
-                      ...projects.map((project) => ({
-                        value: project.project_id,
-                        label: project.project_name,
-                      })),
-                    ]}
-                  />
-                </div>
-              )}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold text-espresso mb-1">
-                    Sumber Lead
-                  </label>
-                  <CustomDropdown
-                    ariaLabel="Sumber Lead"
-                    value={editDraft.source}
-                    onChange={(val) => setEditDraft((p) => ({ ...p, source: val }))}
-                    triggerClassName="min-h-[48px] text-sm"
-                    options={LEAD_SOURCES.map((s) => ({ value: s, label: s }))}
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-bold text-espresso mb-1">
-                    Cara Bayar
-                  </label>
-                  <CustomDropdown
-                    ariaLabel="Cara Bayar"
-                    value={editDraft.paymentScheme}
-                    onChange={(val) => handleChangeEditScheme(val)}
-                    triggerClassName="min-h-[48px] text-sm"
-                    options={PAYMENT_SCHEMES.map((s) => ({ value: s, label: s }))}
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-bold text-espresso mb-1">
-                    Pilih Unit / Kavling (Dari Produk)
-                  </label>
-                  <CustomDropdown
-                    ariaLabel="Pilih Unit atau Kavling"
-                    value={editDraft.selectedUnitId}
-                    onChange={(val) => handleSelectEditUnit(val)}
-                    triggerClassName="min-h-[48px] text-sm"
-                    options={[
-                      {
-                        value: '',
-                        label:
-                          editDraft.unitInterest && !editDraft.selectedUnitId
-                            ? `Tersimpan: ${editDraft.unitInterest}`
-                            : 'Pilih unit produk...',
-                      },
-                      ...units.map((u) => ({
-                        value: u.id,
-                        label: `${u.cluster} ${u.namaUnit} (${u.tipeUnit})`,
-                        sublabel: `${formatRupiah(resolveUnitPriceByScheme(u, editDraft.paymentScheme))} · ${u.status}`,
-                      })),
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="edit-lead-date" className="block text-sm font-bold text-espresso mb-1">
-                    Jadwal Tindak Lanjut
-                  </label>
-                  <input
-                    id="edit-lead-date"
-                    type="date"
-                    value={editDraft.nextActionDate}
-                    onChange={(e) => setEditDraft((p) => ({ ...p, nextActionDate: e.target.value }))}
-                    className="w-full min-h-[48px] px-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                  />
-                </div>
-              </div>
-              {editDraft.unitPriceIdr > 0 && (
-                <div className="rounded-xl bg-amber-50 border border-terracotta/40 px-4 py-3 flex items-center justify-between gap-2 text-sm">
-                  <span className="font-bold text-espresso">
-                    Harga Otomatis ({editDraft.unitInterest || 'Unit terpilih'} · {editDraft.paymentScheme})
-                  </span>
-                  <span className="text-base font-extrabold text-terracotta tabular-nums">
-                    {formatRupiah(editDraft.unitPriceIdr)}
-                  </span>
-                </div>
-              )}
-              <div>
-                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
-                  <label htmlFor="edit-lead-notes" className="block text-sm font-bold text-espresso">
-                    Catatan Sales (Hasil Kontak / Kunjungan)
-                  </label>
-                  <button
-                    type="button"
-                    onClick={toggleNotesVoiceRecording}
-                    className={`min-h-[36px] px-3 py-1 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer border transition-colors ${
-                      isRecordingNotes
-                        ? 'bg-rose-600 text-white border-rose-600 animate-pulse'
-                        : 'bg-sandstone hover:bg-warmborder text-espresso border-warmborder'
-                    }`}
-                  >
-                    {isRecordingNotes ? <MicOff className="size-3.5" /> : <Mic className="size-3.5 text-terracotta" />}
-                    <span>{isRecordingNotes ? 'Berhenti Rekam' : 'Rekam Suara ke Catatan'}</span>
-                  </button>
-                </div>
-                {voiceNoteError && (
-                  <p className="text-xs font-semibold text-rose-700 mb-1.5">{voiceNoteError}</p>
-                )}
-                <textarea
-                  id="edit-lead-notes"
-                  rows={4}
-                  value={editDraft.salesNotes}
-                  onChange={(e) => setEditDraft((p) => ({ ...p, salesNotes: e.target.value }))}
-                  placeholder="Ceritakan hasil telepon, survei, kebutuhan, budget, atau tekan Rekam Suara..."
-                  className="w-full min-h-[112px] resize-y p-3.5 rounded-xl border-2 border-warmborder bg-white text-base text-espresso"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => {
-                  stopVoiceRecording();
-                  setEditingLead(null);
-                }}
-                className="min-h-[52px] px-5 rounded-2xl border-2 border-warmborder bg-white text-espresso text-base font-bold cursor-pointer"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void copyLeadWaReport({
-                    ...editDraft,
-                    grade: editingLead.grade,
-                    bantTotal: editingLead.bant_total,
-                  })
-                }
-                className="min-h-[52px] px-4 rounded-2xl border-2 border-warmborder bg-sandstone hover:bg-warmborder text-espresso text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                {waReportCopied ? <Check className="size-4 text-emerald-600" /> : <Copy className="size-4 text-terracotta" />}
-                <span>{waReportCopied ? 'Tersalin!' : 'Salin Laporan WA'}</span>
-              </button>
-              <button
-                type="submit"
-                disabled={updatingId === editingLead.id}
-                className="flex-1 min-h-[52px] px-5 rounded-2xl se-clay-cta text-white text-base font-extrabold hover:opacity-95 disabled:opacity-50 cursor-pointer"
-              >
-                {updatingId === editingLead.id ? 'Menyimpan...' : 'Simpan Perubahan'}
-              </button>
-            </div>
-          </form>
-        </div>
-        </div>, document.body
-      )}
+      {/* MODAL EDIT LEAD (terisolasi React.memo agar mengetik tidak re-render daftar lead) */}
+      <SimpleEditLeadModal
+        lead={editingLead}
+        projectName={projectName}
+        units={units}
+        projects={projects}
+        leadSources={LEAD_SOURCES}
+        paymentSchemes={PAYMENT_SCHEMES}
+        resolveUnitPriceByScheme={resolveUnitPriceByScheme}
+        findMatchingUnit={findMatchingUnit}
+        formatRupiah={formatRupiah}
+        onClose={handleCloseEditModal}
+        onSaved={handleSavedEditModal}
+        onError={setError}
+      />
 
       {/* MODAL KONFIRMASI HAPUS LEAD */}
       {confirmDeleteLead && createPortal(
