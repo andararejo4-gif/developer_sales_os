@@ -916,6 +916,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       if (selectedSeEmail !== 'ALL' && l.owner_se_email !== selectedSeEmail) {
         return false;
       }
+      if (activeFilter !== 'LEAD_POOL' && l.is_in_pool) {
+        return false;
+      }
       if (activeFilter === 'PERLU_DITANGANI' && !isLeadNeedsHandling(l)) return false;
       else if (activeFilter === 'PERLU_DILENGKAPI' && l.validity_status !== 'PERLU_DILENGKAPI') return false;
       else if (activeFilter === 'GRADE_A' && l.grade !== 'A') return false;
@@ -923,8 +926,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       else if (activeFilter === 'LEAD_POOL' && !l.is_in_pool) return false;
       else if (activeFilter === 'DEV26_QUARANTINE' && l.lead_quality !== 'JUNK') return false;
       else if (activeFilter === 'ALL') {
-        // Jangan tampilkan lead spam/junk maupun Lead Pool di tab ALL utama
-        if (l.lead_quality === 'JUNK' || l.is_in_pool) return false;
+        if (l.lead_quality === 'JUNK') return false;
       }
       else if (
         activeFilter !== 'ALL' &&
@@ -977,6 +979,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const stageCounts: Record<string, number> = {};
 
     for (const l of leads) {
+      if (l.is_in_pool) {
+        leadPoolCount++;
+        continue;
+      }
       if (isLeadNeedsHandling(l)) needsHandlingCount++;
       if (l.validity_status === 'VALID') {
         validCount++;
@@ -985,11 +991,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       } else if (l.validity_status === 'PERLU_DILENGKAPI') {
         unclearCount++;
       }
-      if (l.is_in_pool) leadPoolCount++;
       if (l.lead_quality === 'JUNK') {
         junkCount++;
       } else {
-        if (!l.is_in_pool) allTabCount++;
+        allTabCount++;
         stageCounts[l.stage] = (stageCounts[l.stage] || 0) + 1;
       }
     }

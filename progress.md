@@ -3,11 +3,25 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-535 | 2026-12-29 | Kecualikan Lead Pool dari Kartu Statistik & Tab Non-Pool di PipelinePage (Global)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `src/components/PipelinePage.tsx` (`leadStats` & `filteredLeads`: lewati `l.is_in_pool` pada perhitungan `validCount`, `qualifiedCount`, `hotCount`, `unclearCount`, `needsHandlingCount`, `stageCounts`, dan seluruh tab selain `LEAD_POOL`; `Lead Pool` tetap terisolasi khusus di counter & tab `LEAD_POOL`)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`PipelinePage-Mid7DvZj.js`, `index-CZ0zSfVu.js`); deploy VPS `/` `200`, `PipelinePage-Mid7DvZj.js` `200`
+- Berikutnya: -
+
 ## P-534 | 2026-12-29 | Perbaiki Disconnect WA Baileys (Konflik Sesi Lama) & Hentikan Auto-Reload PWA
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS)
 - Ubah: `server/wa-baileys.ts` (cek konflik `phone_number` hanya terhadap sesi `status = 'CONNECTED'`, lepaskan klaim sesi `DISCONNECTED`, & isi `lastError`); `src/components/PipelinePage.tsx` (tampilkan `lastError`); `vite.config.ts` & `src/main.tsx` (`registerType: 'prompt'` tanpa `skipWaiting`/`clientsClaim` paksa); `src/App.tsx` (jeda `setInterval(refresh, 60_000)` bila ada `[role="dialog"]` terbuka)
 - Verifikasi: log PM2 mengonfirmasi `randyperdana013@gmail.com` ter-logout oleh konflik nomor `6288980961427` di `raka@` (`code=401 Intentional Logout`); `tsc --noEmit && vite build` lulus (`PipelinePage-DEzmkwPF.js`, `index-ZhVUO7J5.js`); deploy VPS + PM2 `online` (PID `56611`), `/api/health` 200, `/` & aset 200
+- Berikutnya: user tekan **`Ctrl + Shift + R`** sekali agar Service Worker baru aktif, lalu pindai ulang QR WA Baileys di akun Randy (`randyperdana013@gmail.com`)
+
+## P-534 | 2026-12-29 | Perbaiki Disconnect WA Baileys (Konflik Sesi Lama) & Hentikan Auto-Reload PWA
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `server/wa-baileys.ts` (cek konflik `phone_number` hanya terhadap sesi `status = 'CONNECTED'` alih-alih sesi `DISCONNECTED` lama seperti `raka@`, lepaskan klaim `phone_number` sesi tidak aktif, dan isi `lastError` sebelum `sock.logout()`); `src/components/PipelinePage.tsx` (tampilkan `lastError` saat transisi ke `DISCONNECTED`); `vite.config.ts` & `src/main.tsx` (ubah `registerType: 'autoUpdate'` + `skipWaiting`/`clientsClaim` menjadi `'prompt'` agar PWA tidak memaksa reload halaman saat user mengetik); `src/App.tsx` (jeda `setInterval(refresh, 60_000)` bila ada `[role="dialog"]` terbuka)
+- Verifikasi: log PM2 VPS mengonfirmasi `randyperdana013@gmail.com` ter-logout oleh konflik nomor `6288980961427` di `raka@` (`code=401 Intentional Logout`); `tsc --noEmit && vite build` lulus (`PipelinePage-DEzmkwPF.js`, `index-ZhVUO7J5.js`); deploy VPS + PM2 `online` (PID `56611`), `/api/health` 200, `/` & aset 200
 - Berikutnya: user tekan **`Ctrl + Shift + R`** sekali agar Service Worker baru aktif, lalu pindai ulang QR WA Baileys di akun Randy (`randyperdana013@gmail.com`)
 
 ## P-533 | 2026-12-29 | Kunci Tampilan HP ke Mode Lanjutan (Tidak Berubah ke Mode Sederhana)
