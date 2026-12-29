@@ -32,7 +32,7 @@ export interface UserProfile {
 
 export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
   SE: {
-    name: 'Raka Pratama',
+    name: 'Raka Pratama (dummy)',
     role: 'SE',
     roleLabel: 'Sales Executive',
     email: 'raka@andararejomakmur.co.id',
@@ -42,7 +42,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'PT Andara Rejo Makmur',
   },
   TL: {
-    name: 'AI Team Leader (Autonomous)',
+    name: 'AI Team Leader (Autonomous) (dummy)',
     role: 'TL',
     roleLabel: 'Team Leader (AI Engine)',
     email: 'ai.tl@andararejomakmur.co.id',
@@ -52,7 +52,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'PT Andara Rejo Makmur',
   },
   SM: {
-    name: 'Ferry Kurniawan',
+    name: 'Ferry Kurniawan (dummy)',
     role: 'SM',
     roleLabel: 'Sales Manager (Semi-AI)',
     email: 'sm@andararejomakmur.co.id',
@@ -62,7 +62,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'PT Andara Rejo Makmur',
   },
   DIREKSI: {
-    name: 'Bambang Soedirjo',
+    name: 'Bambang Soedirjo (dummy)',
     role: 'DIREKSI',
     roleLabel: 'Direksi / Owner Developer Properti',
     email: 'direksi@andararejomakmur.co.id',
@@ -72,7 +72,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'Portofolio Semua Proyek',
   },
   ADMIN: {
-    name: 'Siti Rahma',
+    name: 'Siti Rahma (dummy)',
     role: 'ADMIN',
     roleLabel: 'Admin Sales & Transaksi',
     email: 'admin.sales@andararejomakmur.co.id',
@@ -82,7 +82,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'PT Andara Rejo Makmur',
   },
   KEUANGAN: {
-    name: 'Rina Kusuma',
+    name: 'Rina Kusuma (dummy)',
     role: 'KEUANGAN',
     roleLabel: 'Staf Keuangan & Rekonsiliasi',
     email: 'keuangan@andararejomakmur.co.id',
@@ -92,7 +92,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'PT Andara Rejo Makmur',
   },
   BANK_STAFF: {
-    name: 'Analis KPR (Demo Bank)',
+    name: 'Analis KPR (Demo Bank) (dummy)',
     role: 'BANK_STAFF',
     roleLabel: 'Staf Review KPR Bank/BPR',
     email: 'bank.staff@bankdemo.example',
@@ -102,7 +102,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'Direktori Bank Global',
   },
   BANK_ADMIN: {
-    name: 'Admin KPR (Demo Bank)',
+    name: 'Admin KPR (Demo Bank) (dummy)',
     role: 'BANK_ADMIN',
     roleLabel: 'Admin Bank/BPR',
     email: 'bank.admin@bankdemo.example',
@@ -112,7 +112,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'Direktori Bank Global',
   },
   IT: {
-    name: 'Dodi Hartono',
+    name: 'Dodi Hartono (dummy)',
     role: 'IT',
     roleLabel: 'IT & System Developer Properti',
     email: 'it@andararejomakmur.co.id',
@@ -122,7 +122,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'Platform Integrasi Properti',
   },
   DIGITAL_MARKETING: {
-    name: 'Agus Prasetyo',
+    name: 'Agus Prasetyo (dummy)',
     role: 'DIGITAL_MARKETING',
     roleLabel: 'Digital Marketer',
     email: 'marketer@andararejomakmur.co.id',
@@ -132,7 +132,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'PT Andara Rejo Makmur',
   },
   SUPERADMIN: {
-    name: 'Bpk. Hendrawan (Founder)',
+    name: 'Bpk. Hendrawan (Founder) (dummy)',
     role: 'SUPERADMIN',
     roleLabel: 'Direksi Pemilik Developer Sales OS',
     email: 'direksi@developersalesos.com',
@@ -142,7 +142,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'Developer Sales OS (Core Multi-Tenant)',
   },
   SUPERADMIN_IT: {
-    name: 'Arya Wicaksana (Lead DevOps)',
+    name: 'Arya Wicaksana (Lead DevOps) (dummy)',
     role: 'SUPERADMIN_IT',
     roleLabel: 'Tim IT Internal Developer Sales OS',
     email: 'it.internal@developersalesos.com',
@@ -152,7 +152,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'Developer Sales OS (Core Multi-Tenant)',
   },
   REFERRAL_PARTNER: {
-    name: 'Ibu Anita Wijaya',
+    name: 'Ibu Anita Wijaya (dummy)',
     role: 'REFERRAL_PARTNER',
     roleLabel: 'Referral Partner (Konsumen Pemilik)',
     email: 'anita.wijaya92@gmail.com',
@@ -162,7 +162,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'The Park Townhouse Sukoharjo',
   },
   SALES_PARTNER: {
-    name: 'Dimas Anggoro',
+    name: 'Dimas Anggoro (dummy)',
     role: 'SALES_PARTNER',
     roleLabel: 'Sales Partner / Agen Properti Luar',
     email: 'dimas.property.solo@gmail.com',
@@ -172,7 +172,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'The Park Townhouse Sukoharjo',
   },
   CLIPPER: {
-    name: 'Reza Alamsyah',
+    name: 'Reza Alamsyah (dummy)',
     role: 'CLIPPER',
     roleLabel: 'Afiliator Clipper / Konten Video',
     email: 'reza.clipper@gmail.com',
@@ -182,7 +182,7 @@ export const USERS_BY_ROLE: Record<RoleKey, UserProfile> = {
     proyek: 'The Park Townhouse Sukoharjo',
   },
   LANDOWNER: {
-    name: 'Pemilik Lahan KSO',
+    name: 'Pemilik Lahan KSO (dummy)',
     role: 'LANDOWNER',
     roleLabel: 'Pemilik Lahan KSO (Read-Only)',
     email: 'landowner@andararejomakmur.co.id',
