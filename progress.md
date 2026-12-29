@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-528 | 2026-12-29 | Isolasi Data Lead Pipeline & Reset State Laporan Per Proyek Aktif
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS, menunggu UAT ganti proyek)
+- Ubah: `server/index.ts` (`/api/pipeline/leads`: pakai `expandReportProjectIds(filterProjectId)` agar `the-park-sukoharjo` memuat `the-park-sukoharjo` + `proj-the-park-01`, sementara proyek lain seperti `green-gumulan-klaten` terisolasi penuh); `src/components/PipelinePage.tsx` (terima `projectId`, kirim `?projectId=...` ke `/api/pipeline/leads` & `SeLeadFollowupExportModal`); `src/App.tsx` (kirim `projectId={activeProject.id}` ke `PipelinePage`, pasang `key={activeProject.id}` pada `PipelinePage`, `SmDailyReportPanel`, & `SeDailyReportDetailPanel` agar state langsung reset & fetch ulang saat pindah proyek)
+- Verifikasi: `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit && vite build` lulus (`SmDailyReportPanel-D0pEmmz2.js`, `PipelinePage-Dqi83fHX.js`, `index-B6lTrdn-.js`); deploy VPS + PM2 `online` (PID `4887`), `/api/health` 200, `/` 200, seluruh aset 200
+- Berikutnya: user wajib hard-refresh (`Ctrl+Shift+R`) agar Service Worker PWA memuat bundle terbaru, lalu cek pindah proyek `The Park` ↔ `Green Gumulan` pada Dashboard SM & Pipeline
+
 ## P-527 | 2026-12-29 | Isolasi Laporan Dashboard SM/SE & Export Follow-up Pipeline Per Proyek Aktif
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS, menunggu validasi UAT perpindahan proyek)

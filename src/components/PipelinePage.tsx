@@ -154,6 +154,7 @@ interface WaStatusData {
 interface PipelinePageProps {
   user: UserProfile;
   role: RoleKey;
+  projectId?: string;
   initialFilter?: string;
   leadInputLocked?: boolean;
   onLeadInputLocked?: () => void;
@@ -199,6 +200,7 @@ const isLeadNeedsHandling = (l: PipelineLeadRecord): boolean => {
 export const PipelinePage: React.FC<PipelinePageProps> = ({
   user,
   role,
+  projectId,
   initialFilter,
   leadInputLocked = false,
   onLeadInputLocked,
@@ -527,11 +529,15 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     }
   }, []);
 
+  const leadsUrl = projectId
+    ? `/api/pipeline/leads?projectId=${encodeURIComponent(projectId)}`
+    : '/api/pipeline/leads';
+
   const fetchPipelineAndWa = useCallback(async (isInitial = false) => {
     if (isInitial) setLoading(true);
     try {
       const [leadsRes, waRes] = await Promise.all([
-        fetch('/api/pipeline/leads', { headers: apiHeaders }),
+        fetch(leadsUrl, { headers: apiHeaders }),
         isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }).catch(() => null),
       ]);
       if (!leadsRes.ok) throw new Error('Gagal memuat prospek');
@@ -548,7 +554,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [apiHeaders, applyIncomingLeadsWithSkeletonCheck]);
+  }, [apiHeaders, leadsUrl, applyIncomingLeadsWithSkeletonCheck]);
 
   useEffect(() => {
     fetchPipelineAndWa(true);
@@ -568,7 +574,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       try {
         const [waRes, leadsRes] = await Promise.all([
           isSalesPartner ? Promise.resolve(null) : fetch('/api/wa/status', { headers: apiHeaders }),
-          fetch('/api/pipeline/leads', { headers: apiHeaders }),
+          fetch(leadsUrl, { headers: apiHeaders }),
         ]);
 
         let fetchedLeads: PipelineLeadRecord[] = [];
@@ -2793,7 +2799,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
           open={followupExportOpen}
           onClose={() => setFollowupExportOpen(false)}
           teamScope={role === 'SM'}
-          projectId={loadSavedProjectId() || undefined}
+          projectId={projectId || loadSavedProjectId() || undefined}
         />
       )}
 

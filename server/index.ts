@@ -3672,8 +3672,10 @@ const server = http.createServer(async (req, res) => {
               )
             ORDER BY l.created_at DESC
           `;
-      const leads = filterProjectId
-        ? (rawLeads as any[]).filter((l) => String(l.project_id || '') === filterProjectId)
+      const filterProjectIds = expandReportProjectIds(filterProjectId);
+      const filterProjectSet = filterProjectIds ? new Set(filterProjectIds) : null;
+      const leads = filterProjectSet
+        ? (rawLeads as any[]).filter((l) => filterProjectSet.has(String(l.project_id || '')))
         : rawLeads;
 
       // Lookup nama proyek dari projects_registry agar badge proyek di Pipeline selalu akurat
