@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-523 | 2026-12-29 | Perbaiki Filter SE Terpilih (Pilih SE) pada Export PDF/Excel Laporan SM
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS, menunggu validasi UAT user)
+- Ubah: `src/lib/exporters/daily-report-exporter.ts` (`scopeSmDailyReportExport` kini menghitung ulang `teamTargetAchievement`, `teamFollowupKpi`, `statusRecap`, `overdueFollowupsBySe`, serta `totalDatabaseLeads`/`totalImportedOrPriorLeads` khusus SE yang dipilih); `src/components/SmDailyReportPanel.tsx` (`handleExport` pakai hasil scoped untuk semua field ringkasan & rekap)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`SmDailyReportPanel-Bv69PthN.js`, `index-CfBlFQAD.js`); deploy VPS & cek live `/` `200`, `SmDailyReportPanel-Bv69PthN.js` `200`, `index-CfBlFQAD.js` `200`
+- Berikutnya: user hard-refresh browser (`Ctrl+Shift+R`) dan cek kembali Export PDF hanya Nefa
+
 ## P-522 | 2026-12-29 | Sinkronkan Database Lead Dashboard SM & SE dengan Pipeline (Termasuk Data Import)
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS, menunggu validasi UAT user)

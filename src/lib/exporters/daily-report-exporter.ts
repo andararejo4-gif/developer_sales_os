@@ -655,13 +655,49 @@ export interface SmDailyReportExportParams {
 export function scopeSmDailyReportExport(
   seReports: SmTeamSeReportRow[],
   selectedEmails: string[] | null
-): { seReports: SmTeamSeReportRow[]; teamTotals: SmDailyReportExportParams['teamTotals'] } {
+): {
+  seReports: SmTeamSeReportRow[];
+  teamTotals: SmDailyReportExportParams['teamTotals'];
+  teamTargetAchievement?: SmTargetAchievementSummary;
+  teamFollowupKpi?: SmFollowupComplianceKpi;
+  statusRecap?: SmPipelineStatusRecapGroup[];
+  overdueFollowupsBySe?: SmDailyReportExportParams['overdueFollowupsBySe'];
+} {
   const selected = selectedEmails
     ? new Set(selectedEmails.map((email) => email.trim().toLowerCase()).filter(Boolean))
     : null;
   const rows = selected
     ? seReports.filter((row) => selected.has(String(row.seEmail || '').toLowerCase()))
     : seReports;
+
+  const targetSum = rows.reduce((sum, row) => sum + (row.targetAchievement?.target ?? 0), 0);
+  const actualSum = rows.reduce((sum, row) => sum + (row.targetAchievement?.actual ?? row.leadsToday), 0);
+  const hasTarget = rows.some((row) => Boolean(row.targetAchievement));
+
+  const onTimeCount = rows.reduce((sum, row) => sum + (row.followupKpi?.onTimeCount ?? 0), 0);
+  const lateCount = rows.reduce((sum, row) => sum + (row.followupKpi?.lateCount ?? 0), 0);
+  const missedOpenCount = rows.reduce((sum, row) => sum + (row.followupKpi?.missedOpenCount ?? 0), 0);
+  const totalDueCount = rows.reduce((sum, row) => sum + (row.followupKpi?.totalDueCount ?? 0), 0);
+
+  const recapOrder: Array<{ key: SmPipelineStatusRecapGroup['key']; label: string }> = [
+    { key: 'NEW', label: 'New' },
+    { key: 'PROSPEK', label: 'Prospek' },
+    { key: 'HOT_PROSPEK', label: 'Hot Prospek' },
+    { key: 'CLOSING', label: 'Closing' },
+    { key: 'DROP', label: 'Drop' },
+  ];
+  const recapMap = new Map<SmPipelineStatusRecapGroup['key'], SmPipelineStatusRecapGroup>(
+    recapOrder.map((g) => [g.key, { key: g.key, label: g.label, count: 0, leads: [] }])
+  );
+  for (const row of rows) {
+    for (const grp of row.statusRecap || []) {
+      const targetGrp = recapMap.get(grp.key);
+      if (!targetGrp) continue;
+      targetGrp.count += grp.count;
+      targetGrp.leads.push(...grp.leads);
+    }
+  }
+
   return {
     seReports: rows,
     teamTotals: {
@@ -672,8 +708,42 @@ export function scopeSmDailyReportExport(
       totalCanvassing: rows.reduce((sum, row) => sum + row.canvassingContacts, 0),
       totalContentPosted: rows.reduce((sum, row) => sum + row.contentPosted, 0),
       totalLeadsToday: rows.reduce((sum, row) => sum + row.leadsToday, 0),
+      totalDatabaseLeads: rows.reduce(
+        (sum, row) => sum + (row.totalDatabaseLeads ?? row.details?.leads?.length ?? row.leadsToday),
+        0
+      ),
+      totalImportedOrPriorLeads: rows.reduce((sum, row) => sum + (row.importedOrPriorLeadsCount ?? 0), 0),
       totalBookingsToday: rows.reduce((sum, row) => sum + row.bookingsCount, 0),
+      totalClosing: rows.reduce((sum, row) => sum + (row.closingCount ?? 0), 0),
+      totalOverdueFollowups: rows.reduce((sum, row) => sum + (row.overdueFollowups?.length ?? 0), 0),
+      totalAccumulatedDeficit: rows.reduce((sum, row) => sum + (row.monthlyCarryOver?.accumulatedDeficit ?? 0), 0),
     },
+    teamTargetAchievement: hasTarget
+      ? {
+          target: targetSum,
+          actual: actualSum,
+          diff: actualSum - targetSum,
+          deficit: Math.max(0, targetSum - actualSum),
+          percentage: targetSum > 0 ? Math.round((actualSum / targetSum) * 1000) / 10 : 0,
+        }
+      : undefined,
+    teamFollowupKpi: {
+      onTimeCount,
+      lateCount,
+      missedOpenCount,
+      totalDueCount,
+      compliancePercent: totalDueCount > 0 ? Math.round((onTimeCount / totalDueCount) * 1000) / 10 : null,
+    },
+    statusRecap: recapOrder.map((g) => recapMap.get(g.key)!),
+    overdueFollowupsBySe: rows
+      .filter((row) => (row.overdueFollowups?.length ?? 0) > 0)
+      .map((row) => ({
+        seName: row.seName,
+        seEmail: row.seEmail,
+        staffCode: row.staffCode,
+        overdueCount: row.overdueFollowups!.length,
+        items: row.overdueFollowups!,
+      })),
   };
 }
 
