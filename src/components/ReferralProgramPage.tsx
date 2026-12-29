@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   Share2,
   Copy,
@@ -311,7 +311,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   }>>([]);
   const canApproveScheme = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(String(userRole || ''));
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [visibleReferralCount, setVisibleReferralCount] = useState(20);
   const [showAddForm, setShowAddForm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
@@ -513,18 +515,27 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     }
   };
 
-  const filteredReferrals = referrals.filter((item) => {
-    const matchSearch =
-      item.advocateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.referredFriendName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.unitInterest.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchStatus = filterStatus === 'ALL' || item.status === filterStatus;
-    const matchTab =
-      activePartnerTab === 'SALES_PARTNER'
-        ? item.partnerRole === 'SALES_PARTNER'
-        : item.partnerRole !== 'SALES_PARTNER';
-    return matchSearch && matchStatus && matchTab;
-  });
+  const filteredReferrals = useMemo(() => {
+    const q = deferredSearchTerm.toLowerCase();
+    return referrals.filter((item) => {
+      const matchSearch =
+        !q ||
+        item.advocateName.toLowerCase().includes(q) ||
+        item.referredFriendName.toLowerCase().includes(q) ||
+        item.unitInterest.toLowerCase().includes(q);
+      const matchStatus = filterStatus === 'ALL' || item.status === filterStatus;
+      const matchTab =
+        activePartnerTab === 'SALES_PARTNER'
+          ? item.partnerRole === 'SALES_PARTNER'
+          : item.partnerRole !== 'SALES_PARTNER';
+      return matchSearch && matchStatus && matchTab;
+    });
+  }, [referrals, deferredSearchTerm, filterStatus, activePartnerTab]);
+
+  const visibleReferrals = useMemo(
+    () => filteredReferrals.slice(0, visibleReferralCount),
+    [filteredReferrals, visibleReferralCount]
+  );
 
   const totalRewardsDisbursed = referrals
     .filter((r) => r.rewardStatus === 'SUDAH_DITRANSFER')
@@ -1248,7 +1259,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               Tidak ada catatan referral yang cocok.
             </div>
           ) : (
-            filteredReferrals.map((item) => {
+            visibleReferrals.map((item) => {
               const shouldMaskPii = userRole === 'REFERRAL_PARTNER';
               const display = shouldMaskPii
                 ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
@@ -1350,7 +1361,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredReferrals.map((item) => (
+                visibleReferrals.map((item) => (
                   <React.Fragment key={item.id}>
                   <tr className="hover:bg-sandstone/20 transition-colors">
                     <td className="py-3 px-4">
@@ -1621,6 +1632,29 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </tbody>
           </table>
         </div>
+        {filteredReferrals.length > visibleReferralCount && (
+          <div className="px-4 py-3 border-t border-warmborder bg-sandstone/30 flex items-center justify-between gap-2 text-xs">
+            <span className="text-warmmuted">
+              Menampilkan {visibleReferrals.length} dari {filteredReferrals.length} data
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleReferralCount((c) => c + 20)}
+                className="h-8 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone font-semibold text-espresso cursor-pointer"
+              >
+                Muat 20 lagi
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleReferralCount(filteredReferrals.length)}
+                className="h-8 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone font-semibold text-terracotta cursor-pointer"
+              >
+                Tampilkan Semua
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Saldo & Penarikan Dana Mitra (Rp 3.000/visit untuk Referral + 2% Komisi Akad) */}

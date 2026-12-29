@@ -568,7 +568,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const anyAnalyzing = leads.some((l) => l.is_ai_analyzing);
     if ((!status || status === 'DISCONNECTED') && !anyAnalyzing) return;
 
-    const intervalMs = anyAnalyzing ? 1500 : 2500;
+    const intervalMs = anyAnalyzing ? 1500 : 6000;
     const timer = setInterval(async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       try {
@@ -2637,7 +2637,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       {/* Custom Pop-up Pemilih Tahap Pipeline (Pengganti Select Bawaan Browser) */}
       {stagePickerLead && (
         <div
-          className="fixed inset-0 z-50 bg-espresso/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-espresso/65 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setStagePickerLead(null)}
         >
           <div
@@ -2694,7 +2694,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
 
       {/* Modal Penugasan / Alihkan Lead ke SE (Khusus SM/Admin/TL) */}
       {reassignTargetLead && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-warmborder space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-531 | 2026-12-29 | Antisipasi Lag Skala Besar (Index DB, Filter SQL, Polling 6s, Pagination, & Hapus Blur Modal)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `db/migrations/0075_perf_indexes_pipeline_leads.sql` (index `idx_pipeline_leads_tenant_owner_lower_created` & `idx_pipeline_leads_tenant_project_created`); `server/index.ts` (`/api/pipeline/leads` filter `l.project_id IN (...)` langsung di SQL `WHERE`); `src/components/PipelinePage.tsx` (polling idle WA `6000ms` dari `2500ms` & hapus `backdrop-blur`); `src/components/ReferralProgramPage.tsx` (`useDeferredValue` + pagination 20/Muat 20 lagi); `src/components/SmDailyReportPanel.tsx` (batas tampil 30 lead per SE di Rincian + Tampilkan Semua); `src/components/AddSeModal.tsx`, `src/components/OrgUserManagementModal.tsx`, `src/components/CrmPipelineView.tsx` (hapus `backdrop-blur`)
+- Verifikasi: migrasi `0075` di DB produksi (`CREATE INDEX` x2); `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit && vite build` lulus (`PipelinePage-D7agWHE_.js`, `ReferralProgramPage-CTS0GGGk.js`, `SmDailyReportPanel-sTFbe9jz.js`, `index-BoyduAMc.js`); deploy VPS + PM2 `online` (PID `12997`), `/api/health` 200, `/` & seluruh aset 200
+- Berikutnya: -
+
 ## P-530 | 2026-12-29 | Isolasi Modal & Form Input/Edit Lead untuk Mode Sederhana, Referral Partner, & Sales Partner
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS)

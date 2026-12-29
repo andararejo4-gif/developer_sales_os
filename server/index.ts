@@ -3604,7 +3604,12 @@ const server = http.createServer(async (req, res) => {
         await distributePoolHMinusOneLeads(user.tenantId).catch(() => 0);
       }
 
-      const rawLeads = isSuperadminAll
+      const filterProjectIds = expandReportProjectIds(filterProjectId);
+      const projSqlFilter = filterProjectIds && filterProjectIds.length > 0
+        ? sql`AND l.project_id IN ${sql(filterProjectIds)}`
+        : sql``;
+
+      const leads = isSuperadminAll
         ? await sql`
             SELECT l.*,
               (
@@ -3615,6 +3620,8 @@ const server = http.createServer(async (req, res) => {
                 LIMIT 1
               ) AS latest_analysis
             FROM sales_os.pipeline_leads l
+            WHERE 1=1
+              ${projSqlFilter}
             ORDER BY l.created_at DESC
           `
         : isWideRole
@@ -3629,6 +3636,7 @@ const server = http.createServer(async (req, res) => {
               ) AS latest_analysis
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
+              ${projSqlFilter}
             ORDER BY l.created_at DESC
           `
         : mineOnly
@@ -3644,6 +3652,7 @@ const server = http.createServer(async (req, res) => {
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
               AND LOWER(l.owner_se_email) = LOWER(${user.email})
+              ${projSqlFilter}
             ORDER BY l.created_at DESC
           `
         : await sql`
@@ -3657,6 +3666,7 @@ const server = http.createServer(async (req, res) => {
               ) AS latest_analysis
             FROM sales_os.pipeline_leads l
             WHERE l.tenant_id = ${user.tenantId}
+              ${projSqlFilter}
               AND (
                 l.owner_se_email = ${user.email}
                 OR (l.is_in_pool = true AND ${!isExternalPartnerRole(user.role)}::boolean)
@@ -3672,11 +3682,6 @@ const server = http.createServer(async (req, res) => {
               )
             ORDER BY l.created_at DESC
           `;
-      const filterProjectIds = expandReportProjectIds(filterProjectId);
-      const filterProjectSet = filterProjectIds ? new Set(filterProjectIds) : null;
-      const leads = filterProjectSet
-        ? (rawLeads as any[]).filter((l) => filterProjectSet.has(String(l.project_id || '')))
-        : rawLeads;
 
       // Lookup nama proyek dari projects_registry agar badge proyek di Pipeline selalu akurat
       const projectRegistryRows = await sql`
