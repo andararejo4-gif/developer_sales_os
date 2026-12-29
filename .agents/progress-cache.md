@@ -15,6 +15,12 @@
 - P-505: Scorecard Laporan Harian SE ikut periode dashboard (IT-kantor) — selesai, live via P-506.
 - P-506: KPI laporan/export ikut periode harian/mingguan/bulanan — selesai, live; push `1720ed4`.
 
+## IT-kantor sinkron 2026-12-29 | dicari 2026-12-29
+- P-532: migrasi lokal gambar/poster Kalender Konten ke OpenRouter GPT Image Sunburst (`server/image-provider.ts`, `content-media-worker.ts`, rollback `IMAGE_GENERATION_PROVIDER=hermes`, uji live `CAMPAIGN_3D_METRIC_COUPLE` `rv2-N26.jpg` lulus `~$0.0635`).
+- P-531: lokal fast-forward ke `origin/IT-kantor` & `origin/main` `4f90d06` (P-529); audit server `hades` aman (PM2 PID 4887, migrasi 0072–0074 live, 752 lead, SSL s.d. 2027-02-14).
+- P-530 (eks P-519 lokal): PDF panduan penggunaan DSOS 28 hlm (tanpa bab Superadmin) — selesai.
+- DB lokal belum dimigrasi 0072–0074 / belum di-restore dari produksi (butuh konfirmasi).
+
 ## IT-kantor sinkron 2026-12-24 | dicari 2026-12-24
 - origin/IT-kantor `f01ec2d` = P-505 scorecard periode + P-504 reassign lead; merge ke main sebelum deploy P-506.
 - origin/IT-kantor `ea2d504` hanya catatan progress; merge `44796a0`.
@@ -26,16 +32,10 @@
 - P-468: Hermes Fase 3 RBAC/2FA/backup — selesai live.
 
 ## hermes | dicari 2026-12-12
-- P-255 (main): Kunci global `flow-api` (`FLOW_PAUSED=true`, `FLOW_ALLOW_PUBLIC=false`), `HERMES_MEDIA_PAUSED=true`, fix `reference_count`, polish poster QC 10/10 — selesai (live di `hades`).
-- P-213: Panel Live Monitor Cloudphone di Hermes (`hades:/opt/hermes-dashboard/cloudphone.py` + `cloudphone.js`, live di `https://hermes.giivepro.com/#/cloudphone`) — selesai.
-- P-210: Perbaikan HTTP 500 workflow & riwayat `video-clipper-agy` di Hermes Control Center (`agents.py`) — selesai.
-- P-141: Registrasi 7 Agent AI Developer Sales OS ke Hermes Control Center — selesai.
+- P-255/P-213/P-210/P-141: flow-api lock, Cloudphone panel, clipper 500, 7 agent Hermes — selesai live.
 
 ## cloudphone | dicari 2026-12-12
-- P-307: Konfirmasi uji Mobile Proxy 4G >3 hari aman tanpa pelanggaran (like, comment, follow) + audit live Hermes & Cloudphone `hades` — selesai.
-- P-213: Uji Mobile Proxy 4G HP fisik (Redmi Note 10S `gost` -> USB `adb forward` -> `ssh -R 10800` -> `proxy-bridge.py` -> `redroid-internal-net` -> `proxy-01` `sing-box` TUN `rmnet_data0` kill-switch -> `phone-01` Headless-Lite `540x960 @10fps`), panel Hermes Cloudphone, playbook `ig_playbook.py` (`uiautomator2` ~14-17 dtk); `phone-01` & `proxy-01` di-stop aman — selesai (siap cek *trust* akun `ur_loverinnn` 10-11+ Des & lanjut playbook/scale).
-- P-202: Blueprint Arsitektur v2.0 100 Cloudphone + Stateless Video Clipper (`docs/cloudphone/arsitektur-server-100-cloudphone-contabo.md`, Contabo VPS 8 vs VPS 12) — selesai.
-- P-201: Audit Cloudphone `hades` (`phone-01..05` Redroid 11) & uji live otomasi IG `phone-01` — selesai.
+- P-307/P-213/P-202/P-201: uji 4G, playbook phone-01, blueprint 100 cloudphone, audit hades — selesai.
 
 ## se-mobile-absen-gps-call | dicari 2026-12-22
 - P-434: label bottom nav SE diganti dari Absen & Call menjadi Absen; perubahan tercatat lokal, bukan penghapusan tab GPS/Call pada FieldOpsModal.

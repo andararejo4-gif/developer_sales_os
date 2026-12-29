@@ -3,6 +3,33 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-532 | 2026-12-29 | Implementasi lokal OpenRouter GPT Image Sunburst untuk Kalender Konten & Poster
+- Oleh: Alexander (lokal)
+- Status: selesai (terverifikasi live 1 poster spesial di lokal; belum deploy produksi)
+- Ubah: `server/image-provider.ts` (baru: `OpenRouterSunburstProvider` `openai/gpt-image-2.6-sunburst` + fallback `2.5-sunburst`, `ReferenceImageResolver` resize ≤1024px JPEG base64 `input_references`, `selectQualityTier` high/medium, `adaptPromptForSunburst` + guard top 16% logo safe zone, rollback `IMAGE_GENERATION_PROVIDER=hermes`); `server/content-media-worker.ts` (worker paralel OpenRouter untuk `media_type='image'`, daily cap global, Vision QC + retry terarah, post-process `poster-composer.py`, pisah video via `VIDEO_GENERATION_PROVIDER`); `src/components/ContentCalendarViewer.tsx`; `.env.example`; `tests/image-provider.test.ts` (5 unit test). Backup penuh: branch `backup/pre-openrouter-sunburst-20261229` + `.backup/pre-openrouter-sunburst-20261229/`.
+- Alasan/keputusan: migrasi render foto/poster Kalender Konten dari Google Flow VNC ke API eksternal profesional OpenRouter Sunburst dengan menjaga 100% mesin poster, visual kit multi-proyek, logo PNG resmi, dan rollback 1 baris env.
+- Verifikasi: 14/14 tes lulus; `tsc --noEmit` & `vite build` lulus (4.58s); uji live `CAMPAIGN_3D_METRIC_COUPLE` via `openai/gpt-image-2.6-sunburst` (`quality=high`, `4:5`, `rv2-N26.jpg` 111KB) sukses 49.4s, output mentah `1232x1536` → final `1080x1350`, 16/16 teks Bahasa Indonesia & nomor WA 0% typo, arsitektur cocok 100% dengan `rv2-N26.jpg`, biaya `~$0.0635` (`1710` in / `1775` out tokens); hasil tersimpan di `public/generated-media/pilot-sunburst-special-final.png`.
+- Berikutnya: simpan `OPENROUTER_API_KEY` ke `.env` lokal/produksi & deploy saat user siap.
+- Catatan: 66/66 referensi `rv2-*.jpg` tersinkron lokal di `public/brand/ref-pack-v2/rv2/`. Guard top 16% logo safe zone ditambahkan setelah inspeksi visual menemukan baris bawah logo sedikit menyentuh puncak headline. DB & server produksi tidak disentuh.
+
+## P-531 | 2026-12-29 | Sinkron lokal ke origin/IT-kantor P-529 & audit server hades
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: fast-forward `main` `88bd042` → `4f90d06` (`origin/IT-kantor` = `origin/main`, 11 commit P-518..P-529); backup `backup/pre-sync-it-kantor-20261229-p529`; tidak push, tidak deploy, tidak ubah DB.
+- Alasan/keputusan: menyamakan lokal dengan commit terbaru IT kantor dan memastikan server produksi aman secara menyeluruh.
+- Verifikasi: lokal `typecheck` lulus, 9 tes pass (`sales-report-metrics`, `se-kpi-period`, `pipeline-date`), `vite build` lulus (17.76s). Server `hades` (`vmi3815704`): disk 19% (317G free), RAM 37% (29Gi avail), load 0.06, `nginx`/`postgresql` active, SSL valid s.d. 2027-02-14, `.env` chmod 600, port `3040`/`3001`/`20128` loopback-only, PM2 `developer-sales-os-api` online (PID `4887`, 296.5MB), `/api/health` 200 (`dbConnected:true`), `/` & aset P-528 (`index-B6lTrdn-.js`, `PipelinePage-Dqi83fHX.js`, `SmDailyReportPanel-D0pEmmz2.js`) 200, DB `sales_os` 752 lead / migrasi `0072`+`0073` (13 dummy)+`0074` (7/7 lead) terverifikasi.
+- Berikutnya: konfirmasi jika ingin sinkronkan DB lokal dengan DB produksi (migrasi `0072`–`0074` belum dijalankan di DB lokal).
+- Catatan: log error PM2 hanya mencatat timeout/HTTP 503 pada model AI gratis eksternal + 1 error `AuditLog UNDEFINED_VALUE` non-fatal; `andarasales` PM2 memang status `stopped`. Jangan commit `.tmp-*`.
+
+## P-530 | 2026-12-29 | PDF panduan penggunaan DSOS per peran (re-nomor dari P-519 lokal)
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: `docs/Panduan-Penggunaan-Developer-Sales-OS.pdf` (28 hlm; peran pengguna perusahaan/mitra/bank; tanpa bab Superadmin); salinan `C:\Users\user\Downloads\Panduan-Penggunaan-Developer-Sales-OS-revisi.pdf`
+- Alasan/keputusan: catatan lokal dipindahkan dari ID P-519 ke P-530 agar tidak bentrok dengan P-518..P-529 dari `origin/IT-kantor`
+- Verifikasi: PDF 28 halaman; 0 sebutan Superadmin; peran SE–Bank tetap ada; penutup jadi bab 20
+- Berikutnya: revisi isi bila user minta tambahan SOP internal
+- Catatan: generator sementara `.tmp-build-panduan-pdf.py`. Jangan commit `.tmp-*`. Tidak deploy.
+
 ## P-529 | 2026-12-29 | Luruskan `project_id` 7 Lead yang Salah Proyek di DB Produksi
 - Oleh: Retr0desk (lokal + VPS DB)
 - Status: selesai (diterapkan di DB produksi)

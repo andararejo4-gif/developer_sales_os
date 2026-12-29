@@ -700,10 +700,10 @@ export function ContentCalendarViewer({
         }));
       }
       if (res.ok && data.ok) {
-        setToastMessage('Antrean dikirim ke Hermes VNC! Buka halaman detail untuk pantau progres 1/5..5/5.');
+        setToastMessage('Antrean media AI dikirim! Buka halaman detail untuk pantau progres 1/5..5/5.');
         openSlotDetail(slot);
       } else {
-        setToastMessage(data.error || 'Gagal menghubungi Hermes media worker.');
+        setToastMessage(data.error || 'Gagal menghubungi mesin render media.');
       }
     } catch {
       setSlotMediaMap((prev) => ({
@@ -1907,7 +1907,7 @@ export function ContentCalendarViewer({
                                     {isReady
                                       ? 'Media AI Siap'
                                       : isGen
-                                      ? 'Hermes Membuat Media...'
+                                      ? 'AI Membuat Media...'
                                       : `Jadwal Auto: ${slot.scheduledTime}`}
                                   </span>
                                 </p>

@@ -26,6 +26,13 @@ import {
   resolveProjectVisualContext,
   type ProjectVisualContext,
 } from './project-visual-kit';
+import {
+  generateImageViaOpenRouterSunburst,
+  getImageProviderConfig,
+  getOpenRouterImageHealth,
+  resolveImageReferencePath,
+  selectQualityTier,
+} from './image-provider';
 
 const execFileAsync = promisify(execFile);
 const BRAND_LOGO_PARK_PATH = path.resolve(process.cwd(), 'public', 'brand', 'logo-the-park.png');
@@ -134,19 +141,39 @@ const HERMES_API_KEY = process.env.FLOW_API_KEY || '';
 const HERMES_MEDIA_PAUSED = ['1', 'true', 'yes'].includes(
   String(process.env.HERMES_MEDIA_PAUSED || '').trim().toLowerCase()
 );
+const IMAGE_MEDIA_PAUSED = ['1', 'true', 'yes'].includes(
+  String(process.env.IMAGE_MEDIA_PAUSED || '').trim().toLowerCase()
+);
 /** Pengecualian whitelist SE saat HERMES_MEDIA_PAUSED=true (mis. "raka@andararejomakmur.co.id"). */
 const HERMES_ALLOWED_SE_EMAILS: string[] = String(process.env.HERMES_ALLOWED_SE_EMAILS || '')
   .split(',')
   .map((s) => s.trim().toLowerCase())
   .filter(Boolean);
+const IMAGE_ALLOWED_SE_EMAILS: string[] = String(process.env.IMAGE_ALLOWED_SE_EMAILS || '')
+  .split(',')
+  .map((s) => s.trim().toLowerCase())
+  .filter(Boolean);
 
-function isMediaAllowedForEmail(email: string): boolean {
+function isMediaAllowedForEmail(email: string, mediaType: 'image' | 'video' = 'image'): boolean {
+  const cleanEmail = String(email || '').trim().toLowerCase();
+  const imgCfg = getImageProviderConfig();
+  if (mediaType === 'image' && imgCfg.provider === 'openrouter') {
+    if (!IMAGE_MEDIA_PAUSED) return true;
+    if (IMAGE_ALLOWED_SE_EMAILS.length === 0) return false;
+    return IMAGE_ALLOWED_SE_EMAILS.includes(cleanEmail);
+  }
   if (!HERMES_MEDIA_PAUSED) return true;
   if (HERMES_ALLOWED_SE_EMAILS.length === 0) return false;
-  return HERMES_ALLOWED_SE_EMAILS.includes(String(email || '').trim().toLowerCase());
+  return HERMES_ALLOWED_SE_EMAILS.includes(cleanEmail);
 }
 
 function getActiveScheduledSeEmails(): string[] {
+  const imgCfg = getImageProviderConfig();
+  if (imgCfg.provider === 'openrouter') {
+    if (!IMAGE_MEDIA_PAUSED) return SE_EMAILS;
+    if (IMAGE_ALLOWED_SE_EMAILS.length === 0) return [];
+    return SE_EMAILS.filter((e) => IMAGE_ALLOWED_SE_EMAILS.includes(e.toLowerCase()));
+  }
   if (!HERMES_MEDIA_PAUSED) return SE_EMAILS;
   if (HERMES_ALLOWED_SE_EMAILS.length === 0) return [];
   return SE_EMAILS.filter((e) => HERMES_ALLOWED_SE_EMAILS.includes(e.toLowerCase()));
@@ -166,6 +193,9 @@ export interface HermesJobEntry {
 
 export interface HermesHealthInfo {
   ok: boolean;
+  provider?: 'openrouter' | 'hermes';
+  transport?: string;
+  model?: string;
   chrome_ready?: boolean;
   active_account?: string;
   account_status?: string;
@@ -318,6 +348,10 @@ export function getBusyWindowInfo(minutesOfDay: number): BusyWindowInfo {
 
 /** Status kunci manual: jendela terjadwal ATAU antrean terjadwal yang belum tuntas. */
 export async function getManualLock(minutesOfDay: number): Promise<BusyWindowInfo> {
+  // Pada mode OpenRouter API eksternal, render berjalan paralel tanpa rebutan Chrome VNC.
+  if (getImageProviderConfig().provider === 'openrouter') {
+    return { busy: false };
+  }
   const win = getBusyWindowInfo(minutesOfDay);
   if (win.busy) return win;
   const rows = await sql`
@@ -340,14 +374,29 @@ export function isSlotDueNowWib(slotOrder: number, minutesOfDay: number): boolea
 }
 
 export async function getHermesHealth(): Promise<HermesHealthInfo> {
+  const imgCfg = getImageProviderConfig();
+  if (imgCfg.provider === 'openrouter') {
+    const h = getOpenRouterImageHealth();
+    return {
+      ok: h.ok,
+      provider: 'openrouter',
+      transport: h.transport,
+      model: h.model,
+      chrome_ready: true,
+      active_account: `${h.transport}:${h.model}`,
+      account_status: h.ok ? 'ready' : 'missing_api_key',
+      queue_size: 0,
+    };
+  }
   try {
     const res = await fetch(`${HERMES_API_URL}/health`, {
       signal: AbortSignal.timeout(5000),
     });
-    if (!res.ok) return { ok: false };
-    return (await res.json()) as HermesHealthInfo;
+    if (!res.ok) return { ok: false, provider: 'hermes' };
+    const body = (await res.json()) as HermesHealthInfo;
+    return { ...body, provider: 'hermes', transport: 'hermes-vnc' };
   } catch {
-    return { ok: false };
+    return { ok: false, provider: 'hermes' };
   }
 }
 
@@ -1481,12 +1530,25 @@ export async function enqueueSlotMediaViaHermes(params: {
   jobs: HermesJobEntry[];
   error?: string;
 }> {
-  if (!isMediaAllowedForEmail(params.seEmail)) {
+  const fmtLower = params.format.toLowerCase();
+  const isVideo = fmtLower.includes('reels') || fmtLower.includes('video');
+  const imgCfg = getImageProviderConfig();
+  if (isVideo && imgCfg.videoProvider === 'disabled') {
     return {
       ok: false,
       targetCount: 0,
       jobs: [],
-      error: 'Generate media Hermes sedang dijeda sementara (kecuali akun yang diberi pengecualian).',
+      error: 'Generate video (Reels) sedang dinonaktifkan sementara. Gunakan format Carousel atau Single Poster.',
+    };
+  }
+  if (!isMediaAllowedForEmail(params.seEmail, isVideo ? 'video' : 'image')) {
+    return {
+      ok: false,
+      targetCount: 0,
+      jobs: [],
+      error: isVideo
+        ? 'Generate video Hermes sedang dijeda sementara (kecuali akun yang diberi pengecualian).'
+        : 'Generate gambar sedang dijeda sementara (IMAGE_MEDIA_PAUSED=true).',
     };
   }
   if (!SE_EMAILS.includes(params.seEmail.toLowerCase())) {
@@ -1499,8 +1561,6 @@ export async function enqueueSlotMediaViaHermes(params: {
       : await resolveProjectVisualContext(projectId).catch(() => null);
   const projectName = visualCtx?.brandKit.brandName || 'The Park Townhouse';
   const projectCity = visualCtx?.brandKit.galleryAddress || 'Solo Baru, Sukoharjo';
-  const fmtLower = params.format.toLowerCase();
-  const isVideo = fmtLower.includes('reels') || fmtLower.includes('video');
   const isSinglePoster =
     !isVideo && (fmtLower.includes('single') || fmtLower.includes('poster') || fmtLower.includes('quote'));
 
@@ -2272,19 +2332,292 @@ async function retryOrFail(item: Record<string, any>, reason: string): Promise<v
   await syncSlotFromQueue(String(item.se_email), String(item.slot_id), String(item.project_id || DEFAULT_PROJECT_ID));
 }
 
+const activeOpenRouterJobIds = new Set<number>();
+let openrouterBackoffUntilMs = 0;
+
+async function getTodayOpenRouterImageCount(): Promise<number> {
+  const { dateStr } = getWibClock();
+  const rows = await sql`
+    SELECT COUNT(*)::int AS cnt
+    FROM sales_os.media_render_queue
+    WHERE media_type = 'image'
+      AND status = 'DONE'
+      AND (render_meta->>'provider' IN ('openrouter', '9router'))
+      AND (finished_at AT TIME ZONE 'Asia/Jakarta')::date = ${dateStr}::date
+  `.catch(() => [{ cnt: 0 }]);
+  return Number(rows[0]?.cnt || 0);
+}
+
+/**
+ * Render satu item gambar menggunakan OpenRouter GPT Image Sunburst:
+ * 1) Resolve referensi arsitektur proyek (input_references), pilih quality tier
+ * 2) Generate via OpenRouter Sunburst + Vision QC & retry terarah (hemat biaya)
+ * 3) Post-processing logo PNG resmi & normalisasi 1080x1350 via poster-composer.py
+ * 4) Simpan metrik token/biaya/latensi + sinkron slot & auto-save Bank Konten
+ */
+async function renderOpenRouterQueueItem(item: Record<string, any>): Promise<void> {
+  const itemId = Number(item.id);
+  const seEmail = String(item.se_email);
+  const projectId = normalizeProjectId(item.project_id);
+  const slotId = String(item.slot_id);
+  const slideIdx = Number(item.slide_index || 1);
+  const rawMeta = ((item.render_meta || {}) as Record<string, any>);
+  const isV2Meta = Boolean(rawMeta.v2Engine);
+  const legacyMeta = isV2Meta ? null : (rawMeta as RenderMeta);
+  const cfg = getImageProviderConfig();
+
+  const seScope = seEmail.toLowerCase().replace(/[^a-z0-9]/g, '_');
+  const safeSlot = slotId.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const localFileName = `${seScope}_${safeSlot}_slide_${slideIdx}.png`;
+  const localFilePath = path.join(MEDIA_OUTPUT_DIR, localFileName);
+
+  const quality = selectQualityTier(rawMeta);
+  const aspectRatio = String(item.aspect_ratio || '4:5');
+  const reference = rawMeta.reference ? String(rawMeta.reference) : undefined;
+  const expectedTexts: string[] = Array.isArray(rawMeta.expectedText)
+    ? rawMeta.expectedText.map((t: unknown) => String(t || '').trim()).filter(Boolean)
+    : Array.isArray(rawMeta.expected)
+    ? rawMeta.expected.map((t: unknown) => String(t || '').trim()).filter(Boolean)
+    : [];
+
+  console.log(
+    `[image-sunburst] ${slotId} slide #${slideIdx} (project=${projectId}, q=${quality}, ref=${reference || 'none'})...`
+  );
+
+  try {
+    const basePrompt = String(item.prompt || '');
+    let prompt = basePrompt;
+    const maxAttempts = 1 + cfg.qcMaxRetries;
+    let best: {
+      buffer: Buffer;
+      problems: string[];
+      res: Awaited<ReturnType<typeof generateImageViaOpenRouterSunburst>>;
+    } | null = null;
+    let lastError = '';
+    let hitRateLimit = false;
+
+    const refAbsPath = reference ? await resolveImageReferencePath(reference, projectId) : null;
+    const refBuffer = refAbsPath ? await fs.readFile(refAbsPath).catch(() => undefined) : undefined;
+
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      const gen = await generateImageViaOpenRouterSunburst({
+        prompt,
+        aspectRatio,
+        quality,
+        reference,
+        projectId,
+      });
+
+      if (!gen.ok || !gen.buffer) {
+        lastError = gen.error || 'Gagal generate gambar via OpenRouter Sunburst';
+        if (gen.rateLimited) {
+          hitRateLimit = true;
+          openrouterBackoffUntilMs = Date.now() + 25_000;
+        }
+        break;
+      }
+
+      let problems: string[] = [];
+      if (attempt < maxAttempts && expectedTexts.length > 0) {
+        if (!isV2Meta && legacyMeta) {
+          const check = await inspectPoster(gen.buffer, expectedTexts, {
+            refBuffer,
+            sceneKind: legacyMeta.sceneKind,
+          });
+          problems = blockingPosterIssues(check.problems, legacyMeta);
+        } else {
+          const check = await verifyPosterText(gen.buffer, expectedTexts);
+          problems = check.problems.filter(
+            (p) => p.startsWith('kata hilang') || p.includes('kontras teks lemah')
+          );
+        }
+      }
+
+      if (!best || problems.length < best.problems.length) {
+        best = { buffer: gen.buffer, problems, res: gen };
+      }
+      if (problems.length === 0) break;
+
+      console.warn(
+        `[image-sunburst] ${slotId} slide #${slideIdx} QC percobaan ${attempt}/${maxAttempts}: ${problems.join(' | ')}`
+      );
+      prompt = `${basePrompt}\nCORRECTION (MANDATORY): Previous render had issues (${problems.join('; ').slice(0, 280)}). Fix every quoted Indonesian word with exact spelling, high contrast, zero typos, and keep the top logo safe zone clean.`;
+    }
+
+    if (!best) {
+      if (hitRateLimit && Number(rawMeta.attempt || 0) < 2) {
+        await sql`
+          UPDATE sales_os.media_render_queue
+          SET status = 'PENDING',
+              hermes_job_id = NULL,
+              error = ${`Rate limit OpenRouter, dijadwalkan ulang: ${lastError}`.slice(0, 400)},
+              render_meta = COALESCE(render_meta, '{}'::jsonb) || ${sql.json({ attempt: Number(rawMeta.attempt || 0) + 1 })}
+          WHERE id = ${itemId}
+        `;
+      } else {
+        await sql`
+          UPDATE sales_os.media_render_queue
+          SET status = 'FAILED',
+              error = ${lastError.slice(0, 400)},
+              finished_at = NOW()
+          WHERE id = ${itemId}
+        `;
+      }
+      await syncSlotFromQueue(seEmail, slotId, projectId);
+      return;
+    }
+
+    await fs.writeFile(localFilePath, best.buffer);
+
+    const projectLogoPath =
+      projectId === DEFAULT_PROJECT_ID
+        ? undefined
+        : resolveProjectLogoPath(await resolveProjectVisualContext(projectId).catch(() => null));
+
+    if (isV2Meta) {
+      const logoRes = await applyOfficialLogoToArchetypeImage({
+        imagePath: localFilePath,
+        logoPath: projectLogoPath,
+        meta: {
+          layout: rawMeta.layout || 'cover_human',
+          logoPosition: rawMeta.logoPosition || 'top-right',
+          logoStyle: rawMeta.logoStyle || 'cardless_emerald',
+          allowSkyStretch: Boolean(rawMeta.allowSkyStretch),
+        },
+      });
+      if (!logoRes.ok) {
+        console.warn(`[image-sunburst] ${slotId} slide #${slideIdx} composer warn: ${logoRes.error}`);
+      }
+    } else if (legacyMeta && legacyMeta.layout) {
+      const composeIssue = await finishPoster(localFilePath, legacyMeta, projectLogoPath);
+      if (composeIssue) {
+        console.warn(`[image-sunburst] ${slotId} slide #${slideIdx} finishPoster warn: ${composeIssue}`);
+      }
+    } else {
+      const ctx = await loadSlideContext(seEmail, slotId, slideIdx, projectId);
+      await composeSlideFromQueue(ctx, slideIdx, localFilePath, projectId);
+    }
+
+    const telemetry = {
+      provider: best.res.provider,
+      model: best.res.model,
+      quality: best.res.quality,
+      usedReference: best.res.usedReference || null,
+      referenceBytes: best.res.referenceBytes || null,
+      latencyMs: best.res.latencyMs,
+      usage: best.res.usage || null,
+    };
+    const note = best.problems.length ? `QC catatan: ${best.problems.join(' | ').slice(0, 260)}` : null;
+
+    await sql`
+      UPDATE sales_os.media_render_queue
+      SET status = 'DONE',
+          local_url = ${`/api/se/media/${localFileName}`},
+          error = ${note},
+          render_meta = COALESCE(render_meta, '{}'::jsonb) || ${sql.json(telemetry as any)},
+          finished_at = NOW()
+      WHERE id = ${itemId}
+    `;
+    console.log(
+      `[image-sunburst] Saved ${localFileName} via ${best.res.model} (${best.res.latencyMs}ms${
+        best.res.usage?.estimatedCostUsd ? `, ~$${best.res.usage.estimatedCostUsd}` : ''
+      })`
+    );
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Gagal render gambar OpenRouter Sunburst';
+    await sql`
+      UPDATE sales_os.media_render_queue
+      SET status = 'FAILED', error = ${msg.slice(0, 400)}, finished_at = NOW()
+      WHERE id = ${itemId}
+    `;
+  } finally {
+    activeOpenRouterJobIds.delete(itemId);
+    await syncSlotFromQueue(seEmail, slotId, projectId);
+  }
+}
+
+async function dispatchOpenRouterImageQueue(): Promise<void> {
+  const cfg = getImageProviderConfig();
+  if (cfg.provider !== 'openrouter') return;
+  if (Date.now() < openrouterBackoffUntilMs) return;
+
+  const availableSlots = cfg.concurrency - activeOpenRouterJobIds.size;
+  if (availableSlots <= 0) return;
+
+  // Proteksi biaya: cek daily cap global jika dikonfigurasi (> 0)
+  if (cfg.dailyCapGlobal > 0) {
+    const todayDone = await getTodayOpenRouterImageCount();
+    if (todayDone >= cfg.dailyCapGlobal) {
+      console.warn(`[image-sunburst] Daily cap global tercapai (${todayDone}/${cfg.dailyCapGlobal}); antrean gambar ditahan.`);
+      return;
+    }
+  }
+
+  // Lepaskan job OpenRouter PROCESSING yang yatim (mis. server sempat restart di tengah request)
+  await sql`
+    UPDATE sales_os.media_render_queue
+    SET status = 'PENDING', hermes_job_id = NULL
+    WHERE media_type = 'image'
+      AND status = 'PROCESSING'
+      AND hermes_job_id LIKE 'openrouter:%'
+      AND started_at < NOW() - INTERVAL '4 minutes'
+  `.catch(() => {});
+
+  const allowedEmails = IMAGE_MEDIA_PAUSED ? IMAGE_ALLOWED_SE_EMAILS : [];
+  if (IMAGE_MEDIA_PAUSED && allowedEmails.length === 0) return;
+
+  const pendingImages = IMAGE_MEDIA_PAUSED
+    ? await sql`
+        SELECT * FROM sales_os.media_render_queue
+        WHERE media_type = 'image'
+          AND status = 'PENDING'
+          AND LOWER(se_email) IN ${sql(allowedEmails)}
+        ORDER BY priority ASC, created_at ASC, id ASC
+        LIMIT ${availableSlots}
+      `
+    : await sql`
+        SELECT * FROM sales_os.media_render_queue
+        WHERE media_type = 'image'
+          AND status = 'PENDING'
+        ORDER BY priority ASC, created_at ASC, id ASC
+        LIMIT ${availableSlots}
+      `;
+
+  for (const row of pendingImages) {
+    const id = Number(row.id);
+    if (activeOpenRouterJobIds.has(id)) continue;
+    const claimed = await sql`
+      UPDATE sales_os.media_render_queue
+      SET status = 'PROCESSING',
+          hermes_job_id = ${`openrouter:${id}`},
+          started_at = NOW()
+      WHERE id = ${id} AND status = 'PENDING'
+      RETURNING id
+    `;
+    if (claimed.length === 0) continue;
+    activeOpenRouterJobIds.add(id);
+    void renderOpenRouterQueueItem(row);
+  }
+}
+
 /**
  * STRICT 1-AT-A-TIME GLOBAL SEQUENTIAL DISPATCHER + COOLDOWN (12-18s)
  * Ensures only 1 job is ever active in Hermes VNC across all SEs & slots.
+ * Pada mode IMAGE_GENERATION_PROVIDER=openrouter, gambar diproses paralel via OpenRouter Sunburst
+ * sementara Hermes VNC hanya melayani video (jika aktif).
  */
 export async function pollActiveHermesJobs(): Promise<void> {
-  const activeSeEmails = getActiveScheduledSeEmails();
-  if (HERMES_MEDIA_PAUSED && activeSeEmails.length === 0) return;
+  const imgCfg = getImageProviderConfig();
   if (isQueueTickBusy) return;
   isQueueTickBusy = true;
   try {
     await fs.mkdir(MEDIA_OUTPUT_DIR, { recursive: true });
 
-    if (OPENROUTER_FREE_IMAGE_KEY) {
+    if (imgCfg.provider === 'openrouter') {
+      await dispatchOpenRouterImageQueue();
+    }
+
+    if (OPENROUTER_FREE_IMAGE_KEY && imgCfg.provider !== 'openrouter') {
       const localPending = await sql`
         SELECT * FROM sales_os.media_render_queue
         WHERE status = 'LOCAL_PENDING'
@@ -2299,12 +2632,28 @@ export async function pollActiveHermesJobs(): Promise<void> {
       return;
     }
 
-    const activeRows = await sql`
-      SELECT * FROM sales_os.media_render_queue
-      WHERE status = 'PROCESSING'
-      ORDER BY id ASC
-      LIMIT 1
-    `;
+    // Jika gambar memakai OpenRouter dan video dinonaktifkan atau Hermes sedang dijeda penuh, stop di sini.
+    const activeHermesEmails = HERMES_MEDIA_PAUSED
+      ? SE_EMAILS.filter((e) => HERMES_ALLOWED_SE_EMAILS.includes(e.toLowerCase()))
+      : SE_EMAILS;
+    if (imgCfg.provider === 'openrouter' && imgCfg.videoProvider === 'disabled') return;
+    if (HERMES_MEDIA_PAUSED && activeHermesEmails.length === 0) return;
+
+    const activeRows = imgCfg.provider === 'openrouter'
+      ? await sql`
+          SELECT * FROM sales_os.media_render_queue
+          WHERE status = 'PROCESSING'
+            AND media_type = 'video'
+          ORDER BY id ASC
+          LIMIT 1
+        `
+      : await sql`
+          SELECT * FROM sales_os.media_render_queue
+          WHERE status = 'PROCESSING'
+            AND (hermes_job_id IS NULL OR hermes_job_id NOT LIKE 'openrouter:%')
+          ORDER BY id ASC
+          LIMIT 1
+        `;
 
     if (activeRows.length > 0) {
       const item = activeRows[0];
@@ -2461,11 +2810,27 @@ export async function pollActiveHermesJobs(): Promise<void> {
     if (Date.now() < nextDispatchAllowedAtMs) return;
 
     // Satu slot tuntas dulu (tidak disela), lalu prioritas terjadwal, lalu urutan masuk.
-    // Saat HERMES_MEDIA_PAUSED=true dengan whitelist, hanya proses antrean milik akun whitelist!
-    const nextRows = HERMES_MEDIA_PAUSED
+    // Saat IMAGE_GENERATION_PROVIDER=openrouter, dispatcher Hermes hanya mengambil media_type='video'.
+    const nextRows = imgCfg.provider === 'openrouter'
+      ? HERMES_MEDIA_PAUSED
+        ? await sql`
+            SELECT * FROM sales_os.media_render_queue
+            WHERE status = 'PENDING' AND media_type = 'video' AND LOWER(se_email) IN ${sql(activeHermesEmails)}
+            ORDER BY (se_email = ${lastDispatchedSlot.seEmail} AND slot_id = ${lastDispatchedSlot.slotId}) DESC,
+                     priority ASC, created_at ASC, id ASC
+            LIMIT 1
+          `
+        : await sql`
+            SELECT * FROM sales_os.media_render_queue
+            WHERE status = 'PENDING' AND media_type = 'video'
+            ORDER BY (se_email = ${lastDispatchedSlot.seEmail} AND slot_id = ${lastDispatchedSlot.slotId}) DESC,
+                     priority ASC, created_at ASC, id ASC
+            LIMIT 1
+          `
+      : HERMES_MEDIA_PAUSED
       ? await sql`
           SELECT * FROM sales_os.media_render_queue
-          WHERE status = 'PENDING' AND LOWER(se_email) IN ${sql(activeSeEmails)}
+          WHERE status = 'PENDING' AND LOWER(se_email) IN ${sql(activeHermesEmails)}
           ORDER BY (se_email = ${lastDispatchedSlot.seEmail} AND slot_id = ${lastDispatchedSlot.slotId}) DESC,
                    priority ASC, created_at ASC, id ASC
           LIMIT 1
@@ -2571,12 +2936,17 @@ let schedulerStarted = false;
  * 2) Every 60s: enqueues today's scheduled slots when their WIB hour arrives
  */
 export function startContentMediaScheduler(): void {
+  const imgCfg = getImageProviderConfig();
   const activeSeEmails = getActiveScheduledSeEmails();
-  if (HERMES_MEDIA_PAUSED && activeSeEmails.length === 0) {
+  if (imgCfg.provider !== 'openrouter' && HERMES_MEDIA_PAUSED && activeSeEmails.length === 0) {
     console.log('[content-scheduler] Dijeda sementara (HERMES_MEDIA_PAUSED=true).');
     return;
   }
-  if (HERMES_MEDIA_PAUSED) {
+  if (imgCfg.provider === 'openrouter') {
+    console.log(
+      `[content-scheduler] Image provider aktif: OpenRouter (${imgCfg.primaryModel}, concurrency=${imgCfg.concurrency}, cap=${imgCfg.dailyCapGlobal}/hari) | Video: ${imgCfg.videoProvider}`
+    );
+  } else if (HERMES_MEDIA_PAUSED) {
     console.log(`[content-scheduler] Mode pengecualian aktif KHUSUS: ${activeSeEmails.join(', ')} (akun lain tetap dijeda).`);
   }
   if (schedulerStarted) return;
