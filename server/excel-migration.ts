@@ -52,6 +52,7 @@ export const TARGET_FIELDS: Record<MigrationTargetType, TargetFieldSpec[]> = {
     { key: 'unit_price_idr', label: 'Estimasi Harga (Rp)' },
     { key: 'payment_scheme', label: 'Skema Bayar (KPR/Cash)' },
     { key: 'owner_se_name', label: 'Nama Sales / SE PIC' },
+    { key: 'created_at', label: 'Tanggal Masuk Lead (Opsional)' },
     { key: 'sales_notes', label: 'Catatan Sales' },
   ],
   bookings: [
@@ -99,6 +100,7 @@ const FIELD_SYNONYMS: Record<MigrationTargetType, Record<string, string[]>> = {
     unit_price_idr: ['harga', 'budget', 'estimasi harga', 'nilai'],
     payment_scheme: ['skema', 'cara bayar', 'metode bayar', 'pembayaran', 'kpr/cash'],
     owner_se_name: ['sales', 'se', 'marketing', 'pic', 'agent', 'sales executive'],
+    created_at: ['tanggal masuk', 'tgl masuk', 'tanggal', 'tgl', 'date', 'created at', 'created_at', 'tanggal input'],
     sales_notes: ['catatan', 'notes', 'keterangan', 'follow up', 'followup'],
   },
   bookings: {
@@ -419,6 +421,8 @@ export async function commitExcelMigration(params: {
           }
           const stage = mapLeadStage(val(row, 'stage'));
           const unitPrice = parseIdrNumber(val(row, 'unit_price_idr'));
+          const rawCreatedDate = normalizeDateIso(val(row, 'created_at'));
+          const createdTimestamp = rawCreatedDate ? `${rawCreatedDate}T09:00:00+07:00` : null;
           const notes = [val(row, 'sales_notes'), params.historicalMode ? '[Migrasi Excel]' : '']
             .filter(Boolean)
             .join(' ');
@@ -429,7 +433,7 @@ export async function commitExcelMigration(params: {
               bant_b, bant_a, bant_n, bant_t, bant_total, grade,
               cluster_interest, unit_interest, unit_price_idr, payment_scheme,
               written_offer_sent, booking_fee_paid, dp_or_sp3k_verified,
-              sales_notes, next_action, lead_origin, lead_quality, is_in_pool, last_activity_at
+              sales_notes, next_action, lead_origin, lead_quality, is_in_pool, created_at, last_activity_at
             ) VALUES (
               ${params.tenantId}, ${owner.email}, ${owner.name}, ${fullName}, ${phoneWa},
               ${val(row, 'domicile') || '-'}, ${val(row, 'source') || 'Migrasi Excel'}, ${'EXCEL-MIG'},
@@ -441,7 +445,9 @@ export async function commitExcelMigration(params: {
               ${['BOOKING', 'DP_KPR_PROCESS', 'PPJB_AKAD'].includes(stage)},
               ${['DP_KPR_PROCESS', 'PPJB_AKAD'].includes(stage)},
               ${notes || 'Impor data Excel'}, ${'Tindak lanjut hasil migrasi'},
-              ${'MANUAL'}, ${'WARM'}, ${false}, NOW()
+              ${'MANUAL'}, ${'WARM'}, ${false},
+              COALESCE(${createdTimestamp}::timestamptz, NOW()),
+              COALESCE(${createdTimestamp}::timestamptz, NOW())
             )
             ON CONFLICT (tenant_id, owner_se_email, phone_wa) DO UPDATE SET
               full_name = EXCLUDED.full_name,
@@ -452,7 +458,8 @@ export async function commitExcelMigration(params: {
               unit_price_idr = CASE WHEN EXCLUDED.unit_price_idr > 0 THEN EXCLUDED.unit_price_idr ELSE sales_os.pipeline_leads.unit_price_idr END,
               payment_scheme = EXCLUDED.payment_scheme,
               sales_notes = EXCLUDED.sales_notes,
-              last_activity_at = NOW()
+              created_at = CASE WHEN ${createdTimestamp}::timestamptz IS NOT NULL THEN ${createdTimestamp}::timestamptz ELSE sales_os.pipeline_leads.created_at END,
+              last_activity_at = COALESCE(${createdTimestamp}::timestamptz, NOW())
           `;
           if (existing.length > 0) updated++;
           else inserted++;

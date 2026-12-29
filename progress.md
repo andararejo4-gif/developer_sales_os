@@ -3,6 +3,13 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-524 | 2026-12-29 | Isolasi Periode Laporan Dashboard & Pipeline + Simpan Tanggal Masuk Import Excel
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS, menunggu validasi UAT user)
+- Ubah: `server/excel-migration.ts` (tambah field `created_at` pada `TARGET_FIELDS.leads` & `FIELD_SYNONYMS.leads`, simpan tanggal masuk historis dari Excel ke `created_at` & `last_activity_at` alih-alih `NOW()`); `server/index.ts` (`/api/sm/daily-report` & `/api/se/daily-report` kembali filter `created_at`/`last_activity_at` dalam `startDate..endDate` agar data November tidak bocor ke Desember); `server/lead-followups.ts` (`buildSeLeadFollowupReport` filter `VALID` & periode `startDate..endDate` agar cocok dengan Dashboard SM); `src/components/SmDailyReportPanel.tsx`, `src/components/SeDailyReportDetailPanel.tsx`, `src/lib/exporters/daily-report-exporter.ts` (rapikan label tanpa badge `Database / Import` lintas bulan)
+- Verifikasi: `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit` & `vite build` lulus (`SmDailyReportPanel-DuV8tKAH.js`, `index-wMZn5DWd.js`); deploy VPS + PM2 `online` (PID `39009`), `/api/health` 200, `/` 200, aset baru 200
+- Berikutnya: user hard-refresh browser (`Ctrl+Shift+R`) dan validasi UAT laporan Bulanan Desember vs November di Dashboard SM & Pipeline Export
+
 ## P-523 | 2026-12-29 | Perbaiki Filter SE Terpilih (Pilih SE) pada Export PDF/Excel Laporan SM
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS, menunggu validasi UAT user)
