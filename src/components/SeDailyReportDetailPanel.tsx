@@ -15,6 +15,9 @@ import {
   exportSmDailyReportExcel,
   exportSmDailyReportPdf,
   type SeScorecardSummary,
+  type SmFollowupComplianceKpi,
+  type SmPipelineStatusRecapGroup,
+  type SmTargetAchievementSummary,
   type SmTeamSeReportRow,
 } from '../lib/exporters/daily-report-exporter';
 import { ManualDailyActivityBox } from './ManualDailyActivityBox';
@@ -23,7 +26,18 @@ interface SeDailyReportResponse {
   ok: boolean;
   startDate: string;
   endDate: string;
+  periodKey?: 'harian' | 'minggu' | 'bulan';
   date: string;
+  targetsConfig?: {
+    dailyLeadTarget: number;
+    weeklyWorkingDays: number;
+    monthlyWorkingDays: number;
+    weeklyLeadTarget: number;
+    monthlyLeadTarget: number;
+  };
+  teamTargetAchievement?: SmTargetAchievementSummary;
+  teamFollowupKpi?: SmFollowupComplianceKpi;
+  statusRecap?: SmPipelineStatusRecapGroup[];
   teamTotals: {
     totalSe: number;
     checkedInCount: number;
@@ -33,6 +47,9 @@ interface SeDailyReportResponse {
     totalContentPosted: number;
     totalLeadsToday: number;
     totalBookingsToday: number;
+    totalClosing?: number;
+    totalOverdueFollowups?: number;
+    totalAccumulatedDeficit?: number;
   };
   seReports: SmTeamSeReportRow[];
 }
@@ -173,6 +190,11 @@ export const SeDailyReportDetailPanel: React.FC<{
       dateLabel: data.date,
       smActivities: [],
       teamTotals: data.teamTotals,
+      periodKey: data.periodKey,
+      targetsConfig: data.targetsConfig,
+      teamTargetAchievement: data.teamTargetAchievement,
+      teamFollowupKpi: data.teamFollowupKpi,
+      statusRecap: data.statusRecap,
       seReports: data.seReports,
       scorecardSummary,
     };
@@ -352,18 +374,30 @@ export const SeDailyReportDetailPanel: React.FC<{
             </div>
             <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
               <span className="text-[11px] text-warmmuted flex items-center gap-1">
-                <PhoneCall className="size-3 text-espresso" /> Canvassing &amp; Konten
+                <PhoneCall className="size-3 text-espresso" /> Kepatuhan Follow-up
               </span>
-              <span className="text-lg font-extrabold text-espresso mt-0.5 block">
-                {myReport.canvassingContacts} Canv · {myReport.contentPosted} Konten
+              <span className="text-lg font-extrabold text-espresso mt-0.5 block tabular-nums">
+                {myReport.followupKpi?.compliancePercent !== null && myReport.followupKpi?.compliancePercent !== undefined
+                  ? `${myReport.followupKpi.compliancePercent}%`
+                  : '—'}
+              </span>
+              <span className="text-[10px] text-warmmuted block">
+                {myReport.followupKpi
+                  ? `${myReport.followupKpi.onTimeCount}/${myReport.followupKpi.totalDueCount} tepat waktu · ${myReport.overdueFollowups?.length ?? 0} Perlu Ditangani`
+                  : 'Belum ada jadwal'}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
               <span className="text-[11px] text-warmmuted flex items-center gap-1">
-                <Users className="size-3 text-olive" /> Lead &amp; Booking
+                <Users className="size-3 text-olive" /> Target Lead &amp; Closing
               </span>
-              <span className="text-lg font-extrabold text-olive mt-0.5 block">
-                {myReport.leadsToday} Lead · {myReport.bookingsCount} Booking
+              <span className="text-lg font-extrabold text-olive mt-0.5 block tabular-nums">
+                {myReport.targetAchievement
+                  ? `${myReport.targetAchievement.actual}/${myReport.targetAchievement.target} (${myReport.targetAchievement.percentage}%)`
+                  : `${myReport.leadsToday} Lead`}
+              </span>
+              <span className="text-[10px] text-warmmuted block">
+                Akum. kurang bln: {myReport.monthlyCarryOver?.accumulatedDeficit ?? 0} · {myReport.bookingsCount} Book / {myReport.closingCount ?? 0} Closing
               </span>
             </div>
           </div>
@@ -444,10 +478,13 @@ export const SeDailyReportDetailPanel: React.FC<{
                   {leads.map((ld, idx) => (
                     <li key={ld.id || idx} className="bg-white rounded-lg border border-warmborder/60 p-2">
                       <div className="font-bold text-espresso">
-                        {ld.fullName} <span className="text-olive">({ld.stage})</span>
+                        {ld.fullName} · <span className="text-olive">Pipeline: {ld.stage}</span>
                       </div>
                       <div className="text-[11px] text-warmmuted">
-                        {ld.unitInterest} · {ld.source} · BANT {ld.bantTotal}
+                        Tgl Masuk: {ld.createdAt ? new Date(ld.createdAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'} · Sumber: {ld.source} · BANT {ld.bantTotal}
+                      </div>
+                      <div className="text-[11px] text-warmmuted">
+                        Riwayat status: {(ld.stageHistory?.length || 0) === 0 ? 'Tidak tercatat' : ld.stageHistory!.map((h) => `${h.fromStage || 'MASUK'}→${h.toStage}`).join(', ')}
                       </div>
                       <div className="text-[11px] text-warmmuted">
                         {ld.phone || '-'} · {ld.address || '-'} · {ld.paymentScheme || '-'}

@@ -392,6 +392,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
   const [stagePickerLead, setStagePickerLead] = useState<PipelineLeadRecord | null>(null);
   const [visibleLeadCount, setVisibleLeadCount] = useState(20);
   const [projects, setProjects] = useState<Array<{ project_id: string; project_name: string }>>([]);
+  const [dailyLeadTarget, setDailyLeadTarget] = useState<number>(8);
 
   // Form Ingest Pesan WA Masuk
   const [showWaIngestModal, setShowWaIngestModal] = useState(false);
@@ -459,6 +460,14 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             (p: { project_id?: string }) => p.project_id && p.project_id !== 'belum-ditentukan'
           )
         );
+      })
+      .catch(() => {});
+    fetch('/api/tenant/sales-targets', { headers: apiHeaders })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!cancelled && data?.config?.dailyLeadTarget) {
+          setDailyLeadTarget(Number(data.config.dailyLeadTarget) || 8);
+        }
       })
       .catch(() => {});
     return () => {
@@ -1142,7 +1151,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         <div className="bg-white border border-warmborder rounded-2xl p-4">
           <p className="text-xs text-warmmuted">Lead Valid Tercatat</p>
           <p className="text-2xl font-extrabold text-espresso tabular-nums mt-1">
-            {validCount} <span className="text-xs font-normal text-warmmuted">/ 8 Harian</span>
+            {validCount} <span className="text-xs font-normal text-warmmuted">/ {dailyLeadTarget} Harian</span>
           </p>
         </div>
         <div className="bg-white border border-warmborder rounded-2xl p-4">

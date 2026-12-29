@@ -22,6 +22,7 @@ export type SeNotifTarget = 'lapangan' | 'pipeline' | 'kalender' | 'rute' | 'exp
 
 export interface SeNotificationExtra {
   leadsTodayValidCount?: number;
+  leadsDailyTarget?: number;
   needsCompletionLeadsCount?: number;
   waConnectionStatus?: string;
   totpEnabled?: boolean;
@@ -84,6 +85,7 @@ export function buildSeRealtimeNotifications(
   const routeTotal = Number(quickStatus.routeTotalCount ?? 0);
   const hasSavedReport = Boolean(quickStatus.reportSavedAt);
   const leadsToday = Number(extra?.leadsTodayValidCount ?? 0);
+  const leadsDailyTarget = Math.max(1, Number(extra?.leadsDailyTarget ?? 8));
   const needsCompletion = Number(extra?.needsCompletionLeadsCount ?? 0);
   const waStatus = extra?.waConnectionStatus || 'DISCONNECTED';
 
@@ -293,17 +295,17 @@ export function buildSeRealtimeNotifications(
     });
   }
 
-  // 8. Target Lead Valid Harian (8 Lead/hari)
-  if (leadsToday < 8) {
+  // 8. Target Lead Valid Harian (dinamis dari pengaturan DB, default 8 Lead/hari)
+  if (leadsToday < leadsDailyTarget) {
     list.push({
       id: 'daily-lead-target',
-      title: `Target Lead Harian (${leadsToday}/8 Lead)`,
+      title: `Target Lead Harian (${leadsToday}/${leadsDailyTarget} Lead)`,
       badge: 'Target Harian',
       tone: 'espresso',
-      summary: `Capaian lead valid hari ini baru ${leadsToday} dari target minimal 8 lead sesuai Playbook.`,
+      summary: `Capaian lead valid hari ini baru ${leadsToday} dari target minimal ${leadsDailyTarget} lead sesuai pengaturan tim.`,
       details: [
         { label: 'Lead Valid Hari Ini', value: `${leadsToday} prospek` },
-        { label: 'Target Playbook', value: '8 lead valid / hari' },
+        { label: 'Target Harian', value: `${leadsDailyTarget} lead valid / hari` },
       ],
       recommendations: [
         'Input prospek hasil canvassing/referral/iklan di menu Input Lead Baru.',

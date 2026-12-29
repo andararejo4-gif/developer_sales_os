@@ -377,6 +377,17 @@ export interface SmSeLeadUpdate {
   createdAt: string;
 }
 
+export interface SmSeLeadStageHistory {
+  id: string;
+  leadId: string;
+  fromStage: string | null;
+  toStage: string;
+  changedByEmail: string;
+  changedByName: string;
+  note: string;
+  changedAt: string;
+}
+
 export interface SmSeLeadFollowup {
   id?: string;
   leadId?: string;
@@ -386,10 +397,70 @@ export interface SmSeLeadFollowup {
   responseText: string;
   nextPlan: string;
   nextFollowupDate: string;
+  scheduledDate?: string | null;
+  completedAt?: string | null;
   createdAt: string;
   recordedBy?: string;
   ownerSeName?: string;
   ownerSeEmail?: string;
+}
+
+export interface SmSeOverdueFollowup {
+  leadId: string;
+  fullName: string;
+  phone: string;
+  stage: string;
+  source: string;
+  nextAction: string;
+  scheduledDate: string;
+  daysOverdue: number;
+  statusBadge: 'Perlu Ditangani';
+  ownerEmail: string;
+  ownerName: string;
+}
+
+export interface SmPipelineStatusRecapGroup {
+  key: 'NEW' | 'PROSPEK' | 'HOT_PROSPEK' | 'CLOSING' | 'DROP';
+  label: string;
+  count: number;
+  leads: Array<{
+    id: string;
+    fullName: string;
+    phone: string;
+    source: string;
+    stage: string;
+    createdAt: string;
+    notes: string;
+    ownerEmail: string;
+    ownerName: string;
+  }>;
+}
+
+export interface SmTargetAchievementSummary {
+  target: number;
+  actual: number;
+  diff: number;
+  deficit: number;
+  percentage: number;
+}
+
+export interface SmFollowupComplianceKpi {
+  onTimeCount: number;
+  lateCount: number;
+  missedOpenCount: number;
+  totalDueCount: number;
+  compliancePercent: number | null;
+}
+
+export interface SmMonthlyCarryOver {
+  monthStartDate: string;
+  asOfDate: string;
+  workingDaysElapsed: number;
+  baseMonthTargetToDate: number;
+  actualMonthToDate: number;
+  deficitBeforeToday: number;
+  accumulatedDeficit: number;
+  effectiveDailyTargetToday: number;
 }
 
 export interface SmSeDetailLead {
@@ -418,6 +489,7 @@ export interface SmSeDetailLead {
   nextAction?: string;
   nextActionDate?: string;
   updates?: SmSeLeadUpdate[];
+  stageHistory?: SmSeLeadStageHistory[];
   followups?: SmSeLeadFollowup[];
 }
 
@@ -461,6 +533,7 @@ export interface SmSeDetailPayload {
     note: string;
     createdAt: string;
   }>;
+  stageMovements?: Array<SmSeLeadStageHistory & { leadName?: string }>;
 }
 
 export interface SmTeamSeReportRow {
@@ -481,6 +554,14 @@ export interface SmTeamSeReportRow {
   qualifiedCount?: number;
   visitsCount?: number;
   bookingsCount: number;
+  closingCount?: number;
+  targetAchievement?: SmTargetAchievementSummary;
+  monthlyCarryOver?: SmMonthlyCarryOver;
+  followupKpi?: SmFollowupComplianceKpi;
+  overdueFollowups?: SmSeOverdueFollowup[];
+  dueTodayFollowups?: SmSeOverdueFollowup[];
+  statusRecap?: SmPipelineStatusRecapGroup[];
+  stageMovementsCount?: number;
   hambatanBantuan: string;
   scorecardPoin?: number;
   scorecardKategori?: string;
@@ -536,7 +617,28 @@ export interface SmDailyReportExportParams {
     totalContentPosted: number;
     totalLeadsToday: number;
     totalBookingsToday: number;
+    totalClosing?: number;
+    totalOverdueFollowups?: number;
+    totalAccumulatedDeficit?: number;
   };
+  periodKey?: 'harian' | 'minggu' | 'bulan';
+  targetsConfig?: {
+    dailyLeadTarget: number;
+    weeklyWorkingDays: number;
+    monthlyWorkingDays: number;
+    weeklyLeadTarget: number;
+    monthlyLeadTarget: number;
+  };
+  teamTargetAchievement?: SmTargetAchievementSummary;
+  teamFollowupKpi?: SmFollowupComplianceKpi;
+  statusRecap?: SmPipelineStatusRecapGroup[];
+  overdueFollowupsBySe?: Array<{
+    seName: string;
+    seEmail: string;
+    staffCode?: string;
+    overdueCount: number;
+    items: SmSeOverdueFollowup[];
+  }>;
   seReports: SmTeamSeReportRow[];
   scorecardSummary?: SeScorecardSummary;
   ownLeads?: SmSeDetailLead[];
@@ -941,21 +1043,33 @@ export function exportSmDailyReportExcel(params: SmDailyReportExportParams): voi
 
 export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void {
   const isSeOnly = params.reportMode === 'se';
+  const periodKey = params.periodKey || params.seReports[0]?.kpiPeriod || 'harian';
+  const periodTitle =
+    periodKey === 'bulan' ? 'BULANAN' : periodKey === 'minggu' ? 'MINGGUAN' : 'HARIAN';
+  const todayWibIso = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Jakarta' });
   const seRowsHtml = params.seReports
-    .map(
-      (r, idx) => `
+    .map((r, idx) => {
+      const ta = r.targetAchievement;
+      const targetStr = ta ? `${ta.actual}/${ta.target} (${ta.percentage}%)` : `${r.leadsToday}`;
+      const diffStr = ta ? (ta.diff >= 0 ? `+${ta.diff}` : `${ta.diff}`) : '-';
+      const carryDef = r.monthlyCarryOver?.accumulatedDeficit ?? 0;
+      const fuPct =
+        r.followupKpi?.compliancePercent !== null && r.followupKpi?.compliancePercent !== undefined
+          ? `${r.followupKpi.compliancePercent}% (${r.followupKpi.onTimeCount}/${r.followupKpi.totalDueCount})`
+          : 'Belum ada jadwal';
+      const overdueCount = r.overdueFollowups?.length ?? 0;
+      return `
       <tr>
         <td style="text-align:center;font-weight:700;">${idx + 1}</td>
         <td><strong>${escapeHtml(r.seName)}</strong><br/><span style="font-size:7pt;color:#64748B;">${escapeHtml(r.seEmail)}</span></td>
         <td style="text-align:center;">${r.checkInAt ? escapeHtml(new Date(r.checkInAt).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })) + ' WIB' : '<span style="color:#B91C1C;">Belum</span>'}</td>
         <td><strong>${escapeHtml(r.gpsCount)} titik</strong><br/><span style="font-size:7pt;color:#475569;">${escapeHtml(r.latestLocation || '-')}</span></td>
-        <td style="text-align:center;font-weight:700;">${escapeHtml(r.callCount)}</td>
-        <td style="text-align:center;">${escapeHtml(r.canvassingContacts)}</td>
-        <td style="text-align:center;">${escapeHtml(r.contentPosted)}</td>
-        <td style="text-align:center;font-weight:700;color:#0F8B5D;">${escapeHtml(r.leadsToday)}</td>
-        <td style="text-align:center;font-weight:700;color:#112236;">${escapeHtml(r.bookingsCount)}</td>
-      </tr>`
-    )
+        <td style="text-align:center;font-weight:700;">${escapeHtml(r.callCount)} / ${escapeHtml(r.canvassingContacts)}</td>
+        <td style="text-align:center;font-weight:700;color:#0F8B5D;">${escapeHtml(targetStr)}<br/><span style="font-size:6.8pt;color:#475569;">Selisih: ${escapeHtml(diffStr)} · Akum. kurang: ${escapeHtml(carryDef)}</span></td>
+        <td style="text-align:center;">${escapeHtml(fuPct)}${overdueCount > 0 ? `<br/><span style="color:#B91C1C;font-weight:700;">${overdueCount} Perlu Ditangani</span>` : ''}</td>
+        <td style="text-align:center;font-weight:700;color:#112236;">${escapeHtml(r.bookingsCount)} / ${escapeHtml(r.closingCount ?? 0)}</td>
+      </tr>`;
+    })
     .join('');
 
   const smRowsHtml =
@@ -1026,31 +1140,63 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
 
       const leadsHtml =
         leads.length === 0
-          ? '<tr><td colspan="6" style="text-align:center;color:#64748B;">Belum ada prospek/lead pada periode ini.</td></tr>'
+          ? '<tr><td colspan="7" style="text-align:center;color:#64748B;">Belum ada prospek/lead pada periode ini.</td></tr>'
           : leads
               .map((ld) => {
                 const ownerLabel = dashText(
                   `${ld.ownerRole || 'SE'}${ld.staffCode ? ` ${ld.staffCode}` : ''} ${ld.ownerName || ld.ownerEmail || r.seName}`
                 );
-                const updates = (ld.updates || [])
-                  .map((u) => `[${escapeHtml(formatShortWib(u.createdAt))}] ${escapeHtml(u.summary)}`)
-                  .join('<br/>');
+                const stageHist = ld.stageHistory || [];
+                const stageHistHtml =
+                  stageHist.length === 0
+                    ? '<span style="color:#64748B;">Riwayat status: Tidak tercatat</span>'
+                    : stageHist
+                        .map(
+                          (h) =>
+                            `[${escapeHtml(formatShortWib(h.changedAt))}] ${escapeHtml(h.fromStage || 'MASUK')} → ${escapeHtml(h.toStage)} (${escapeHtml(h.changedByName || h.changedByEmail || '-')})${h.note ? `: ${escapeHtml(h.note)}` : ''}`
+                        )
+                        .join('<br/>');
                 const followupHtml = formatLeadFollowups(ld)
                   .split('\n')
                   .filter(Boolean)
                   .map((line) => escapeHtml(line))
                   .join('<br/>');
+                const isOverdue =
+                  Boolean(ld.nextActionDate) &&
+                  String(ld.nextActionDate).slice(0, 10) < todayWibIso &&
+                  !['PPJB_AKAD', 'CLOSED_LOST'].includes(String(ld.stage || '').toUpperCase());
                 return `
           <tr>
-            <td><strong>${escapeHtml(ld.fullName)}</strong><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.phone))} · ${escapeHtml(dashText(ld.address))}</span></td>
+            <td style="white-space:nowrap;">${escapeHtml(formatShortWib(ld.createdAt))}</td>
+            <td><strong>${escapeHtml(ld.fullName)}</strong><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.phone))} · ${escapeHtml(dashText(ld.address))}</span><br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(ownerLabel)} · ${escapeHtml(dashText(ld.projectName || ld.projectId))}</span></td>
             <td>${escapeHtml(dashText(ld.unitInterest))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.paymentScheme))}</span></td>
-            <td>${escapeHtml(dashText(ld.source))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.stage))} · BANT ${escapeHtml(ld.bantTotal)}</span></td>
-            <td>${escapeHtml(ownerLabel)}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.projectName || ld.projectId))}</span></td>
-            <td>${escapeHtml(dashText(ld.notes))}${updates ? `<br/><span style="font-size:6.8pt;color:#475569;">${updates}</span>` : ''}${followupHtml ? `<br/><span style="font-size:6.8pt;color:#0F3D2E;">${followupHtml}</span>` : ''}</td>
-            <td>${escapeHtml(dashText(ld.nextAction))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.nextActionDate))}</span></td>
+            <td>${escapeHtml(dashText(ld.source))}</td>
+            <td><strong>${escapeHtml(dashText(ld.stage))}</strong><br/><span style="font-size:6.8pt;color:#475569;">BANT ${escapeHtml(ld.bantTotal)}</span></td>
+            <td>${escapeHtml(dashText(ld.notes))}<br/><span style="font-size:6.8pt;color:#1E293B;">${stageHistHtml}</span>${followupHtml ? `<br/><span style="font-size:6.8pt;color:#0F3D2E;">${followupHtml}</span>` : ''}</td>
+            <td>${escapeHtml(dashText(ld.nextAction))}<br/><span style="font-size:6.8pt;color:#475569;">${escapeHtml(dashText(ld.nextActionDate))}</span>${isOverdue ? '<br/><span style="color:#B91C1C;font-weight:700;">Perlu Ditangani</span>' : ''}</td>
           </tr>`;
               })
               .join('');
+
+      const seRecap = r.statusRecap || [];
+      const seRecapHtml =
+        seRecap.length === 0
+          ? ''
+          : `<div style="font-size:7.4pt;font-weight:700;color:#475569;margin:6px 0 4px 0;">Rekap Pengelompokan Status Pipeline (${escapeHtml(r.seName)})</div>
+        <table>
+          <thead><tr><th style="width:105px;">Status</th><th style="width:55px;text-align:center;">Jumlah</th><th>Daftar Lead &amp; Keterangan</th></tr></thead>
+          <tbody>${seRecap
+            .map((grp) => {
+              const listText =
+                grp.leads.length === 0
+                  ? '<span style="color:#64748B;">Tidak ada lead</span>'
+                  : grp.leads
+                      .map((item) => `<strong>${escapeHtml(item.fullName)}</strong> (${escapeHtml(item.source)})${item.notes ? ` — ${escapeHtml(item.notes.slice(0, 80))}` : ''}`)
+                      .join('<br/>');
+              return `<tr><td><strong>${escapeHtml(grp.label)}</strong></td><td style="text-align:center;font-weight:700;">${grp.count}</td><td>${listText}</td></tr>`;
+            })
+            .join('')}</tbody>
+        </table>`;
 
       const manuals = r.details?.manualActivities || [];
       const manualsHtml =
@@ -1101,9 +1247,10 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
         </table>
         <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">C. Daftar Prospek / Lead Ditangani (${leads.length})</div>
         <table>
-          <thead><tr><th>Prospek, Telepon &amp; Alamat</th><th>Unit &amp; Pembayaran</th><th>Sumber &amp; Pipeline</th><th>Pemilik &amp; Proyek</th><th>Catatan &amp; Update</th><th>Rencana Tindak Lanjut</th></tr></thead>
+          <thead><tr><th>Tanggal Masuk</th><th>Prospek &amp; Pemilik</th><th>Unit &amp; Pembayaran</th><th>Sumber</th><th>Pipeline</th><th>Catatan &amp; Riwayat Status</th><th>Rencana Tindak Lanjut</th></tr></thead>
           <tbody>${leadsHtml}</tbody>
         </table>
+        ${seRecapHtml}
         <div style="font-size:7.4pt;font-weight:700;color:#475569;margin:4px 0;">D. Catatan Aktivitas Harian Kantor / Non-Lead</div>
         <table>
           <thead><tr><th>Tanggal</th><th>Kategori</th><th>Uraian Kegiatan</th></tr></thead>
@@ -1182,7 +1329,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
 <body>
   <div class="hero-banner">
     <div class="hero-kicker">ANDARA GROUP • DIVISI SALES &amp; MARKETING &nbsp;|&nbsp; ${isSeOnly ? 'LAPORAN HARIAN SALES EXECUTIVE' : 'LAPORAN RESMI DIREKSI'}</div>
-    <h1 class="hero-title">${isSeOnly ? 'LAPORAN HARIAN SALES EXECUTIVE (DETAIL AKTIVITAS)' : 'LAPORAN HARIAN SALES MANAGER &amp; TIM SE'}</h1>
+    <h1 class="hero-title">${isSeOnly ? `LAPORAN ${periodTitle} SALES EXECUTIVE (DETAIL AKTIVITAS)` : `LAPORAN ${periodTitle} SALES MANAGER &amp; TIM SE`}</h1>
     <p class="hero-sub">${escapeHtml(params.projectName)} · ${isSeOnly ? 'Absensi, GPS, Titik Koordinat, Bukti Foto, Call, Canvassing, Konten &amp; Pipeline SE' : 'Agregasi Aktivitas SM, Absensi, GPS, Call, Canvassing, Konten &amp; Pipeline SE'}</p>
   </div>
   <div class="meta-strip">
@@ -1192,13 +1339,48 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
     <div><div class="meta-label">${isSeOnly ? 'ABSENSI &amp; GPS' : 'TIM SE AKTIF'}</div><div class="meta-val">${isSeOnly ? `${escapeHtml(params.teamTotals.totalGpsLogs)} GPS • ${escapeHtml(params.teamTotals.totalCalls)} Call` : `${escapeHtml(params.teamTotals.checkedInCount)} / ${escapeHtml(params.teamTotals.totalSe)} Hadir`}</div></div>
     <div><div class="meta-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'LEAD &amp; BOOKING TIM'}</div><div class="meta-val">${escapeHtml(params.teamTotals.totalLeadsToday)} Lead • ${escapeHtml(params.teamTotals.totalBookingsToday)} Booking</div></div>
   </div>
-  <div class="sec-header"><span class="sec-num">01</span><span class="sec-title">${isSeOnly ? 'RINGKASAN KINERJA HARIAN SE' : 'RINGKASAN KINERJA TIM (SM + SELURUH SE)'}</span></div>
+  <div class="sec-header"><span class="sec-num">01</span><span class="sec-title">${isSeOnly ? `RINGKASAN KINERJA ${periodTitle} SE` : `RINGKASAN KINERJA ${periodTitle} TIM (SM + SELURUH SE)`}</span></div>
   <div class="kpi-grid">
-    <div class="kpi-card"><div class="kpi-label">ABSENSI SE</div><div class="kpi-val">${escapeHtml(params.teamTotals.checkedInCount)} / ${escapeHtml(params.teamTotals.totalSe)}</div><div class="kpi-sub">Check-In tervalidasi</div></div>
-    <div class="kpi-card gold"><div class="kpi-label">TITIK GPS &amp; CALL</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalGpsLogs)} / ${escapeHtml(params.teamTotals.totalCalls)}</div><div class="kpi-sub">${escapeHtml(params.teamTotals.totalGpsLogs)} GPS • ${escapeHtml(params.teamTotals.totalCalls)} Call</div></div>
+    <div class="kpi-card"><div class="kpi-label">CAPAIAN TARGET LEAD</div><div class="kpi-val">${escapeHtml(params.teamTargetAchievement ? `${params.teamTargetAchievement.actual}/${params.teamTargetAchievement.target}` : `${params.teamTotals.totalLeadsToday}`)}</div><div class="kpi-sub">${escapeHtml(params.teamTargetAchievement ? `${params.teamTargetAchievement.percentage}% · Selisih ${params.teamTargetAchievement.diff >= 0 ? `+${params.teamTargetAchievement.diff}` : params.teamTargetAchievement.diff} · Akum. kurang ${params.teamTotals.totalAccumulatedDeficit ?? 0}` : 'Target vs Realisasi')}</div></div>
+    <div class="kpi-card gold"><div class="kpi-label">KEPATUHAN FOLLOW-UP</div><div class="kpi-val">${escapeHtml(params.teamFollowupKpi?.compliancePercent !== null && params.teamFollowupKpi?.compliancePercent !== undefined ? `${params.teamFollowupKpi.compliancePercent}%` : '—')}</div><div class="kpi-sub">${escapeHtml(params.teamFollowupKpi ? `${params.teamFollowupKpi.onTimeCount}/${params.teamFollowupKpi.totalDueCount} tepat waktu · ${params.teamTotals.totalOverdueFollowups ?? 0} Perlu Ditangani` : 'Belum ada jadwal jatuh tempo')}</div></div>
     <div class="kpi-card blue"><div class="kpi-label">CANVASSING &amp; KONTEN</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalCanvassing)} / ${escapeHtml(params.teamTotals.totalContentPosted)}</div><div class="kpi-sub">Kontak lapangan &amp; posting</div></div>
-    <div class="kpi-card green"><div class="kpi-label">${isSeOnly ? 'LEAD &amp; BOOKING' : 'AKTIVITAS SM'}</div><div class="kpi-val">${isSeOnly ? `${escapeHtml(params.teamTotals.totalLeadsToday)} / ${escapeHtml(params.teamTotals.totalBookingsToday)}` : `${params.smActivities.length} Aksi`}</div><div class="kpi-sub">${isSeOnly ? 'Prospek &amp; booking tercatat' : 'Supervisi, approval &amp; kontrol'}</div></div>
+    <div class="kpi-card green"><div class="kpi-label">BOOKING &amp; CLOSING</div><div class="kpi-val">${escapeHtml(params.teamTotals.totalBookingsToday)} / ${escapeHtml(params.teamTotals.totalClosing ?? 0)}</div><div class="kpi-sub">${escapeHtml(params.teamTotals.checkedInCount)}/${escapeHtml(params.teamTotals.totalSe)} SE hadir · ${escapeHtml(params.teamTotals.totalCalls)} Call</div></div>
   </div>
+  ${
+    !isSeOnly && (params.overdueFollowupsBySe?.length || 0) > 0
+      ? `<div class="sec-header"><span class="sec-num">01B</span><span class="sec-title">FOLLOW-UP TERLEWAT PER SE (PERLU DITANGANI)</span></div>
+  <table>
+    <thead><tr><th>Sales Executive</th><th>Prospek</th><th>Jadwal</th><th>Terlewat</th><th>Status</th><th>Rencana</th></tr></thead>
+    <tbody>${(params.overdueFollowupsBySe || [])
+      .flatMap((grp) =>
+        grp.items.map(
+          (item) => `<tr><td><strong>${escapeHtml(grp.seName)}</strong></td><td>${escapeHtml(item.fullName)} (${escapeHtml(item.phone || '-')})</td><td>${escapeHtml(item.scheduledDate)}</td><td>${escapeHtml(item.daysOverdue)} hari</td><td style="color:#B91C1C;font-weight:700;">${escapeHtml(item.statusBadge)}</td><td>${escapeHtml(item.nextAction || '-')}</td></tr>`
+        )
+      )
+      .join('')}</tbody>
+  </table>`
+      : ''
+  }
+  ${
+    (params.statusRecap?.length || 0) > 0
+      ? `<div class="sec-header"><span class="sec-num">01C</span><span class="sec-title">REKAP PENGELOMPOKAN STATUS PIPELINE</span></div>
+  <table>
+    <thead><tr><th style="width:120px;">Status Pipeline</th><th style="width:70px;text-align:center;">Jumlah</th><th>Daftar Lead &amp; Keterangan</th></tr></thead>
+    <tbody>${(params.statusRecap || [])
+      .map(
+        (grp) =>
+          `<tr><td><strong>${escapeHtml(grp.label)}</strong></td><td style="text-align:center;font-weight:700;">${grp.count}</td><td>${
+            grp.leads.length === 0
+              ? '<span style="color:#64748B;">Tidak ada lead</span>'
+              : grp.leads
+                  .map((l) => `<strong>${escapeHtml(l.fullName)}</strong> (${escapeHtml(l.ownerName || l.ownerEmail)} · ${escapeHtml(l.source)})`)
+                  .join('<br/>')
+          }</td></tr>`
+      )
+      .join('')}</tbody>
+  </table>`
+      : ''
+  }
   ${
     isSeOnly && params.scorecardSummary
       ? renderScorecardRowsHtml(
@@ -1209,7 +1391,7 @@ export function exportSmDailyReportPdf(params: SmDailyReportExportParams): void 
   }
   <div class="sec-header"><span class="sec-num">02</span><span class="sec-title">${isSeOnly ? 'REKAPITULASI CAPAIAN SALES EXECUTIVE' : 'REKAPITULASI AKTIVITAS SELURUH SE DI BAWAH SM'}</span></div>
   <table>
-    <thead><tr><th>No</th><th>Sales Executive</th><th>Absen</th><th>GPS &amp; Lokasi</th><th>Call</th><th>Canv.</th><th>Konten</th><th>Lead</th><th>Booking</th></tr></thead>
+    <thead><tr><th>No</th><th>Sales Executive</th><th>Absen</th><th>GPS &amp; Lokasi</th><th>Call / Canv.</th><th>Capaian Target</th><th>Kepatuhan FU</th><th>Book / Closing</th></tr></thead>
     <tbody>${seRowsHtml}</tbody>
   </table>
   <div class="sec-header"><span class="sec-num">03</span><span class="sec-title">${isSeOnly ? 'RINCIAN AKTIVITAS, FOTO &amp; TITIK KOORDINAT' : 'RINCIAN AKTIVITAS DETAIL PER SALES EXECUTIVE'}</span></div>

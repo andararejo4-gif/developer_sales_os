@@ -1,5 +1,6 @@
 import { sql } from './db';
 import { isValidPipelineDate } from './pipeline-date';
+import { recordLeadStageHistory } from './sales-report-metrics';
 
 export class FollowupHttpError extends Error {
   status: number;
@@ -25,6 +26,8 @@ export type LeadFollowupRow = {
   responseText: string;
   nextPlan: string;
   nextFollowupDate: string;
+  scheduledDate: string | null;
+  completedAt: string | null;
   createdAt: string;
 };
 
@@ -58,6 +61,8 @@ function mapFollowup(row: any): LeadFollowupRow {
     responseText: String(row.response_text || ''),
     nextPlan: String(row.next_plan || ''),
     nextFollowupDate: toDateOnly(row.next_followup_date),
+    scheduledDate: row.scheduled_date ? toDateOnly(row.scheduled_date) : null,
+    completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : null,
     createdAt: row.created_at ? new Date(row.created_at).toISOString() : '',
   };
 }
@@ -84,6 +89,11 @@ export async function ensureLeadFollowupsTable(): Promise<void> {
     CREATE INDEX IF NOT EXISTS idx_lead_followups_tenant_se_created
       ON sales_os.lead_followups (tenant_id, LOWER(se_email), created_at DESC)
   `;
+  await sql`
+    ALTER TABLE sales_os.lead_followups
+      ADD COLUMN IF NOT EXISTS scheduled_date DATE,
+      ADD COLUMN IF NOT EXISTS completed_at TIMESTAMPTZ
+  `;
 }
 
 export function isFollowupManagerRole(role: string): boolean {
@@ -104,7 +114,7 @@ function assertFollowupActor(actor: FollowupActor): void {
 
 async function loadAccessibleLead(actor: FollowupActor, leadId: string) {
   const rows = await sql`
-    SELECT id, tenant_id, owner_se_email, owner_se_name, stage, full_name, phone_wa
+    SELECT id, tenant_id, owner_se_email, owner_se_name, stage, full_name, phone_wa, next_action_date
     FROM sales_os.pipeline_leads
     WHERE id = ${leadId}
     LIMIT 1
@@ -150,11 +160,13 @@ export async function createLeadFollowup(
   }
 
   const lead = await loadAccessibleLead(actor, leadId);
-  const nextStage = String(lead.stage) === 'NEW' ? 'CONTACTED' : String(lead.stage);
+  const prevStage = String(lead.stage || 'NEW');
+  const nextStage = prevStage === 'NEW' ? 'CONTACTED' : prevStage;
+  const scheduledDate = lead.next_action_date ? toDateOnly(lead.next_action_date) : null;
 
   const inserted = await sql`
     INSERT INTO sales_os.lead_followups (
-      tenant_id, lead_id, se_email, se_name, response_text, next_plan, next_followup_date
+      tenant_id, lead_id, se_email, se_name, response_text, next_plan, next_followup_date, scheduled_date, completed_at
     ) VALUES (
       ${actor.tenantId},
       ${leadId},
@@ -162,7 +174,9 @@ export async function createLeadFollowup(
       ${actor.name || ''},
       ${responseText},
       ${nextPlan},
-      ${nextFollowupDate}::date
+      ${nextFollowupDate}::date,
+      ${scheduledDate ? sql`${scheduledDate}::date` : null},
+      NOW()
     )
     RETURNING *
   `;
@@ -177,6 +191,18 @@ export async function createLeadFollowup(
     WHERE id = ${leadId}
       AND tenant_id = ${actor.tenantId}
   `;
+
+  if (nextStage !== prevStage) {
+    await recordLeadStageHistory({
+      tenantId: actor.tenantId,
+      leadId: String(lead.id),
+      fromStage: prevStage,
+      toStage: nextStage,
+      changedByEmail: actor.email,
+      changedByName: actor.name || '',
+      note: `Follow-up: ${responseText}`,
+    }).catch(() => {});
+  }
 
   return {
     followup: mapFollowup(inserted[0]),

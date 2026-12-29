@@ -3,6 +3,37 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-521 | 2026-12-29 | Fase 5 Deploy VPS, Sampel Laporan 3 Periode, & Siap UAT
+- Oleh: Retr0desk (lokal + VPS)
+- Status: sebagian (live di VPS, menunggu validasi UAT user; investigasi selisih ~100 lead Nefa selesai)
+- Ubah: deploy frontend `/var/www/developer-sales-os` (`SmDailyReportPanel-BG3B6sMV.js`, `index-DWx51Dkc.js`) & API `/home/Hades01/developer-sales-os-api/dist-server.mjs` (sha256 `25aa97d7...`), restart PM2 `developer-sales-os-api`; push `IT-kantor`; buat 3 sampel laporan HTML (`sample-laporan-harian.html`, `sample-laporan-minggu.html`, `sample-laporan-bulan.html`) di scratch
+- Verifikasi: `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit && vite build` lulus; live `/api/health` 200 (`dbConnected:true`), `/` 200, aset baru 200, PM2 `online` (PID `33633`); cek DB produksi Nefa: `216` total (`106` masuk Des, `111` aktif Des, `110` masuk sebelum Des)
+- Berikutnya: validasi UAT oleh user, lalu selesaikan selisih tampilan lead antara Dashboard SM (`106`/`111`) vs Export Laporan Follow-up Pipeline (`216+`)
+- Catatan: backup DB di `contabo-vps:/home/Hades01/backups/deploy-20261229-laporan/sales_os_pre_laporan.sql.gz` (`74M`); backup kode di `web-dist.tgz` & `dist-server.mjs.bak` pada folder yang sama
+
+## P-520 | 2026-12-29 | Fase 4 UI Pengaturan Target, Laporan Harian/Mingguan/Bulanan, & Exporter PDF Sinkron
+- Oleh: Retr0desk (lokal)
+- Status: selesai (lokal; siap lanjut Fase 5 uji sampel PDF, deploy VPS, restart PM2, & UAT)
+- Ubah: `src/components/settings/SalesTargetSettingsCard.tsx` (baru: pengaturan target harian, hari kerja mingguan, hari kerja bulanan ke `GET/PUT /api/tenant/sales-targets`); `src/components/settings/UxSettingsPage.tsx` & `src/App.tsx` (pasang `SalesTargetSettingsCard`); `src/lib/exporters/daily-report-exporter.ts` (PDF/Excel Harian/Mingguan/Bulanan sinkron dengan angka UI: capaian target, selisih, persentase, akumulasi kekurangan, kepatuhan follow-up, follow-up terlewat `Perlu Ditangani`, kolom terpisah `Tanggal Masuk`, `Sumber`, `Pipeline`, riwayat status `"Tidak tercatat"`, & rekap pengelompokan status); `src/components/SmDailyReportPanel.tsx` & `src/components/SeDailyReportDetailPanel.tsx` (shortcut Harian/Mingguan/Bulanan, KPI sinkron, daftar terlewat per SE, & rekap status)
+- Verifikasi: `rtk bun run typecheck` lulus; `rtk bun run build` lulus (`4.78s`, `SmDailyReportPanel-BG3B6sMV.js`, `index-DWx51Dkc.js`)
+- Berikutnya: Fase 5 (uji isolasi akses, buat contoh PDF 3 periode, deploy ke VPS & restart PM2, lalu UAT)
+
+## P-519 | 2026-12-29 | Sambungkan seluruh target lead & hari kerja hardcoded ke DB `tenant_sales_targets`
+- Oleh: Retr0desk (lokal)
+- Status: selesai (lokal; menunggu Fase 4 & 5 untuk build/deploy)
+- Ubah: `server/se-kpi.ts` (ganti hardcoded `8`, `48`, `200` menjadi `getTenantSalesTargets(tenantId)` + kembalikan `targetConfig`); `server/index.ts` (`/api/dashboard/simple-summary` `targetLeadsDaily` dari DB, bukan `3`); `src/components/PipelinePage.tsx` (fetch `/api/tenant/sales-targets`); `src/App.tsx`, `src/components/se/SeNotificationCenter.tsx`, `src/components/simple/SimpleSeKpiAndReportPage.tsx` (pakai `leadsTarget` dinamis & ubah fallback `3` -> `8`)
+- Verifikasi: `rtk bun run typecheck` lulus; `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts` 7 pass
+- Berikutnya: lanjut Fase 4 (UI Pengaturan Target, tampilan & rekap laporan, exporter PDF 3 periode)
+
+## P-518 | 2026-12-29 | Fase 1-3 Perbaikan Laporan Harian/Mingguan/Bulanan (Backup, Migrasi 0072, & Backend KPI)
+- Oleh: Retr0desk (lokal + VPS DB)
+- Status: sebagian (Fase 1-3 selesai di lokal + migrasi DB produksi; siap lanjut Fase 4 UI/PDF)
+- Ubah: `db/migrations/0072_sales_report_targets_and_history.sql` (tabel `tenant_sales_targets`, `lead_stage_history`, kolom `scheduled_date` + `completed_at` di `lead_followups`); `server/sales-report-metrics.ts` (baru: target 8/48/208, akumulasi kekurangan bulan berjalan Asia/Jakarta, rekap status pipeline, KPI kepatuhan follow-up, follow-up terlewat `Perlu Ditangani`); `server/lead-followups.ts` (isi `scheduled_date`/`completed_at` & catat `lead_stage_history`); `server/index.ts` (`GET/PUT /api/tenant/sales-targets`, pencatatan `lead_stage_history`, urutan `created_at ASC`, payload lengkap `/api/sm/daily-report` & `/api/se/daily-report`); `tests/sales-report-metrics.test.ts`
+- Alasan/keputusan: data lama tanpa riwayat tidak dibuatkan data buatan; perubahan DB hanya additive dengan backup penuh terlebih dahulu
+- Verifikasi: backup VPS `74M` (`gzip -t` OK); migrasi `0072` diterapkan ke DB produksi; `rtk bun run typecheck` lulus; `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts` 7 pass
+- Berikutnya: lanjut Fase 4 (UI Pengaturan Target, tabel & rekap laporan, serta exporter PDF 3 periode sinkron) & Fase 5 (sampel PDF, build, deploy, & UAT)
+- Catatan: backup produksi di `contabo-vps:/home/Hades01/backups/deploy-20261229-laporan/sales_os_pre_laporan.sql.gz`
+
 ## P-517 | 2026-12-28 | Hentikan spam `PUT /api/state` 403 untuk draft form & state lokal
 - Oleh: Retr0desk (lokal)
 - Status: selesai, live (push branch `IT-kantor` + deploy bersama `P-516`)

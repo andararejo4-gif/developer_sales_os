@@ -3508,6 +3508,7 @@ export default function App() {
                   quickStatus={seRealData?.quickStatus}
                   extra={{
                     leadsTodayValidCount: seRealData?.metrics?.leadsTodayValidCount,
+                    leadsDailyTarget: seRealData?.periods?.harian?.leadsTarget,
                     needsCompletionLeadsCount: seRealData?.metrics?.needsCompletionLeadsCount,
                     waConnectionStatus: seRealData?.metrics?.waConnectionStatus,
                     totpEnabled: Boolean(authSession?.totpEnabled),
@@ -3800,6 +3801,7 @@ export default function App() {
           {activeView === 'settings' && (
             <UxSettingsPage
               role={plainRole(role)}
+              rawRole={role}
               projectName={activeProject.nama}
               mode={uxPrefs.mode}
               setup={uxPrefs.setup}
@@ -7159,6 +7161,7 @@ export default function App() {
                   const seNotifCount =
                     buildSeRealtimeNotifications(seRealData?.quickStatus, Date.now(), {
                       leadsTodayValidCount: seRealData?.metrics?.leadsTodayValidCount,
+                    leadsDailyTarget: seRealData?.periods?.harian?.leadsTarget,
                       needsCompletionLeadsCount: seRealData?.metrics?.needsCompletionLeadsCount,
                       waConnectionStatus: seRealData?.metrics?.waConnectionStatus,
                       totpEnabled: Boolean(authSession?.totpEnabled),
@@ -7184,7 +7187,7 @@ export default function App() {
                         <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80 text-center">
                           <span className="text-[10px] font-bold text-slate-500 block">Target Lead</span>
                           <strong className="text-base font-extrabold text-slate-900 tabular-nums mt-0.5 block">
-                            {seRealData?.metrics?.leadsTodayValidCount ?? 0}/8
+                            {seRealData?.metrics?.leadsTodayValidCount ?? 0}/{seRealData?.periods?.harian?.leadsTarget ?? 8}
                           </strong>
                         </div>
                       </div>

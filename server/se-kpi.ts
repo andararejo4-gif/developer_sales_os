@@ -1,4 +1,5 @@
 import { sql } from './db';
+import { getTenantSalesTargets } from './sales-report-metrics';
 import { getWaStatusForSe } from './wa-baileys';
 import { getWibClock } from './content-media-worker';
 
@@ -83,19 +84,20 @@ export function pickSeKpiForPeriod(data: SeDashboardPayload, periodKey: SeKpiPer
 
   if (periodKey === 'minggu') {
     const period = data.periods.minggu;
+    const weeklyTarget = Math.max(1, Number(period.leadsTarget || data.targetConfig?.weeklyLeadTarget || 48));
     const leads = Number(period.leadsCount);
     const qualified = Number(period.qualifiedCount);
     const visits = Number(data.metrics.visitsCount);
     const bookings = Number(period.bookingsCount);
-    const leadRatio = Math.min(1, leads / 48);
+    const leadRatio = Math.min(1, leads / weeklyTarget);
     const qualRatio = Math.min(1, qualified / 12);
     const visitRatio = Math.min(1, visits / 4);
     const bookingRatio = Math.min(1, bookings / 1);
     const kpiRows: SeKpiReportRow[] = [
       {
-        komponen: 'Lead Valid (7 Hari)',
+        komponen: `Lead Valid (${data.targetConfig?.weeklyWorkingDays ?? 6} Hari Kerja)`,
         bobot: '35%',
-        target: '48 lead',
+        target: `${weeklyTarget} lead`,
         capaian: `${leads} lead (${Math.round(leadRatio * 100)}%)`,
         poin: (leadRatio * 35).toFixed(1),
       },
@@ -170,6 +172,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
   const weekStartStr = toWibDateStr(weekAgoDate);
   const monthPrefix = todayStr.slice(0, 7);
 
+  const targetConfig = await getTenantSalesTargets(tenantId);
   const dailyRows = await sql`
     SELECT * FROM sales_os.se_daily_notes
     WHERE tenant_id = ${scopedTenantId}
@@ -394,7 +397,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
   const actCompliancePct = Math.min(
     100,
     Math.round(
-      (Math.min(1, validLeads.length / 8) * 25 +
+      (Math.min(1, validLeads.length / Math.max(1, targetConfig.dailyLeadTarget)) * 25 +
         Math.min(1, totalWaChats / 10) * 25 +
         Math.min(1, Number(daily.dial_count || 0) / 30) * 20 +
         Math.min(1, totalCanvassingContacts / 30) * 15 +
@@ -519,8 +522,8 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       id: 1,
       cat: 'prospek',
       item: '1. Lead baru valid (sumber + kode konten)',
-      target: '8 lead',
-      targetNum: 8,
+      target: `${targetConfig.dailyLeadTarget} lead`,
+      targetNum: targetConfig.dailyLeadTarget,
       realisasiNum: leadsTodayValid.length,
       realisasi:
         leadsTodayValid.length > 0
@@ -712,7 +715,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       ? 'Perlu Akselerasi Hari Ini'
       : 'Belum Ada Aktivitas Hari Ini';
 
-  const weeklyLeadRatio = Math.min(1, leadsWeekValid.length / 48);
+  const weeklyLeadRatio = Math.min(1, leadsWeekValid.length / Math.max(1, targetConfig.weeklyLeadTarget));
   const weeklyQualRatio = Math.min(1, qualifiedWeek.length / 12);
   const weeklyVisitRatio = Math.min(1, visits.length / 4);
   const weeklyBookingRatio = Math.min(1, bookings.length / 1);
@@ -750,9 +753,9 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
 
   const weeklyScorecardRows = [
     {
-      komponen: 'Lead Valid Minggu Ini (7 Hari)',
+      komponen: `Lead Valid Minggu Ini (${targetConfig.weeklyWorkingDays} Hari Kerja)`,
       bobot: '35%',
-      target: '48 lead',
+      target: `${targetConfig.weeklyLeadTarget} lead`,
       capaian: `${leadsWeekValid.length} lead (${Math.round(weeklyLeadRatio * 100)}%)`,
       poin: (weeklyLeadRatio * 35).toFixed(1),
       note: '7 hari terakhir (WIB)',
@@ -789,7 +792,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       title: 'Skor KPI Harian',
       leadCardTitle: 'Lead Aktif & Baru Hari Ini',
       leadsCount: leadsTodayValid.length,
-      leadsTarget: 8,
+      leadsTarget: targetConfig.dailyLeadTarget,
       leadsSubtext: `Total Pipeline Aktif: ${validLeads.length} Lead Valid${
         needsCompletionLeads.length > 0 ? ` · ${needsCompletionLeads.length} Perlu Dilengkapi` : ''
       }`,
@@ -807,7 +810,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       title: 'Skor KPI Mingguan (7 Hari)',
       leadCardTitle: 'Lead Valid Minggu Ini',
       leadsCount: leadsWeekValid.length,
-      leadsTarget: 48,
+      leadsTarget: targetConfig.weeklyLeadTarget,
       leadsSubtext: `7 Hari Terakhir (WIB) · Total Aktif: ${validLeads.length} Lead Valid`,
       qualifiedCount: qualifiedWeek.length,
       hotCount: hotProspects.length,
@@ -823,7 +826,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
       title: 'Skor KPI Bulanan',
       leadCardTitle: 'Lead Valid Bulan Ini',
       leadsCount: leadsMonthValid.length,
-      leadsTarget: 200,
+      leadsTarget: targetConfig.monthlyLeadTarget,
       leadsSubtext: `Bulan ${monthPrefix} · Total Aktif: ${validLeads.length} Lead Valid`,
       qualifiedCount: qualifiedMonth.length,
       hotCount: hotProspects.length,
@@ -850,6 +853,7 @@ export async function buildRealSeDashboardData(seEmail: string, seName: string, 
     seEmail,
     seName,
     todayWib: todayStr,
+    targetConfig,
     quickStatus: {
       checkedIn: Boolean(checkInRow),
       checkedOut: Boolean(checkOutRow),

@@ -2,9 +2,11 @@ import { BookOpen, CheckCircle2, LayoutDashboard, Settings, User } from 'lucide-
 import { PLAIN_LABELS } from '../../lib/ux/labels';
 import type { SetupStepId, UxMode } from '../../lib/ux/preferences';
 import { SetupChecklist } from '../onboarding/SetupChecklist';
+import { SalesTargetSettingsCard } from './SalesTargetSettingsCard';
 
 interface UxSettingsPageProps {
   role: string;
+  rawRole?: string;
   projectName: string;
   mode: UxMode;
   setup: Record<string, boolean>;
@@ -31,6 +33,7 @@ const MODE_OPTIONS: { id: UxMode; title: string; hint: string; icon: typeof Layo
 
 export function UxSettingsPage({
   role,
+  rawRole,
   projectName,
   mode,
   setup,
@@ -83,6 +86,8 @@ export function UxSettingsPage({
       </div>
 
       <SetupChecklist setup={setup} onToggle={onToggleStep} compact />
+
+      <SalesTargetSettingsCard role={rawRole || role} />
 
       <div className="bg-white border border-warmborder rounded-2xl shadow-sm overflow-hidden">
         <div className="p-4 border-b border-warmborder">

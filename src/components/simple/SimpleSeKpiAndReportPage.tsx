@@ -204,7 +204,7 @@ export const SimpleSeKpiAndReportPage: React.FC<SimpleSeKpiAndReportPageProps> =
     `Proyek: ${projectName}`,
     `Tanggal: ${todayLabel}`,
     `1. Absen Masuk: ${attendanceJamText}`,
-    `2. Lead Baru Hari Ini: ${reportData?.leadsToday ?? 0} / ${reportData?.targetLeadsDaily ?? 3} lead`,
+    `2. Lead Baru Hari Ini: ${reportData?.leadsToday ?? 0} / ${reportData?.targetLeadsDaily ?? 8} lead`,
     `3. Tindak Lanjut Jatuh Tempo Tersisa: ${reportData?.dueFollowupCount ?? 0} lead`,
     `4. Booking Aktif: ${reportData?.bookingsCount ?? 0} unit`,
     `5. KPI Posting Konten (${postings.length} link):`,

@@ -18,8 +18,12 @@ import {
   exportSmDailyReportExcel,
   exportSmDailyReportPdf,
   scopeSmDailyReportExport,
+  type SmFollowupComplianceKpi,
+  type SmPipelineStatusRecapGroup,
   type SmSeDetailLead,
   type SmSeDetailPosting,
+  type SmSeOverdueFollowup,
+  type SmTargetAchievementSummary,
   type SmTeamSeReportRow,
 } from '../lib/exporters/daily-report-exporter';
 import {
@@ -32,7 +36,25 @@ interface SmDailyReportResponse {
   ok: boolean;
   startDate: string;
   endDate: string;
+  periodKey?: 'harian' | 'minggu' | 'bulan';
   date: string;
+  targetsConfig?: {
+    dailyLeadTarget: number;
+    weeklyWorkingDays: number;
+    monthlyWorkingDays: number;
+    weeklyLeadTarget: number;
+    monthlyLeadTarget: number;
+  };
+  teamTargetAchievement?: SmTargetAchievementSummary;
+  teamFollowupKpi?: SmFollowupComplianceKpi;
+  statusRecap?: SmPipelineStatusRecapGroup[];
+  overdueFollowupsBySe?: Array<{
+    seName: string;
+    seEmail: string;
+    staffCode?: string;
+    overdueCount: number;
+    items: SmSeOverdueFollowup[];
+  }>;
   smSummary: {
     name: string;
     email: string;
@@ -51,6 +73,9 @@ interface SmDailyReportResponse {
     totalContentPosted: number;
     totalLeadsToday: number;
     totalBookingsToday: number;
+    totalClosing?: number;
+    totalOverdueFollowups?: number;
+    totalAccumulatedDeficit?: number;
   };
   seReports: SmTeamSeReportRow[];
 }
@@ -224,6 +249,12 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
       smActivities: data.smSummary.ownActivities,
       smManualActivities: data.smSummary.manualActivities || [],
       teamTotals: scoped ? scoped.teamTotals : data.teamTotals,
+      periodKey: data.periodKey,
+      targetsConfig: data.targetsConfig,
+      teamTargetAchievement: data.teamTargetAchievement,
+      teamFollowupKpi: data.teamFollowupKpi,
+      statusRecap: data.statusRecap,
+      overdueFollowupsBySe: data.overdueFollowupsBySe,
       seReports: scoped ? scoped.seReports : data.seReports,
       ownLeads: data.smSummary.ownLeads || [],
       ownPostings: data.smSummary.ownPostings || [],
@@ -253,6 +284,24 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
         </div>
 
         <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="inline-flex rounded-lg border border-warmborder bg-sandstone/40 p-0.5">
+            {[
+              { label: 'Harian', preset: 0 as const, active: startDate === endDate },
+              { label: 'Mingguan', preset: 6 as const, active: data?.periodKey === 'minggu' },
+              { label: 'Bulanan', preset: 'MONTH' as const, active: data?.periodKey === 'bulan' },
+            ].map((p) => (
+              <button
+                key={p.label}
+                type="button"
+                onClick={() => applyPreset(p.preset)}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold cursor-pointer transition-colors ${
+                  p.active ? 'bg-espresso text-white' : 'text-espresso hover:bg-sandstone'
+                }`}
+              >
+                {p.label}
+              </button>
+            ))}
+          </div>
           <div className="relative" ref={pickerRef}>
             <button
               type="button"
@@ -406,33 +455,53 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
         <>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
-              <span className="text-[11px] text-warmmuted block">Absensi SE Hadir</span>
-              <span className="text-lg font-extrabold text-espresso mt-0.5 block">
-                {data.teamTotals.checkedInCount} / {data.teamTotals.totalSe} SE
+              <span className="text-[11px] text-warmmuted block">Capaian Target Lead</span>
+              <span className="text-lg font-extrabold text-espresso mt-0.5 block tabular-nums">
+                {data.teamTargetAchievement
+                  ? `${data.teamTargetAchievement.actual} / ${data.teamTargetAchievement.target} (${data.teamTargetAchievement.percentage}%)`
+                  : `${data.teamTotals.totalLeadsToday} Lead`}
+              </span>
+              {data.teamTargetAchievement && (
+                <span className="text-[10px] text-warmmuted block">
+                  Selisih: {data.teamTargetAchievement.diff >= 0 ? `+${data.teamTargetAchievement.diff}` : data.teamTargetAchievement.diff} · Akum. kurang bulan ini: {data.teamTotals.totalAccumulatedDeficit ?? 0}
+                </span>
+              )}
+            </div>
+            <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
+              <span className="text-[11px] text-warmmuted flex items-center gap-1">
+                <MapPin className="size-3 text-terracotta" /> Kepatuhan Follow-up
+              </span>
+              <span className="text-lg font-extrabold text-espresso mt-0.5 block tabular-nums">
+                {data.teamFollowupKpi?.compliancePercent !== null && data.teamFollowupKpi?.compliancePercent !== undefined
+                  ? `${data.teamFollowupKpi.compliancePercent}%`
+                  : '—'}
+              </span>
+              <span className="text-[10px] text-warmmuted block">
+                {data.teamFollowupKpi
+                  ? `${data.teamFollowupKpi.onTimeCount}/${data.teamFollowupKpi.totalDueCount} tepat waktu · ${data.teamTotals.totalOverdueFollowups ?? 0} Perlu Ditangani`
+                  : 'Belum ada jadwal jatuh tempo'}
               </span>
             </div>
             <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
               <span className="text-[11px] text-warmmuted flex items-center gap-1">
-                <MapPin className="size-3 text-terracotta" /> Titik GPS &amp; Call SE
+                <Users className="size-3 text-olive" /> Booking &amp; Closing
               </span>
-              <span className="text-lg font-extrabold text-espresso mt-0.5 block">
-                {data.teamTotals.totalGpsLogs} GPS · {data.teamTotals.totalCalls} Call
+              <span className="text-lg font-extrabold text-olive mt-0.5 block tabular-nums">
+                {data.teamTotals.totalBookingsToday} Book · {data.teamTotals.totalClosing ?? 0} Closing
               </span>
-            </div>
-            <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
-              <span className="text-[11px] text-warmmuted flex items-center gap-1">
-                <Users className="size-3 text-olive" /> Lead &amp; Booking Tim
-              </span>
-              <span className="text-lg font-extrabold text-olive mt-0.5 block">
-                {data.teamTotals.totalLeadsToday} Lead · {data.teamTotals.totalBookingsToday} Booking
+              <span className="text-[10px] text-warmmuted block">
+                {data.teamTotals.totalGpsLogs} GPS · {data.teamTotals.totalCalls} Call · {data.teamTotals.totalCanvassing} Canv.
               </span>
             </div>
             <div className="p-3 rounded-xl bg-sandstone/50 border border-warmborder">
               <span className="text-[11px] text-warmmuted flex items-center gap-1">
-                <PhoneCall className="size-3 text-espresso" /> Aktivitas SM Sendiri
+                <PhoneCall className="size-3 text-espresso" /> Absensi SE &amp; Aksi SM
               </span>
-              <span className="text-lg font-extrabold text-espresso mt-0.5 block">
-                {data.smSummary.ownActivities.length} Aksi Tercatat
+              <span className="text-lg font-extrabold text-espresso mt-0.5 block tabular-nums">
+                {data.teamTotals.checkedInCount} / {data.teamTotals.totalSe} Hadir
+              </span>
+              <span className="text-[10px] text-warmmuted block">
+                {data.smSummary.ownActivities.length} aksi SM tercatat
               </span>
             </div>
           </div>
@@ -496,8 +565,22 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                           <td className="py-2.5 px-3 text-center font-bold">{se.callCount}</td>
                           <td className="py-2.5 px-3 text-center">{se.canvassingContacts}</td>
                           <td className="py-2.5 px-3 text-center">{se.contentPosted}</td>
-                          <td className="py-2.5 px-3 text-center font-bold text-olive">{se.leadsToday}</td>
-                          <td className="py-2.5 px-3 text-center font-bold text-espresso">{se.bookingsCount}</td>
+                          <td className="py-2.5 px-3 text-center font-bold text-olive">
+                            <div>{se.targetAchievement ? `${se.targetAchievement.actual}/${se.targetAchievement.target}` : se.leadsToday}</div>
+                            {se.targetAchievement && (
+                              <div className="text-[10px] font-medium text-warmmuted">
+                                {se.targetAchievement.percentage}% · Kurang bln: {se.monthlyCarryOver?.accumulatedDeficit ?? 0}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-center font-bold text-espresso">
+                            <div>{se.bookingsCount} / {se.closingCount ?? 0}</div>
+                            {(se.overdueFollowups?.length ?? 0) > 0 && (
+                              <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 text-[9px] font-bold">
+                                {se.overdueFollowups?.length} Perlu Ditangani
+                              </span>
+                            )}
+                          </td>
                           <td className="py-2.5 px-3 text-center">
                             <button
                               type="button"
@@ -603,13 +686,13 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
                                       {leads.map((ld, idx) => (
                                         <li key={ld.id || idx} className="border-b border-warmborder/50 pb-1 last:border-0">
                                           <div className="font-semibold text-espresso">
-                                            {ld.fullName} <span className="text-olive">({ld.stage})</span>
+                                            {ld.fullName} · <span className="text-olive">Pipeline: {ld.stage}</span>
                                           </div>
                                           <div className="text-[10px] text-warmmuted">
-                                            {ld.unitInterest} · {ld.source} · BANT {ld.bantTotal}
+                                            Tgl Masuk: {ld.createdAt ? new Date(ld.createdAt).toLocaleDateString('id-ID', { timeZone: 'Asia/Jakarta' }) : '-'} · Sumber: {ld.source} · BANT {ld.bantTotal}
                                           </div>
                                           <div className="text-[10px] text-warmmuted">
-                                            {ld.phone || '-'} · {ld.address || '-'} · {ld.paymentScheme || '-'}
+                                            Riwayat status: {(ld.stageHistory?.length || 0) === 0 ? 'Tidak tercatat' : ld.stageHistory!.map((h) => `${h.fromStage || 'MASUK'}→${h.toStage}`).join(', ')}
                                           </div>
                                           <div className="text-[10px] text-warmmuted">
                                             {ld.ownerName || ld.ownerEmail || '-'} · {ld.projectName || ld.projectId || '-'}
@@ -684,6 +767,69 @@ export const SmDailyReportPanel: React.FC<{ projectName: string }> = ({ projectN
               </tbody>
             </table>
           </div>
+
+          {(data.overdueFollowupsBySe?.length || 0) > 0 && (
+            <div className="bg-rose-50/50 border border-rose-200 rounded-xl p-3.5 space-y-2">
+              <div className="text-xs font-extrabold text-rose-800">
+                Follow-Up Terlewat per SE (Perlu Ditangani)
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {data.overdueFollowupsBySe!.map((grp) => (
+                  <div key={grp.seEmail} className="bg-white rounded-lg border border-rose-200 p-2.5 text-[11px]">
+                    <div className="font-bold text-espresso flex items-center justify-between">
+                      <span>{grp.seName}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 text-[10px] font-bold">
+                        {grp.overdueCount} Perlu Ditangani
+                      </span>
+                    </div>
+                    <ul className="mt-1.5 space-y-1 max-h-36 overflow-y-auto">
+                      {grp.items.slice(0, 10).map((it) => (
+                        <li key={it.leadId} className="text-warmmuted border-b border-warmborder/40 pb-1 last:border-0">
+                          <strong className="text-espresso">{it.fullName}</strong> · Jadwal {it.scheduledDate} (lewat {it.daysOverdue} hr) · {it.nextAction || '-'}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {(data.statusRecap?.length || 0) > 0 && (
+            <div className="bg-white border border-warmborder rounded-xl p-3.5 space-y-2">
+              <div className="text-xs font-extrabold text-espresso">
+                Rekap Pengelompokan Status Pipeline ({data.periodKey === 'bulan' ? 'Bulanan' : data.periodKey === 'minggu' ? 'Mingguan' : 'Harian'})
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead>
+                    <tr className="bg-sandstone/70 text-espresso border-b border-warmborder">
+                      <th className="py-2 px-3 font-bold w-32">Status</th>
+                      <th className="py-2 px-3 font-bold text-center w-20">Jumlah</th>
+                      <th className="py-2 px-3 font-bold">Daftar Lead &amp; Keterangan</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-warmborder/60">
+                    {data.statusRecap!.map((grp) => (
+                      <tr key={grp.key}>
+                        <td className="py-2 px-3 font-bold text-espresso">{grp.label}</td>
+                        <td className="py-2 px-3 text-center font-extrabold text-olive">{grp.count}</td>
+                        <td className="py-2 px-3 text-[11px] text-warmmuted">
+                          {grp.leads.length === 0
+                            ? 'Tidak ada lead'
+                            : grp.leads
+                                .slice(0, 12)
+                                .map((l) => `${l.fullName} (${l.source} · ${l.ownerName || l.ownerEmail})`)
+                                .join('; ')}
+                          {grp.leads.length > 12 ? ` (+${grp.leads.length - 12} lainnya)` : ''}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
 
           <ManualDailyActivityBox
             title="Catatan Aktivitas Harian SM (Kantor / Non-Lead)"

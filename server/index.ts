@@ -641,6 +641,22 @@ import {
   listLeadFollowups,
   updateLeadFollowup,
 } from './lead-followups';
+import {
+  buildPipelineStatusRecap,
+  computeFollowupComplianceKpi,
+  computeMonthlyCarryOverDeficit,
+  computePeriodTarget,
+  computeTargetAchievement,
+  diffDaysIso,
+  ensureSalesReportTables,
+  formatIsoYmd,
+  getTenantSalesTargets,
+  isLeadFollowupOverdue,
+  listLeadStageHistoryInRange,
+  parseIsoYmd,
+  recordLeadStageHistory,
+  upsertTenantSalesTargets,
+} from './sales-report-metrics';
 import { getTurns, getTurnsForLeads } from './wa-conversation';
 import { isOptOutMessage } from './wa-consent';
 import {
@@ -3996,6 +4012,15 @@ const server = http.createServer(async (req, res) => {
 
       const leadRow = upserted[0];
       await syncPipelineLeadToUnitStatus(user.tenantId, unitInterest, stage);
+      await recordLeadStageHistory({
+        tenantId: user.tenantId,
+        leadId: String(leadRow.id),
+        fromStage: null,
+        toStage: String(leadRow.stage || stage),
+        changedByEmail: user.email,
+        changedByName: user.name,
+        note: salesNotes ? `Lead masuk: ${salesNotes.slice(0, 120)}` : 'Lead baru masuk',
+      }).catch(() => {});
 
       const analysisRow = await sql`
         INSERT INTO sales_os.lead_ai_analyses (
@@ -4465,6 +4490,17 @@ const server = http.createServer(async (req, res) => {
         details: { stage: nextStage, bantTotal: nextBant.total, lostReason: nextLostReason },
       });
       await syncPipelineLeadToUnitStatus(user.tenantId, nextUnitInterest, nextStage);
+      if (stageChanged) {
+        await recordLeadStageHistory({
+          tenantId: user.tenantId,
+          leadId: String(leadId),
+          fromStage: String(prev.stage),
+          toStage: nextStage,
+          changedByEmail: user.email,
+          changedByName: user.name,
+          note: nextLostReason ? `Alasan kalah: ${nextLostReason}` : nextNotes.slice(0, 120),
+        }).catch(() => {});
+      }
 
       // Otomasi Kantong B Kreator saat lead beratribusi creator_code naik tahap (idempoten per lead + entry_type)
       const leadCreatorCode = String(updatedRows[0]?.creator_code || prev.creator_code || '').trim().toUpperCase();
@@ -9170,6 +9206,7 @@ const server = http.createServer(async (req, res) => {
         (l: any) => l.created_at && toWibDateStr(l.created_at) === todayIso
       ).length;
       const commissionCapPercent = Number((commRuleRows as any[])[0]?.cap_pct || 3.5);
+      const salesTargets = await getTenantSalesTargets(user.tenantId);
 
       tasks.sort((a, b) => b.count - a.count);
       const payload = {
@@ -9180,7 +9217,7 @@ const server = http.createServer(async (req, res) => {
         simpleSummary: {
           todayIso,
           leadsAddedToday,
-          targetLeadsDaily: 3,
+          targetLeadsDaily: salesTargets.dailyLeadTarget,
           dueFollowupCount: followUpToday,
           dueFollowupList,
           needResponseCount: needResponse,
@@ -10650,6 +10687,44 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if (pathname === '/api/tenant/sales-targets' && req.method === 'GET') {
+      const config = await getTenantSalesTargets(user.tenantId);
+      sendJson(res, 200, { ok: true, config });
+      return;
+    }
+
+    if (pathname === '/api/tenant/sales-targets' && req.method === 'PUT') {
+      if (!['SM', 'SALES_MANAGER', 'ADMIN', 'DIREKSI', 'IT', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(user.role)) {
+        sendJson(res, 403, { ok: false, error: 'Hanya Sales Manager, Admin, IT, atau Direksi yang dapat mengubah pengaturan target.' });
+        return;
+      }
+      const body = await readJsonBody(req);
+      const dailyLeadTarget = Number(body.dailyLeadTarget);
+      const weeklyWorkingDays = Number(body.weeklyWorkingDays);
+      const monthlyWorkingDays = Number(body.monthlyWorkingDays);
+      if (!Number.isFinite(dailyLeadTarget) || dailyLeadTarget < 1 || dailyLeadTarget > 500) {
+        sendJson(res, 400, { ok: false, error: 'Target lead harian harus antara 1 sampai 500.' });
+        return;
+      }
+      if (!Number.isFinite(weeklyWorkingDays) || weeklyWorkingDays < 1 || weeklyWorkingDays > 7) {
+        sendJson(res, 400, { ok: false, error: 'Jumlah hari kerja mingguan harus antara 1 sampai 7.' });
+        return;
+      }
+      if (!Number.isFinite(monthlyWorkingDays) || monthlyWorkingDays < 1 || monthlyWorkingDays > 31) {
+        sendJson(res, 400, { ok: false, error: 'Jumlah hari kerja bulanan harus antara 1 sampai 31.' });
+        return;
+      }
+      const config = await upsertTenantSalesTargets({
+        tenantId: user.tenantId,
+        dailyLeadTarget,
+        weeklyWorkingDays,
+        monthlyWorkingDays,
+        updatedBy: user.email,
+      });
+      sendJson(res, 200, { ok: true, config });
+      return;
+    }
+
     if ((pathname === '/api/sm/daily-report' || pathname === '/api/se/daily-report') && req.method === 'GET') {
       const isSeEndpoint = pathname === '/api/se/daily-report';
       const allowedRoles = isSeEndpoint
@@ -10776,7 +10851,7 @@ const server = http.createServer(async (req, res) => {
                   ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                   OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                 )
-              ORDER BY COALESCE(l.last_activity_at, l.created_at) DESC
+              ORDER BY l.created_at ASC
             `
           : sql`
               SELECT l.id, l.owner_se_email, l.owner_se_name, l.full_name, l.phone_wa, l.domicile,
@@ -10801,7 +10876,7 @@ const server = http.createServer(async (req, res) => {
                   ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                   OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
                 )
-              ORDER BY COALESCE(l.last_activity_at, l.created_at) DESC
+              ORDER BY l.created_at ASC
             `,
         restrictToSelfSe
           ? Promise.resolve([])
@@ -10878,6 +10953,128 @@ const server = http.createServer(async (req, res) => {
         endDate,
         ownerSeEmail: restrictToSelfSe ? user.email : undefined,
       });
+      await ensureSalesReportTables();
+      const targetsConfig = await getTenantSalesTargets(user.tenantId);
+      const { year: endYear, month: endMonth } = parseIsoYmd(endDate);
+      const monthStartDate = formatIsoYmd(endYear, endMonth, 1);
+      const visibleSeEmails = seUsers.map((u: any) => String(u.email || '').toLowerCase()).filter(Boolean);
+
+      const [monthDailyRows, openScheduledRows, stageHistoryRows, followupComplianceRows] =
+        visibleSeEmails.length > 0
+          ? await Promise.all([
+              sql`
+                SELECT LOWER(owner_se_email) AS se_email,
+                       (created_at AT TIME ZONE 'Asia/Jakarta')::date AS day_wib,
+                       COUNT(*)::int AS cnt
+                FROM sales_os.pipeline_leads
+                WHERE tenant_id = ${user.tenantId}
+                  AND COALESCE(validity_status, 'VALID') = 'VALID'
+                  AND LOWER(owner_se_email) IN ${sql(visibleSeEmails)}
+                  AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${monthStartDate}::date
+                  AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
+                GROUP BY LOWER(owner_se_email), (created_at AT TIME ZONE 'Asia/Jakarta')::date
+              `,
+              sql`
+                SELECT id, LOWER(owner_se_email) AS se_email, owner_se_name, full_name, phone_wa, stage, source, next_action, next_action_date
+                FROM sales_os.pipeline_leads
+                WHERE tenant_id = ${user.tenantId}
+                  AND LOWER(owner_se_email) IN ${sql(visibleSeEmails)}
+                  AND next_action_date IS NOT NULL
+                  AND next_action_date <= ${todayWib}::date
+                  AND stage NOT IN ('PPJB_AKAD', 'CLOSED_LOST')
+                ORDER BY next_action_date ASC, created_at ASC
+              `,
+              listLeadStageHistoryInRange({
+                tenantId: user.tenantId,
+                startDate,
+                endDate,
+              }),
+              sql`
+                SELECT LOWER(l.owner_se_email) AS se_email,
+                       f.scheduled_date,
+                       (f.completed_at AT TIME ZONE 'Asia/Jakarta')::date AS completed_date_wib
+                FROM sales_os.lead_followups f
+                JOIN sales_os.pipeline_leads l ON l.id = f.lead_id
+                WHERE f.tenant_id = ${user.tenantId}
+                  AND LOWER(l.owner_se_email) IN ${sql(visibleSeEmails)}
+                  AND f.scheduled_date IS NOT NULL
+                  AND f.completed_at IS NOT NULL
+                  AND f.scheduled_date >= ${startDate}::date
+                  AND f.scheduled_date <= ${endDate}::date
+              `,
+            ])
+          : [[], [], [], []];
+
+      const monthDailyBySe = new Map<string, Record<string, number>>();
+      for (const r of monthDailyRows as any[]) {
+        const email = String(r.se_email || '').toLowerCase();
+        const dayKey = r.day_wib ? toWibDateStr(r.day_wib) : '';
+        if (!email || !dayKey) continue;
+        const map = monthDailyBySe.get(email) || {};
+        map[dayKey] = Number(r.cnt || 0);
+        monthDailyBySe.set(email, map);
+      }
+
+      const overdueBySe = new Map<string, Array<{
+        leadId: string;
+        fullName: string;
+        phone: string;
+        stage: string;
+        source: string;
+        nextAction: string;
+        scheduledDate: string;
+        daysOverdue: number;
+        statusBadge: 'Perlu Ditangani';
+        ownerEmail: string;
+        ownerName: string;
+      }>>();
+      const dueTodayBySe = new Map<string, typeof overdueBySe extends Map<string, infer V> ? V : never>();
+      for (const r of openScheduledRows as any[]) {
+        const email = String(r.se_email || '').toLowerCase();
+        const sched = r.next_action_date ? String(r.next_action_date).slice(0, 10) : '';
+        if (!email || !sched) continue;
+        const item = {
+          leadId: String(r.id),
+          fullName: String(r.full_name || '-'),
+          phone: String(r.phone_wa || ''),
+          stage: String(r.stage || 'NEW'),
+          source: String(r.source || '-'),
+          nextAction: String(r.next_action || ''),
+          scheduledDate: sched,
+          daysOverdue: diffDaysIso(sched, todayWib),
+          statusBadge: 'Perlu Ditangani' as const,
+          ownerEmail: email,
+          ownerName: String(r.owner_se_name || email),
+        };
+        if (isLeadFollowupOverdue({ nextActionDate: sched, stage: r.stage }, todayWib)) {
+          const list = overdueBySe.get(email) || [];
+          list.push(item);
+          overdueBySe.set(email, list);
+        } else if (sched === todayWib) {
+          const list = dueTodayBySe.get(email) || [];
+          list.push(item);
+          dueTodayBySe.set(email, list);
+        }
+      }
+
+      const stageHistoryByLead = new Map<string, typeof stageHistoryRows>();
+      for (const h of stageHistoryRows) {
+        const list = stageHistoryByLead.get(h.leadId) || [];
+        list.push(h);
+        stageHistoryByLead.set(h.leadId, list);
+      }
+
+      const complianceLogsBySe = new Map<string, Array<{ scheduledDate: string; completedDateWib: string }>>();
+      for (const r of followupComplianceRows as any[]) {
+        const email = String(r.se_email || '').toLowerCase();
+        if (!email) continue;
+        const list = complianceLogsBySe.get(email) || [];
+        list.push({
+          scheduledDate: r.scheduled_date ? String(r.scheduled_date).slice(0, 10) : '',
+          completedDateWib: r.completed_date_wib ? toWibDateStr(r.completed_date_wib) : '',
+        });
+        complianceLogsBySe.set(email, list);
+      }
       const followupsByLeadId = new Map<string, typeof followupsInRange>();
       const followupsByOwner = new Map<string, typeof followupsInRange>();
       for (const item of followupsInRange) {
@@ -10934,11 +11131,14 @@ const server = http.createServer(async (req, res) => {
           nextAction: String(l.next_action || ''),
           nextActionDate: l.next_action_date ? String(l.next_action_date).slice(0, 10) : '',
           updates: updatesByLeadId.get(String(l.id || '')) || [],
+          stageHistory: stageHistoryByLead.get(String(l.id || '')) || [],
           followups: (followupsByLeadId.get(String(l.id || '')) || []).map((f) => ({
             id: f.id,
             responseText: f.responseText,
             nextPlan: f.nextPlan,
             nextFollowupDate: f.nextFollowupDate,
+            scheduledDate: f.scheduledDate,
+            completedAt: f.completedAt,
             createdAt: f.createdAt,
             recordedBy: f.seName || f.seEmail,
           })),
@@ -11087,10 +11287,65 @@ const server = http.createServer(async (req, res) => {
       });
 
       const reportKpiPeriod = resolveSeKpiPeriod(startDate, endDate);
+      const periodTargetPerSe = computePeriodTarget(reportKpiPeriod, startDate, endDate, targetsConfig);
+
+      const seReportsWithMetrics = seReports.map((report: any) => {
+        const email = String(report.seEmail || '').toLowerCase();
+        const targetAchievement = computeTargetAchievement(periodTargetPerSe, report.leadsToday);
+        const monthlyCarryOver = computeMonthlyCarryOverDeficit({
+          monthDailyCounts: monthDailyBySe.get(email) || {},
+          asOfDate: endDate,
+          config: targetsConfig,
+        });
+        const myOverdue = overdueBySe.get(email) || [];
+        const myDueToday = dueTodayBySe.get(email) || [];
+        const followupKpi = computeFollowupComplianceKpi({
+          completedLogs: complianceLogsBySe.get(email) || [],
+          openOverdueCount: myOverdue.length,
+          openDueTodayCount: myDueToday.length,
+        });
+        const mappedLeads = Array.isArray(report.details?.leads) ? report.details.leads : [];
+        const statusRecap = buildPipelineStatusRecap(
+          mappedLeads.map((l: any) => ({
+            id: l.id,
+            fullName: l.fullName,
+            phone: l.phone,
+            source: l.source,
+            stage: l.stage,
+            createdAt: l.createdAt,
+            notes: l.notes,
+            ownerEmail: l.ownerEmail,
+            ownerName: l.ownerName,
+          }))
+        );
+        const closingCount = mappedLeads.filter((l: any) => String(l.stage || '').toUpperCase() === 'PPJB_AKAD').length;
+        const stageMovements = mappedLeads.flatMap((l: any) =>
+          (l.stageHistory || []).map((h: any) => ({
+            ...h,
+            leadName: l.fullName,
+          }))
+        );
+        return {
+          ...report,
+          closingCount,
+          targetAchievement,
+          monthlyCarryOver,
+          followupKpi,
+          overdueFollowups: myOverdue,
+          dueTodayFollowups: myDueToday,
+          statusRecap,
+          stageMovementsCount: stageMovements.length,
+          details: {
+            ...report.details,
+            stageMovements,
+          },
+        };
+      });
+
       const seReportsWithScore = isSeEndpoint
-        ? seReports
+        ? seReportsWithMetrics
         : await Promise.all(
-            seReports.map(async (report: any) => {
+            seReportsWithMetrics.map(async (report: any) => {
               const kpi = await buildRealSeDashboardData(report.seEmail, report.seName, user.tenantId);
               const periodKpi = pickSeKpiForPeriod(kpi, reportKpiPeriod);
               return {
@@ -11113,6 +11368,42 @@ const server = http.createServer(async (req, res) => {
             })
           );
 
+      const allMappedLeadsForRecap = seReportsWithMetrics.flatMap((r: any) =>
+        (r.details?.leads || []).map((l: any) => ({
+          id: l.id,
+          fullName: l.fullName,
+          phone: l.phone,
+          source: l.source,
+          stage: l.stage,
+          createdAt: l.createdAt,
+          notes: l.notes,
+          ownerEmail: l.ownerEmail,
+          ownerName: l.ownerName,
+        }))
+      );
+      const statusRecap = buildPipelineStatusRecap(allMappedLeadsForRecap);
+      const totalTeamTarget = periodTargetPerSe * Math.max(1, seReportsWithMetrics.length);
+      const totalLeadsActual = seReports.reduce((acc: number, r: any) => acc + r.leadsToday, 0);
+      const teamTargetAchievement = computeTargetAchievement(totalTeamTarget, totalLeadsActual);
+      const teamAccumulatedDeficit = seReportsWithMetrics.reduce(
+        (acc: number, r: any) => acc + Number(r.monthlyCarryOver?.accumulatedDeficit || 0),
+        0
+      );
+      const teamFollowupKpi = computeFollowupComplianceKpi({
+        completedLogs: visibleSeEmails.flatMap((e) => complianceLogsBySe.get(e) || []),
+        openOverdueCount: seReportsWithMetrics.reduce((acc: number, r: any) => acc + (r.overdueFollowups?.length || 0), 0),
+        openDueTodayCount: seReportsWithMetrics.reduce((acc: number, r: any) => acc + (r.dueTodayFollowups?.length || 0), 0),
+      });
+      const overdueFollowupsBySe = seReportsWithMetrics
+        .filter((r: any) => (r.overdueFollowups?.length || 0) > 0)
+        .map((r: any) => ({
+          seName: r.seName,
+          seEmail: r.seEmail,
+          staffCode: r.staffCode,
+          overdueCount: r.overdueFollowups.length,
+          items: r.overdueFollowups,
+        }));
+
       const smManualActivities = manualActivities
         .filter((m: any) => String(m.user_email || '').toLowerCase() === user.email.toLowerCase())
         .map((m: any) => ({
@@ -11132,13 +11423,22 @@ const server = http.createServer(async (req, res) => {
         totalContentPosted: seReports.reduce((acc: number, r: any) => acc + r.contentPosted, 0),
         totalLeadsToday: seReports.reduce((acc: number, r: any) => acc + r.leadsToday, 0),
         totalBookingsToday: seReports.reduce((acc: number, r: any) => acc + r.bookingsCount, 0),
+        totalClosing: seReportsWithMetrics.reduce((acc: number, r: any) => acc + (r.closingCount || 0), 0),
+        totalOverdueFollowups: seReportsWithMetrics.reduce((acc: number, r: any) => acc + (r.overdueFollowups?.length || 0), 0),
+        totalAccumulatedDeficit: teamAccumulatedDeficit,
       };
 
       sendJson(res, 200, {
         ok: true,
         startDate,
         endDate,
+        periodKey: reportKpiPeriod,
         kpiPeriod: isSeEndpoint ? undefined : reportKpiPeriod,
+        targetsConfig,
+        teamTargetAchievement,
+        teamFollowupKpi,
+        statusRecap,
+        overdueFollowupsBySe,
         date: startDate === endDate ? startDate : `${startDate} s.d. ${endDate}`,
         ...(isSeEndpoint
           ? {}
