@@ -10847,10 +10847,8 @@ const server = http.createServer(async (req, res) => {
               WHERE l.tenant_id = ${user.tenantId}
                 AND LOWER(l.owner_se_email) = LOWER(${user.email})
                 AND COALESCE(l.validity_status, 'VALID') = 'VALID'
-                AND (
-                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                )
+                AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date
+                AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
               ORDER BY l.created_at ASC
             `
           : sql`
@@ -10872,10 +10870,8 @@ const server = http.createServer(async (req, res) => {
                 ON pr.project_id = l.project_id AND pr.tenant_id = l.tenant_id
               WHERE l.tenant_id = ${user.tenantId}
                 AND COALESCE(l.validity_status, 'VALID') = 'VALID'
-                AND (
-                  ((l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                  OR ((l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date AND (l.last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date)
-                )
+                AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${startDate}::date
+                AND (l.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${endDate}::date
               ORDER BY l.created_at ASC
             `,
         restrictToSelfSe

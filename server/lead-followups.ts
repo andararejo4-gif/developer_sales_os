@@ -470,17 +470,8 @@ export async function buildSeLeadFollowupReport(
           WHERE tenant_id = ${actor.tenantId}
             AND COALESCE(validity_status, 'VALID') = 'VALID'
             AND LOWER(owner_se_email) IN ${sql(selectedOwners)}
-            AND (
-              ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date)
-              OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date)
-              OR EXISTS (
-                SELECT 1 FROM sales_os.lead_followups f
-                WHERE f.lead_id = pipeline_leads.id
-                  AND f.tenant_id = pipeline_leads.tenant_id
-                  AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
-                  AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
-              )
-            )
+            AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
+            AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
           ORDER BY owner_se_name ASC, created_at DESC
         `
       : await sql`
@@ -491,17 +482,8 @@ export async function buildSeLeadFollowupReport(
           FROM sales_os.pipeline_leads
           WHERE tenant_id = ${actor.tenantId}
             AND COALESCE(validity_status, 'VALID') = 'VALID'
-            AND (
-              ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date)
-              OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date)
-              OR EXISTS (
-                SELECT 1 FROM sales_os.lead_followups f
-                WHERE f.lead_id = pipeline_leads.id
-                  AND f.tenant_id = pipeline_leads.tenant_id
-                  AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
-                  AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
-              )
-            )
+            AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
+            AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
           ORDER BY owner_se_name ASC, created_at DESC
         `
     : await sql`
@@ -513,17 +495,8 @@ export async function buildSeLeadFollowupReport(
         WHERE tenant_id = ${actor.tenantId}
           AND COALESCE(validity_status, 'VALID') = 'VALID'
           AND LOWER(owner_se_email) = LOWER(${actor.email})
-          AND (
-            ((created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date)
-            OR ((last_activity_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date AND (last_activity_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date)
-            OR EXISTS (
-              SELECT 1 FROM sales_os.lead_followups f
-              WHERE f.lead_id = pipeline_leads.id
-                AND f.tenant_id = pipeline_leads.tenant_id
-                AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
-                AND (f.created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
-            )
-          )
+          AND (created_at AT TIME ZONE 'Asia/Jakarta')::date >= ${range.startDate}::date
+          AND (created_at AT TIME ZONE 'Asia/Jakarta')::date <= ${range.endDate}::date
         ORDER BY created_at DESC
       `;
   const followups = await listFollowupsInRange({
