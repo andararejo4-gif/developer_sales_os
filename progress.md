@@ -3,6 +3,20 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-533 | 2026-12-29 | Kunci Tampilan HP ke Mode Lanjutan (Tidak Berubah ke Mode Sederhana)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `src/lib/ux/preferences.ts` (ubah default `DEFAULT_UX_PREFS.mode` & `normalize` fallback dari `'simple'` menjadi `'advanced'`); `src/App.tsx` (pantau `isMobileViewport` via `matchMedia('(max-width: 767px)')` sehingga pada tampilan HP `< 768px`, `simpleLayoutActive` selalu `false` / Mode Lanjutan)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`index-ClbEykiC.js`); deploy VPS `/` `200`, `index-ClbEykiC.js` `200`
+- Berikutnya: -
+
+## P-532 | 2026-12-29 | Perbaiki Error Handling, Logging, & Polling Pairing WA Baileys
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `server/wa-baileys.ts` (catat `lastError` & log `connection.close` dengan kode status WhatsApp, hentikan loop tunggu QR lebih awal jika langsung `DISCONNECTED`, kembalikan `lastError` di `getWaStatusForSe`); `src/components/PipelinePage.tsx` (`handleConnectWa` tampilkan toast error jika `!res.ok` atau `lastError` alih-alih gagal diam-diam; polling pairing `CONNECTING`/`QR_READY` dipercepat ke `1500ms` sementara idle tetap `6000ms`)
+- Verifikasi: uji langsung `makeWASocket` + `fetchLatestWaWebVersion()` di VPS berhasil dapat QR (`[2, 3000, 1061035141]`, `hasQr: true`); `tsc --noEmit && vite build` lulus (`PipelinePage-C2wb74KC.js`, `index-C0xxguLY.js`); deploy VPS + PM2 `online` (PID `17548`), `/api/health` 200, `/` & aset 200
+- Berikutnya: user hard-refresh (`Ctrl+Shift+R`) dan coba klik `Hubungkan WA SE (QR)`; jika tetap putus, cek toast error atau log `[WA Baileys] close` untuk kode spesifiknya (`401`/`405`/`408`)
+
 ## P-532 | 2026-12-29 | Perbaiki Error Handling, Logging, & Polling Pairing WA Baileys
 - Oleh: Retr0desk (lokal + VPS)
 - Status: selesai (live di VPS)

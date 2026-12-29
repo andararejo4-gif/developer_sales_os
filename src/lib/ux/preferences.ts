@@ -7,7 +7,7 @@ export interface UxPrefs {
 
 const STORAGE_KEY = 'devos_ux_prefs';
 
-export const DEFAULT_UX_PREFS: UxPrefs = { mode: 'simple', setup: {} };
+export const DEFAULT_UX_PREFS: UxPrefs = { mode: 'advanced', setup: {} };
 
 function isPlainObject(value: unknown): value is Record<string, any> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -17,7 +17,7 @@ function normalize(raw: unknown): UxPrefs {
   const src = isPlainObject(raw) ? raw : {};
   const setup = isPlainObject(src.setup) ? src.setup : {};
   return {
-    mode: src.mode === 'advanced' ? 'advanced' : 'simple',
+    mode: src.mode === 'simple' ? 'simple' : 'advanced',
     setup,
   };
 }
