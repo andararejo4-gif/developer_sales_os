@@ -19,6 +19,17 @@ const LEGACY_DISMISS_KEY = 'dsos_pwa_install_dismissed_until';
 const UPDATE_DISMISS_KEY = 'dsos_apk_update_dismissed_code';
 const ANDROID_APK_URL = '/download/DeveloperSalesOS.apk';
 
+let activeLandingBannerCount = 0;
+const landingBannerListeners = new Set<() => void>();
+
+function notifyLandingBannerChange(): void {
+  landingBannerListeners.forEach((listener) => listener());
+}
+
+interface PwaInstallBannerProps {
+  alwaysShowOnLanding?: boolean;
+}
+
 function isInstallPromptDismissed(): boolean {
   try {
     if (localStorage.getItem(DISMISS_KEY) === '1') return true;
@@ -30,15 +41,38 @@ function isInstallPromptDismissed(): boolean {
   return false;
 }
 
-export const PwaInstallBanner: React.FC = () => {
+export const PwaInstallBanner: React.FC<PwaInstallBannerProps> = ({ alwaysShowOnLanding = false }) => {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
-  const [platformMode, setPlatformMode] = useState<'android' | 'android-update' | 'ios' | 'desktop' | null>(null);
+  const [platformMode, setPlatformMode] = useState<'android' | 'android-update' | 'ios' | 'desktop' | null>(() =>
+    alwaysShowOnLanding && !isNativeCapacitor() ? 'android' : null
+  );
   const [latestApkMeta, setLatestApkMeta] = useState<AndroidVersionMeta>({
     versionCode: 4,
     versionName: '1.3.0',
     apkUrl: ANDROID_APK_URL,
   });
-  const [dismissed, setDismissed] = useState(true);
+  const [dismissed, setDismissed] = useState<boolean>(() => !(alwaysShowOnLanding && !isNativeCapacitor()));
+  const [suppressedByLanding, setSuppressedByLanding] = useState<boolean>(
+    () => !alwaysShowOnLanding && activeLandingBannerCount > 0
+  );
+
+  useEffect(() => {
+    if (alwaysShowOnLanding) {
+      activeLandingBannerCount += 1;
+      notifyLandingBannerChange();
+      return () => {
+        activeLandingBannerCount = Math.max(0, activeLandingBannerCount - 1);
+        notifyLandingBannerChange();
+      };
+    }
+
+    const sync = () => setSuppressedByLanding(activeLandingBannerCount > 0);
+    sync();
+    landingBannerListeners.add(sync);
+    return () => {
+      landingBannerListeners.delete(sync);
+    };
+  }, [alwaysShowOnLanding]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -77,7 +111,8 @@ export const PwaInstallBanner: React.FC = () => {
         /* fallback ke default meta */
       }
 
-      if (isNativeCapacitor()) return;
+      if (isNativeCapacitor() || alwaysShowOnLanding) return;
+
       const isStandalone =
         window.matchMedia('(display-mode: standalone)').matches ||
         Boolean((window.navigator as any).standalone);
@@ -101,6 +136,12 @@ export const PwaInstallBanner: React.FC = () => {
 
     init();
 
+    if (alwaysShowOnLanding) {
+      return () => {
+        cancelled = true;
+      };
+    }
+
     const onBeforeInstall = (e: Event) => {
       e.preventDefault();
       if (isInstallPromptDismissed()) return;
@@ -116,19 +157,21 @@ export const PwaInstallBanner: React.FC = () => {
       cancelled = true;
       window.removeEventListener('beforeinstallprompt', onBeforeInstall);
     };
-  }, []);
+  }, [alwaysShowOnLanding]);
 
-  if (dismissed || !platformMode) return null;
+  if (suppressedByLanding || dismissed || !platformMode) return null;
 
   const handleDismiss = () => {
-    try {
-      if (platformMode === 'android-update') {
-        localStorage.setItem(UPDATE_DISMISS_KEY, String(latestApkMeta.versionCode));
-      } else {
-        localStorage.setItem(DISMISS_KEY, '1');
+    if (!alwaysShowOnLanding || platformMode === 'android-update') {
+      try {
+        if (platformMode === 'android-update') {
+          localStorage.setItem(UPDATE_DISMISS_KEY, String(latestApkMeta.versionCode));
+        } else {
+          localStorage.setItem(DISMISS_KEY, '1');
+        }
+      } catch {
+        /* ignore storage error */
       }
-    } catch {
-      /* ignore storage error */
     }
     setDismissed(true);
   };
@@ -154,7 +197,7 @@ export const PwaInstallBanner: React.FC = () => {
     <div
       role="region"
       aria-label="Pemberitahuan pasang aplikasi"
-      className="fixed bottom-20 md:bottom-4 inset-x-3 md:left-4 md:right-auto md:max-w-sm z-40 print:hidden"
+      className="fixed bottom-20 sm:bottom-4 inset-x-3 sm:left-4 sm:right-auto sm:max-w-sm z-[950] print:hidden"
     >
       <div className="bg-espresso text-white rounded-2xl shadow-lg border border-white/15 px-4 py-3 flex items-center gap-3">
         <div className="size-10 rounded-xl bg-terracotta flex items-center justify-center shrink-0">

@@ -3,6 +3,15 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-543 | 2026-12-30 | Ganti tombol APK navbar ke pop-up kecil wajib muncul di landing page, deploy & push main
+- Oleh: Alexander (lokal + VPS)
+- Status: selesai (live)
+- Ubah: `src/components/v3/RailNavV3.tsx` (hapus tombol statis APK di navbar); `src/components/mobile/PwaInstallBanner.tsx` (prop `alwaysShowOnLanding`: selalu tampil tiap akses landing page HP & desktop, abaikan `localStorage` dismiss saat di landing, `z-[950]` di atas peta Leaflet & bottom nav, instance global otomatis mengalah agar tidak dobel); `src/components/v3/PublicHomepageV3.tsx` (pasang `<PwaInstallBanner alwaysShowOnLanding />`); deploy frontend `index-WDyIOKA3.js`, `PublicHomepageV3-cKy5UMup.js` ke `hades:/var/www/developer-sales-os`; push `origin/main`.
+- Alasan/keputusan: tampilan navbar lebih bersih tanpa tombol APK statis; pop-up melayang kecil kembali jadi pintu unduh APK yang selalu muncul tiap buka/reload landing page (di dashboard tetap hormati dismiss).
+- Verifikasi: `npm run build` (`tsc --noEmit && vite build`) lulus; live `https://developerproperti.giivepro.com/` 200 (`PublicHomepageV3-cKy5UMup.js` & `index-WDyIOKA3.js` memuat `alwaysShowOnLanding` & `/download/DeveloperSalesOS.apk`); APK HTTP/2 200 `application/vnd.android.package-archive` (19727037 B); API health 200.
+- Berikutnya: -
+- Catatan: backup rollback `hades:/home/Hades01/backups/deploy-20261230-p543-apk-popup/web-pre-p543.tgz`. Tidak menyentuh DB, `.env`, backend PM2, atau folder media/APK server.
+
 ## P-542 | 2026-12-30 | Tombol statis Unduh APK di navbar landing page, deploy hades, & push main
 - Oleh: Alexander (lokal + VPS)
 - Status: selesai (live)

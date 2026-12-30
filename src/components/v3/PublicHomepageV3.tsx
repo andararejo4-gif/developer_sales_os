@@ -13,6 +13,7 @@ import { LoveLetterViewerModal } from '../LoveLetterViewerModal';
 import { MarketResearchViewer } from '../MarketResearchViewer';
 import { SalesTargetViewer } from '../SalesTargetViewer';
 import { JalurProyek } from '../JalurProyek';
+import { PwaInstallBanner } from '../mobile/PwaInstallBanner';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -174,6 +175,8 @@ export const PublicHomepageV3: React.FC<PublicHomepageV3Props> = ({ onEnterDashb
           onClose={() => setIsJalurProyekOpen(false)}
         />
       )}
+
+      <PwaInstallBanner alwaysShowOnLanding />
     </div>
   );
 };

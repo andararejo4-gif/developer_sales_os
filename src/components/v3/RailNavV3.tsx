@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Compass, Download, Layers, Map, Menu, Search, Sliders, X } from 'lucide-react';
-
-const APK_DOWNLOAD_HREF = '/download/DeveloperSalesOS.apk';
+import { Compass, Layers, Map, Menu, Search, Sliders, X } from 'lucide-react';
 
 export interface ChapterItem {
   num: string;
@@ -89,7 +87,7 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
           {/* Center Chapter Scroll-Spy Index */}
           <nav
             aria-label="Navigasi bab utama"
-            className="flex items-center gap-1 min-w-0 overflow-x-auto py-1"
+            className="flex items-center gap-1 overflow-x-auto py-1"
           >
             {V3_CHAPTERS.map((ch) => {
               const isActive = activeId === ch.id;
@@ -129,18 +127,6 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
             </button>
 
             <a
-              href={APK_DOWNLOAD_HREF}
-              download="DeveloperSalesOS.apk"
-              title="Unduh aplikasi Android Developer Sales OS (APK)"
-              aria-label="Unduh APK Android Developer Sales OS"
-              className="min-h-[38px] px-3 rounded-lg border border-[#2F9E5B]/45 bg-[#EAF4D3]/75 text-[#0B3D2E] text-xs font-semibold hover:bg-[#EAF4D3] hover:border-[#2F9E5B] transition-colors cursor-pointer inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3D2E]"
-            >
-              <Download className="size-3.5 text-[#2F9E5B] shrink-0" aria-hidden="true" />
-              <span className="hidden lg:inline">Unduh APK</span>
-              <span className="lg:hidden">APK</span>
-            </a>
-
-            <a
               href="/login"
               onClick={(e) => {
                 e.preventDefault();
@@ -172,40 +158,30 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
       {/* ========================================================= */}
       {/* MOBILE TOP MINI HEADER (<640px)                           */}
       {/* ========================================================= */}
-      <header className="flex sm:hidden sticky top-0 z-[1000] bg-white border-b border-[#CFE1D5] px-3 h-14 items-center justify-between gap-2">
+      <header className="flex sm:hidden sticky top-0 z-[1000] bg-white border-b border-[#CFE1D5] px-4 h-14 items-center justify-between gap-2">
         <a href="/" className="flex items-center gap-2 min-h-[44px] min-w-0">
           <div className="size-8 rounded-lg bg-[#0B3D2E] grid place-items-center shrink-0 overflow-hidden">
             <img src="/brand/d-mark.svg" alt="" className="w-full h-full object-contain p-0.5" aria-hidden="true" />
           </div>
-          <span className="font-display-v3 font-extrabold text-[13px] text-[#0B3D2E] truncate">
+          <span className="font-display-v3 font-extrabold text-sm text-[#0B3D2E] truncate">
             Developer Sales OS
           </span>
         </a>
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-2">
           <button
             onClick={onOpenCommandPalette}
-            className="min-h-[44px] min-w-[40px] rounded-lg border border-[#CFE1D5] bg-[#F6FAF7] text-[#0B3D2E] grid place-items-center cursor-pointer"
+            className="min-h-[44px] min-w-[44px] rounded-lg border border-[#CFE1D5] bg-[#F6FAF7] text-[#0B3D2E] grid place-items-center cursor-pointer"
             aria-label="Cari cepat"
           >
             <Search className="size-4" />
           </button>
-          <a
-            href={APK_DOWNLOAD_HREF}
-            download="DeveloperSalesOS.apk"
-            title="Unduh aplikasi Android Developer Sales OS (APK)"
-            aria-label="Unduh APK Android"
-            className="min-h-[44px] px-2.5 rounded-lg border border-[#2F9E5B]/45 bg-[#EAF4D3] text-[#0B3D2E] text-xs font-bold hover:bg-[#ddf0b8] transition-colors cursor-pointer inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3D2E]"
-          >
-            <Download className="size-3.5 text-[#2F9E5B] shrink-0" aria-hidden="true" />
-            <span>APK</span>
-          </a>
           <a
             href="/login"
             onClick={(e) => {
               e.preventDefault();
               onOpenLogin();
             }}
-            className="min-h-[44px] px-2.5 rounded-lg border border-[#CFE1D5] bg-white text-xs font-bold text-[#0B3D2E] cursor-pointer inline-flex items-center justify-center whitespace-nowrap"
+            className="min-h-[44px] px-3 rounded-lg border border-[#CFE1D5] bg-white text-xs font-bold text-[#0B3D2E] cursor-pointer inline-flex items-center justify-center"
           >
             Masuk
           </a>
@@ -297,37 +273,25 @@ export const RailNavV3: React.FC<RailNavV3Props> = ({
               ))}
             </div>
 
-            <div className="pt-3 border-t border-[#E4F1E8] space-y-2.5">
-              <a
-                href={APK_DOWNLOAD_HREF}
-                download="DeveloperSalesOS.apk"
-                onClick={() => setDrawerOpen(false)}
-                className="w-full min-h-[48px] px-4 rounded-xl border border-[#2F9E5B]/45 bg-[#EAF4D3] text-[#0B3D2E] text-sm font-bold hover:bg-[#ddf0b8] transition-colors cursor-pointer inline-flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0B3D2E]"
+            <div className="pt-3 border-t border-[#E4F1E8] grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenLogin();
+                }}
+                className="min-h-[48px] rounded-xl border border-[#CFE1D5] bg-white text-sm font-bold text-[#0B3D2E] cursor-pointer"
               >
-                <Download className="size-4 text-[#2F9E5B] shrink-0" aria-hidden="true" />
-                <span>Unduh Aplikasi Android (APK)</span>
-              </a>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onOpenLogin();
-                  }}
-                  className="min-h-[48px] rounded-xl border border-[#CFE1D5] bg-white text-sm font-bold text-[#0B3D2E] cursor-pointer"
-                >
-                  Masuk Dashboard
-                </button>
-                <button
-                  onClick={() => {
-                    setDrawerOpen(false);
-                    onOpenWizard();
-                  }}
-                  className="min-h-[48px] rounded-xl bg-[#0B3D2E] text-white text-sm font-bold cursor-pointer"
-                >
-                  Buat Surat Cinta
-                </button>
-              </div>
+                Masuk Dashboard
+              </button>
+              <button
+                onClick={() => {
+                  setDrawerOpen(false);
+                  onOpenWizard();
+                }}
+                className="min-h-[48px] rounded-xl bg-[#0B3D2E] text-white text-sm font-bold cursor-pointer"
+              >
+                Buat Surat Cinta
+              </button>
             </div>
           </div>
         </div>
