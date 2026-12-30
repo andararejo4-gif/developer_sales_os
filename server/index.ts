@@ -3606,7 +3606,7 @@ const server = http.createServer(async (req, res) => {
 
       const filterProjectIds = expandReportProjectIds(filterProjectId);
       const projSqlFilter = filterProjectIds && filterProjectIds.length > 0
-        ? sql`AND l.project_id IN ${sql(filterProjectIds)}`
+        ? sql`AND (l.project_id IN ${sql(filterProjectIds)} OR l.project_id = 'belum-ditentukan' OR l.project_id IS NULL OR l.project_id = '')`
         : sql``;
 
       const leads = isSuperadminAll

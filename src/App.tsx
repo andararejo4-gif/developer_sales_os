@@ -128,7 +128,6 @@ import {
   Clock,
   Database,
   Edit3,
-  FileCheck,
   FileSpreadsheet,
   Globe,
   HeartHandshake,
@@ -2360,32 +2359,18 @@ export default function App() {
         )}
 
         {role === 'SE' && (
-          <>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openDashboardSection('scorecard-bulanan'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'dashboard' && activeSection === 'scorecard-bulanan'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <Award className="size-4 shrink-0" />
-              <span>Scorecard Bulanan</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => handleItemClick(() => openDashboardSection('laporan-harian'))}
-              className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
-                activeView === 'dashboard' && activeSection === 'laporan-harian'
-                  ? 'bg-amber-50 text-terracotta font-bold'
-                  : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
-              }`}
-            >
-              <FileCheck className="size-4 shrink-0" />
-              <span>Laporan Harian (13 Item)</span>
-            </button>
-          </>
+          <button
+            type="button"
+            onClick={() => handleItemClick(() => openDashboardSection('laporan-harian'))}
+            className={`w-full flex items-center gap-3 h-10 px-3.5 rounded-xl text-xs text-left transition-colors cursor-pointer ${
+              activeView === 'dashboard' && seDashboardTab === 'laporan'
+                ? 'bg-amber-50 text-terracotta font-bold'
+                : 'text-warmmuted font-medium hover:bg-sandstone hover:text-espresso'
+            }`}
+          >
+            <Award className="size-4 shrink-0" />
+            <span>KPI &amp; Laporan Harian</span>
+          </button>
         )}
 
         {role === 'SM' && (
@@ -4302,7 +4287,7 @@ export default function App() {
                 ? remainingItems === 0
                   ? 'Semua item laporan otomatis & manual hari ini sudah terpenuhi.'
                   : `${remainingItems} item harian belum tercapai. Tekan Detail untuk mengecek mana yang sudah dan belum terisi.`
-                : `Skor ${periodLabel.toLowerCase()} sama dengan kartu dashboard untuk periode yang dipilih.`;
+                : `Rincian poin dan progres komponen KPI periode ${periodLabel.toLowerCase()}.`;
             const scorecardTone = activeScore >= 80 ? 'success' : activeScore >= 40 ? 'warning' : 'critical';
             const scStroke = activeScore >= 80 ? '#86EFAC' : activeScore >= 40 ? '#FBBF24' : '#FCA5A5';
             const scRadius = 40;
@@ -4318,12 +4303,12 @@ export default function App() {
               <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                 <div className="px-0.5">
                   <h2 className="se-display text-2xl sm:text-[26px] font-extrabold tracking-tight leading-tight text-white md:text-[#0E291A] dark:md:text-[#EDF5EE]">
-                    {seDashboardTab === 'dashboard' ? `Halo, ${firstName}` : 'Laporan Harian'}
+                    {seDashboardTab === 'dashboard' ? `Halo, ${firstName}` : 'KPI & Laporan'}
                   </h2>
                   <p className="text-xs sm:text-sm font-medium text-[#DCFCE7] md:text-[#4F6B59] dark:md:text-[#9CB4A3] mt-0.5">
                     {seDashboardTab === 'dashboard'
                       ? 'Semangat kejar target dan jaga SLA balas hari ini.'
-                      : 'Ringkasan scorecard & catatan keluhan hari ini.'}
+                      : 'Ringkasan nilai KPI, rincian komponen, dan laporan harian.'}
                   </p>
                 </div>
 
@@ -4336,7 +4321,7 @@ export default function App() {
                   {(
                     [
                       { id: 'dashboard', label: 'Dashboard' },
-                      { id: 'laporan', label: 'Laporan Harian' },
+                      { id: 'laporan', label: 'KPI & Laporan' },
                     ] as const
                   ).map((t) => {
                     const active = seDashboardTab === t.id;
@@ -4427,7 +4412,7 @@ export default function App() {
                       </div>
 
                       <p className="text-xs text-white/80 pt-3 border-t border-white/15">
-                        Scorecard {periodLabel}: <strong className="text-white tabular-nums"><SeAnimNumber value={Number(activeScore || 0)} decimals={Number.isInteger(Number(activeScore || 0)) ? 0 : 1} resetKey={period} /> Poin ({activeScoreCategory})</strong>
+                        Nilai KPI {periodLabel}: <strong className="text-white tabular-nums"><SeAnimNumber value={Number(activeScore || 0)} decimals={Number.isInteger(Number(activeScore || 0)) ? 0 : 1} resetKey={period} /> Poin ({activeScoreCategory})</strong>
                       </p>
                     </div>
 
@@ -4606,14 +4591,14 @@ export default function App() {
                     )}
                   </section>
 
-                  {/* 1 Kartu Pintasan Menuju Laporan Harian & Scorecard */}
+                  {/* 1 Kartu Pintasan Menuju KPI & Laporan Harian */}
                   <button
                     type="button"
                     onClick={() => setSeDashboardTab('laporan')}
                     className="w-full se-clay-tile rounded-2xl p-4 flex items-center justify-between gap-3 text-left cursor-pointer transition hover:-translate-y-0.5"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-bold text-warmmuted">Scorecard &amp; Laporan Harian</p>
+                      <p className="text-xs font-bold text-warmmuted">KPI &amp; Laporan Harian</p>
                       <p className="text-sm font-extrabold text-espresso mt-0.5 tabular-nums">
                         <SeAnimNumber value={Number(activeScore || 0)} decimals={Number.isInteger(Number(activeScore || 0)) ? 0 : 1} resetKey={period} /> Poin · <SeAnimNumber value={hits} resetKey={period} />/{totalTargetItems} target tercapai
                       </p>
@@ -4639,7 +4624,7 @@ export default function App() {
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-[11px] font-bold uppercase tracking-wider text-[#86EFAC]">
-                          Scorecard {periodLabel}
+                          KPI {periodLabel}
                         </p>
                         <p className="text-xs text-white/80 mt-0.5">
                           {period === 'harian'

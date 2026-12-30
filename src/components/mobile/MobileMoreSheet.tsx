@@ -25,7 +25,6 @@ import {
   ArrowLeft,
   ChevronRight,
   Award,
-  FileCheck,
   Lock,
   Share2,
   Wrench,
@@ -122,8 +121,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
 
   const roleSectionItems: Record<RoleKey, SheetActionItem[]> = {
     SE: [
-      { label: 'Scorecard Bulanan', subtitle: '7 komponen berbobot Playbook §6.4', href: '#scorecard-bulanan', icon: Award },
-      { label: 'Laporan Harian (13 Item)', subtitle: 'Realisasi harian SE Playbook §13.1', href: '#laporan-harian', icon: FileCheck },
+      { label: 'KPI & Laporan Harian', subtitle: 'Nilai KPI, rincian komponen & 13 item harian', href: '#laporan-harian', icon: Award },
     ],
     TL: [
       { label: 'Radar SLA <= 5 Menit', href: '#live-sla', icon: Clock },
@@ -328,8 +326,8 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
           data-lenis-prevent
           className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 py-4 space-y-6 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
         >
-          {/* Universal Project Selector Mobile (Disembunyikan untuk SE & Superadmin Platform) */}
-          {!isPlatformSuperadmin && role !== 'SE' && projects && projects.length > 0 && onSelectProject ? (
+          {/* Universal Project Selector Mobile (Disembunyikan hanya untuk Superadmin Platform) */}
+          {!isPlatformSuperadmin && projects && projects.length > 0 && onSelectProject ? (
             <div className="p-3 rounded-2xl mobile-clay-tile">
               <label className="block text-[10px] font-extrabold uppercase tracking-wider text-warmmuted mb-1.5">
                 Pilih Proyek Aktif
