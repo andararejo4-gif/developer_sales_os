@@ -28,7 +28,63 @@ Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewa
 - Alasan/keputusan: catatan lokal dipindahkan dari ID P-519 ke P-530 agar tidak bentrok dengan P-518..P-529 dari `origin/IT-kantor`
 - Verifikasi: PDF 28 halaman; 0 sebutan Superadmin; peran SE–Bank tetap ada; penutup jadi bab 20
 - Berikutnya: revisi isi bila user minta tambahan SOP internal
-- Catatan: generator sementara `.tmp-build-panduan-pdf.py`. Jangan commit `.tmp-*`. Tidak deploy.
+- Catatan: generator sementara `.tmp-build-panduan-pdf.py`. Jangan commit `.tmp-*`. Tidak deploy. ID lokal P-530..P-532 bentrok dengan ID kantor; isi lokal (PDF, sinkron, OpenRouter) tetap dipertahankan.
+
+## P-535 | 2026-12-29 | Kecualikan Lead Pool dari Kartu Statistik & Tab Non-Pool di PipelinePage (Global)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `src/components/PipelinePage.tsx` (`leadStats` & `filteredLeads`: lewati `l.is_in_pool` pada perhitungan `validCount`, `qualifiedCount`, `hotCount`, `unclearCount`, `needsHandlingCount`, `stageCounts`, dan seluruh tab selain `LEAD_POOL`; `Lead Pool` tetap terisolasi khusus di counter & tab `LEAD_POOL`)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`PipelinePage-Mid7DvZj.js`, `index-CZ0zSfVu.js`); deploy VPS `/` `200`, `PipelinePage-Mid7DvZj.js` `200`
+- Berikutnya: -
+
+## P-534 | 2026-12-29 | Perbaiki Disconnect WA Baileys (Konflik Sesi Lama) & Hentikan Auto-Reload PWA
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `server/wa-baileys.ts` (cek konflik `phone_number` hanya terhadap sesi `status = 'CONNECTED'`, lepaskan klaim sesi `DISCONNECTED`, & isi `lastError`); `src/components/PipelinePage.tsx` (tampilkan `lastError`); `vite.config.ts` & `src/main.tsx` (`registerType: 'prompt'` tanpa `skipWaiting`/`clientsClaim` paksa); `src/App.tsx` (jeda `setInterval(refresh, 60_000)` bila ada `[role="dialog"]` terbuka)
+- Verifikasi: log PM2 mengonfirmasi `randyperdana013@gmail.com` ter-logout oleh konflik nomor `6288980961427` di `raka@` (`code=401 Intentional Logout`); `tsc --noEmit && vite build` lulus (`PipelinePage-DEzmkwPF.js`, `index-ZhVUO7J5.js`); deploy VPS + PM2 `online` (PID `56611`), `/api/health` 200, `/` & aset 200
+- Berikutnya: user tekan **`Ctrl + Shift + R`** sekali agar Service Worker baru aktif, lalu pindai ulang QR WA Baileys di akun Randy (`randyperdana013@gmail.com`)
+
+## P-534 | 2026-12-29 | Perbaiki Disconnect WA Baileys (Konflik Sesi Lama) & Hentikan Auto-Reload PWA
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `server/wa-baileys.ts` (cek konflik `phone_number` hanya terhadap sesi `status = 'CONNECTED'` alih-alih sesi `DISCONNECTED` lama seperti `raka@`, lepaskan klaim `phone_number` sesi tidak aktif, dan isi `lastError` sebelum `sock.logout()`); `src/components/PipelinePage.tsx` (tampilkan `lastError` saat transisi ke `DISCONNECTED`); `vite.config.ts` & `src/main.tsx` (ubah `registerType: 'autoUpdate'` + `skipWaiting`/`clientsClaim` menjadi `'prompt'` agar PWA tidak memaksa reload halaman saat user mengetik); `src/App.tsx` (jeda `setInterval(refresh, 60_000)` bila ada `[role="dialog"]` terbuka)
+- Verifikasi: log PM2 VPS mengonfirmasi `randyperdana013@gmail.com` ter-logout oleh konflik nomor `6288980961427` di `raka@` (`code=401 Intentional Logout`); `tsc --noEmit && vite build` lulus (`PipelinePage-DEzmkwPF.js`, `index-ZhVUO7J5.js`); deploy VPS + PM2 `online` (PID `56611`), `/api/health` 200, `/` & aset 200
+- Berikutnya: user tekan **`Ctrl + Shift + R`** sekali agar Service Worker baru aktif, lalu pindai ulang QR WA Baileys di akun Randy (`randyperdana013@gmail.com`)
+
+## P-533 | 2026-12-29 | Kunci Tampilan HP ke Mode Lanjutan (Tidak Berubah ke Mode Sederhana)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `src/lib/ux/preferences.ts` (ubah default `DEFAULT_UX_PREFS.mode` & `normalize` fallback dari `'simple'` menjadi `'advanced'`); `src/App.tsx` (pantau `isMobileViewport` via `matchMedia('(max-width: 767px)')` sehingga pada tampilan HP `< 768px`, `simpleLayoutActive` selalu `false` / Mode Lanjutan)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`index-ClbEykiC.js`); deploy VPS `/` `200`, `index-ClbEykiC.js` `200`
+- Berikutnya: -
+
+## P-532 | 2026-12-29 | Perbaiki Error Handling, Logging, & Polling Pairing WA Baileys
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `server/wa-baileys.ts` (catat `lastError` & log `connection.close` dengan kode status WhatsApp, hentikan loop tunggu QR lebih awal jika langsung `DISCONNECTED`, kembalikan `lastError` di `getWaStatusForSe`); `src/components/PipelinePage.tsx` (`handleConnectWa` tampilkan toast error jika `!res.ok` atau `lastError` alih-alih gagal diam-diam; polling pairing `CONNECTING`/`QR_READY` dipercepat ke `1500ms` sementara idle tetap `6000ms`)
+- Verifikasi: uji langsung `makeWASocket` + `fetchLatestWaWebVersion()` di VPS berhasil dapat QR (`[2, 3000, 1061035141]`, `hasQr: true`); `tsc --noEmit && vite build` lulus (`PipelinePage-C2wb74KC.js`, `index-C0xxguLY.js`); deploy VPS + PM2 `online` (PID `17548`), `/api/health` 200, `/` & aset 200
+- Berikutnya: user hard-refresh (`Ctrl+Shift+R`) dan coba klik `Hubungkan WA SE (QR)`; jika tetap putus, cek toast error atau log `[WA Baileys] close` untuk kode spesifiknya (`401`/`405`/`408`)
+
+## P-532 | 2026-12-29 | Perbaiki Error Handling, Logging, & Polling Pairing WA Baileys
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `server/wa-baileys.ts` (catat `lastError` & log `connection.close` dengan kode status WhatsApp, hentikan loop tunggu QR lebih awal jika langsung `DISCONNECTED`, kembalikan `lastError` di `getWaStatusForSe`); `src/components/PipelinePage.tsx` (`handleConnectWa` tampilkan toast error jika `!res.ok` atau `lastError` alih-alih gagal diam-diam; polling pairing `CONNECTING`/`QR_READY` dipercepat ke `1500ms` sementara idle tetap `6000ms`)
+- Verifikasi: uji langsung `makeWASocket` + `fetchLatestWaWebVersion()` di VPS berhasil dapat QR (`[2, 3000, 1061035141]`, `hasQr: true`); `tsc --noEmit && vite build` lulus (`PipelinePage-C2wb74KC.js`, `index-C0xxguLY.js`); deploy VPS + PM2 `online` (PID `17548`), `/api/health` 200, `/` & aset 200
+- Berikutnya: user hard-refresh (`Ctrl+Shift+R`) dan coba klik `Hubungkan WA SE (QR)`; jika tetap putus, cek toast error atau log `[WA Baileys] close` untuk kode spesifiknya (`401`/`405`/`408`)
+
+## P-531 | 2026-12-29 | Antisipasi Lag Skala Besar (Index DB, Filter SQL, Polling 6s, Pagination, & Hapus Blur Modal)
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `db/migrations/0075_perf_indexes_pipeline_leads.sql` (index `idx_pipeline_leads_tenant_owner_lower_created` & `idx_pipeline_leads_tenant_project_created`); `server/index.ts` (`/api/pipeline/leads` filter `l.project_id IN (...)` langsung di SQL `WHERE`); `src/components/PipelinePage.tsx` (polling idle WA `6000ms` dari `2500ms` & hapus `backdrop-blur`); `src/components/ReferralProgramPage.tsx` (`useDeferredValue` + pagination 20/Muat 20 lagi); `src/components/SmDailyReportPanel.tsx` (batas tampil 30 lead per SE di Rincian + Tampilkan Semua); `src/components/AddSeModal.tsx`, `src/components/OrgUserManagementModal.tsx`, `src/components/CrmPipelineView.tsx` (hapus `backdrop-blur`)
+- Verifikasi: migrasi `0075` di DB produksi (`CREATE INDEX` x2); `rtk bun test tests/sales-report-metrics.test.ts tests/se-kpi-period.test.ts tests/pipeline-date.test.ts` 9 pass; `tsc --noEmit && vite build` lulus (`PipelinePage-D7agWHE_.js`, `ReferralProgramPage-CTS0GGGk.js`, `SmDailyReportPanel-sTFbe9jz.js`, `index-BoyduAMc.js`); deploy VPS + PM2 `online` (PID `12997`), `/api/health` 200, `/` & seluruh aset 200
+- Berikutnya: -
+
+## P-530 | 2026-12-29 | Isolasi Modal & Form Input/Edit Lead untuk Mode Sederhana, Referral Partner, & Sales Partner
+- Oleh: Retr0desk (lokal + VPS)
+- Status: selesai (live di VPS)
+- Ubah: `src/components/simple/SimpleEditLeadModal.tsx` (baru, `React.memo`, isolasi state edit lead, voice note, & salin laporan WA dari `SimplePipelinePage`); `src/components/simple/SimplePipelinePage.tsx` (pakai `<SimpleEditLeadModal />`); `src/components/referral/ReferralAddForm.tsx` (baru, `React.memo`, isolasi state form pendaftaran Referral Partner & Sales Partner dari `ReferralProgramPage`); `src/components/ReferralProgramPage.tsx` (pakai `<ReferralAddForm />` & hapus `backdrop-blur-xs` pada modal konfigurasi)
+- Verifikasi: `rtk bun x tsc --noEmit && rtk bun x vite build` lulus (`SimplePipelinePage-D6A-O82b.js`, `ReferralProgramPage-JLOy7A-J.js`, `index-DQfohZPn.js`); deploy VPS `/` `200`, aset baru `200`
+- Berikutnya: -
 
 ## P-529 | 2026-12-29 | Luruskan `project_id` 7 Lead yang Salah Proyek di DB Produksi
 - Oleh: Retr0desk (lokal + VPS DB)

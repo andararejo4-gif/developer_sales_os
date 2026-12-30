@@ -1,8 +1,7 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import {
   Share2,
   Copy,
-  Users,
   CheckCircle2,
   Plus,
   Search,
@@ -24,9 +23,10 @@ import {
   DEFAULT_PARTNER_CONFIG,
   type PartnerSchemeCustomConfig,
 } from '../lib/foundations/partner-scheme-config';
-import { loadUnitsForProject, saveSelectedProjectId } from '../lib/projects/projects-data';
+import { saveSelectedProjectId } from '../lib/projects/projects-data';
 import { PartnerWalletSection } from './creator/PartnerWalletSection';
 import { CustomDropdown } from './ui/CustomDropdown';
+import { ReferralAddForm } from './referral/ReferralAddForm';
 
 function getAuthHeaders(): HeadersInit {
   const session = loadAuthSession();
@@ -311,33 +311,12 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
   }>>([]);
   const canApproveScheme = ['ADMIN', 'DIREKSI', 'SM', 'SUPERADMIN', 'SUPERADMIN_IT'].includes(String(userRole || ''));
   const [searchTerm, setSearchTerm] = useState('');
+  const deferredSearchTerm = useDeferredValue(searchTerm);
   const [filterStatus, setFilterStatus] = useState<string>('ALL');
+  const [visibleReferralCount, setVisibleReferralCount] = useState(20);
   const [showAddForm, setShowAddForm] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [isCopied, setIsCopied] = useState(false);
-
-  // Form states
-  const [advocateName, setAdvocateName] = useState(() => loggedInPartnerName);
-  const [advocatePhone, setAdvocatePhone] = useState(() => loggedInPartnerPhone);
-  const [advocateType, setAdvocateType] = useState<ReferralLeadRecord['advocateType']>(() =>
-    userRole === 'SALES_PARTNER' ? 'AGENT_EXTERNAL' : 'KONSUMEN_PEMILIK'
-  );
-  const [partnerRoleInput, setPartnerRoleInput] = useState<'REFERRAL_PARTNER' | 'SALES_PARTNER'>(() =>
-    userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER'
-  );
-  const [friendName, setFriendName] = useState('');
-  const [friendPhone, setFriendPhone] = useState('');
-  const [unitInterest, setUnitInterest] = useState('');
-  const [domicile, setDomicile] = useState('');
-  const [leadSource, setLeadSource] = useState('Manual');
-  const [contentCode, setContentCode] = useState('');
-  const [paymentScheme, setPaymentScheme] = useState('KPR');
-  const [bantB, setBantB] = useState(2);
-  const [bantA, setBantA] = useState(2);
-  const [bantN, setBantN] = useState(2);
-  const [bantT, setBantT] = useState(1);
-  const [salesNotes, setSalesNotes] = useState('');
-  const [submittingLead, setSubmittingLead] = useState(false);
 
   // Edit inline state
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -452,125 +431,20 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     window.open(`https://wa.me/?text=${text}`, '_blank');
   };
 
-  const handleAddReferral = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const effectiveAdvocateName = isExternalPartner ? (loggedInPartnerName || advocateName.trim()) : advocateName.trim();
-    const effectiveAdvocatePhone = isExternalPartner ? (loggedInPartnerPhone || advocatePhone.trim()) : advocatePhone.trim();
-    const effectivePartnerRole = isExternalPartner
-      ? (userRole === 'SALES_PARTNER' ? 'SALES_PARTNER' : 'REFERRAL_PARTNER')
-      : partnerRoleInput;
-    const effectiveAdvocateType = isExternalPartner
-      ? (userRole === 'SALES_PARTNER' ? 'AGENT_EXTERNAL' : 'KONSUMEN_PEMILIK')
-      : advocateType;
+  const handleCloseAddForm = useCallback(() => {
+    setShowAddForm(false);
+  }, []);
 
-    if (!effectiveAdvocateName || !friendName.trim()) {
-      showToastMsg('Nama calon pembeli wajib diisi');
-      return;
-    }
-
-    if (userRole === 'SALES_PARTNER' && (!friendPhone.trim() || !domicile.trim() || !salesNotes.trim())) {
-      showToastMsg('Nomor WhatsApp, Domisili, dan Catatan Kebutuhan wajib diisi');
-      return;
-    }
-
-    const projectUnits = loadUnitsForProject(projectId);
-    const matchedUnit = projectUnits.find(
-      (u) => `${u.cluster} — ${u.namaUnit} (${u.tipeUnit})` === unitInterest.trim()
-    );
-    const baseUnitPrice = Number(matchedUnit?.hargaCashKeras || 500000000);
-    const referralPercent =
-      partnerConfig.referralPartner.feeType === 'PERCENTAGE'
-        ? partnerConfig.referralPartner.defaultAmount
-        : partnerConfig.salesPartner.commissionPercent;
-    const rewardCalculated =
-      effectivePartnerRole === 'SALES_PARTNER'
-        ? Math.round(baseUnitPrice * (partnerConfig.salesPartner.commissionPercent / 100))
-        : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
-          ? Math.round(baseUnitPrice * (referralPercent / 100))
-          : partnerConfig.referralPartner.defaultAmount;
-
-    setSubmittingLead(true);
-    try {
-      if (userRole === 'SALES_PARTNER') {
-        const resPipeline = await fetch('/api/pipeline/leads', {
-          method: 'POST',
-          credentials: 'include',
-          headers: getAuthHeaders(),
-          body: JSON.stringify({
-            fullName: friendName.trim(),
-            phoneWa: friendPhone.trim(),
-            domicile: domicile.trim(),
-            source: leadSource,
-            contentCode: contentCode.trim(),
-            stage: 'LEAD_BARU',
-            unitInterest: unitInterest.trim() || projectName,
-            paymentScheme,
-            bantB,
-            bantA,
-            bantN,
-            bantT,
-            salesNotes: salesNotes.trim(),
-            reanalyze: true,
-          }),
-        });
-        const jsonPipeline = await resPipeline.json();
-        if (!resPipeline.ok || !jsonPipeline.ok) {
-          showToastMsg(jsonPipeline.error || 'Gagal menyimpan lead ke Pipeline.');
-          return;
-        }
+  const handleSavedReferral = useCallback(
+    async (effectivePartnerRole: 'REFERRAL_PARTNER' | 'SALES_PARTNER') => {
+      await loadReferralData();
+      if (!isExternalPartner) {
+        setActivePartnerTab(effectivePartnerRole);
       }
-
-      const res = await fetch('/api/referrals', {
-        method: 'POST',
-        credentials: 'include',
-        headers: getAuthHeaders(),
-        body: JSON.stringify({
-          projectId,
-          advocateName: effectiveAdvocateName,
-          advocatePhone: effectiveAdvocatePhone,
-          advocateType: effectiveAdvocateType,
-          partnerRole: effectivePartnerRole,
-          referredFriendName: friendName.trim(),
-          referredFriendPhone: friendPhone.trim(),
-          unitInterest: unitInterest.trim() || projectName,
-          rewardAmount: rewardCalculated,
-        }),
-      });
-      const json = await res.json();
-      if (res.ok && json.ok) {
-        await loadReferralData();
-        if (!isExternalPartner) {
-          setActivePartnerTab(effectivePartnerRole);
-          setAdvocateName('');
-          setAdvocatePhone('');
-        }
-        setFriendName('');
-        setFriendPhone('');
-        setUnitInterest('');
-        setDomicile('');
-        setLeadSource('Manual');
-        setContentCode('');
-        setPaymentScheme('KPR');
-        setBantB(2);
-        setBantA(2);
-        setBantN(2);
-        setBantT(1);
-        setSalesNotes('');
-        setShowAddForm(false);
-        showToastMsg(
-          userRole === 'SALES_PARTNER'
-            ? 'Lead mitra tersimpan, dianalisis AI, dan masuk ke Pipeline Follow-up.'
-            : `Data ${effectivePartnerRole === 'SALES_PARTNER' ? 'Sales Partner' : 'Referral'} tersimpan & masuk antrean lead.`
-        );
-      } else {
-        showToastMsg(json.error || 'Gagal menyimpan data referral.');
-      }
-    } catch {
-      showToastMsg('Gagal menghubungi server.');
-    } finally {
-      setSubmittingLead(false);
-    }
-  };
+      setShowAddForm(false);
+    },
+    [loadReferralData, isExternalPartner]
+  );
 
   const startEditReferral = (item: ReferralLeadRecord) => {
     setEditingId(item.id);
@@ -641,18 +515,27 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
     }
   };
 
-  const filteredReferrals = referrals.filter((item) => {
-    const matchSearch =
-      item.advocateName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.referredFriendName.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      item.unitInterest.toLowerCase().includes(searchTerm.toLowerCase());
-    const matchStatus = filterStatus === 'ALL' || item.status === filterStatus;
-    const matchTab =
-      activePartnerTab === 'SALES_PARTNER'
-        ? item.partnerRole === 'SALES_PARTNER'
-        : item.partnerRole !== 'SALES_PARTNER';
-    return matchSearch && matchStatus && matchTab;
-  });
+  const filteredReferrals = useMemo(() => {
+    const q = deferredSearchTerm.toLowerCase();
+    return referrals.filter((item) => {
+      const matchSearch =
+        !q ||
+        item.advocateName.toLowerCase().includes(q) ||
+        item.referredFriendName.toLowerCase().includes(q) ||
+        item.unitInterest.toLowerCase().includes(q);
+      const matchStatus = filterStatus === 'ALL' || item.status === filterStatus;
+      const matchTab =
+        activePartnerTab === 'SALES_PARTNER'
+          ? item.partnerRole === 'SALES_PARTNER'
+          : item.partnerRole !== 'SALES_PARTNER';
+      return matchSearch && matchStatus && matchTab;
+    });
+  }, [referrals, deferredSearchTerm, filterStatus, activePartnerTab]);
+
+  const visibleReferrals = useMemo(
+    () => filteredReferrals.slice(0, visibleReferralCount),
+    [filteredReferrals, visibleReferralCount]
+  );
 
   const totalRewardsDisbursed = referrals
     .filter((r) => r.rewardStatus === 'SUDAH_DITRANSFER')
@@ -1320,342 +1203,20 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         </div>
       )}
 
-      {/* Form Input Referral Inline */}
+      {/* Form Input Referral Terisolasi (React.memo agar mengetik tidak re-render daftar referral) */}
       {showAddForm && (
-        <form
-          onSubmit={handleAddReferral}
-          className="bg-white border border-warmborder rounded-xl p-5 space-y-4 animate-in fade-in duration-150"
-        >
-          <div className="flex items-center justify-between pb-3 border-b border-warmborder">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-espresso flex items-center gap-2">
-              <Users className="size-3.5 text-terracotta" /> Pendaftaran Referral Baru
-            </h3>
-            <span className="text-[11px] text-warmmuted">Klaim komisi tercatat otomatis</span>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 text-xs">
-            {isExternalPartner ? (
-              <div className="sm:col-span-2 lg:col-span-4 p-3 rounded-lg bg-sandstone/70 border border-warmborder flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <span className="text-warmmuted">Pengirim Otomatis: </span>
-                  <strong className="text-espresso">{loggedInPartnerName || 'Akun Mitra'}</strong>
-                  {loggedInPartnerPhone ? <span className="text-warmmuted"> ({loggedInPartnerPhone})</span> : null}
-                </div>
-                <span className="font-bold text-terracotta">
-                  {userRole === 'SALES_PARTNER'
-                    ? `Sales Partner / Agen (${partnerConfig.salesPartner.commissionPercent}%)`
-                    : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
-                      ? `Referral Partner (${partnerConfig.referralPartner.defaultAmount}%)`
-                      : `Referral Partner (Rp ${formatNominalId(partnerConfig.referralPartner.defaultAmount)})`}
-                </span>
-              </div>
-            ) : (
-              <>
-                <div>
-                  <label className="font-semibold text-espresso block mb-1">Model Kemitraan</label>
-                  <CustomDropdown
-                    ariaLabel="Model Kemitraan"
-                    value={partnerRoleInput}
-                    onChange={(val) => setPartnerRoleInput(val as 'REFERRAL_PARTNER' | 'SALES_PARTNER')}
-                    variant="compact"
-                    triggerClassName="bg-[#F5FAF6]"
-                    options={[
-                      {
-                        value: 'REFERRAL_PARTNER',
-                        label: `Referral Partner (${partnerConfig.referralPartner.feeType === 'PERCENTAGE' ? `${partnerConfig.referralPartner.defaultAmount}%` : `Rp ${(partnerConfig.referralPartner.defaultAmount / 1000000).toFixed(1)}Jt`})`,
-                      },
-                      {
-                        value: 'SALES_PARTNER',
-                        label: `Sales Partner / Agen (${partnerConfig.salesPartner.commissionPercent}%)`,
-                      },
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-espresso block mb-1">Nama Pengirim (Mitra)</label>
-                  <input
-                    type="text"
-                    value={advocateName}
-                    onChange={(e) => setAdvocateName(e.target.value)}
-                    placeholder="Contoh: Ibu Anita Wijaya"
-                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-espresso block mb-1">WhatsApp Pengirim</label>
-                  <input
-                    type="text"
-                    value={advocatePhone}
-                    onChange={(e) => setAdvocatePhone(e.target.value)}
-                    placeholder="Contoh: 0812-9876-5432"
-                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-espresso block mb-1">Kategori Rekanan</label>
-                  <CustomDropdown
-                    ariaLabel="Kategori Rekanan"
-                    value={advocateType}
-                    onChange={(val) => setAdvocateType(val as ReferralLeadRecord['advocateType'])}
-                    variant="compact"
-                    triggerClassName="bg-[#F5FAF6]"
-                    options={[
-                      { value: 'KONSUMEN_PEMILIK', label: 'Konsumen Pemilik Unit' },
-                      { value: 'AGENT_EXTERNAL', label: 'Agen Properti Eksternal' },
-                      { value: 'KARYAWAN', label: 'Sales Executive (SE) / Karyawan' },
-                    ]}
-                  />
-                </div>
-              </>
-            )}
-            <div>
-              <label className="font-semibold text-espresso block mb-1">
-                Nama Calon Pembeli {userRole === 'SALES_PARTNER' && <span className="text-red-500">*</span>}
-              </label>
-              <input
-                type="text"
-                value={friendName}
-                onChange={(e) => setFriendName(e.target.value)}
-                placeholder="Contoh: Pak Hendra Kusuma"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                required
-              />
-            </div>
-            <div>
-              <label className="font-semibold text-espresso block mb-1">
-                {userRole === 'SALES_PARTNER' ? 'Nomor WhatsApp Aktif' : 'WhatsApp Calon Pembeli'}{' '}
-                {userRole === 'SALES_PARTNER' && <span className="text-red-500">*</span>}
-              </label>
-              <input
-                type="text"
-                value={friendPhone}
-                onChange={(e) => setFriendPhone(e.target.value)}
-                placeholder="Contoh: 081311223344"
-                className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                required={userRole === 'SALES_PARTNER'}
-              />
-            </div>
-            {userRole === 'SALES_PARTNER' && (
-              <div>
-                <label className="font-semibold text-espresso block mb-1">
-                  Domisili (Kecamatan / Kota) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="text"
-                  value={domicile}
-                  onChange={(e) => setDomicile(e.target.value)}
-                  placeholder="Contoh: Jombor, Bendosari, Sukoharjo"
-                  className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                  required
-                />
-              </div>
-            )}
-            {userRole === 'SALES_PARTNER' && (
-              <>
-                <div>
-                  <label className="font-semibold text-espresso block mb-1">Sumber Lead</label>
-                  <CustomDropdown
-                    ariaLabel="Sumber Lead"
-                    value={leadSource}
-                    onChange={setLeadSource}
-                    variant="compact"
-                    triggerClassName="bg-[#F5FAF6]"
-                    options={[
-                      { value: 'Manual', label: 'Input Langsung / Kanvasing' },
-                      { value: 'Iklan Meta CTWA (FB/IG)', label: 'Iklan Meta CTWA (FB/IG)' },
-                      { value: 'TikTok', label: 'TikTok' },
-                      { value: 'Walk-in', label: 'Walk-in' },
-                      { value: 'Referral', label: 'Referral' },
-                    ]}
-                  />
-                </div>
-                <div>
-                  <label className="font-semibold text-espresso block mb-1">Kode Konten / Iklan (Opsional)</label>
-                  <input
-                    type="text"
-                    value={contentCode}
-                    onChange={(e) => setContentCode(e.target.value)}
-                    placeholder="Kosongkan jika tidak ada"
-                    className="w-full h-9 px-3 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                  />
-                </div>
-              </>
-            )}
-            <div>
-              <label className="font-semibold text-espresso block mb-1">Unit & Cluster Minat</label>
-              {(() => {
-                const projectUnits = loadUnitsForProject(projectId);
-                const rawOptions = Array.from(
-                  new Set(projectUnits.map((u) => `${u.cluster} - ${u.namaUnit} (${u.tipeUnit})`))
-                );
-                const unitOpts =
-                  rawOptions.length > 0
-                    ? rawOptions.map((opt) => ({ value: opt, label: opt }))
-                    : [{ value: `${projectName} - Unit Utama`, label: `${projectName} - Unit Utama` }];
-                return (
-                  <CustomDropdown
-                    ariaLabel="Unit & Cluster Minat"
-                    value={unitInterest}
-                    onChange={setUnitInterest}
-                    variant="compact"
-                    placeholder="Pilih Tipe / Unit..."
-                    triggerClassName="bg-[#F5FAF6]"
-                    options={[
-                      { value: '', label: 'Pilih Tipe / Unit...' },
-                      ...unitOpts,
-                    ]}
-                  />
-                );
-              })()}
-            </div>
-            {userRole === 'SALES_PARTNER' ? (
-              <div>
-                <label className="font-semibold text-espresso block mb-1">Skema Pembayaran</label>
-                <CustomDropdown
-                  ariaLabel="Skema Pembayaran"
-                  value={paymentScheme}
-                  onChange={setPaymentScheme}
-                  variant="compact"
-                  triggerClassName="bg-[#F5FAF6]"
-                  options={[
-                    { value: 'KPR', label: 'KPR Bank Partner (DP 30%)' },
-                    { value: 'CASH_KERAS', label: 'Cash Keras' },
-                    { value: 'CASH_TEMPO_12', label: 'Cash Tempo 12 Bulan' },
-                    { value: 'CASH_TEMPO_24', label: 'Cash Tempo 24 Bulan' },
-                  ]}
-                />
-              </div>
-            ) : (
-              <div className="flex items-center pt-5">
-                <div className="text-[11px] text-warmmuted bg-sandstone/60 p-2 rounded-lg border border-warmborder w-full">
-                  {partnerRoleInput === 'SALES_PARTNER'
-                    ? `SLA Respon: <${partnerConfig.salesPartner.slaFirstResponseMinutes} mnt · Override Inhouse: ${partnerConfig.salesPartner.inhouseOverridePercent}%`
-                    : partnerConfig.referralPartner.feeType === 'PERCENTAGE'
-                      ? `Komisi Referral: ${partnerConfig.referralPartner.defaultAmount}% dari harga unit saat akad`
-                      : `Flat Fee: Rp ${partnerConfig.referralPartner.defaultAmount.toLocaleString('id-ID')} saat akad`}
-                </div>
-              </div>
-            )}
-          </div>
-
-          {userRole === 'SALES_PARTNER' && (
-            <>
-              <div className="p-3 rounded-lg border border-warmborder bg-sandstone/40 space-y-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold text-espresso">
-                    Kualifikasi Skor BANT (0–3 per dimensi, Total 0–12)
-                  </span>
-                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-terracotta/10 text-terracotta border border-terracotta/20">
-                    Total: {bantB + bantA + bantN + bantT}/12 —{' '}
-                    {bantB + bantA + bantN + bantT >= 10
-                      ? 'Grade A (Hot)'
-                      : bantB + bantA + bantN + bantT >= 7
-                        ? 'Grade B (Warm)'
-                        : 'Grade C (Nurture)'}
-                  </span>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
-                  <div>
-                    <label className="font-medium text-espresso block mb-1">B - Budget (0-3)</label>
-                    <CustomDropdown
-                      ariaLabel="B - Budget (0-3)"
-                      value={String(bantB)}
-                      onChange={(val) => setBantB(Number(val))}
-                      variant="compact"
-                      options={[
-                        { value: '3', label: '3: Dana / SLIK siap' },
-                        { value: '2', label: '2: Sesuai unit, DP belum siap penuh' },
-                        { value: '1', label: '1: Masih menjajaki' },
-                        { value: '0', label: '0: Belum sesuai' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label className="font-medium text-espresso block mb-1">A - Authority (0-3)</label>
-                    <CustomDropdown
-                      ariaLabel="A - Authority (0-3)"
-                      value={String(bantA)}
-                      onChange={(val) => setBantA(Number(val))}
-                      variant="compact"
-                      options={[
-                        { value: '3', label: '3: Pengambil keputusan tunggal' },
-                        { value: '2', label: '2: Pengambil keputusan, pasangan' },
-                        { value: '1', label: '1: Perantara / keluarga' },
-                        { value: '0', label: '0: Tidak jelas' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label className="font-medium text-espresso block mb-1">N - Need (0-3)</label>
-                    <CustomDropdown
-                      ariaLabel="N - Need (0-3)"
-                      value={String(bantN)}
-                      onChange={(val) => setBantN(Number(val))}
-                      variant="compact"
-                      options={[
-                        { value: '3', label: '3: Sangat mendesak / spesifik' },
-                        { value: '2', label: '2: Kebutuhan kamar/lokasi jelas' },
-                        { value: '1', label: '1: Masih eksplorasi' },
-                        { value: '0', label: '0: Sekadar tanya' },
-                      ]}
-                    />
-                  </div>
-                  <div>
-                    <label className="font-medium text-espresso block mb-1">T - Timeline (0-3)</label>
-                    <CustomDropdown
-                      ariaLabel="T - Timeline (0-3)"
-                      value={String(bantT)}
-                      onChange={(val) => setBantT(Number(val))}
-                      variant="compact"
-                      options={[
-                        { value: '3', label: '3: Bulan ini / < 3 bulan' },
-                        { value: '2', label: '2: 3-6 bulan' },
-                        { value: '1', label: '1: 6-12 bulan' },
-                        { value: '0', label: '0: > 1 tahun / belum ada' },
-                      ]}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-xs">
-                <label className="font-semibold text-espresso block mb-1">
-                  Catatan Kebutuhan, Anggaran &amp; Konteks Prospek <span className="text-red-500">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  value={salesNotes}
-                  onChange={(e) => setSalesNotes(e.target.value)}
-                  placeholder="Contoh: Pasangan keluarga muda, mencari rumah 3 kamar, tertarik unit dengan KPR, berencana survei Sabtu pagi."
-                  className="w-full px-3 py-2 rounded-lg border border-warmborder bg-sandstone/50 text-espresso focus:outline-none focus:border-terracotta"
-                  required
-                />
-              </div>
-            </>
-          )}
-
-          <div className="pt-2 flex justify-end gap-2 border-t border-warmborder">
-            <button
-              type="button"
-              onClick={() => setShowAddForm(false)}
-              className="h-8 px-3 rounded-lg border border-warmborder text-xs font-medium text-espresso hover:bg-sandstone cursor-pointer"
-            >
-              Batal
-            </button>
-            <button
-              type="submit"
-              disabled={submittingLead}
-              className="h-8 px-4 rounded-lg bg-terracotta hover:bg-terracotta/90 disabled:opacity-60 text-white text-xs font-semibold cursor-pointer"
-            >
-              {submittingLead
-                ? 'Menyimpan...'
-                : userRole === 'SALES_PARTNER'
-                  ? 'Simpan & Analisis dengan AI'
-                  : 'Simpan Referral'}
-            </button>
-          </div>
-        </form>
+        <ReferralAddForm
+          projectId={projectId}
+          projectName={projectName}
+          userRole={userRole || ''}
+          isExternalPartner={isExternalPartner}
+          loggedInPartnerName={loggedInPartnerName || ''}
+          loggedInPartnerPhone={loggedInPartnerPhone || ''}
+          partnerConfig={partnerConfig}
+          onClose={handleCloseAddForm}
+          onToast={showToastMsg}
+          onSaved={handleSavedReferral}
+        />
       )}
 
       {/* Toolbar Filter & Pencarian */}
@@ -1698,7 +1259,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
               Tidak ada catatan referral yang cocok.
             </div>
           ) : (
-            filteredReferrals.map((item) => {
+            visibleReferrals.map((item) => {
               const shouldMaskPii = userRole === 'REFERRAL_PARTNER';
               const display = shouldMaskPii
                 ? maskLeadPiiForPartner(item.referredFriendName, item.referredFriendPhone)
@@ -1800,7 +1361,7 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
                   </td>
                 </tr>
               ) : (
-                filteredReferrals.map((item) => (
+                visibleReferrals.map((item) => (
                   <React.Fragment key={item.id}>
                   <tr className="hover:bg-sandstone/20 transition-colors">
                     <td className="py-3 px-4">
@@ -2071,6 +1632,29 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
             </tbody>
           </table>
         </div>
+        {filteredReferrals.length > visibleReferralCount && (
+          <div className="px-4 py-3 border-t border-warmborder bg-sandstone/30 flex items-center justify-between gap-2 text-xs">
+            <span className="text-warmmuted">
+              Menampilkan {visibleReferrals.length} dari {filteredReferrals.length} data
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setVisibleReferralCount((c) => c + 20)}
+                className="h-8 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone font-semibold text-espresso cursor-pointer"
+              >
+                Muat 20 lagi
+              </button>
+              <button
+                type="button"
+                onClick={() => setVisibleReferralCount(filteredReferrals.length)}
+                className="h-8 px-3 rounded-lg border border-warmborder bg-white hover:bg-sandstone font-semibold text-terracotta cursor-pointer"
+              >
+                Tampilkan Semua
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Saldo & Penarikan Dana Mitra (Rp 3.000/visit untuk Referral + 2% Komisi Akad) */}
@@ -2104,9 +1688,9 @@ export const ReferralProgramPage: React.FC<ReferralProgramPageProps> = ({
         );
       })()}
 
-      {/* Modal Kustomisasi Skema Mitra */}
+      {/* Modal Kustomisasi Skema Mitra (tanpa backdrop-blur agar ringan di GPU) */}
       {showConfigModal && !isExternalPartner && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/40 backdrop-blur-xs animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/50 animate-in fade-in duration-150">
           <div className="bg-white border border-warmborder rounded-2xl max-w-2xl w-full p-5 sm:p-6 space-y-5 shadow-xl max-h-[90vh] overflow-y-auto">
             <div className="flex items-center justify-between pb-3 border-b border-warmborder">
               <div className="flex items-center gap-2.5">

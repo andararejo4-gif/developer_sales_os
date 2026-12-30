@@ -160,7 +160,7 @@ export const OrgUserManagementModal: React.FC<OrgUserManagementModalProps> = ({
   ).size;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
       <div className="bg-white rounded-3xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-warmborder shadow-2xl overflow-hidden">
         <div className="p-5 border-b border-warmborder flex items-center justify-between bg-sandstone/40">
           <div className="flex items-center gap-3">

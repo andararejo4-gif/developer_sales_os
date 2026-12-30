@@ -116,7 +116,7 @@ export const AddSeModal: React.FC<AddSeModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/70 backdrop-blur-xs animate-in fade-in duration-150">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-espresso/75 animate-in fade-in duration-150">
       <div className="w-full max-w-lg bg-white border border-warmborder rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[92vh]">
         <div className="p-5 border-b border-warmborder bg-sandstone/40 flex items-center justify-between">
           <div className="flex items-center gap-2.5">

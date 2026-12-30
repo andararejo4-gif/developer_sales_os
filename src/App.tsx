@@ -1321,6 +1321,7 @@ export default function App() {
     if (!authSession) return;
     const refresh = () => {
       if (document.visibilityState !== 'visible') return;
+      if (document.querySelector('[role="dialog"]')) return;
       if (role === 'SE') void fetchSeRealDashboard(false);
       else void fetchRealPermissionsAndSummary();
     };
@@ -1363,7 +1364,20 @@ export default function App() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const simpleLayoutActive = uxPrefs.mode === 'simple' && SIMPLE_LAYOUT_ROLES.includes(role);
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.matchMedia('(max-width: 767px)').matches : false
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobileViewport(e.matches);
+    setIsMobileViewport(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  const simpleLayoutActive = !isMobileViewport && uxPrefs.mode === 'simple' && SIMPLE_LAYOUT_ROLES.includes(role);
 
   useEffect(() => {
     let alive = true;

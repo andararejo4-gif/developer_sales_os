@@ -140,6 +140,7 @@ interface WaStatusData {
   qrDataUrl: string | null;
   phoneNumber: string | null;
   lastConnectedAt: string | null;
+  lastError?: string | null;
   metrics: {
     totalInboundMessages: number;
     totalOutboundMessages: number;
@@ -568,7 +569,8 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const anyAnalyzing = leads.some((l) => l.is_ai_analyzing);
     if ((!status || status === 'DISCONNECTED') && !anyAnalyzing) return;
 
-    const intervalMs = anyAnalyzing ? 1500 : 2500;
+    const isPairing = status === 'CONNECTING' || status === 'QR_READY';
+    const intervalMs = anyAnalyzing || isPairing ? 1500 : 6000;
     const timer = setInterval(async () => {
       if (typeof document !== 'undefined' && document.hidden) return;
       try {
@@ -599,8 +601,11 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
             `WhatsApp SE berhasil terhubung (${nextWa.phoneNumber || 'Aktif'})! Pesan masuk akan otomatis ditangkap & dianalisis AI.`
           );
           if (onDataChanged) onDataChanged();
-        } else if (prevStatus === 'CONNECTED' && nextWa.status === 'DISCONNECTED') {
-          showToast('Peringatan: Koneksi WhatsApp SE terdiskonek! Silakan hubungkan kembali.');
+        } else if (prevStatus !== 'DISCONNECTED' && nextWa.status === 'DISCONNECTED') {
+          showToast(
+            nextWa.lastError ||
+              'Peringatan: Koneksi WhatsApp SE terdiskonek! Silakan hubungkan kembali.'
+          );
           if (onDataChanged) onDataChanged();
         } else if (
           nextWa.status === 'CONNECTED' &&
@@ -768,16 +773,22 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
         headers: apiHeaders,
         body: JSON.stringify({ forceFresh }),
       });
-      const data = await res.json();
+      const data = await res.json().catch(() => ({}));
       if (res.ok && data.ok) {
         setWaStatus(data.data);
         if (data.data?.status === 'CONNECTED') {
           showToast(`WhatsApp SE sudah terhubung (${data.data.phoneNumber || 'Aktif'})!`);
           if (onDataChanged) onDataChanged();
+        } else if (data.data?.lastError) {
+          showToast(data.data.lastError);
         } else {
           showToast('Sesi Baileys disiapkan untuk akun Anda. Silakan pindai QR WhatsApp.');
         }
+      } else {
+        showToast(data?.error || 'Gagal menyambungkan WhatsApp Baileys.');
       }
+    } catch {
+      showToast('Tidak dapat terhubung ke server WhatsApp.');
     } finally {
       setSubmitting(false);
     }
@@ -905,6 +916,9 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       if (selectedSeEmail !== 'ALL' && l.owner_se_email !== selectedSeEmail) {
         return false;
       }
+      if (activeFilter !== 'LEAD_POOL' && l.is_in_pool) {
+        return false;
+      }
       if (activeFilter === 'PERLU_DITANGANI' && !isLeadNeedsHandling(l)) return false;
       else if (activeFilter === 'PERLU_DILENGKAPI' && l.validity_status !== 'PERLU_DILENGKAPI') return false;
       else if (activeFilter === 'GRADE_A' && l.grade !== 'A') return false;
@@ -912,8 +926,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       else if (activeFilter === 'LEAD_POOL' && !l.is_in_pool) return false;
       else if (activeFilter === 'DEV26_QUARANTINE' && l.lead_quality !== 'JUNK') return false;
       else if (activeFilter === 'ALL') {
-        // Jangan tampilkan lead spam/junk maupun Lead Pool di tab ALL utama
-        if (l.lead_quality === 'JUNK' || l.is_in_pool) return false;
+        if (l.lead_quality === 'JUNK') return false;
       }
       else if (
         activeFilter !== 'ALL' &&
@@ -966,6 +979,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
     const stageCounts: Record<string, number> = {};
 
     for (const l of leads) {
+      if (l.is_in_pool) {
+        leadPoolCount++;
+        continue;
+      }
       if (isLeadNeedsHandling(l)) needsHandlingCount++;
       if (l.validity_status === 'VALID') {
         validCount++;
@@ -974,11 +991,10 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       } else if (l.validity_status === 'PERLU_DILENGKAPI') {
         unclearCount++;
       }
-      if (l.is_in_pool) leadPoolCount++;
       if (l.lead_quality === 'JUNK') {
         junkCount++;
       } else {
-        if (!l.is_in_pool) allTabCount++;
+        allTabCount++;
         stageCounts[l.stage] = (stageCounts[l.stage] || 0) + 1;
       }
     }
@@ -2637,7 +2653,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
       {/* Custom Pop-up Pemilih Tahap Pipeline (Pengganti Select Bawaan Browser) */}
       {stagePickerLead && (
         <div
-          className="fixed inset-0 z-50 bg-espresso/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-0 sm:p-4"
+          className="fixed inset-0 z-50 bg-espresso/65 flex items-end sm:items-center justify-center p-0 sm:p-4"
           onClick={() => setStagePickerLead(null)}
         >
           <div
@@ -2694,7 +2710,7 @@ export const PipelinePage: React.FC<PipelinePageProps> = ({
 
       {/* Modal Penugasan / Alihkan Lead ke SE (Khusus SM/Admin/TL) */}
       {reassignTargetLead && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-warmborder space-y-4 animate-in fade-in zoom-in-95 duration-150">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">

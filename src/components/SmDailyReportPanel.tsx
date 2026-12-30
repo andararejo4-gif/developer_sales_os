@@ -112,6 +112,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string; projectId?: str
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedSe, setExpandedSe] = useState<Record<string, boolean>>({});
+  const [showAllLeadsBySe, setShowAllLeadsBySe] = useState<Record<string, boolean>>({});
   const [exportFormat, setExportFormat] = useState<'pdf' | 'excel' | null>(null);
   const [seScope, setSeScope] = useState<'all' | 'pick'>('all');
   const [selectedSe, setSelectedSe] = useState<string[]>([]);
@@ -629,6 +630,17 @@ export const SmDailyReportPanel: React.FC<{ projectName: string; projectId?: str
                                       ))}
                                     </ul>
                                   )}
+                                  {leads.length > 30 && !showAllLeadsBySe[se.seEmail] && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setShowAllLeadsBySe((prev) => ({ ...prev, [se.seEmail]: true }))
+                                      }
+                                      className="mt-1.5 text-[10px] font-bold text-terracotta hover:underline cursor-pointer"
+                                    >
+                                      Tampilkan semua {leads.length} lead
+                                    </button>
+                                  )}
                                 </div>
                                 <div className="bg-white rounded-xl border border-warmborder p-2.5">
                                   <div className="font-bold text-espresso mb-1.5">
@@ -676,6 +688,17 @@ export const SmDailyReportPanel: React.FC<{ projectName: string; projectId?: str
                                       ))}
                                     </ul>
                                   )}
+                                  {leads.length > 30 && !showAllLeadsBySe[se.seEmail] && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setShowAllLeadsBySe((prev) => ({ ...prev, [se.seEmail]: true }))
+                                      }
+                                      className="mt-1.5 text-[10px] font-bold text-terracotta hover:underline cursor-pointer"
+                                    >
+                                      Tampilkan semua {leads.length} lead
+                                    </button>
+                                  )}
                                 </div>
                                 <div className="bg-white rounded-xl border border-warmborder p-2.5">
                                   <div className="font-bold text-espresso mb-1.5">
@@ -685,7 +708,7 @@ export const SmDailyReportPanel: React.FC<{ projectName: string; projectId?: str
                                     <p className="text-warmmuted">Belum ada lead pada periode ini.</p>
                                   ) : (
                                     <ul className="space-y-1 max-h-44 overflow-y-auto pr-1">
-                                      {leads.map((ld, idx) => (
+                                      {(showAllLeadsBySe[se.seEmail] ? leads : leads.slice(0, 30)).map((ld, idx) => (
                                         <li key={ld.id || idx} className="border-b border-warmborder/50 pb-1 last:border-0">
                                           <div className="font-semibold text-espresso">
                                             {ld.fullName} · <span className="text-olive">Pipeline: {ld.stage}</span>
@@ -715,6 +738,17 @@ export const SmDailyReportPanel: React.FC<{ projectName: string; projectId?: str
                                         </li>
                                       ))}
                                     </ul>
+                                  )}
+                                  {leads.length > 30 && !showAllLeadsBySe[se.seEmail] && (
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setShowAllLeadsBySe((prev) => ({ ...prev, [se.seEmail]: true }))
+                                      }
+                                      className="mt-1.5 text-[10px] font-bold text-terracotta hover:underline cursor-pointer"
+                                    >
+                                      Tampilkan semua {leads.length} lead
+                                    </button>
                                   )}
                                 </div>
                               </div>

@@ -38,6 +38,7 @@ interface ActiveWaInstance {
   qrDataUrl: string | null;
   phoneNumber: string | null;
   reconnectAttempts?: number;
+  lastError?: string | null;
 }
 
 const instances = new Map<string, ActiveWaInstance>();
@@ -1187,6 +1188,7 @@ export async function startBaileysForSe(
     qrDataUrl: null,
     phoneNumber: null,
     reconnectAttempts,
+    lastError: null,
   };
   instances.set(normalizedEmail, instance);
 
@@ -1248,15 +1250,18 @@ export async function startBaileysForSe(
       const rawJid = sock.user?.id || '';
       const connectedPhone = normalizePhoneWa(rawJid);
 
-      // Verifikasi isolasi 1 Nomor WA = 1 Akun SE
+      // Verifikasi isolasi 1 Nomor WA = 1 Akun SE (hanya blokir jika masih CONNECTED aktif di akun lain)
       if (connectedPhone) {
         const conflict = await sql`
           SELECT se_email FROM sales_os.se_wa_sessions
-          WHERE phone_number = ${connectedPhone} AND se_email <> ${normalizedEmail}
+          WHERE phone_number = ${connectedPhone}
+            AND se_email <> ${normalizedEmail}
+            AND status = 'CONNECTED'
           LIMIT 1
         `;
         if (conflict.length > 0) {
-          // Tolak koneksi karena nomor sudah dipakai akun SE lain
+          // Tolak koneksi karena nomor masih aktif dipakai akun SE lain
+          instance.lastError = `Nomor WhatsApp ${connectedPhone} masih terhubung aktif di akun ${String(conflict[0].se_email)}. Putuskan koneksi di akun tersebut terlebih dahulu.`;
           await sock.logout().catch(() => {});
           instance.status = 'DISCONNECTED';
           instance.qrDataUrl = null;
@@ -1268,6 +1273,14 @@ export async function startBaileysForSe(
           `;
           return;
         }
+        // Lepaskan klaim nomor dari sesi lama yang sudah DISCONNECTED agar bisa dipakai ulang
+        await sql`
+          UPDATE sales_os.se_wa_sessions
+          SET phone_number = NULL
+          WHERE phone_number = ${connectedPhone}
+            AND se_email <> ${normalizedEmail}
+            AND status <> 'CONNECTED'
+        `;
       }
 
       instance.status = 'CONNECTED';
@@ -1288,10 +1301,14 @@ export async function startBaileysForSe(
 
     if (connection === 'close') {
       const code = (lastDisconnect?.error as any)?.output?.statusCode;
+      const errMsg = String((lastDisconnect?.error as any)?.message || '');
       const attempts = Number(instance.reconnectAttempts || 0);
       const isFatalDisconnect =
         code === DisconnectReason.loggedOut || code === 401 || code === 403 || code === 405;
       const shouldReconnect = !isFatalDisconnect && attempts < 3;
+      console.warn(
+        `[WA Baileys] close se=${normalizedEmail} code=${code ?? 'unknown'} attempts=${attempts} fatal=${isFatalDisconnect} msg=${errMsg}`
+      );
 
       if (shouldReconnect) {
         instance.status = 'CONNECTING';
@@ -1305,6 +1322,11 @@ export async function startBaileysForSe(
 
       instance.status = 'DISCONNECTED';
       instance.qrDataUrl = null;
+      if (!instance.lastError) {
+        instance.lastError = code
+          ? `Koneksi WhatsApp terputus (kode ${code}${errMsg ? `: ${errMsg}` : ''}).`
+          : errMsg || null;
+      }
 
       await sql`
         UPDATE sales_os.se_wa_sessions
@@ -1399,7 +1421,7 @@ export async function startBaileysForSe(
 
   // Tunggu sebentar hingga QR siap (maks 4 detik) agar respons pertama langsung berisi QR bila tersedia
   for (let i = 0; i < 16; i++) {
-    if (instance.qrDataUrl || instance.status === 'CONNECTED') break;
+    if (instance.qrDataUrl || instance.status === 'CONNECTED' || instance.status === 'DISCONNECTED') break;
     await new Promise((r) => setTimeout(r, 250));
   }
 
@@ -1541,6 +1563,7 @@ export async function getWaStatusForSe(seEmail: string, seName: string) {
     qrDataUrl: inst?.qrDataUrl || dbSession?.qr_data_url || null,
     phoneNumber: inst?.phoneNumber || dbSession?.phone_number || null,
     lastConnectedAt: dbSession?.last_connected_at || null,
+    lastError: inst?.lastError || null,
     metrics: {
       totalInboundMessages: Number(m.total_inbound_messages || 0),
       totalOutboundMessages: Number(m.total_outbound_messages || 0),

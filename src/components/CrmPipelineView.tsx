@@ -222,7 +222,7 @@ export function CrmPipelineView({
   const outerClass =
     variant === 'page'
       ? 'w-full'
-      : 'fixed inset-0 z-50 overflow-y-auto bg-espresso/70 backdrop-blur-sm flex justify-center p-3 md:p-6 animate-in fade-in duration-200';
+      : 'fixed inset-0 z-50 overflow-y-auto bg-espresso/75 flex justify-center p-3 md:p-6 animate-in fade-in duration-200';
   const cardClass =
     variant === 'page'
       ? 'bg-white rounded-2xl border border-warmborder w-full flex flex-col overflow-hidden shadow-xs'
@@ -472,7 +472,7 @@ export function CrmPipelineView({
         {/* Modal Detail Lead */}
         {selectedLead && createPortal(
           <div className="forest-role-theme">
-          <div className="fixed inset-0 z-60 bg-espresso/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-60 bg-espresso/75 flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-6 border border-warmborder max-w-lg w-full shadow-2xl space-y-4 animate-in zoom-in-95">
               <div className="flex items-center justify-between border-b border-warmborder pb-3">
                 <div>
@@ -553,7 +553,7 @@ export function CrmPipelineView({
         {/* Modal Tambah Lead Baru */}
         {showAddLeadModal && createPortal(
           <div className="forest-role-theme">
-          <div className="fixed inset-0 z-60 bg-espresso/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="fixed inset-0 z-60 bg-espresso/75 flex items-center justify-center p-4">
             <div className="bg-white rounded-3xl p-6 border border-warmborder max-w-md w-full shadow-2xl space-y-4 animate-in zoom-in-95">
               <div className="flex items-center justify-between border-b border-warmborder pb-3">
                 <h3 className="text-base font-extrabold text-espresso">Input Lead Baru</h3>
