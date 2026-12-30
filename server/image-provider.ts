@@ -1,7 +1,8 @@
 // ============================================================================
 // IMAGE PROVIDER ABSTRACTION — DEVELOPER SALES OS
-// Primary: OpenRouter GPT Image Sunburst (openai/gpt-image-2.6-sunburst)
-// Fallback: openai/gpt-image-2.5-sunburst | Legacy rollback: Hermes Flow VNC
+// Default: Hermes / Google Flow VNC
+// Optional: OpenRouter GPT Image Sunburst (openai/gpt-image-2.6-sunburst) via IMAGE_GENERATION_PROVIDER=openrouter
+// Fallback OpenRouter: openai/gpt-image-2.5-sunburst
 // ============================================================================
 
 import fs from 'node:fs/promises';
@@ -80,14 +81,8 @@ export function getImageProviderConfig() {
     .replace(/\/+$/, '')
     .replace(/\/v1$/, '');
   const rawMode = String(process.env.IMAGE_GENERATION_PROVIDER || '').trim().toLowerCase();
-  const provider: ImageProviderMode =
-    rawMode === 'hermes'
-      ? 'hermes'
-      : rawMode === 'openrouter'
-      ? 'openrouter'
-      : openrouterKey
-      ? 'openrouter'
-      : 'hermes';
+  // Default Flow/Hermes. OpenRouter hanya aktif jika IMAGE_GENERATION_PROVIDER=openrouter.
+  const provider: ImageProviderMode = rawMode === 'openrouter' ? 'openrouter' : 'hermes';
   const rawVideoMode = String(process.env.VIDEO_GENERATION_PROVIDER || 'hermes').trim().toLowerCase();
   const videoProvider: VideoProviderMode = rawVideoMode === 'disabled' ? 'disabled' : 'hermes';
   const primaryModel = (process.env.OPENROUTER_IMAGE_MODEL || 'openai/gpt-image-2.6-sunburst').trim();

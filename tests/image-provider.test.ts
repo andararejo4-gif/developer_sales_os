@@ -48,16 +48,22 @@ describe('OpenRouter Sunburst Image Provider', () => {
     expect(path.basename(found!)).toBe('ref-fasad-potret.jpg');
   });
 
-  test('rollback ke hermes bekerja lewat IMAGE_GENERATION_PROVIDER=hermes', () => {
-    const prev = process.env.IMAGE_GENERATION_PROVIDER;
+  test('default tetap hermes/Flow; pindah OpenRouter cukup satu env', () => {
+    const prevMode = process.env.IMAGE_GENERATION_PROVIDER;
+    const prevKey = process.env.OPENROUTER_API_KEY;
     try {
+      delete process.env.IMAGE_GENERATION_PROVIDER;
+      process.env.OPENROUTER_API_KEY = 'sk-or-test-not-a-real-key';
+      expect(getImageProviderConfig().provider).toBe('hermes');
       process.env.IMAGE_GENERATION_PROVIDER = 'hermes';
       expect(getImageProviderConfig().provider).toBe('hermes');
       process.env.IMAGE_GENERATION_PROVIDER = 'openrouter';
       expect(getImageProviderConfig().provider).toBe('openrouter');
     } finally {
-      if (prev === undefined) delete process.env.IMAGE_GENERATION_PROVIDER;
-      else process.env.IMAGE_GENERATION_PROVIDER = prev;
+      if (prevMode === undefined) delete process.env.IMAGE_GENERATION_PROVIDER;
+      else process.env.IMAGE_GENERATION_PROVIDER = prevMode;
+      if (prevKey === undefined) delete process.env.OPENROUTER_API_KEY;
+      else process.env.OPENROUTER_API_KEY = prevKey;
     }
   });
 });

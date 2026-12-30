@@ -1,7 +1,44 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import fsSync from 'node:fs';
+import { APK_DOWNLOAD_PATHS, isApkDownloadRequest, resolveApkFilePath } from './server/apk-download';
+
+function apkDownloadPlugin(): Plugin {
+  const serveApk = (req: { url?: string }, res: { statusCode: number; setHeader: (k: string, v: string) => void; end: (b?: string) => void }, next: () => void) => {
+    const pathname = String(req.url || '').split('?')[0];
+    if (!isApkDownloadRequest(pathname)) {
+      next();
+      return;
+    }
+    const filePath = APK_DOWNLOAD_PATHS.has(pathname) ? resolveApkFilePath() : null;
+    if (!filePath) {
+      res.statusCode = 404;
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.end('APK tidak ditemukan');
+      return;
+    }
+    const stat = fsSync.statSync(filePath);
+    res.statusCode = 200;
+    res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+    res.setHeader('Content-Disposition', 'attachment; filename="DeveloperSalesOS.apk"');
+    res.setHeader('Content-Length', String(stat.size));
+    res.setHeader('Cache-Control', 'no-cache');
+    fsSync.createReadStream(filePath).pipe(res as unknown as NodeJS.WritableStream);
+  };
+
+  return {
+    name: 'apk-download',
+    configureServer(server) {
+      server.middlewares.use(serveApk);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(serveApk);
+    },
+  };
+}
 
 export default defineConfig({
   server: {
@@ -37,6 +74,7 @@ export default defineConfig({
     },
   },
   plugins: [
+    apkDownloadPlugin(),
     react(),
     tailwindcss(),
     VitePWA({
@@ -64,7 +102,7 @@ export default defineConfig({
         maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         globPatterns: ['**/*.{js,css,html,svg,woff2}'],
         navigateFallback: '/index.html',
-        navigateFallbackDenylist: [/^\/api\//, /^\/c\//],
+        navigateFallbackDenylist: [/^\/api\//, /^\/c\//, /^\/download\//, /^\/downloads\//],
         runtimeCaching: [
           {
             urlPattern: /\.(?:png|jpg|jpeg|webp|gif|ico)$/i,

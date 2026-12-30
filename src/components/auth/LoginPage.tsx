@@ -22,6 +22,7 @@ import {
   type MfaChallenge,
 } from '../../lib/auth/dummy-accounts';
 import type { RoleKey } from '../../data';
+import { parsePartnerSignupQuery } from '../../lib/auth/partner-signup-query';
 
 export const CUSTOMER_SESSION_STORAGE_KEY = 'dsos_customer_session_v1';
 
@@ -36,14 +37,10 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   onSuccessStaffLogin,
   onSuccessCustomerLogin,
 }) => {
-  const [tab, setTab] = useState<'staff' | 'customer' | 'mitra'>(() => {
-    if (typeof window !== 'undefined') {
-      const param = new URLSearchParams(window.location.search).get('tab');
-      if (param === 'mitra' || param === 'customer' || param === 'staff') return param;
-      if (window.location.hash === '#mitra') return 'mitra';
-    }
-    return initialTab;
-  });
+  const signupQuery = typeof window !== 'undefined'
+    ? parsePartnerSignupQuery(window.location.search, window.location.hash)
+    : { tab: null, partnerRole: 'SALES_PARTNER' as const, signupOrigin: null };
+  const [tab, setTab] = useState<'staff' | 'customer' | 'mitra'>(() => signupQuery.tab || initialTab);
 
   // Staff / Developer / Platform login
   const [email, setEmail] = useState('');
@@ -66,7 +63,8 @@ export const LoginPage: React.FC<LoginPageProps> = ({
   const [phone, setPhone] = useState('');
 
   // Partner signup (Sales Partner / Referral Partner)
-  const [partnerRole, setPartnerRole] = useState<'SALES_PARTNER' | 'REFERRAL_PARTNER'>('SALES_PARTNER');
+  const [partnerRole, setPartnerRole] = useState<'SALES_PARTNER' | 'REFERRAL_PARTNER'>(signupQuery.partnerRole);
+  const signupOrigin = signupQuery.signupOrigin;
   const [partnerName, setPartnerName] = useState('');
   const [partnerEmail, setPartnerEmail] = useState('');
   const [partnerPhone, setPartnerPhone] = useState('');
@@ -200,6 +198,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
         phone: partnerPhone,
         password: partnerPassword,
         seTeamCode: partnerSeCode.trim() || undefined,
+        signupOrigin: signupOrigin || undefined,
       });
       if (!result.ok) {
         setErrorMsg(result.error);
@@ -282,7 +281,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({
           <section className="w-full max-w-[460px] md:max-w-[520px] lg:max-w-none mx-auto auth-clay-surface rounded-[26px] p-5 sm:p-7 lg:p-8">
             <div className="mb-6">
               <h1 className="text-[clamp(1.375rem,2vw,1.7rem)] font-semibold leading-tight tracking-[-0.02em] text-[#08281d]">
-                Selamat Datang Kembali
+                {tab === 'mitra' ? 'Daftar sebagai Mitra' : 'Selamat Datang Kembali'}
               </h1>
               <p className="text-[13px] sm:text-[14px] leading-relaxed text-[#476357] mt-1.5">
                 {tab === 'staff'
@@ -790,15 +789,15 @@ export const LoginPage: React.FC<LoginPageProps> = ({
 
                 <div>
                   <label htmlFor="partner-se-code" className="block text-[13px] font-medium text-[#17392b] mb-1.5">
-                    Kode SE Pembina
+                    Kode SE Pembina{signupOrigin ? ' (opsional)' : ''}
                   </label>
                   <input
                     id="partner-se-code"
                     type="text"
                     value={partnerSeCode}
                     onChange={(e) => setPartnerSeCode(e.target.value.toUpperCase())}
-                    placeholder="Contoh: SE-55201A (dari SE pembina Anda)"
-                    required
+                    placeholder={signupOrigin ? 'Kosongkan jika belum punya kode SE' : 'Contoh: SE-55201A (dari SE pembina Anda)'}
+                    required={!signupOrigin}
                     className="auth-clay-input w-full min-h-[50px] px-4 font-mono text-[15px]"
                   />
                 </div>

@@ -98,6 +98,7 @@ export async function registerPartnerWithServer(data: {
   phone: string;
   password: string;
   seTeamCode?: string;
+  signupOrigin?: string;
 }): Promise<
   | { ok: true; requiresMfa: false; session: AuthSession }
   | { ok: false; error: string }

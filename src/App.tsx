@@ -2226,6 +2226,10 @@ export default function App() {
   }
 
   if (typeof window !== 'undefined' && window.location.pathname === '/login') {
+    if (loadAuthSession()) {
+      window.location.replace('/');
+      return null;
+    }
     return (
       <LoginPage
         onSuccessStaffLogin={(chosenRole) => {

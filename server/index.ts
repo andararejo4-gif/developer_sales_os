@@ -10,6 +10,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { URL } from 'node:url';
 import { sql } from './db';
+import { APK_DOWNLOAD_PATHS, isApkDownloadRequest, resolveApkFilePath } from './apk-download';
 import { isValidPipelineDate } from './pipeline-date';
 import {
   invalidateProjectAiContextCache,
@@ -1162,6 +1163,31 @@ const server = http.createServer(async (req, res) => {
   const parsedUrl = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
   const pathname = parsedUrl.pathname;
 
+  if (isApkDownloadRequest(pathname) && (req.method === 'GET' || req.method === 'HEAD')) {
+    const filePath = APK_DOWNLOAD_PATHS.has(pathname) ? resolveApkFilePath() : null;
+    if (!filePath) {
+      res.writeHead(404, {
+        'Content-Type': 'text/plain; charset=utf-8',
+        'Cache-Control': 'no-store',
+      });
+      res.end(req.method === 'HEAD' ? undefined : 'APK tidak ditemukan');
+      return;
+    }
+    const stat = fsSync.statSync(filePath);
+    res.writeHead(200, {
+      'Content-Type': 'application/vnd.android.package-archive',
+      'Content-Disposition': 'attachment; filename="DeveloperSalesOS.apk"',
+      'Content-Length': String(stat.size),
+      'Cache-Control': 'no-cache',
+    });
+    if (req.method === 'HEAD') {
+      res.end();
+      return;
+    }
+    fsSync.createReadStream(filePath).pipe(res);
+    return;
+  }
+
   try {
     // 0A. CUSTOMER PORTAL ENDPOINTS (Fase 2: Login Nomor HP + Persetujuan Tautan Developer)
     if (pathname === '/api/customer/login' && req.method === 'POST') {
@@ -1531,6 +1557,7 @@ const server = http.createServer(async (req, res) => {
           phone: String(body.phone || ''),
           password: String(body.password || ''),
           seTeamCode: body.seTeamCode ? String(body.seTeamCode) : undefined,
+          signupOrigin: body.signupOrigin ? String(body.signupOrigin) : undefined,
         },
         {
           userAgent: String(req.headers['user-agent'] || ''),
@@ -1549,7 +1576,7 @@ const server = http.createServer(async (req, res) => {
         action: 'CREATE',
         targetEntity: 'PARTNER_REGISTER',
         targetId: resReg.user.email,
-        afterData: { role: resReg.user.role, seTeamCode: body.seTeamCode || null },
+        afterData: { role: resReg.user.role, seTeamCode: body.seTeamCode || null, signupOrigin: body.signupOrigin || null },
       });
       sendJson(
         res,

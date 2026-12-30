@@ -13,6 +13,7 @@ import { installAuthFetchInterceptor } from './lib/auth/fetch-interceptor'
 import App from './App'
 import { AppErrorBoundary } from './components/AppErrorBoundary'
 import { PwaInstallBanner } from './components/mobile/PwaInstallBanner'
+import { PwaUpdateBanner } from './components/mobile/PwaUpdateBanner'
 import { registerSW } from 'virtual:pwa-register'
 import { LoadingHandoff, PageFallback } from './components/ui/WorkspaceLoading'
 
@@ -65,6 +66,7 @@ createRoot(document.getElementById('root')!).render(
         <App />
       </Suspense>
       <PwaInstallBanner />
+      <PwaUpdateBanner />
     </AppErrorBoundary>
   </StrictMode>,
 )

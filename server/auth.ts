@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import { sql } from './db';
 import { USERS_BY_ROLE, type RoleKey } from '../src/data';
 import { isExternalPartnerRole, type ExternalPartnerRole } from './partner-access';
+import { normalizePartnerSignupOrigin } from '../src/lib/auth/partner-signup-query';
 import {
   buildOtpAuthUri,
   generateRecoveryCodes,
@@ -445,6 +446,7 @@ export async function registerPartnerAccount(
     phone: string;
     password: string;
     seTeamCode?: string;
+    signupOrigin?: string;
   },
   meta?: { userAgent?: string; ipAddress?: string }
 ): Promise<
@@ -457,6 +459,10 @@ export async function registerPartnerAccount(
   const phone = params.phone.trim();
   const password = params.password || '';
   const seCode = String(params.seTeamCode || '').trim().toUpperCase();
+  const signupOrigin = normalizePartnerSignupOrigin(params.signupOrigin);
+  if (params.signupOrigin && !signupOrigin) {
+    return { ok: false, error: 'Asal pendaftaran tidak dikenali.' };
+  }
 
   if (!name || !email || !email.includes('@')) {
     return { ok: false, error: 'Nama lengkap dan email valid wajib diisi.' };
@@ -473,7 +479,7 @@ export async function registerPartnerAccount(
     return { ok: false, error: 'Email sudah terdaftar. Silakan masuk.' };
   }
 
-  if (!seCode) {
+  if (!seCode && !signupOrigin) {
     return { ok: false, error: 'Kode SE Pembina wajib diisi agar akun masuk ke tim developer yang benar.' };
   }
 
@@ -496,13 +502,25 @@ export async function registerPartnerAccount(
     tenantId = String(seRows[0].tenant_id);
     projectId = String(seRows[0].project_id || 'the-park-sukoharjo');
     supervisorSeEmail = String(seRows[0].email).toLowerCase();
+  } else if (signupOrigin === 'the-park-townhouse') {
+    const parkRows = await sql`
+      SELECT tenant_id, project_id
+      FROM sales_os.projects_registry
+      WHERE project_id = 'the-park-sukoharjo'
+      LIMIT 1
+    `;
+    if (parkRows.length === 0) {
+      return { ok: false, error: 'Proyek The Park Townhouse belum terdaftar.' };
+    }
+    tenantId = String(parkRows[0].tenant_id);
+    projectId = String(parkRows[0].project_id);
   }
 
   const inserted = await sql`
     INSERT INTO sales_os.app_users (
-      email, name, role, tenant_id, project_id, phone, supervisor_email, supervisor_se_email, team_code, password_hash, is_active, totp_enabled
+      email, name, role, tenant_id, project_id, phone, supervisor_email, supervisor_se_email, team_code, password_hash, is_active, totp_enabled, signup_origin
     ) VALUES (
-      ${email}, ${name}, ${role}, ${tenantId}, ${projectId}, ${phone}, ${''}, ${supervisorSeEmail}, ${''}, ${hashPassword(password)}, TRUE, FALSE
+      ${email}, ${name}, ${role}, ${tenantId}, ${projectId}, ${phone}, ${''}, ${supervisorSeEmail}, ${''}, ${hashPassword(password)}, TRUE, FALSE, ${signupOrigin}
     )
     RETURNING id, email, name, role, tenant_id, project_id, phone, totp_enabled
   `;

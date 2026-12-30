@@ -3,6 +3,69 @@
 Jejak perubahan proyek untuk handover antar-sesi AI. Entri terbaru selalu di atas.
 Aturan: AI membaca 3–5 entri teratas saat sesi dimulai. Entri lama dicari lewat rtk rg dan di-cache ke `.agents/progress-cache.md`.
 
+## P-542 | 2026-12-30 | Tombol statis Unduh APK di navbar landing page, deploy hades, & push main
+- Oleh: Alexander (lokal + VPS)
+- Status: selesai (live)
+- Ubah: `src/components/v3/RailNavV3.tsx` (tombol statis `/download/DeveloperSalesOS.apk` di header desktop/tablet, header mobile, & drawer mobile + `min-w-0` nav tengah); deploy frontend `dist/` (`index-zLdq2-pM.js`, `PublicHomepageV3-DseORW_F.js`, `sw.js`) ke `hades:/var/www/developer-sales-os`; commit & push P-537..P-542 ke `origin/main` (sudah memuat merge `origin/IT-kantor` `18edc59`).
+- Alasan/keputusan: banner `PwaInstallBanner` tersembunyi permanen usai dismiss & khusus UA Android; tombol statis di navbar memastikan unduh APK selalu tampil di tiap akses halaman (HP & desktop).
+- Verifikasi: `bun test` 10/10 pass (`image-provider`, `partner-signup-query`); `tsc --noEmit` & `npm run build` lulus; live `https://developerproperti.giivepro.com/` 200 (`PublicHomepageV3-DseORW_F.js` memuat `/download/DeveloperSalesOS.apk` & `Unduh APK`); `/download/DeveloperSalesOS.apk` HTTP/2 200 `application/vnd.android.package-archive` (19727037 B); API health 200 `dbConnected:true`.
+- Berikutnya: -
+- Catatan: backup rollback `hades:/home/Hades01/backups/deploy-20261230-p542-apk-navbar/web-pre-p542.tgz`. Tidak menyentuh DB, `.env`, backend PM2, atau folder `download/`/`generated-media/`/`brand/` server. `.tmp-*` tidak ikut di-commit.
+
+## P-541 | 2026-12-30 | Deploy brief APK + daftar Mitra DSOS + tautan The Park
+- Oleh: Alexander (lokal + VPS)
+- Status: selesai (live)
+- Ubah: DSOS login/APK/nginx/`0076`; Park live `index.html`+`app.js` tombol Referral/Sales ke `/login?tab=mitra&jenis=...&asal=the-park-townhouse`; copy komisi 0,5%/1,5%; Kode SE opsional jika ada `asal`.
+- Alasan/keputusan: brief CTO. Host live Park = `theparktownhousesukoharjo.giivepro.com`. Produksi Park tetap commit `bc33b6b` (tidak naik ke GitHub `66b4eb2`). APK di `/var/www/devsalesos-downloads/`.
+- Verifikasi: APK `/downloads/devsalesos.apk` & `/download/DeveloperSalesOS.apk` 200 APK MIME setelah 2x deploy frontend; path palsu 404; login referral/sales benar di HP+desktop; daftar tanpa SE tercatat `SALES_PARTNER`+`the-park-townhouse` lalu akun uji dihapus; `/login` tanpa param tetap "Selamat Datang Kembali"; health 200.
+- Berikutnya: commit/push jika diminta. Rekaman layar brief belum dibuat.
+- Catatan: rollback `hades:/home/Hades01/backups/deploy-20261230-brief-apk-mitra/` (`web-dist.tgz`, `dist-server.mjs.bak`, `sales_os.dump`, nginx bak, `park-live.tgz`). Tidak ubah `.env`. Tidak push.
+
+## P-540 | 2026-12-30 | Merge IT-kantor 18edc59 sebelum deploy brief
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: merge `origin/IT-kantor` `18edc59` (KPI & Laporan, lead belum-ditentukan, ganti proyek mobile); backup `backup/pre-deploy-brief-20261230`.
+- Alasan/keputusan: produksi sudah memuat 18edc59; deploy tanpa merge akan menimpa kerja kantor.
+- Verifikasi: merge ort tanpa konflik; `KPI & Laporan Harian` ada di `src/App.tsx`.
+- Berikutnya: -
+- Catatan: kerja brief lokal di-stash lalu dikembalikan.
+
+## P-539 | 2026-12-30 | Kalender Konten default Flow; OpenRouter tetap siap 1 env
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal)
+- Ubah: `server/image-provider.ts` (default `hermes` kecuali `IMAGE_GENERATION_PROVIDER=openrouter`); `.env.example`; `tests/image-provider.test.ts`
+- Alasan/keputusan: jejak P-532 OpenRouter masih utuh setelah merge IT-kantor. Default kembali Flow. Pindah OpenRouter cukup 1 env + key.
+- Verifikasi: file P-532 tidak berubah sejak `ce8629f`; tes provider 5 pass; typecheck lulus; lokal `provider=hermes`, env mode unset, OpenRouter key tidak ada.
+- Berikutnya: jika pindah OpenRouter, set `IMAGE_GENERATION_PROVIDER=openrouter` dan `OPENROUTER_API_KEY`, lalu restart API.
+- Catatan: `.env` lokal tidak diubah. Tidak deploy.
+
+## P-538 | 2026-12-30 | Login Mitra baca jenis/asal URL dan simpan asal pendaftaran
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum deploy)
+- Ubah: `src/lib/auth/partner-signup-query.ts`, `src/components/auth/LoginPage.tsx`, `src/lib/auth/dummy-accounts.ts`, `server/auth.ts`, `server/index.ts`, `db/migrations/0076_partner_signup_origin.sql`, `tests/partner-signup-query.test.ts`
+- Alasan/keputusan: brief CTO minta `/login?tab=mitra&jenis=sales|referral&asal=the-park-townhouse`. Kode SE Pembina tetap wajib. Komisi tidak diambil dari URL. Website The Park belum diubah.
+- Verifikasi: tes query 5 pass; `/login` tanpa param tetap "Selamat Datang Kembali"; `jenis=sales` → Sales Partner; `jenis=referral` → Referral Partner; jenis/asal aneh → default Sales Partner; API asal palsu 400; migrasi `0076` lokal `signup_origin` ada.
+- Berikutnya: pasang tautan di website The Park setelah deploy DSOS.
+- Catatan: user sudah login yang membuka `/login` tetap melihat form daftar. Tidak push, tidak deploy.
+
+## P-537 | 2026-12-30 | Unduh APK lokal tidak lagi jatuh ke index.html
+- Oleh: Alexander (lokal)
+- Status: selesai (lokal; belum deploy)
+- Ubah: `server/apk-download.ts`, `server/index.ts`, `vite.config.ts`, `src/main.tsx`, `src/components/mobile/PwaUpdateBanner.tsx`
+- Alasan/keputusan: file APK gitignore + fallback SPA membuat unduhan jadi HTML. Path lama `/download/DeveloperSalesOS.apk` dipertahankan; alias brief `/downloads/devsalesos.apk` ikut dilayani. File hilang → 404, bukan `index.html`.
+- Verifikasi: preview `:4173` dan API `:3040` → `Content-Type: application/vnd.android.package-archive`, `Content-Length: 19727037`; path palsu 404 `text/plain`; `dist/sw.js` denylist `/download/` & `/downloads/`; `tsc` + `vite build` lulus.
+- Berikutnya: saat deploy, taruh APK di luar folder build dan set nginx `/download/` tanpa fallback SPA.
+- Catatan: banner PWA "Muat ulang" ditambah karena P-534 mode `prompt` belum punya UI. Produksi tidak disentuh.
+
+## P-536 | 2026-12-30 | Merge IT-kantor P-530..P-535, OpenRouter lokal tetap
+- Oleh: Alexander (lokal)
+- Status: selesai
+- Ubah: merge `origin/IT-kantor` `ca011fd` ke `main`; konflik hanya `progress.md`; backup `backup/pre-sync-it-kantor-20261230`; commit merge `e0ff903`. OpenRouter P-532 lokal tidak ditimpa.
+- Alasan/keputusan: ambil hanya pembaruan kantor (pipeline, WA, PWA prompt, mode HP, index `0075`, form referral). Tidak push, tidak deploy.
+- Verifikasi: `server/image-provider.ts` + tes OpenRouter 5 pass; `ReferralAddForm` & default UX `advanced` ada; tes laporan 9 pass.
+- Berikutnya: -
+- Catatan: ID lokal P-530..P-532 bentrok dengan ID kantor; isi lokal tetap. Migrasi `0075` diterapkan di DB lokal.
+
 ## P-532 | 2026-12-29 | Implementasi lokal OpenRouter GPT Image Sunburst untuk Kalender Konten & Poster
 - Oleh: Alexander (lokal)
 - Status: selesai (terverifikasi live 1 poster spesial di lokal; belum deploy produksi)

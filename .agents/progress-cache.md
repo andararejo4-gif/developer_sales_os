@@ -15,6 +15,20 @@
 - P-505: Scorecard Laporan Harian SE ikut periode dashboard (IT-kantor) — selesai, live via P-506.
 - P-506: KPI laporan/export ikut periode harian/mingguan/bulanan — selesai, live; push `1720ed4`.
 
+## APK unduh + daftar mitra The Park | dicari 2026-12-30
+- P-537: unduh APK lokal 200 APK MIME; path palsu 404.
+- P-538: login baca `jenis`/`asal`; kolom `signup_origin`.
+- P-540: merge IT-kantor `18edc59` sebelum deploy.
+- P-541: live APK + login Mitra + tautan Park; rollback di `deploy-20261230-brief-apk-mitra`.
+- P-149/P-230: path lama `/download/DeveloperSalesOS.apk`. `*.apk` gitignore.
+
+## OpenRouter kalender konten | dicari 2026-12-30
+- P-532: kode OpenRouter masih ada (`server/image-provider.ts`, worker, tes). Default sekarang Flow (P-539).
+- P-539: pindah OpenRouter cukup `IMAGE_GENERATION_PROVIDER=openrouter` + `OPENROUTER_API_KEY`.
+
+## IT-kantor sinkron 2026-12-30 | dicari 2026-12-30
+- P-536: merge `ca011fd` P-530..P-535; OpenRouter lokal tetap; konflik hanya progress.md.
+
 ## IT-kantor sinkron 2026-12-29 | dicari 2026-12-29
 - P-532: migrasi lokal gambar/poster Kalender Konten ke OpenRouter GPT Image Sunburst (`server/image-provider.ts`, `content-media-worker.ts`, rollback `IMAGE_GENERATION_PROVIDER=hermes`, uji live `CAMPAIGN_3D_METRIC_COUPLE` `rv2-N26.jpg` lulus `~$0.0635`).
 - P-531: lokal fast-forward ke `origin/IT-kantor` & `origin/main` `4f90d06` (P-529); audit server `hades` aman (PM2 PID 4887, migrasi 0072–0074 live, 752 lead, SSL s.d. 2027-02-14).
